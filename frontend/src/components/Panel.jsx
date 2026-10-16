@@ -1,0 +1,16 @@
+import { Paper, Box, Typography } from "@mui/material";
+import { colors } from "../theme.js";
+
+export default function Panel({ title, meta, children, sx }) {
+  return (
+    <Paper sx={{ p: "20px 22px", borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))`, ...sx }}>
+      {title && (
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2, gap: 2 }}>
+          <Typography sx={{ fontSize: 15, fontWeight: 700 }}>{title}</Typography>
+          <Typography sx={{ fontSize: 11.5, color: colors.textFaint }}>{meta}</Typography>
+        </Box>
+      )}
+      {children}
+    </Paper>
+  );
+}

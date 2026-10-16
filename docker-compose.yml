@@ -1,0 +1,51 @@
+# Infra stubs for the real stack from the spec. The app runs fine without
+# this file (backend/server.js uses in-memory mock data until you wire these
+# in) — bring it up when you're ready to actually persist/search/cache data.
+#
+# Usage:  docker compose up -d
+#
+version: "3.8"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: matekk
+      POSTGRES_PASSWORD: matekk
+      POSTGRES_DB: cybercore
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports: ["6379:6379"]
+
+  opensearch:
+    image: opensearchproject/opensearch:2.17.0
+    restart: unless-stopped
+    environment:
+      - discovery.type=single-node
+      - plugins.security.disabled=true
+      - OPENSEARCH_INITIAL_ADMIN_PASSWORD=MatekkCyberCore!1
+      - "OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m"
+    ports: ["9200:9200"]
+    volumes: ["osdata:/usr/share/opensearch/data"]
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: matekk
+      MINIO_ROOT_PASSWORD: matekkcybercore
+    ports:
+      - "9000:9000"   # S3 API
+      - "9001:9001"   # Web console
+    volumes: ["miniodata:/data"]
+
+volumes:
+  pgdata:
+  osdata:
+  miniodata:

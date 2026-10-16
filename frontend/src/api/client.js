@@ -1,0 +1,72 @@
+import { useEffect, useRef, useState } from "react";
+
+const BASE = "/api";
+
+async function get(path) {
+  const res = await fetch(`${BASE}${path}`);
+  if (!res.ok) throw new Error(`GET ${path} failed: ${res.status}`);
+  return res.json();
+}
+
+async function patch(path, body) {
+  const res = await fetch(`${BASE}${path}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) throw new Error(`PATCH ${path} failed: ${res.status}`);
+  return res.json();
+}
+
+async function post(path) {
+  const res = await fetch(`${BASE}${path}`, { method: "POST" });
+  if (!res.ok) throw new Error(`POST ${path} failed: ${res.status}`);
+  return res.json();
+}
+
+export const api = {
+  mitre: () => get("/mitre"),
+  iocs: () => get("/iocs"),
+  assets: () => get("/assets"),
+  playbooks: () => get("/playbooks"),
+  analysts: () => get("/analysts"),
+  isolateAsset: (id) => post(`/assets/${id}/isolate`),
+  runPlaybook: (id) => post(`/playbooks/${id}/run`),
+  stats: () => get("/stats"),
+  alerts: () => get("/alerts"),
+  cases: () => get("/cases"),
+  volume: () => get("/volume"),
+  csf: () => get("/csf"),
+  network: () => get("/network"),
+  search: (query) => fetch(`${BASE}/search`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ query })
+  }).then(r => r.json()),
+  setAlertStatus: (id, status) => patch(`/alerts/${id}`, { status })
+};
+
+/**
+ * Subscribes to the backend's SSE stream (/api/stream) for live threat-feed
+ * lines and alert-status updates. Falls back to "disconnected" if the
+ * backend isn't running — the UI should degrade gracefully, not crash.
+ */
+export function useLiveFeed(onFeedLine, onAlertUpdate) {
+  const [connected, setConnected] = useState(false);
+  const sourceRef = useRef(null);
+
+  useEffect(() => {
+    const es = new EventSource(`${BASE}/stream`);
+    sourceRef.current = es;
+
+    es.addEventListener("hello", () => setConnected(true));
+    es.addEventListener("feed", (e) => onFeedLine?.(JSON.parse(e.data)));
+    es.addEventListener("alert-update", (e) => onAlertUpdate?.(JSON.parse(e.data)));
+    es.onerror = () => setConnected(false);
+
+    return () => es.close();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return { connected };
+}

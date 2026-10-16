@@ -1,81 +1,199 @@
-# MATEKK CYBERCORE — React build (v0.4.0)
+# MATEKK CYBERCORE
 
-Rebuild ng SOC tool gamit ang stack na nasa spec niyo:
+A security operations center (SOC) dashboard built with React. It brings SIEM detections, SOAR automation, case management, threat intelligence, endpoint response and framework coverage (MITRE ATT&CK, NIST CSF 2.0) into one live, dark/light themed console.
 
-- **Frontend:** React (Vite) + MUI
-- **Charts:** Recharts (severity donut, volume bar chart, threat gauge)
-- **Tables:** TanStack Table — Alerts table gumagamit ng TanStack Virtual para sa virtualization
-- **Live data:** Server-Sent Events (SSE) mula sa backend papunta sa Live Feed widget at real-time alert status updates
-- **Backend:** Node + Express API (`/api/...`) — in-memory mock data muna, pero structured na parang totoong query papunta sa PostgreSQL/OpenSearch
-- **Infra stubs:** `docker-compose.yml` na may Postgres, Redis, OpenSearch, MinIO — hindi required para tumakbo ang app, pero nandiyan na para pag-ugnayin mo
+**Version:** 0.4.0 · **Status:** working prototype with mock data (see [Project status](#project-status))
 
-## Bakit "mock data muna, pero totoong architecture"
+---
 
-Hindi ko puwedeng i-provision ang totoong PostgreSQL/OpenSearch/Redis/S3 servers mo dito (yun ay infrastructure na sa sarili mong machine o cloud account dapat tumakbo). Sa halip, ginawa ko ang **tamang seams**:
+## Table of contents
 
-- Lahat ng data access sa backend (`backend/server.js`, `backend/data/mock.js`) ay nakasulat na parang query function — may comments doon kung saan papalitan ng totoong `pg`/OpenSearch client calls.
-- May tunay na **SSE endpoint** (`/api/stream`) na nagpapadala ng live events — kapag pinalitan mo ng Redis pub/sub ang `setInterval` sa `server.js`, hindi na kailangang galawin ang frontend.
-- May tunay na REST API layer (`frontend/src/api/client.js`) — hindi direkta sa mock arrays kumukuha ang React app, kundi sa `fetch()` calls.
+- [Features](#features)
+- [Tech stack](#tech-stack)
+- [Getting started](#getting-started)
+- [Project structure](#project-structure)
+- [API reference](#api-reference)
+- [Theming](#theming)
+- [Project status](#project-status)
+- [Roadmap](#roadmap)
+- [Troubleshooting](#troubleshooting)
+- [Credits](#credits)
 
-## Paano patakbuhin
+---
 
-Kailangan mong may **Node.js 18+** installed. Dalawang terminal ang kailangan mo (backend at frontend).
+## Features
 
-### 1. Backend
+| Area | Page | What it does |
+|---|---|---|
+| Overview | **Dashboard** | KPI cards (open cases, assigned alerts, MTTD, MTTR), 7-day alert volume, severity donut, threat-level gauge, live operations feed, analyst workload and SLA, top ATT&CK techniques, recent alerts and open cases |
+| Overview | **Threat Map** | Animated network topology, live threat feed, defense-stack coverage |
+| Investigation | **Alerts** | Virtualized, sortable table. Click a row to open a detail drawer with Acknowledge, Close and Escalate actions that update every open tab in real time |
+| Investigation | **Cases** | Sortable case table with a detail drawer |
+| Investigation | **Search (SIEM)** | SPL-style query box wired to `POST /api/search` (stub) |
+| Intelligence | **MITRE ATT&CK** | Heatmap of 12 tactics and their techniques, shaded by detection count |
+| Intelligence | **Threat Intel** | IOC watchlist (IP, domain, hash, URL) with reputation score, verdict, source, tags, type filter and text search |
+| Intelligence | **Assets (EDR)** | Endpoint inventory with risk scores and one-click **Isolate / Restore** host response |
+| Automation | **SOAR Playbooks** | Playbook cards with trigger, steps, run count, success rate and average time. Run on demand or toggle on and off |
+| Framework | **NIST CSF 2.0** | Function coverage cards and tool mapping |
 
-```
+**Platform features**
+
+- Dark and light themes with a toggle in the top bar. The choice is remembered, and the first visit follows your OS setting.
+- Live updates over Server-Sent Events (SSE): the operations feed, alert status changes, host isolation and playbook runs.
+- Command palette (`Ctrl+K` / `Cmd+K`) for jumping to any page.
+- Live UTC clock in the top bar.
+
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React 18, Vite, React Router |
+| UI | MUI v5, with a CSS-variable theme for instant light/dark switching |
+| Charts | Recharts |
+| Tables | TanStack Table, TanStack Virtual (virtualized Alerts table) |
+| Live data | Server-Sent Events (`/api/stream`) |
+| Backend | Node.js, Express |
+| Data (current) | In-memory mock data in `backend/data/mock.js` |
+| Infra stubs | `docker-compose.yml` for PostgreSQL, Redis, OpenSearch and MinIO (not wired in yet) |
+
+## Getting started
+
+### Prerequisites
+
+- **Node.js 18 or newer** (check with `node -v`)
+- Two terminals: one for the backend, one for the frontend
+
+### 1. Start the backend
+
+```bash
 cd backend
 npm install
 npm run dev
 ```
 
-Tatakbo sa `http://localhost:4000`. I-check mo: buksan ang `http://localhost:4000/api/alerts` sa browser, dapat may JSON na lumabas.
+You should see `MATEKK CYBERCORE API listening on http://localhost:4000`. To verify, open `http://localhost:4000/api/alerts` in a browser and check that JSON is returned.
 
-### 2. Frontend
+### 2. Start the frontend
 
-Sa **bagong terminal**:
+In a **new terminal**:
 
-```
+```bash
 cd frontend
 npm install
 npm run dev
 ```
 
-Tatakbo sa `http://localhost:5173`. Automatic na pinoproxy ng Vite ang `/api/*` papunta sa backend (tingnan ang `frontend/vite.config.js`), kaya hindi mo na kailangang i-configure ang CORS URLs manually.
+Open **http://localhost:5173**. Vite proxies `/api/*` to the backend (see `frontend/vite.config.js`), so no CORS setup is needed.
 
-### 3. (Opsyonal) Infra stubs
+> **Windows PowerShell note:** older versions of PowerShell do not support `&&`. Run each command on its own line, as shown above.
 
-Kung gusto mong subukan ang totoong Postgres/Redis/OpenSearch/MinIO (hindi pa connected sa app, stubs lang muna):
+### 3. Optional: infrastructure stubs
 
-```
+```bash
 docker compose up -d
 ```
 
-## Mga feature
+This starts PostgreSQL, Redis, OpenSearch and MinIO with development-only credentials. The app does not use them yet, and the credentials in `docker-compose.yml` must be changed before any real deployment.
 
-- **Dashboard** — stat cards, 7-day volume bar chart (Recharts), severity donut, animated threat gauge, live operations feed (SSE), recent alerts + open cases
-- **Threat Map** — animated SVG network topology (hostile traffic pulsing papunta sa gateway), live threat feed, defense-stack coverage cards
-- **Alerts** — virtualized, sortable TanStack table; i-click ang row para sa detail drawer na may Acknowledge / Close / Escalate actions — totoong tumatawag sa `PATCH /api/alerts/:id` at nag-a-update sa ibang connected clients via SSE
-- **Cases** — sortable table + detail drawer
-- **Search** — SPL-style query box na tumatawag sa `POST /api/search` (stub ngayon, dito mo ilalagay ang totoong OpenSearch query)
-- **NIST CSF 2.0** — function coverage cards + tool mapping table, laman mula sa `/api/csf`
-- **Command Palette** — `Ctrl+K` kahit saang page, instant navigation
+### Production build
 
-## Susunod na hakbang papunta sa production
+```bash
+cd frontend
+npm run build
+```
 
-1. Palitan ang `backend/data/mock.js` arrays ng totoong database calls (Prisma/Drizzle/`pg` papunta sa Postgres).
-2. I-sync ang alerts/cases index papunta sa OpenSearch para sa `/api/search`.
-3. Palitan ang `setInterval` sa `server.js` ng totoong Redis `SUBSCRIBE` sa isang `threat-feed` channel — doon ipapasok ng Splunk/SOAR webhook ang events.
-4. Dagdagan ng authentication (session o JWT) bago i-deploy sa publicly reachable na server.
-5. Gamitin ang MinIO/S3 para sa case attachments o exported reports — maglagay ng `/api/cases/:id/attachments` endpoint na nagbibigay ng signed upload URL.
+The output is written to `frontend/dist`.
 
-## Pinagbasehan
+## Project structure
 
-Layout, information architecture, at color palette ay sarili naming disenyo, hango lang sa structure ng Splunk Enterprise at DFIR-IRIS (sidebar nav, stat cards, alert/case tables) at sa NIST Cybersecurity Framework 2.0 — walang kinopyang proprietary branding o assets.
+```
+matekk-cybercore-react/
+├── backend/
+│   ├── server.js            # Express API + SSE stream
+│   └── data/mock.js         # Mock data (alerts, cases, MITRE, IOCs, assets, playbooks, analysts)
+├── frontend/
+│   ├── public/logo.svg
+│   └── src/
+│       ├── api/client.js        # fetch wrappers + SSE hook
+│       ├── context/             # LiveContext (SSE), ThemeMode (light/dark)
+│       ├── theme.js             # Palettes, CSS variables, MUI theme
+│       ├── components/          # Layout, Sidebar, Topbar, tables, charts, panels
+│       └── pages/               # Dashboard, Alerts, Cases, Search, ThreatMap,
+│                                # Mitre, ThreatIntel, Assets, Playbooks, NistCsf
+├── docker-compose.yml       # PostgreSQL, Redis, OpenSearch, MinIO (stubs)
+└── README.md
+```
 
-## v0.4 upgrade
-- Dark/Light theme toggle (top bar, remembered in localStorage) + new "Neon Ops" cyan palette
-- New pages: MITRE ATT&CK heatmap, Threat Intel (IOC watchlist), Assets (EDR + isolate host), SOAR Playbooks (run/toggle)
-- Dashboard: Analyst Workload & SLA, Top ATT&CK Techniques, live UTC clock
-- New API routes: /api/mitre, /api/iocs, /api/assets, /api/playbooks, /api/analysts
-- Restart the backend after updating (new routes).
+## API reference
+
+All routes are served from `http://localhost:4000` and proxied at `/api` by the Vite dev server.
+
+| Method | Route | Description |
+|---|---|---|
+| GET | `/api/stats` | Dashboard KPIs |
+| GET | `/api/alerts` | All alerts |
+| PATCH | `/api/alerts/:id` | Update alert status (broadcasts `alert-update` over SSE) |
+| GET | `/api/cases` | All cases |
+| GET | `/api/volume` | 7-day alert volume |
+| GET | `/api/csf` | NIST CSF 2.0 coverage |
+| GET | `/api/network` | Network topology nodes and links |
+| POST | `/api/search` | SIEM search (stub) |
+| GET | `/api/mitre` | ATT&CK tactics, techniques and detection counts |
+| GET | `/api/iocs` | Threat intel indicators |
+| GET | `/api/assets` | Endpoint inventory |
+| POST | `/api/assets/:id/isolate` | Toggle host isolation (broadcasts to the live feed) |
+| GET | `/api/playbooks` | SOAR playbooks |
+| POST | `/api/playbooks/:id/run` | Run a playbook (simulated, broadcasts to the live feed) |
+| GET | `/api/analysts` | Analyst workload and SLA |
+| GET | `/api/stream` | SSE stream (`feed` and `alert-update` events) |
+
+## Theming
+
+Colors live in one place: `frontend/src/theme.js`.
+
+- `palettes.dark` and `palettes.light` define the real color values.
+- `colors.*` returns CSS variables (for example `var(--accent)`), so components do not re-render when the theme changes.
+- Use `tint(color, percent)` for transparent versions of a color. Do not append hex alpha (such as `${color}22`), because it does not work with CSS variables.
+
+To re-skin the app, edit the two palette objects.
+
+## Project status
+
+The frontend is complete against the original spec. The storage layer is still mocked.
+
+| Spec item | Status | Notes |
+|---|---|---|
+| React | Done | Vite + React 18 |
+| Component library | Done | MUI v5 |
+| Charts | Done | Recharts (ECharts and Superset embeds not used) |
+| Virtualized data tables | Done | TanStack Table + Virtual on Alerts. The Threat Intel and Assets tables are not virtualized |
+| WebSockets or SSE | Done | SSE |
+| OpenSearch / Elastic | Not started | `/api/search` returns a fixed stub |
+| PostgreSQL | Not started | Data is in memory and resets on backend restart |
+| Redis | Not started | A `setInterval` simulates pub/sub |
+| S3 / MinIO | Not started | |
+
+## Roadmap
+
+1. **Persistence:** replace `backend/data/mock.js` with PostgreSQL (via `pg`, Prisma or Drizzle). SQLite is a good stepping stone if Docker is not available.
+2. **Search:** index alerts and cases in OpenSearch and implement `POST /api/search` against it.
+3. **Live feed:** replace the `setInterval` in `server.js` with a Redis `SUBSCRIBE` on a `threat-feed` channel, fed by Splunk or SOAR webhooks.
+4. **Authentication:** add sessions or JWT and role-based access before exposing the app on a network.
+5. **Attachments and exports:** add `/api/cases/:id/attachments` with signed upload URLs backed by MinIO or S3.
+6. **More SOC features:** case timelines and notes, CSV export, notifications, real threat intel enrichment (VirusTotal, AbuseIPDB), and automated tests.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `node` is not recognized | Install the Node.js LTS release, then fully close and reopen VS Code |
+| `&&` is not a valid separator | Use Windows PowerShell 5.1 syntax: run each command on its own line |
+| `running scripts is disabled` | Run `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` once |
+| `ERR_CONNECTION_REFUSED` on `localhost:5173` | The frontend is not running. Start it with `npm run dev` in `frontend` |
+| Pages load but show no data or `OFFLINE` | The backend is not running. Start it in `backend` and restart it after updating |
+| `EADDRINUSE` (port in use) | Another copy is still running. Close the old terminal |
+| `ENOSPC` during `npm install` | Free disk space on the system drive |
+
+## Credits
+
+The layout and information architecture are original, inspired by the general structure of SIEM and case-management tools such as Splunk Enterprise and DFIR-IRIS, and by the NIST Cybersecurity Framework 2.0 and MITRE ATT&CK. No proprietary branding or assets are used. This project is not affiliated with or endorsed by any of those products or organizations.

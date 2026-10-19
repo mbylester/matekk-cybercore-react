@@ -1,10 +1,11 @@
 import express from "express";
 import cors from "cors";
 import {
-  stats, alerts, cases, weeklyVolume, csfFunctions,
+  stats, alerts, weeklyVolume, csfFunctions,
   networkNodes, networkLinks, feedLines,
   mitre, iocs, assets, playbooks, analysts
 } from "./data/mock.js";
+import { listCases, getCaseById, updateCase, addCaseNote } from "./cases.js";
 
 // ---------------------------------------------------------------------------
 // MATEKK CYBERCORE API — reference implementation.
@@ -57,7 +58,24 @@ setInterval(() => {
 // ---- REST: read models ---------------------------------------------------
 app.get("/api/stats", (req, res) => res.json(stats));
 app.get("/api/alerts", (req, res) => res.json(alerts));
-app.get("/api/cases", (req, res) => res.json(cases));
+app.get("/api/cases", (req, res) => res.json(listCases()));
+app.get("/api/cases/:id", (req, res) => {
+  const item = getCaseById(req.params.id);
+  if (!item) return res.status(404).json({ error: "case not found" });
+  res.json(item);
+});
+app.patch("/api/cases/:id", (req, res) => {
+  const item = updateCase(req.params.id, req.body || {});
+  if (!item) return res.status(404).json({ error: "case not found" });
+  broadcast("feed", { tag: "iris", level: "", text: `Case ${req.params.id} updated by analyst`, ts: new Date().toISOString() });
+  res.json(item);
+});
+app.post("/api/cases/:id/notes", (req, res) => {
+  const item = addCaseNote(req.params.id, req.body || {});
+  if (!item) return res.status(404).json({ error: "case not found" });
+  broadcast("feed", { tag: "iris", level: "", text: `New note added to case ${req.params.id}`, ts: new Date().toISOString() });
+  res.json(item);
+});
 app.get("/api/volume", (req, res) => res.json(weeklyVolume));
 app.get("/api/csf", (req, res) => res.json(csfFunctions));
 app.get("/api/network", (req, res) => res.json({ nodes: networkNodes, links: networkLinks }));

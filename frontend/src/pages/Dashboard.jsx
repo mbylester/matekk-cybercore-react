@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Grid, Paper, Box, Typography } from "@mui/material";
+import { Grid, Paper, Box, Typography, Button, Stack, CircularProgress } from "@mui/material";
 import FolderIcon from "@mui/icons-material/FolderOpenOutlined";
 import WarnIcon from "@mui/icons-material/WarningAmberOutlined";
 import SpeedIcon from "@mui/icons-material/SpeedOutlined";
 import BoltIcon from "@mui/icons-material/BoltOutlined";
+import RefreshIcon from "@mui/icons-material/RefreshRounded";
+import DownloadIcon from "@mui/icons-material/DownloadRounded";
 import Layout from "../components/Layout.jsx";
 import StatCard from "../components/StatCard.jsx";
 import VolumeChart from "../components/VolumeChart.jsx";
@@ -21,6 +23,7 @@ import { useEntity } from "../context/Entity.jsx";
 import Panel from "../components/Panel.jsx";
 import { Bar, riskColor } from "../components/DataGrid.jsx";
 import { colors } from "../theme.js";
+import { useConsoleSettings } from "../context/ConsoleSettings.jsx";
 
 export default function Dashboard({ onOpenPalette }) {
   const [stats, setStats] = useState(null);
@@ -34,18 +37,47 @@ export default function Dashboard({ onOpenPalette }) {
   const [geo, setGeo] = useState({ target: null, origins: [] });
   const [analysts, setAnalysts] = useState([]);
   const [mitre, setMitre] = useState([]);
+  const [refreshing, setRefreshing] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState(null);
   const { connected, lines, lastUpdate } = useLive();
+  const { settings } = useConsoleSettings();
+
+  async function refreshDashboard() {
+    setRefreshing(true);
+    const results = await Promise.allSettled([
+      api.stats(), api.alerts(), api.cases(), api.volume(),
+      api.analysts(), api.overview(), api.geo(), api.mitre()
+    ]);
+    const setters = [setStats, setAlerts, setCases, setVolume, setAnalysts, setOv, setGeo, setMitre];
+    results.forEach((result, index) => {
+      if (result.status === "fulfilled") setters[index](result.value);
+    });
+    setUpdatedAt(new Date());
+    setRefreshing(false);
+  }
 
   useEffect(() => {
-    api.stats().then(setStats).catch(() => {});
-    api.alerts().then(setAlerts).catch(() => {});
-    api.cases().then(setCases).catch(() => {});
-    api.volume().then(setVolume).catch(() => {});
-    api.analysts().then(setAnalysts).catch(() => {});
-    api.overview().then(setOv).catch(() => {});
-    api.geo().then(setGeo).catch(() => {});
-    api.mitre().then(setMitre).catch(() => {});
-  }, []);
+    refreshDashboard();
+    if (!settings.refreshSeconds) return undefined;
+    const timer = window.setInterval(refreshDashboard, settings.refreshSeconds * 1000);
+    return () => window.clearInterval(timer);
+  }, [settings.refreshSeconds]);
+
+  function exportAlerts() {
+    const columns = ["id", "severity", "title", "source", "status", "time"];
+    const rows = [columns, ...alerts.map(alert => columns.map(column => alert[column] ?? ""))];
+    const csv = rows.map(row => row.map(value => `"${String(value).replaceAll('"', '""')}"`).join(",")).join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "matekk-dashboard-alerts.csv";
+    document.body.appendChild(link);
+    link.click();
+    window.setTimeout(() => {
+      link.remove();
+      URL.revokeObjectURL(url);
+    }, 1000);
+  }
 
   useEffect(() => {
     if (!lastUpdate) return;
@@ -62,7 +94,19 @@ export default function Dashboard({ onOpenPalette }) {
 
   return (
     <Layout title="Dashboard" subtitle="Unified view across SIEM detections, SOAR cases, and NIST CSF coverage"
-      connected={connected} onOpenPalette={onOpenPalette}>
+      connected={connected} onOpenPalette={onOpenPalette} topRight={(
+        <Stack direction="row" alignItems="center" gap={0.75}>
+          <Typography sx={{ display: { xs: "none", lg: "block" }, fontSize: 11, color: colors.textFaint, mr: 0.5 }}>
+            {updatedAt ? `Updated ${updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "Loading dashboard"}
+          </Typography>
+          <Button aria-label="Export alerts" size="small" onClick={exportAlerts} disabled={!alerts.length} startIcon={<DownloadIcon />} sx={{ minWidth: { xs: 34, sm: "auto" }, px: { xs: 0.7, sm: 1.2 }, border: `1px solid ${colors.panelBorder}`, color: colors.textDim }}>
+            <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>Export</Box>
+          </Button>
+          <Button aria-label="Refresh dashboard" size="small" onClick={refreshDashboard} disabled={refreshing} startIcon={refreshing ? <CircularProgress size={14} /> : <RefreshIcon />} sx={{ minWidth: { xs: 34, sm: "auto" }, px: { xs: 0.7, sm: 1.2 }, bgcolor: colors.accent, color: colors.onAccent, "&:hover": { bgcolor: colors.accent, filter: "brightness(1.08)" } }}>
+            <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>{refreshing ? "Refreshing" : "Refresh"}</Box>
+          </Button>
+        </Stack>
+      )}>
 
       {ov && (
         <Paper sx={{ p: "14px 20px", mb: 2.5, borderRadius: "16px", display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap",
@@ -259,7 +303,9 @@ export default function Dashboard({ onOpenPalette }) {
 
       <Paper sx={{ p: "20px 22px", borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
         <PanelHead title="Open Cases" meta="Source: IRIS" />
-        <CasesTable data={cases} />
+        <Box sx={{ overflowX: "auto" }}>
+          <Box sx={{ minWidth: 450 }}><CasesTable data={cases} /></Box>
+        </Box>
       </Paper>
 
       <AlertDetailDrawer alert={selected} onClose={() => setSelected(null)} onStatusChange={handleStatusChange} />

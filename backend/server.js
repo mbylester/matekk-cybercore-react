@@ -96,6 +96,15 @@ app.get("/api/assets", (req, res) => res.json(assets));
 app.get("/api/playbooks", (req, res) => res.json(playbooks));
 app.get("/api/analysts", (req, res) => res.json(analysts));
 
+app.post("/api/playbooks/:id/toggle", (req, res) => {
+  const p = playbooks.find(x => x.id === req.params.id);
+  if (!p) return res.status(404).json({ error: "not found" });
+  p.enabled = !p.enabled;
+  broadcast("feed", { tag: "soar", level: p.enabled ? "" : "warn",
+    text: `Playbook '${p.name}' ${p.enabled ? "enabled" : "disabled"}`, ts: new Date().toISOString() });
+  res.json(p);
+});
+
 // EDR: isolate / restore a host
 app.post("/api/assets/:id/isolate", (req, res) => {
   const a = assets.find(x => x.id === req.params.id);
@@ -140,11 +149,31 @@ app.post("/api/cases", (req, res) => {
   const { title, severity = "medium" } = req.body || {};
   if (!title) return res.status(400).json({ error: "title required" });
   const n = Math.max(...cases.map(c => parseInt(c.id.slice(2), 10))) + 1;
-  const c = { id: `C-${String(n).padStart(3, "0")}`, title, owner: "Tier 1 Analyst", status: "open", severity, opened: new Date().toISOString().slice(0, 10) };
+  const c = { id: `C-${String(n).padStart(3, "0")}`, title, owner: "Tier 1 Analyst", status: "open", severity, opened: new Date().toISOString().slice(0, 10), notes: [] };
   cases.unshift(c);
   if (stats) { stats.casesOpen = (stats.casesOpen ?? 0) + 1; stats.casesTotal = (stats.casesTotal ?? 0) + 1; }
   broadcast("feed", { tag: "iris", level: "", text: `Case ${c.id} created: ${title}`, ts: new Date().toISOString() });
   res.status(201).json(c);
+});
+
+app.patch("/api/cases/:id", (req, res) => {
+  const c = cases.find(x => x.id === req.params.id);
+  if (!c) return res.status(404).json({ error: "not found" });
+  const { status, owner, note } = req.body || {};
+  if (status && !["open", "investigating", "closed"].includes(status)) return res.status(400).json({ error: "invalid status" });
+  if (status) {
+    const wasOpen = c.status !== "closed";
+    c.status = status;
+    const isOpen = c.status !== "closed";
+    if (stats && wasOpen !== isOpen) stats.casesOpen += isOpen ? 1 : -1;
+  }
+  if (typeof owner === "string" && owner.trim()) c.owner = owner.trim();
+  if (typeof note === "string" && note.trim()) {
+    c.notes ??= [];
+    c.notes.unshift({ text: note.trim(), author: "SOC Analyst", createdAt: new Date().toISOString() });
+  }
+  broadcast("feed", { tag: "iris", level: c.status === "closed" ? "" : "warn", text: `Case ${c.id} updated · ${c.status} · ${c.owner}`, ts: new Date().toISOString() });
+  res.json(c);
 });
 
 // ---- v0.6: geo map, dashboard overview, integrations ----

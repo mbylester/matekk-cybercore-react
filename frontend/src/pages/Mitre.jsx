@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Grid, Box, Typography, Tooltip } from "@mui/material";
+import { useNavigate } from "react-router-dom";
+import { Grid, Box, Typography, Tooltip, Dialog, DialogTitle, DialogContent, DialogActions, Button } from "@mui/material";
 import GridIcon from "@mui/icons-material/GridViewOutlined";
 import BoltIcon from "@mui/icons-material/BoltOutlined";
 import ShieldIcon from "@mui/icons-material/ShieldOutlined";
@@ -13,6 +14,9 @@ import { colors, tint } from "../theme.js";
 export default function Mitre({ onOpenPalette }) {
   const [data, setData] = useState([]);
   const { connected } = useLive();
+  const [tech, setTech] = useState(null);
+  const navigate = useNavigate();
+  const hunt = `index=* mitre_technique="${tech?.id}" | stats count by src_ip, dest_ip, user`;
   useEffect(() => { api.mitre().then(setData).catch(() => {}); }, []);
 
   const all = data.flatMap(t => t.techniques.map(x => ({ ...x, tactic: t.tactic })));
@@ -34,7 +38,7 @@ export default function Mitre({ onOpenPalette }) {
               <Box sx={{ fontSize: 10.5, fontWeight: 800, letterSpacing: "0.07em", textTransform: "uppercase", color: colors.accent, p: "6px 8px", mb: 1, borderBottom: `2px solid ${colors.accent}` }}>{t.tactic}</Box>
               {t.techniques.map(x => (
                 <Tooltip key={x.id} title={`${x.id} · ${x.name} · ${x.count} detections`} arrow>
-                  <Box sx={{ mb: 0.8, p: "8px 9px", borderRadius: "8px", cursor: "default", border: `1px solid ${tint(colors.crit, 15 + (x.count / max) * 40)}`,
+                  <Box onClick={() => setTech({ ...x, tactic: t.tactic })} sx={{ mb: 0.8, p: "8px 9px", borderRadius: "8px", cursor: "pointer", border: `1px solid ${tint(colors.crit, 15 + (x.count / max) * 40)}`,
                     bgcolor: tint(colors.crit, 6 + (x.count / max) * 55), transition: "transform .15s", "&:hover": { transform: "translateY(-2px)" } }}>
                     <Typography sx={{ fontSize: 10.5, fontFamily: "ui-monospace, Consolas, monospace", color: colors.textDim }}>{x.id}</Typography>
                     <Typography sx={{ fontSize: 12, fontWeight: 600, lineHeight: 1.25 }}>{x.name}</Typography>
@@ -46,6 +50,21 @@ export default function Mitre({ onOpenPalette }) {
           ))}
         </Box>
       </Panel>
+      <Dialog open={!!tech} onClose={() => setTech(null)} fullWidth maxWidth="xs">
+        <DialogTitle sx={{ pb: 0.5 }}>
+          <Typography sx={{ fontSize: 11, fontWeight: 800, color: colors.accent, letterSpacing: "0.08em" }}>{tech?.tactic?.toUpperCase()}</Typography>
+          {tech?.id} · {tech?.name}
+        </DialogTitle>
+        <DialogContent>
+          <Typography sx={{ fontSize: 13.5, color: colors.textDim, mb: 1.5 }}>{tech?.count} detections in the last 30 days.</Typography>
+          <Typography sx={{ fontSize: 10.5, fontWeight: 700, color: colors.textFaint, letterSpacing: "0.07em", mb: 0.6 }}>SUGGESTED HUNT QUERY</Typography>
+          <Box sx={{ p: 1.4, borderRadius: "10px", bgcolor: colors.terminal, color: "#9ef0ff", fontFamily: "ui-monospace, Consolas, monospace", fontSize: 12, wordBreak: "break-all" }}>{hunt}</Box>
+        </DialogContent>
+        <DialogActions sx={{ p: 2, pt: 0 }}>
+          <Button component="a" href={`https://attack.mitre.org/techniques/${tech?.id}/`} target="_blank" rel="noreferrer">MITRE page</Button>
+          <Button variant="contained" onClick={() => { navigate(`/search?q=${encodeURIComponent(hunt)}`); }}>Hunt in SIEM</Button>
+        </DialogActions>
+      </Dialog>
     </Layout>
   );
 }

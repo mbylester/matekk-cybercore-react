@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Grid, Paper, Box, Typography } from "@mui/material";
 import FolderIcon from "@mui/icons-material/FolderOpenOutlined";
 import WarnIcon from "@mui/icons-material/WarningAmberOutlined";
@@ -25,6 +26,7 @@ export default function Dashboard({ onOpenPalette }) {
   const [cases, setCases] = useState([]);
   const [volume, setVolume] = useState([]);
   const [selected, setSelected] = useState(null);
+  const navigate = useNavigate();
   const [analysts, setAnalysts] = useState([]);
   const [mitre, setMitre] = useState([]);
   const { connected, lines, lastUpdate } = useLive();
@@ -57,16 +59,16 @@ export default function Dashboard({ onOpenPalette }) {
 
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard label="Open Cases" value={stats?.casesOpen ?? "—"} hint={`of ${stats?.casesTotal ?? "—"} total`} icon={<FolderIcon sx={{ fontSize: 16 }} />} tone={colors.accent} glow="rgba(var(--accent-rgb),0.3)" />
+          <StatCard to="/cases" label="Open Cases" value={stats?.casesOpen ?? "—"} hint={`of ${stats?.casesTotal ?? "—"} total`} icon={<FolderIcon sx={{ fontSize: 16 }} />} tone={colors.accent} glow="rgba(var(--accent-rgb),0.3)" />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard label="Assigned Alerts" value={stats?.alertsAssigned ?? "—"} hint="awaiting triage" icon={<WarnIcon sx={{ fontSize: 16 }} />} tone={colors.warn} glow="rgba(255,182,72,0.3)" />
+          <StatCard to="/alerts" label="Assigned Alerts" value={stats?.alertsAssigned ?? "—"} hint="awaiting triage" icon={<WarnIcon sx={{ fontSize: 16 }} />} tone={colors.warn} glow="rgba(255,182,72,0.3)" />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard label="Mean Time to Detect" value={stats ? `${stats.mttdMinutes}m` : "—"} hint="rolling 30 days" icon={<SpeedIcon sx={{ fontSize: 16 }} />} tone={colors.ok} glow="rgba(52,211,153,0.3)" />
+          <StatCard to="/mitre" label="Mean Time to Detect" value={stats ? `${stats.mttdMinutes}m` : "—"} hint="rolling 30 days" icon={<SpeedIcon sx={{ fontSize: 16 }} />} tone={colors.ok} glow="rgba(52,211,153,0.3)" />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard label="Mean Time to Respond" value={stats ? `${stats.mttrMinutes}m` : "—"} hint="rolling 30 days" icon={<BoltIcon sx={{ fontSize: 16 }} />} tone={colors.crit} glow="rgba(255,92,122,0.3)" />
+          <StatCard to="/playbooks" label="Mean Time to Respond" value={stats ? `${stats.mttrMinutes}m` : "—"} hint="rolling 30 days" icon={<BoltIcon sx={{ fontSize: 16 }} />} tone={colors.crit} glow="rgba(255,92,122,0.3)" />
         </Grid>
       </Grid>
 
@@ -104,7 +106,7 @@ export default function Dashboard({ onOpenPalette }) {
         <Grid item xs={12} md={6}>
           <Panel title="Analyst Workload & SLA" meta="Current shift">
             {analysts.map(a => (
-              <Box key={a.name} sx={{ display: "grid", gridTemplateColumns: "130px 1fr 90px", alignItems: "center", gap: 1.5, mb: 1.4 }}>
+              <Box key={a.name} onClick={() => navigate("/cases")} sx={{ display: "grid", gridTemplateColumns: "130px 1fr 90px", alignItems: "center", gap: 1.5, mb: 1, p: "6px 8px", borderRadius: "8px", cursor: "pointer", "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.07)" } }}>
                 <Box><Typography sx={{ fontSize: 13, fontWeight: 600 }}>{a.name}</Typography><Typography sx={{ fontSize: 11, color: colors.textFaint }}>{a.role}</Typography></Box>
                 <Bar value={a.sla} color={a.sla >= 95 ? colors.ok : a.sla >= 90 ? colors.warn : colors.crit} />
                 <Typography sx={{ fontSize: 11.5, color: colors.textDim, textAlign: "right" }}>{a.open} open · {a.resolved} done</Typography>
@@ -115,7 +117,7 @@ export default function Dashboard({ onOpenPalette }) {
         <Grid item xs={12} md={6}>
           <Panel title="Top ATT&CK Techniques" meta="Last 30 days">
             {topTech.map(t => (
-              <Box key={t.id} sx={{ display: "grid", gridTemplateColumns: "60px 1fr 140px", alignItems: "center", gap: 1.5, mb: 1.4 }}>
+              <Box key={t.id} onClick={() => navigate("/mitre")} sx={{ display: "grid", gridTemplateColumns: "60px 1fr 140px", alignItems: "center", gap: 1.5, mb: 1, p: "6px 8px", borderRadius: "8px", cursor: "pointer", "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.07)" } }}>
                 <Typography sx={{ fontSize: 12, fontFamily: "ui-monospace, Consolas, monospace", color: colors.accent, fontWeight: 700 }}>{t.id}</Typography>
                 <Box><Typography sx={{ fontSize: 13, fontWeight: 600 }}>{t.name}</Typography><Typography sx={{ fontSize: 11, color: colors.textFaint }}>{t.tactic}</Typography></Box>
                 <Bar value={t.count} max={12} color={riskColor(t.count * 8)} />

@@ -2,7 +2,7 @@
 
 A security operations center (SOC) dashboard built with React. It brings SIEM detections, SOAR automation, case management, threat intelligence, endpoint response and framework coverage (MITRE ATT&CK, NIST CSF 2.0) into one live, dark/light themed console.
 
-**Version:** 0.4.0 · **Status:** working prototype with mock data (see [Project status](#project-status))
+**Version:** 0.5.0 · **Status:** working prototype with mock data (see [Project status](#project-status))
 
 ---
 
@@ -35,6 +35,16 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 | Intelligence | **Assets (EDR)** | Endpoint inventory with risk scores and one-click **Isolate / Restore** host response |
 | Automation | **SOAR Playbooks** | Playbook cards with trigger, steps, run count, success rate and average time. Run on demand or toggle on and off |
 | Framework | **NIST CSF 2.0** | Function coverage cards and tool mapping |
+
+**Interactive features (v0.5)**
+
+- **Entity 360 drawer:** click any IP, host, domain or hash (in Alerts, Threat Intel, Assets, alert details, or the live feed) to see its risk score, threat intel verdict, asset details and related alerts. From there you can **Block** at the firewall, **Isolate** a host, **Hunt in SIEM** or **Create a case**.
+- **Clickable dashboard:** KPI cards open their pages, severity donut slices filter the Alerts page, and analyst and technique rows jump to Cases and MITRE.
+- **Alert filters:** severity and unacknowledged chips on the Alerts page. Filters and selected alerts are stored in the URL, so they can be linked.
+- **MITRE technique dialog:** click a technique for its detection count, a suggested hunt query, and a link to the official MITRE page.
+- **Playbook runner:** "Run now" opens a step-by-step execution view with a progress bar and a live log.
+- **Notification bell:** unread warning and critical events from the live stream, with a mark-all-read action.
+- **Toasts:** confirmation messages for actions, with shortcuts such as "View cases".
 
 **Platform features**
 
@@ -115,7 +125,7 @@ matekk-cybercore-react/
 │   ├── public/logo.svg
 │   └── src/
 │       ├── api/client.js        # fetch wrappers + SSE hook
-│       ├── context/             # LiveContext (SSE), ThemeMode (light/dark)
+│       ├── context/             # LiveContext (SSE), ThemeMode, Toast, Entity (Entity 360)
 │       ├── theme.js             # Palettes, CSS variables, MUI theme
 │       ├── components/          # Layout, Sidebar, Topbar, tables, charts, panels
 │       └── pages/               # Dashboard, Alerts, Cases, Search, ThreatMap,
@@ -145,6 +155,9 @@ All routes are served from `http://localhost:4000` and proxied at `/api` by the 
 | GET | `/api/playbooks` | SOAR playbooks |
 | POST | `/api/playbooks/:id/run` | Run a playbook (simulated, broadcasts to the live feed) |
 | GET | `/api/analysts` | Analyst workload and SLA |
+| GET | `/api/entity/:value` | Entity 360: IOC match, asset match, related alerts, risk score, blocked state |
+| POST | `/api/block/:value` | Toggle a firewall block for an IP, domain, URL or hash (simulated) |
+| POST | `/api/cases` | Create a case (`title`, `severity`) |
 | GET | `/api/stream` | SSE stream (`feed` and `alert-update` events) |
 
 ## Theming

@@ -18,13 +18,16 @@ async function patch(path, body) {
   return res.json();
 }
 
-async function post(path) {
-  const res = await fetch(`${BASE}${path}`, { method: "POST" });
+async function post(path, body) {
+  const res = await fetch(`${BASE}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
   if (!res.ok) throw new Error(`POST ${path} failed: ${res.status}`);
   return res.json();
 }
 
 export const api = {
+  entity: (v) => get(`/entity/${encodeURIComponent(v)}`),
+  toggleBlock: (v) => post(`/block/${encodeURIComponent(v)}`),
+  createCase: (body) => post("/cases", body),
   mitre: () => get("/mitre"),
   iocs: () => get("/iocs"),
   assets: () => get("/assets"),

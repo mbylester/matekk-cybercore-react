@@ -105,7 +105,7 @@ export default function Sidebar() {
         <Divider sx={{ borderColor: colors.panelBorder, mb: 1.2 }} />
         <Typography sx={{ fontSize: 11, color: colors.textFaint, lineHeight: 1.6 }}>
           Internship build — Cybersecurity Program<br />
-          v0.4.0 · React + MUI · live API
+          v0.5.0 · React + MUI · live API
         </Typography>
       </Box>
     </Box>

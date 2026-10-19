@@ -1,10 +1,14 @@
 import { Paper, Box, Typography } from "@mui/material";
+import { useNavigate } from "react-router-dom";
 import { colors, tint } from "../theme.js";
 
-export default function StatCard({ label, value, hint, icon, tone = colors.accent, glow }) {
+export default function StatCard({ label, value, hint, icon, tone = colors.accent, glow, to, onClick }) {
+  const navigate = useNavigate();
+  const click = onClick || (to ? () => navigate(to) : undefined);
   return (
     <Paper
-      sx={{
+      onClick={click}
+      sx={{ cursor: click ? "pointer" : "default", transition: "transform .15s, border-color .2s", "&:hover": { transform: click ? "translateY(-3px)" : "none", borderColor: "rgba(var(--accent-rgb),0.5)" },
         position: "relative", overflow: "hidden", p: "18px 20px", borderRadius: "16px",
         background: `linear-gradient(155deg, ${colors.panel}, var(--panel2))`,
         "&::after": {

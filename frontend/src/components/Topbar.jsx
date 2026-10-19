@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Box, Stack, Typography, Chip, Avatar, Button, IconButton, Tooltip } from "@mui/material";
 import LightModeIcon from "@mui/icons-material/LightModeOutlined";
 import DarkModeIcon from "@mui/icons-material/DarkModeOutlined";
+import NotificationBell from "./NotificationBell.jsx";
 import { useThemeMode } from "../context/ThemeMode.jsx";
 import SearchIcon from "@mui/icons-material/SearchOutlined";
 import { colors } from "../theme.js";
@@ -51,6 +52,7 @@ export default function Topbar({ title, subtitle, connected, onOpenPalette, righ
           }}
         />
         <UtcClock />
+        <NotificationBell />
         {right}
         <Tooltip title={mode === "dark" ? "Switch to light theme" : "Switch to dark theme"}>
           <IconButton onClick={toggle} size="small" sx={{ color: colors.accent, border: `1px solid ${colors.panelBorder}`, bgcolor: colors.panel }}>

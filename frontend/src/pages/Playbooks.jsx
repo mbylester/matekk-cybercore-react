@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
-import { Grid, Box, Typography, Button, Switch, Stack } from "@mui/material";
+import { Grid, Box, Typography, Button, Switch, Stack, Dialog, DialogTitle, DialogContent, DialogActions, LinearProgress, CircularProgress } from "@mui/material";
+import CheckIcon from "@mui/icons-material/CheckCircle";
+import PendingIcon from "@mui/icons-material/RadioButtonUnchecked";
+import { useToast } from "../context/Toast.jsx";
 import PlayIcon from "@mui/icons-material/PlayArrowRounded";
 import Layout from "../components/Layout.jsx";
 import Panel from "../components/Panel.jsx";
@@ -8,18 +11,59 @@ import { api } from "../api/client.js";
 import { useLive } from "../context/LiveContext.jsx";
 import { colors, tint } from "../theme.js";
 
+
+function Runner({ pb, onClose, onDone }) {
+  const [idx, setIdx] = useState(0);
+  const [log, setLog] = useState([]);
+  const stamp = m => `${new Date().toISOString().slice(11, 19)}  ${m}`;
+  useEffect(() => {
+    if (!pb) return;
+    let i = 0, dead = false, timer;
+    setIdx(0); setLog([stamp(`Playbook ${pb.id} started`)]);
+    const tick = () => {
+      if (dead) return;
+      setLog(l => [...l, stamp(`OK  ${pb.steps[i]}`)]);
+      i++; setIdx(i);
+      if (i < pb.steps.length) timer = setTimeout(tick, 800);
+      else { setLog(l => [...l, stamp("Playbook completed successfully")]); onDone(pb); }
+    };
+    timer = setTimeout(tick, 800);
+    return () => { dead = true; clearTimeout(timer); };
+  }, [pb?.id]);
+  const done = pb && idx >= pb.steps.length;
+  return (
+    <Dialog open={!!pb} onClose={onClose} fullWidth maxWidth="sm">
+      <DialogTitle>{pb?.name}</DialogTitle>
+      <DialogContent>
+        <LinearProgress variant="determinate" value={pb ? (idx / pb.steps.length) * 100 : 0} sx={{ mb: 2, height: 6, borderRadius: 3 }} />
+        {pb?.steps.map((s, i) => (
+          <Stack key={i} direction="row" alignItems="center" gap={1.2} sx={{ mb: 1, opacity: i > idx ? 0.45 : 1 }}>
+            {i < idx ? <CheckIcon sx={{ color: colors.ok, fontSize: 20 }} /> : i === idx ? <CircularProgress size={17} /> : <PendingIcon sx={{ fontSize: 20, color: colors.textFaint }} />}
+            <Typography sx={{ fontSize: 13.5 }}>{s}</Typography>
+          </Stack>
+        ))}
+        <Box sx={{ mt: 2, p: 1.4, borderRadius: "10px", bgcolor: colors.terminal, color: "#9ef0ff", fontFamily: "ui-monospace, Consolas, monospace", fontSize: 12, minHeight: 90 }}>
+          {log.map((l, i) => <div key={i}>{l}</div>)}
+        </Box>
+      </DialogContent>
+      <DialogActions sx={{ p: 2, pt: 0 }}><Button variant={done ? "contained" : "text"} onClick={onClose}>{done ? "Done" : "Close"}</Button></DialogActions>
+    </Dialog>
+  );
+}
+
 export default function Playbooks({ onOpenPalette }) {
   const [pbs, setPbs] = useState([]);
-  const [running, setRunning] = useState(null);
+  const [active, setActive] = useState(null);
+  const toast = useToast();
   const { connected } = useLive();
   useEffect(() => { api.playbooks().then(setPbs).catch(() => {}); }, []);
 
-  async function run(p) {
-    setRunning(p.id);
+  async function finish(p) {
     try {
       const u = await api.runPlaybook(p.id);
       setPbs(prev => prev.map(x => (x.id === u.id ? { ...u, enabled: x.enabled } : x)));
-    } finally { setTimeout(() => setRunning(null), 900); }
+      toast(`${p.name} completed`);
+    } catch { toast("Playbook run failed", { severity: "error" }); }
   }
 
   return (
@@ -50,14 +94,15 @@ export default function Playbooks({ onOpenPalette }) {
               </Grid>
               <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mt: 1.8 }}>
                 <Typography sx={{ fontSize: 11.5, color: colors.textFaint }}>Last run: {new Date(p.lastRun).toLocaleString()}</Typography>
-                <Button size="small" variant="contained" startIcon={<PlayIcon />} disabled={!p.enabled || running === p.id} onClick={() => run(p)}>
-                  {running === p.id ? "Running…" : "Run now"}
+                <Button size="small" variant="contained" startIcon={<PlayIcon />} disabled={!p.enabled} onClick={() => setActive(p)}>
+                  Run now
                 </Button>
               </Stack>
             </Panel>
           </Grid>
         ))}
       </Grid>
+    <Runner pb={active} onClose={() => setActive(null)} onDone={finish} />
     </Layout>
   );
 }

@@ -115,6 +115,38 @@ app.post("/api/playbooks/:id/run", (req, res) => {
   res.json(p);
 });
 
+// ---- v0.5: Entity 360, blocklist, case creation ----
+const blocklist = new Set();
+
+app.get("/api/entity/:value", (req, res) => {
+  const v = req.params.value.toLowerCase();
+  const ioc = iocs.find(i => i.value.toLowerCase() === v) || null;
+  const asset = assets.find(a => a.hostname.toLowerCase() === v || a.ip === v) || null;
+  const keys = [v, asset?.ip, asset?.hostname?.toLowerCase()].filter(Boolean);
+  const related = alerts.filter(a => keys.includes(a.attacker?.toLowerCase()) || keys.includes(a.target?.toLowerCase()));
+  const risk = Math.min(100, Math.max(ioc?.score ?? 0, asset?.risk ?? 0, related.length * 18));
+  res.json({ value: req.params.value, ioc, asset, alerts: related, risk, blocked: blocklist.has(v) });
+});
+
+app.post("/api/block/:value", (req, res) => {
+  const v = req.params.value.toLowerCase();
+  const blocked = !blocklist.has(v);
+  blocked ? blocklist.add(v) : blocklist.delete(v);
+  broadcast("feed", { tag: "fw", level: blocked ? "warn" : "", text: `Firewall rule ${blocked ? "ADDED: block" : "REMOVED: unblock"} ${req.params.value}`, ts: new Date().toISOString() });
+  res.json({ value: req.params.value, blocked });
+});
+
+app.post("/api/cases", (req, res) => {
+  const { title, severity = "medium" } = req.body || {};
+  if (!title) return res.status(400).json({ error: "title required" });
+  const n = Math.max(...cases.map(c => parseInt(c.id.slice(2), 10))) + 1;
+  const c = { id: `C-${String(n).padStart(3, "0")}`, title, owner: "Tier 1 Analyst", status: "open", severity, opened: new Date().toISOString().slice(0, 10) };
+  cases.unshift(c);
+  if (stats) { stats.casesOpen = (stats.casesOpen ?? 0) + 1; stats.casesTotal = (stats.casesTotal ?? 0) + 1; }
+  broadcast("feed", { tag: "iris", level: "", text: `Case ${c.id} created: ${title}`, ts: new Date().toISOString() });
+  res.status(201).json(c);
+});
+
 app.listen(PORT, () => {
   console.log(`MATEKK CYBERCORE API listening on http://localhost:${PORT}`);
 });

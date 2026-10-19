@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Paper, TextField, Button, Stack, Box, Typography, Table, TableHead, TableBody, TableRow, TableCell } from "@mui/material";
 import Layout from "../components/Layout.jsx";
 import { api } from "../api/client.js";
@@ -15,6 +16,11 @@ export default function Search({ onOpenPalette }) {
   const [query, setQuery] = useState("index=* sourcetype=snort_alert_fast | stats count by src_ip");
   const [result, setResult] = useState(null);
   const { connected } = useLive();
+  const [params] = useSearchParams();
+  useEffect(() => {
+    const q = params.get("q");
+    if (q) { setQuery(q); api.search(q).then(setResult).catch(() => {}); }
+  }, [params]);
 
   async function run() {
     const res = await api.search(query);

@@ -25,6 +25,11 @@ async function post(path, body) {
 }
 
 export const api = {
+  overview: () => get("/overview"),
+  geo: () => get("/geo"),
+  integrations: () => get("/integrations"),
+  testIntegration: (id) => post(`/integrations/${id}/test`),
+  toggleIntegration: (id) => post(`/integrations/${id}/toggle`),
   entity: (v) => get(`/entity/${encodeURIComponent(v)}`),
   toggleBlock: (v) => post(`/block/${encodeURIComponent(v)}`),
   createCase: (body) => post("/cases", body),

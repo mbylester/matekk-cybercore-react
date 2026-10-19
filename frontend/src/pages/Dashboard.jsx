@@ -16,6 +16,8 @@ import CasesTable from "../components/CasesTable.jsx";
 import AlertDetailDrawer from "../components/AlertDetailDrawer.jsx";
 import { api } from "../api/client.js";
 import { useLive } from "../context/LiveContext.jsx";
+import GeoMap from "../components/GeoMap.jsx";
+import { useEntity } from "../context/Entity.jsx";
 import Panel from "../components/Panel.jsx";
 import { Bar, riskColor } from "../components/DataGrid.jsx";
 import { colors } from "../theme.js";
@@ -27,6 +29,9 @@ export default function Dashboard({ onOpenPalette }) {
   const [volume, setVolume] = useState([]);
   const [selected, setSelected] = useState(null);
   const navigate = useNavigate();
+  const { open: openEntity } = useEntity();
+  const [ov, setOv] = useState(null);
+  const [geo, setGeo] = useState({ target: null, origins: [] });
   const [analysts, setAnalysts] = useState([]);
   const [mitre, setMitre] = useState([]);
   const { connected, lines, lastUpdate } = useLive();
@@ -37,6 +42,8 @@ export default function Dashboard({ onOpenPalette }) {
     api.cases().then(setCases).catch(() => {});
     api.volume().then(setVolume).catch(() => {});
     api.analysts().then(setAnalysts).catch(() => {});
+    api.overview().then(setOv).catch(() => {});
+    api.geo().then(setGeo).catch(() => {});
     api.mitre().then(setMitre).catch(() => {});
   }, []);
 
@@ -57,20 +64,59 @@ export default function Dashboard({ onOpenPalette }) {
     <Layout title="Dashboard" subtitle="Unified view across SIEM detections, SOAR cases, and NIST CSF coverage"
       connected={connected} onOpenPalette={onOpenPalette}>
 
+      {ov && (
+        <Paper sx={{ p: "14px 20px", mb: 2.5, borderRadius: "16px", display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap",
+          borderColor: ov.posture.level === "CRITICAL" ? colors.crit : ov.posture.level === "ELEVATED" ? colors.warn : colors.ok,
+          background: `linear-gradient(90deg, color-mix(in srgb, ${ov.posture.level === "CRITICAL" ? colors.crit : ov.posture.level === "ELEVATED" ? colors.warn : colors.ok} 12%, transparent), transparent)` }}>
+          <Box>
+            <Typography sx={{ fontSize: 10.5, fontWeight: 800, letterSpacing: "0.1em", color: colors.textFaint }}>SECURITY POSTURE</Typography>
+            <Typography sx={{ fontSize: 22, fontWeight: 800, color: ov.posture.level === "CRITICAL" ? colors.crit : ov.posture.level === "ELEVATED" ? colors.warn : colors.ok }}>{ov.posture.level} · {ov.posture.score}/100</Typography>
+          </Box>
+          <Box sx={{ flex: 1 }} />
+          {[
+            [`${ov.posture.unackedCritical} critical alerts unacknowledged`, "/alerts?severity=critical", colors.crit],
+            [`${ov.posture.isolated} host isolated`, "/assets", colors.warn],
+            [`${ov.posture.playbookRunsToday} playbook runs today`, "/playbooks", colors.accent]
+          ].map(([t, to, c]) => (
+            <Box key={t} onClick={() => navigate(to)} sx={{ px: 1.5, py: 0.7, borderRadius: "20px", fontSize: 12.5, fontWeight: 700, cursor: "pointer", color: c, border: `1px solid ${c}`, "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.08)" } }}>{t}</Box>
+          ))}
+        </Paper>
+      )}
+
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard to="/cases" label="Open Cases" value={stats?.casesOpen ?? "—"} hint={`of ${stats?.casesTotal ?? "—"} total`} icon={<FolderIcon sx={{ fontSize: 16 }} />} tone={colors.accent} glow="rgba(var(--accent-rgb),0.3)" />
+          <StatCard to="/cases" trend={ov?.trends.casesOpen} label="Open Cases" value={stats?.casesOpen ?? "—"} hint={`of ${stats?.casesTotal ?? "—"} total`} icon={<FolderIcon sx={{ fontSize: 16 }} />} tone={colors.accent} glow="rgba(var(--accent-rgb),0.3)" />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard to="/alerts" label="Assigned Alerts" value={stats?.alertsAssigned ?? "—"} hint="awaiting triage" icon={<WarnIcon sx={{ fontSize: 16 }} />} tone={colors.warn} glow="rgba(255,182,72,0.3)" />
+          <StatCard to="/alerts" trend={ov?.trends.alertsAssigned} label="Assigned Alerts" value={stats?.alertsAssigned ?? "—"} hint="awaiting triage" icon={<WarnIcon sx={{ fontSize: 16 }} />} tone={colors.warn} glow="rgba(255,182,72,0.3)" />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard to="/mitre" label="Mean Time to Detect" value={stats ? `${stats.mttdMinutes}m` : "—"} hint="rolling 30 days" icon={<SpeedIcon sx={{ fontSize: 16 }} />} tone={colors.ok} glow="rgba(52,211,153,0.3)" />
+          <StatCard to="/mitre" trend={ov?.trends.mttd} label="Mean Time to Detect" value={stats ? `${stats.mttdMinutes}m` : "—"} hint="rolling 30 days" icon={<SpeedIcon sx={{ fontSize: 16 }} />} tone={colors.ok} glow="rgba(52,211,153,0.3)" />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard to="/playbooks" label="Mean Time to Respond" value={stats ? `${stats.mttrMinutes}m` : "—"} hint="rolling 30 days" icon={<BoltIcon sx={{ fontSize: 16 }} />} tone={colors.crit} glow="rgba(255,92,122,0.3)" />
+          <StatCard to="/playbooks" trend={ov?.trends.mttr} label="Mean Time to Respond" value={stats ? `${stats.mttrMinutes}m` : "—"} hint="rolling 30 days" icon={<BoltIcon sx={{ fontSize: 16 }} />} tone={colors.crit} glow="rgba(255,92,122,0.3)" />
         </Grid>
       </Grid>
+
+      {ov && (
+        <Grid container spacing={1.5} sx={{ mb: 2.5 }}>
+          {[
+            ["Threats blocked today", ov.mini.blockedToday.toLocaleString(), colors.ok, "/threat-map"],
+            ["Assets at risk", ov.mini.assetsAtRisk, colors.crit, "/assets"],
+            ["Malicious IOCs", ov.mini.iocMatches, colors.crit, "/threat-intel"],
+            ["Auto-resolved", `${ov.mini.autoResolvedPct}%`, colors.accent, "/playbooks"],
+            ["SLA breaches", ov.mini.slaBreaches, colors.warn, "/cases"],
+            ["Unique attackers", ov.mini.uniqueAttackers, colors.accent2, "/threat-map"]
+          ].map(([l, v, c, to]) => (
+            <Grid item xs={6} sm={4} md={2} key={l}>
+              <Paper onClick={() => navigate(to)} sx={{ p: "12px 14px", borderRadius: "12px", cursor: "pointer", "&:hover": { transform: "translateY(-2px)" }, transition: "transform .15s" }}>
+                <Typography sx={{ fontSize: 10.5, color: colors.textFaint, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em" }}>{l}</Typography>
+                <Typography sx={{ fontSize: 22, fontWeight: 800, color: c }}>{v}</Typography>
+              </Paper>
+            </Grid>
+          ))}
+        </Grid>
+      )}
 
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} md={7}>
@@ -102,6 +148,64 @@ export default function Dashboard({ onOpenPalette }) {
         </Grid>
       </Grid>
 
+      {ov && (<>
+        <Grid container spacing={2} sx={{ mb: 2.5 }}>
+          <Grid item xs={12} md={7}>
+            <Panel title="Global Attack Origins" meta="Click to open the full Threat Map">
+              <Box onClick={() => navigate("/threat-map")} sx={{ cursor: "pointer" }}>
+                <GeoMap uid="mini" compact origins={geo.origins} target={geo.target} />
+              </Box>
+            </Panel>
+          </Grid>
+          <Grid item xs={12} md={5}>
+            <Panel title="Kill Chain Progress" meta="Detections by attack stage">
+              {ov.killChain.map((k, i) => (
+                <Box key={k.stage} onClick={() => navigate("/mitre")} sx={{ display: "grid", gridTemplateColumns: "26px 150px 1fr", alignItems: "center", gap: 1, mb: 1, cursor: "pointer", "&:hover": { opacity: 0.8 } }}>
+                  <Box sx={{ width: 22, height: 22, borderRadius: "50%", bgcolor: "rgba(var(--accent-rgb),0.14)", color: colors.accent, fontSize: 11, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>{i + 1}</Box>
+                  <Typography sx={{ fontSize: 12.5 }}>{k.stage}</Typography>
+                  <Bar value={k.count} max={Math.max(...ov.killChain.map(x => x.count))} color={riskColor(k.count * 6)} />
+                </Box>
+              ))}
+            </Panel>
+          </Grid>
+        </Grid>
+
+        <Grid container spacing={2} sx={{ mb: 2.5 }}>
+          <Grid item xs={12} md={4}>
+            <Panel title="Top Attackers" meta="Click for Entity 360">
+              {ov.topAttackers.map(a => (
+                <Box key={a.ip} onClick={() => openEntity(a.ip)} sx={{ display: "grid", gridTemplateColumns: "1fr 90px", alignItems: "center", gap: 1, mb: 1, p: "6px 8px", borderRadius: "8px", cursor: "pointer", "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.07)" } }}>
+                  <Box><Typography sx={{ fontSize: 13, fontWeight: 700, fontFamily: "ui-monospace, Consolas, monospace", color: colors.accent }}>{a.ip}</Typography>
+                  <Typography sx={{ fontSize: 11, color: colors.textFaint }}>{a.country} · {a.type}</Typography></Box>
+                  <Bar value={a.count} max={ov.topAttackers[0].count} color={colors.crit} />
+                </Box>
+              ))}
+            </Panel>
+          </Grid>
+          <Grid item xs={12} md={4}>
+            <Panel title="Most Targeted Assets" meta="Click for Entity 360">
+              {ov.topTargets.map(a => (
+                <Box key={a.ip} onClick={() => openEntity(a.ip)} sx={{ display: "grid", gridTemplateColumns: "1fr 90px", alignItems: "center", gap: 1, mb: 1, p: "6px 8px", borderRadius: "8px", cursor: "pointer", "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.07)" } }}>
+                  <Box><Typography sx={{ fontSize: 13, fontWeight: 700 }}>{a.hostname}</Typography>
+                  <Typography sx={{ fontSize: 11, color: colors.textFaint }}>{a.ip} · risk {a.risk}</Typography></Box>
+                  <Bar value={a.count} max={ov.topTargets[0].count} color={riskColor(a.risk)} />
+                </Box>
+              ))}
+            </Panel>
+          </Grid>
+          <Grid item xs={12} md={4}>
+            <Panel title="Alerts by Source" meta="Open alerts">
+              {ov.bySource.map(b => (
+                <Box key={b.name} onClick={() => navigate("/alerts")} sx={{ display: "grid", gridTemplateColumns: "90px 1fr", alignItems: "center", gap: 1, mb: 1.4, cursor: "pointer" }}>
+                  <Typography sx={{ fontSize: 13, color: colors.textDim }}>{b.name}</Typography>
+                  <Bar value={b.value} max={ov.bySource[0].value} color={colors.accent2} />
+                </Box>
+              ))}
+            </Panel>
+          </Grid>
+        </Grid>
+      </>)}
+
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} md={6}>
           <Panel title="Analyst Workload & SLA" meta="Current shift">
@@ -126,6 +230,27 @@ export default function Dashboard({ onOpenPalette }) {
           </Panel>
         </Grid>
       </Grid>
+
+      {ov && (
+        <Panel title="Alert Activity Heatmap" meta="Last 7 days by hour (UTC) · darker = more alerts" sx={{ mb: 2.5 }}>
+          <Box sx={{ overflowX: "auto" }}>
+            <Box sx={{ minWidth: 640 }}>
+              <Box sx={{ display: "grid", gridTemplateColumns: "42px repeat(24, 1fr)", gap: "3px", mb: "3px" }}>
+                <span />{Array.from({ length: 24 }, (_, h) => <Typography key={h} sx={{ fontSize: 9.5, color: colors.textFaint, textAlign: "center" }}>{h % 3 === 0 ? String(h).padStart(2, "0") : ""}</Typography>)}
+              </Box>
+              {ov.heatmap.map((row, d) => (
+                <Box key={d} sx={{ display: "grid", gridTemplateColumns: "42px repeat(24, 1fr)", gap: "3px", mb: "3px" }}>
+                  <Typography sx={{ fontSize: 11, color: colors.textFaint }}>{["Fri", "Sat", "Sun", "Mon", "Tue", "Wed", "Thu"][d]}</Typography>
+                  {row.map((v, h) => (
+                    <Box key={h} title={`${v} alerts · ${String(h).padStart(2, "0")}:00`} onClick={() => navigate("/alerts")}
+                      sx={{ height: 20, borderRadius: "4px", cursor: "pointer", bgcolor: `color-mix(in srgb, ${v > 10 ? "var(--crit)" : "var(--accent)"} ${Math.min(95, 8 + v * 8)}%, transparent)`, "&:hover": { outline: `1px solid ${colors.accent}` } }} />
+                  ))}
+                </Box>
+              ))}
+            </Box>
+          </Box>
+        </Panel>
+      )}
 
       <Paper sx={{ p: "20px 22px", borderRadius: "16px", mb: 2.5, background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
         <PanelHead title="Recent Alerts" meta="Source: Splunk → correlated via SOAR" />

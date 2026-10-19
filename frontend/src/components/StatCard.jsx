@@ -1,8 +1,9 @@
 import { Paper, Box, Typography } from "@mui/material";
 import { useNavigate } from "react-router-dom";
+import Sparkline from "./Sparkline.jsx";
 import { colors, tint } from "../theme.js";
 
-export default function StatCard({ label, value, hint, icon, tone = colors.accent, glow, to, onClick }) {
+export default function StatCard({ label, value, hint, icon, tone = colors.accent, glow, to, onClick, trend }) {
   const navigate = useNavigate();
   const click = onClick || (to ? () => navigate(to) : undefined);
   return (
@@ -28,6 +29,14 @@ export default function StatCard({ label, value, hint, icon, tone = colors.accen
       <Typography sx={{ fontSize: 30, fontWeight: 800, letterSpacing: "-0.02em", color: tone, position: "relative" }}>
         {value}
       </Typography>
+      {trend && (
+        <Box sx={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", position: "relative", mt: 0.6 }}>
+          <Box sx={{ fontSize: 11.5, fontWeight: 800, color: (trend.delta <= 0) === (trend.good === "down") ? colors.ok : colors.crit }}>
+            {trend.delta > 0 ? "▲" : "▼"} {Math.abs(trend.delta)}% <Box component="span" sx={{ color: colors.textFaint, fontWeight: 500 }}>vs last week</Box>
+          </Box>
+          <Sparkline data={trend.spark} color={tone} />
+        </Box>
+      )}
       {hint && <Typography sx={{ fontSize: 12, color: colors.textFaint, mt: 0.7, position: "relative" }}>{hint}</Typography>}
     </Paper>
   );

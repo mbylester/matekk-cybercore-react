@@ -139,3 +139,32 @@ export const analysts = [
   { name: "L. Santos", role: "Tier 2", open: 5, resolved: 18, sla: 91 },
   { name: "D. Lim", role: "Incident Responder", open: 3, resolved: 9, sla: 88 }
 ];
+
+// ---- v0.6: simulated geo-IP origins + integrations ----
+export const geoTarget = { name: "Manila HQ", lat: 14.6, lon: 121.0 };
+const G = (id, country, city, lat, lon, count, topIp, type, severity) => ({ id, country, city, lat, lon, count, topIp, type, severity });
+export const geo = [
+  G("g1", "Russia", "Moscow", 55.8, 37.6, 412, "185.234.219.47", "Brute Force", "critical"),
+  G("g2", "China", "Shanghai", 31.2, 121.5, 368, "198.51.100.23", "Port Scan", "medium"),
+  G("g3", "United States", "Ashburn", 39.0, -77.5, 244, "203.0.113.99", "C2 Beacon", "critical"),
+  G("g4", "Brazil", "Sao Paulo", -23.5, -46.6, 131, "192.0.2.77", "Web Attack", "medium"),
+  G("g5", "Germany", "Frankfurt", 50.1, 8.7, 118, "192.0.2.14", "Phishing Infra", "medium"),
+  G("g6", "India", "Mumbai", 19.1, 72.9, 97, "198.51.100.81", "Credential Stuffing", "medium"),
+  G("g7", "Nigeria", "Lagos", 6.5, 3.4, 64, "192.0.2.201", "Phishing Infra", "low"),
+  G("g8", "Netherlands", "Amsterdam", 52.4, 4.9, 156, "203.0.113.45", "Malware Hosting", "critical"),
+  G("g9", "Vietnam", "Hanoi", 21.0, 105.8, 73, "198.51.100.9", "Port Scan", "low"),
+  G("g10", "South Africa", "Johannesburg", -26.2, 28.0, 41, "192.0.2.150", "Brute Force", "low"),
+  G("g11", "Australia", "Sydney", -33.9, 151.2, 38, "203.0.113.200", "Web Attack", "low"),
+  G("g12", "Ukraine", "Kyiv", 50.4, 30.5, 89, "192.0.2.66", "Botnet", "medium")
+];
+
+export const integrations = [
+  { id: "splunk", name: "Splunk Enterprise", category: "SIEM", status: "connected", latencyMs: 42, lastSync: "2026-10-16T09:14:00Z", eventsPerDay: 184200, version: "9.3.1", enabled: true },
+  { id: "iris", name: "DFIR-IRIS", category: "Case Management", status: "connected", latencyMs: 58, lastSync: "2026-10-16T09:13:20Z", eventsPerDay: 640, version: "2.4.7", enabled: true },
+  { id: "shuffle", name: "Shuffle SOAR", category: "Automation", status: "connected", latencyMs: 71, lastSync: "2026-10-16T09:14:10Z", eventsPerDay: 2210, version: "1.4.0", enabled: true },
+  { id: "crowdstrike", name: "CrowdStrike Falcon", category: "EDR", status: "connected", latencyMs: 96, lastSync: "2026-10-16T09:12:40Z", eventsPerDay: 52300, version: "7.18", enabled: true },
+  { id: "wazuh", name: "Wazuh", category: "HIDS", status: "degraded", latencyMs: 410, lastSync: "2026-10-16T08:58:00Z", eventsPerDay: 31800, version: "4.9.0", enabled: true },
+  { id: "virustotal", name: "VirusTotal", category: "Threat Intel", status: "connected", latencyMs: 180, lastSync: "2026-10-16T09:10:00Z", eventsPerDay: 930, version: "API v3", enabled: true },
+  { id: "abuseipdb", name: "AbuseIPDB", category: "Threat Intel", status: "connected", latencyMs: 133, lastSync: "2026-10-16T09:11:00Z", eventsPerDay: 770, version: "API v2", enabled: true },
+  { id: "otx", name: "AlienVault OTX", category: "Threat Intel", status: "disconnected", latencyMs: 0, lastSync: "2026-10-15T21:30:00Z", eventsPerDay: 0, version: "API v1", enabled: false }
+];

@@ -13,6 +13,7 @@ const COMMANDS = [
   { label: "Threat Intel (IOCs)", to: "/threat-intel" },
   { label: "Assets (EDR)", to: "/assets" },
   { label: "SOAR Playbooks", to: "/playbooks" },
+  { label: "Integrations", to: "/integrations" },
   { label: "NIST CSF 2.0", to: "/nist-csf" }
 ];
 

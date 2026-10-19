@@ -2,7 +2,7 @@
 
 A security operations center (SOC) dashboard built with React. It brings SIEM detections, SOAR automation, case management, threat intelligence, endpoint response and framework coverage (MITRE ATT&CK, NIST CSF 2.0) into one live, dark/light themed console.
 
-**Version:** 0.5.0 · **Status:** working prototype with mock data (see [Project status](#project-status))
+**Version:** 0.6.0 · **Status:** working prototype with mock data (see [Project status](#project-status))
 
 ---
 
@@ -26,15 +26,23 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 | Area | Page | What it does |
 |---|---|---|
 | Overview | **Dashboard** | KPI cards (open cases, assigned alerts, MTTD, MTTR), 7-day alert volume, severity donut, threat-level gauge, live operations feed, analyst workload and SLA, top ATT&CK techniques, recent alerts and open cases |
-| Overview | **Threat Map** | Animated network topology, live threat feed, defense-stack coverage |
+| Overview | **Threat Map** | Global attack map with animated arcs, top origins, attack types, plus a network topology tab and defense-stack coverage |
 | Investigation | **Alerts** | Virtualized, sortable table. Click a row to open a detail drawer with Acknowledge, Close and Escalate actions that update every open tab in real time |
 | Investigation | **Cases** | Sortable case table with a detail drawer |
 | Investigation | **Search (SIEM)** | SPL-style query box wired to `POST /api/search` (stub) |
 | Intelligence | **MITRE ATT&CK** | Heatmap of 12 tactics and their techniques, shaded by detection count |
 | Intelligence | **Threat Intel** | IOC watchlist (IP, domain, hash, URL) with reputation score, verdict, source, tags, type filter and text search |
 | Intelligence | **Assets (EDR)** | Endpoint inventory with risk scores and one-click **Isolate / Restore** host response |
+| System | **Integrations** | Connector health, latency, last sync, test and enable/disable |
 | Automation | **SOAR Playbooks** | Playbook cards with trigger, steps, run count, success rate and average time. Run on demand or toggle on and off |
 | Framework | **NIST CSF 2.0** | Function coverage cards and tool mapping |
+
+**What is new in v0.6**
+
+- **Global Threat Map:** a dot-matrix world map with animated attack arcs heading to the Manila HQ. Pins are clickable and open Entity 360. Filter by severity, and see top origins and attack types. The geo-IP data is simulated. The previous network topology view is now a second tab.
+- **Richer dashboard:** a security posture banner, KPI trend sparklines with week-over-week deltas, six quick-stat tiles, a mini attack map, kill chain progress, top attackers, most targeted assets, alerts by source, and a 7-day by hour alert heatmap. Everything is clickable.
+- **Integrations page:** health cards for Splunk, DFIR-IRIS, Shuffle, CrowdStrike, Wazuh, VirusTotal, AbuseIPDB and OTX, with test connection and enable/disable.
+- **Alerts CSV export** of the currently filtered list.
 
 **Interactive features (v0.5)**
 
@@ -129,7 +137,7 @@ matekk-cybercore-react/
 │       ├── theme.js             # Palettes, CSS variables, MUI theme
 │       ├── components/          # Layout, Sidebar, Topbar, tables, charts, panels
 │       └── pages/               # Dashboard, Alerts, Cases, Search, ThreatMap,
-│                                # Mitre, ThreatIntel, Assets, Playbooks, NistCsf
+│                                # Mitre, ThreatIntel, Assets, Playbooks, Integrations, NistCsf
 ├── docker-compose.yml       # PostgreSQL, Redis, OpenSearch, MinIO (stubs)
 └── README.md
 ```
@@ -155,6 +163,11 @@ All routes are served from `http://localhost:4000` and proxied at `/api` by the 
 | GET | `/api/playbooks` | SOAR playbooks |
 | POST | `/api/playbooks/:id/run` | Run a playbook (simulated, broadcasts to the live feed) |
 | GET | `/api/analysts` | Analyst workload and SLA |
+| GET | `/api/geo` | Simulated attack origins and the target location |
+| GET | `/api/overview` | Dashboard details: posture, trends, quick stats, top attackers and targets, kill chain, heatmap |
+| GET | `/api/integrations` | Connector status |
+| POST | `/api/integrations/:id/test` | Test a connector (simulated latency) |
+| POST | `/api/integrations/:id/toggle` | Enable or disable a connector |
 | GET | `/api/entity/:value` | Entity 360: IOC match, asset match, related alerts, risk score, blocked state |
 | POST | `/api/block/:value` | Toggle a firewall block for an IP, domain, URL or hash (simulated) |
 | POST | `/api/cases` | Create a case (`title`, `severity`) |

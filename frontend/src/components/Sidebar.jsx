@@ -9,6 +9,7 @@ import CsfIcon from "@mui/icons-material/ShieldOutlined";
 import MitreIcon from "@mui/icons-material/GridViewOutlined";
 import IntelIcon from "@mui/icons-material/BugReportOutlined";
 import AssetIcon from "@mui/icons-material/DevicesOutlined";
+import ExtIcon from "@mui/icons-material/ExtensionOutlined";
 import PlaybookIcon from "@mui/icons-material/AccountTreeOutlined";
 import { colors } from "../theme.js";
 
@@ -28,7 +29,8 @@ const NAV = [
     { to: "/assets", label: "Assets (EDR)", icon: AssetIcon }
   ]},
   { group: "Automation", items: [
-    { to: "/playbooks", label: "SOAR Playbooks", icon: PlaybookIcon }
+    { to: "/playbooks", label: "SOAR Playbooks", icon: PlaybookIcon },
+    { to: "/integrations", label: "Integrations", icon: ExtIcon }
   ]},
   { group: "Framework", items: [
     { to: "/nist-csf", label: "NIST CSF 2.0", icon: CsfIcon }
@@ -105,7 +107,7 @@ export default function Sidebar() {
         <Divider sx={{ borderColor: colors.panelBorder, mb: 1.2 }} />
         <Typography sx={{ fontSize: 11, color: colors.textFaint, lineHeight: 1.6 }}>
           Internship build — Cybersecurity Program<br />
-          v0.5.0 · React + MUI · live API
+          v0.6.0 · React + MUI · live API
         </Typography>
       </Box>
     </Box>

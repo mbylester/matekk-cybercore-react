@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Paper, Chip, Stack } from "@mui/material";
+import { Paper, Chip, Stack, Button } from "@mui/material";
+import DownloadIcon from "@mui/icons-material/FileDownloadOutlined";
 import Layout from "../components/Layout.jsx";
 import AlertsTable from "../components/AlertsTable.jsx";
 import AlertDetailDrawer from "../components/AlertDetailDrawer.jsx";
@@ -32,6 +33,16 @@ export default function Alerts({ onOpenPalette }) {
     setAlerts(prev => prev.map(a => a.id === lastUpdate.alert.id ? lastUpdate.alert : a));
   }, [lastUpdate]);
 
+  function exportCsv() {
+    const cols = ["id", "title", "classification", "attacker", "target", "severity", "status", "source", "time"];
+    const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const csv = [cols.join(","), ...shown.map(a => cols.map(c => esc(a[c])).join(","))].join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    const link = document.createElement("a");
+    link.href = url; link.download = `alerts-${sev}-${new Date().toISOString().slice(0, 10)}.csv`; link.click();
+    URL.revokeObjectURL(url);
+  }
+
   async function handleStatusChange(id, status) {
     const updated = await api.setAlertStatus(id, status);
     setAlerts(prev => prev.map(a => a.id === id ? updated : a));
@@ -41,7 +52,7 @@ export default function Alerts({ onOpenPalette }) {
   return (
     <Layout title="Alerts" subtitle="All alerts correlated from Splunk, enriched and triaged"
       connected={connected} onOpenPalette={onOpenPalette}
-      topRight={<Chip size="small" label={`${shown.length} of ${alerts.length} alerts`} sx={{ bgcolor: colors.panel, color: colors.textDim, border: `1px solid ${colors.panelBorder}` }} />}
+      topRight={<Stack direction="row" gap={1} alignItems="center"><Button size="small" variant="outlined" startIcon={<DownloadIcon />} onClick={exportCsv}>Export CSV</Button><Chip size="small" label={`${shown.length} of ${alerts.length} alerts`} sx={{ bgcolor: colors.panel, color: colors.textDim, border: `1px solid ${colors.panelBorder}` }} /></Stack>}
     >
       <Paper sx={{ p: "20px 22px", borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
         <Stack direction="row" gap={0.8} flexWrap="wrap" sx={{ mb: 2 }}>

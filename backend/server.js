@@ -3,7 +3,7 @@ import cors from "cors";
 import {
   stats, alerts, cases, weeklyVolume, csfFunctions,
   networkNodes, networkLinks, feedLines,
-  mitre, iocs, assets, playbooks, analysts
+  mitre, iocs, assets, playbooks, analysts, geo, geoTarget, integrations
 } from "./data/mock.js";
 
 // ---------------------------------------------------------------------------
@@ -145,6 +145,76 @@ app.post("/api/cases", (req, res) => {
   if (stats) { stats.casesOpen = (stats.casesOpen ?? 0) + 1; stats.casesTotal = (stats.casesTotal ?? 0) + 1; }
   broadcast("feed", { tag: "iris", level: "", text: `Case ${c.id} created: ${title}`, ts: new Date().toISOString() });
   res.status(201).json(c);
+});
+
+// ---- v0.6: geo map, dashboard overview, integrations ----
+app.get("/api/geo", (req, res) => res.json({ target: geoTarget, origins: geo }));
+
+// deterministic pseudo-random so the heatmap is stable between reloads
+const rnd = n => { const x = Math.sin(n * 9301 + 49297) * 233280; return x - Math.floor(x); };
+
+app.get("/api/overview", (req, res) => {
+  const countBy = (arr, f) => Object.entries(arr.reduce((m, x) => { const k = f(x); if (k) m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]);
+  const geoByIp = Object.fromEntries(geo.map(g => [g.topIp, g]));
+  const topAttackers = countBy(alerts, a => a.attacker).slice(0, 5).map(([ip, n]) => ({
+    ip, count: n, country: geoByIp[ip]?.country ?? "Internal / Unknown", type: geoByIp[ip]?.type ?? "Reconnaissance",
+    reputation: iocs.find(i => i.value === ip)?.score ?? null, blocked: false
+  }));
+  const topTargets = countBy(alerts, a => (a.target && a.target !== "N/A" ? a.target : null)).slice(0, 5).map(([ip, n]) => {
+    const a = assets.find(x => x.ip === ip);
+    return { ip, count: n, hostname: a?.hostname ?? ip, risk: a?.risk ?? 40 };
+  });
+  const bySource = countBy(alerts, a => a.source).map(([name, value]) => ({ name, value }));
+  const tc = t => mitre.filter(m => t.includes(m.tactic)).reduce((s, m) => s + m.techniques.reduce((x, y) => x + y.count, 0), 0);
+  const killChain = [
+    { stage: "Reconnaissance", count: tc(["Reconnaissance", "Discovery"]) },
+    { stage: "Initial Access", count: tc(["Initial Access"]) },
+    { stage: "Execution", count: tc(["Execution"]) },
+    { stage: "Persistence & PrivEsc", count: tc(["Persistence", "Privilege Esc.", "Defense Evasion"]) },
+    { stage: "Credential Access", count: tc(["Credential Access"]) },
+    { stage: "Lateral Movement", count: tc(["Lateral Movement"]) },
+    { stage: "C2 & Exfiltration", count: tc(["Command & Control", "Exfiltration"]) },
+    { stage: "Impact", count: tc(["Impact"]) }
+  ];
+  const heatmap = Array.from({ length: 7 }, (_, d) => Array.from({ length: 24 }, (_, h) => {
+    const base = h >= 8 && h <= 18 ? 4 : 1.2;
+    return Math.round(base * (0.4 + rnd(d * 24 + h) * 1.6) + (d === 4 && h >= 2 && h <= 4 ? 9 : 0));
+  }));
+  const unacked = alerts.filter(a => a.status === "new" && (a.severity === "critical" || a.severity === "high")).length;
+  res.json({
+    posture: { level: stats.threatLevel >= 80 ? "CRITICAL" : stats.threatLevel >= 50 ? "ELEVATED" : "GUARDED", score: stats.threatLevel, unackedCritical: unacked,
+      isolated: assets.filter(a => a.status === "isolated").length, playbookRunsToday: playbooks.reduce((s, p) => s + (p.id === "PB-05" ? 0 : 1), 0) + 9 },
+    trends: {
+      casesOpen: { delta: -8, good: "down", spark: [9, 11, 10, 13, 14, 12, 12] },
+      alertsAssigned: { delta: 14, good: "down", spark: [4, 6, 5, 9, 11, 7, 8] },
+      mttd: { delta: -12, good: "down", spark: [19, 18, 17, 17, 16, 15, 14] },
+      mttr: { delta: -6, good: "down", spark: [64, 61, 60, 58, 57, 55, 52] }
+    },
+    mini: {
+      blockedToday: 1284 + blocklist.size, assetsAtRisk: assets.filter(a => a.risk >= 75).length, iocMatches: iocs.filter(i => i.verdict === "malicious").length,
+      autoResolvedPct: 68, slaBreaches: 2, uniqueAttackers: geo.length * 14
+    },
+    topAttackers, topTargets, bySource, killChain, heatmap
+  });
+});
+
+app.get("/api/integrations", (req, res) => res.json(integrations));
+app.post("/api/integrations/:id/test", (req, res) => {
+  const i = integrations.find(x => x.id === req.params.id);
+  if (!i) return res.status(404).json({ error: "not found" });
+  if (!i.enabled) return res.status(409).json({ error: "integration disabled" });
+  i.latencyMs = Math.round(40 + Math.random() * 180);
+  i.status = i.latencyMs > 300 ? "degraded" : "connected";
+  i.lastSync = new Date().toISOString();
+  res.json(i);
+});
+app.post("/api/integrations/:id/toggle", (req, res) => {
+  const i = integrations.find(x => x.id === req.params.id);
+  if (!i) return res.status(404).json({ error: "not found" });
+  i.enabled = !i.enabled;
+  i.status = i.enabled ? "connected" : "disconnected";
+  if (i.enabled) { i.latencyMs = 90; i.lastSync = new Date().toISOString(); }
+  res.json(i);
 });
 
 app.listen(PORT, () => {

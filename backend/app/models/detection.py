@@ -10,7 +10,7 @@ class Event(BaseModel):
 
 
 class Batch(BaseModel):
-    """Batch of events for detection engine."""
+    """Batch of events for detection     engine."""
     agent_id: str
     hostname: str
     events: list[Event]

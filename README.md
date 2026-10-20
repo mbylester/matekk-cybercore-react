@@ -10,6 +10,7 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 
 - [Features](#features)
 - [Tech stack](#tech-stack)
+- [Documentation](#documentation)
 - [Getting started](#getting-started)
 - [Project structure](#project-structure)
 - [API reference](#api-reference)
@@ -18,6 +19,14 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 - [Roadmap](#roadmap)
 - [Troubleshooting](#troubleshooting)
 - [Credits](#credits)
+
+---
+
+## Documentation
+
+- [Backend guide](backend-guide.md): setup, migrations, API usage, and current
+  limitations.
+- [Changelog](changelog.md): notable backend and database changes.
 
 ---
 
@@ -71,50 +80,41 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 | Charts | Recharts |
 | Tables | TanStack Table, TanStack Virtual (virtualized Alerts table) |
 | Live data | Server-Sent Events (`/api/stream`) |
-| Backend | Node.js, Express dashboard API; optional Python FastAPI detection API |
-| Data (current) | In-memory mock data in `backend/data/mock.js` |
+| Backend | Python FastAPI, including dashboard API and detection-event ingestion |
+| Data (current) | In-memory dashboard fixtures in `backend/app/data/mock_data.json`; detection alerts and agent records in SQLite |
 | Infra stubs | `docker-compose.yml` for PostgreSQL, Redis, OpenSearch and MinIO (not wired in yet) |
 
 ## Getting started
 
 ### Prerequisites
 
+- **Python 3.10 or newer**
 - **Node.js 18 or newer** (check with `node -v`)
 - Two terminals: one for the backend, one for the frontend
 
 ### 1. Start the backend
 
-```bash
-cd backend
-npm install
-npm run dev
+```powershell
+python -m pip install -r backend\requirements-dev.txt
+$env:SIEM_KEY = "change-this-to-a-private-value"
+python -m uvicorn app.main:app --app-dir backend --reload --port 8000
 ```
 
-You should see `MATEKK CYBERCORE API listening on http://localhost:4000`. To verify, open `http://localhost:4000/api/alerts` in a browser and check that JSON is returned.
+You should see Uvicorn start on port 8000. Check `http://localhost:8000/health` or open the interactive API docs at `http://localhost:8000/docs`.
 
 ### 2. Start the frontend
 
-In a **new terminal**:
+In a **new PowerShell terminal**:
 
-```bash
+```powershell
 cd frontend
 npm install
 npm run dev
 ```
 
-Open **http://localhost:5173**. Vite proxies `/api/*` to Express (see `frontend/vite.config.js`), so no CORS setup is needed.
+Open **http://localhost:5173**. Vite proxies `/api/*` to FastAPI (see `frontend/vite.config.js`), so no CORS setup is needed.
 
-### Optional: FastAPI detection service
-
-The Detection Agents page uses the Python service for agent health and rule-based alerts. Start it from the repository root in a separate terminal:
-
-```powershell
-python -m pip install -r backend\requirements.txt
-$env:SIEM_KEY = "change-this-to-a-private-value"
-python -m uvicorn app.main:app --app-dir backend --reload --port 8000
-```
-
-Vite proxies `/agent-api/*` to FastAPI on port 8000. The service exposes `GET /health`, `GET /api/agents`, and `GET /api/alerts`. Send agent event batches to `POST /api/events` with the `X-API-Key` header; configure `SIEM_KEY` to a private value shared with trusted agents before using ingestion outside local development. The browser reads only the agent and alert endpoints and does not receive the ingestion key.
+Agent event batches are accepted at `POST /api/events` with the `X-API-Key` header matching `SIEM_KEY`. The browser never receives this ingestion key.
 
 > **Windows PowerShell note:** older versions of PowerShell do not support `&&`. Run each command on its own line, as shown above.
 
@@ -140,8 +140,8 @@ The output is written to `frontend/dist`.
 ```
 matekk-cybercore-react/
 ├── backend/
-│   ├── server.js            # Express API + SSE stream
-│   └── data/mock.js         # Mock data (alerts, cases, MITRE, IOCs, assets, playbooks, analysts)
+│   ├── app/                 # FastAPI routes, detection, and mock API data
+│   └── tests/               # API and detection tests
 ├── frontend/
 │   ├── public/logo.svg
 │   └── src/
@@ -157,7 +157,7 @@ matekk-cybercore-react/
 
 ## API reference
 
-All routes are served from `http://localhost:4000` and proxied at `/api` by the Vite dev server.
+Dashboard routes are served from FastAPI at `http://localhost:8000` and proxied at `/api` by the Vite dev server. Detection-agent data is available from `/api/detection/*`; trusted agents submit batches to `/api/events`.
 
 | Method | Route | Description |
 |---|---|---|
@@ -185,6 +185,9 @@ All routes are served from `http://localhost:4000` and proxied at `/api` by the 
 | POST | `/api/block/:value` | Toggle a firewall block for an IP, domain, URL or hash (simulated) |
 | POST | `/api/cases` | Create a case (`title`, `severity`) |
 | GET | `/api/stream` | SSE stream (`feed` and `alert-update` events) |
+| GET | `/api/detection/agents` | Agents registered through event ingestion |
+| GET | `/api/detection/alerts` | Rule-generated detection alerts |
+| POST | `/api/events` | Ingest an authenticated event batch (`X-API-Key`) |
 
 ## Theming
 
@@ -198,7 +201,8 @@ To re-skin the app, edit the two palette objects.
 
 ## Project status
 
-The frontend is complete against the original spec. The storage layer is still mocked.
+The frontend uses the migrated FastAPI routes. Dashboard fixture data is still
+mock-backed; detection alerts and agent records use SQLite.
 
 | Spec item | Status | Notes |
 |---|---|---|
@@ -208,17 +212,17 @@ The frontend is complete against the original spec. The storage layer is still m
 | Virtualized data tables | Done | TanStack Table + Virtual on Alerts. The Threat Intel and Assets tables are not virtualized |
 | WebSockets or SSE | Done | SSE |
 | OpenSearch / Elastic | Not started | `/api/search` returns a fixed stub |
-| PostgreSQL | Not started | Data is in memory and resets on backend restart |
-| Redis | Not started | A `setInterval` simulates pub/sub |
+| PostgreSQL | Not started | Dashboard data is mock-backed and resets on backend restart; detection alerts use SQLite |
+| Redis | Not started | An in-process async task simulates a feed publisher |
 | S3 / MinIO | Not started | |
 
 ## Roadmap
 
 For the phased backend/tooling plan, see [Tools and Implementation Roadmap](./docs/TOOLS_AND_IMPLEMENTATION_ROADMAP.md).
 
-1. **Persistence:** replace `backend/data/mock.js` with PostgreSQL (via `pg`, Prisma or Drizzle). SQLite is a good stepping stone if Docker is not available.
+1. **Persistence:** replace the dashboard mock store with PostgreSQL using SQLAlchemy and Alembic.
 2. **Search:** index alerts and cases in OpenSearch and implement `POST /api/search` against it.
-3. **Live feed:** replace the `setInterval` in `server.js` with a Redis `SUBSCRIBE` on a `threat-feed` channel, fed by Splunk or SOAR webhooks.
+3. **Live feed:** replace the simulated feed loop in `backend/app/main.py` with Redis Streams or a pub/sub channel fed by authorized event sources.
 4. **Authentication:** add sessions or JWT and role-based access before exposing the app on a network.
 5. **Attachments and exports:** add `/api/cases/:id/attachments` with signed upload URLs backed by MinIO or S3.
 6. **More SOC features:** case timelines and notes, CSV export, notifications, real threat intel enrichment (VirusTotal, AbuseIPDB), and automated tests.
@@ -231,7 +235,7 @@ For the phased backend/tooling plan, see [Tools and Implementation Roadmap](./do
 | `&&` is not a valid separator | Use Windows PowerShell 5.1 syntax: run each command on its own line |
 | `running scripts is disabled` | Run `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` once |
 | `ERR_CONNECTION_REFUSED` on `localhost:5173` | The frontend is not running. Start it with `npm run dev` in `frontend` |
-| Pages load but show no data or `OFFLINE` | The backend is not running. Start it in `backend` and restart it after updating |
+| Pages load but show no data or `OFFLINE` | The backend is not running. Start Uvicorn from the repository root on port 8000 |
 | `EADDRINUSE` (port in use) | Another copy is still running. Close the old terminal |
 | `ENOSPC` during `npm install` | Free disk space on the system drive |
 

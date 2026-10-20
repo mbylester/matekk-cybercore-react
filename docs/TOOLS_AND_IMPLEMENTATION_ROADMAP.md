@@ -6,12 +6,11 @@ without introducing every infrastructure dependency at once.
 
 ## Current starting point
 
-- The React frontend uses Vite and calls an Express API for most dashboard
-  screens.
-- The Express API currently uses in-memory mock data; its state resets on
-  restart.
-- A separate FastAPI service and Detection Agents view provide an initial path
-  for event ingestion and rule-based detections.
+- The React frontend uses Vite and calls a single FastAPI API.
+- FastAPI serves the dashboard API with in-memory mock data; dashboard state
+  resets on restart.
+- FastAPI also provides event ingestion, SQLite-backed detection alerts, and
+  agent status.
 - `docker-compose.yml` contains PostgreSQL, Redis, OpenSearch, and MinIO
   development services, but the application does not yet use them.
 - Treat mock dashboard indicators, ATT&CK counts, and integrations as examples,
@@ -19,27 +18,24 @@ without introducing every infrastructure dependency at once.
 
 ## Recommended implementation phases
 
-### 1. Define and migrate the API contract
+### 1. Maintain the migrated API contract
 
 **Tools**
 
-- FastAPI and Uvicorn for the target API.
+- FastAPI and Uvicorn for the unified API.
 - Pydantic for request/response validation.
 - FastAPI's generated OpenAPI documentation for the API contract.
 - Pytest and HTTPX for API tests.
-- Keep Express running during migration; remove it only after every frontend
-  route and SSE behavior has a verified FastAPI replacement.
+- The dashboard API has been migrated to FastAPI with response shapes
+  preserved. Keep route-contract and SSE tests as the contract evolves.
 
 **Work and exit criteria**
 
-- Inventory the routes and response shapes used by each frontend page.
-- Migrate one route group at a time, such as alerts, then cases, then dashboard
-  read models.
-- Update the Vite proxy to point the migrated routes to FastAPI.
-- Verify reads, mutations, errors, and live updates in the browser before
-  switching the next group.
-- Remove the Express API only when no frontend code or deployed client depends
-  on it.
+- Keep route-contract tests aligned with the endpoints and response shapes used
+  by the frontend.
+- Verify reads, mutations, error responses, and SSE updates when the API
+  contract changes.
+- The Express server has been removed; keep the Vite proxy pointed at FastAPI.
 
 ### 2. Add persistent application storage
 
@@ -265,11 +261,10 @@ without introducing every infrastructure dependency at once.
 
 For the next useful milestone, prioritize:
 
-1. FastAPI API contract and route-by-route frontend migration.
-2. PostgreSQL, SQLAlchemy 2, and Alembic.
-3. Authentication/authorization before any network-accessible deployment.
-4. Pytest coverage and documented, normalized event ingestion.
-5. Reliable, tested detections mapped to ATT&CK.
+1. PostgreSQL, SQLAlchemy 2, and Alembic.
+2. Authentication/authorization before any network-accessible deployment.
+3. Pytest coverage and documented, normalized event ingestion.
+4. Reliable, tested detections mapped to ATT&CK.
 
 Defer Kafka, OpenSearch, Keycloak, MinIO, Celery, and the full monitoring stack
 until a concrete feature or measured operational need calls for them. Docker

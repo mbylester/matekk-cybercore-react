@@ -1,15 +1,21 @@
-# FastAPI backend scaffold
+# FastAPI backend
 
-This folder structure is reserved for the planned FastAPI backend and initial
-threat-detection work. Python modules and tests are placeholders only; no API,
-detection logic, or data persistence has been implemented.
+FastAPI is the single API server for both the dashboard and the detection
+agent endpoints. Dashboard routes currently preserve the prior Express
+response shapes using in-memory mock data; detection alerts and agent records
+are stored in SQLite.
 
-- `app/api/routes/`: API route modules
-- `app/core/`: application configuration
-- `app/models/` and `app/schemas/`: internal and API data models
-- `app/services/`: detection engine and rule-loading modules
-- `app/repositories/`: data-access modules
-- `app/rules/`: future detection rule definitions
-- `tests/`: API and detection tests
+Run locally from the repository root:
 
-The existing Express server remains unchanged.
+```powershell
+python -m pip install -r backend\requirements-dev.txt
+$env:SIEM_KEY = "change-this-to-a-private-value"
+python -m uvicorn app.main:app --app-dir backend --reload --port 8000
+```
+
+The frontend development proxy forwards `/api/*` to port 8000. Interactive API
+documentation is available at `http://localhost:8000/docs`.
+
+`POST /api/events` requires the `X-API-Key` header. Dashboard routes and
+detection-agent read routes are not yet protected by analyst authentication;
+do not expose this prototype to untrusted networks.

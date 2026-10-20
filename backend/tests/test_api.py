@@ -22,8 +22,8 @@ def test_agent_reads_are_public(monkeypatch):
     monkeypatch.setattr(routes.database, "get_agents", lambda: [{"agent_id": "a1"}])
     monkeypatch.setattr(routes.database, "get_alerts", lambda *args: [{"id": 1}])
 
-    assert client.get("/api/agents").json() == [{"agent_id": "a1"}]
-    assert client.get("/api/alerts").json() == [{"id": 1}]
+    assert client.get("/api/detection/agents").json() == [{"agent_id": "a1"}]
+    assert client.get("/api/detection/alerts").json() == [{"id": 1}]
 
 
 def test_event_ingestion_requires_key(monkeypatch):

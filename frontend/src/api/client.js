@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
 const BASE = "/api";
-const AGENT_API = "/agent-api";
 
 async function get(path) {
   const res = await fetch(`${BASE}${path}`);
@@ -57,20 +56,14 @@ export const api = {
   setAlertStatus: (id, status) => patch(`/alerts/${id}`, { status })
 };
 
-async function getAgentAPI(path) {
-  const res = await fetch(`${AGENT_API}${path}`);
-  if (!res.ok) throw new Error(`GET ${path} failed: ${res.status}`);
-  return res.json();
-}
-
 export const detectionAgentApi = {
-  health: () => getAgentAPI("/health"),
-  agents: () => getAgentAPI("/api/agents"),
-  alerts: () => getAgentAPI("/api/alerts")
+  health: () => get("/health"),
+  agents: () => get("/detection/agents"),
+  alerts: () => get("/detection/alerts")
 };
 
 /**
- * Subscribes to the backend's SSE stream (/api/stream) for live threat-feed
+ * Subscribes to the API's SSE stream (/api/stream) for live threat-feed
  * lines and alert-status updates. Falls back to "disconnected" if the
  * backend isn't running — the UI should degrade gracefully, not crash.
  */

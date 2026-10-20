@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 
 const BASE = "/api";
+const AGENT_BASE = "/agent-api";
 
 async function get(path) {
   const res = await fetch(`${BASE}${path}`);
   if (!res.ok) throw new Error(`GET ${path} failed: ${res.status}`);
+  return res.json();
+}
+
+async function getAgent(path) {
+  const res = await fetch(`${AGENT_BASE}${path}`);
+  if (!res.ok) throw new Error(`GET FastAPI ${path} failed: ${res.status}`);
   return res.json();
 }
 
@@ -57,9 +64,9 @@ export const api = {
 };
 
 export const detectionAgentApi = {
-  health: () => get("/health"),
-  agents: () => get("/detection/agents"),
-  alerts: () => get("/detection/alerts")
+  health: () => getAgent("/health"),
+  agents: () => getAgent("/api/agents"),
+  alerts: () => getAgent("/api/alerts")
 };
 
 /**

@@ -1,22 +1,21 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Grid, Paper, Box, Typography, Button, Stack, CircularProgress } from "@mui/material";
-import FolderIcon from "@mui/icons-material/FolderOpenOutlined";
-import WarnIcon from "@mui/icons-material/WarningAmberOutlined";
-import SpeedIcon from "@mui/icons-material/SpeedOutlined";
-import BoltIcon from "@mui/icons-material/BoltOutlined";
+import AgentIcon from "@mui/icons-material/DnsOutlined";
+import DetectionIcon from "@mui/icons-material/NotificationsActiveOutlined";
+import SeverityIcon from "@mui/icons-material/ReportProblemOutlined";
+import OnlineIcon from "@mui/icons-material/CloudDoneOutlined";
 import RefreshIcon from "@mui/icons-material/RefreshRounded";
 import DownloadIcon from "@mui/icons-material/DownloadRounded";
 import Layout from "../components/Layout.jsx";
 import StatCard from "../components/StatCard.jsx";
 import VolumeChart from "../components/VolumeChart.jsx";
 import SeverityDonut from "../components/SeverityDonut.jsx";
-import ThreatGauge from "../components/ThreatGauge.jsx";
 import LiveFeed from "../components/LiveFeed.jsx";
 import AlertsTable from "../components/AlertsTable.jsx";
 import CasesTable from "../components/CasesTable.jsx";
 import AlertDetailDrawer from "../components/AlertDetailDrawer.jsx";
-import { api } from "../api/client.js";
+import { api, detectionAgentApi } from "../api/client.js";
 import { useLive } from "../context/LiveContext.jsx";
 import GeoMap from "../components/GeoMap.jsx";
 import { useEntity } from "../context/Entity.jsx";
@@ -26,7 +25,6 @@ import { colors } from "../theme.js";
 import { useConsoleSettings } from "../context/ConsoleSettings.jsx";
 
 export default function Dashboard({ onOpenPalette }) {
-  const [stats, setStats] = useState(null);
   const [alerts, setAlerts] = useState([]);
   const [cases, setCases] = useState([]);
   const [volume, setVolume] = useState([]);
@@ -35,22 +33,28 @@ export default function Dashboard({ onOpenPalette }) {
   const { open: openEntity } = useEntity();
   const [ov, setOv] = useState(null);
   const [geo, setGeo] = useState({ target: null, origins: [] });
-  const [analysts, setAnalysts] = useState([]);
+  const [agents, setAgents] = useState([]);
+  const [fastApiConnected, setFastApiConnected] = useState(false);
   const [mitre, setMitre] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState(null);
-  const { connected, lines, lastUpdate } = useLive();
+  const { lines } = useLive();
   const { settings } = useConsoleSettings();
 
   async function refreshDashboard() {
     setRefreshing(true);
     const results = await Promise.allSettled([
-      api.stats(), api.alerts(), api.cases(), api.volume(),
-      api.analysts(), api.overview(), api.geo(), api.mitre()
+      detectionAgentApi.health(), detectionAgentApi.agents(), detectionAgentApi.alerts(),
+      api.cases(), api.volume(), api.overview(), api.geo(), api.mitre()
     ]);
-    const setters = [setStats, setAlerts, setCases, setVolume, setAnalysts, setOv, setGeo, setMitre];
+    const setters = [null, setAgents, setAlerts, setCases, setVolume, setOv, setGeo, setMitre];
     results.forEach((result, index) => {
-      if (result.status === "fulfilled") setters[index](result.value);
+      if (index === 0) {
+        setFastApiConnected(result.status === "fulfilled" && result.value.ok === true);
+      } else if (result.status === "fulfilled") {
+        const value = index === 2 ? result.value.map(toDashboardAlert) : result.value;
+        setters[index](value);
+      }
     });
     setUpdatedAt(new Date());
     setRefreshing(false);
@@ -79,22 +83,14 @@ export default function Dashboard({ onOpenPalette }) {
     }, 1000);
   }
 
-  useEffect(() => {
-    if (!lastUpdate) return;
-    setAlerts(prev => prev.map(a => a.id === lastUpdate.alert.id ? lastUpdate.alert : a));
-  }, [lastUpdate]);
-
   const topTech = mitre.flatMap(t => t.techniques.map(x => ({ ...x, tactic: t.tactic }))).sort((a, b) => b.count - a.count).slice(0, 5);
-
-  async function handleStatusChange(id, status) {
-    const updated = await api.setAlertStatus(id, status);
-    setAlerts(prev => prev.map(a => a.id === id ? updated : a));
-    setSelected(updated);
-  }
+  const onlineAgents = agents.filter(agent => agent.status === "active").length;
+  const highSeverityDetections = alerts.filter(alert => alert.severity === "high" || alert.severity === "critical").length;
+  const criticalDetections = alerts.filter(alert => alert.severity === "critical").length;
 
   return (
     <Layout title="Dashboard" subtitle="Unified view across SIEM detections, SOAR cases, and NIST CSF coverage"
-      connected={connected} onOpenPalette={onOpenPalette} topRight={(
+      connected={fastApiConnected} onOpenPalette={onOpenPalette} topRight={(
         <Stack direction="row" alignItems="center" gap={0.75}>
           <Typography sx={{ display: { xs: "none", lg: "block" }, fontSize: 11, color: colors.textFaint, mr: 0.5 }}>
             {updatedAt ? `Updated ${updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "Loading dashboard"}
@@ -129,16 +125,16 @@ export default function Dashboard({ onOpenPalette }) {
 
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard to="/cases" trend={ov?.trends.casesOpen} label="Open Cases" value={stats?.casesOpen ?? "—"} hint={`of ${stats?.casesTotal ?? "—"} total`} icon={<FolderIcon sx={{ fontSize: 16 }} />} tone={colors.accent} glow="rgba(var(--accent-rgb),0.3)" />
+          <StatCard label="Detection Agents" value={fastApiConnected ? agents.length : "—"} hint={fastApiConnected ? "registered with FastAPI" : "FastAPI unavailable"} icon={<AgentIcon sx={{ fontSize: 16 }} />} tone={colors.accent} glow="rgba(var(--accent-rgb),0.3)" />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard to="/alerts" trend={ov?.trends.alertsAssigned} label="Assigned Alerts" value={stats?.alertsAssigned ?? "—"} hint="awaiting triage" icon={<WarnIcon sx={{ fontSize: 16 }} />} tone={colors.warn} glow="rgba(255,182,72,0.3)" />
+          <StatCard to="/detection-agents" label="Detections" value={fastApiConnected ? alerts.length : "—"} hint="latest 100 from FastAPI" icon={<DetectionIcon sx={{ fontSize: 16 }} />} tone={colors.warn} glow="rgba(255,182,72,0.3)" />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard to="/mitre" trend={ov?.trends.mttd} label="Mean Time to Detect" value={stats ? `${stats.mttdMinutes}m` : "—"} hint="rolling 30 days" icon={<SpeedIcon sx={{ fontSize: 16 }} />} tone={colors.ok} glow="rgba(52,211,153,0.3)" />
+          <StatCard to="/detection-agents" label="High / Critical" value={fastApiConnected ? highSeverityDetections : "—"} hint={fastApiConnected ? `${criticalDetections} critical detections` : "waiting for FastAPI"} icon={<SeverityIcon sx={{ fontSize: 16 }} />} tone={colors.crit} glow="rgba(255,92,122,0.3)" />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard to="/playbooks" trend={ov?.trends.mttr} label="Mean Time to Respond" value={stats ? `${stats.mttrMinutes}m` : "—"} hint="rolling 30 days" icon={<BoltIcon sx={{ fontSize: 16 }} />} tone={colors.crit} glow="rgba(255,92,122,0.3)" />
+          <StatCard label="Agents Online" value={fastApiConnected ? onlineAgents : "—"} hint={fastApiConnected ? `of ${agents.length} registered` : "waiting for FastAPI"} icon={<OnlineIcon sx={{ fontSize: 16 }} />} tone={colors.ok} glow="rgba(255,92,122,0.3)" />
         </Grid>
       </Grid>
 
@@ -180,8 +176,15 @@ export default function Dashboard({ onOpenPalette }) {
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} md={5}>
           <Paper sx={{ p: "20px 22px", borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
-            <PanelHead title="Threat Level" meta="Composite score" />
-            <ThreatGauge value={stats?.threatLevel ?? 0} />
+            <PanelHead title="FastAPI Detection Service" meta="Health check" />
+            <Box sx={{ minHeight: 150, display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", gap: 1 }}>
+              <Typography sx={{ fontSize: 22, fontWeight: 800, color: fastApiConnected ? colors.ok : colors.crit }}>
+                {fastApiConnected ? "Connected" : "Unavailable"}
+              </Typography>
+              <Typography sx={{ fontSize: 12, color: colors.textFaint, textAlign: "center" }}>
+                {fastApiConnected ? `${onlineAgents} of ${agents.length} agents active · ${alerts.length} detections loaded` : "Start the FastAPI service and refresh to load agents and detections."}
+              </Typography>
+            </Box>
           </Paper>
         </Grid>
         <Grid item xs={12} md={7}>
@@ -252,14 +255,16 @@ export default function Dashboard({ onOpenPalette }) {
 
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} md={6}>
-          <Panel title="Analyst Workload & SLA" meta="Current shift">
-            {analysts.map(a => (
-              <Box key={a.name} onClick={() => navigate("/cases")} sx={{ display: "grid", gridTemplateColumns: "130px 1fr 90px", alignItems: "center", gap: 1.5, mb: 1, p: "6px 8px", borderRadius: "8px", cursor: "pointer", "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.07)" } }}>
-                <Box><Typography sx={{ fontSize: 13, fontWeight: 600 }}>{a.name}</Typography><Typography sx={{ fontSize: 11, color: colors.textFaint }}>{a.role}</Typography></Box>
-                <Bar value={a.sla} color={a.sla >= 95 ? colors.ok : a.sla >= 90 ? colors.warn : colors.crit} />
-                <Typography sx={{ fontSize: 11.5, color: colors.textDim, textAlign: "right" }}>{a.open} open · {a.resolved} done</Typography>
+          <Panel title="Detection Agent Fleet" meta={fastApiConnected ? `${onlineAgents} active · ${agents.length - onlineAgents} disconnected` : "FastAPI unavailable"}>
+            {agents.map(agent => (
+              <Box key={agent.agent_id} sx={{ display: "grid", gridTemplateColumns: "1fr 110px 100px", alignItems: "center", gap: 1.5, mb: 1, p: "6px 8px", borderRadius: "8px" }}>
+                <Box><Typography sx={{ fontSize: 13, fontWeight: 600 }}>{agent.hostname}</Typography><Typography sx={{ fontSize: 11, color: colors.textFaint }}>{agent.agent_id}</Typography></Box>
+                <Typography sx={{ fontSize: 11.5, color: colors.textDim }}>{agent.last_seen ? new Date(agent.last_seen * 1000).toLocaleString() : "No heartbeat"}</Typography>
+                <Typography sx={{ fontSize: 11, fontWeight: 700, color: agent.status === "active" ? colors.ok : colors.textFaint, textAlign: "right", textTransform: "capitalize" }}>{agent.status || "unknown"}</Typography>
               </Box>
             ))}
+            {fastApiConnected && agents.length === 0 && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>No agents have checked in yet.</Typography>}
+            {!fastApiConnected && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>Agent status will appear when FastAPI is available.</Typography>}
           </Panel>
         </Grid>
         <Grid item xs={12} md={6}>
@@ -308,7 +313,7 @@ export default function Dashboard({ onOpenPalette }) {
         </Box>
       </Paper>
 
-      <AlertDetailDrawer alert={selected} onClose={() => setSelected(null)} onStatusChange={handleStatusChange} />
+      <AlertDetailDrawer alert={selected} onClose={() => setSelected(null)} readOnly />
     </Layout>
   );
 }
@@ -320,4 +325,20 @@ function PanelHead({ title, meta }) {
       <Typography sx={{ fontSize: 11.5, color: colors.textFaint }}>{meta}</Typography>
     </Box>
   );
+}
+
+function toDashboardAlert(alert) {
+  const severity = alert.level >= 12 ? "critical" : alert.level >= 8 ? "high" : alert.level >= 5 ? "medium" : "low";
+  return {
+    id: String(alert.id),
+    title: alert.description,
+    classification: `Rule #${alert.rule_id} · ${alert.agent_id}`,
+    attacker: alert.source_ip || "Unknown",
+    target: alert.hostname || "Unknown",
+    severity,
+    status: "new",
+    source: "FastAPI detection",
+    time: new Date(alert.ts * 1000).toISOString(),
+    evidence: alert.log
+  };
 }

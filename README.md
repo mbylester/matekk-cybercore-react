@@ -81,8 +81,8 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 | Tables | TanStack Table, TanStack Virtual (virtualized Alerts table) |
 | Live data | Server-Sent Events (`/api/stream`) |
 | Backend | Python FastAPI, including dashboard API and detection-event ingestion |
-| Data (current) | In-memory dashboard fixtures in `backend/app/data/mock_data.json`; detection alerts and agent records in SQLite |
-| Infra stubs | `docker-compose.yml` for PostgreSQL, Redis, OpenSearch and MinIO (not wired in yet) |
+| Data (current) | Dashboard/case fixtures remain in memory; detection alerts and agent records use Supabase PostgreSQL |
+| Infra stubs | PostgreSQL is used by detection storage; Redis, OpenSearch and MinIO are not wired into the application |
 
 ## Getting started
 
@@ -201,8 +201,11 @@ To re-skin the app, edit the two palette objects.
 
 ## Project status
 
-The frontend uses the migrated FastAPI routes. Dashboard fixture data is still
-mock-backed; detection alerts and agent records use SQLite.
+The frontend uses the migrated FastAPI routes. Dashboard fixture data remains
+mock-backed; detection alerts and agent records use Supabase PostgreSQL. The
+initial Alembic migration is applied. Analyst authentication and role-based
+authorization are not implemented, so do not expose the prototype to untrusted
+networks.
 
 | Spec item | Status | Notes |
 |---|---|---|
@@ -210,22 +213,18 @@ mock-backed; detection alerts and agent records use SQLite.
 | Component library | Done | MUI v5 |
 | Charts | Done | Recharts (ECharts and Superset embeds not used) |
 | Virtualized data tables | Done | TanStack Table + Virtual on Alerts. The Threat Intel and Assets tables are not virtualized |
-| WebSockets or SSE | Done | SSE |
+| API migration | Done | Dashboard and detection API routes use FastAPI; Express server removed |
+| PostgreSQL / SQLAlchemy / Alembic | Partially done | Migration applied; detection agents and alerts persist. Dashboard and case data remain mock-backed |
+| Analyst authentication / RBAC | Not started | Event ingestion uses a machine API key; analyst routes have no analyst authentication |
+| Event ingestion | Partially done | Authenticated synchronous FastAPI ingestion exists; no collector or Redis buffer |
+| WebSockets or SSE | Partial | SSE works, but its feed is simulated/in-process |
 | OpenSearch / Elastic | Not started | `/api/search` returns a fixed stub |
-| PostgreSQL | Not started | Dashboard data is mock-backed and resets on backend restart; detection alerts use SQLite |
-| Redis | Not started | An in-process async task simulates a feed publisher |
+| Redis | Not started | Not used for ingestion or background jobs |
 | S3 / MinIO | Not started | |
 
 ## Roadmap
 
-For the phased backend/tooling plan, see [Tools and Implementation Roadmap](./docs/TOOLS_AND_IMPLEMENTATION_ROADMAP.md).
-
-1. **Persistence:** replace the dashboard mock store with PostgreSQL using SQLAlchemy and Alembic.
-2. **Search:** index alerts and cases in OpenSearch and implement `POST /api/search` against it.
-3. **Live feed:** replace the simulated feed loop in `backend/app/main.py` with Redis Streams or a pub/sub channel fed by authorized event sources.
-4. **Authentication:** add sessions or JWT and role-based access before exposing the app on a network.
-5. **Attachments and exports:** add `/api/cases/:id/attachments` with signed upload URLs backed by MinIO or S3.
-6. **More SOC features:** case timelines and notes, CSV export, notifications, real threat intel enrichment (VirusTotal, AbuseIPDB), and automated tests.
+See the consolidated [Tools and Implementation Roadmap](./docs/TOOLS_AND_IMPLEMENTATION_ROADMAP.md) for step-by-step scope, tool choices, completion status, and exit criteria.
 
 ## Troubleshooting
 

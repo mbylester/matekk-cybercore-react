@@ -23,6 +23,9 @@ change.
   `alembic_version`.
 - Kept machine event ingestion protected by the `X-API-Key` header. Analyst
   sign-in, role-based authorization, and audit logging are not implemented yet.
+- Consolidated the implementation roadmap with the proposed 12-step tool list,
+  updated completion statuses, and corrected older SQLite/project-status
+  documentation.
 
 ### Current limitations
 

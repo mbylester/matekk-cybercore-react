@@ -1,24 +1,42 @@
 # Tools and Implementation Roadmap
 
-This note turns the proposed SOC-platform stack into an incremental plan for
-MATEKK CYBERCORE. The goal is to replace mock data and split backend services
-without introducing every infrastructure dependency at once.
+This is the consolidated implementation plan for MATEKK CYBERCORE. It combines
+the proposed 12-step tool list with the current repository roadmap, notes
+completed work, and avoids adding infrastructure before the project needs it.
 
 ## Current starting point
 
-- The React frontend uses Vite and calls a single FastAPI API.
-- FastAPI serves the dashboard API with in-memory mock data; dashboard state
-  resets on restart.
-- FastAPI also provides event ingestion, SQLite-backed detection alerts, and
-  agent status.
-- `docker-compose.yml` contains PostgreSQL, Redis, OpenSearch, and MinIO
-  development services, but the application does not yet use them.
+- **Step 1 is complete:** the React frontend uses Vite and calls the migrated
+  FastAPI API; the Express API has been removed.
+- **Step 2 is partially complete:** Supabase PostgreSQL, SQLAlchemy models, and
+  Alembic migrations are configured. The initial migration is applied and the
+  schema check passed. Detection agents and alerts use PostgreSQL; dashboard,
+  case, and other fixture-backed data still uses in-memory state.
+- **Step 3 is not started:** event ingestion uses a shared `SIEM_KEY`, but
+  analyst sign-in, roles, and action auditing are not implemented. This must
+  be addressed before exposing the application to untrusted networks.
+- The FastAPI event endpoint accepts batches and runs existing deterministic
+  rules synchronously. No collector, normalized ECS/OCSF schema, or Redis
+  buffer is connected.
+- `docker-compose.yml` has development infrastructure services, but OpenSearch,
+  Redis, and MinIO are not wired into the application.
 - Treat mock dashboard indicators, ATT&CK counts, and integrations as examples,
   not live security data.
+
+## How this plan consolidates the proposed steps
+
+The proposed event-collection step becomes **Step 4** here, after analyst
+identity and authorization. That sequencing keeps ingestion and dashboard
+access from being exposed without user-level access control. The proposed
+authentication step is therefore pulled forward to **Step 3**. The remaining
+tools and goals are grouped into the matching phases below; optional tools
+remain optional until there is a concrete need.
 
 ## Recommended implementation phases
 
 ### 1. Maintain the migrated API contract
+
+**Status: Complete**
 
 **Tools**
 
@@ -39,6 +57,8 @@ without introducing every infrastructure dependency at once.
 
 ### 2. Add persistent application storage
 
+**Status: Partially complete**
+
 **Tools**
 
 - PostgreSQL as the system of record.
@@ -49,15 +69,22 @@ without introducing every infrastructure dependency at once.
 
 **Work and exit criteria**
 
-- Start with users, alerts, cases, assets, rules, and audit records that the
-  application actually needs.
-- Add migrations and indexes with the schema; don't rely on creating tables at
-  application import time.
+- The initial Supabase schema and Alembic migration are applied. Detection
+  agents and alerts now use SQLAlchemy/PostgreSQL.
+- Move dashboard alerts, cases, assets, and other application data off the
+  in-memory mock store in an incremental, frontend-compatible way.
+- Add users and audit records when analyst authentication and audited actions
+  are implemented; persist rules only if rule management becomes an
+  application feature.
+- Continue adding migrations and indexes with schema changes; don't rely on
+  creating tables at application import time.
 - Preserve IDs and relationships when replacing mock arrays.
-- Prove data survives an application restart and migrations can be applied to
-  a clean database.
+- Test persistence across application restarts and prove migrations work on a
+  clean database, including backup/restore expectations.
 
 ### 3. Add analyst identity and authorization
+
+**Status: Not started**
 
 **Tools**
 
@@ -75,8 +102,13 @@ without introducing every infrastructure dependency at once.
   cases, or isolating assets.
 - Audit who performed sensitive changes and when.
 - Do not store provider secrets or API keys in frontend code.
+- Enable authentication and role checks on dashboard and detection read/write
+  routes before making the service available to untrusted users. The existing
+  `SIEM_KEY` remains a separate machine-ingestion credential.
 
 ### 4. Collect and ingest security events
+
+**Status: Basic API path exists; collection and buffering are not implemented**
 
 **Tools**
 
@@ -98,8 +130,14 @@ without introducing every infrastructure dependency at once.
 - Start with direct-to-FastAPI ingestion; add a queue when the service needs
   buffering or processing must be decoupled from the request.
 - Test with authorized sample logs before connecting real systems.
+- The current `POST /api/events` accepts `log`, `fim`, and `process` batches,
+  runs rules synchronously, and stores resulting detection records in
+  PostgreSQL. Add explicit batch-size limits, durable failure handling, and
+  collector integration before treating it as production ingestion.
 
 ### 5. Normalize and enrich events
+
+**Status: Not started beyond basic Pydantic validation**
 
 **Tools**
 
@@ -124,6 +162,8 @@ without introducing every infrastructure dependency at once.
 
 ### 6. Make detections testable and traceable
 
+**Status: Partially complete**
+
 **Tools**
 
 - Start with deterministic rules in the existing FastAPI detection service.
@@ -143,8 +183,14 @@ without introducing every infrastructure dependency at once.
 - Test event volume/correlation thresholds against representative data and
   document expected false positives.
 - Keep response actions separate from detection logic.
+- Existing deterministic patterns include SSH authentication failures and
+  brute-force correlation, suspicious sudo activity, monitored-file changes,
+  and selected suspicious process command lines. They are not comprehensive
+  attack coverage; add representative tests and accurate ATT&CK mappings.
 
 ### 7. Add search and investigation
+
+**Status: Not started**
 
 **Tools**
 
@@ -165,6 +211,8 @@ without introducing every infrastructure dependency at once.
 
 ### 8. Manage alerts and cases
 
+**Status: Partially complete**
+
 **Tools**
 
 - FastAPI and PostgreSQL for a focused in-app workflow.
@@ -173,6 +221,9 @@ without introducing every infrastructure dependency at once.
 
 **Work and exit criteria**
 
+- A basic dashboard case workflow exists, but it uses in-memory mock data.
+  Detection alerts are stored separately in PostgreSQL and are not yet
+  integrated into the dashboard case workflow.
 - Link alerts to cases and store status history, ownership, notes, and evidence
   references.
 - Add audit history and authorization to analyst actions.
@@ -180,6 +231,8 @@ without introducing every infrastructure dependency at once.
   silently maintaining conflicting copies.
 
 ### 9. Integrate response and threat intelligence
+
+**Status: Not started; dashboard integrations are simulated**
 
 **Tools**
 
@@ -205,6 +258,8 @@ without introducing every infrastructure dependency at once.
 
 ### 10. Store evidence and attachments
 
+**Status: Not started**
+
 **Tools**
 
 - MinIO for a self-hosted S3-compatible development/test service, or managed S3
@@ -219,6 +274,8 @@ without introducing every infrastructure dependency at once.
 - Use private buckets and short-lived signed URLs; audit evidence access.
 
 ### 11. Monitor and operate the services
+
+**Status: Not started**
 
 **Tools**
 
@@ -237,6 +294,8 @@ without introducing every infrastructure dependency at once.
 - Add only the observability components that the deployment can maintain.
 
 ### 12. Build and deploy safely
+
+**Status: Development setup exists; production pipeline is not complete**
 
 **Tools**
 
@@ -259,16 +318,21 @@ without introducing every infrastructure dependency at once.
 
 ## Keep the initial stack small
 
-For the next useful milestone, prioritize:
+Recommended next priorities:
 
-1. PostgreSQL, SQLAlchemy 2, and Alembic.
-2. Authentication/authorization before any network-accessible deployment.
-3. Pytest coverage and documented, normalized event ingestion.
-4. Reliable, tested detections mapped to ATT&CK.
+1. Complete Step 2 by moving dashboard/case data to PostgreSQL and validating
+   restart persistence.
+2. Complete Step 3 analyst authentication, role authorization, and audit
+   logging before any network-accessible deployment.
+3. Harden Step 4 ingestion, document its contract, and add a collector only
+   when there is a real event source to connect.
+4. Normalize event data and expand tested detections with accurate ATT&CK
+   mappings.
+5. Add OpenSearch, Redis Streams, Kafka, Keycloak, MinIO, Celery, and the
+   observability stack only when a concrete feature or measured operational
+   need justifies them.
 
-Defer Kafka, OpenSearch, Keycloak, MinIO, Celery, and the full monitoring stack
-until a concrete feature or measured operational need calls for them. Docker
-Compose is already present, but its sample credentials and disabled
+Docker Compose is already present, but its sample credentials and disabled
 OpenSearch security are for local development only and must not be exposed as
 production configuration.
 

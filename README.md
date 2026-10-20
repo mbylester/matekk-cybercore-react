@@ -28,6 +28,7 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 | Overview | **Dashboard** | KPI cards (open cases, assigned alerts, MTTD, MTTR), 7-day alert volume, severity donut, threat-level gauge, live operations feed, analyst workload and SLA, top ATT&CK techniques, recent alerts and open cases |
 | Overview | **Threat Map** | Global attack map with animated arcs, top origins, attack types, plus a network topology tab and defense-stack coverage |
 | Investigation | **Alerts** | Virtualized, sortable table. Click a row to open a detail drawer with Acknowledge, Close and Escalate actions that update every open tab in real time |
+| Investigation | **Detection Agents** | FastAPI-backed agent status and rule-based detection alerts |
 | Investigation | **Cases** | Sortable case table with a detail drawer |
 | Investigation | **Search (SIEM)** | SPL-style query box wired to `POST /api/search` (stub) |
 | Intelligence | **MITRE ATT&CK** | Heatmap of 12 tactics and their techniques, shaded by detection count |
@@ -70,7 +71,7 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 | Charts | Recharts |
 | Tables | TanStack Table, TanStack Virtual (virtualized Alerts table) |
 | Live data | Server-Sent Events (`/api/stream`) |
-| Backend | Node.js, Express |
+| Backend | Node.js, Express dashboard API; optional Python FastAPI detection API |
 | Data (current) | In-memory mock data in `backend/data/mock.js` |
 | Infra stubs | `docker-compose.yml` for PostgreSQL, Redis, OpenSearch and MinIO (not wired in yet) |
 
@@ -101,7 +102,19 @@ npm install
 npm run dev
 ```
 
-Open **http://localhost:5173**. Vite proxies `/api/*` to the backend (see `frontend/vite.config.js`), so no CORS setup is needed.
+Open **http://localhost:5173**. Vite proxies `/api/*` to Express (see `frontend/vite.config.js`), so no CORS setup is needed.
+
+### Optional: FastAPI detection service
+
+The Detection Agents page uses the Python service for agent health and rule-based alerts. Start it from the repository root in a separate terminal:
+
+```powershell
+python -m pip install -r backend\requirements.txt
+$env:SIEM_KEY = "change-this-to-a-private-value"
+python -m uvicorn app.main:app --app-dir backend --reload --port 8000
+```
+
+Vite proxies `/agent-api/*` to FastAPI on port 8000. The service exposes `GET /health`, `GET /api/agents`, and `GET /api/alerts`. Send agent event batches to `POST /api/events` with the `X-API-Key` header; configure `SIEM_KEY` to a private value shared with trusted agents before using ingestion outside local development. The browser reads only the agent and alert endpoints and does not receive the ingestion key.
 
 > **Windows PowerShell note:** older versions of PowerShell do not support `&&`. Run each command on its own line, as shown above.
 

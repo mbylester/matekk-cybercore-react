@@ -1,7 +1,8 @@
 """HTTP API endpoints."""
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query
+from pydantic import ValidationError
 
 from ...repositories import database
 from ...services.detection_engine import analyze, Batch
@@ -18,6 +19,37 @@ def ingest(batch: Batch):
     alerts = sum(analyze(batch, ev) for ev in batch.events)
     return {"received": len(batch.events), "alerts": alerts}
 
+@router.post("/events/fluent-bit", dependencies=[Depends(require_key)])
+def ingest_fluent_bit(
+    records: list[dict] = Body(max_length=500),
+    agent_id: str = Header(...),
+    hostname: str = Header(...),
+):
+    """Ingest events from Fluent Bit."""
+    events = []
+    for index, record in enumerate(records):
+        fields = record.get("event", record)
+        if not isinstance(fields, dict):
+            raise HTTPException(
+                status_code=422,
+                detail=f"record {index} must be a JSON object",
+            )
+
+        event = dict(fields)
+        event.setdefault("source", "log")
+        events.append(event)
+
+    try:
+        batch = Batch(agent_id=agent_id, hostname=hostname, events=events)
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=exc.errors(include_input=False),
+        ) from exc
+
+    database.touch_agent(batch.agent_id, batch.hostname)
+    alerts = sum(analyze(batch, ev) for ev in batch.events)
+    return {"received": len(batch.events), "alerts": alerts}
 
 @router.get("/detection/alerts")
 def list_alerts(

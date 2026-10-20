@@ -1,0 +1,66 @@
+service:
+  flush: 5
+  daemon: off
+  log_level: info
+  http_server: off
+  storage.metrics: on
+
+parsers:
+  - name: json
+    format: json
+
+pipeline:
+  inputs:
+    - name: winlog
+      tag: windows.events
+      # Security includes Windows logon and audit events,; run Fluent Bit as admin. Security,Setup,Windows PowerShell,
+      channels: Application
+      interval_sec: 1
+      db: winlog.sqlite
+
+    - name: tail
+      tag: events.fim
+      path: collector/data/fim-*.jsonl
+      parser: json
+      db: fim.sqlite
+      read_from_head: true
+
+    - name: tail
+      tag: events.process
+      path: collector/data/process-*.jsonl
+      parser: json
+      db: process.sqlite
+      read_from_head: true
+
+  filters:
+    - name: modify
+      match: windows.events
+      Rename:
+        - Message message
+      Add:
+        - source log
+
+    - name: record_modifier
+      match: events.fim
+      record:
+        - source fim
+
+    - name: record_modifier
+      match: events.process
+      record:
+        - source process
+
+  outputs:
+    - name: http
+      match: "*"
+      host: 127.0.0.1
+      port: 8000
+      uri: /api/events/fluent-bit
+      format: json
+      json_date_key: timestamp
+      json_date_format: double
+      workers: 1
+      header:
+        - X-API-Key ${SIEM_KEY}
+        - agent-id ${HOSTNAME}
+        - hostname ${HOSTNAME}

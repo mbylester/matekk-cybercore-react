@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from sqlalchemy import create_engine, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload, sessionmaker
 
 from ..core.config import DATABASE_URL
@@ -69,6 +70,17 @@ def touch_agent(agent_id: str, hostname: str) -> None:
         if agent is None:
             agent = Agent(agent_id=agent_id, hostname=hostname, last_seen=now)
             session.add(agent)
+            try:
+                session.commit()
+                return
+            except IntegrityError:
+                session.rollback()
+                agent = session.get(Agent, agent_id)
+                if agent is None:
+                    raise
+
+                agent.hostname = hostname
+                agent.last_seen = now
         else:
             agent.hostname = hostname
             agent.last_seen = now

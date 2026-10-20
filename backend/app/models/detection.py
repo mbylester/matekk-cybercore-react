@@ -1,16 +1,74 @@
 import time
+from datetime import datetime
+from typing import Annotated, Literal, Union
 
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
 
-class Event(BaseModel):
-    """Event model for detection engine."""
-    ts: float = Field(default_factory=time.time)
-    source: str = Field(pattern="^(log|fim|process)$")
-    log: str
+
+class DetectionEvent(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    ts: float = Field(
+        default_factory=time.time,
+        validation_alias=AliasChoices("ts", "timestamp", "time"),
+    )
+    log: str = Field(validation_alias=AliasChoices("log", "message"))
+    level: str = ""
+
+    @field_validator("ts", mode="before")
+    @classmethod
+    def parse_timestamp(cls, value):
+        if isinstance(value, str):
+            try:
+                return float(value)
+            except ValueError:
+                return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+        return value
+
+
+class LogEvent(DetectionEvent):
+    source: Literal["log"]
+
+
+class FimEvent(DetectionEvent):
+    source: Literal["fim"]
+    file_path: str | None = None
+    change_type: str | None = None
+    user: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def build_log_message(cls, values):
+        if isinstance(values, dict) and not values.get("log") and not values.get("message"):
+            change_type = values.get("change_type")
+            file_path = values.get("file_path")
+            if change_type and file_path:
+                values["log"] = f"{change_type}: {file_path}"
+        return values
+
+
+class ProcessEvent(DetectionEvent):
+    source: Literal["process"]
+    process_name: str | None = None
+    command_line: str | None = None
+    pid: int | None = None
+    user: str | None = None
+    action: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def build_log_message(cls, values):
+        if isinstance(values, dict) and not values.get("log") and not values.get("message"):
+            values["log"] = values.get("command_line") or values.get("command") or values.get("process_name", "")
+        return values
+
+
+Event = Annotated[Union[LogEvent, FimEvent, ProcessEvent], Field(discriminator="source")]
 
 
 class Batch(BaseModel):
-    """Batch of events for detection     engine."""
+    """A bounded batch of normalized detection events."""
+
     agent_id: str
     hostname: str
-    events: list[Event]
+    events: list[Event] = Field(max_length=500)

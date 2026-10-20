@@ -214,6 +214,8 @@ The frontend is complete against the original spec. The storage layer is still m
 
 ## Roadmap
 
+For the phased backend/tooling plan, see [Tools and Implementation Roadmap](./docs/TOOLS_AND_IMPLEMENTATION_ROADMAP.md).
+
 1. **Persistence:** replace `backend/data/mock.js` with PostgreSQL (via `pg`, Prisma or Drizzle). SQLite is a good stepping stone if Docker is not available.
 2. **Search:** index alerts and cases in OpenSearch and implement `POST /api/search` against it.
 3. **Live feed:** replace the `setInterval` in `server.js` with a Redis `SUBSCRIBE` on a `threat-feed` channel, fed by Splunk or SOAR webhooks.

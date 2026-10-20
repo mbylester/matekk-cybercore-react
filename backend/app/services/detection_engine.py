@@ -15,12 +15,12 @@ def analyze(batch: Batch, ev: Event) -> int:
         m = rule["_rx"].search(ev.log)
         if not m:
             continue
-
+ 
         ip = m.groupdict().get("ip")
         save_alert(batch.agent_id, batch.hostname, ev.ts,
                    rule["id"], rule["level"], rule["desc"], ip, ev.log)
         fired += 1
-
+ 
         group = rule.get("group")
         if group and ip:
             fired += _correlate(batch, ev, group, ip)

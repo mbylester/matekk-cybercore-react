@@ -11,10 +11,11 @@ locally. It also documents what is and is not yet connected to Supabase.
   `SIEM_KEY`; it is not intended for browser-side use.
 - Runs the configured pattern rules and SSH-failure correlation against
   ingested events.
-- Stores detection agents and generated detection alerts in PostgreSQL through
-  SQLAlchemy.
+- Stores detection agents, generated detection alerts, and case management
+  records in PostgreSQL through SQLAlchemy.
 - Provides health endpoints and interactive OpenAPI documentation.
-- Provides dashboard endpoints whose data is still mock/in-memory state.
+- Provides dashboard analytics and prototype endpoints whose data is still
+  mock/in-memory state.
 
 There is currently no analyst login, OAuth2/OIDC integration, role-based
 authorization, or wired audit logging. Do not expose the prototype to an
@@ -75,8 +76,11 @@ python -m alembic -c backend\alembic.ini upgrade head
 python -m alembic -c backend\alembic.ini current
 ```
 
-The initial migration is `30e912bf5eb7_initial_schema.py`. Migrations update
-the schema; they do not move data from SQLite or mock fixtures.
+The initial migration is `30e912bf5eb7_initial_schema.py`. The case and alert
+pages use the `cases`, `case_notes`, `agents`, and `alerts` tables. Apply
+`alembic upgrade head` to add the persisted detection-alert status column.
+Migrations update the schema; they do not move data from SQLite or mock
+fixtures.
 
 ## Run the API
 
@@ -148,8 +152,11 @@ authorization are implemented.
 | `GET` | `/api/detection/agents` | List known agents | None currently |
 | `GET` | `/api/detection/alerts` | List detection alerts | None currently |
 | `GET` | `/api/stats` | Dashboard statistics (mock data) | None |
-| `GET` | `/api/alerts` | Dashboard alerts (mock data) | None |
-| `GET` | `/api/cases` | Dashboard cases (mock data) | None |
+| `GET` | `/api/alerts` | Detection alerts from PostgreSQL | None currently |
+| `PATCH` | `/api/alerts/{id}` | Persist an alert status change | None currently |
+| `GET` | `/api/cases` | Cases from PostgreSQL | None currently |
+| `POST` | `/api/cases` | Create a persistent case | None currently |
+| `PATCH` | `/api/cases/{id}` | Persist case status, owner, or note changes | None currently |
 | `GET` | `/api/stream` | Server-Sent Events dashboard feed | None |
 
 Dashboard endpoints and other routes are listed in the project's README and
@@ -157,9 +164,9 @@ in the interactive API docs at `/docs`.
 
 ## Persistence and security notes
 
-- Detection agents and alerts are stored in PostgreSQL. Dashboard fixtures and
-  dashboard case changes are currently in process memory and reset when the
-  backend restarts.
+- Detection agents, alerts, and cases are stored in PostgreSQL. Dashboard
+  analytics and other prototype fixtures remain in process memory and reset
+  when the backend restarts.
 - RLS is enabled on the application tables in the current Supabase database.
   Confirm the database role used by the backend: privileged roles may bypass
   RLS. RLS does not replace application authentication or authorization.
@@ -178,5 +185,6 @@ From the repository root:
 python -m pytest backend\tests -q
 ```
 
-The tests exercise API behavior and detection handling with test doubles; they
-do not prove every request path works against the live Supabase database.
+The tests exercise API behavior and persisted CRUD using an isolated SQLite
+test database; they do not prove every request path works against the live
+Supabase database.

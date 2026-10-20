@@ -29,6 +29,7 @@ class DetectionAlert(Base):
     hostname: Mapped[str] = mapped_column(String(128))
     rule_id: Mapped[int] = mapped_column(Integer)
     level: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(32), default="new", server_default="new")
     description: Mapped[str] = mapped_column(Text)
     source_ip: Mapped[Optional[str]] = mapped_column(String(45))
     log: Mapped[Optional[str]] = mapped_column(Text)

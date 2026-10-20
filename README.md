@@ -36,9 +36,9 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 |---|---|---|
 | Overview | **Dashboard** | KPI cards (open cases, assigned alerts, MTTD, MTTR), 7-day alert volume, severity donut, threat-level gauge, live operations feed, analyst workload and SLA, top ATT&CK techniques, recent alerts and open cases |
 | Overview | **Threat Map** | Global attack map with animated arcs, top origins, attack types, plus a network topology tab and defense-stack coverage |
-| Investigation | **Alerts** | Virtualized, sortable table. Click a row to open a detail drawer with Acknowledge, Close and Escalate actions that update every open tab in real time |
-| Investigation | **Detection Agents** | FastAPI-backed agent status and rule-based detection alerts |
-| Investigation | **Cases** | Sortable case table with a detail drawer |
+| Investigation | **Alerts** | Sortable, filterable alerts persisted from detection-agent events in Supabase; includes evidence and CSV export |
+| Investigation | **Detection Agents** | Supabase-backed agent status and rule-based detection alerts |
+| Investigation | **Cases** | Supabase-backed case management with persistent status, owner, and notes |
 | Investigation | **Search (SIEM)** | SPL-style query box wired to `POST /api/search` (stub) |
 | Intelligence | **MITRE ATT&CK** | Heatmap of 12 tactics and their techniques, shaded by detection count |
 | Intelligence | **Threat Intel** | IOC watchlist (IP, domain, hash, URL) with reputation score, verdict, source, tags, type filter and text search |
@@ -81,7 +81,7 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 | Tables | TanStack Table, TanStack Virtual (virtualized Alerts table) |
 | Live data | Server-Sent Events (`/api/stream`) |
 | Backend | Python FastAPI, including dashboard API and detection-event ingestion |
-| Data (current) | Dashboard/case fixtures remain in memory; detection alerts and agent records use Supabase PostgreSQL |
+| Data (current) | Alerts, agents, and cases use Supabase PostgreSQL; dashboard analytics and other prototype fixtures remain in memory |
 | Infra stubs | PostgreSQL is used by detection storage; Redis, OpenSearch and MinIO are not wired into the application |
 
 ## Getting started
@@ -162,9 +162,10 @@ Dashboard routes are served from FastAPI at `http://localhost:8000` and proxied 
 | Method | Route | Description |
 |---|---|---|
 | GET | `/api/stats` | Dashboard KPIs |
-| GET | `/api/alerts` | All alerts |
-| PATCH | `/api/alerts/:id` | Update alert status (broadcasts `alert-update` over SSE) |
+| GET | `/api/alerts` | Detection-agent alerts stored in PostgreSQL |
+| PATCH | `/api/alerts/:id` | Persist alert status and broadcast `alert-update` over SSE |
 | GET | `/api/cases` | All cases |
+| PATCH | `/api/cases/:id` | Persist case status, owner, or note |
 | GET | `/api/volume` | 7-day alert volume |
 | GET | `/api/csf` | NIST CSF 2.0 coverage |
 | GET | `/api/network` | Network topology nodes and links |
@@ -201,11 +202,11 @@ To re-skin the app, edit the two palette objects.
 
 ## Project status
 
-The frontend uses the migrated FastAPI routes. Dashboard fixture data remains
-mock-backed; detection alerts and agent records use Supabase PostgreSQL. The
-initial Alembic migration is applied. Analyst authentication and role-based
-authorization are not implemented, so do not expose the prototype to untrusted
-networks.
+The frontend uses the migrated FastAPI routes. Alerts, agents, and cases use
+Supabase PostgreSQL; dashboard analytics and other prototype fixtures remain
+mock-backed. Apply pending Alembic migrations before starting the updated
+backend. Analyst authentication and role-based authorization are not
+implemented, so do not expose the prototype to untrusted networks.
 
 | Spec item | Status | Notes |
 |---|---|---|
@@ -214,7 +215,7 @@ networks.
 | Charts | Done | Recharts (ECharts and Superset embeds not used) |
 | Virtualized data tables | Done | TanStack Table + Virtual on Alerts. The Threat Intel and Assets tables are not virtualized |
 | API migration | Done | Dashboard and detection API routes use FastAPI; Express server removed |
-| PostgreSQL / SQLAlchemy / Alembic | Partially done | Migration applied; detection agents and alerts persist. Dashboard and case data remain mock-backed |
+| PostgreSQL / SQLAlchemy / Alembic | Partially done | Detection agents, alerts, and cases persist. Dashboard analytics and other fixtures remain mock-backed |
 | Analyst authentication / RBAC | Not started | Event ingestion uses a machine API key; analyst routes have no analyst authentication |
 | Event ingestion | Partially done | Authenticated synchronous FastAPI ingestion exists; no collector or Redis buffer |
 | WebSockets or SSE | Partial | SSE works, but its feed is simulated/in-process |

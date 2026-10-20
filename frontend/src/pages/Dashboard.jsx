@@ -38,7 +38,7 @@ export default function Dashboard({ onOpenPalette }) {
   const [mitre, setMitre] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState(null);
-  const { lines } = useLive();
+  const { connected: feedConnected, lines } = useLive();
   const { settings } = useConsoleSettings();
 
   async function refreshDashboard() {
@@ -189,7 +189,7 @@ export default function Dashboard({ onOpenPalette }) {
         </Grid>
         <Grid item xs={12} md={7}>
           <Paper sx={{ p: "20px 22px", borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
-            <PanelHead title="Live Operations Feed" meta={connected ? "Streaming via SSE" : "Backend not running"} />
+            <PanelHead title="Live Operations Feed" meta={feedConnected ? "Streaming via SSE" : "Backend not running"} />
             <LiveFeed lines={lines} />
           </Paper>
         </Grid>
@@ -259,7 +259,7 @@ export default function Dashboard({ onOpenPalette }) {
             {agents.map(agent => (
               <Box key={agent.agent_id} sx={{ display: "grid", gridTemplateColumns: "1fr 110px 100px", alignItems: "center", gap: 1.5, mb: 1, p: "6px 8px", borderRadius: "8px" }}>
                 <Box><Typography sx={{ fontSize: 13, fontWeight: 600 }}>{agent.hostname}</Typography><Typography sx={{ fontSize: 11, color: colors.textFaint }}>{agent.agent_id}</Typography></Box>
-                <Typography sx={{ fontSize: 11.5, color: colors.textDim }}>{agent.last_seen ? new Date(agent.last_seen * 1000).toLocaleString() : "No heartbeat"}</Typography>
+                <Typography sx={{ fontSize: 11.5, color: colors.textDim }}>{agent.last_seen ? toBackendDate(agent.last_seen).toLocaleString() : "No heartbeat"}</Typography>
                 <Typography sx={{ fontSize: 11, fontWeight: 700, color: agent.status === "active" ? colors.ok : colors.textFaint, textAlign: "right", textTransform: "capitalize" }}>{agent.status || "unknown"}</Typography>
               </Box>
             ))}
@@ -329,6 +329,7 @@ function PanelHead({ title, meta }) {
 
 function toDashboardAlert(alert) {
   const severity = alert.level >= 12 ? "critical" : alert.level >= 8 ? "high" : alert.level >= 5 ? "medium" : "low";
+  const parsedTime = toBackendDate(alert.ts);
   return {
     id: String(alert.id),
     title: alert.description,
@@ -338,7 +339,14 @@ function toDashboardAlert(alert) {
     severity,
     status: "new",
     source: "FastAPI detection",
-    time: new Date(alert.ts * 1000).toISOString(),
+    time: Number.isNaN(parsedTime.getTime()) ? "" : parsedTime.toISOString(),
     evidence: alert.log
   };
+}
+
+function toBackendDate(value) {
+  if (typeof value === "number" || (typeof value === "string" && /^\d+(?:\.\d+)?$/.test(value))) {
+    return new Date(Number(value) * 1000);
+  }
+  return new Date(value);
 }

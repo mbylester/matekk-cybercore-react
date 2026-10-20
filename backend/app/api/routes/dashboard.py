@@ -3,13 +3,14 @@ import math
 import random
 from collections import Counter
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ...data.mock_store import state
+from ...repositories import database
 
 router = APIRouter()
 _stream_clients: set[asyncio.Queue] = set()
@@ -20,12 +21,12 @@ class SearchRequest(BaseModel):
 
 
 class CreateCaseRequest(BaseModel):
-    title: str | None = None
-    severity: str = "medium"
+    title: str | None = Field(default=None, max_length=128)
+    severity: Literal["low", "medium", "high", "critical"] = "medium"
 
 
 class UpdateAlertRequest(BaseModel):
-    status: str | None = None
+    status: Literal["new", "acknowledged", "investigating", "closed"] | None = None
 
 
 class UpdateCaseRequest(BaseModel):
@@ -43,6 +44,31 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def _severity_label(level: int) -> str:
+    if level >= 12:
+        return "critical"
+    if level >= 8:
+        return "high"
+    if level >= 5:
+        return "medium"
+    return "low"
+
+
+def _frontend_alert(alert: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": str(alert["id"]),
+        "title": alert["description"],
+        "classification": f"Rule #{alert['rule_id']} · {alert['hostname']}",
+        "attacker": alert["source_ip"] or "Unknown",
+        "target": alert["hostname"],
+        "severity": _severity_label(alert["level"]),
+        "status": alert["status"],
+        "source": "Detection Agent",
+        "time": alert["ts"],
+        "evidence": alert["log"],
+    }
+
+
 @router.get("/stats")
 def get_stats():
     return state["stats"]
@@ -50,68 +76,43 @@ def get_stats():
 
 @router.get("/alerts")
 def get_alerts():
-    return state["alerts"]
+    return [_frontend_alert(alert) for alert in database.get_alerts()]
 
 
 @router.patch("/alerts/{alert_id}")
 async def update_alert(alert_id: str, body: UpdateAlertRequest):
-    alert = next((item for item in state["alerts"] if item["id"] == alert_id), None)
+    alert = database.update_alert_status(alert_id, body.status)
     if alert is None:
         raise HTTPException(status_code=404, detail="not found")
-    if body.status:
-        alert["status"] = body.status
-    await broadcast("alert-update", alert)
-    return alert
+    updated = _frontend_alert(alert)
+    await broadcast("alert-update", updated)
+    return updated
 
 
 @router.get("/cases")
 def get_cases():
-    return state["cases"]
+    return database.get_cases()
 
 
 @router.post("/cases", status_code=201)
 async def create_case(body: CreateCaseRequest):
-    if not body.title:
+    title = (body.title or "").strip()
+    if not title:
         raise HTTPException(status_code=400, detail="title required")
-    numbers = [int(item["id"][2:]) for item in state["cases"] if item["id"].startswith("C-")]
-    number = max(numbers, default=0) + 1
-    case = {
-        "id": f"C-{number:03d}",
-        "title": body.title,
-        "owner": "Tier 1 Analyst",
-        "status": "open",
-        "severity": body.severity,
-        "opened": datetime.now(timezone.utc).date().isoformat(),
-        "notes": [],
-    }
-    state["cases"].insert(0, case)
-    state["stats"]["casesOpen"] = state["stats"].get("casesOpen", 0) + 1
-    state["stats"]["casesTotal"] = state["stats"].get("casesTotal", 0) + 1
+    case = database.create_case(title, body.severity)
     await broadcast("feed", {
-        "tag": "iris", "level": "", "text": f"Case {case['id']} created: {body.title}", "ts": _now_iso()
+        "tag": "iris", "level": "", "text": f"Case {case['id']} created: {title}", "ts": _now_iso()
     })
     return case
 
 
 @router.patch("/cases/{case_id}")
 async def update_case(case_id: str, body: UpdateCaseRequest):
-    case = next((item for item in state["cases"] if item["id"] == case_id), None)
-    if case is None:
-        raise HTTPException(status_code=404, detail="not found")
     if body.status and body.status not in {"open", "investigating", "closed"}:
         raise HTTPException(status_code=400, detail="invalid status")
-    if body.status:
-        was_open = case["status"] != "closed"
-        case["status"] = body.status
-        is_open = case["status"] != "closed"
-        if was_open != is_open:
-            state["stats"]["casesOpen"] += 1 if is_open else -1
-    if body.owner and body.owner.strip():
-        case["owner"] = body.owner.strip()
-    if body.note and body.note.strip():
-        case.setdefault("notes", []).insert(0, {
-            "text": body.note.strip(), "author": "SOC Analyst", "createdAt": _now_iso()
-        })
+    case = database.update_case(case_id, body.status, body.owner, body.note)
+    if case is None:
+        raise HTTPException(status_code=404, detail="not found")
     await broadcast("feed", {
         "tag": "iris",
         "level": "" if case["status"] == "closed" else "warn",
@@ -235,9 +236,10 @@ def get_entity(value: str):
     if asset:
         keys.update({asset["ip"].lower(), asset["hostname"].lower()})
     related = [
-        item for item in state["alerts"]
-        if (item.get("attacker") or "").lower() in keys
-        or (item.get("target") or "").lower() in keys
+        _frontend_alert(item)
+        for item in database.get_alerts()
+        if (item.get("source_ip") or "").lower() in keys
+        or (item.get("hostname") or "").lower() in keys
     ]
     risk = min(100, max(
         ioc["score"] if ioc else 0,

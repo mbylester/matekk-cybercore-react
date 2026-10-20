@@ -14,7 +14,8 @@ function severity(level) {
 }
 
 function formatTime(timestamp) {
-  return new Date(timestamp * 1000).toLocaleString();
+  const date = new Date(typeof timestamp === "number" ? timestamp * 1000 : timestamp);
+  return Number.isNaN(date.getTime()) ? "Unknown" : date.toLocaleString();
 }
 
 export default function DetectionAgents({ onOpenPalette }) {
@@ -75,7 +76,7 @@ export default function DetectionAgents({ onOpenPalette }) {
                 }}>
                   <Typography sx={{ fontSize: 13, fontWeight: 700 }}>{agent.hostname}</Typography>
                   <Typography sx={{ fontSize: 12, color: colors.textDim }}>{agent.agent_id}</Typography>
-                  <Typography sx={{ fontSize: 12, color: colors.textFaint }}>{new Date(agent.last_seen * 1000).toLocaleString()}</Typography>
+                  <Typography sx={{ fontSize: 12, color: colors.textFaint }}>{formatTime(agent.last_seen)}</Typography>
                   <Chip size="small" label={agent.status} color={agent.status === "active" ? "success" : "default"} />
                 </Box>
               ))}

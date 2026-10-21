@@ -2,8 +2,15 @@ service:
   flush: 5
   daemon: off
   log_level: info
-  http_server: off
+  http_server: on
+  http_listen: 127.0.0.1
+  http_port: 2020
   storage.metrics: on
+  storage.path: collector/storage
+  storage.sync: normal
+  storage.checksum: on
+  storage.backlog.mem_limit: 20M
+  storage.keep.rejected: on
 
 parsers:
   - name: json
@@ -13,10 +20,11 @@ pipeline:
   inputs:
     - name: winlog
       tag: windows.events
-      # Security includes Windows logon and audit events,; run Fluent Bit as admin. Security,Setup,Windows PowerShell,
-      channels: Application
+      # Add Security only when needed; it includes high-volume logon and audit events.
+      channels: Setup,Windows PowerShell,Microsoft-Windows-Sysmon/Operational,Application
       interval_sec: 1
       db: winlog.sqlite
+      storage.type: filesystem
 
     - name: tail
       tag: events.fim
@@ -24,6 +32,7 @@ pipeline:
       parser: json
       db: fim.sqlite
       read_from_head: true
+      storage.type: filesystem
 
     - name: tail
       tag: events.process
@@ -31,6 +40,7 @@ pipeline:
       parser: json
       db: process.sqlite
       read_from_head: true
+      storage.type: filesystem
 
   filters:
     - name: modify
@@ -60,6 +70,8 @@ pipeline:
       json_date_key: timestamp
       json_date_format: double
       workers: 1
+      retry_limit: false
+      storage.total_limit_size: 1G
       header:
         - X-API-Key ${SIEM_KEY}
         - agent-id ${HOSTNAME}

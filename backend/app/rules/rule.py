@@ -19,9 +19,9 @@ RULES = [
          rx=r"sudo:.*COMMAND="),
     # --- file integrity monitoring (message is "<change>: <path>")
     dict(id=3002, level=12, source="fim", desc="Critical system file changed",
-         rx=r"^(modified|created|deleted): /etc/(passwd|shadow|sudoers|ssh/sshd_config)"),
+         rx=r"^(modified|created|deleted|creation_time_changed): /etc/(passwd|shadow|sudoers|ssh/sshd_config)"),
     dict(id=3001, level=7, source="fim", desc="Monitored file changed",
-         rx=r"^(modified|created|deleted): "),
+         rx=r"^(modified|created|deleted|creation_time_changed): "),
     # --- process monitoring (message is the command line)
     dict(id=4001, level=13, source="process", desc="Possible reverse shell",
          rx=r"(/dev/tcp/|\bnc(at)?\b.*\s-e\s|\bsocat\b.*exec:)"),

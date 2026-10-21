@@ -16,8 +16,9 @@ completed work, and avoids adding infrastructure before the project needs it.
   analyst sign-in, roles, and action auditing are not implemented. This must
   be addressed before exposing the application to untrusted networks.
 - The FastAPI event endpoint accepts batches and runs existing deterministic
-  rules synchronously. No collector, normalized ECS/OCSF schema, or Redis
-  buffer is connected.
+  rules synchronously. A Windows Fluent Bit configuration is connected to the
+  endpoint and has passed a local delivery test. A normalized ECS/OCSF schema
+  and Redis buffer are not connected.
 - `docker-compose.yml` has development infrastructure services, but OpenSearch,
   Redis, and MinIO are not wired into the application.
 - Treat mock dashboard indicators, ATT&CK counts, and integrations as examples,
@@ -108,7 +109,7 @@ remain optional until there is a concrete need.
 
 ### 4. Collect and ingest security events
 
-**Status: Basic API path exists; collection and buffering are not implemented**
+**Status: Windows collection, Sysmon normalization, and bounded buffering are implemented; live file-event and recovery verification remain**
 
 **Tools**
 
@@ -129,11 +130,29 @@ remain optional until there is a concrete need.
 - Validate event batches and record ingestion failures.
 - Start with direct-to-FastAPI ingestion; add a queue when the service needs
   buffering or processing must be decoupled from the request.
-- Test with authorized sample logs before connecting real systems.
-- The current `POST /api/events` accepts `log`, `fim`, and `process` batches,
-  runs rules synchronously, and stores resulting detection records in
-  PostgreSQL. Add explicit batch-size limits, durable failure handling, and
-  collector integration before treating it as production ingestion.
+- Windows Fluent Bit installation and local setup are documented in
+  `backend-guide.md`. `collector/fluent-bit.yaml` reads the configured Windows
+  Event Log channels and forwards records to `POST /api/events/fluent-bit`;
+  a benign event was accepted by the local backend in an end-to-end test.
+- The Fluent Bit endpoint validates batches of up to 500 events and runs rules
+  synchronously. Incoming Fluent Bit records pass through a Sysmon normalizer:
+  process create and selected file create/time-change/delete events map to
+  `process` or `fim`; other Sysmon IDs remain generic logs. Matching alerts are
+  stored in PostgreSQL.
+- Verification on 2026-10-22: all 19 backend tests passed, the installed
+  Fluent Bit binary accepted the current YAML in a native dry run, Sysmon was
+  running and recent Event ID 1 events were observed, and the backend route
+  responded locally. The last checked 10-minute Sysmon window had no file
+  event IDs 2, 11, 23, or 26, so live file-event normalization and alerting
+  have not been demonstrated on the host.
+- FIM and process JSONL inputs have example PowerShell producers in
+  `collector/producers/`, with the event contract and limitations documented
+  in `backend-guide.md`. Fluent Bit has bounded filesystem buffering and
+  unlimited transient retries configured, with a 1 GiB output queue cap.
+  Load, sustained delivery, and outage/restart recovery exercises still need
+  to be run and measured on the target Windows host before treating this as
+  production ingestion. Queue overflow or lost HTTP responses can still cause
+  event loss or duplicate processing.
 
 ### 5. Normalize and enrich events
 

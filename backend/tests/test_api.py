@@ -3,6 +3,7 @@ import importlib
 from fastapi.testclient import TestClient
 
 from app.core import security
+from app.ingestion.normalization import normalize_event
 from app.models.detection import Batch
 from app.main import app
 from app.services import detection_engine
@@ -113,6 +114,107 @@ def test_fluent_bit_ingestion_normalizes_all_event_types(monkeypatch):
     assert response.json() == {"received": 3, "alerts": 3}
     assert touched == [("fluent-agent", "fluent-host")]
     assert [alert[3] for alert in saved] == [1001, 3002, 4002]
+
+
+def test_fluent_bit_ingestion_normalizes_sysmon_and_structured_records(monkeypatch):
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    monkeypatch.setattr(routes.database, "touch_agent", lambda *args: None)
+    normalized = []
+
+    def capture_event(batch, event):
+        normalized.append(event)
+        return 0
+
+    monkeypatch.setattr(routes, "analyze", capture_event)
+
+    response = client.post(
+        "/api/events/fluent-bit",
+        headers={
+            "X-API-Key": "test-api-key",
+            "agent-id": "sysmon-agent",
+            "hostname": "windows-host",
+        },
+        json=[
+            {
+                "EventID": 1,
+                "timestamp": 1_800_000_000,
+                "Message": (
+                    "Process Create:\n"
+                    "ProcessId: 1234\n"
+                    "Image: C:\\Windows\\System32\\notepad.exe\n"
+                    "CommandLine: notepad.exe example.txt\n"
+                    "User: DEMO\\analyst"
+                ),
+            },
+            {
+                "EventID": 11,
+                "timestamp": 1_800_000_001,
+                "Message": (
+                    "File created:\n"
+                    "TargetFilename: C:\\Temp\\created.txt"
+                ),
+            },
+            {
+                "EventID": 2,
+                "timestamp": 1_800_000_002,
+                "Message": (
+                    "File creation time changed:\n"
+                    "TargetFilename: C:\\Temp\\changed.txt"
+                ),
+            },
+            {
+                "source": "fim",
+                "timestamp": 1_800_000_003,
+                "file_path": "C:\\Temp\\watched.txt",
+                "change_type": "changed",
+            },
+            {
+                "source": "process",
+                "timestamp": 1_800_000_004,
+                "process_name": "notepad.exe",
+                "command_line": "notepad.exe structured-input.txt",
+            },
+        ],
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"received": 5, "alerts": 0}
+    assert [event.source for event in normalized] == [
+        "process",
+        "fim",
+        "fim",
+        "fim",
+        "process",
+    ]
+    assert normalized[0].process_name == "C:\\Windows\\System32\\notepad.exe"
+    assert normalized[0].command_line == "notepad.exe example.txt"
+    assert normalized[0].pid == 1234
+    assert normalized[1].log == "created: C:\\Temp\\created.txt"
+    assert normalized[2].log == "creation_time_changed: C:\\Temp\\changed.txt"
+    assert normalized[3].log == "changed: C:\\Temp\\watched.txt"
+    assert normalized[4].log == "notepad.exe structured-input.txt"
+
+
+def test_detection_engine_matches_normalized_sysmon_file_event(monkeypatch):
+    saved = []
+    monkeypatch.setattr(detection_engine, "save_alert", lambda *args: saved.append(args))
+    event = normalize_event(
+        {
+            "EventID": 2,
+            "timestamp": 1_800_000_000,
+            "Message": (
+                "File creation time changed:\n"
+                "TargetFilename: C:\\Temp\\changed.txt"
+            ),
+        }
+    )
+    batch = Batch(agent_id="a1", hostname="windows-host", events=[event])
+
+    count = detection_engine.analyze(batch, batch.events[0])
+
+    assert count == 1
+    assert saved[0][3:6] == (3001, 7, "Monitored file changed")
+    assert saved[0][-1] == "creation_time_changed: C:\\Temp\\changed.txt"
 
 
 def test_fluent_bit_ingestion_requires_key(monkeypatch):

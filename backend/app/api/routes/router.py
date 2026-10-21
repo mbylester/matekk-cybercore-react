@@ -7,6 +7,7 @@ from pydantic import ValidationError
 from ...repositories import database
 from ...services.detection_engine import analyze, Batch
 from ...core.security import require_key
+from ...ingestion.normalization import normalize_event
 from .dashboard import router as dashboard_router
 
 router = APIRouter(prefix="/api")
@@ -35,9 +36,7 @@ def ingest_fluent_bit(
                 detail=f"record {index} must be a JSON object",
             )
 
-        event = dict(fields)
-        event.setdefault("source", "log")
-        events.append(event)
+        events.append(normalize_event(fields))
 
     try:
         batch = Batch(agent_id=agent_id, hostname=hostname, events=events)

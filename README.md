@@ -25,7 +25,8 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 ## Documentation
 
 - [Backend guide](backend-guide.md): setup, migrations, API usage, and current
-  limitations.
+  limitations, including [Windows Fluent Bit installation and setup](backend-guide.md#install-and-run-the-fluent-bit-collector-windows).
+- [Ingestion contract and JSONL producers](backend-guide.md#fim-and-process-jsonl-inputs): supported event fields, local producer scripts, and recovery limits.
 - [Changelog](changelog.md): notable backend and database changes.
 
 ---
@@ -114,7 +115,7 @@ npm run dev
 
 Open **http://localhost:5173**. Vite proxies `/api/*` to FastAPI (see `frontend/vite.config.js`), so no CORS setup is needed.
 
-Agent event batches are accepted at `POST /api/events` with the `X-API-Key` header matching `SIEM_KEY`. The browser never receives this ingestion key.
+Agent event batches are accepted at `POST /api/events` with the `X-API-Key` header matching `SIEM_KEY`. Fluent Bit can send Windows Event Log and JSONL records to `POST /api/events/fluent-bit`. See the [Backend Guide](backend-guide.md#install-and-run-the-fluent-bit-collector-windows) for installation, configuration, and a delivery test. The browser never receives this ingestion key.
 
 > **Windows PowerShell note:** older versions of PowerShell do not support `&&`. Run each command on its own line, as shown above.
 
@@ -189,6 +190,7 @@ Dashboard routes are served from FastAPI at `http://localhost:8000` and proxied 
 | GET | `/api/detection/agents` | Agents registered through event ingestion |
 | GET | `/api/detection/alerts` | Rule-generated detection alerts |
 | POST | `/api/events` | Ingest an authenticated event batch (`X-API-Key`) |
+| POST | `/api/events/fluent-bit` | Ingest Fluent Bit event records (`X-API-Key`, `agent-id`, `hostname`) |
 
 ## Theming
 
@@ -217,7 +219,7 @@ implemented, so do not expose the prototype to untrusted networks.
 | API migration | Done | Dashboard and detection API routes use FastAPI; Express server removed |
 | PostgreSQL / SQLAlchemy / Alembic | Partially done | Detection agents, alerts, and cases persist. Dashboard analytics and other fixtures remain mock-backed |
 | Analyst authentication / RBAC | Not started | Event ingestion uses a machine API key; analyst routes have no analyst authentication |
-| Event ingestion | Partially done | Authenticated synchronous FastAPI ingestion exists; no collector or Redis buffer |
+| Event ingestion | Partially done | Fluent Bit config, authenticated endpoint, example FIM/process JSONL producers, and bounded filesystem retries are in place; load/recovery limits still need measurement, with no exactly-once guarantee |
 | WebSockets or SSE | Partial | SSE works, but its feed is simulated/in-process |
 | OpenSearch / Elastic | Not started | `/api/search` returns a fixed stub |
 | Redis | Not started | Not used for ingestion or background jobs |
@@ -236,6 +238,8 @@ See the consolidated [Tools and Implementation Roadmap](./docs/TOOLS_AND_IMPLEME
 | `running scripts is disabled` | Run `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` once |
 | `ERR_CONNECTION_REFUSED` on `localhost:5173` | The frontend is not running. Start it with `npm run dev` in `frontend` |
 | Pages load but show no data or `OFFLINE` | The backend is not running. Start Uvicorn from the repository root on port 8000 |
+| Fluent Bit returns `401` | Confirm its `SIEM_KEY` matches `backend\.env`, then restart the backend and Fluent Bit |
+| Fluent Bit does not show `HTTP status=200` | Check `/health`, the configured host/port and route, and the backend terminal; see the [Fluent Bit troubleshooting guide](backend-guide.md#troubleshooting-and-delivery-limits) |
 | `EADDRINUSE` (port in use) | Another copy is still running. Close the old terminal |
 | `ENOSPC` during `npm install` | Free disk space on the system drive |
 

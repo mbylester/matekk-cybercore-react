@@ -4,6 +4,25 @@ Notable project changes are recorded here. This changelog describes the current
 backend and database work; it is not an exhaustive history of every frontend
 change.
 
+## 2026-10-23
+
+### Windows event collection and setup documentation
+
+- Routed Sysmon's Operational channel through Fluent Bit's `winevtlog` input;
+  retained `winlog` for Application, Setup, and Windows PowerShell channels.
+- Added a separate Sysmon offset database and environment-configurable backend
+  host (`SIEM_HOST`), defaulting to `127.0.0.1` for a local single-computer run.
+- Updated the Fluent Bit launcher to set the repository root and host identity,
+  display the selected backend host, and prompt again if the SIEM key is blank.
+- Removed the temporary stdout debug output after a benign Sysmon Event ID 11
+  probe reached the backend as alert 17 under rule 3001.
+- Ignored runtime SQLite and generated JSONL data files so new local collector
+  state is not added as source. Existing SQLite files already tracked by Git
+  still require removal from the repository index in a future cleanup commit.
+- Added a beginner-oriented Windows setup guide covering local and
+  multi-computer deployment, Sysmon configuration, verification, and common
+  connection and authentication errors.
+
 ## 2026-10-20
 
 ### Backend and database

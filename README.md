@@ -24,6 +24,7 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 
 ## Documentation
 
+- [Windows Sysmon and Fluent Bit Setup](docs/WINDOWS_SYSMON_FLUENT_BIT_SETUP.md): beginner walkthrough for the Windows collector, what changed, local setup, multi-computer setup, and verification.
 - [Backend guide](backend-guide.md): setup, migrations, API usage, and current
   limitations, including [Windows Fluent Bit installation and setup](backend-guide.md#install-and-run-the-fluent-bit-collector-windows).
 - [Ingestion contract and JSONL producers](backend-guide.md#fim-and-process-jsonl-inputs): supported event fields, local producer scripts, and recovery limits.
@@ -92,16 +93,28 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 - **Python 3.10 or newer**
 - **Node.js 18 or newer** (check with `node -v`)
 - Two terminals: one for the backend, one for the frontend
+- A configured PostgreSQL database for the persisted detection data
 
 ### 1. Start the backend
 
+Create a virtual environment and install dependencies:
+
 ```powershell
-python -m pip install -r backend\requirements-dev.txt
-$env:SIEM_KEY = "change-this-to-a-private-value"
-python -m uvicorn app.main:app --app-dir backend --reload --port 8000
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 ```
 
-You should see Uvicorn start on port 8000. Check `http://localhost:8000/health` or open the interactive API docs at `http://localhost:8000/docs`.
+Create `backend\.env` with your PostgreSQL `DATABASE_URL` and a private
+`SIEM_KEY`, then apply migrations. Follow the [Backend Guide](backend-guide.md)
+for the exact values and database setup. Start FastAPI:
+
+```powershell
+.\.venv\Scripts\python.exe -m alembic -c backend\alembic.ini upgrade head
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload --port 8000
+```
+
+You should see Uvicorn start on port 8000. Check `http://localhost:8000/health`
+or open the interactive API docs at `http://localhost:8000/docs`.
 
 ### 2. Start the frontend
 
@@ -219,7 +232,7 @@ implemented, so do not expose the prototype to untrusted networks.
 | API migration | Done | Dashboard and detection API routes use FastAPI; Express server removed |
 | PostgreSQL / SQLAlchemy / Alembic | Partially done | Detection agents, alerts, and cases persist. Dashboard analytics and other fixtures remain mock-backed |
 | Analyst authentication / RBAC | Not started | Event ingestion uses a machine API key; analyst routes have no analyst authentication |
-| Event ingestion | Partially done | Fluent Bit config, authenticated endpoint, example FIM/process JSONL producers, and bounded filesystem retries are in place; load/recovery limits still need measurement, with no exactly-once guarantee |
+| Event ingestion | Local development flow verified | A Sysmon Event ID 11 probe produced an alert; a five-minute 30,000-record collector run and outage retry recovery were observed. Extended production capacity, network deployment security, and exactly-once delivery are not established |
 | WebSockets or SSE | Partial | SSE works, but its feed is simulated/in-process |
 | OpenSearch / Elastic | Not started | `/api/search` returns a fixed stub |
 | Redis | Not started | Not used for ingestion or background jobs |
@@ -235,7 +248,7 @@ See the consolidated [Tools and Implementation Roadmap](./docs/TOOLS_AND_IMPLEME
 |---|---|
 | `node` is not recognized | Install the Node.js LTS release, then fully close and reopen VS Code |
 | `&&` is not a valid separator | Use Windows PowerShell 5.1 syntax: run each command on its own line |
-| `running scripts is disabled` | Run `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` once |
+| `running scripts is disabled` | Run the collector launcher with `powershell -ExecutionPolicy Bypass -File .\collector\Start-FluentBit.ps1`; this bypass applies only to that process |
 | `ERR_CONNECTION_REFUSED` on `localhost:5173` | The frontend is not running. Start it with `npm run dev` in `frontend` |
 | Pages load but show no data or `OFFLINE` | The backend is not running. Start Uvicorn from the repository root on port 8000 |
 | Fluent Bit returns `401` | Confirm its `SIEM_KEY` matches `backend\.env`, then restart the backend and Fluent Bit |

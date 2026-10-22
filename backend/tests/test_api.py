@@ -116,6 +116,36 @@ def test_fluent_bit_ingestion_normalizes_all_event_types(monkeypatch):
     assert [alert[3] for alert in saved] == [1001, 3002, 4002]
 
 
+def test_fluent_bit_ingestion_splits_large_chunks_into_bounded_batches(monkeypatch):
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    touched = []
+    seen_batch_sizes = {}
+    monkeypatch.setattr(routes.database, "touch_agent", lambda *args: touched.append(args))
+
+    def capture_batch_sizes(batch, _event):
+        seen_batch_sizes[id(batch)] = len(batch.events)
+        return 0
+
+    monkeypatch.setattr(routes, "analyze", capture_batch_sizes)
+    response = client.post(
+        "/api/events/fluent-bit",
+        headers={
+            "X-API-Key": "test-api-key",
+            "agent-id": "fluent-agent",
+            "hostname": "fluent-host",
+        },
+        json=[
+            {"timestamp": 1_800_000_000 + index, "message": "ordinary event"}
+            for index in range(501)
+        ],
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"received": 501, "alerts": 0}
+    assert sorted(seen_batch_sizes.values()) == [1, 500]
+    assert touched == [("fluent-agent", "fluent-host")]
+
+
 def test_fluent_bit_ingestion_normalizes_sysmon_and_structured_records(monkeypatch):
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
     monkeypatch.setattr(routes.database, "touch_agent", lambda *args: None)

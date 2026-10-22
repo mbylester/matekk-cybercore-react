@@ -146,10 +146,14 @@ authorization are implemented.
 
 Fluent Bit collects records and forwards them to FastAPI; detection and alert
 persistence happen in the backend. The checked-in configuration is
-`collector\fluent-bit.yaml`. It currently reads the Windows `Application`
-event channel, `Setup`, `Windows PowerShell`, and
-`Microsoft-Windows-Sysmon/Operational`, and can also tail FIM and process
-JSONL files. It sends records to `http://127.0.0.1:8000/api/events/fluent-bit`.
+`collector\fluent-bit.yaml`. It uses `winlog` for the Windows `Application`,
+`Setup`, and `Windows PowerShell` channels, and `winevtlog` for
+`Microsoft-Windows-Sysmon/Operational`. It can also tail FIM and process
+JSONL files. By default, it sends records to
+`http://127.0.0.1:8000/api/events/fluent-bit` on the same computer.
+
+For a beginner-friendly walkthrough, including multi-computer setup, see
+[Windows Sysmon and Fluent Bit Setup](docs/WINDOWS_SYSMON_FLUENT_BIT_SETUP.md).
 
 ### Install
 
@@ -184,29 +188,48 @@ Invoke-RestMethod http://127.0.0.1:8000/health
 ```
 
 The collector must send the same `SIEM_KEY` that the backend uses. In a
-separate PowerShell window, enter it without echoing it into the command
-history, then start Fluent Bit from the repository root:
+separate PowerShell window, start the checked-in launcher from any directory.
+It defaults to backend host `127.0.0.1`; set `SIEM_HOST` first if the backend is
+on another computer:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "C:\path\to\matekk-cybercore-react\collector\Start-FluentBit.ps1"
+```
+
+The launcher sets the repository root, hostname, and default backend host,
+prompts for a non-blank key if it is not already set, prints the number of
+matching FIM JSONL files, and starts Fluent Bit. The process-scoped execution
+policy bypass above does not change the machine's policy. To start Fluent Bit
+manually:
 
 ```powershell
 Set-Location "C:\path\to\matekk-cybercore-react"
-$secureKey = Read-Host "Enter the backend SIEM_KEY" -AsSecureString
+$env:MATEKK_ROOT = (Get-Location).Path
+$env:HOSTNAME = $env:COMPUTERNAME
+$env:SIEM_HOST = "127.0.0.1"
+$secureKey = Read-Host "Enter the same SIEM_KEY as the backend" -AsSecureString
 $env:SIEM_KEY = [System.Net.NetworkCredential]::new("", $secureKey).Password
-& "C:\Program Files\fluent-bit\bin\fluent-bit.exe" `
-    -c "$PWD\collector\fluent-bit.yaml"
+& "C:\Program Files\fluent-bit\bin\fluent-bit.exe" -c "$PWD\collector\fluent-bit.yaml"
 ```
 
-Keep Fluent Bit in the foreground while testing. Its configuration uses
-`127.0.0.1:8000`, so the backend must be reachable on port 8000 from the
+Keep Fluent Bit in the foreground while testing. It sends to
+`SIEM_HOST:8000`, so the backend must be reachable on port 8000 from the
 collector machine. The current configuration reads `Setup`, `Windows
-PowerShell`, `Microsoft-Windows-Sysmon/Operational`, and `Application`.
+PowerShell`, and `Application` through `winlog`, and Sysmon's Operational
+channel through `winevtlog`.
 Windows channel permissions may require an elevated Fluent Bit process; if
 the Sysmon channel cannot be read, run the collector as Administrator and
 check its startup output. `Security` is deliberately not enabled by default
 because it needs elevated access and can produce substantial volume.
 
 The collector now uses filesystem buffering under `collector\storage`, enables
-checksums, retries transient output errors without a retry limit, and exposes
-local health, metrics, and storage endpoints on `127.0.0.1:2020`. The output
+checksums and its health-check endpoint, retries transient output errors
+without a retry limit, and exposes local health, metrics, and storage endpoints
+on `127.0.0.1:2020`. Set `MATEKK_ROOT` to the repository root before starting
+Fluent Bit; the FIM and process tail inputs use it to build absolute Windows
+paths using native Windows separators and enable UTF-8 path handling. The tail
+inputs refresh their file globs every two seconds so newly created JSONL files
+are detected promptly. The output
 queue is capped at 1 GiB. At capacity, Fluent Bit discards the oldest queued
 chunks to make room; this bounded queue is outage protection, not an unlimited
 durable queue. Rejected chunks are kept under the storage directory for
@@ -266,12 +289,59 @@ Sysmon configuration; this mapping does not make Sysmon a comprehensive file
 integrity monitor.
 
 The normalizer is unit/API-tested with representative Sysmon-shaped records.
-On 2026-10-22, the local Sysmon service and Operational channel were enabled
-and recent Event ID 1 process events were observed. The latest checked
-10-minute window contained Event ID 1 events but no Event IDs 2, 11, 23, or
-26. Therefore the process-event source is confirmed to be producing telemetry,
-but live file-event normalization and end-to-end alerting have not yet been
-verified on this host.
+An earlier 10-minute check on 2026-10-22 found Event ID 1 process events but
+no file-related Event IDs 2, 11, 23, or 26. A later benign Event ID 11 probe
+was observed locally; its end-to-end handling is summarized below.
+
+Follow-up verification on 2026-10-22:
+
+- A local benign Sysmon Event ID 11 file-create event was observed with
+  `Get-WinEvent`. Fluent Bit's `winlog.0` metrics later showed 85 records and
+  152,466 bytes, followed by an aggregate HTTP 200 response (`received: 8`,
+  `alerts: 0`). Because the response does not identify individual records,
+  at that point it did not prove that the probe event reached the backend or
+  normalized as `fim`.
+- A later uniquely named file was created under a test `Downloads` directory
+  matching the checked-in Sysmon FileCreate include rule. No matching local
+  Event ID 11 or backend alert appeared during the 45-second check. That probe
+  did not verify the active Sysmon rule path on this host.
+- A subsequent probe, `C:\Users\sabri\Downloads\fluentbit-sysmon-probe-e15ef43831844bb99b09f13577d3868d.txt`,
+  appeared in the backend alerts as alert ID 17 under rule 3001 (`Monitored
+  file changed`). This confirms that a Sysmon Event ID 11 file-create event
+  was collected by Fluent Bit, normalized as FIM, and accepted by the backend.
+- The FIM tail input read 6 records (786 bytes). A separate restart probe
+  created while Fluent Bit was stopped was read after restart (`tail.1`:
+  1 record, 106 bytes), and the backend returned HTTP 200 with
+  `received: 1`, `alerts: 1`.
+- A 500-record process JSONL smoke batch was read by `tail.2` and the output
+  metrics showed 501 processed records, with zero errors, failed retries, or
+  dropped records. This is a short smoke check, not a sustained collector
+  capacity test.
+- A five-minute process JSONL stream delivered 30,000 additional records.
+  `tail.2` increased from 500 to 30,500 records and output `proc_records`
+  increased from 517 to 30,517 in 303.2 seconds (about 99 records/second).
+  Output errors, retries, failed retries, and drops all remained zero. After
+  the stream, all input chunk counts were zero and `fs_chunks_down` was zero;
+  the global storage snapshot still showed 12 `fs_chunks_up`, which is a
+  count of chunks in memory and on disk rather than a pending-delivery count.
+- During an API outage, Fluent Bit accumulated filesystem chunks and logged
+  connection failures, then delivered retries after the backend restarted.
+  Output metrics showed 38 retries, 198 retried records, zero failed retries,
+  and zero dropped records. The input chunk counts later reached zero and
+  `fs_chunks_down` reached zero. The final global snapshot retained 12
+  `fs_chunks_up` chunks, which is compatible with normal active buffering.
+- An API load probe accepted all 6,000 records in 27.83 seconds (215.6
+  records/second). This measures API ingestion, not sustained Fluent Bit
+  throughput. The separate temporary-database probe accepted 6,000 in 11.47
+  seconds (523 records/second).
+
+The FIM restart delivery, API outage retry behavior, a five-minute throughput
+sample, and one Sysmon Event ID 11 end-to-end alert were observed. A nonzero
+`fs_chunks_up` value is not by itself evidence of an undelivered backlog:
+Fluent Bit counts chunks that are in memory and also stored on disk as `up`.
+Use per-input busy chunk counts together with output failures, failed retries,
+drops, and backend HTTP responses to assess delivery. The five-minute sample
+does not establish long-term or production capacity.
 
 ### FIM and process JSONL inputs
 
@@ -292,7 +362,9 @@ Each input line must be one UTF-8 JSON object. FIM records should include
 `file_path` and `change_type`; process records should include `process_name`
 and preferably `command_line`, plus optional `pid`, `user`, and `action`.
 Both may include `ts` or `timestamp` as Unix seconds or an ISO-8601 timestamp,
-`level`, and `log`/`message`. The API accepts up to 500 records per request.
+`level`, and `log`/`message`. The Fluent Bit endpoint accepts up to 5,000
+records per request and processes them in slices of 500, matching the detection
+engine's bounded batch size.
 Fluent Bit stamps `source` as `fim` or `process`; the API builds the searchable
 message from structured fields when `log` is absent. Keep records small and
 avoid secrets or unnecessary personal data in command lines and file paths.
@@ -302,9 +374,7 @@ the output headers are populated on Windows (the backend `.env` value is read
 by FastAPI, while Fluent Bit needs its own `SIEM_KEY` environment variable):
 
 ```powershell
-$env:HOSTNAME = $env:COMPUTERNAME
-$env:SIEM_KEY = "<same value configured in backend\.env>"
-& "C:\Program Files\fluent-bit\bin\fluent-bit.exe" -c "$PWD\collector\fluent-bit.yaml"
+& .\collector\Start-FluentBit.ps1
 ```
 
 Run a producer in another PowerShell window from the repository root:
@@ -451,10 +521,13 @@ in the interactive API docs at `/docs`.
 
 ## Tests
 
-From the repository root:
+From the repository root, run the suite from the backend directory so Python
+can find the `app` package. The cache option avoids writing pytest metadata into
+the workspace:
 
 ```powershell
-python -m pytest backend\tests -q
+Set-Location backend
+..\.venv\Scripts\python.exe -m pytest tests -q -p no:cacheprovider
 ```
 
 The tests exercise API behavior and persisted CRUD using an isolated SQLite

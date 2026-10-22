@@ -9,8 +9,11 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$secureKey = Read-Host "Enter SIEM_KEY" -AsSecureString
-$apiKey = [System.Net.NetworkCredential]::new("", $secureKey).Password
+$apiKey = $env:SIEM_KEY
+if ([string]::IsNullOrWhiteSpace($apiKey)) {
+    $secureKey = Read-Host "Enter SIEM_KEY" -AsSecureString
+    $apiKey = [System.Net.NetworkCredential]::new("", $secureKey).Password
+}
 $headers = @{
     "X-API-Key" = $apiKey
     "agent-id" = "load-test-$env:COMPUTERNAME"

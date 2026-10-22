@@ -109,7 +109,7 @@ remain optional until there is a concrete need.
 
 ### 4. Collect and ingest security events
 
-**Status: Windows collection, Sysmon normalization, and bounded buffering are implemented; live file-event and recovery verification remain**
+**Status: Complete for the defined local-development scope; production deployment still requires Step 3 access controls and host-specific operating limits**
 
 **Tools**
 
@@ -134,25 +134,97 @@ remain optional until there is a concrete need.
   `backend-guide.md`. `collector/fluent-bit.yaml` reads the configured Windows
   Event Log channels and forwards records to `POST /api/events/fluent-bit`;
   a benign event was accepted by the local backend in an end-to-end test.
-- The Fluent Bit endpoint validates batches of up to 500 events and runs rules
-  synchronously. Incoming Fluent Bit records pass through a Sysmon normalizer:
+- The Fluent Bit endpoint accepts up to 5,000 events per HTTP request, then
+  processes them in batches of 500. Incoming records pass through a Sysmon normalizer:
   process create and selected file create/time-change/delete events map to
   `process` or `fim`; other Sysmon IDs remain generic logs. Matching alerts are
   stored in PostgreSQL.
 - Verification on 2026-10-22: all 19 backend tests passed, the installed
-  Fluent Bit binary accepted the current YAML in a native dry run, Sysmon was
-  running and recent Event ID 1 events were observed, and the backend route
-  responded locally. The last checked 10-minute Sysmon window had no file
-  event IDs 2, 11, 23, or 26, so live file-event normalization and alerting
-  have not been demonstrated on the host.
+  Fluent Bit binary accepted the current YAML in a native dry run, and the
+  Sysmon64 service and Operational channel were active. A local benign Sysmon
+  Event ID 11 file-create event was observed. Fluent Bit later reported 85
+  `winlog.0` records / 152,466 bytes and an aggregate HTTP 200 (`received: 8`,
+  `alerts: 0`), but that response cannot correlate the specific probe event or
+  prove backend normalization at that point. A fresh probe under a test
+  `Downloads` directory matching the
+  checked-in FileCreate rule produced no matching local Event ID 11 or backend
+  alert during a 45-second check. That probe did not verify the active host
+  rule path.
+- Subsequent end-to-end verification: the backend alerts endpoint returned
+  alert ID 17, rule 3001 (`Monitored file changed`), for
+  `C:\Users\sabri\Downloads\fluentbit-sysmon-probe-e15ef43831844bb99b09f13577d3868d.txt`.
+  This confirms one Sysmon Event ID 11 file-create event was collected,
+  normalized, and accepted by the backend.
+- A controlled API load probe on 2026-10-22 used a temporary SQLite database
+  on port 18765: all 6,000 records were accepted (12 batches of 500) in 11.47
+  seconds, or 523 records/second. The load script now uses `SIEM_KEY` from the
+  current process environment when set, with its secure prompt as fallback.
+- Follow-up against the user's running backend on 2026-10-22: 6,000 of 6,000
+  records were accepted (12 batches of 500) in 27.83 seconds, or 215.6
+  records/second. This is an API ingestion probe, not a Fluent Bit throughput
+  or buffering measurement.
+- A preliminary probe on port 8000 also received 6,000 accept responses, but
+  the isolated server failed to bind because that port was occupied. Its
+  database target could not be established, so those responses are not counted
+  as isolated verification. A preceding wrong-key attempt returned HTTP 401
+  and accepted no records.
+- A later collector snapshot showed `proc_records: 2273`, `errors: 0`,
+  `retries: 185`, `retries_failed: 0`, `dropped_records: 0`, and
+  `retried_records: 5881`. Retry values are cumulative counters. The storage
+  snapshot showed 46 total filesystem chunks, all `up` and zero `down`; this
+  is not evidence of 46 undelivered chunks. Fluent Bit defines `fs_chunks_up`
+  as chunks present in memory and on the filesystem; `fs_chunks_down` counts
+  filesystem-only chunks. The five-minute stream reported all input chunks at
+  zero after delivery, and output metrics reported no failed retries or drops.
+- Follow-up collector checks observed FIM tail delivery (6 records) and a
+  restart probe created while Fluent Bit was stopped (1 record delivered;
+  backend replied `received: 1`, `alerts: 1`). During an API outage, filesystem
+  chunks accumulated and were retried after backend restart. Metrics showed
+  38 retries, 198 retried records, zero failed retries and drops; input chunks
+  later reached zero and `fs_chunks_down` reached zero. The final global
+  storage snapshot still had 12 `fs_chunks_up`, which indicates chunks
+  resident in memory and on disk rather than proving they were undelivered.
 - FIM and process JSONL inputs have example PowerShell producers in
   `collector/producers/`, with the event contract and limitations documented
   in `backend-guide.md`. Fluent Bit has bounded filesystem buffering and
   unlimited transient retries configured, with a 1 GiB output queue cap.
-  Load, sustained delivery, and outage/restart recovery exercises still need
-  to be run and measured on the target Windows host before treating this as
-  production ingestion. Queue overflow or lost HTTP responses can still cause
-  event loss or duplicate processing.
+  A 500-record process JSONL smoke batch was read; output metrics showed 501
+  processed records and zero errors, failed retries, or drops. The API load
+  probe accepted 6,000 records in 27.83 seconds (215.6 records/second). These
+  checks were followed by a five-minute process JSONL stream of 30,000
+  additional records. Fluent Bit read and forwarded all 30,000 in 303.2
+  seconds (about 99 records/second), with zero output errors, retries, failed
+  retries, or drops. All input chunks reached zero and `fs_chunks_down` was
+  zero afterward; the global storage snapshot still had 12 `fs_chunks_up`, a
+  normal storage-state count that does not by itself indicate undelivered
+  events. One event-level Sysmon file-create alert is also verified. This
+  establishes a five-minute local throughput sample, not a long-duration or
+  production capacity guarantee.
+  Queue overflow or lost HTTP responses can still cause event loss or duplicate
+  processing.
+- Follow-up on 2026-10-23 identified intermittent HTTP 422 responses: the
+  backend capped a Fluent Bit request at 500 records, while Fluent Bit can send
+  a larger filesystem chunk in one request. The API now accepts up to 5,000
+  records and processes them in 500-record slices. Regression tests pass (20),
+  and a live 501-record request was accepted. After the change, Fluent Bit
+  output advanced to 3,627 processed records and the Sysmon busy chunk count
+  reached zero, with zero failed retries or drops. This validates recovery
+  from the observed 500-record limit; malformed records can still be rejected.
+- Latest live check on 2026-10-23: Fluent Bit reported 6,208 processed output
+  records, `errors: 0`, `retries_failed: 0`, and `dropped_records: 0`. The
+  Sysmon input showed one chunk `up`, zero `down`, and `busy: 0`, so its pending
+  queue was drained at the time of the snapshot. The `retries: 19` and
+  `retried_records: 8595` counters are cumulative and reflect earlier retry
+  activity, not a currently failing queue. This is a point-in-time local
+  development check, not a long-term availability or production guarantee.
+- Why this collection path matters: Sysmon records host activity selected by
+  its rules; Fluent Bit transports and temporarily buffers those records; the
+  authenticated backend validates, normalizes, and evaluates them; and
+  PostgreSQL retains matching alerts for review. The live queue and output
+  metrics provide evidence that the collector is delivering, while the benign
+  file-create probe verifies the end-to-end path. These controls improve
+  visibility and outage recovery but do not replace analyst authentication,
+  role checks, or production availability planning.
 
 ### 5. Normalize and enrich events
 

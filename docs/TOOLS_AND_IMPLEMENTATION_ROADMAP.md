@@ -17,8 +17,9 @@ completed work, and avoids adding infrastructure before the project needs it.
   be addressed before exposing the application to untrusted networks.
 - The FastAPI event endpoint accepts batches and runs existing deterministic
   rules synchronously. A Windows Fluent Bit configuration is connected to the
-  endpoint and has passed a local delivery test. A normalized ECS/OCSF schema
-  and Redis buffer are not connected.
+  endpoint and has passed a local delivery test. OCSF 1.9.0 mappings are
+  connected for supported process and file activity; Redis buffering is not
+  connected.
 - `docker-compose.yml` has development infrastructure services, but OpenSearch,
   Redis, and MinIO are not wired into the application.
 - Treat mock dashboard indicators, ATT&CK counts, and integrations as examples,
@@ -228,13 +229,14 @@ remain optional until there is a concrete need.
 
 ### 5. Normalize and enrich events
 
-**Status: Not started beyond basic Pydantic validation**
+**Status: Implemented for current Windows/Sysmon, structured FIM/process JSONL, generic logs, common syslog, firewall, and HTTP access-log formats; vendor-specific integrations remain future work**
 
 **Tools**
 
 - Pydantic schemas for validation and internal types.
-- Choose one primary security event format: OCSF for a security-focused
-  normalized model, or ECS if aligning with Elastic tooling.
+- OCSF 1.9.0 is the primary interoperable event format for mapped process and
+  file activity. Keep the internal Pydantic event envelope separate from the
+  OCSF output adapters.
 - Source-specific parsers/adapters for agents, syslog, firewall, and web-server
   events.
 - MaxMind GeoLite2 only when IP geolocation is useful and its licensing and
@@ -242,12 +244,40 @@ remain optional until there is a concrete need.
 
 **Work and exit criteria**
 
-- Define common fields such as event time, source, host, user, source/destination
-  address, action, and raw event.
-- Preserve the original event for investigation while storing normalized
-  fields.
-- Track parser/version and enrichment provenance so analysts can interpret
-  results.
+- The Pydantic normalized envelope carries event time, source type, host, event
+  ID, user, source/destination IP, action, parser name/version, and raw input.
+  The Fluent Bit route adds the request hostname. Normalized and mapped OCSF
+  records are retained in PostgreSQL's `ingested_events` table and can be read
+  through the separately protected `/api/events/normalized` endpoint.
+- The normalizer maps Sysmon process-create and selected file events, as well
+  as structured FIM/process JSONL, RFC 5424/RFC 3164 syslog, common structured
+  and Windows W3C firewall events, and Apache/Nginx combined, IIS W3C, or JSON
+  access logs, into the existing detection event types. ISO timestamps without a
+  timezone are treated as UTC.
+- Process activity maps to OCSF Process Activity (`1007`); supported file
+  activity maps to File System Activity (`1001`); other log events map to the
+  generic Base Event (`0`) and retain their original payload. Local Pydantic
+  validation checks classification IDs and key required nested fields.
+- Retention is configured with `EVENT_RETENTION_DAYS` (30 by default); a
+  background task purges expired event payloads daily and at startup.
+- Representative generic-log, File System Activity, and Process Activity
+  records passed the official OCSF Toolkit validator against the compiled
+  1.9.0 schema on 2026-10-24 (exit code 0). This is a sample-level check, not
+  exhaustive validation of every source event or optional field.
+- The added syslog, firewall, and web-server parsers currently produce the
+  generic OCSF Base Event (`0`); dedicated Network Activity and HTTP Activity
+  mappings remain future work. Vendor-specific formats also need dedicated
+  adapters. No external enrichment is currently applied; enrichment
+  provenance should be added if enrichment is introduced.
+- On 2026-10-24, the configured PostgreSQL database reported Alembic head
+  `c1a6f9b27d40`. Five synthetic events (process, syslog, firewall, web server,
+  and generic log) were ingested through a separate API process, then retrieved
+  after stopping and restarting that process. All five records and their raw
+  payloads remained available. This verifies short restart persistence, not
+  backup restoration, failover, or long-duration outage recovery.
+- Remaining before production sign-off: verify backup restoration/failover,
+  validate representative samples from each deployment's exact vendor formats,
+  and add dedicated OCSF Network Activity/HTTP Activity mappings if required.
 - Avoid sending internal or sensitive indicators to external services by
   default.
 

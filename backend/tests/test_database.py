@@ -1,7 +1,12 @@
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
+from sqlalchemy import create_engine
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 
+from app.models.database_models import Agent, Base, IngestedEvent
 from app.repositories import database
 
 
@@ -44,3 +49,48 @@ def test_touch_agent_recovers_from_concurrent_insert(monkeypatch):
     assert session.commit_calls == 2
     assert existing_agent.hostname == "host-1"
     assert existing_agent.last_seen is not None
+
+
+def test_cleanup_ingested_events_deletes_records_past_retention(monkeypatch):
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine)
+    now = datetime.now(timezone.utc)
+    with session_factory() as session:
+        session.add(Agent(agent_id="retention-agent", hostname="host-1"))
+        session.flush()
+        session.add_all(
+            [
+                IngestedEvent(
+                    agent_id="retention-agent",
+                    hostname="host-1",
+                    event_time=now - timedelta(days=40),
+                    source_type="log",
+                    normalized_event={"log": "old"},
+                    received_at=now - timedelta(days=40),
+                ),
+                IngestedEvent(
+                    agent_id="retention-agent",
+                    hostname="host-1",
+                    event_time=now,
+                    source_type="log",
+                    normalized_event={"log": "recent"},
+                    received_at=now,
+                ),
+            ]
+        )
+        session.commit()
+    monkeypatch.setattr(database, "SessionLocal", session_factory)
+
+    try:
+        assert database.cleanup_ingested_events(retention_days=30) == 1
+        with session_factory() as session:
+            remaining = session.query(IngestedEvent).all()
+            assert len(remaining) == 1
+            assert remaining[0].normalized_event == {"log": "recent"}
+    finally:
+        engine.dispose()

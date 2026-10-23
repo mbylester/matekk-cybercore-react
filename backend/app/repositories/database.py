@@ -1,13 +1,13 @@
 """Database access for detection alerts, agents, and cases."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload, sessionmaker
 
-from ..core.config import DATABASE_URL
-from ..models.database_models import Agent, Case, CaseNote, DetectionAlert
+from ..core.config import DATABASE_URL, EVENT_RETENTION_DAYS
+from ..models.database_models import Agent, Case, CaseNote, DetectionAlert, IngestedEvent
 
 if not DATABASE_URL:
     raise RuntimeError("DATABASE_URL must be set before starting the backend.")
@@ -112,6 +112,55 @@ def save_alert(
             )
         )
         session.commit()
+
+
+def save_ingested_events(records: list[dict]) -> None:
+    """Persist normalized inputs and their OCSF mappings in one transaction."""
+    if not records:
+        return
+    with SessionLocal() as session:
+        session.add_all(IngestedEvent(**record) for record in records)
+        session.commit()
+
+
+def cleanup_ingested_events(retention_days: int = EVENT_RETENTION_DAYS) -> int:
+    """Delete retained event payloads older than the configured window."""
+    if retention_days < 1:
+        raise ValueError("retention_days must be at least 1")
+    cutoff = datetime.now(timezone.utc) - timedelta(days=retention_days)
+    with SessionLocal() as session:
+        result = session.execute(
+            delete(IngestedEvent).where(IngestedEvent.received_at < cutoff)
+        )
+        session.commit()
+        return result.rowcount or 0
+
+
+def get_ingested_events(
+    limit: int = 100,
+    agent_id: Optional[str] = None,
+) -> list[dict]:
+    """Return newest retained normalized events for the authenticated API."""
+    stmt = select(IngestedEvent)
+    if agent_id:
+        stmt = stmt.where(IngestedEvent.agent_id == agent_id)
+    stmt = stmt.order_by(IngestedEvent.id.desc()).limit(max(1, min(limit, 500)))
+
+    with SessionLocal() as session:
+        rows = session.scalars(stmt).all()
+        return [
+            {
+                "id": row.id,
+                "agent_id": row.agent_id,
+                "hostname": row.hostname,
+                "event_time": row.event_time,
+                "source_type": row.source_type,
+                "normalized_event": row.normalized_event,
+                "ocsf_event": row.ocsf_event,
+                "received_at": row.received_at,
+            }
+            for row in rows
+        ]
 
 
 def get_alerts(

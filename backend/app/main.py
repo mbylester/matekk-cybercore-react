@@ -1,13 +1,18 @@
 import asyncio
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
+import logging
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 
 from .api.routes.dashboard import broadcast
 from .api.routes.router import router
+from .core.config import EVENT_RETENTION_DAYS
 from .data.mock_store import state
+from .repositories import database
+
+logger = logging.getLogger(__name__)
 
 
 async def _feed_loop():
@@ -21,15 +26,33 @@ async def _feed_loop():
         await broadcast("feed", {**line, "ts": ts})
 
 
+async def _event_retention_loop():
+    while True:
+        try:
+            deleted = await asyncio.to_thread(
+                database.cleanup_ingested_events, EVENT_RETENTION_DAYS
+            )
+            if deleted:
+                logger.info("Removed %s ingested events past retention", deleted)
+        except Exception:
+            logger.exception("Ingested-event retention cleanup failed")
+        await asyncio.sleep(24 * 60 * 60)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    task = asyncio.create_task(_feed_loop())
+    tasks = [
+        asyncio.create_task(_feed_loop()),
+        asyncio.create_task(_event_retention_loop()),
+    ]
     try:
         yield
     finally:
-        task.cancel()
-        with suppress(asyncio.CancelledError):
-            await task
+        for task in tasks:
+            task.cancel()
+        for task in tasks:
+            with suppress(asyncio.CancelledError):
+                await task
 
 
 app = FastAPI(title="MATEKK CYBERCORE API", lifespan=lifespan)

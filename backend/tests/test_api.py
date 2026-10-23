@@ -1,15 +1,23 @@
 import importlib
+from datetime import datetime, timezone
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.core import security
 from app.ingestion.normalization import normalize_event
+from app.ingestion.ocsf import to_ocsf, to_ocsf_file
 from app.models.detection import Batch
 from app.main import app
 from app.services import detection_engine
 
 routes = importlib.import_module("app.api.routes.router")
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def keep_ingestion_tests_isolated(monkeypatch):
+    monkeypatch.setattr(routes.database, "save_ingested_events", lambda _records: None)
 
 
 def test_health_is_public():
@@ -25,6 +33,23 @@ def test_agent_reads_are_public(monkeypatch):
 
     assert client.get("/api/detection/agents").json() == [{"agent_id": "a1"}]
     assert client.get("/api/detection/alerts").json() == [{"id": 1}]
+
+
+def test_normalized_event_reads_use_separate_secret(monkeypatch):
+    monkeypatch.setattr(security, "EVENT_READ_KEY", "read-only-test-key")
+    monkeypatch.setattr(
+        routes.database,
+        "get_ingested_events",
+        lambda **kwargs: [{"agent_id": kwargs["agent_id"], "ocsf_event": {"class_uid": 0}}],
+    )
+
+    response = client.get(
+        "/api/events/normalized?agent_id=agent-1&limit=5",
+        headers={"X-Event-Read-Key": "read-only-test-key"},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == [{"agent_id": "agent-1", "ocsf_event": {"class_uid": 0}}]
 
 
 def test_event_ingestion_requires_key(monkeypatch):
@@ -223,6 +248,14 @@ def test_fluent_bit_ingestion_normalizes_sysmon_and_structured_records(monkeypat
     assert normalized[2].log == "creation_time_changed: C:\\Temp\\changed.txt"
     assert normalized[3].log == "changed: C:\\Temp\\watched.txt"
     assert normalized[4].log == "notepad.exe structured-input.txt"
+    assert normalized[0].event_time == 1_800_000_000
+    assert normalized[0].source_type == "process"
+    assert normalized[0].hostname == "windows-host"
+    assert normalized[0].event_id == 1
+    assert normalized[0].parser_name == "sysmon"
+    assert normalized[0].parser_version == "1.1.0"
+    assert normalized[0].raw_event["EventID"] == 1
+    assert normalized[3].parser_name == "fluentbit_fim_jsonl"
 
 
 def test_detection_engine_matches_normalized_sysmon_file_event(monkeypatch):
@@ -245,6 +278,366 @@ def test_detection_engine_matches_normalized_sysmon_file_event(monkeypatch):
     assert count == 1
     assert saved[0][3:6] == (3001, 7, "Monitored file changed")
     assert saved[0][-1] == "creation_time_changed: C:\\Temp\\changed.txt"
+
+
+def test_normalize_event_parses_naive_iso_timestamp_as_utc():
+    event = normalize_event(
+        {"message": "Windows event", "timestamp": "2026-10-24T00:00:00"},
+        hostname="windows-host",
+    )
+
+    assert event["event_time"] == 1_792_800_000
+    assert event["hostname"] == "windows-host"
+    assert event["source_type"] == "log"
+
+
+def test_normalize_rfc5424_syslog_event():
+    event = normalize_event(
+        {
+            "source": "syslog",
+            "message": (
+                "<34>1 2026-10-24T10:00:00Z log-host sshd 1234 AUTH "
+                "- Failed password for demo from 192.0.2.10"
+            ),
+        }
+    )
+
+    assert event["source"] == "log"
+    assert event["source_type"] == "syslog"
+    assert event["hostname"] == "log-host"
+    assert event["event_id"] == "AUTH"
+    assert event["syslog_facility"] == 4
+    assert event["syslog_severity"] == 2
+    assert event["level"] == "critical"
+    assert event["log"] == "Failed password for demo from 192.0.2.10"
+    assert event["parser_name"] == "syslog_rfc5424"
+
+    legacy = normalize_event(
+        {"source": "syslog", "message": "<13>Oct 24 10:00:00 legacy-host app[42]: legacy message"}
+    )
+    assert legacy["parser_name"] == "syslog_rfc3164"
+    assert legacy["hostname"] == "legacy-host"
+    assert legacy["log"] == "legacy message"
+
+
+def test_normalize_firewall_json_and_w3c_records():
+    structured = normalize_event(
+        {
+            "source": "firewall",
+            "timestamp": "2026-10-24T10:00:00Z",
+            "src_ip": "192.0.2.10",
+            "dst_ip": "198.51.100.20",
+            "src_port": "51000",
+            "dst_port": "443",
+            "protocol": "TCP",
+            "action": "blocked",
+            "rule_name": "deny-test",
+        }
+    )
+    w3c = normalize_event(
+        {
+            "source": "windows_firewall",
+            "field_names": ["date", "time", "action", "protocol", "src-ip", "dst-ip", "src-port", "dst-port"],
+            "values": ["2026-10-24", "10:00:00", "ALLOW", "TCP", "192.0.2.10", "198.51.100.20", "51000", "443"],
+            "message": "Windows firewall record",
+        }
+    )
+    key_value = normalize_event(
+        {
+            "source": "firewall",
+            "log": "action=BLOCK src=192.0.2.11 dst=198.51.100.21 dst_port=445 protocol=TCP",
+        }
+    )
+
+    assert structured["source_type"] == "firewall"
+    assert structured["src_ip"] == "192.0.2.10"
+    assert structured["dst_port"] == 443
+    assert structured["action"] == "blocked"
+    assert structured["level"] == "warning"
+    assert structured["parser_name"] == "firewall_json"
+    assert w3c["parser_name"] == "windows_firewall_w3c"
+    assert w3c["src_port"] == 51000
+    assert w3c["event_time"] == datetime(2026, 10, 24, 10, tzinfo=timezone.utc).timestamp()
+    assert key_value["action"] == "BLOCK"
+    assert key_value["dst_ip"] == "198.51.100.21"
+
+
+def test_normalize_apache_nginx_combined_access_log():
+    event = normalize_event(
+        {
+            "source": "web_server",
+            "log": (
+                '203.0.113.8 - alice [24/Oct/2026:10:00:00 +0000] '
+                '"GET /login HTTP/1.1" 404 123 "-" "ExampleBrowser/1.0"'
+            ),
+        }
+    )
+
+    assert event["source_type"] == "web_server"
+    assert event["src_ip"] == "203.0.113.8"
+    assert event["user"] == "alice"
+    assert event["http_method"] == "GET"
+    assert event["url"] == "/login"
+    assert event["http_status"] == 404
+    assert event["bytes_out"] == 123
+    assert event["level"] == "warning"
+    assert event["parser_name"] == "web_access_combined"
+
+    structured = normalize_event(
+        {
+            "source": "web_server",
+            "timestamp": "2026-10-24T10:00:00Z",
+            "remote_addr": "203.0.113.9",
+            "request": "POST /submit HTTP/1.1",
+            "status": 201,
+            "bytes": 42,
+            "user_agent": "ExampleClient/2.0",
+        }
+    )
+    assert structured["parser_name"] == "web_server_json"
+    assert structured["src_ip"] == "203.0.113.9"
+    assert structured["http_method"] == "POST"
+    assert structured["url"] == "/submit"
+
+    iis = normalize_event(
+        {
+            "source": "web_server",
+            "field_names": [
+                "date", "time", "s-ip", "cs-method", "cs-uri-stem", "cs-uri-query",
+                "s-port", "cs-username", "c-ip", "cs(User-Agent)", "cs(Referer)",
+                "sc-status", "sc-bytes", "time-taken",
+            ],
+            "values": [
+                "2026-10-24", "10:01:02", "198.51.100.5", "GET", "/home", "id=1",
+                "443", "alice", "203.0.113.10", "ExampleBrowser/1.0", "-", "200", "512", "8",
+            ],
+        }
+    )
+    assert iis["parser_name"] == "iis_w3c"
+    assert iis["hostname"] == "198.51.100.5"
+    assert iis["src_ip"] == "203.0.113.10"
+    assert iis["http_method"] == "GET"
+    assert iis["url"] == "/home?id=1"
+    assert iis["http_status"] == 200
+    assert iis["bytes_out"] == 512
+    assert structured["http_status"] == 201
+
+
+def test_ocsf_adapter_maps_sysmon_process_create():
+    event = normalize_event(
+        {
+            "EventID": 1,
+            "timestamp": 1_800_000_000,
+            "Message": (
+                "Process Create:\n"
+                "ProcessId: 4321\n"
+                "Image: C:\\Windows\\System32\\powershell.exe\n"
+                "CommandLine: powershell.exe -NoProfile\n"
+                "User: DEMO\\analyst"
+            ),
+        },
+        hostname="windows-host",
+    )
+
+    ocsf = to_ocsf(event)
+
+    assert ocsf["class_uid"] == 1007
+    assert ocsf["activity_id"] == 1
+    assert ocsf["type_uid"] == 100701
+    assert ocsf["time"] == 1_800_000_000_000
+    assert ocsf["metadata"]["profiles"] == ["host"]
+    assert ocsf["process"]["pid"] == 4321
+    assert ocsf["process"]["user"]["name"] == "DEMO\\analyst"
+    assert ocsf["actor"]["user"]["name"] == "DEMO\\analyst"
+    assert ocsf["device"]["hostname"] == "windows-host"
+    assert ocsf["device"]["type_id"] == 2
+
+
+def test_ocsf_adapter_maps_fim_and_generic_log():
+    file_event = {
+        "source": "fim",
+        "source_type": "fim",
+        "event_time": 1_800_000_000,
+        "hostname": "windows-host",
+        "device_type_id": 2,
+        "file_path": "C:\\Temp\\probe.txt",
+        "change_type": "deleted",
+        "user": "DEMO\\analyst",
+    }
+    fim = to_ocsf_file(file_event)
+    generic = to_ocsf({
+        "source": "log",
+        "source_type": "log",
+        "event_time": 1_800_000_000,
+        "log": "Example Windows event",
+        "level": "warning",
+        "raw_event": {"EventID": 9001},
+    })
+
+    assert fim["class_uid"] == 1001
+    assert fim["activity_id"] == 4
+    assert fim["file"] == {
+        "name": "probe.txt",
+        "path": "C:\\Temp\\probe.txt",
+        "type_id": 1,
+    }
+    assert fim["file"]["type_id"] == 1
+    assert fim["actor"]["user"]["name"] == "DEMO\\analyst"
+    assert fim["device"]["type_id"] == 2
+    assert generic["class_uid"] == 0
+    assert generic["category_uid"] == 0
+    assert generic["metadata"]["profiles"] == ["host"]
+    assert generic["message"] == "Example Windows event"
+    assert generic["severity_id"] == 3
+    assert generic["raw_data"] == '{"EventID":9001}'
+
+
+def test_ocsf_uses_base_event_when_system_actor_is_unknown():
+    process = normalize_event(
+        {
+            "EventID": 1,
+            "timestamp": 1_800_000_000,
+            "Message": (
+                "Process Create:\n"
+                "ProcessId: 4321\n"
+                "Image: C:\\Windows\\System32\\powershell.exe"
+            ),
+        },
+        hostname="windows-host",
+    )
+
+    ocsf = to_ocsf(process)
+
+    assert ocsf["class_uid"] == 0
+    assert "actor" not in ocsf
+
+
+def test_fluent_bit_persists_normalized_and_ocsf_records(monkeypatch):
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    monkeypatch.setattr(routes.database, "touch_agent", lambda *_args: None)
+    retained = []
+    monkeypatch.setattr(
+        routes.database,
+        "save_ingested_events",
+        lambda records: retained.extend(records),
+    )
+    monkeypatch.setattr(routes, "analyze", lambda _batch, _event: 0)
+
+    response = client.post(
+        "/api/events/fluent-bit",
+        headers={
+            "X-API-Key": "test-api-key",
+            "agent-id": "test-agent",
+            "hostname": "windows-host",
+        },
+        json=[{"EventID": 9001, "Message": "Generic Windows event"}],
+    )
+
+    assert response.status_code == 200
+    assert retained[0]["normalized_event"]["raw_event"]["EventID"] == 9001
+    assert retained[0]["ocsf_event"]["class_uid"] == 0
+
+
+def test_fluent_bit_ingests_new_source_parsers(monkeypatch):
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    monkeypatch.setattr(routes.database, "touch_agent", lambda *_args: None)
+    retained = []
+    monkeypatch.setattr(
+        routes.database,
+        "save_ingested_events",
+        lambda records: retained.extend(records),
+    )
+    monkeypatch.setattr(routes, "analyze", lambda _batch, _event: 0)
+
+    response = client.post(
+        "/api/events/fluent-bit",
+        headers={
+            "X-API-Key": "test-api-key",
+            "agent-id": "parser-agent",
+            "hostname": "edge-host",
+        },
+        json=[
+            {
+                "source": "syslog",
+                "message": "<34>1 2026-10-24T10:00:00Z log-host sshd 1234 AUTH - login failed",
+            },
+            {
+                "source": "firewall",
+                "src_ip": "192.0.2.10",
+                "dst_ip": "198.51.100.20",
+                "dst_port": 443,
+                "protocol": "TCP",
+                "action": "blocked",
+            },
+            {
+                "source": "web_server",
+                "log": '203.0.113.8 - alice [24/Oct/2026:10:00:00 +0000] "GET /login HTTP/1.1" 404 123',
+            },
+        ],
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"received": 3, "alerts": 0}
+    assert [record["source_type"] for record in retained] == [
+        "syslog",
+        "firewall",
+        "web_server",
+    ]
+    assert [record["ocsf_event"]["class_uid"] for record in retained] == [0, 0, 0]
+    assert [record["normalized_event"]["parser_name"] for record in retained] == [
+        "syslog_rfc5424",
+        "firewall_json",
+        "web_access_combined",
+    ]
+
+
+def test_agent_ingestion_adds_host_and_actor_fields_for_ocsf(monkeypatch):
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    monkeypatch.setattr(routes.database, "touch_agent", lambda *_args: None)
+    retained = []
+    monkeypatch.setattr(
+        routes.database,
+        "save_ingested_events",
+        lambda records: retained.extend(records),
+    )
+    monkeypatch.setattr(routes, "analyze", lambda _batch, _event: 0)
+
+    response = client.post(
+        "/api/events",
+        headers={"X-API-Key": "test-api-key"},
+        json={
+            "agent_id": "test-agent",
+            "hostname": "windows-host",
+            "events": [
+                {
+                    "source": "process",
+                    "ts": 1_800_000_000,
+                    "log": "probe.exe",
+                    "process_name": "probe.exe",
+                    "pid": 4321,
+                    "user": "DEMO\\analyst",
+                    "action": "create",
+                },
+                {
+                    "source": "fim",
+                    "ts": 1_800_000_000,
+                    "file_path": "C:\\Temp\\probe.txt",
+                    "change_type": "created",
+                    "user": "DEMO\\analyst",
+                },
+            ],
+        },
+    )
+
+    assert response.status_code == 200
+    assert retained[0]["ocsf_event"]["class_uid"] == 1007
+    assert retained[0]["ocsf_event"]["actor"]["user"]["name"] == "DEMO\\analyst"
+    assert retained[0]["ocsf_event"]["device"] == {
+        "hostname": "windows-host",
+        "type_id": 2,
+    }
+    assert retained[1]["ocsf_event"]["class_uid"] == 1001
+    assert retained[1]["ocsf_event"]["file"]["type_id"] == 1
 
 
 def test_fluent_bit_ingestion_requires_key(monkeypatch):

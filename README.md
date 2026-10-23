@@ -104,9 +104,10 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 ```
 
-Create `backend\.env` with your PostgreSQL `DATABASE_URL` and a private
-`SIEM_KEY`, then apply migrations. Follow the [Backend Guide](backend-guide.md)
-for the exact values and database setup. Start FastAPI:
+Create `backend\.env` with your PostgreSQL `DATABASE_URL`, a private `SIEM_KEY`,
+a separate private `EVENT_READ_KEY`, and `EVENT_RETENTION_DAYS=30`, then apply
+migrations. Follow the [Backend Guide](backend-guide.md) for database setup.
+Start FastAPI:
 
 ```powershell
 .\.venv\Scripts\python.exe -m alembic -c backend\alembic.ini upgrade head
@@ -128,7 +129,7 @@ npm run dev
 
 Open **http://localhost:5173**. Vite proxies `/api/*` to FastAPI (see `frontend/vite.config.js`), so no CORS setup is needed.
 
-Agent event batches are accepted at `POST /api/events` with the `X-API-Key` header matching `SIEM_KEY`. Fluent Bit can send Windows Event Log and JSONL records to `POST /api/events/fluent-bit`. See the [Backend Guide](backend-guide.md#install-and-run-the-fluent-bit-collector-windows) for installation, configuration, and a delivery test. The browser never receives this ingestion key.
+Agent event batches are accepted at `POST /api/events` with the `X-API-Key` header matching `SIEM_KEY`. Fluent Bit can send Windows Event Log and JSONL records to `POST /api/events/fluent-bit`. Normalized events and OCSF 1.9.0 records are retained for the configured period and can be read from the authenticated `GET /api/events/normalized` endpoint. See the [Backend Guide](backend-guide.md#install-and-run-the-fluent-bit-collector-windows) for installation, configuration, and a delivery test. The browser never receives this ingestion key.
 
 > **Windows PowerShell note:** older versions of PowerShell do not support `&&`. Run each command on its own line, as shown above.
 

@@ -7,7 +7,8 @@ const COMMANDS = [
   { label: "Dashboard", to: "/" },
   { label: "Threat Map", to: "/threat-map" },
   { label: "Alerts", to: "/alerts" },
-  { label: "Manage Cases", to: "/cases" },
+  { label: "Detection Agents", to: "/detection-agents" },
+  { label: "Cases", to: "/cases" },
   { label: "Search (SIEM)", to: "/search" },
   { label: "MITRE ATT&CK", to: "/mitre" },
   { label: "Threat Intel (IOCs)", to: "/threat-intel" },
@@ -37,7 +38,7 @@ export default function CommandPalette({ open, onClose }) {
     >
       <InputBase
         autoFocus
-        placeholder="Jump To… (Esc To Close)"
+        placeholder="Jump to... (Esc to close)"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter" && matches[0]) go(matches[0].to); }}

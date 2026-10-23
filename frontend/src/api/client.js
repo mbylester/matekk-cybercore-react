@@ -32,50 +32,52 @@ export const api = {
   toggleIntegration: (id) => post(`/integrations/${id}/toggle`),
   entity: (v) => get(`/entity/${encodeURIComponent(v)}`),
   toggleBlock: (v) => post(`/block/${encodeURIComponent(v)}`),
-  createCase: body => post("/cases", body),
-  updateCase: (id, body) => patch(`/cases/${encodeURIComponent(id)}`, body),
-  audit: () => get("/audit"),
+  createCase: (body) => post("/cases", body),
+  updateCase: (id, body) => patch(`/cases/${id}`, body),
   mitre: () => get("/mitre"),
   iocs: () => get("/iocs"),
   assets: () => get("/assets"),
   playbooks: () => get("/playbooks"),
-  playbookRuns: () => get("/playbook-runs"),
+  togglePlaybook: (id) => post(`/playbooks/${id}/toggle`),
   analysts: () => get("/analysts"),
   isolateAsset: (id) => post(`/assets/${id}/isolate`),
-  runPlaybook: (id, runId, steps) => post(`/playbooks/${encodeURIComponent(id)}/run`, { runId, steps }),
+  runPlaybook: (id) => post(`/playbooks/${id}/run`),
   stats: () => get("/stats"),
   alerts: () => get("/alerts"),
-  collectorStatus: () => get("/monitor"),
   cases: () => get("/cases"),
   volume: () => get("/volume"),
   csf: () => get("/csf"),
   network: () => get("/network"),
-  search: query => post("/search", { query }),
-  updateAlert: (id, changes) => patch(`/alerts/${encodeURIComponent(id)}`, changes),
-  setAlertStatus: (id, status) => patch(`/alerts/${encodeURIComponent(id)}`, { status })
+  search: (query) => fetch(`${BASE}/search`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ query })
+  }).then(r => r.json()),
+  setAlertStatus: (id, status) => patch(`/alerts/${id}`, { status })
+};
+
+export const detectionAgentApi = {
+  health: () => get("/health"),
+  agents: () => get("/detection/agents"),
+  alerts: () => get("/detection/alerts")
 };
 
 /**
- * Subscribes to the backend's SSE stream (/api/stream) for live threat-feed
+ * Subscribes to the API's SSE stream (/api/stream) for live threat-feed
  * lines and alert-status updates. Falls back to "disconnected" if the
  * backend isn't running — the UI should degrade gracefully, not crash.
  */
 export function useLiveFeed(onFeedLine, onAlertUpdate) {
   const [connected, setConnected] = useState(false);
   const sourceRef = useRef(null);
-  const callbacksRef = useRef({ onFeedLine, onAlertUpdate });
-
-  useEffect(() => {
-    callbacksRef.current = { onFeedLine, onAlertUpdate };
-  }, [onFeedLine, onAlertUpdate]);
 
   useEffect(() => {
     const es = new EventSource(`${BASE}/stream`);
     sourceRef.current = es;
 
     es.addEventListener("hello", () => setConnected(true));
-    es.addEventListener("feed", (e) => callbacksRef.current.onFeedLine?.(JSON.parse(e.data)));
-    es.addEventListener("alert-update", (e) => callbacksRef.current.onAlertUpdate?.(JSON.parse(e.data)));
+    es.addEventListener("feed", (e) => onFeedLine?.(JSON.parse(e.data)));
+    es.addEventListener("alert-update", (e) => onAlertUpdate?.(JSON.parse(e.data)));
     es.onerror = () => setConnected(false);
 
     return () => es.close();

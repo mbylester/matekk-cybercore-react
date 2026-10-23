@@ -1,9 +1,10 @@
 import { createContext, useContext, useState, useCallback, useEffect, useMemo } from "react";
 import { useLiveFeed } from "../api/client.js";
-import { feedLines } from "../../../backend/data/mock.js";
+import demoData from "../../../backend/app/data/mock_data.json";
 import { socApi } from "../services/socApi.js";
 
 const LiveContext = createContext(null);
+const { feedLines } = demoData;
 
 export function LiveProvider({ children }) {
   const [lines, setLines] = useState(() => feedLines.map((line, index) => ({ ...line, id: `demo-${index}`, source: "demo" })));

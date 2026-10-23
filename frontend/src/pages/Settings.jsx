@@ -1,71 +1,81 @@
-import { useEffect, useState } from "react";
-import { Alert as MuiAlert, Box, Button, FormControl, FormControlLabel, Paper, Radio, RadioGroup, Stack, Typography } from "@mui/material";
+import { Box, Button, FormControl, FormLabel, MenuItem, Select, Stack, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
+import PaletteIcon from "@mui/icons-material/PaletteOutlined";
+import RefreshIcon from "@mui/icons-material/RefreshRounded";
+import ScheduleIcon from "@mui/icons-material/ScheduleOutlined";
+import RestartIcon from "@mui/icons-material/RestartAltRounded";
 import Layout from "../components/Layout.jsx";
-import { useLive } from "../context/LiveContext.jsx";
+import Panel from "../components/Panel.jsx";
+import { useConsoleSettings } from "../context/ConsoleSettings.jsx";
 import { useThemeMode } from "../context/ThemeMode.jsx";
+import { useLive } from "../context/LiveContext.jsx";
 import { colors } from "../theme.js";
-import { socApi } from "../services/socApi.js";
 
 export default function Settings({ onOpenPalette }) {
-  const { connected } = useLive();
+  const { settings, updateSettings } = useConsoleSettings();
   const { mode, setMode } = useThemeMode();
-  const [audit, setAudit] = useState([]);
-  const [auditError, setAuditError] = useState("");
+  const { connected } = useLive();
 
-  async function refreshAudit() {
-    const result = await socApi.getAudit();
-    setAudit(result.data);
-    setAuditError(result.error || "");
+  function resetPreferences() {
+    updateSettings({ refreshSeconds: 0, clockFormat: "24h" });
+    setMode("dark");
   }
 
-  useEffect(() => { void refreshAudit(); }, []);
-
   return (
-    <Layout title="Settings" subtitle="Manage your display preferences" connected={connected} onOpenPalette={onOpenPalette}>
-      <Paper sx={{ p: { xs: 2, sm: "24px 26px" }, borderRadius: "16px", maxWidth: 760, background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
-        <Stack gap={2.5}>
-          <Box>
-            <Typography sx={{ fontSize: 16, fontWeight: 700, mb: 0.5 }}>Appearance</Typography>
-            <Typography sx={{ fontSize: 13, color: colors.textDim }}>Choose a theme for the Cybercore dashboard. Your choice is saved in this browser.</Typography>
-          </Box>
-          <FormControl>
-            <RadioGroup
-              aria-label="Color theme"
-              value={mode}
-              onChange={event => setMode(event.target.value)}
-            >
-              <FormControlLabel value="dark" control={<Radio />} label="Dark theme" />
-              <FormControlLabel value="light" control={<Radio />} label="Light theme" />
-            </RadioGroup>
-          </FormControl>
-          <Box sx={{ pt: 2, borderTop: `1px solid ${colors.panelBorder}` }}>
-            <Typography sx={{ fontSize: 14, fontWeight: 700, mb: 0.5 }}>About this dashboard</Typography>
-            <Typography sx={{ fontSize: 12.5, color: colors.textDim }}>MATEKK Cybercore · Version 0.6.0</Typography>
-          </Box>
-        </Stack>
-      </Paper>
-      <Paper sx={{ mt: 2.5, p: { xs: 2, sm: "24px 26px" }, borderRadius: "16px", maxWidth: 960, background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
-        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
-          <Box>
-            <Typography sx={{ fontSize: 16, fontWeight: 700 }}>Recent activity</Typography>
-            <Typography sx={{ fontSize: 12, color: colors.textFaint }}>In-memory demo audit events; cleared when the backend restarts.</Typography>
-          </Box>
-          <Button size="small" onClick={() => void refreshAudit()}>Refresh</Button>
-        </Stack>
-        {auditError && <MuiAlert severity="warning" sx={{ mb: 1.5 }}>Could not load audit activity: {auditError}</MuiAlert>}
-        <Stack gap={0.8}>
-          {audit.slice(0, 30).map(event => (
-            <Box key={event.id} sx={{ p: 1.1, borderRadius: "8px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}`, display: "flex", justifyContent: "space-between", gap: 2, flexWrap: "wrap" }}>
-              <Box>
-                <Typography sx={{ fontSize: 12.5, fontWeight: 700 }}>{event.action.replace(/[._]/g, " ")}</Typography>
-                <Typography sx={{ fontSize: 11, color: colors.textDim }}>{Object.entries(event.details || {}).map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(", ") : typeof value === "object" ? JSON.stringify(value) : value}`).join(" · ")}</Typography>
-              </Box>
-              <Typography sx={{ fontSize: 10.5, color: colors.textFaint }}>{new Date(event.time).toLocaleString()}</Typography>
-            </Box>
-          ))}
-          {!auditError && audit.length === 0 && <Typography sx={{ py: 2, textAlign: "center", fontSize: 12, color: colors.textFaint }}>No activity recorded yet.</Typography>}
-        </Stack>
-      </Paper>
+    <Layout title="Settings" subtitle="Console appearance, data refresh and time display" connected={connected} onOpenPalette={onOpenPalette}>
+      <Stack spacing={2} sx={{ maxWidth: 920 }}>
+        <Panel title="Appearance" meta="Applied across the console">
+          <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ sm: "center" }} justifyContent="space-between" gap={2}>
+            <Stack direction="row" gap={1.2} alignItems="center">
+              <Box sx={{ width: 38, height: 38, display: "grid", placeItems: "center", border: `1px solid ${colors.panelBorder}`, borderRadius: "8px", color: colors.accent }}><PaletteIcon fontSize="small" /></Box>
+              <Box><Typography sx={{ fontSize: 13, fontWeight: 700 }}>Color theme</Typography><Typography sx={{ fontSize: 11.5, color: colors.textFaint }}>Choose the console's light or dark palette.</Typography></Box>
+            </Stack>
+            <ToggleButtonGroup exclusive size="small" value={mode} onChange={(_, value) => value && setMode(value)} aria-label="Color theme">
+              <ToggleButton value="dark">Dark</ToggleButton>
+              <ToggleButton value="light">Light</ToggleButton>
+            </ToggleButtonGroup>
+          </Stack>
+        </Panel>
+
+        <Panel title="Data & Time" meta="Stored locally in this browser">
+          <Stack divider={<Box sx={{ borderBottom: `1px solid ${colors.panelBorder}` }} />}>
+            <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ sm: "center" }} justifyContent="space-between" gap={1.5} sx={{ py: 1.2 }}>
+              <Stack direction="row" gap={1.2} alignItems="center">
+                <Box sx={{ width: 38, height: 38, display: "grid", placeItems: "center", border: `1px solid ${colors.panelBorder}`, borderRadius: "8px", color: colors.accent }}><RefreshIcon fontSize="small" /></Box>
+                <Box><Typography sx={{ fontSize: 13, fontWeight: 700 }}>Dashboard auto-refresh</Typography><Typography sx={{ fontSize: 11.5, color: colors.textFaint }}>Refresh dashboard data at a fixed interval.</Typography></Box>
+              </Stack>
+              <FormControl size="small" sx={{ minWidth: { xs: "100%", sm: 180 } }}>
+                <FormLabel sx={{ display: "none" }}>Dashboard auto-refresh interval</FormLabel>
+                <Select value={settings.refreshSeconds} onChange={event => updateSettings({ refreshSeconds: Number(event.target.value) })} inputProps={{ "aria-label": "Dashboard auto-refresh interval" }}>
+                  <MenuItem value={0}>Off</MenuItem>
+                  <MenuItem value={30}>Every 30 seconds</MenuItem>
+                  <MenuItem value={60}>Every minute</MenuItem>
+                  <MenuItem value={300}>Every 5 minutes</MenuItem>
+                </Select>
+              </FormControl>
+            </Stack>
+
+            <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ sm: "center" }} justifyContent="space-between" gap={1.5} sx={{ py: 1.2 }}>
+              <Stack direction="row" gap={1.2} alignItems="center">
+                <Box sx={{ width: 38, height: 38, display: "grid", placeItems: "center", border: `1px solid ${colors.panelBorder}`, borderRadius: "8px", color: colors.accent }}><ScheduleIcon fontSize="small" /></Box>
+                <Box><Typography sx={{ fontSize: 13, fontWeight: 700 }}>UTC clock format</Typography><Typography sx={{ fontSize: 11.5, color: colors.textFaint }}>Change the top-bar time display.</Typography></Box>
+              </Stack>
+              <FormControl size="small" sx={{ minWidth: { xs: "100%", sm: 180 } }}>
+                <Select value={settings.clockFormat} onChange={event => updateSettings({ clockFormat: event.target.value })} inputProps={{ "aria-label": "UTC clock format" }}>
+                  <MenuItem value="24h">24-hour</MenuItem>
+                  <MenuItem value="12h">12-hour</MenuItem>
+                </Select>
+              </FormControl>
+            </Stack>
+          </Stack>
+        </Panel>
+
+        <Panel title="Preferences" meta="This only resets local console settings">
+          <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ sm: "center" }} justifyContent="space-between" gap={1.2}>
+            <Box><Typography sx={{ fontSize: 13, fontWeight: 700 }}>Restore defaults</Typography><Typography sx={{ fontSize: 11.5, color: colors.textFaint }}>Dark theme, manual refresh and 24-hour UTC.</Typography></Box>
+            <Button startIcon={<RestartIcon />} variant="outlined" onClick={resetPreferences}>Reset preferences</Button>
+          </Stack>
+        </Panel>
+      </Stack>
     </Layout>
   );
 }

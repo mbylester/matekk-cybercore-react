@@ -1,22 +1,24 @@
 import { api } from "../api/client.js";
-import {
-  alerts as demoAlerts,
-  analysts as demoAnalysts,
-  cases as demoCases,
-  feedLines as demoFeed,
-  stats as demoStats,
-  weeklyVolume as demoVolume,
-  mitre as demoMitre,
-  assets as demoAssets,
-  iocs as demoIocs,
-  playbooks as demoPlaybooks,
-  integrations as demoIntegrations,
-  csfFunctions as demoCsf,
-  geo as demoGeo,
-  geoTarget as demoGeoTarget,
-  networkNodes as demoNetworkNodes,
-  networkLinks as demoNetworkLinks
-} from "../../../backend/data/mock.js";
+import demoData from "../../../backend/app/data/mock_data.json";
+
+const {
+  alerts: demoAlerts,
+  analysts: demoAnalysts,
+  cases: demoCases,
+  feedLines: demoFeed,
+  stats: demoStats,
+  weeklyVolume: demoVolume,
+  mitre: demoMitre,
+  assets: demoAssets,
+  iocs: demoIocs,
+  playbooks: demoPlaybooks,
+  integrations: demoIntegrations,
+  csfFunctions: demoCsf,
+  geo: demoGeo,
+  geoTarget: demoGeoTarget,
+  networkNodes: demoNetworkNodes,
+  networkLinks: demoNetworkLinks
+} = demoData;
 
 let liveFeed = [];
 

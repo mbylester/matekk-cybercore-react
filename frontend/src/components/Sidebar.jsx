@@ -3,6 +3,7 @@ import { Box, Stack, Typography, Divider } from "@mui/material";
 import DashboardIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import MapIcon from "@mui/icons-material/HubOutlined";
 import AlertIcon from "@mui/icons-material/WarningAmberOutlined";
+import AgentIcon from "@mui/icons-material/MemoryOutlined";
 import CaseIcon from "@mui/icons-material/FolderOpenOutlined";
 import SearchIcon from "@mui/icons-material/SearchOutlined";
 import CsfIcon from "@mui/icons-material/ShieldOutlined";
@@ -21,7 +22,8 @@ const NAV = [
   ]},
   { group: "Investigation", items: [
     { to: "/alerts", label: "Alerts", icon: AlertIcon },
-    { to: "/cases", label: "Manage Cases", icon: CaseIcon },
+    { to: "/detection-agents", label: "Detection Agents", icon: AgentIcon },
+    { to: "/cases", label: "Cases", icon: CaseIcon },
     { to: "/search", label: "Search (SIEM)", icon: SearchIcon }
   ]},
   { group: "Intelligence", items: [
@@ -36,7 +38,7 @@ const NAV = [
   { group: "Framework", items: [
     { to: "/nist-csf", label: "NIST CSF 2.0", icon: CsfIcon }
   ]},
-  { group: "Preferences", items: [
+  { group: "Console", items: [
     { to: "/settings", label: "Settings", icon: SettingsIcon }
   ]}
 ];
@@ -77,7 +79,7 @@ export default function Sidebar() {
 
       {NAV.map((section) => (
         <Box key={section.group} sx={{ mb: 2.2 }}>
-          <Typography sx={{ fontSize: 10, letterSpacing: "0.04em", color: colors.textFaint, fontWeight: 700, px: 1.2, mb: 1 }}>
+          <Typography sx={{ fontSize: 10, letterSpacing: "0.12em", textTransform: "uppercase", color: colors.textFaint, fontWeight: 700, px: 1.2, mb: 1 }}>
             {section.group}
           </Typography>
           <Stack gap={0.3}>

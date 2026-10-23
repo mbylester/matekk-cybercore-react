@@ -3,7 +3,7 @@ import { colors } from "../theme.js";
 
 const colorFor = (k) => k === "hostile" ? colors.crit : k === "core" ? colors.accent : colors.ok;
 
-export default function NetworkMap({ nodes, links }) {
+export default function NetworkMap({ nodes, links, onSelect, selectedId }) {
   if (!nodes.length) return null;
   const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
 
@@ -33,8 +33,16 @@ export default function NetworkMap({ nodes, links }) {
         {nodes.map(n => (
           <g key={n.id}>
             <circle cx={n.x} cy={n.y} r={n.kind === "core" ? 3.4 : 2.4} fill={colorFor(n.kind)} opacity={0.9} />
-            <circle cx={n.x} cy={n.y} r={n.kind === "core" ? 6 : 4.4} fill={colorFor(n.kind)} opacity={0.15} />
-            <text x={n.x} y={n.y + (n.kind === "core" ? 8 : 6.5)} fontSize="2.6" fill={colors.textDim} textAnchor="middle">{n.label}</text>
+            <circle cx={n.x} cy={n.y} r={selectedId === n.id ? 7.5 : n.kind === "core" ? 6 : 4.4} fill={colorFor(n.kind)} opacity={selectedId === n.id ? 0.35 : 0.15} stroke={selectedId === n.id ? "#fff" : "none"} strokeWidth="0.7" />
+            <text x={n.x} y={n.y + (n.kind === "core" ? 8 : 6.5)} fontSize="2.6" fill={colors.textDim} textAnchor="middle" pointerEvents="none">{n.label}</text>
+            <circle cx={n.x} cy={n.y} r="8.5" fill="transparent" pointerEvents="all" role="button" tabIndex={0}
+              aria-label={`Inspect ${n.label}, ${n.kind} node`} style={{ cursor: "pointer" }}
+              onClick={() => onSelect?.(n)} onKeyDown={event => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  onSelect?.(n);
+                }
+              }} />
           </g>
         ))}
       </svg>

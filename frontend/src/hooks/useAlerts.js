@@ -1,7 +1,9 @@
 import { useCallback } from "react";
-import { alerts as demoAlerts } from "../../../backend/data/mock.js";
+import demoData from "../../../backend/app/data/mock_data.json";
 import { socApi } from "../services/socApi.js";
 import { useSocResource } from "./useSocResource.js";
+
+const { alerts: demoAlerts } = demoData;
 
 export function useAlerts() {
   const loader = useCallback(() => socApi.getAlerts(), []);

@@ -32,26 +32,27 @@ export const api = {
   toggleIntegration: (id) => post(`/integrations/${id}/toggle`),
   entity: (v) => get(`/entity/${encodeURIComponent(v)}`),
   toggleBlock: (v) => post(`/block/${encodeURIComponent(v)}`),
-  createCase: (body) => post("/cases", body),
+  createCase: body => post("/cases", body),
+  updateCase: (id, body) => patch(`/cases/${encodeURIComponent(id)}`, body),
+  audit: () => get("/audit"),
   mitre: () => get("/mitre"),
   iocs: () => get("/iocs"),
   assets: () => get("/assets"),
   playbooks: () => get("/playbooks"),
+  playbookRuns: () => get("/playbook-runs"),
   analysts: () => get("/analysts"),
   isolateAsset: (id) => post(`/assets/${id}/isolate`),
-  runPlaybook: (id) => post(`/playbooks/${id}/run`),
+  runPlaybook: (id, runId, steps) => post(`/playbooks/${encodeURIComponent(id)}/run`, { runId, steps }),
   stats: () => get("/stats"),
   alerts: () => get("/alerts"),
+  collectorStatus: () => get("/monitor"),
   cases: () => get("/cases"),
   volume: () => get("/volume"),
   csf: () => get("/csf"),
   network: () => get("/network"),
-  search: (query) => fetch(`${BASE}/search`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ query })
-  }).then(r => r.json()),
-  setAlertStatus: (id, status) => patch(`/alerts/${id}`, { status })
+  search: query => post("/search", { query }),
+  updateAlert: (id, changes) => patch(`/alerts/${encodeURIComponent(id)}`, changes),
+  setAlertStatus: (id, status) => patch(`/alerts/${encodeURIComponent(id)}`, { status })
 };
 
 /**
@@ -62,14 +63,19 @@ export const api = {
 export function useLiveFeed(onFeedLine, onAlertUpdate) {
   const [connected, setConnected] = useState(false);
   const sourceRef = useRef(null);
+  const callbacksRef = useRef({ onFeedLine, onAlertUpdate });
+
+  useEffect(() => {
+    callbacksRef.current = { onFeedLine, onAlertUpdate };
+  }, [onFeedLine, onAlertUpdate]);
 
   useEffect(() => {
     const es = new EventSource(`${BASE}/stream`);
     sourceRef.current = es;
 
     es.addEventListener("hello", () => setConnected(true));
-    es.addEventListener("feed", (e) => onFeedLine?.(JSON.parse(e.data)));
-    es.addEventListener("alert-update", (e) => onAlertUpdate?.(JSON.parse(e.data)));
+    es.addEventListener("feed", (e) => callbacksRef.current.onFeedLine?.(JSON.parse(e.data)));
+    es.addEventListener("alert-update", (e) => callbacksRef.current.onAlertUpdate?.(JSON.parse(e.data)));
     es.onerror = () => setConnected(false);
 
     return () => es.close();

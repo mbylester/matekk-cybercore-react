@@ -2,13 +2,15 @@ import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
 import { Box, Stack, Typography } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 import { colors } from "../theme.js";
+import { countBySeverity } from "../utils/selectors.js";
 
-export default function SeverityDonut({ alerts }) {
+export default function SeverityDonut({ alerts, counts: suppliedCounts }) {
   const navigate = useNavigate();
   const go = name => navigate(`/alerts?severity=${name.toLowerCase()}`);
-  const crit = alerts.filter(a => a.severity === "critical" || a.severity === "high").length;
-  const med = alerts.filter(a => a.severity === "medium").length;
-  const low = alerts.length - crit - med;
+  const counts = suppliedCounts || countBySeverity(alerts);
+  const crit = counts.critical + counts.high;
+  const med = counts.medium;
+  const low = counts.low;
   const total = alerts.length;
 
   const data = [
@@ -32,7 +34,7 @@ export default function SeverityDonut({ alerts }) {
           alignItems: "center", justifyContent: "center", pointerEvents: "none"
         }}>
           <Typography sx={{ fontSize: 19, fontWeight: 800 }}>{total}</Typography>
-          <Typography sx={{ fontSize: 9.5, color: colors.textFaint, textTransform: "uppercase", letterSpacing: "0.08em" }}>total</Typography>
+          <Typography sx={{ fontSize: 10, color: colors.textFaint, letterSpacing: "0.04em" }}>Total</Typography>
         </Box>
       </Box>
       <Stack gap={1.1}>

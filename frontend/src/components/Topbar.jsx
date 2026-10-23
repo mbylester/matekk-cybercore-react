@@ -18,8 +18,14 @@ function UtcClock() {
   );
 }
 
-export default function Topbar({ title, subtitle, connected, onOpenPalette, right }) {
+export default function Topbar({ title, subtitle, connected, collectorStatus, onOpenPalette, right }) {
   const { mode, toggle } = useThemeMode();
+  const collectorState = collectorStatus?.state || "offline";
+  const lastUpdateTime = collectorStatus?.lastUpdate ? new Date(collectorStatus.lastUpdate).getTime() : null;
+  const collectorFresh = Number.isFinite(lastUpdateTime) && Date.now() - lastUpdateTime <= 60_000;
+  const collectorTone = ["monitoring", "live"].includes(collectorState) && collectorStatus?.source === "live" && collectorFresh
+    ? colors.ok
+    : ["offline", "error"].includes(collectorState) ? colors.crit : colors.warn;
   return (
     <Stack
       direction="row" alignItems="center" justifyContent="space-between"
@@ -34,7 +40,7 @@ export default function Topbar({ title, subtitle, connected, onOpenPalette, righ
           size="small" onClick={onOpenPalette} startIcon={<SearchIcon sx={{ fontSize: 16 }} />}
           sx={{ color: colors.textFaint, border: `1px solid ${colors.panelBorder}`, bgcolor: colors.panel, px: 1.6, borderRadius: "9px", fontSize: 12 }}
         >
-          Jump to... <Box component="kbd" sx={{ ml: 1, fontSize: 10, fontWeight: 700, color: colors.textDim, bgcolor: colors.bgSoft, border: `1px solid ${colors.panelBorder}`, borderRadius: "4px", px: 0.6 }}>Ctrl K</Box>
+          Jump to… <Box component="kbd" sx={{ ml: 1, fontSize: 10, fontWeight: 700, color: colors.textDim, bgcolor: colors.bgSoft, border: `1px solid ${colors.panelBorder}`, borderRadius: "4px", px: 0.6 }}>Ctrl K</Box>
         </Button>
         <Chip
           size="small"
@@ -43,7 +49,8 @@ export default function Topbar({ title, subtitle, connected, onOpenPalette, righ
             animation: connected ? "livePulse 1.8s infinite" : "none",
             "@keyframes livePulse": { "0%,100%": { boxShadow: "0 0 0 0 rgba(52,211,153,0.5)" }, "70%": { boxShadow: "0 0 0 6px rgba(52,211,153,0)" } }
           }} />}
-          label={connected ? "LIVE" : "OFFLINE"}
+          label={connected ? "Connected" : "Disconnected"}
+          title={connected ? "Connected to the local event stream. Telemetry remains demo data unless marked Live." : "The local event stream is disconnected."}
           sx={{
             color: connected ? colors.ok : colors.textFaint,
             bgcolor: connected ? "rgba(52,211,153,0.1)" : "rgba(110,102,147,0.1)",
@@ -51,6 +58,11 @@ export default function Topbar({ title, subtitle, connected, onOpenPalette, righ
             fontWeight: 700, fontSize: 11
           }}
         />
+        {collectorStatus && (
+          <Tooltip title={`${collectorStatus.error || (collectorStatus.lastUpdate ? `Last update: ${new Date(collectorStatus.lastUpdate).toLocaleString()}` : "No collector update received")} · ${collectorStatus.source === "live" ? "Collector status" : "Demo status"}`}>
+            <Chip size="small" label={`Collector: ${collectorState}`} sx={{ color: collectorTone, bgcolor: "rgba(var(--accent-rgb),0.07)", border: `1px solid ${collectorTone}`, fontWeight: 800, fontSize: 9, textTransform: "capitalize" }} />
+          </Tooltip>
+        )}
         <UtcClock />
         <NotificationBell />
         {right}

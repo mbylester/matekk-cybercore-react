@@ -2,8 +2,10 @@ import { Paper, Box, Typography } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 import Sparkline from "./Sparkline.jsx";
 import { colors, tint } from "../theme.js";
+import { Skeleton, Stack } from "@mui/material";
+import DataSourceBadge from "./DataSourceBadge.jsx";
 
-export default function StatCard({ label, value, hint, icon, tone = colors.accent, glow, to, onClick, trend }) {
+export default function StatCard({ label, value, hint, icon, tone = colors.accent, glow, to, onClick, trend, source = "demo", loading = false }) {
   const navigate = useNavigate();
   const click = onClick || (to ? () => navigate(to) : undefined);
   return (
@@ -19,15 +21,18 @@ export default function StatCard({ label, value, hint, icon, tone = colors.accen
       }}
     >
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 1.6 }}>
-        <Typography sx={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700 }}>
+        <Typography sx={{ fontSize: 11, letterSpacing: "0.03em", color: colors.textFaint, fontWeight: 700 }}>
           {label}
         </Typography>
-        <Box sx={{ width: 30, height: 30, borderRadius: "9px", display: "flex", alignItems: "center", justifyContent: "center", bgcolor: tint(tone, 14), color: tone }}>
-          {icon}
-        </Box>
+        <Stack direction="row" gap={0.8} alignItems="center">
+          <DataSourceBadge type={source} />
+          <Box sx={{ width: 30, height: 30, borderRadius: "9px", display: "flex", alignItems: "center", justifyContent: "center", bgcolor: tint(tone, 14), color: tone }}>
+            {icon}
+          </Box>
+        </Stack>
       </Box>
       <Typography sx={{ fontSize: 30, fontWeight: 800, letterSpacing: "-0.02em", color: tone, position: "relative" }}>
-        {value}
+        {loading ? <Skeleton width={76} sx={{ bgcolor: "rgba(120,150,180,.18)" }} /> : value}
       </Typography>
       {trend && (
         <Box sx={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", position: "relative", mt: 0.6 }}>

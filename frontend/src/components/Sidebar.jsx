@@ -11,6 +11,7 @@ import IntelIcon from "@mui/icons-material/BugReportOutlined";
 import AssetIcon from "@mui/icons-material/DevicesOutlined";
 import ExtIcon from "@mui/icons-material/ExtensionOutlined";
 import PlaybookIcon from "@mui/icons-material/AccountTreeOutlined";
+import SettingsIcon from "@mui/icons-material/SettingsOutlined";
 import { colors } from "../theme.js";
 
 const NAV = [
@@ -20,7 +21,7 @@ const NAV = [
   ]},
   { group: "Investigation", items: [
     { to: "/alerts", label: "Alerts", icon: AlertIcon },
-    { to: "/cases", label: "Cases", icon: CaseIcon },
+    { to: "/cases", label: "Manage Cases", icon: CaseIcon },
     { to: "/search", label: "Search (SIEM)", icon: SearchIcon }
   ]},
   { group: "Intelligence", items: [
@@ -34,6 +35,9 @@ const NAV = [
   ]},
   { group: "Framework", items: [
     { to: "/nist-csf", label: "NIST CSF 2.0", icon: CsfIcon }
+  ]},
+  { group: "Preferences", items: [
+    { to: "/settings", label: "Settings", icon: SettingsIcon }
   ]}
 ];
 
@@ -73,7 +77,7 @@ export default function Sidebar() {
 
       {NAV.map((section) => (
         <Box key={section.group} sx={{ mb: 2.2 }}>
-          <Typography sx={{ fontSize: 10, letterSpacing: "0.12em", textTransform: "uppercase", color: colors.textFaint, fontWeight: 700, px: 1.2, mb: 1 }}>
+          <Typography sx={{ fontSize: 10, letterSpacing: "0.04em", color: colors.textFaint, fontWeight: 700, px: 1.2, mb: 1 }}>
             {section.group}
           </Typography>
           <Stack gap={0.3}>

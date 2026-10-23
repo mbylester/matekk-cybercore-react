@@ -23,13 +23,27 @@ const PORT = process.env.PORT || 4000;
 const app = express();
 app.use(cors());
 app.use(express.json());
+app.use((req, res, next) => {
+  res.set("X-Data-Source", "demo");
+  next();
+});
 
 // ---- SSE client registry -----------------------------------------------
 const clients = new Set();
+const auditEvents = [];
+const playbookRuns = [];
 
 function broadcast(event, data) {
   const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
   for (const res of clients) res.write(payload);
+}
+
+function recordAudit(action, details = {}) {
+  const event = { id: `AUD-${Date.now()}-${auditEvents.length}`, action, details, time: new Date().toISOString(), source: "demo" };
+  auditEvents.unshift(event);
+  if (auditEvents.length > 250) auditEvents.length = 250;
+  broadcast("audit", event);
+  return event;
 }
 
 app.get("/api/stream", (req, res) => {
@@ -61,6 +75,7 @@ app.get("/api/cases", (req, res) => res.json(cases));
 app.get("/api/volume", (req, res) => res.json(weeklyVolume));
 app.get("/api/csf", (req, res) => res.json(csfFunctions));
 app.get("/api/network", (req, res) => res.json({ nodes: networkNodes, links: networkLinks }));
+app.get("/api/audit", (req, res) => res.json(auditEvents));
 
 // ---- REST: SIEM search stub ----------------------------------------------
 // Swap this for a real OpenSearch/Elasticsearch query against your
@@ -83,7 +98,30 @@ app.post("/api/search", (req, res) => {
 app.patch("/api/alerts/:id", (req, res) => {
   const a = alerts.find(x => x.id === req.params.id);
   if (!a) return res.status(404).json({ error: "not found" });
-  a.status = req.body.status || a.status;
+  const allowed = ["status", "assignee", "closeReason", "notes", "checklist"];
+  const changes = Object.fromEntries(Object.entries(req.body || {}).filter(([key]) => allowed.includes(key)));
+  if (!Object.keys(changes).length) return res.status(400).json({ error: "no supported alert fields provided" });
+  if (changes.status !== undefined && typeof changes.status !== "string") return res.status(400).json({ error: "status must be a string" });
+  if (changes.status !== undefined) changes.status = changes.status.toLowerCase();
+  if (changes.status && !["new", "investigating", "closed"].includes(changes.status)) {
+    return res.status(400).json({ error: "invalid alert status" });
+  }
+  if (changes.assignee !== undefined && (typeof changes.assignee !== "string" || !changes.assignee.trim())) return res.status(400).json({ error: "assignee must be a non-empty string" });
+  if (changes.closeReason !== undefined && typeof changes.closeReason !== "string") return res.status(400).json({ error: "closeReason must be a string" });
+  if (changes.status === "closed" && !String(changes.closeReason ?? a.closeReason ?? "").trim()) return res.status(400).json({ error: "closeReason is required to close an alert" });
+  if (changes.notes !== undefined && typeof changes.notes !== "string") return res.status(400).json({ error: "notes must be a string" });
+  if (changes.checklist !== undefined && (typeof changes.checklist !== "object" || changes.checklist === null || Array.isArray(changes.checklist) || Object.values(changes.checklist).some(value => typeof value !== "boolean"))) {
+    return res.status(400).json({ error: "checklist must be an object" });
+  }
+  const previousStatus = a.status;
+  Object.assign(a, changes);
+  a.updatedAt = new Date().toISOString();
+  a.timeline = [...(a.timeline || []), { time: a.updatedAt, text: Object.keys(changes).map(key => `Alert ${key} updated`).join(", ") }];
+  if (Object.keys(changes).length) recordAudit("alert.updated", {
+    alertId: a.id,
+    fields: Object.keys(changes),
+    ...(changes.status && previousStatus !== changes.status ? { previousStatus, status: changes.status } : {})
+  });
   broadcast("alert-update", a);
   res.json(a);
 });
@@ -94,13 +132,16 @@ app.get("/api/mitre", (req, res) => res.json(mitre));
 app.get("/api/iocs", (req, res) => res.json(iocs));
 app.get("/api/assets", (req, res) => res.json(assets));
 app.get("/api/playbooks", (req, res) => res.json(playbooks));
+app.get("/api/playbook-runs", (req, res) => res.json(playbookRuns));
 app.get("/api/analysts", (req, res) => res.json(analysts));
 
 // EDR: isolate / restore a host
 app.post("/api/assets/:id/isolate", (req, res) => {
   const a = assets.find(x => x.id === req.params.id);
   if (!a) return res.status(404).json({ error: "not found" });
+  if (a.status === "offline") return res.status(409).json({ error: "cannot isolate an offline asset" });
   a.status = a.status === "isolated" ? "online" : "isolated";
+  recordAudit(a.status === "isolated" ? "asset.isolated" : "asset.restored", { assetId: a.id, hostname: a.hostname, ip: a.ip });
   broadcast("feed", { tag: "edr", level: a.status === "isolated" ? "warn" : "",
     text: `Host ${a.hostname} ${a.status === "isolated" ? "ISOLATED from network" : "restored to network"}`, ts: new Date().toISOString() });
   res.json(a);
@@ -110,9 +151,23 @@ app.post("/api/assets/:id/isolate", (req, res) => {
 app.post("/api/playbooks/:id/run", (req, res) => {
   const p = playbooks.find(x => x.id === req.params.id);
   if (!p) return res.status(404).json({ error: "not found" });
+  if (!p.enabled) return res.status(409).json({ error: "playbook disabled" });
+  const runId = String(req.body?.runId || "");
+  if (!runId) return res.status(400).json({ error: "runId required" });
+  const previousRun = playbookRuns.find(run => run.runId === runId && run.playbookId === p.id);
+  if (previousRun) return res.json({ playbook: p, run: previousRun });
+  const steps = req.body?.steps;
+  if (!Array.isArray(steps) || steps.length !== p.steps.length || steps.some((step, index) =>
+    step.name !== p.steps[index] || step.status !== "simulated" || !step.startedAt || !step.endedAt
+  )) return res.status(400).json({ error: "run steps do not match the simulated playbook steps" });
+  const startedAt = steps[0]?.startedAt || new Date().toISOString();
   p.runs += 1; p.lastRun = new Date().toISOString();
+  const run = { runId, playbookId: p.id, name: p.name, startedAt, endedAt: p.lastRun, status: "simulated", source: "demo", steps };
+  playbookRuns.unshift(run);
+  if (playbookRuns.length > 100) playbookRuns.length = 100;
+  recordAudit("playbook.run", { playbookId: p.id, name: p.name, result: "simulated" });
   broadcast("feed", { tag: "soar", level: "", text: `Playbook '${p.name}' executed (${p.steps.length} steps)`, ts: p.lastRun });
-  res.json(p);
+  res.json({ playbook: p, run });
 });
 
 // ---- v0.5: Entity 360, blocklist, case creation ----
@@ -132,19 +187,63 @@ app.post("/api/block/:value", (req, res) => {
   const v = req.params.value.toLowerCase();
   const blocked = !blocklist.has(v);
   blocked ? blocklist.add(v) : blocklist.delete(v);
+  recordAudit(blocked ? "indicator.blocked" : "indicator.unblocked", { indicator: req.params.value, result: "simulated" });
   broadcast("feed", { tag: "fw", level: blocked ? "warn" : "", text: `Firewall rule ${blocked ? "ADDED: block" : "REMOVED: unblock"} ${req.params.value}`, ts: new Date().toISOString() });
   res.json({ value: req.params.value, blocked });
 });
 
 app.post("/api/cases", (req, res) => {
-  const { title, severity = "medium" } = req.body || {};
+  const { title, severity = "medium", alertIds = [], evidence = null } = req.body || {};
   if (!title) return res.status(400).json({ error: "title required" });
+  if (!["critical", "high", "medium", "low"].includes(String(severity).toLowerCase())) return res.status(400).json({ error: "invalid severity" });
+  if (!Array.isArray(alertIds) || alertIds.some(id => !alerts.some(alert => String(alert.id) === String(id)))) {
+    return res.status(400).json({ error: "alertIds must reference existing alerts" });
+  }
+  const normalizedAlertIds = alertIds.map(String);
+  if (normalizedAlertIds.length) {
+    const existing = cases.find(item => (item.alertIds || []).some(id => normalizedAlertIds.includes(String(id))));
+    if (existing) return res.json(existing);
+  }
+  const now = new Date().toISOString();
   const n = Math.max(...cases.map(c => parseInt(c.id.slice(2), 10))) + 1;
-  const c = { id: `C-${String(n).padStart(3, "0")}`, title, owner: "Tier 1 Analyst", status: "open", severity, opened: new Date().toISOString().slice(0, 10) };
+  const c = {
+    id: `C-${String(n).padStart(3, "0")}`, title, owner: "Tier 1 Analyst", status: "open",
+    severity: String(severity).toLowerCase(), opened: now.slice(0, 10), alertIds: normalizedAlertIds,
+    evidence, notes: "", timeline: [{ time: now, text: normalizedAlertIds.length ? `Case created from alert #${normalizedAlertIds[0]}` : "Case created" }]
+  };
   cases.unshift(c);
   if (stats) { stats.casesOpen = (stats.casesOpen ?? 0) + 1; stats.casesTotal = (stats.casesTotal ?? 0) + 1; }
+  recordAudit("case.created", { caseId: c.id, alertIds: c.alertIds, title: c.title });
   broadcast("feed", { tag: "iris", level: "", text: `Case ${c.id} created: ${title}`, ts: new Date().toISOString() });
   res.status(201).json(c);
+});
+
+app.patch("/api/cases/:id", (req, res) => {
+  const item = cases.find(entry => entry.id === req.params.id);
+  if (!item) return res.status(404).json({ error: "case not found" });
+  const allowed = ["owner", "status", "notes"];
+  const changes = Object.fromEntries(Object.entries(req.body || {}).filter(([key]) => allowed.includes(key)));
+  if (!Object.keys(changes).length) return res.status(400).json({ error: "no supported case fields provided" });
+  if (changes.status !== undefined && typeof changes.status !== "string") return res.status(400).json({ error: "status must be a string" });
+  if (changes.status !== undefined) changes.status = changes.status.toLowerCase();
+  if (changes.status && !["open", "closed"].includes(changes.status)) {
+    return res.status(400).json({ error: "status must be open or closed" });
+  }
+  if (changes.owner !== undefined && (typeof changes.owner !== "string" || !changes.owner.trim())) return res.status(400).json({ error: "owner must be a non-empty string" });
+  if (changes.notes !== undefined && typeof changes.notes !== "string") return res.status(400).json({ error: "notes must be a string" });
+  const now = new Date().toISOString();
+  const previousStatus = item.status;
+  Object.assign(item, changes);
+  item.timeline = [...(item.timeline || []), {
+    time: now,
+    text: Object.keys(changes).map(key => `Case ${key} updated`).join(", ")
+  }];
+  if (changes.status && previousStatus !== changes.status && stats) {
+    const delta = changes.status === "closed" ? -1 : 1;
+    stats.casesOpen = Math.max(0, (stats.casesOpen ?? 0) + delta);
+  }
+  recordAudit("case.updated", { caseId: item.id, changes: Object.keys(changes) });
+  res.json(item);
 });
 
 // ---- v0.6: geo map, dashboard overview, integrations ----
@@ -217,6 +316,6 @@ app.post("/api/integrations/:id/toggle", (req, res) => {
   res.json(i);
 });
 
-app.listen(PORT, () => {
-  console.log(`MATEKK CYBERCORE API listening on http://localhost:${PORT}`);
+const server = app.listen(PORT, () => {
+  console.log(`MATEKK CYBERCORE API listening on http://localhost:${server.address().port}`);
 });

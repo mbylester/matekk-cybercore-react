@@ -7,14 +7,15 @@ const COMMANDS = [
   { label: "Dashboard", to: "/" },
   { label: "Threat Map", to: "/threat-map" },
   { label: "Alerts", to: "/alerts" },
-  { label: "Cases", to: "/cases" },
+  { label: "Manage Cases", to: "/cases" },
   { label: "Search (SIEM)", to: "/search" },
   { label: "MITRE ATT&CK", to: "/mitre" },
   { label: "Threat Intel (IOCs)", to: "/threat-intel" },
   { label: "Assets (EDR)", to: "/assets" },
   { label: "SOAR Playbooks", to: "/playbooks" },
   { label: "Integrations", to: "/integrations" },
-  { label: "NIST CSF 2.0", to: "/nist-csf" }
+  { label: "NIST CSF 2.0", to: "/nist-csf" },
+  { label: "Settings", to: "/settings" }
 ];
 
 export default function CommandPalette({ open, onClose }) {
@@ -36,7 +37,7 @@ export default function CommandPalette({ open, onClose }) {
     >
       <InputBase
         autoFocus
-        placeholder="Jump to... (Esc to close)"
+        placeholder="Jump To… (Esc To Close)"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter" && matches[0]) go(matches[0].to); }}

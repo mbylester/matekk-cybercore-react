@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Grid, Paper, Box, Typography } from "@mui/material";
+import { Alert as MuiAlert, Grid, Paper, Box, Typography, Skeleton, Stack, ToggleButton, ToggleButtonGroup, IconButton, Tooltip } from "@mui/material";
 import FolderIcon from "@mui/icons-material/FolderOpenOutlined";
 import WarnIcon from "@mui/icons-material/WarningAmberOutlined";
 import SpeedIcon from "@mui/icons-material/SpeedOutlined";
 import BoltIcon from "@mui/icons-material/BoltOutlined";
+import PauseIcon from "@mui/icons-material/PauseOutlined";
+import PlayIcon from "@mui/icons-material/PlayArrowOutlined";
 import Layout from "../components/Layout.jsx";
 import StatCard from "../components/StatCard.jsx";
 import VolumeChart from "../components/VolumeChart.jsx";
@@ -14,87 +16,123 @@ import LiveFeed from "../components/LiveFeed.jsx";
 import AlertsTable from "../components/AlertsTable.jsx";
 import CasesTable from "../components/CasesTable.jsx";
 import AlertDetailDrawer from "../components/AlertDetailDrawer.jsx";
-import { api } from "../api/client.js";
 import { useLive } from "../context/LiveContext.jsx";
 import GeoMap from "../components/GeoMap.jsx";
 import { useEntity } from "../context/Entity.jsx";
 import Panel from "../components/Panel.jsx";
 import { Bar, riskColor } from "../components/DataGrid.jsx";
 import { colors } from "../theme.js";
+import { socApi } from "../services/socApi.js";
+import { useAlerts } from "../hooks/useAlerts.js";
+import { useCases } from "../hooks/useCases.js";
+import { useCollectorStatus } from "../hooks/useCollectorStatus.js";
+import { alertsPerDay, countBySeverity, groupDuplicateAlerts, openAlerts, unacknowledgedCritical } from "../utils/selectors.js";
+import DataSourceBadge from "../components/DataSourceBadge.jsx";
 
 export default function Dashboard({ onOpenPalette }) {
   const [stats, setStats] = useState(null);
-  const [alerts, setAlerts] = useState([]);
-  const [cases, setCases] = useState([]);
-  const [volume, setVolume] = useState([]);
   const [selected, setSelected] = useState(null);
+  const [feedFilter, setFeedFilter] = useState("all");
+  const [feedPaused, setFeedPaused] = useState(false);
+  const [pausedLines, setPausedLines] = useState([]);
   const navigate = useNavigate();
   const { open: openEntity } = useEntity();
   const [ov, setOv] = useState(null);
   const [geo, setGeo] = useState({ target: null, origins: [] });
   const [analysts, setAnalysts] = useState([]);
   const [mitre, setMitre] = useState([]);
-  const { connected, lines, lastUpdate } = useLive();
+  const { data: alerts, source: alertSource, error: alertError, loading: alertsLoading, setData: setAlerts } = useAlerts();
+  const { data: cases, loading: casesLoading } = useCases();
+  const { data: collectorData, source: collectorSource, error: collectorError } = useCollectorStatus();
+  const { connected, collectorActive, lines, lastUpdate } = useLive();
 
   useEffect(() => {
-    api.stats().then(setStats).catch(() => {});
-    api.alerts().then(setAlerts).catch(() => {});
-    api.cases().then(setCases).catch(() => {});
-    api.volume().then(setVolume).catch(() => {});
-    api.analysts().then(setAnalysts).catch(() => {});
-    api.overview().then(setOv).catch(() => {});
-    api.geo().then(setGeo).catch(() => {});
-    api.mitre().then(setMitre).catch(() => {});
+    if (!feedPaused) setPausedLines(lines);
+  }, [feedPaused, lines]);
+
+  useEffect(() => {
+    socApi.getStats().then(result => setStats(result.data));
+    socApi.getAnalysts().then(result => setAnalysts(result.data));
+    socApi.getOverview().then(result => setOv(result.data));
+    socApi.getGeo().then(result => setGeo(result.data));
+    socApi.getMitre().then(result => setMitre(result.data));
   }, []);
 
   useEffect(() => {
     if (!lastUpdate) return;
-    setAlerts(prev => prev.map(a => a.id === lastUpdate.alert.id ? lastUpdate.alert : a));
+    setAlerts(prev => prev.map(a => a.id === lastUpdate.alert.id ? { ...a, ...lastUpdate.alert } : a));
   }, [lastUpdate]);
 
   const topTech = mitre.flatMap(t => t.techniques.map(x => ({ ...x, tactic: t.tactic }))).sort((a, b) => b.count - a.count).slice(0, 5);
+  const open = useMemo(() => openAlerts(alerts), [alerts]);
+  const severityCounts = useMemo(() => countBySeverity(open), [open]);
+  const volume = useMemo(() => alertsPerDay(alerts), [alerts]);
+  const criticalUnacknowledged = unacknowledgedCritical(alerts).length;
+  const filteredFeed = useMemo(() => {
+    const current = feedPaused ? pausedLines : lines;
+    return current.filter(line => feedFilter === "all" || line.source === "live");
+  }, [feedFilter, feedPaused, lines, pausedLines]);
+
+  function toggleFeedPaused() {
+    if (!feedPaused) setPausedLines(lines);
+    setFeedPaused(value => !value);
+  }
 
   async function handleStatusChange(id, status) {
-    const updated = await api.setAlertStatus(id, status);
-    setAlerts(prev => prev.map(a => a.id === id ? updated : a));
+    const updated = await socApi.updateAlertStatus(id, status);
+    setAlerts(prev => prev.map(a => a.id === id ? { ...a, ...updated } : a));
     setSelected(updated);
   }
 
+  function selectFeedLine(line) {
+    const alert = alerts.find(item =>
+      (line.alertId && item.id === String(line.alertId))
+      || [item.attacker, item.target, item.id].some(value => value && line.text?.includes(value))
+    );
+    if (alert) setSelected(alert);
+  }
+
+  const collectorStatus = { ...collectorData, source: collectorSource, error: collectorData?.error || collectorError };
+
   return (
     <Layout title="Dashboard" subtitle="Unified view across SIEM detections, SOAR cases, and NIST CSF coverage"
-      connected={connected} onOpenPalette={onOpenPalette}>
+      connected={connected} collectorStatus={collectorStatus} onOpenPalette={onOpenPalette}>
 
+      {alertSource === "demo" && <MuiAlert severity="warning" sx={{ mb: 2 }}>Backend offline. Showing demo data only.</MuiAlert>}
+      {alerts.length === 0 && !alertsLoading && <MuiAlert severity="info" sx={{ mb: 2 }}>No alerts detected. {collectorStatus.state === "monitoring" ? "Collector is monitoring." : `Collector status: ${collectorStatus.state}.`}</MuiAlert>}
       {ov && (
         <Paper sx={{ p: "14px 20px", mb: 2.5, borderRadius: "16px", display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap",
           borderColor: ov.posture.level === "CRITICAL" ? colors.crit : ov.posture.level === "ELEVATED" ? colors.warn : colors.ok,
           background: `linear-gradient(90deg, color-mix(in srgb, ${ov.posture.level === "CRITICAL" ? colors.crit : ov.posture.level === "ELEVATED" ? colors.warn : colors.ok} 12%, transparent), transparent)` }}>
           <Box>
-            <Typography sx={{ fontSize: 10.5, fontWeight: 800, letterSpacing: "0.1em", color: colors.textFaint }}>SECURITY POSTURE</Typography>
-            <Typography sx={{ fontSize: 22, fontWeight: 800, color: ov.posture.level === "CRITICAL" ? colors.crit : ov.posture.level === "ELEVATED" ? colors.warn : colors.ok }}>{ov.posture.level} · {ov.posture.score}/100</Typography>
+            <Stack direction="row" gap={1} alignItems="center"><Typography sx={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.03em", color: colors.textFaint }}>Security posture</Typography><DataSourceBadge type="demo" /></Stack>
+            <Typography sx={{ fontSize: 22, fontWeight: 800, color: ov.posture.level === "CRITICAL" ? colors.crit : ov.posture.level === "ELEVATED" ? colors.warn : colors.ok }}>{ov.posture.level.toLowerCase().replace(/^\w/, letter => letter.toUpperCase())} · {ov.posture.score}/100</Typography>
           </Box>
           <Box sx={{ flex: 1 }} />
           {[
-            [`${ov.posture.unackedCritical} critical alerts unacknowledged`, "/alerts?severity=critical", colors.crit],
+            [`${criticalUnacknowledged} critical alerts unacknowledged`, "/alerts?severity=critical&status=new", colors.crit],
             [`${ov.posture.isolated} host isolated`, "/assets", colors.warn],
             [`${ov.posture.playbookRunsToday} playbook runs today`, "/playbooks", colors.accent]
-          ].map(([t, to, c]) => (
-            <Box key={t} onClick={() => navigate(to)} sx={{ px: 1.5, py: 0.7, borderRadius: "20px", fontSize: 12.5, fontWeight: 700, cursor: "pointer", color: c, border: `1px solid ${c}`, "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.08)" } }}>{t}</Box>
+          ].map(([t, to, c], index) => (
+            <Box key={t} onClick={() => navigate(to)} sx={{ px: 1.5, py: 0.7, borderRadius: "20px", fontSize: 12.5, fontWeight: 700, cursor: "pointer", color: c, border: `1px solid ${c}`, "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.08)" } }}>
+              {index === 0 && <DataSourceBadge type={alertSource} />} {t}
+            </Box>
           ))}
         </Paper>
       )}
 
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard to="/cases" trend={ov?.trends.casesOpen} label="Open Cases" value={stats?.casesOpen ?? "—"} hint={`of ${stats?.casesTotal ?? "—"} total`} icon={<FolderIcon sx={{ fontSize: 16 }} />} tone={colors.accent} glow="rgba(var(--accent-rgb),0.3)" />
+          <StatCard to="/cases" trend={ov?.trends.casesOpen} label="Open Cases" value={stats?.casesOpen ?? "—"} hint={`of ${stats?.casesTotal ?? "—"} total`} icon={<FolderIcon sx={{ fontSize: 16 }} />} tone={colors.accent} glow="rgba(var(--accent-rgb),0.3)" loading={!stats} />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard to="/alerts" trend={ov?.trends.alertsAssigned} label="Assigned Alerts" value={stats?.alertsAssigned ?? "—"} hint="awaiting triage" icon={<WarnIcon sx={{ fontSize: 16 }} />} tone={colors.warn} glow="rgba(255,182,72,0.3)" />
+          <StatCard to="/alerts?status=investigating" trend={ov?.trends.alertsAssigned} label="Assigned Alerts" value={alertsLoading ? "—" : alerts.filter(a => a.status === "investigating").length} hint="awaiting triage" icon={<WarnIcon sx={{ fontSize: 16 }} />} tone={colors.warn} glow="rgba(255,182,72,0.3)" source={alertSource} loading={alertsLoading} />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard to="/mitre" trend={ov?.trends.mttd} label="Mean Time to Detect" value={stats ? `${stats.mttdMinutes}m` : "—"} hint="rolling 30 days" icon={<SpeedIcon sx={{ fontSize: 16 }} />} tone={colors.ok} glow="rgba(52,211,153,0.3)" />
+          <StatCard to="/mitre" trend={ov?.trends.mttd} label="Mean Time to Detect" value={stats ? `${stats.mttdMinutes}m` : "—"} hint="rolling 30 days" icon={<SpeedIcon sx={{ fontSize: 16 }} />} tone={colors.ok} glow="rgba(52,211,153,0.3)" loading={!stats} />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard to="/playbooks" trend={ov?.trends.mttr} label="Mean Time to Respond" value={stats ? `${stats.mttrMinutes}m` : "—"} hint="rolling 30 days" icon={<BoltIcon sx={{ fontSize: 16 }} />} tone={colors.crit} glow="rgba(255,92,122,0.3)" />
+          <StatCard to="/playbooks" trend={ov?.trends.mttr} label="Mean Time to Respond" value={stats ? `${stats.mttrMinutes}m` : "—"} hint="rolling 30 days" icon={<BoltIcon sx={{ fontSize: 16 }} />} tone={colors.crit} glow="rgba(255,92,122,0.3)" loading={!stats} />
         </Grid>
       </Grid>
 
@@ -110,7 +148,10 @@ export default function Dashboard({ onOpenPalette }) {
           ].map(([l, v, c, to]) => (
             <Grid item xs={6} sm={4} md={2} key={l}>
               <Paper onClick={() => navigate(to)} sx={{ p: "12px 14px", borderRadius: "12px", cursor: "pointer", "&:hover": { transform: "translateY(-2px)" }, transition: "transform .15s" }}>
-                <Typography sx={{ fontSize: 10.5, color: colors.textFaint, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em" }}>{l}</Typography>
+                <Stack direction="row" alignItems="center" justifyContent="space-between" gap={0.5}>
+                  <Typography sx={{ fontSize: 11, color: colors.textFaint, fontWeight: 700, letterSpacing: "0.02em" }}>{l}</Typography>
+                  <DataSourceBadge type="demo" />
+                </Stack>
                 <Typography sx={{ fontSize: 22, fontWeight: 800, color: c }}>{v}</Typography>
               </Paper>
             </Grid>
@@ -121,14 +162,14 @@ export default function Dashboard({ onOpenPalette }) {
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} md={7}>
           <Paper sx={{ p: "20px 22px", borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
-            <PanelHead title="Alert Volume — Last 7 Days" meta="Splunk ingest" />
-            <VolumeChart data={volume} />
+            <PanelHead title="Alert Volume — Last 7 Days" meta="From alerts" source={alertSource} />
+            {alertsLoading ? <Skeleton variant="rounded" height={140} /> : <Box onClick={() => navigate("/alerts?range=7d")} sx={{ cursor: "pointer" }}><VolumeChart data={volume} /></Box>}
           </Paper>
         </Grid>
         <Grid item xs={12} md={5}>
           <Paper sx={{ p: "20px 22px", borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
-            <PanelHead title="Severity Mix" meta="Open alerts" />
-            <SeverityDonut alerts={alerts} />
+            <PanelHead title="Severity Mix" meta="Open alerts" source={alertSource} />
+            {alertsLoading ? <Skeleton variant="rounded" height={150} /> : <SeverityDonut alerts={open} counts={severityCounts} />}
           </Paper>
         </Grid>
       </Grid>
@@ -137,13 +178,25 @@ export default function Dashboard({ onOpenPalette }) {
         <Grid item xs={12} md={5}>
           <Paper sx={{ p: "20px 22px", borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
             <PanelHead title="Threat Level" meta="Composite score" />
-            <ThreatGauge value={stats?.threatLevel ?? 0} />
+            {stats ? <ThreatGauge value={stats.threatLevel ?? 0} /> : <Skeleton variant="rounded" height={150} />}
           </Paper>
         </Grid>
         <Grid item xs={12} md={7}>
           <Paper sx={{ p: "20px 22px", borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
-            <PanelHead title="Live Operations Feed" meta={connected ? "Streaming via SSE" : "Backend not running"} />
-            <LiveFeed lines={lines} />
+            <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2, gap: 1 }}>
+              <Stack direction="row" gap={1} alignItems="center"><Typography sx={{ fontSize: 15, fontWeight: 700 }}>{connected && collectorActive ? "Live Operations Feed" : "Demo Operations Feed"}</Typography><DataSourceBadge type={connected && collectorActive ? "live" : "demo"} /></Stack>
+              <Stack direction="row" gap={1} alignItems="center">
+                <ToggleButtonGroup size="small" exclusive value={feedFilter} onChange={(_, value) => value && setFeedFilter(value)}>
+                  <ToggleButton value="all">All</ToggleButton><ToggleButton value="live">Live only</ToggleButton>
+                </ToggleButtonGroup>
+                <Tooltip title={feedPaused ? "Resume feed" : "Pause feed"}>
+                  <IconButton size="small" onClick={toggleFeedPaused} aria-label={feedPaused ? "Resume feed" : "Pause feed"}>
+                    {feedPaused ? <PlayIcon fontSize="small" /> : <PauseIcon fontSize="small" />}
+                  </IconButton>
+                </Tooltip>
+              </Stack>
+            </Box>
+            <LiveFeed lines={filteredFeed} onSelect={selectFeedLine} height={168} />
           </Paper>
         </Grid>
       </Grid>
@@ -253,25 +306,26 @@ export default function Dashboard({ onOpenPalette }) {
       )}
 
       <Paper sx={{ p: "20px 22px", borderRadius: "16px", mb: 2.5, background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
-        <PanelHead title="Recent Alerts" meta="Source: Splunk → correlated via SOAR" />
-        <AlertsTable data={alerts.slice(0, 6)} onRowClick={setSelected} />
+        <PanelHead title="Recent Alerts" meta="From alerts" source={alertSource} />
+        {alertsLoading ? <Skeleton variant="rounded" height={220} /> : <AlertsTable data={groupDuplicateAlerts(alerts.slice(0, 6))} onRowClick={setSelected} />}
       </Paper>
 
       <Paper sx={{ p: "20px 22px", borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
-        <PanelHead title="Open Cases" meta="Source: IRIS" />
-        <CasesTable data={cases} />
+        <PanelHead title="Open Cases" meta="Demo cases" />
+        {casesLoading ? <Skeleton variant="rounded" height={180} /> : <CasesTable data={cases} />}
       </Paper>
 
-      <AlertDetailDrawer alert={selected} onClose={() => setSelected(null)} onStatusChange={handleStatusChange} />
+      <AlertDetailDrawer alert={selected} alerts={alerts} source={alertSource} onClose={() => setSelected(null)} onSelectRelated={setSelected}
+        onStatusChange={status => handleStatusChange(selected.id, status)} />
     </Layout>
   );
 }
 
-function PanelHead({ title, meta }) {
+function PanelHead({ title, meta, source = "demo" }) {
   return (
     <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2 }}>
       <Typography sx={{ fontSize: 15, fontWeight: 700 }}>{title}</Typography>
-      <Typography sx={{ fontSize: 11.5, color: colors.textFaint }}>{meta}</Typography>
+      <Stack direction="row" gap={1} alignItems="center"><Typography sx={{ fontSize: 11.5, color: colors.textFaint }}>{meta}</Typography><DataSourceBadge type={source} /></Stack>
     </Box>
   );
 }

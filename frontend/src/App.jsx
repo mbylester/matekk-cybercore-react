@@ -13,6 +13,7 @@ import Assets from "./pages/Assets.jsx";
 import Playbooks from "./pages/Playbooks.jsx";
 import Integrations from "./pages/Integrations.jsx";
 import NistCsf from "./pages/NistCsf.jsx";
+import Settings from "./pages/Settings.jsx";
 
 export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -36,6 +37,7 @@ export default function App() {
         <Route path="/threat-map" element={<ThreatMap onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/alerts" element={<Alerts onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/cases" element={<Cases onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/settings" element={<Settings onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/search" element={<Search onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/nist-csf" element={<NistCsf onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/mitre" element={<Mitre onOpenPalette={() => setPaletteOpen(true)} />} />

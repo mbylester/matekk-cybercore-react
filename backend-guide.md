@@ -112,7 +112,7 @@ Set the same `SIEM_KEY` value in the shell where you run the test request. Do
 not put this key in frontend code or commit it:
 
 ```powershell
-$env:SIEM_KEY = "your-local-test-key"
+$env:SIEM_KEY = "test123"
 $body = @{
     agent_id = "endpoint-001"
     hostname = "workstation-01"

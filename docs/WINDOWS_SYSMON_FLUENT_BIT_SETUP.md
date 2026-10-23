@@ -109,8 +109,8 @@ On each Windows endpoint that will collect events:
   you want. Event ID 11 is generated only when the Sysmon `FileCreate` rules
   include the file path.
 - Fluent Bit for Windows with the `winevtlog` input plugin. The launcher
-  expects `C:\Program Files\fluent-bit\bin\fluent-bit.exe`; edit the path in
-  the launcher if Fluent Bit was installed elsewhere.
+  detects the standard installer path and the per-user portable install
+  directory, or accepts an explicit `FLUENT_BIT_PATH`.
 - Network access to the backend on TCP port 8000 (only required when the
   backend is on another computer).
 
@@ -211,14 +211,18 @@ and Services Logs > Microsoft > Windows > Sysmon > Operational**.
 
 ### 3. Install and start Fluent Bit
 
-Install the Windows Fluent Bit package. The default installer path expected by
-the launcher is:
+Install Fluent Bit from the official Windows downloads page. The ZIP package
+can be extracted without machine-wide installation; the launcher searches
+under `%LOCALAPPDATA%\Matekk\fluent-bit-*`. For another location, set
+`FLUENT_BIT_PATH` to the full path of `fluent-bit.exe`.
 
 ```text
-C:\Program Files\fluent-bit\bin\fluent-bit.exe
+C:\Users\<you>\AppData\Local\Matekk\fluent-bit-<version>\<package>\bin\fluent-bit.exe
 ```
 
-In a third PowerShell terminal, start the collector:
+In a third **Administrator PowerShell** terminal, start the collector. Event
+log channel permissions can prevent a regular user process from reading
+Sysmon's Operational channel. The collector stays in the foreground:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File 'C:\path\to\matekk-cybercore-react\collector\Start-FluentBit.ps1'

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Grid, Paper, Box, Typography, Button, Stack, CircularProgress } from "@mui/material";
 import AgentIcon from "@mui/icons-material/DnsOutlined";
@@ -23,6 +23,7 @@ import Panel from "../components/Panel.jsx";
 import { Bar, riskColor } from "../components/DataGrid.jsx";
 import { colors } from "../theme.js";
 import { useConsoleSettings } from "../context/ConsoleSettings.jsx";
+import { groupDuplicateAlerts } from "../utils/selectors.js";
 
 export default function Dashboard({ onOpenPalette }) {
   const [alerts, setAlerts] = useState([]);
@@ -40,6 +41,7 @@ export default function Dashboard({ onOpenPalette }) {
   const [updatedAt, setUpdatedAt] = useState(null);
   const { connected: feedConnected, lines } = useLive();
   const { settings } = useConsoleSettings();
+  const groupedAlerts = useMemo(() => groupDuplicateAlerts(alerts), [alerts]);
 
   async function refreshDashboard() {
     setRefreshing(true);
@@ -303,7 +305,7 @@ export default function Dashboard({ onOpenPalette }) {
 
       <Paper sx={{ p: "20px 22px", borderRadius: "16px", mb: 2.5, background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
         <PanelHead title="Recent Alerts" meta="Source: Splunk → correlated via SOAR" />
-        <AlertsTable data={alerts.slice(0, 6)} onRowClick={setSelected} />
+        <AlertsTable data={groupedAlerts.slice(0, 6)} onRowClick={setSelected} />
       </Paper>
 
       <Paper sx={{ p: "20px 22px", borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>

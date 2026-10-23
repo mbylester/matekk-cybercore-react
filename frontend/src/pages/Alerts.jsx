@@ -9,6 +9,7 @@ import AlertDetailDrawer from "../components/AlertDetailDrawer.jsx";
 import { detectionAgentApi } from "../api/client.js";
 import { useLive } from "../context/LiveContext.jsx";
 import { colors } from "../theme.js";
+import { groupDuplicateAlerts } from "../utils/selectors.js";
 
 function toAlert(detection) {
   const severity = detection.level >= 12
@@ -69,6 +70,7 @@ export default function Alerts({ onOpenPalette }) {
   const shown = useMemo(() => alerts.filter(a =>
     sev === "all" || (sev === "critical" ? ["critical", "high"].includes(a.severity) : a.severity === sev)
   ), [alerts, sev]);
+  const groupedShown = useMemo(() => groupDuplicateAlerts(shown), [shown]);
 
   function exportCsv() {
     const cols = ["id", "title", "classification", "attacker", "target", "severity", "status", "source", "time"];
@@ -95,8 +97,8 @@ export default function Alerts({ onOpenPalette }) {
         </Stack>
         {loading && alerts.length === 0
           ? <CircularProgress size={22} />
-          : shown.length
-            ? <AlertsTable data={shown} onRowClick={setSelected} />
+          : groupedShown.length
+            ? <AlertsTable data={groupedShown} onRowClick={setSelected} />
             : <Typography sx={{ color: colors.textFaint, fontSize: 13 }}>No detection alerts have been reported yet.</Typography>}
       </Paper>
       <AlertDetailDrawer alert={selected} onClose={() => setSelected(null)} readOnly />

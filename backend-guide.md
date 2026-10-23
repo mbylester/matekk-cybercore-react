@@ -157,16 +157,18 @@ For a beginner-friendly walkthrough, including multi-computer setup, see
 
 ### Install
 
-Download the current Windows 64-bit installer or ZIP archive from the official
+Download the Windows 64-bit ZIP or installer from the official
 [Fluent Bit Windows installation page](https://docs.fluentbit.io/manual/installation/downloads/windows).
-For the ZIP package, extract it and note the location of `bin\fluent-bit.exe`.
-The examples below use the standard installer location:
+The checked-in launcher auto-detects the standard installer location or a
+portable ZIP extracted under `%LOCALAPPDATA%\Matekk\fluent-bit-*`. For another
+location, set `FLUENT_BIT_PATH` to the full path of `fluent-bit.exe`.
 
 ```text
-C:\Program Files\fluent-bit\bin\fluent-bit.exe
+C:\Users\<you>\AppData\Local\Matekk\fluent-bit-<version>\<package>\bin\fluent-bit.exe
 ```
 
-If you chose a different location, substitute that path in the commands.
+For the portable package, verify its SHA-256 against the value published on
+the official downloads page before extracting it.
 
 ### Configure the ingestion key and start the backend
 
@@ -188,7 +190,9 @@ Invoke-RestMethod http://127.0.0.1:8000/health
 ```
 
 The collector must send the same `SIEM_KEY` that the backend uses. In a
-separate PowerShell window, start the checked-in launcher from any directory.
+separate **Administrator PowerShell** window, start the checked-in launcher
+from any directory. Elevation may be required to read the Windows event-log
+channels, especially Sysmon Operational:
 It defaults to backend host `127.0.0.1`; set `SIEM_HOST` first if the backend is
 on another computer:
 
@@ -207,9 +211,10 @@ Set-Location "C:\path\to\matekk-cybercore-react"
 $env:MATEKK_ROOT = (Get-Location).Path
 $env:HOSTNAME = $env:COMPUTERNAME
 $env:SIEM_HOST = "127.0.0.1"
+$env:FLUENT_BIT_PATH = "$env:LOCALAPPDATA\Matekk\fluent-bit-<version>\<package>\bin\fluent-bit.exe"
 $secureKey = Read-Host "Enter the same SIEM_KEY as the backend" -AsSecureString
 $env:SIEM_KEY = [System.Net.NetworkCredential]::new("", $secureKey).Password
-& "C:\Program Files\fluent-bit\bin\fluent-bit.exe" -c "$PWD\collector\fluent-bit.yaml"
+& $env:FLUENT_BIT_PATH -c "$PWD\collector\fluent-bit.yaml"
 ```
 
 Keep Fluent Bit in the foreground while testing. It sends to
@@ -413,6 +418,10 @@ test, since Fluent Bit tracks read offsets in its SQLite state databases.
   other Windows records remain generic logs.
 - Connection refused or timeout means the backend is not reachable at the
   configured host and port.
+- If Alembic or the backend reports that it cannot resolve the database host,
+  confirm the exact `DATABASE_URL` hostname in the database provider settings
+  and verify DNS/network access from this computer. Do not start collection
+  until the backend can connect to the database.
 - `cannot increase buffer` or failed HTTP flush messages mean a response or
   request failed to flush. Check the backend terminal at the matching time for
   the actual error, and do not assume the event was delivered unless Fluent

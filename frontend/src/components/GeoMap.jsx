@@ -107,8 +107,15 @@ export default function GeoMap({ origins = [], target, compact = false, onSelect
                 <animate attributeName="r" values={`${4 + (o.count / max) * 5};${10 + (o.count / max) * 8};${4 + (o.count / max) * 5}`} dur="2.4s" repeatCount="indefinite" />
                 <animate attributeName="opacity" values="0.35;0;0.35" dur="2.4s" repeatCount="indefinite" />
               </circle>
-              <circle cx={x} cy={y} r={compact ? 3 : 4.5} fill={c} stroke="var(--terminal)" strokeWidth="1.5" style={{ cursor: "pointer" }}
-                onMouseEnter={() => setHover(o)} onMouseLeave={() => setHover(null)} onClick={() => onSelect?.(o)} />
+              <circle cx={x} cy={y} r={compact ? 3 : 4.5} fill={c} stroke="var(--terminal)" strokeWidth="1.5" style={{ cursor: onSelect ? "pointer" : "default" }}
+                role={onSelect ? "button" : undefined} tabIndex={onSelect ? 0 : undefined} aria-label={onSelect ? `${o.city}, ${o.country}: ${o.count} ${o.type} events` : undefined}
+                onMouseEnter={() => setHover(o)} onMouseLeave={() => setHover(null)} onClick={() => onSelect?.(o)}
+                onKeyDown={event => {
+                  if (onSelect && (event.key === "Enter" || event.key === " ")) {
+                    event.preventDefault();
+                    onSelect(o);
+                  }
+                }} />
               {!compact && o.count > max * 0.3 && <text x={x + 9} y={y + 4} fontSize="11" fill="var(--text-dim)" style={{ pointerEvents: "none" }}>{o.city}</text>}
             </g>
           );

@@ -13,6 +13,9 @@ import Assets from "./pages/Assets.jsx";
 import Playbooks from "./pages/Playbooks.jsx";
 import Integrations from "./pages/Integrations.jsx";
 import NistCsf from "./pages/NistCsf.jsx";
+import Settings from "./pages/Settings.jsx";
+import DetectionAgents from "./pages/DetectionAgents.jsx";
+import { ConsoleSettingsProvider } from "./context/ConsoleSettings.jsx";
 
 export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -30,11 +33,13 @@ export default function App() {
 
   return (
     <LiveProvider>
+      <ConsoleSettingsProvider>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       <Routes>
         <Route path="/" element={<Dashboard onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/threat-map" element={<ThreatMap onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/alerts" element={<Alerts onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/detection-agents" element={<DetectionAgents onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/cases" element={<Cases onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/search" element={<Search onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/nist-csf" element={<NistCsf onOpenPalette={() => setPaletteOpen(true)} />} />
@@ -43,7 +48,9 @@ export default function App() {
         <Route path="/assets" element={<Assets onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/playbooks" element={<Playbooks onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/integrations" element={<Integrations onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/settings" element={<Settings onOpenPalette={() => setPaletteOpen(true)} />} />
       </Routes>
+      </ConsoleSettingsProvider>
     </LiveProvider>
   );
 }

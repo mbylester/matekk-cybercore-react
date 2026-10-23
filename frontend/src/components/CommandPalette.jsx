@@ -7,6 +7,7 @@ const COMMANDS = [
   { label: "Dashboard", to: "/" },
   { label: "Threat Map", to: "/threat-map" },
   { label: "Alerts", to: "/alerts" },
+  { label: "Detection Agents", to: "/detection-agents" },
   { label: "Cases", to: "/cases" },
   { label: "Search (SIEM)", to: "/search" },
   { label: "MITRE ATT&CK", to: "/mitre" },
@@ -14,7 +15,8 @@ const COMMANDS = [
   { label: "Assets (EDR)", to: "/assets" },
   { label: "SOAR Playbooks", to: "/playbooks" },
   { label: "Integrations", to: "/integrations" },
-  { label: "NIST CSF 2.0", to: "/nist-csf" }
+  { label: "NIST CSF 2.0", to: "/nist-csf" },
+  { label: "Settings", to: "/settings" }
 ];
 
 export default function CommandPalette({ open, onClose }) {

@@ -1,7 +1,11 @@
-import { useEffect, useState } from "react";
-import { Grid, Box, Typography, Button, Switch, Stack, Dialog, DialogTitle, DialogContent, DialogActions, LinearProgress, CircularProgress } from "@mui/material";
+import { useEffect, useMemo, useState } from "react";
+import { Grid, Box, Typography, Button, Switch, Stack, Dialog, DialogTitle, DialogContent, DialogActions, LinearProgress, CircularProgress, TextField, Chip } from "@mui/material";
 import CheckIcon from "@mui/icons-material/CheckCircle";
 import PendingIcon from "@mui/icons-material/RadioButtonUnchecked";
+import SearchIcon from "@mui/icons-material/SearchOutlined";
+import PlaybooksIcon from "@mui/icons-material/AccountTreeOutlined";
+import BoltIcon from "@mui/icons-material/BoltOutlined";
+import HistoryIcon from "@mui/icons-material/HistoryRounded";
 import { useToast } from "../context/Toast.jsx";
 import PlayIcon from "@mui/icons-material/PlayArrowRounded";
 import Layout from "../components/Layout.jsx";
@@ -10,6 +14,7 @@ import { Bar } from "../components/DataGrid.jsx";
 import { api } from "../api/client.js";
 import { useLive } from "../context/LiveContext.jsx";
 import { colors, tint } from "../theme.js";
+import StatCard from "../components/StatCard.jsx";
 
 
 function Runner({ pb, onClose, onDone }) {
@@ -54,9 +59,31 @@ function Runner({ pb, onClose, onDone }) {
 export default function Playbooks({ onOpenPalette }) {
   const [pbs, setPbs] = useState([]);
   const [active, setActive] = useState(null);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [toggling, setToggling] = useState(null);
   const toast = useToast();
   const { connected } = useLive();
   useEffect(() => { api.playbooks().then(setPbs).catch(() => {}); }, []);
+
+  const filtered = useMemo(() => pbs.filter(playbook => {
+    const matchesFilter = filter === "all" || (filter === "enabled" ? playbook.enabled : !playbook.enabled);
+    const searchable = `${playbook.name} ${playbook.trigger} ${playbook.steps.join(" ")}`.toLowerCase();
+    return matchesFilter && searchable.includes(query.trim().toLowerCase());
+  }), [pbs, filter, query]);
+
+  async function togglePlaybook(playbook) {
+    setToggling(playbook.id);
+    try {
+      const updated = await api.togglePlaybook(playbook.id);
+      setPbs(prev => prev.map(item => item.id === updated.id ? updated : item));
+      toast(`${updated.name} ${updated.enabled ? "enabled" : "disabled"}`);
+    } catch {
+      toast(`Could not update ${playbook.name}`, { severity: "error" });
+    } finally {
+      setToggling(null);
+    }
+  }
 
   async function finish(p) {
     try {
@@ -68,8 +95,26 @@ export default function Playbooks({ onOpenPalette }) {
 
   return (
     <Layout title="SOAR Playbooks" subtitle="Automated response workflows — run history, success rate and step breakdown" connected={connected} onOpenPalette={onOpenPalette}>
+      <Grid container spacing={1.5} sx={{ mb: 2.5 }}>
+        <Grid item xs={12} sm={4}><StatCard label="Playbooks" value={pbs.length} hint="available workflows" icon={<PlaybooksIcon sx={{ fontSize: 16 }} />} tone={colors.accent} /></Grid>
+        <Grid item xs={12} sm={4}><StatCard label="Enabled" value={pbs.filter(p => p.enabled).length} hint="accepting triggers" icon={<BoltIcon sx={{ fontSize: 16 }} />} tone={colors.ok} /></Grid>
+        <Grid item xs={12} sm={4}><StatCard label="Recorded runs" value={pbs.reduce((sum, p) => sum + p.runs, 0)} hint="across all workflows" icon={<HistoryIcon sx={{ fontSize: 16 }} />} tone={colors.accent2} /></Grid>
+      </Grid>
+      <Panel title="Workflow Library" meta={`${filtered.length} of ${pbs.length} workflows`} sx={{ mb: 2 }}>
+        <Stack direction={{ xs: "column", md: "row" }} alignItems={{ md: "center" }} justifyContent="space-between" gap={1.5}>
+          <Stack direction="row" gap={0.7} flexWrap="wrap">
+            {["all", "enabled", "disabled"].map(value => {
+              const count = value === "all" ? pbs.length : pbs.filter(p => p.enabled === (value === "enabled")).length;
+              const label = value === "all" ? "All" : value === "enabled" ? "Enabled" : "Disabled";
+              return <Chip key={value} label={`${label} (${count})`} onClick={() => setFilter(value)} color={filter === value ? "primary" : "default"} variant={filter === value ? "filled" : "outlined"} size="small" />;
+            })}
+          </Stack>
+          <TextField size="small" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search names, triggers or steps" inputProps={{ "aria-label": "Search playbooks" }}
+            InputProps={{ startAdornment: <SearchIcon sx={{ mr: 1, color: colors.textFaint, fontSize: 18 }} /> }} sx={{ width: { xs: "100%", md: 320 } }} />
+        </Stack>
+      </Panel>
       <Grid container spacing={2}>
-        {pbs.map(p => (
+        {filtered.map(p => (
           <Grid item xs={12} md={6} key={p.id}>
             <Panel sx={{ opacity: p.enabled ? 1 : 0.6 }}>
               <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 1.5 }}>
@@ -78,7 +123,7 @@ export default function Playbooks({ onOpenPalette }) {
                   <Typography sx={{ fontSize: 16, fontWeight: 700 }}>{p.name}</Typography>
                   <Typography sx={{ fontSize: 12, color: colors.textFaint }}>Trigger: {p.trigger}</Typography>
                 </Box>
-                <Switch size="small" checked={p.enabled} onChange={() => setPbs(prev => prev.map(x => (x.id === p.id ? { ...x, enabled: !x.enabled } : x)))} />
+                <Switch size="small" checked={p.enabled} disabled={toggling === p.id} onChange={() => togglePlaybook(p)} inputProps={{ "aria-label": `${p.enabled ? "Disable" : "Enable"} ${p.name}` }} />
               </Stack>
               <Stack direction="row" gap={0.6} flexWrap="wrap" sx={{ mb: 1.8 }}>
                 {p.steps.map((s, i) => (
@@ -101,6 +146,7 @@ export default function Playbooks({ onOpenPalette }) {
             </Panel>
           </Grid>
         ))}
+        {!filtered.length && <Grid item xs={12}><Panel><Typography sx={{ fontSize: 13, color: colors.textDim, textAlign: "center", py: 2 }}>No playbooks match these filters.</Typography></Panel></Grid>}
       </Grid>
     <Runner pb={active} onClose={() => setActive(null)} onDone={finish} />
     </Layout>

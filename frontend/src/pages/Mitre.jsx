@@ -1,39 +1,70 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Grid, Box, Typography, Tooltip, Dialog, DialogTitle, DialogContent, DialogActions, Button } from "@mui/material";
+import { Grid, Box, Typography, Tooltip, Dialog, DialogTitle, DialogContent, DialogActions, Button, Stack, TextField, Chip } from "@mui/material";
 import GridIcon from "@mui/icons-material/GridViewOutlined";
 import BoltIcon from "@mui/icons-material/BoltOutlined";
 import ShieldIcon from "@mui/icons-material/ShieldOutlined";
+import SearchIcon from "@mui/icons-material/SearchOutlined";
+import CopyIcon from "@mui/icons-material/ContentCopyRounded";
 import Layout from "../components/Layout.jsx";
 import StatCard from "../components/StatCard.jsx";
 import Panel from "../components/Panel.jsx";
 import { api } from "../api/client.js";
 import { useLive } from "../context/LiveContext.jsx";
 import { colors, tint } from "../theme.js";
+import { useToast } from "../context/Toast.jsx";
 
 export default function Mitre({ onOpenPalette }) {
   const [data, setData] = useState([]);
   const { connected } = useLive();
   const [tech, setTech] = useState(null);
+  const [query, setQuery] = useState("");
+  const [observedOnly, setObservedOnly] = useState(false);
+  const toast = useToast();
   const navigate = useNavigate();
   const hunt = `index=* mitre_technique="${tech?.id}" | stats count by src_ip, dest_ip, user`;
   useEffect(() => { api.mitre().then(setData).catch(() => {}); }, []);
 
   const all = data.flatMap(t => t.techniques.map(x => ({ ...x, tactic: t.tactic })));
+  const observed = all.filter(x => x.count > 0);
   const max = Math.max(1, ...all.map(x => x.count));
-  const top = [...all].sort((a, b) => b.count - a.count)[0];
+  const top = [...observed].sort((a, b) => b.count - a.count)[0];
   const hit = data.filter(t => t.techniques.some(x => x.count > 0)).length;
+  const visibleTactics = useMemo(() => data.map(t => ({
+    ...t,
+    techniques: t.techniques.filter(x =>
+      (!observedOnly || x.count > 0) &&
+      (`${x.id} ${x.name} ${t.tactic}`).toLowerCase().includes(query.trim().toLowerCase())
+    )
+  })).filter(t => t.techniques.length), [data, observedOnly, query]);
+
+  async function copyHuntQuery() {
+    try {
+      await navigator.clipboard.writeText(hunt);
+      toast("Hunt query copied");
+    } catch {
+      toast("Clipboard access is unavailable", { severity: "warning" });
+    }
+  }
 
   return (
     <Layout title="MITRE ATT&CK" subtitle="Detections mapped to adversary tactics & techniques (last 30 days)" connected={connected} onOpenPalette={onOpenPalette}>
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
-        <Grid item xs={12} sm={4}><StatCard label="Techniques observed" value={all.length} hint="across all tactics" icon={<GridIcon sx={{ fontSize: 16 }} />} tone={colors.accent} /></Grid>
+        <Grid item xs={12} sm={4}><StatCard label="Techniques detected" value={observed.length} hint={`of ${all.length} catalogued techniques`} icon={<GridIcon sx={{ fontSize: 16 }} />} tone={colors.accent} /></Grid>
         <Grid item xs={12} sm={4}><StatCard label="Tactics covered" value={`${hit}/${data.length}`} hint="kill-chain stages seen" icon={<ShieldIcon sx={{ fontSize: 16 }} />} tone={colors.ok} /></Grid>
         <Grid item xs={12} sm={4}><StatCard label="Top technique" value={top?.id ?? "—"} hint={top ? `${top.name} · ${top.count} hits` : ""} icon={<BoltIcon sx={{ fontSize: 16 }} />} tone={colors.crit} /></Grid>
       </Grid>
-      <Panel title="ATT&CK Heatmap" meta="Darker red = more detections">
+      <Panel title="ATT&CK Heatmap" meta={`${visibleTactics.reduce((sum, t) => sum + t.techniques.length, 0)} techniques shown · darker red means more detections`}>
+        <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ sm: "center" }} justifyContent="space-between" gap={1.4} sx={{ mb: 1.7 }}>
+          <Stack direction="row" gap={0.8}>
+            <Chip size="small" label={`All (${all.length})`} onClick={() => setObservedOnly(false)} color={!observedOnly ? "primary" : "default"} variant={!observedOnly ? "filled" : "outlined"} />
+            <Chip size="small" label={`Observed (${observed.length})`} onClick={() => setObservedOnly(true)} color={observedOnly ? "primary" : "default"} variant={observedOnly ? "filled" : "outlined"} />
+          </Stack>
+          <TextField size="small" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search technique, ID or tactic" inputProps={{ "aria-label": "Search ATT&CK techniques" }}
+            InputProps={{ startAdornment: <SearchIcon sx={{ mr: 1, color: colors.textFaint, fontSize: 18 }} /> }} sx={{ width: { xs: "100%", sm: 330 } }} />
+        </Stack>
         <Box sx={{ display: "flex", gap: 1.2, overflowX: "auto", pb: 1 }}>
-          {data.map(t => (
+          {visibleTactics.map(t => (
             <Box key={t.tactic} sx={{ minWidth: 150, flex: 1 }}>
               <Box sx={{ fontSize: 10.5, fontWeight: 800, letterSpacing: "0.07em", textTransform: "uppercase", color: colors.accent, p: "6px 8px", mb: 1, borderBottom: `2px solid ${colors.accent}` }}>{t.tactic}</Box>
               {t.techniques.map(x => (
@@ -49,6 +80,7 @@ export default function Mitre({ onOpenPalette }) {
             </Box>
           ))}
         </Box>
+        {!visibleTactics.length && <Typography sx={{ py: 3, textAlign: "center", color: colors.textFaint, fontSize: 13 }}>No techniques match this view.</Typography>}
       </Panel>
       <Dialog open={!!tech} onClose={() => setTech(null)} fullWidth maxWidth="xs">
         <DialogTitle sx={{ pb: 0.5 }}>
@@ -61,6 +93,7 @@ export default function Mitre({ onOpenPalette }) {
           <Box sx={{ p: 1.4, borderRadius: "10px", bgcolor: colors.terminal, color: "#9ef0ff", fontFamily: "ui-monospace, Consolas, monospace", fontSize: 12, wordBreak: "break-all" }}>{hunt}</Box>
         </DialogContent>
         <DialogActions sx={{ p: 2, pt: 0 }}>
+          <Button startIcon={<CopyIcon />} onClick={copyHuntQuery}>Copy query</Button>
           <Button component="a" href={`https://attack.mitre.org/techniques/${tech?.id}/`} target="_blank" rel="noreferrer">MITRE page</Button>
           <Button variant="contained" onClick={() => { navigate(`/search?q=${encodeURIComponent(hunt)}`); }}>Hunt in SIEM</Button>
         </DialogActions>

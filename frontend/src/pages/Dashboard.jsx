@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Grid, Paper, Box, Typography } from "@mui/material";
+import { Grid, Paper, Box, Typography, Button, Stack } from "@mui/material";
 import FolderIcon from "@mui/icons-material/FolderOpenOutlined";
 import WarnIcon from "@mui/icons-material/WarningAmberOutlined";
 import SpeedIcon from "@mui/icons-material/SpeedOutlined";
 import BoltIcon from "@mui/icons-material/BoltOutlined";
+import ArrowForwardIcon from "@mui/icons-material/ArrowForwardRounded";
+import PublicIcon from "@mui/icons-material/PublicOutlined";
+import ShieldCheckIcon from "@mui/icons-material/ShieldOutlined";
 import Layout from "../components/Layout.jsx";
 import StatCard from "../components/StatCard.jsx";
 import VolumeChart from "../components/VolumeChart.jsx";
@@ -53,6 +56,12 @@ export default function Dashboard({ onOpenPalette }) {
   }, [lastUpdate]);
 
   const topTech = mitre.flatMap(t => t.techniques.map(x => ({ ...x, tactic: t.tactic }))).sort((a, b) => b.count - a.count).slice(0, 5);
+  const priorityAlerts = [...alerts]
+    .filter(alert => alert.status !== "closed" && ["critical", "high"].includes(alert.severity))
+    .sort((a, b) => (a.severity === "critical" ? 0 : 1) - (b.severity === "critical" ? 0 : 1))
+    .slice(0, 3);
+  const geoEvents24h = geo.origins.reduce((sum, origin) => sum + origin.count, 0);
+  const postureTone = ov?.posture.level === "CRITICAL" ? colors.crit : ov?.posture.level === "ELEVATED" ? colors.warn : colors.ok;
 
   async function handleStatusChange(id, status) {
     const updated = await api.setAlertStatus(id, status);
@@ -64,24 +73,77 @@ export default function Dashboard({ onOpenPalette }) {
     <Layout title="Dashboard" subtitle="Unified view across SIEM detections, SOAR cases, and NIST CSF coverage"
       connected={connected} onOpenPalette={onOpenPalette}>
 
-      {ov && (
-        <Paper sx={{ p: "14px 20px", mb: 2.5, borderRadius: "16px", display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap",
-          borderColor: ov.posture.level === "CRITICAL" ? colors.crit : ov.posture.level === "ELEVATED" ? colors.warn : colors.ok,
-          background: `linear-gradient(90deg, color-mix(in srgb, ${ov.posture.level === "CRITICAL" ? colors.crit : ov.posture.level === "ELEVATED" ? colors.warn : colors.ok} 12%, transparent), transparent)` }}>
-          <Box>
-            <Typography sx={{ fontSize: 10.5, fontWeight: 800, letterSpacing: "0.1em", color: colors.textFaint }}>SECURITY POSTURE</Typography>
-            <Typography sx={{ fontSize: 22, fontWeight: 800, color: ov.posture.level === "CRITICAL" ? colors.crit : ov.posture.level === "ELEVATED" ? colors.warn : colors.ok }}>{ov.posture.level} · {ov.posture.score}/100</Typography>
-          </Box>
-          <Box sx={{ flex: 1 }} />
-          {[
-            [`${ov.posture.unackedCritical} critical alerts unacknowledged`, "/alerts?severity=critical", colors.crit],
-            [`${ov.posture.isolated} host isolated`, "/assets", colors.warn],
-            [`${ov.posture.playbookRunsToday} playbook runs today`, "/playbooks", colors.accent]
-          ].map(([t, to, c]) => (
-            <Box key={t} onClick={() => navigate(to)} sx={{ px: 1.5, py: 0.7, borderRadius: "20px", fontSize: 12.5, fontWeight: 700, cursor: "pointer", color: c, border: `1px solid ${c}`, "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.08)" } }}>{t}</Box>
-          ))}
-        </Paper>
-      )}
+      <Paper sx={{ position: "relative", overflow: "hidden", p: { xs: 2, md: 2.5 }, mb: 2.5, borderRadius: "14px",
+        borderColor: ov ? postureTone : colors.panelBorder,
+        background: `linear-gradient(115deg, color-mix(in srgb, ${postureTone} 10%, ${colors.panel}) 0%, ${colors.panel} 48%, var(--panel2) 100%)`,
+        "&::before": { content: '""', position: "absolute", inset: 0, pointerEvents: "none", backgroundImage: "linear-gradient(rgba(var(--accent-rgb),0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(var(--accent-rgb),0.035) 1px, transparent 1px)", backgroundSize: "28px 28px", maskImage: "linear-gradient(90deg, black, transparent 85%)" }
+      }}>
+        <Grid container spacing={{ xs: 2, md: 3 }} sx={{ position: "relative" }}>
+          <Grid item xs={12} md={7}>
+            <Stack direction="row" alignItems="center" gap={{ xs: 1.5, sm: 2.5 }}>
+              <Box sx={{ width: { xs: 82, sm: 108 }, aspectRatio: "1", flex: "none", borderRadius: "50%", p: "5px",
+                background: `conic-gradient(${postureTone} ${ov?.posture.score ?? 0}%, color-mix(in srgb, ${colors.panelBorder} 70%, transparent) 0)` }}>
+                <Box sx={{ width: "100%", height: "100%", borderRadius: "50%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
+                  <Typography sx={{ fontSize: { xs: 25, sm: 31 }, lineHeight: 1, fontWeight: 800, color: postureTone }}>{ov?.posture.score ?? "—"}</Typography>
+                  <Typography sx={{ fontSize: 9, color: colors.textFaint, letterSpacing: "0.08em" }}>RISK / 100</Typography>
+                </Box>
+              </Box>
+              <Box sx={{ minWidth: 0 }}>
+                <Stack direction="row" alignItems="center" gap={1} sx={{ mb: 0.5 }}>
+                  <Typography sx={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.14em", color: colors.textFaint }}>24-HOUR SECURITY BRIEF</Typography>
+                  <Box sx={{ width: 6, height: 6, borderRadius: "50%", bgcolor: connected ? colors.ok : colors.textFaint, boxShadow: connected ? `0 0 10px ${colors.ok}` : "none" }} />
+                  <Typography sx={{ fontSize: 9.5, color: connected ? colors.ok : colors.textFaint }}>{connected ? "LIVE" : "SNAPSHOT"}</Typography>
+                </Stack>
+                <Typography sx={{ fontSize: { xs: 19, sm: 25 }, lineHeight: 1.15, fontWeight: 800, color: postureTone }}>
+                  {ov ? `${ov.posture.level} posture` : "Security posture loading"}
+                </Typography>
+                <Typography sx={{ fontSize: 12, lineHeight: 1.55, color: colors.textDim, mt: 0.6, maxWidth: 460 }}>
+                  {ov ? ov.posture.unackedCritical > 0
+                    ? `${ov.posture.unackedCritical} critical alert${ov.posture.unackedCritical === 1 ? "" : "s"} need acknowledgment. Review the priority queue to start triage.`
+                    : "No critical alerts are awaiting acknowledgment. Review active cases and watch the live signal." : "Connecting to the operations API to load the current security brief."}
+                </Typography>
+              </Box>
+            </Stack>
+            <Grid container spacing={1} sx={{ mt: { xs: 1.2, sm: 2 } }}>
+              {[
+                { label: "GEO EVENTS", note: "simulated · 24h", value: geoEvents24h ? geoEvents24h.toLocaleString() : "—", icon: <PublicIcon sx={{ fontSize: 14 }} />, color: colors.accent },
+                { label: "RISKY ASSETS", note: "risk score ≥ 75", value: ov?.mini.assetsAtRisk ?? "—", icon: <ShieldCheckIcon sx={{ fontSize: 14 }} />, color: colors.crit },
+                { label: "AUTO-BLOCKS", note: "today", value: ov?.mini.blockedToday?.toLocaleString() ?? "—", icon: <BoltIcon sx={{ fontSize: 14 }} />, color: colors.ok }
+              ].map(metric => (
+                <Grid item xs={4} key={metric.label}>
+                  <Box sx={{ minWidth: 0, pt: 1.2, borderTop: `1px solid ${colors.panelBorder}` }}>
+                    <Stack direction="row" gap={0.5} alignItems="center" sx={{ color: metric.color, mb: 0.4 }}>{metric.icon}<Typography noWrap sx={{ fontSize: 8.5, lineHeight: 1.3, letterSpacing: "0.06em", fontWeight: 700, color: colors.textFaint }}>{metric.label}</Typography></Stack>
+                    <Typography sx={{ fontSize: { xs: 17, sm: 21 }, fontWeight: 800, color: metric.color }}>{metric.value}</Typography>
+                    <Typography noWrap sx={{ fontSize: 9, color: colors.textFaint }}>{metric.note}</Typography>
+                  </Box>
+                </Grid>
+              ))}
+            </Grid>
+          </Grid>
+
+          <Grid item xs={12} md={5} sx={{ borderLeft: { md: `1px solid ${colors.panelBorder}` }, pl: { md: "24px !important" } }}>
+            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 0.7 }}>
+              <Typography sx={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.1em", color: colors.textDim }}>PRIORITY QUEUE</Typography>
+              <Button size="small" endIcon={<ArrowForwardIcon />} onClick={() => navigate("/alerts")} sx={{ fontSize: 10.5, color: colors.accent }}>All alerts</Button>
+            </Stack>
+            {priorityAlerts.length ? priorityAlerts.map(alert => (
+              <Button key={alert.id} fullWidth color="inherit" onClick={() => setSelected(alert)} sx={{ justifyContent: "flex-start", textAlign: "left", textTransform: "none", minWidth: 0, p: 1, mb: 0.4, borderRadius: "8px", border: `1px solid transparent`, "&:hover": { borderColor: colors.panelBorder, bgcolor: "rgba(var(--accent-rgb),0.055)" } }}>
+                <Box sx={{ width: 7, height: 7, flex: "none", borderRadius: "50%", mr: 1, bgcolor: alert.severity === "critical" ? colors.crit : colors.warn, boxShadow: `0 0 9px ${alert.severity === "critical" ? colors.crit : colors.warn}` }} />
+                <Box sx={{ minWidth: 0, flex: 1 }}>
+                  <Typography noWrap sx={{ fontSize: 11.5, fontWeight: 700, color: colors.text }}>{alert.title}</Typography>
+                  <Typography noWrap sx={{ fontSize: 10, color: colors.textFaint }}>{alert.attacker} → {alert.target} · {alert.status}</Typography>
+                </Box>
+                <Typography sx={{ ml: 1, fontSize: 8.5, fontWeight: 800, color: alert.severity === "critical" ? colors.crit : colors.warn, textTransform: "uppercase" }}>{alert.severity}</Typography>
+              </Button>
+            )) : (
+              <Box sx={{ p: 1.5, borderRadius: "8px", border: `1px dashed ${colors.panelBorder}` }}>
+                <Typography sx={{ fontSize: 12, fontWeight: 700, color: colors.textDim }}>{alerts.length ? "No high-priority open alerts" : "Alert telemetry unavailable"}</Typography>
+                <Typography sx={{ fontSize: 10.5, color: colors.textFaint, mt: 0.3 }}>{alerts.length ? "The active queue is clear at this severity." : "Check the backend connection before relying on this view."}</Typography>
+              </Box>
+            )}
+          </Grid>
+        </Grid>
+      </Paper>
 
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} sm={6} md={3}>

@@ -13,7 +13,9 @@ const COMMANDS = [
   { label: "Threat Intel (IOCs)", to: "/threat-intel" },
   { label: "Assets (EDR)", to: "/assets" },
   { label: "SOAR Playbooks", to: "/playbooks" },
-  { label: "NIST CSF 2.0", to: "/nist-csf" }
+  { label: "Integrations", to: "/integrations" },
+  { label: "NIST CSF 2.0", to: "/nist-csf" },
+  { label: "Settings", to: "/settings" }
 ];
 
 export default function CommandPalette({ open, onClose }) {

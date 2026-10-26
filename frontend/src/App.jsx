@@ -11,7 +11,10 @@ import Mitre from "./pages/Mitre.jsx";
 import ThreatIntel from "./pages/ThreatIntel.jsx";
 import Assets from "./pages/Assets.jsx";
 import Playbooks from "./pages/Playbooks.jsx";
+import Integrations from "./pages/Integrations.jsx";
 import NistCsf from "./pages/NistCsf.jsx";
+import Settings from "./pages/Settings.jsx";
+import { ConsoleSettingsProvider } from "./context/ConsoleSettings.jsx";
 
 export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -29,6 +32,7 @@ export default function App() {
 
   return (
     <LiveProvider>
+      <ConsoleSettingsProvider>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       <Routes>
         <Route path="/" element={<Dashboard onOpenPalette={() => setPaletteOpen(true)} />} />
@@ -41,7 +45,10 @@ export default function App() {
         <Route path="/threat-intel" element={<ThreatIntel onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/assets" element={<Assets onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/playbooks" element={<Playbooks onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/integrations" element={<Integrations onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/settings" element={<Settings onOpenPalette={() => setPaletteOpen(true)} />} />
       </Routes>
+      </ConsoleSettingsProvider>
     </LiveProvider>
   );
 }

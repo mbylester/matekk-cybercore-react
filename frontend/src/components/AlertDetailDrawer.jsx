@@ -1,5 +1,6 @@
 import { Drawer, Box, Typography, Chip, Stack, Button, IconButton, Divider } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
+import EntityLink from "./EntityLink.jsx";
 import { colors } from "../theme.js";
 import { severityColor, statusColor } from "../lib/badges.js";
 
@@ -29,8 +30,8 @@ export default function AlertDetailDrawer({ alert, onClose, onStatusChange }) {
 
       <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1.8, mb: 2.8 }}>
         <Field label="Classification" value={alert.classification} />
-        <Field label="Attacker" value={alert.attacker} />
-        <Field label="Target" value={alert.target} />
+        <Field label="Attacker" value={<EntityLink value={alert.attacker} />} />
+        <Field label="Target" value={<EntityLink value={alert.target} />} />
         <Field label="Source" value={alert.source} />
         <Field label="Time" value={new Date(alert.time).toLocaleString()} />
       </Box>

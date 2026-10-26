@@ -2,6 +2,7 @@ import { useMemo, useRef } from "react";
 import { useReactTable, getCoreRowModel, getSortedRowModel, flexRender, createColumnHelper } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Box, Chip, Typography } from "@mui/material";
+import EntityLink from "./EntityLink.jsx";
 import { colors } from "../theme.js";
 import { severityColor, statusColor } from "../lib/badges.js";
 
@@ -19,8 +20,8 @@ export default function AlertsTable({ data, onRowClick }) {
         </Box>
       )
     }),
-    col.accessor("attacker", { header: "Attacker" }),
-    col.accessor("target", { header: "Target" }),
+    col.accessor("attacker", { header: "Attacker", cell: i => <EntityLink value={i.getValue()} /> }),
+    col.accessor("target", { header: "Target", cell: i => <EntityLink value={i.getValue()} /> }),
     col.accessor("severity", {
       header: "Severity",
       cell: i => <Chip size="small" label={i.getValue()} color={severityColor(i.getValue())} sx={{ fontWeight: 700, textTransform: "capitalize" }} />

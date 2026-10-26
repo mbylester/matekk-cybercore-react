@@ -10,6 +10,7 @@ import Panel from "../components/Panel.jsx";
 import DataGrid, { Pill, Bar, riskColor } from "../components/DataGrid.jsx";
 import { api } from "../api/client.js";
 import { useLive } from "../context/LiveContext.jsx";
+import { useEntity } from "../context/Entity.jsx";
 import { colors } from "../theme.js";
 
 const statusColor = s => (s === "online" ? colors.ok : s === "isolated" ? colors.crit : colors.textFaint);
@@ -18,6 +19,7 @@ const mono = { fontFamily: "ui-monospace, Consolas, monospace", fontSize: 12.5 }
 export default function Assets({ onOpenPalette }) {
   const [assets, setAssets] = useState([]);
   const { connected } = useLive();
+  const { open } = useEntity();
   useEffect(() => { api.assets().then(setAssets).catch(() => {}); }, []);
 
   async function toggle(a) {
@@ -36,7 +38,7 @@ export default function Assets({ onOpenPalette }) {
     { key: "alerts", label: "Alerts", w: "70px" },
     { key: "status", label: "Status", w: "110px", render: r => <Pill label={r.status} color={statusColor(r.status)} /> },
     { key: "act", label: "Response", w: "130px", render: r => (
-      <Button size="small" variant="outlined" color={r.status === "isolated" ? "success" : "error"} disabled={r.status === "offline"} onClick={() => toggle(r)}>
+      <Button size="small" variant="outlined" color={r.status === "isolated" ? "success" : "error"} disabled={r.status === "offline"} onClick={e => { e.stopPropagation(); toggle(r); }}>
         {r.status === "isolated" ? "Restore" : "Isolate"}
       </Button>) }
   ];
@@ -50,7 +52,7 @@ export default function Assets({ onOpenPalette }) {
         <Grid item xs={12} sm={6} md={3}><StatCard label="Avg risk score" value={avg} hint="fleet-wide" icon={<SpeedIcon sx={{ fontSize: 16 }} />} tone={riskColor(avg)} /></Grid>
       </Grid>
       <Panel title="Endpoint Inventory" meta="Source: CrowdStrike · Wazuh · Syslog">
-        <DataGrid cols={cols} rows={assets} minW={1050} />
+        <DataGrid cols={cols} rows={assets} minW={1050} onRow={r => open(r.hostname)} />
       </Panel>
     </Layout>
   );

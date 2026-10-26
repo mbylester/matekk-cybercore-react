@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { ThemeProvider, CssBaseline, GlobalStyles } from "@mui/material";
 import { buildTheme, cssVars } from "../theme.js";
 
-const Ctx = createContext({ mode: "dark", toggle: () => {} });
+const Ctx = createContext({ mode: "dark", setMode: () => {}, toggle: () => {} });
 export const useThemeMode = () => useContext(Ctx);
 
 export function ThemeModeProvider({ children }) {
@@ -12,7 +12,7 @@ export function ThemeModeProvider({ children }) {
   });
   useEffect(() => { try { localStorage.setItem("mk-theme", mode); } catch {} }, [mode]);
   const theme = useMemo(() => buildTheme(mode), [mode]);
-  const value = useMemo(() => ({ mode, toggle: () => setMode(m => (m === "dark" ? "light" : "dark")) }), [mode]);
+  const value = useMemo(() => ({ mode, setMode, toggle: () => setMode(m => (m === "dark" ? "light" : "dark")) }), [mode]);
 
   return (
     <Ctx.Provider value={value}>

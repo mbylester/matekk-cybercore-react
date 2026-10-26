@@ -9,6 +9,8 @@ import Panel from "../components/Panel.jsx";
 import DataGrid, { Pill, Bar, riskColor } from "../components/DataGrid.jsx";
 import { api } from "../api/client.js";
 import { useLive } from "../context/LiveContext.jsx";
+import EntityLink from "../components/EntityLink.jsx";
+import { useEntity } from "../context/Entity.jsx";
 import { colors } from "../theme.js";
 
 const verdictColor = v => (v === "malicious" ? colors.crit : v === "suspicious" ? colors.warn : colors.ok);
@@ -19,6 +21,7 @@ export default function ThreatIntel({ onOpenPalette }) {
   const [type, setType] = useState("All");
   const [q, setQ] = useState("");
   const { connected } = useLive();
+  const { open } = useEntity();
   useEffect(() => { api.iocs().then(setIocs).catch(() => {}); }, []);
 
   const rows = useMemo(() => iocs.filter(i =>
@@ -28,7 +31,7 @@ export default function ThreatIntel({ onOpenPalette }) {
 
   const cols = [
     { key: "type", label: "Type", w: "90px", render: r => <Pill label={r.type} color={colors.accent2} /> },
-    { key: "value", label: "Indicator", w: "minmax(260px,2.5fr)", render: r => <span style={mono}>{r.value}</span> },
+    { key: "value", label: "Indicator", w: "minmax(260px,2.5fr)", render: r => <span style={mono}><EntityLink value={r.value} /></span> },
     { key: "score", label: "Reputation", w: "170px", render: r => <Bar value={r.score} color={riskColor(r.score)} /> },
     { key: "verdict", label: "Verdict", w: "120px", render: r => <Pill label={r.verdict} color={verdictColor(r.verdict)} /> },
     { key: "source", label: "Source", w: "120px" },
@@ -52,7 +55,7 @@ export default function ThreatIntel({ onOpenPalette }) {
           </Stack>
           <TextField size="small" placeholder="Filter by value, tag or source…" value={q} onChange={e => setQ(e.target.value)} sx={{ flex: 1, maxWidth: 360 }} />
         </Stack>
-        <DataGrid cols={cols} rows={rows} minW={950} />
+        <DataGrid cols={cols} rows={rows} minW={950} onRow={r => open(r.value)} />
       </Panel>
     </Layout>
   );

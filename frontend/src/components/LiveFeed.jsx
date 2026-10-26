@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Box } from "@mui/material";
+import EntityLink from "./EntityLink.jsx";
 import { colors } from "../theme.js";
 
 const tagColor = (level) => level === "crit" ? colors.crit : level === "warn" ? colors.warn : colors.accent;
@@ -23,7 +24,7 @@ export default function LiveFeed({ lines, height = 168 }) {
       {lines.length === 0 && <Box sx={{ color: colors.textFaint }}>Waiting for live events…</Box>}
       {lines.map((l, i) => (
         <Box key={i} sx={{ color: colors.textDim, whiteSpace: "pre-wrap" }}>
-          <Box component="span" sx={{ color: tagColor(l.level) }}>[{l.tag}]</Box> {l.text}
+          <Box component="span" sx={{ color: tagColor(l.level) }}>[{l.tag}]</Box> {l.text.split(/(\b\d{1,3}(?:\.\d{1,3}){3}\b)/).map((p, k) => (k % 2 ? <EntityLink key={k} value={p} /> : p))}
         </Box>
       ))}
     </Box>

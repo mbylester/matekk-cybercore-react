@@ -1,6 +1,8 @@
-# Infra stubs for the real stack from the spec. The app runs fine without
-# this file (the FastAPI app uses mock data until you wire these
-# in) — bring it up when you're ready to actually persist/search/cache data.
+# Local development services. FastAPI uses DATABASE_URL for PostgreSQL and can
+# use the Redis service for queued ingestion when REDIS_EVENT_QUEUE_ENABLED=true.
+# OpenSearch and MinIO are included for future work and are not wired in yet.
+# The sample credentials and unauthenticated Redis port are local-development
+# settings only; do not expose these services to an untrusted network.
 #
 # Usage:  docker compose up -d
 #

@@ -61,8 +61,8 @@ class OCSFBaseEvent(BaseModel):
     def validate_classification(self):
         if self.type_uid != self.class_uid * 100 + self.activity_id:
             raise ValueError("type_uid must equal class_uid * 100 + activity_id")
-        if self.category_uid not in {0, 1}:
-            raise ValueError("supported event classes must use category_uid 0 or 1")
+        if self.category_uid not in {0, 1, 4}:
+            raise ValueError("supported event classes must use category_uid 0, 1, or 4")
         if self.metadata.version != OCSF_SCHEMA_VERSION:
             raise ValueError("metadata.version must match the pinned OCSF schema version")
         return self
@@ -108,6 +108,18 @@ class OCSFGenericBaseEvent(OCSFBaseEvent):
     activity_id: Literal[0]
 
 
+class OCSFNetworkActivity(OCSFBaseEvent):
+    class_uid: Literal[4001]
+    category_uid: Literal[4]
+    activity_id: Literal[0, 1, 2, 3, 4, 5, 6, 99]
+
+
+class OCSFHTTPActivity(OCSFBaseEvent):
+    class_uid: Literal[4002]
+    category_uid: Literal[4]
+    activity_id: Literal[0, 1, 2, 3, 4, 5, 6, 99]
+
+
 def _event_dict(event: dict[str, Any] | BaseModel) -> dict[str, Any]:
     """Accept either a normalized Pydantic model or its dictionary form."""
     if isinstance(event, BaseModel):
@@ -149,7 +161,11 @@ def _base_event(
         "class_uid": class_uid,
         "class_name": class_name,
         "category_uid": category_uid,
-        "category_name": "Uncategorized" if category_uid == 0 else "System Activity",
+        "category_name": (
+            "Uncategorized" if category_uid == 0
+            else "Network Activity" if category_uid == 4
+            else "System Activity"
+        ),
         "activity_id": activity_id,
         "activity_name": activity_name,
         "type_uid": class_uid * 100 + activity_id,
@@ -291,6 +307,69 @@ def to_ocsf_generic(event: dict[str, Any] | BaseModel) -> dict[str, Any]:
     )
 
 
+def to_ocsf_network(event: dict[str, Any] | BaseModel) -> dict[str, Any]:
+    """Map firewall events to OCSF Network Activity (4001)."""
+    event_data = _event_dict(event)
+    result = _base_event(
+        event_data,
+        class_uid=4001,
+        activity_id=0,
+        class_name="Network Activity",
+        activity_name="Unknown",
+        category_uid=4,
+    )
+    result["severity_id"] = 1
+    result["severity"] = "Informational"
+    if event_data.get("src_ip"):
+        result.setdefault("src_endpoint", {})["ip"] = event_data["src_ip"]
+    if event_data.get("src_port") is not None:
+        result.setdefault("src_endpoint", {})["port"] = int(event_data["src_port"])
+    if event_data.get("dst_ip"):
+        result.setdefault("dst_endpoint", {})["ip"] = event_data["dst_ip"]
+    if event_data.get("dst_port") is not None:
+        result.setdefault("dst_endpoint", {})["port"] = int(event_data["dst_port"])
+    if event_data.get("protocol"):
+        result["protocol_name"] = str(event_data["protocol"])
+    if event_data.get("action"):
+        result["disposition"] = str(event_data["action"])
+    if event_data.get("log"):
+        result["message"] = str(event_data["log"])
+    return OCSFNetworkActivity.model_validate(result).model_dump(mode="json", exclude_none=True)
+
+
+def to_ocsf_http(event: dict[str, Any] | BaseModel) -> dict[str, Any]:
+    """Map web-server access events to OCSF HTTP Activity (4002)."""
+    event_data = _event_dict(event)
+    result = _base_event(
+        event_data,
+        class_uid=4002,
+        activity_id=0,
+        class_name="HTTP Activity",
+        activity_name="Unknown",
+        category_uid=4,
+    )
+    http_request: dict[str, Any] = {}
+    if event_data.get("http_method"):
+        http_request["http_method"] = event_data["http_method"]
+    if event_data.get("url"):
+        http_request["url"] = {"path": event_data["url"]}
+    if event_data.get("user_agent"):
+        http_request["user_agent"] = event_data["user_agent"]
+    if event_data.get("user"):
+        http_request["user"] = event_data["user"]
+    if http_request:
+        result["http_request"] = http_request
+    if event_data.get("http_status") is not None:
+        result["http_response"] = {"status": int(event_data["http_status"])}
+    if event_data.get("src_ip"):
+        result.setdefault("src_endpoint", {})["ip"] = event_data["src_ip"]
+    if event_data.get("hostname"):
+        result.setdefault("dst_endpoint", {})["hostname"] = event_data["hostname"]
+    if event_data.get("log"):
+        result["message"] = str(event_data["log"])
+    return OCSFHTTPActivity.model_validate(result).model_dump(mode="json", exclude_none=True)
+
+
 def to_ocsf(event: dict[str, Any] | BaseModel) -> dict[str, Any] | None:
     """Convert normalized events to a class-specific OCSF record."""
     event_data = _event_dict(event)
@@ -307,4 +386,8 @@ def to_ocsf(event: dict[str, Any] | BaseModel) -> dict[str, Any] | None:
         action = str(event_data.get("change_type") or event_data.get("action") or "").lower()
         if event_data.get("file_path") and event_data.get("user") and action in _FILE_ACTIONS:
             return to_ocsf_file(event_data)
+    if source_type == "firewall":
+        return to_ocsf_network(event_data)
+    if source_type == "web_server":
+        return to_ocsf_http(event_data)
     return to_ocsf_generic(event_data)

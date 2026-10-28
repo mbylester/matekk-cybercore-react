@@ -1,0 +1,249 @@
+import time
+
+import fakeredis
+import pytest
+
+from app.queue.redis_stream import (
+    EventQueue,
+    RedisStreamQueue,
+    get_event_queue,
+    process_event_batch,
+    run_event_queue_worker,
+)
+
+
+@pytest.fixture
+def fake_client():
+    return fakeredis.FakeRedis(decode_responses=True)
+
+
+def test_publish_and_consume_round_trip(fake_client):
+    queue = RedisStreamQueue("events", client=fake_client, group="g", consumer="c1")
+    queue.ensure_group("g")
+
+    message_id = queue.publish({"hello": "world", "count": 3}, priority="high")
+
+    messages = queue.consume(group="g", consumer="c1", count=10, block_ms=0)
+
+    assert len(messages) == 1
+    assert messages[0].id == message_id
+    assert messages[0].payload == {"hello": "world", "count": 3}
+    assert messages[0].fields["priority"] == "high"
+    assert messages[0]["payload"]["hello"] == "world"
+
+    assert queue.ack("g", messages[0].id) == 1
+
+
+def test_consumer_group_distributes_messages(fake_client):
+    queue = RedisStreamQueue("tasks", client=fake_client, group="workers", consumer="c1")
+    queue.ensure_group("workers")
+
+    ids = [queue.publish({"task": i}) for i in range(3)]
+
+    first = queue.consume(group="workers", consumer="worker-a", count=2, block_ms=0)
+    second = queue.consume(group="workers", consumer="worker-b", count=2, block_ms=0)
+
+    assert {m.id for m in first + second} == set(ids)
+    assert len(first) + len(second) == 3
+
+
+def test_plain_stream_read_updates_cursor(fake_client):
+    stream_name = "plain-stream"
+    queue = RedisStreamQueue(stream_name, client=fake_client)
+
+    queue.publish("first")
+    queue.publish("second")
+
+    first_read = queue.consume(count=1, block_ms=0)
+    second_read = queue.consume(count=1, block_ms=0)
+
+    assert len(first_read) == 1
+    assert len(second_read) == 1
+    assert first_read[0].id != second_read[0].id
+    assert first_read[0].payload == "first"
+    assert second_read[0].payload == "second"
+
+
+def test_dead_letter_handling(fake_client):
+    queue = RedisStreamQueue("tasks", client=fake_client, group="g", consumer="c1", max_retries=0)
+    queue.ensure_group("g")
+
+    queue.publish({"task": "fail"})
+    messages = queue.consume(group="g", consumer="c1", count=10, block_ms=0)
+    assert len(messages) == 1
+
+    result = queue.handle_failure(messages[0], RuntimeError("boom"), group="g", max_attempts=0)
+    assert result == "dead_lettered"
+    assert queue.dlq_length() == 1
+
+    dlq_messages = queue.dlq_stream.read(count=10, block=0)
+    assert len(dlq_messages) == 1
+    assert dlq_messages[0].fields["dead_letter_reason"] == "boom"
+
+
+def test_retry_requeues_message(fake_client):
+    queue = RedisStreamQueue("tasks", client=fake_client, group="g", consumer="c1", max_retries=2)
+    queue.ensure_group("g")
+
+    queue.publish({"task": "retry"})
+    messages = queue.consume(group="g", consumer="c1", count=10, block_ms=0)
+    assert len(messages) == 1
+    job_id = messages[0].fields["_queue_job_id"]
+
+    result = queue.handle_failure(messages[0], ValueError("temporary"), group="g", max_attempts=2)
+    assert result == "retried"
+    assert queue.length() == 2
+
+    retried = queue.consume(group="g", consumer="c1", count=10, block_ms=0)
+    assert len(retried) == 1
+    assert retried[0].fields["attempts"] == "1"
+    assert retried[0].fields["last_error"] == "temporary"
+    assert retried[0].fields["_queue_job_id"] == job_id
+
+
+def test_safe_trim_preserves_unread_and_pending_messages(fake_client):
+    queue = RedisStreamQueue("events", client=fake_client, group="g", consumer="c1", maxlen=2)
+    queue.ensure_group("g", start_id="0-0")
+
+    ids = [queue.publish({"i": i}) for i in range(5)]
+    assert queue.length() == 5
+
+    # No pending records yet: the consumer has not read the backlog. Trimming
+    # must leave those unread records intact.
+    queue.stream.safe_trim(maxlen=2, group="g")
+    assert [message.id for message in queue.stream.read(count=10, block=0)] == ids
+
+    consumed = queue.consume(group="g", consumer="c1", count=1, block_ms=0)
+    assert len(consumed) == 1
+    queue.stream.safe_trim(maxlen=2, group="g")
+    pending_ids = [entry["message_id"] for entry in queue.stream.pending_range("g", count=10)]
+    assert consumed[0].id in pending_ids
+    assert queue.length() == 5
+
+
+def test_safe_trim_respects_the_slowest_consumer_group(fake_client):
+    queue = RedisStreamQueue("events", client=fake_client, group="fast", maxlen=2)
+    queue.ensure_group("fast", start_id="0-0")
+    ids = [queue.publish({"i": i}) for i in range(5)]
+    queue.ensure_group("slow", start_id="0-0")
+
+    fast_batch = queue.consume(group="fast", consumer="fast-1", count=5, block_ms=0)
+    assert [message.id for message in fast_batch] == ids
+    queue.ack("fast", *(message.id for message in fast_batch))
+
+    queue.stream.safe_trim(maxlen=2)
+
+    assert [message.id for message in queue.stream.read(count=10, block=0)] == ids
+
+
+def test_safe_trim_keeps_entries_when_no_consumer_group_exists(fake_client):
+    queue = RedisStreamQueue("events", client=fake_client, maxlen=2)
+    ids = [queue.publish({"i": i}) for i in range(5)]
+
+    queue.stream.safe_trim(maxlen=2)
+
+    assert [message.id for message in queue.stream.read(count=10, block=0)] == ids
+
+
+def test_pending_recovery_reclaims_idle_message(fake_client):
+    queue = RedisStreamQueue("events", client=fake_client, group="g", consumer="c1")
+    queue.ensure_group("g")
+
+    queue.publish({"hello": "world"})
+    consumed = queue.consume(group="g", consumer="c1", count=10, block_ms=0)
+    assert len(consumed) == 1
+
+    time.sleep(0.02)
+    start, recovered = queue.recover_pending(
+        group="g", consumer="c2", min_idle_time=0, count=10, start_id="0-0"
+    )
+
+    assert len(recovered) == 1
+    assert recovered[0].id == consumed[0].id
+
+
+def test_event_queue_enqueue_and_process(fake_client, monkeypatch):
+    import app.repositories.database as database
+
+    persisted = []
+    monkeypatch.setattr(
+        database,
+        "persist_queue_message",
+        lambda *args: persisted.append(args) or True,
+    )
+
+    queue = get_event_queue(client=fake_client, group="g", consumer="c1")
+    queue.ensure_group("g")
+
+    message_id = queue.enqueue_batch(
+        "agent-1", "host-1", [{"source": "log", "log": "Failed password for root from 192.0.2.1"}]
+    )
+    assert message_id
+
+    messages = queue.consume(group="g", consumer="c1", count=10, block_ms=0)
+    assert len(messages) == 1
+
+    result = process_event_batch(messages[0])
+    assert result["received"] == 1
+    assert result["alerts"] == 1
+    assert result["agent_id"] == "agent-1"
+    assert len(persisted) == 1
+    assert len(persisted[0][3]) == 1
+    assert len(persisted[0][4]) == 1
+
+    assert queue.ack("g", messages[0].id) == 1
+
+
+def test_run_event_queue_worker_processes_max_messages(fake_client, monkeypatch):
+    import app.repositories.database as database
+
+    monkeypatch.setattr(database, "persist_queue_message", lambda *_args: True)
+
+    queue = EventQueue(client=fake_client, group="g", consumer="c1")
+    queue.ensure_group("g")
+    queue.enqueue_batch("agent-1", "host-1", [{"source": "log", "log": "ordinary event"}])
+
+    processed = run_event_queue_worker(
+        client=fake_client,
+        group="g",
+        consumer="c1",
+        count=10,
+        block_ms=0,
+        max_messages=1,
+    )
+
+    assert processed == 1
+    assert queue.length() == 1
+    assert queue.stream.pending_range("g", count=10) == []
+
+
+def test_event_batch_processing_propagates_database_failure(fake_client, monkeypatch):
+    import app.repositories.database as database
+
+    monkeypatch.setattr(
+        database,
+        "persist_queue_message",
+        lambda *_args: (_ for _ in ()).throw(RuntimeError("database unavailable")),
+    )
+    queue = EventQueue(client=fake_client, group="g", consumer="c1")
+    queue.ensure_group("g", start_id="0-0")
+    queue.enqueue_batch("agent-1", "host-1", [{"source": "log", "log": "ordinary event"}])
+    message = queue.consume(group="g", consumer="c1", count=1, block_ms=0)[0]
+
+    with pytest.raises(RuntimeError, match="database unavailable"):
+        process_event_batch(message)
+
+    assert [entry["message_id"] for entry in queue.stream.pending_range("g")] == [message.id]
+
+
+def test_bytes_mode_decodes_messages():
+    client = fakeredis.FakeRedis()  # bytes mode
+    queue = RedisStreamQueue("events", client=client, group="g", consumer="c1")
+    queue.ensure_group("g")
+
+    queue.publish({"hello": "bytes"})
+    messages = queue.consume(group="g", consumer="c1", count=10, block_ms=0)
+
+    assert len(messages) == 1
+    assert messages[0].payload == {"hello": "bytes"}
+    assert queue.ack("g", messages[0].id) == 1

@@ -12,19 +12,57 @@ from app.main import app
 from app.services import detection_engine
 
 routes = importlib.import_module("app.api.routes.router")
+main_module = importlib.import_module("app.main")
 client = TestClient(app)
 
 
 @pytest.fixture(autouse=True)
 def keep_ingestion_tests_isolated(monkeypatch):
     monkeypatch.setattr(routes.database, "save_ingested_events", lambda _records: None)
+    monkeypatch.setattr(routes, "REDIS_EVENT_QUEUE_ENABLED", False)
+    monkeypatch.setattr(main_module, "REDIS_EVENT_QUEUE_ENABLED", False)
 
 
-def test_health_is_public():
+def test_health_reports_database_readiness(monkeypatch):
+    monkeypatch.setattr(main_module.database, "ping_database", lambda: True)
+
     response = client.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"ok": True}
+    assert response.json()["ok"] is True
+    assert response.json()["ready"] is True
+    assert response.json()["database_available"] is True
+
+
+def test_health_returns_unavailable_when_database_is_down(monkeypatch):
+    monkeypatch.setattr(main_module.database, "ping_database", lambda: False)
+
+    response = client.get("/health")
+    readiness = client.get("/ready")
+
+    assert response.status_code == 200
+    assert response.json()["ok"] is True
+    assert response.json()["ready"] is False
+    assert response.json()["database_available"] is False
+    assert readiness.status_code == 503
+    assert readiness.json()["ready"] is False
+
+
+def test_health_requires_redis_worker_when_queue_is_enabled(monkeypatch):
+    monkeypatch.setattr(main_module.database, "ping_database", lambda: True)
+    monkeypatch.setattr(main_module, "REDIS_EVENT_QUEUE_ENABLED", True)
+    monkeypatch.setattr(
+        main_module,
+        "queue_status",
+        lambda: {"redis_available": True, "worker_alive": False},
+    )
+
+    response = client.get("/ready")
+
+    assert response.status_code == 503
+    assert response.json()["database_available"] is True
+    assert response.json()["queue"]["redis_available"] is True
+    assert response.json()["ready"] is False
 
 
 def test_agent_reads_are_public(monkeypatch):
@@ -94,6 +132,117 @@ def test_event_ingestion_accepts_detection_events(monkeypatch):
     assert response.status_code == 200
     assert response.json() == {"received": 1, "alerts": 1}
     assert touched == [("a1", "host-1")]
+
+
+def test_event_ingestion_enqueues_when_redis_queue_is_enabled(monkeypatch):
+    class QueueStub:
+        client = object()
+        maxlen = 1000
+
+        def __init__(self):
+            self.published = []
+
+        def length(self):
+            return 0
+
+        def publish(self, payload, **fields):
+            self.published.append((payload, fields))
+            return "1700000000000-0"
+
+    queue = QueueStub()
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    monkeypatch.setattr(routes, "REDIS_EVENT_QUEUE_ENABLED", True)
+    monkeypatch.setattr(routes, "get_event_queue", lambda: queue)
+    monkeypatch.setattr(routes, "ping_redis", lambda _client: True)
+
+    response = client.post(
+        "/api/events",
+        headers={"X-API-Key": "test-api-key"},
+        json={
+            "agent_id": "queued-agent",
+            "hostname": "queued-host",
+            "events": [{"source": "log", "log": "queued test event"}],
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "received": 1,
+        "queued": True,
+        "message_id": "1700000000000-0",
+    }
+    assert queue.published[0][0]["agent_id"] == "queued-agent"
+    assert queue.published[0][1] == {
+        "agent_id": "queued-agent",
+        "hostname": "queued-host",
+    }
+
+
+def test_fluent_bit_ingestion_returns_unavailable_when_redis_is_down(monkeypatch):
+    class QueueStub:
+        client = object()
+        maxlen = 1000
+
+        def length(self):
+            return 0
+
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    monkeypatch.setattr(routes, "REDIS_EVENT_QUEUE_ENABLED", True)
+    monkeypatch.setattr(routes, "get_event_queue", lambda: QueueStub())
+    monkeypatch.setattr(routes, "ping_redis", lambda _client: False)
+
+    response = client.post(
+        "/api/events/fluent-bit",
+        headers={
+            "X-API-Key": "test-api-key",
+            "agent-id": "queued-agent",
+            "hostname": "queued-host",
+        },
+        json=[{"message": "event"}],
+    )
+
+    assert response.status_code == 503
+    assert response.json()["error"] == "Redis queue is unavailable"
+
+
+def test_fluent_bit_ingestion_enqueues_normalized_events(monkeypatch):
+    class QueueStub:
+        client = object()
+        maxlen = 1000
+
+        def __init__(self):
+            self.published = []
+
+        def length(self):
+            return 0
+
+        def publish(self, payload, **fields):
+            self.published.append((payload, fields))
+            return "1700000000001-0"
+
+    queue = QueueStub()
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    monkeypatch.setattr(routes, "REDIS_EVENT_QUEUE_ENABLED", True)
+    monkeypatch.setattr(routes, "get_event_queue", lambda: queue)
+    monkeypatch.setattr(routes, "ping_redis", lambda _client: True)
+
+    response = client.post(
+        "/api/events/fluent-bit",
+        headers={
+            "X-API-Key": "test-api-key",
+            "agent-id": "fluent-agent",
+            "hostname": "fluent-host",
+        },
+        json=[{"message": "queued fluent event", "timestamp": 1_800_000_000}],
+    )
+
+    assert response.status_code == 200
+    assert response.json()["queued"] is True
+    assert len(queue.published) == 1
+    queued_payload, queued_fields = queue.published[0]
+    assert queued_payload["events"][0]["log"] == "queued fluent event"
+    assert queued_fields["agent_id"] == "fluent-agent"
+    assert queued_fields["hostname"] == "fluent-host"
 
 
 def test_fluent_bit_ingestion_normalizes_all_event_types(monkeypatch):
@@ -235,11 +384,7 @@ def test_fluent_bit_ingestion_normalizes_sysmon_and_structured_records(monkeypat
     assert response.status_code == 200
     assert response.json() == {"received": 5, "alerts": 0}
     assert [event.source for event in normalized] == [
-        "process",
-        "fim",
-        "fim",
-        "fim",
-        "process",
+        "process", "fim", "fim", "fim", "process",
     ]
     assert normalized[0].process_name == "C:\\Windows\\System32\\notepad.exe"
     assert normalized[0].command_line == "notepad.exe example.txt"
@@ -579,15 +724,13 @@ def test_fluent_bit_ingests_new_source_parsers(monkeypatch):
     assert response.status_code == 200
     assert response.json() == {"received": 3, "alerts": 0}
     assert [record["source_type"] for record in retained] == [
-        "syslog",
-        "firewall",
-        "web_server",
+        "syslog", "firewall", "web_server",
     ]
-    assert [record["ocsf_event"]["class_uid"] for record in retained] == [0, 0, 0]
+    # Generic syslog messages are not necessarily network activity. Keep them
+    # in Base Event until a more specific semantic parser identifies a class.
+    assert [record["ocsf_event"]["class_uid"] for record in retained] == [0, 4001, 4002]
     assert [record["normalized_event"]["parser_name"] for record in retained] == [
-        "syslog_rfc5424",
-        "firewall_json",
-        "web_access_combined",
+        "syslog_rfc5424", "firewall_json", "web_access_combined",
     ]
 
 
@@ -638,6 +781,7 @@ def test_agent_ingestion_adds_host_and_actor_fields_for_ocsf(monkeypatch):
     }
     assert retained[1]["ocsf_event"]["class_uid"] == 1001
     assert retained[1]["ocsf_event"]["file"]["type_id"] == 1
+    assert response.status_code == 200
 
 
 def test_fluent_bit_ingestion_requires_key(monkeypatch):

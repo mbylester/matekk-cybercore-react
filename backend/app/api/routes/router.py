@@ -2,6 +2,8 @@
 from datetime import datetime, timezone
 from typing import Optional
 
+import time
+
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query
 from pydantic import ValidationError
 
@@ -14,11 +16,18 @@ from ...ingestion.ocsf import to_ocsf
 from ...models.detection import Batch as DetectionBatch
 from .dashboard import router as dashboard_router
 
+from ...queue.redis_stream import (
+    REDIS_EVENT_QUEUE_ENABLED,
+    get_event_queue,
+    ping_redis,
+)
+
 router = APIRouter(prefix="/api")
 router.include_router(dashboard_router)
 
 FLUENT_BIT_MAX_RECORDS = 5000
 INGESTION_BATCH_SIZE = 500
+QUEUE_FULL_THRESHOLD_MULTIPLIER = 4
 
 
 def _event_records(batch: DetectionBatch) -> list[dict]:
@@ -50,10 +59,41 @@ def _event_records(batch: DetectionBatch) -> list[dict]:
 
 @router.post("/events", dependencies=[Depends(require_key)])
 def ingest(batch: Batch):
-    database.touch_agent(batch.agent_id, batch.hostname)
-    database.save_ingested_events(_event_records(batch))
-    alerts = sum(analyze(batch, ev) for ev in batch.events)
-    return {"received": len(batch.events), "alerts": alerts}
+    if not REDIS_EVENT_QUEUE_ENABLED:
+        database.touch_agent(batch.agent_id, batch.hostname)
+        database.save_ingested_events(_event_records(batch))
+        alerts = sum(analyze(batch, ev) for ev in batch.events)
+        return {"received": len(batch.events), "alerts": alerts}
+
+    queue = get_event_queue()
+    if not ping_redis(queue.client):
+        raise HTTPException(status_code=503, detail="Redis queue is unavailable")
+    if queue.length() >= queue.maxlen * QUEUE_FULL_THRESHOLD_MULTIPLIER:
+        raise HTTPException(status_code=503, detail="Redis queue is full")
+
+    message_id = None
+    last_error = None
+    for _ in range(3):
+        try:
+            if not ping_redis(queue.client):
+                continue
+            message_id = queue.publish(
+                batch.model_dump(mode="json"),
+                agent_id=batch.agent_id,
+                hostname=batch.hostname,
+            )
+            if message_id:
+                break
+        except Exception as exc:  # noqa: BLE001
+            last_error = exc
+            time.sleep(0.2)
+    if not message_id:
+        raise HTTPException(status_code=503, detail="Redis queue write failed") from last_error
+
+    if not message_id:
+        raise HTTPException(status_code=503, detail="Redis queue write failed")
+
+    return {"received": len(batch.events), "queued": True, "message_id": message_id}
 
 @router.post("/events/fluent-bit", dependencies=[Depends(require_key)])
 def ingest_fluent_bit(
@@ -88,19 +128,47 @@ def ingest_fluent_bit(
             detail=exc.errors(include_input=False),
         ) from exc
 
-    database.touch_agent(agent_id, hostname)
-    retained_records = [
-        record
-        for batch in batches
-        for record in _event_records(batch)
-    ]
-    database.save_ingested_events(retained_records)
-    alerts = sum(
-        analyze(batch, event)
-        for batch in batches
-        for event in batch.events
-    )
-    return {"received": len(events), "alerts": alerts}
+    if not REDIS_EVENT_QUEUE_ENABLED:
+        database.touch_agent(agent_id, hostname)
+        retained_records = [
+            record
+            for b in batches
+            for record in _event_records(b)
+        ]
+        database.save_ingested_events(retained_records)
+        alerts = sum(
+            analyze(b, event)
+            for b in batches
+            for event in b.events
+        )
+        return {"received": len(events), "alerts": alerts}
+
+    queue = get_event_queue()
+    if not ping_redis(queue.client):
+        raise HTTPException(status_code=503, detail="Redis queue is unavailable")
+    if queue.length() >= queue.maxlen * QUEUE_FULL_THRESHOLD_MULTIPLIER:
+        raise HTTPException(status_code=503, detail="Redis queue is full")
+
+    message_id = None
+    last_error = None
+    for _ in range(3):
+        try:
+            if not ping_redis(queue.client):
+                continue
+            message_id = queue.publish(
+                {"agent_id": agent_id, "hostname": hostname, "events": events},
+                agent_id=agent_id,
+                hostname=hostname,
+            )
+            if message_id:
+                break
+        except Exception as exc:  # noqa: BLE001
+            last_error = exc
+            time.sleep(0.2)
+    if not message_id:
+        raise HTTPException(status_code=503, detail="Redis queue write failed") from last_error
+
+    return {"received": len(events), "queued": True, "message_id": message_id}
 
 
 @router.get("/events/normalized", dependencies=[Depends(require_event_read_key)])

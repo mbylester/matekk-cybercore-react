@@ -13,10 +13,14 @@ locally. It also documents what is and is not yet connected to Supabase.
   ingested events.
 - Stores detection agents, generated detection alerts, and case management
   records in PostgreSQL through SQLAlchemy.
+- Stores dashboard application state in PostgreSQL, including asset status,
+  integration toggles, playbook toggles/run counters, blocklist changes, and
+  the initial demo/reference dataset.
 - Retains normalized events and OCSF records for a configurable number of days.
 - Provides health endpoints and interactive OpenAPI documentation.
-- Provides dashboard analytics and prototype endpoints whose data is still
-  mock/in-memory state.
+- Provides dashboard endpoints. Their mutable state is persisted, while some
+  metrics and reference content remain seeded sample data and external-service
+  actions remain simulated.
 
 There is currently no analyst login, OAuth2/OIDC integration, role-based
 authorization, or wired audit logging. Do not expose the prototype to an
@@ -58,6 +62,14 @@ updating it separately, use:
 python -m pip install "psycopg[binary]"
 ```
 
+Bundled dashboard demo/reference data is copied into PostgreSQL's
+`application_state` document the first time a dashboard endpoint reads it.
+Subsequent updates to mutable dashboard settings are saved there and survive
+backend restarts. This is persistence for the prototype UI; simulated
+integrations, playbook runs, and host-isolation controls do not perform actions
+in external products. Static dashboard metrics and threat-intelligence/map
+examples are still sample data rather than live telemetry.
+
 ## Database migrations
 
 Alembic is configured in `backend\alembic.ini`; `backend\migrations\env.py`
@@ -84,9 +96,12 @@ python -m alembic -c backend\alembic.ini current
 ```
 
 The initial migration is `30e912bf5eb7_initial_schema.py`. Later migrations add
-persistent alert status and the `ingested_events` table. Apply
+persistent alert status, the `ingested_events` table, and the
+`application_state` table. Apply
 `alembic upgrade head` to bring a database up to date. Migrations update the
-schema; they do not move data from SQLite or mock fixtures.
+schema; the dashboard's bundled demo data is seeded into `application_state`
+on first use. Migrations do not import or recover prior in-memory changes or
+data from local SQLite files.
 
 ## Run the API
 
@@ -96,15 +111,51 @@ From the repository root, start FastAPI:
 python -m uvicorn app.main:app --app-dir backend --reload --port 8000
 ```
 
-Check health and API documentation:
+Check API liveness, dependency readiness, and API documentation:
 
-- Health: `http://localhost:8000/health`
+- Liveness: `http://localhost:8000/health` (HTTP 200 means FastAPI is responding; inspect `database_available`, `queue.redis_available`, and `queue.worker_alive` for dependencies)
+- Readiness: `http://localhost:8000/ready` (HTTP 200 means PostgreSQL and any enabled queue are ready; otherwise HTTP 503)
 - Interactive Swagger UI: `http://localhost:8000/docs`
 - OpenAPI schema: `http://localhost:8000/openapi.json`
 
 The React development server proxies `/api` requests to FastAPI. Dashboard
 routes are generally under `/api`; detection routes are under
 `/api/detection`.
+
+### Optional Redis Streams queue
+
+The backend includes the Redis client in `requirements.txt`. Set
+`REDIS_EVENT_QUEUE_ENABLED=true` in `backend\.env` to send accepted event
+batches to Redis Streams for background processing. With the queue disabled,
+the API processes events directly. Start the local Compose Redis service with
+`docker compose up -d redis`, or point `REDIS_URL` at a reachable Redis server:
+
+```dotenv
+REDIS_EVENT_QUEUE_ENABLED=true
+REDIS_URL=redis://localhost:6379/0
+```
+
+Restart FastAPI after changing these settings. When queueing is enabled, an
+HTTP success from an ingestion route means the event batch was accepted into
+the queue; check `/ready` and the retained-event endpoint to confirm that the
+worker and database completed processing. The `events_queue_length` value in
+health is the stream's total retained entries, not the number still waiting.
+Use the consumer group's `lag` and `pending` values to assess outstanding work.
+
+The Compose Redis service is a local development instance without
+authentication or a persistent data volume. Do not expose it publicly or rely
+on it for production durability. Install development/test dependencies with:
+
+```powershell
+python -m pip install -r backend\requirements-dev.txt
+```
+
+The test requirements pin `fakeredis` so Redis queue tests run without a live
+Redis server. Run the backend suite from the `backend` directory with:
+
+```powershell
+..\.venv\Scripts\python.exe -m pytest -q
+```
 
 ## Ingest a test event
 
@@ -314,10 +365,12 @@ which parser handled each event:
 | `web_server` (also `web-server`, `apache`, `nginx`, `http_access`) | Apache/Nginx combined access lines, IIS W3C rows with `field_names` and `values`, or structured JSON | Client IP, user, method, URI, protocol, status, bytes, referer, user agent, timestamp |
 
 These parsers retain the complete input in `raw_event` and set a source-specific
-`parser_name` plus normalizer `parser_version`. Their OCSF representation is
-currently the generic Base Event (`0`); dedicated OCSF Network Activity and
-HTTP Activity mappings are not implemented. Vendor-specific formats outside
-the listed shapes need a source adapter or preprocessing before ingestion.
+`parser_name` plus normalizer `parser_version`. Generic syslog maps to the OCSF
+Base Event (`0`) because syslog is a transport format and its message may
+describe many different event classes. Firewall events map to Network Activity
+(`4001`), and web-server access events map to HTTP Activity (`4002`). These are
+source-level mappings; vendor-specific formats outside the listed shapes need
+a source adapter or preprocessing before ingestion.
 
 ### OCSF output and retained events
 
@@ -562,12 +615,14 @@ disk failure, and lost responses can still cause loss or duplicates.
 | --- | --- | --- | --- |
 | `GET` | `/health` | API health | None |
 | `GET` | `/api/health` | API health alias | None |
+| `GET` | `/ready` | Dependency readiness; HTTP 503 if PostgreSQL or an enabled Redis queue is unavailable | None |
+| `GET` | `/api/ready` | Readiness alias | None |
 | `POST` | `/api/events` | Submit an agent event batch | `X-API-Key` |
 | `POST` | `/api/events/fluent-bit` | Ingest Fluent Bit JSON event records | `X-API-Key`, `agent-id`, `hostname` |
 | `GET` | `/api/events/normalized` | Read retained normalized and mapped OCSF events | `X-Event-Read-Key` |
 | `GET` | `/api/detection/agents` | List known agents | None currently |
 | `GET` | `/api/detection/alerts` | List detection alerts | None currently |
-| `GET` | `/api/stats` | Dashboard statistics (mock data) | None |
+| `GET` | `/api/stats` | Dashboard statistics (case counts are database-backed; remaining demo metrics are sample data) | None |
 | `GET` | `/api/alerts` | Detection alerts from PostgreSQL | None currently |
 | `PATCH` | `/api/alerts/{id}` | Persist an alert status change | None currently |
 | `GET` | `/api/cases` | Cases from PostgreSQL | None currently |
@@ -576,7 +631,9 @@ disk failure, and lost responses can still cause loss or duplicates.
 | `GET` | `/api/stream` | Server-Sent Events dashboard feed | None |
 
 Dashboard endpoints and other routes are listed in the project's README and
-in the interactive API docs at `/docs`.
+in the interactive API docs at `/docs`. Dashboard state and actions retain the
+existing frontend response contracts. Search still returns placeholder
+results, and integration, playbook, and isolation actions are simulated.
 
 ## Persistence and security notes
 

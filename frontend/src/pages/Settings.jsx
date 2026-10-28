@@ -7,13 +7,13 @@ import Layout from "../components/Layout.jsx";
 import Panel from "../components/Panel.jsx";
 import { useConsoleSettings } from "../context/ConsoleSettings.jsx";
 import { useThemeMode } from "../context/ThemeMode.jsx";
-import { useLive } from "../context/LiveContext.jsx";
+import { useLiveConnection } from "../context/LiveContext.jsx";
 import { colors } from "../theme.js";
 
 export default function Settings({ onOpenPalette }) {
   const { settings, updateSettings } = useConsoleSettings();
   const { mode, setMode } = useThemeMode();
-  const { connected } = useLive();
+  const { connected } = useLiveConnection();
 
   function resetPreferences() {
     updateSettings({ refreshSeconds: 0, clockFormat: "24h" });

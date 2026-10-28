@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { Box, Typography } from "@mui/material";
 import { colors } from "../theme.js";
 
@@ -22,7 +22,7 @@ const px = lon => ((lon + 180) / 360) * W;
 const py = lat => ((90 - lat) / 180) * H;
 const sevColor = s => (s === "critical" ? colors.crit : s === "medium" ? colors.warn : colors.ok);
 
-export default function GeoMap({ origins = [], target, compact = false, onSelect, uid = "m" }) {
+function GeoMap({ origins = [], target, compact = false, onSelect, uid = "m" }) {
   const [hover, setHover] = useState(null);
   const max = Math.max(1, ...origins.map(o => o.count));
   const land = useMemo(() => LAND.map(poly => poly.map(([lo, la]) => `${px(lo)},${py(la)}`).join(" ")), []);
@@ -93,3 +93,5 @@ export default function GeoMap({ origins = [], target, compact = false, onSelect
     </Box>
   );
 }
+
+export default memo(GeoMap);

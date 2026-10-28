@@ -4,12 +4,13 @@ import HubIcon from "@mui/icons-material/HubOutlined";
 import CheckIcon from "@mui/icons-material/CheckCircleOutline";
 import SpeedIcon from "@mui/icons-material/SpeedOutlined";
 import Layout from "../components/Layout.jsx";
+import DataSourceNotice from "../components/DataSourceNotice.jsx";
 import StatCard from "../components/StatCard.jsx";
 import Panel from "../components/Panel.jsx";
 import { Pill } from "../components/DataGrid.jsx";
 import { useToast } from "../context/Toast.jsx";
 import { api } from "../api/client.js";
-import { useLive } from "../context/LiveContext.jsx";
+import { useLiveConnection } from "../context/LiveContext.jsx";
 import { colors } from "../theme.js";
 
 const stColor = s => (s === "connected" ? colors.ok : s === "degraded" ? colors.warn : colors.crit);
@@ -17,7 +18,7 @@ const stColor = s => (s === "connected" ? colors.ok : s === "degraded" ? colors.
 export default function Integrations({ onOpenPalette }) {
   const [items, setItems] = useState([]);
   const [busy, setBusy] = useState(null);
-  const { connected } = useLive();
+  const { connected } = useLiveConnection();
   const toast = useToast();
   useEffect(() => { api.integrations().then(setItems).catch(() => {}); }, []);
   const put = u => setItems(prev => prev.map(x => (x.id === u.id ? u : x)));
@@ -34,11 +35,14 @@ export default function Integrations({ onOpenPalette }) {
   const avg = live.length ? Math.round(live.reduce((s, i) => s + i.latencyMs, 0) / live.length) : 0;
 
   return (
-    <Layout title="Integrations" subtitle="Connector health for the SIEM, SOAR, EDR, case management and threat intel stack" connected={connected} onOpenPalette={onOpenPalette}>
+    <Layout title="Integrations" subtitle="Planned SIEM, SOAR, EDR, case management, and threat-intelligence connectors" connected={connected} onOpenPalette={onOpenPalette}>
+      <DataSourceNotice>
+        Connector states, latency, event volumes, enable toggles, and connection checks are simulated. No external products are contacted from this page.
+      </DataSourceNotice>
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
-        <Grid item xs={12} sm={4}><StatCard label="Connected" value={`${items.filter(i => i.status === "connected").length}/${items.length}`} hint="healthy connectors" icon={<CheckIcon sx={{ fontSize: 16 }} />} tone={colors.ok} /></Grid>
-        <Grid item xs={12} sm={4}><StatCard label="Avg latency" value={`${avg} ms`} hint="enabled connectors" icon={<SpeedIcon sx={{ fontSize: 16 }} />} tone={colors.accent} /></Grid>
-        <Grid item xs={12} sm={4}><StatCard label="Events / day" value={items.reduce((s, i) => s + i.eventsPerDay, 0).toLocaleString()} hint="across all sources" icon={<HubIcon sx={{ fontSize: 16 }} />} tone={colors.accent2} /></Grid>
+        <Grid item xs={12} sm={4}><StatCard label="Demo connectors enabled" value={`${items.filter(i => i.enabled).length}/${items.length}`} hint="local display state only" icon={<CheckIcon sx={{ fontSize: 16 }} />} tone={colors.ok} /></Grid>
+        <Grid item xs={12} sm={4}><StatCard label="Sample latency" value={`${avg} ms`} hint="simulated values" icon={<SpeedIcon sx={{ fontSize: 16 }} />} tone={colors.accent} /></Grid>
+        <Grid item xs={12} sm={4}><StatCard label="Sample events / day" value={items.reduce((s, i) => s + i.eventsPerDay, 0).toLocaleString()} hint="not measured from sources" icon={<HubIcon sx={{ fontSize: 16 }} />} tone={colors.accent2} /></Grid>
       </Grid>
       <Grid container spacing={2}>
         {items.map(i => (
@@ -61,7 +65,7 @@ export default function Integrations({ onOpenPalette }) {
                 <Grid item xs={4}><Typography sx={{ fontSize: 11, color: colors.textFaint }}>LAST SYNC</Typography><Typography sx={{ fontWeight: 700, fontSize: 12.5 }}>{new Date(i.lastSync).toLocaleTimeString()}</Typography></Grid>
               </Grid>
               <Stack direction="row" justifyContent="flex-end" sx={{ mt: 1.6 }}>
-                <Button size="small" variant="outlined" disabled={busy === i.id} onClick={() => test(i)} startIcon={busy === i.id ? <CircularProgress size={14} /> : null}>Test connection</Button>
+                <Button size="small" variant="outlined" disabled={busy === i.id} onClick={() => test(i)} startIcon={busy === i.id ? <CircularProgress size={14} /> : null}>Run demo check</Button>
               </Stack>
             </Panel>
           </Grid>

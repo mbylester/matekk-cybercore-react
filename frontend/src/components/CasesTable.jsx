@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { useReactTable, getCoreRowModel, getSortedRowModel, flexRender, createColumnHelper } from "@tanstack/react-table";
 import { Box, Chip } from "@mui/material";
 import { colors } from "../theme.js";
@@ -15,7 +15,7 @@ const columns = [
   col.accessor("opened", { header: "Opened" })
 ];
 
-export default function CasesTable({ data, onRowClick }) {
+function CasesTable({ data, onRowClick }) {
   const table = useReactTable({ data, columns: useMemo(() => columns, []), getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel() });
 
   return (
@@ -48,3 +48,5 @@ export default function CasesTable({ data, onRowClick }) {
     </Box>
   );
 }
+
+export default memo(CasesTable);

@@ -61,6 +61,11 @@ export const api = {
 
 export const detectionAgentApi = {
   health: () => get("/health"),
+  readiness: async () => {
+    const response = await fetch(`${BASE}/ready`);
+    const payload = await response.json();
+    return { ...payload, httpStatus: response.status };
+  },
   agents: () => get("/detection/agents"),
   alerts: () => get("/detection/alerts")
 };

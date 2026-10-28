@@ -1,13 +1,13 @@
 import { useRef, useState } from "react";
 import { IconButton, Badge, Popover, Box, Typography, Button, Stack } from "@mui/material";
 import BellIcon from "@mui/icons-material/NotificationsNoneOutlined";
-import { useLive } from "../context/LiveContext.jsx";
+import { useLiveEvents } from "../context/LiveContext.jsx";
 import { colors } from "../theme.js";
 
 const lvl = l => (l === "crit" ? colors.crit : l === "warn" ? colors.warn : colors.accent);
 
 export default function NotificationBell() {
-  const { lines = [] } = useLive() || {};
+  const { lines = [] } = useLiveEvents() || {};
   const seen = useRef(new WeakSet());
   const [anchor, setAnchor] = useState(null);
   const [, bump] = useState(0);

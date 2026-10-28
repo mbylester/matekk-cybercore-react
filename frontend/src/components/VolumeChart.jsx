@@ -1,7 +1,8 @@
+import { memo } from "react";
 import { BarChart, Bar, XAxis, ResponsiveContainer, Tooltip, Cell } from "recharts";
 import { colors } from "../theme.js";
 
-export default function VolumeChart({ data }) {
+function VolumeChart({ data }) {
   return (
     <ResponsiveContainer width="100%" height={140}>
       <BarChart data={data} margin={{ top: 10, right: 4, left: 4, bottom: 0 }}>
@@ -18,3 +19,5 @@ export default function VolumeChart({ data }) {
     </ResponsiveContainer>
   );
 }
+
+export default memo(VolumeChart);

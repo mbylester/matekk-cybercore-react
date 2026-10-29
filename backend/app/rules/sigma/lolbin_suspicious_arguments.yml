@@ -1,0 +1,58 @@
+title: LOLBin process uses download or script execution arguments
+id: lab-lolbin-suspicious-arguments
+rule_id: 4302
+description: Detects selected Windows binaries with arguments often associated with proxy execution or remote content retrieval.
+status: test
+level: high
+logsource:
+  product: windows
+  service: security
+  category: process_creation
+detection:
+  certutil:
+    EventID: '4688'
+    Image|endswith: '\certutil.exe'
+    CommandLine|contains:
+      - '-urlcache'
+      - '-decode'
+      - '-verifyctl'
+  mshta:
+    EventID: '4688'
+    Image|endswith: '\mshta.exe'
+    CommandLine|contains:
+      - 'http'
+      - 'javascript:'
+  rundll32:
+    EventID: '4688'
+    Image|endswith: '\rundll32.exe'
+    CommandLine|contains:
+      - 'javascript:'
+      - 'url.dll,'
+  regsvr32:
+    EventID: '4688'
+    Image|endswith: '\regsvr32.exe'
+    CommandLine|contains:
+      - 'scrobj.dll'
+      - 'http'
+  bitsadmin:
+    EventID: '4688'
+    Image|endswith: '\bitsadmin.exe'
+    CommandLine|contains:
+      - '/transfer'
+      - 'http'
+  condition: certutil or mshta or rundll32 or regsvr32 or bitsadmin
+mitre:
+  id: T1218
+  name: System Binary Proxy Execution
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+  - User
+severity_rationale: "High heuristic: selected signed Windows binaries with these arguments may proxy script execution or retrieve content."
+benign_explanations:
+  - Administrators and software installers can use certutil, BITS, and registration utilities legitimately.
+  - Some applications use URL handlers or script-capable file associations.
+tuning:
+  - Validate process signer, parent, target URL or file, user, and approved software deployment tools.
+  - Enable Security process creation auditing and command-line inclusion.

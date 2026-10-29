@@ -1,0 +1,461 @@
+"""Compile the documented, deliberately limited Sigma YAML subset."""
+import re
+from pathlib import Path
+from typing import Any
+
+from ruamel.yaml import YAML
+
+from ..models.detection import Event
+
+_YAML = YAML(typ="safe")
+_SUPPORTED_TOP_LEVEL = {
+    "title",
+    "id",
+    "rule_id",
+    "description",
+    "status",
+    "level",
+    "logsource",
+    "detection",
+    "mitre",
+    "required_fields",
+    "severity_rationale",
+    "benign_explanations",
+    "tuning",
+    "correlation",
+    "tags",
+    "references",
+    "author",
+    "date",
+}
+_LEVELS = {"informational": 1, "low": 3, "medium": 6, "high": 10, "critical": 13}
+_SERVICES = {
+    "sysmon": "microsoft-windows-sysmon/operational",
+    "security": "security",
+    "powershell": "microsoft-windows-powershell/operational",
+    "system": "system",
+}
+_CATEGORIES = {
+    "process_creation": "process",
+    "process_access": "log",
+    "network_connection": "log",
+    "authentication": "log",
+    "account_management": "log",
+    "group_management": "log",
+    "ps_script": "log",
+    "service_installation": "log",
+    "scheduled_task": "log",
+    "system_clear": "log",
+}
+_VALUE_OPERATORS = {"equals", "contains", "startswith", "endswith", "re"}
+_FIELD_ALIASES = {
+    "eventid": "EventID",
+    "event_id": "EventID",
+    "channel": "Channel",
+    "image": "Image",
+    "parentimage": "ParentImage",
+    "commandline": "CommandLine",
+    "user": "User",
+    "logontype": "LogonType",
+    "ipaddress": "IpAddress",
+    "targetusername": "TargetUserName",
+    "hashes": "Hashes",
+}
+_CONDITION_TOKEN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|[()]")
+_TIMEFRAME = re.compile(r"^([1-9][0-9]*)([smhd])$")
+
+
+class SigmaRuleError(ValueError):
+    """A rule is invalid or uses constructs outside the supported subset."""
+
+
+def _read_yaml(path: Path) -> dict[str, Any]:
+    try:
+        with path.open(encoding="utf-8") as file:
+            data = _YAML.load(file)
+    except Exception as exc:
+        raise SigmaRuleError(f"{path}: invalid YAML: {exc}") from exc
+    if not isinstance(data, dict):
+        raise SigmaRuleError(f"{path}: rule must be a YAML mapping")
+    return data
+
+
+def _as_string_list(value: Any, path: Path, field: str) -> list[str]:
+    if isinstance(value, str) and value.strip():
+        return [value]
+    if isinstance(value, list) and value and all(
+        isinstance(item, str) and item.strip() for item in value
+    ):
+        return value
+    raise SigmaRuleError(f"{path}: {field} must be a non-empty string or string list")
+
+
+def event_field_value(event: Event, field: str) -> Any:
+    event_fields = getattr(event, "fields", {}) or {}
+    alias = _FIELD_ALIASES.get(field.casefold(), field)
+    for candidate in (field, alias):
+        if candidate in event_fields:
+            return event_fields[candidate]
+
+    attributes = {
+        "eventid": "event_id",
+        "channel": "channel",
+        "image": "process_name",
+        "parentimage": "parent_process_name",
+        "commandline": "command_line",
+        "user": "user",
+        "logontype": "logon_type",
+        "ipaddress": "ip_address",
+        "targetusername": "target_user_name",
+    }
+    attribute = attributes.get(field.casefold())
+    if attribute:
+        return getattr(event, attribute, None)
+    return None
+
+
+def _matches_value(actual: Any, expected: Any, operator: str, path: Path) -> bool:
+    actual_values = actual if isinstance(actual, list) else [actual]
+    expected_values = expected if isinstance(expected, list) else [expected]
+    for expected_item in expected_values:
+        if isinstance(expected_item, (dict, list)):
+            raise SigmaRuleError(
+                f"{path}: nested values are not supported for {operator}"
+            )
+        if operator == "re":
+            try:
+                pattern = re.compile(str(expected_item), re.IGNORECASE)
+            except re.error as exc:
+                raise SigmaRuleError(f"{path}: invalid regular expression: {exc}") from exc
+        for actual_item in actual_values:
+            if actual_item is None:
+                continue
+            actual_text = str(actual_item)
+            expected_text = str(expected_item)
+            if operator == "equals":
+                matched = actual_text.casefold() == expected_text.casefold()
+            elif operator == "contains":
+                matched = expected_text.casefold() in actual_text.casefold()
+            elif operator == "startswith":
+                matched = actual_text.casefold().startswith(expected_text.casefold())
+            elif operator == "endswith":
+                matched = actual_text.casefold().endswith(expected_text.casefold())
+            else:
+                matched = bool(pattern.search(actual_text))
+            if matched:
+                return True
+    return False
+
+
+def _compile_selector(
+    selector: Any, path: Path, selector_name: str
+):
+    if isinstance(selector, list):
+        if not selector or not all(isinstance(item, dict) for item in selector):
+            raise SigmaRuleError(
+                f"{path}: selector {selector_name} must be a mapping or list of mappings"
+            )
+        compiled = [
+            _compile_selector(item, path, selector_name) for item in selector
+        ]
+        return lambda event: any(matcher(event) for matcher in compiled)
+    if not isinstance(selector, dict) or not selector:
+        raise SigmaRuleError(
+            f"{path}: selector {selector_name} must be a non-empty mapping"
+        )
+
+    field_matchers = []
+    for expression, expected in selector.items():
+        if not isinstance(expression, str):
+            raise SigmaRuleError(
+                f"{path}: field names in selector {selector_name} must be strings"
+            )
+        parts = expression.split("|")
+        if len(parts) > 2 or not parts[0]:
+            raise SigmaRuleError(f"{path}: unsupported field modifier {expression!r}")
+        operator = parts[1] if len(parts) == 2 else "equals"
+        if operator not in _VALUE_OPERATORS:
+            raise SigmaRuleError(
+                f"{path}: unsupported field modifier {operator!r} in {expression!r}"
+            )
+        if isinstance(expected, (dict, list)) and operator != "equals":
+            if not isinstance(expected, list):
+                raise SigmaRuleError(
+                    f"{path}: {expression} expects a scalar or list of scalar values"
+                )
+        field_name = parts[0]
+        field_matchers.append(
+            lambda event, field_name=field_name, expected=expected, operator=operator:
+            _matches_value(
+                event_field_value(event, field_name), expected, operator, path
+            )
+        )
+    return lambda event: all(matcher(event) for matcher in field_matchers)
+
+
+def _compile_condition(condition: Any, selectors: dict[str, Any], path: Path):
+    if not isinstance(condition, str) or not condition.strip():
+        raise SigmaRuleError(f"{path}: detection.condition must be a non-empty string")
+    tokens = []
+    cursor = 0
+    for match in _CONDITION_TOKEN.finditer(condition):
+        if condition[cursor:match.start()].strip():
+            raise SigmaRuleError(
+                f"{path}: unsupported condition syntax near "
+                f"{condition[cursor:match.start()]!r}"
+            )
+        token = match.group(0)
+        tokens.append(token.lower() if token.lower() in {"and", "or", "not"} else token)
+        cursor = match.end()
+    if condition[cursor:].strip():
+        raise SigmaRuleError(
+            f"{path}: unsupported condition syntax near {condition[cursor:]!r}"
+        )
+
+    index = 0
+
+    def parse_primary():
+        nonlocal index
+        if index >= len(tokens):
+            raise SigmaRuleError(f"{path}: incomplete condition")
+        token = tokens[index]
+        if token == "not":
+            index += 1
+            child = parse_primary()
+            return lambda event: not child(event)
+        if token == "(":
+            index += 1
+            child = parse_or()
+            if index >= len(tokens) or tokens[index] != ")":
+                raise SigmaRuleError(f"{path}: unclosed condition parenthesis")
+            index += 1
+            return child
+        if token in {"and", "or", ")"}:
+            raise SigmaRuleError(f"{path}: unexpected condition token {token!r}")
+        index += 1
+        if token not in selectors:
+            raise SigmaRuleError(
+                f"{path}: condition references unknown selector {token!r}"
+            )
+        return selectors[token]
+
+    def parse_and():
+        nonlocal index
+        left = parse_primary()
+        while index < len(tokens) and tokens[index] == "and":
+            index += 1
+            right = parse_primary()
+            previous = left
+            left = lambda event, previous=previous, right=right: (
+                previous(event) and right(event)
+            )
+        return left
+
+    def parse_or():
+        nonlocal index
+        left = parse_and()
+        while index < len(tokens) and tokens[index] == "or":
+            index += 1
+            right = parse_and()
+            previous = left
+            left = lambda event, previous=previous, right=right: (
+                previous(event) or right(event)
+            )
+        return left
+
+    matcher = parse_or()
+    if index != len(tokens):
+        raise SigmaRuleError(f"{path}: unexpected condition token {tokens[index]!r}")
+    return matcher
+
+
+def _timeframe_seconds(value: Any, path: Path) -> int:
+    if not isinstance(value, str):
+        raise SigmaRuleError(f"{path}: correlation.timeframe must be a duration string")
+    match = _TIMEFRAME.fullmatch(value)
+    if not match:
+        raise SigmaRuleError(
+            f"{path}: timeframe must use a positive integer followed by s, m, h, or d"
+        )
+    amount = int(match.group(1))
+    return amount * {"s": 1, "m": 60, "h": 3600, "d": 86400}[match.group(2)]
+
+
+def compile_sigma_rule(data: dict[str, Any], path: Path) -> dict[str, Any]:
+    unsupported = set(data) - _SUPPORTED_TOP_LEVEL
+    if unsupported:
+        names = ", ".join(sorted(unsupported))
+        raise SigmaRuleError(f"{path}: unsupported top-level field(s): {names}")
+
+    required = (
+        "title",
+        "rule_id",
+        "description",
+        "level",
+        "logsource",
+        "detection",
+        "mitre",
+        "required_fields",
+        "severity_rationale",
+        "benign_explanations",
+        "tuning",
+    )
+    missing = [key for key in required if key not in data]
+    if missing:
+        raise SigmaRuleError(f"{path}: missing required field(s): {', '.join(missing)}")
+    if not isinstance(data["rule_id"], int) or data["rule_id"] < 1:
+        raise SigmaRuleError(f"{path}: rule_id must be a positive integer")
+    level = data["level"]
+    if isinstance(level, str):
+        try:
+            level = _LEVELS[level.casefold()]
+        except KeyError as exc:
+            raise SigmaRuleError(f"{path}: unsupported severity level {level!r}") from exc
+    if not isinstance(level, int) or not 0 <= level <= 15:
+        raise SigmaRuleError(f"{path}: level must be a Sigma level or integer 0..15")
+
+    logsource = data["logsource"]
+    if not isinstance(logsource, dict) or set(logsource) - {
+        "product",
+        "service",
+        "category",
+    }:
+        raise SigmaRuleError(f"{path}: logsource supports product, service, category")
+    if logsource.get("product") != "windows":
+        raise SigmaRuleError(f"{path}: only logsource.product=windows is supported")
+    service = logsource.get("service")
+    category = logsource.get("category")
+    services = [service] if isinstance(service, str) else service
+    if (
+        not isinstance(services, list)
+        or not services
+        or not all(item in _SERVICES for item in services)
+        or category not in _CATEGORIES
+    ):
+        raise SigmaRuleError(
+            f"{path}: unsupported or missing Windows logsource service/category"
+        )
+
+    detection = data["detection"]
+    if (
+        not isinstance(detection, dict)
+        or "condition" not in detection
+        or not all(isinstance(key, str) for key in detection)
+    ):
+        raise SigmaRuleError(f"{path}: detection must be a mapping of selectors and condition")
+    selector_data = {key: value for key, value in detection.items() if key != "condition"}
+    if not selector_data:
+        raise SigmaRuleError(f"{path}: detection requires at least one selector")
+    selectors = {
+        name: _compile_selector(value, path, name)
+        for name, value in selector_data.items()
+    }
+    condition_matcher = _compile_condition(
+        detection.get("condition"), selectors, path
+    )
+    required_fields = _as_string_list(data["required_fields"], path, "required_fields")
+    mitre = data["mitre"]
+    if (
+        not isinstance(mitre, dict)
+        or not isinstance(mitre.get("id"), str)
+        or not re.fullmatch(r"T\d{4}(?:\.\d{3})?", mitre["id"])
+        or not isinstance(mitre.get("name"), str)
+    ):
+        raise SigmaRuleError(f"{path}: mitre requires an ATT&CK id and name")
+    for key in ("severity_rationale", "benign_explanations", "tuning"):
+        _as_string_list(data[key], path, key)
+
+    channels = {_SERVICES[item] for item in services}
+    source = _CATEGORIES[category]
+
+    def matcher(event: Event) -> bool:
+        if event.platform != "windows" or event.source != source:
+            return False
+        if (event.channel or "").casefold() not in channels:
+            return False
+        return condition_matcher(event)
+
+    aggregation = None
+    if "correlation" in data:
+        correlation = data["correlation"]
+        if not isinstance(correlation, dict) or set(correlation) != {
+            "field",
+            "count",
+            "timeframe",
+        }:
+            raise SigmaRuleError(
+                f"{path}: correlation supports exactly field, count, and timeframe"
+            )
+        field = correlation["field"]
+        count = correlation["count"]
+        if not isinstance(field, str) or not field:
+            raise SigmaRuleError(f"{path}: correlation.field must be a field name")
+        if not isinstance(count, int) or count < 2:
+            raise SigmaRuleError(f"{path}: correlation.count must be an integer >= 2")
+        aggregation = {
+            "field": field,
+            "count": count,
+            "window": _timeframe_seconds(correlation["timeframe"], path),
+        }
+
+    return {
+        "id": data["rule_id"],
+        "level": level,
+        "source": source,
+        "platform": "windows",
+        "desc": data["title"],
+        "matcher": matcher,
+        "evidence_builder": lambda event: _evidence(
+            event, data["title"], mitre["id"], required_fields
+        ),
+        "metadata": {
+            "sigma_id": data.get("id"),
+            "title": data["title"],
+            "mitre": mitre,
+            "required_fields": required_fields,
+            "severity_rationale": _as_string_list(
+                data["severity_rationale"], path, "severity_rationale"
+            ),
+            "benign_explanations": _as_string_list(
+                data["benign_explanations"], path, "benign_explanations"
+            ),
+            "tuning": _as_string_list(data["tuning"], path, "tuning"),
+        },
+        "aggregation": aggregation,
+    }
+
+
+def _evidence(
+    event: Event, title: str, mitre_id: str, required_fields: list[str]
+) -> str:
+    fields = getattr(event, "fields", {}) or {}
+    matched = [
+        f"{'TargetGroupSID' if name.casefold() == 'targetsid' else name}="
+        f"{event_field_value(event, name)}"
+        for name in required_fields
+        if event_field_value(event, name) is not None
+    ]
+    return (
+        f"Rule={title}; MITRE={mitre_id}; EventID={event.event_id or ''}; "
+        f"Event ID {event.event_id or ''}; "
+        f"Channel={event.channel or ''}; MatchedFields={'; '.join(matched)}; "
+        f"Message={event.log}"
+    )
+
+
+def load_sigma_rules(directory: Path | None = None) -> list[dict[str, Any]]:
+    rules_directory = directory or Path(__file__).with_name("sigma")
+    if not rules_directory.is_dir():
+        raise SigmaRuleError(f"{rules_directory}: Sigma rules directory does not exist")
+    compiled = []
+    used_ids = set()
+    paths = sorted(rules_directory.glob("*.y*ml"))
+    if not paths:
+        raise SigmaRuleError(f"{rules_directory}: no Sigma YAML rules found")
+    for path in paths:
+        rule = compile_sigma_rule(_read_yaml(path), path)
+        if rule["id"] in used_ids:
+            raise SigmaRuleError(f"{path}: duplicate rule_id {rule['id']}")
+        used_ids.add(rule["id"])
+        compiled.append(rule)
+    return compiled

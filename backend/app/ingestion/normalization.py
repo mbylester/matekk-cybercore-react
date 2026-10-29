@@ -16,6 +16,8 @@ def _flatten_fields(value: dict, prefix: str = "") -> dict[str, object]:
         if isinstance(item, dict):
             result.update(_flatten_fields(item, path))
         else:
+            result[str(name)] = item
+            result[path] = item
             result[_key(str(name))] = item
             result[_key(path)] = item
     return result
@@ -25,7 +27,11 @@ def parse_sysmon_message(message: str) -> dict:
     """Parse a Windows Event Log message containing named fields."""
     if not message:
         return {}
-    return {_key(k): v.strip() for k, v in KEY_VALUE_PATTERN.findall(message)}
+    fields = {}
+    for name, value in KEY_VALUE_PATTERN.findall(message):
+        fields[name.strip()] = value.strip()
+        fields[_key(name)] = value.strip()
+    return fields
 
 
 def _parse_pid(value: str | None) -> int | None:
@@ -54,6 +60,37 @@ def _timestamp(value: object) -> float:
     return parsed.timestamp()
 
 
+def _event_timestamp(record: dict) -> float:
+    value = record.get("timestamp")
+    if value is None:
+        value = record.get("time")
+    if value is None:
+        value = record.get("EventTime")
+    if value is None:
+        system = record.get("System") or record.get("system")
+        if isinstance(system, dict):
+            time_created = system.get("TimeCreated") or system.get("time_created")
+            if isinstance(time_created, dict):
+                value = time_created.get("SystemTime") or time_created.get("system_time")
+            elif time_created is not None:
+                value = time_created
+    if value is None:
+        time_created = record.get("TimeCreated") or record.get("time_created")
+        if isinstance(time_created, dict):
+            value = time_created.get("SystemTime") or time_created.get("system_time")
+        elif time_created is not None:
+            value = time_created
+    return _timestamp(value)
+
+
+def _utc_iso(timestamp: float) -> str:
+    return (
+        datetime.fromtimestamp(timestamp, timezone.utc)
+        .isoformat(timespec="microseconds")
+        .replace("+00:00", "Z")
+    )
+
+
 def _record_fields(record: dict, message: str) -> dict[str, object]:
     fields = _flatten_fields(record)
     for name in ("EventData", "event_data", "data", "ocsf"):
@@ -65,7 +102,9 @@ def _record_fields(record: dict, message: str) -> dict[str, object]:
                 if isinstance(entry, dict):
                     field_name = entry.get("Name") or entry.get("name")
                     if field_name:
-                        fields[_key(str(field_name))] = entry.get("Value", entry.get("value"))
+                        value = entry.get("Value", entry.get("value"))
+                        fields[str(field_name)] = value
+                        fields[_key(str(field_name))] = value
     fields.update(parse_sysmon_message(message))
     return fields
 
@@ -83,6 +122,48 @@ def _synthetic(record: dict, fields: dict[str, object]) -> bool:
     return value is True or (isinstance(value, str) and value.lower() in {"true", "1", "yes"})
 
 
+def _queryable_fields(
+    record: dict,
+    fields: dict[str, object],
+    event_id: str | None,
+    channel: str | None,
+) -> dict[str, object]:
+    result = dict(fields)
+    aliases = {
+        "Image": ("Image", "NewProcessName", "process.file.path", "process.name"),
+        "ParentImage": (
+            "ParentImage",
+            "ParentProcessName",
+            "CreatorProcessName",
+            "process.parent_process.file.path",
+            "process.parent_process.name",
+        ),
+        "CommandLine": ("CommandLine", "process.cmd_line"),
+        "User": ("User", "SubjectUserName", "UserName", "actor.user.name"),
+        "LogonType": ("LogonType", "logon_type"),
+        "IpAddress": ("IpAddress", "SourceNetworkAddress", "src_endpoint.ip"),
+        "TargetUserName": ("TargetUserName", "TargetAccountName", "user.name"),
+        "Hashes": ("Hashes", "hashes"),
+    }
+    for canonical, names in aliases.items():
+        value = _pick(fields, *names)
+        if value is not None:
+            result[canonical] = value
+    if event_id is not None:
+        result["EventID"] = event_id
+    if channel is not None:
+        result["Channel"] = channel
+
+    for name in ("EventData", "event_data", "data", "ocsf", "System", "system"):
+        if name in record:
+            result[name] = record[name]
+    for name in ("Message", "message"):
+        if name in record:
+            result["Message"] = record[name]
+            break
+    return result
+
+
 def normalize_event(rec: dict) -> dict:
     """Turn a raw winlog/tail record into a dict matching one of
     LogEvent / FimEvent / ProcessEvent, keyed by 'source'.
@@ -93,18 +174,20 @@ def normalize_event(rec: dict) -> dict:
     raw_event_id = rec.get("EventID") or rec.get("event_id") or rec.get("event_code")
     event_id = str(raw_event_id) if raw_event_id is not None else None
     message = rec.get("Message") or rec.get("message") or ""
-    ts = _timestamp(
-        rec.get("timestamp")
-        if rec.get("timestamp") is not None
-        else rec.get("time", rec.get("EventTime"))
-    )
+    ts = _event_timestamp(rec)
     channel = rec.get("Channel") or rec.get("channel")
     provider = rec.get("SourceName") or rec.get("ProviderName") or rec.get("provider")
     platform = rec.get("platform")
     if not platform and (event_id or (channel and "sysmon" in channel.lower())):
         platform = "windows"
     fields = _record_fields(rec, message)
+    queryable_fields = _queryable_fields(rec, fields, event_id, channel)
     synthetic = _synthetic(rec, fields)
+    timestamps = {
+        "ts": ts,
+        "event_time": _utc_iso(ts),
+        "ingest_time": _utc_iso(time.time()),
+    }
 
     # Sysmon Event ID 1 and Security Event ID 4688: Process Create
     if event_id in {"1", "4688"}:
@@ -127,12 +210,13 @@ def normalize_event(rec: dict) -> dict:
         )
         return {
             "source": "process",
-            "ts": ts,
+            **timestamps,
             "platform": platform,
             "event_id": event_id,
             "channel": channel,
             "provider": provider,
             "synthetic": synthetic,
+            "fields": queryable_fields,
             "process_name": image,
             "command_line": _pick(fields, "CommandLine", "process.cmd_line"),
             "pid": _parse_pid(
@@ -166,12 +250,13 @@ def normalize_event(rec: dict) -> dict:
     if event_id == "4104":
         return {
             "source": "log",
-            "ts": ts,
+            **timestamps,
             "platform": platform or "windows",
             "event_id": event_id,
             "channel": channel,
             "provider": provider,
             "synthetic": synthetic,
+            "fields": queryable_fields,
             "script_block_text": _pick(fields, "ScriptBlockText") or message,
             "script_block_id": _pick(fields, "ScriptBlockId"),
             "user": _pick(fields, "User", "UserName", "actor.user.name"),
@@ -181,12 +266,13 @@ def normalize_event(rec: dict) -> dict:
     if event_id in {"4720", "4732"}:
         return {
             "source": "log",
-            "ts": ts,
+            **timestamps,
             "platform": platform or "windows",
             "event_id": event_id,
             "channel": channel,
             "provider": provider,
             "synthetic": synthetic,
+            "fields": queryable_fields,
             "subject_user_name": _pick(fields, "SubjectUserName"),
             "target_user_name": _pick(fields, "TargetUserName"),
             "target_group_sid": _pick(fields, "TargetSid"),
@@ -206,12 +292,13 @@ def normalize_event(rec: dict) -> dict:
         if file_path:
             return {
                 "source": "fim",
-                "ts": ts,
+                **timestamps,
                 "platform": platform,
                 "event_id": event_id,
                 "channel": channel,
                 "provider": provider,
                 "synthetic": synthetic,
+                "fields": queryable_fields,
                 "file_path": file_path,
                 "change_type": change_types[event_id],
                 "user": _pick(fields, "User"),
@@ -223,12 +310,13 @@ def normalize_event(rec: dict) -> dict:
         target_user = _pick(fields, "TargetUserName", "TargetAccountName", "user.name")
         return {
             "source": "log",
-            "ts": ts,
+            **timestamps,
             "platform": platform or "windows",
             "event_id": event_id,
             "channel": channel,
             "provider": provider,
             "synthetic": synthetic,
+            "fields": queryable_fields,
             "logon_type": logon_type,
             "ip_address": ip_address,
             "target_user_name": target_user,
@@ -240,22 +328,24 @@ def normalize_event(rec: dict) -> dict:
     if source in {"fim", "process"}:
         return {
             **rec,
-            "ts": ts,
+            **timestamps,
             "platform": platform or rec.get("platform"),
             "event_id": event_id or rec.get("event_id"),
             "channel": channel or rec.get("channel"),
             "provider": provider or rec.get("provider"),
             "synthetic": synthetic,
+            "fields": queryable_fields,
         }
 
     # Everything else: PowerShell, Setup, Application channels, etc.
     return {
         "source": source or "log",
-        "ts": ts,
+        **timestamps,
         "platform": platform,
         "event_id": event_id,
         "channel": channel,
         "provider": provider,
         "synthetic": synthetic,
+        "fields": queryable_fields,
         "log": message or str(rec),
     }

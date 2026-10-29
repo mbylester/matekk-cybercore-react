@@ -48,14 +48,24 @@ production-grade identity controls and availability.
 
 ## What the current detections mean
 
-The checked-in Fluent Bit config collects `Setup`, `Windows PowerShell`,
+The default Fluent Bit config collects `Setup`, `Windows PowerShell`,
 `Application`, and Sysmon `Operational`; it does not collect the Windows
-`Security` channel. The normalizer maps Sysmon Event IDs 1 (process create), 2
-(creation-time change), 11 (file create), 23 and 26 (file delete) into process
-or FIM events. Other event IDs are retained as generic log messages for rule
-evaluation, but there are currently no Windows-specific rules for them.
-Sysmon's installed configuration must also be checked: the backend cannot
-detect activity Sysmon did not record.
+`Security` channel. The isolated lab profile additionally filters and collects
+Sysmon IDs 1, 3, 7, 8, 10, 11, 12, 13, 14, and 22; Security IDs 4624, 4625,
+4648, 4672, 4688, 4698, 4720, 4722, 4732, 4768, 4769, and 1102; PowerShell
+Operational ID 4104; and System ID 7045. Check the Windows audit policies,
+PowerShell logging policy, collector permissions, and installed Sysmon
+configuration; collection cannot recover events the endpoint did not record.
+
+The normalizer maps supported process, file, logon, PowerShell, account, and
+group event IDs to typed event properties. Every normalized record also has a
+queryable `fields` dictionary containing flattened field names, canonical
+Windows field names where available, and the original structured EventData
+payload. `EventID`, `Channel`, hashes, and other fields remain available even
+when no detection currently uses them. Source event time is represented as
+UTC Unix seconds (`ts`) and UTC ISO-8601 (`event_time`); `ingest_time` records
+when the backend normalized the record. Records without source timestamps use
+normalization time for the event-time fallback.
 
 | Detection | Required data and logic | Benign explanations and tuning | Severity and evidence |
 | --- | --- | --- | --- |

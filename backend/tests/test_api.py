@@ -243,6 +243,13 @@ def test_fluent_bit_ingestion_normalizes_sysmon_and_structured_records(monkeypat
     assert normalized[0].parent_process_name == "C:\\Windows\\explorer.exe"
     assert normalized[0].event_id == "1"
     assert normalized[0].platform == "windows"
+    assert normalized[0].fields["Image"] == "C:\\Windows\\System32\\notepad.exe"
+    assert normalized[0].fields["ParentImage"] == "C:\\Windows\\explorer.exe"
+    assert normalized[0].fields["CommandLine"] == "notepad.exe example.txt"
+    assert normalized[0].fields["User"] == "DEMO\\analyst"
+    assert normalized[0].fields["EventID"] == "1"
+    assert normalized[0].event_time.isoformat() == "2027-01-15T08:00:00+00:00"
+    assert normalized[0].ingest_time.utcoffset().total_seconds() == 0
     assert normalized[1].log == "created: C:\\Temp\\created.txt"
     assert normalized[2].log == "creation_time_changed: C:\\Temp\\changed.txt"
     assert normalized[3].log == "changed: C:\\Temp\\watched.txt"

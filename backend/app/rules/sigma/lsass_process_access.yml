@@ -1,0 +1,36 @@
+title: Process accesses LSASS with high-privilege rights
+id: lab-lsass-process-access
+rule_id: 4303
+description: Detects Sysmon process access events targeting LSASS with selected high-privilege access masks.
+status: test
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: process_access
+detection:
+  selection:
+    EventID: '10'
+    TargetImage|endswith: '\lsass.exe'
+    GrantedAccess:
+      - '0x1010'
+      - '0x1410'
+      - '0x143a'
+      - '0x1fffff'
+  condition: selection
+mitre:
+  id: T1003.001
+  name: LSASS Memory
+required_fields:
+  - EventID
+  - SourceImage
+  - TargetImage
+  - GrantedAccess
+  - CallTrace
+  - User
+severity_rationale: "High heuristic: access to LSASS with selected rights is sensitive, but security software may perform legitimate inspection."
+benign_explanations:
+  - Endpoint protection, credential providers, and diagnostic tools may access LSASS.
+tuning:
+  - Validate source image signature and path, user, granted access, call trace, and approved security software.
+  - Confirm Sysmon ProcessAccess (Event ID 10) is enabled and fields are present.

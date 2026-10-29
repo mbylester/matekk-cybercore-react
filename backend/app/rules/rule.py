@@ -3,36 +3,10 @@
 `source` must equal the event source; `rx` is searched in the event message.
 A named group `ip` is used for correlation and stored as the alert's source IP.
 """
-import ntpath
 import re
 
-from ..models.detection import LogEvent, ProcessEvent
-
-
-def _office_spawned_script_host(event: ProcessEvent) -> bool:
-    if event.platform != "windows" or event.event_id not in {"1", "4688"}:
-        return False
-    parents = {
-        "winword.exe",
-        "excel.exe",
-        "powerpnt.exe",
-        "outlook.exe",
-        "onenote.exe",
-        "msaccess.exe",
-    }
-    children = {
-        "cmd.exe",
-        "cscript.exe",
-        "mshta.exe",
-        "powershell.exe",
-        "pwsh.exe",
-        "wscript.exe",
-    }
-    return (
-        ntpath.basename(event.parent_process_name or "").lower() in parents
-        and ntpath.basename(event.process_name or "").lower() in children
-        and bool(event.command_line)
-    )
+from ..models.detection import LogEvent
+from .sigma_loader import load_sigma_rules
 
 
 def _is_windows_channel(event: LogEvent, channel: str) -> bool:
@@ -61,28 +35,6 @@ def _powershell_remote_download_and_execute(event: LogEvent) -> bool:
         re.I,
     )
     return bool(downloads_remote_content and executes_dynamic_content)
-
-
-def _windows_account_created(event: LogEvent) -> bool:
-    return (
-        event.platform == "windows"
-        and event.event_id == "4720"
-        and _is_windows_channel(event, "Security")
-        and bool(getattr(event, "target_user_name", None))
-    )
-
-
-def _windows_admin_group_member_added(event: LogEvent) -> bool:
-    if (
-        event.platform != "windows"
-        or event.event_id != "4732"
-        or not _is_windows_channel(event, "Security")
-        or not getattr(event, "member_name", None)
-    ):
-        return False
-    group_sid = getattr(event, "target_group_sid", None)
-    group_name = (getattr(event, "target_user_name", None) or "").rsplit("\\", 1)[-1]
-    return group_sid == "S-1-5-32-544" or group_name.casefold() == "administrators"
 
 
 def _windows_event_evidence(event: LogEvent) -> str:
@@ -131,14 +83,6 @@ RULES = [
     dict(id=4004, level=8, source="process", platform="linux", desc="SUID bit set via chmod",
          rx=r"\bchmod\b.*\b[0-7]?[4-7][0-7]{3}\b|\bchmod\b.*\+s\b"),
     dict(
-        id=4101,
-        level=6,
-        source="process",
-        platform="windows",
-        desc="Office application launched a script-capable child",
-        matcher=_office_spawned_script_host,
-    ),
-    dict(
         id=4102,
         level=8,
         source="log",
@@ -147,25 +91,8 @@ RULES = [
         matcher=_powershell_remote_download_and_execute,
         evidence_builder=_windows_event_evidence,
     ),
-    dict(
-        id=4201,
-        level=6,
-        source="log",
-        platform="windows",
-        desc="Windows account created",
-        matcher=_windows_account_created,
-        evidence_builder=_windows_event_evidence,
-    ),
-    dict(
-        id=4202,
-        level=10,
-        source="log",
-        platform="windows",
-        desc="Member added to the local Administrators group",
-        matcher=_windows_admin_group_member_added,
-        evidence_builder=_windows_event_evidence,
-    ),
 ]
+RULES.extend(load_sigma_rules())
 for _r in RULES:
     if "rx" in _r:
         _r["_rx"] = re.compile(_r["rx"], re.I)

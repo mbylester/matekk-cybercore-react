@@ -170,9 +170,12 @@ JSONL files. By default, it sends records to
 
 The default config stays conservative. For an authorized Windows lab VM, the
 additional `collector\fluent-bit-windows-lab.yaml` profile collects Sysmon
-Operational, Security IDs 4624, 4625, 4688, 4720, 4732, and PowerShell
-Operational ID 4104. Security and PowerShell channels can require an elevated
-collector account and appropriate Windows audit policy / PowerShell logging.
+Operational IDs 1, 3, 7, 8, 10, 11, 12, 13, 14, and 22; Security IDs 4624,
+4625, 4648, 4672, 4688, 4698, 4720, 4722, 4732, 4768, 4769, and 1102;
+PowerShell Operational ID 4104; and System ID 7045. Security and PowerShell
+channels can require an elevated collector account and appropriate Windows
+audit policy / PowerShell logging. Sysmon must be configured to emit the
+requested event types.
 The config contains environment-variable placeholders only; set the same
 private `SIEM_KEY` used by the backend, plus `SIEM_HOST` and `HOSTNAME`, before
 starting it:
@@ -186,9 +189,8 @@ powershell -ExecutionPolicy Bypass -File ".\collector\Start-FluentBit.ps1"
 
 Set `SIEM_KEY` securely in the process environment or allow the launcher to
 read it from the ignored `backend\.env` file. Do not place a real key in YAML,
-source control, terminal screenshots, or chat. This profile filters Security
-and PowerShell events to the requested IDs; Sysmon Operational events remain
-unfiltered.
+source control, terminal screenshots, or chat. This profile filters Sysmon,
+Security, PowerShell, and System events to the requested IDs.
 
 For a beginner-friendly walkthrough, including multi-computer setup, see
 [Windows Sysmon and Fluent Bit Setup](docs/WINDOWS_SYSMON_FLUENT_BIT_SETUP.md).
@@ -332,21 +334,24 @@ multiline `Message` fields and maps:
 - Security Event IDs 4720 and 4732 to log events with account/group fields
   preserved for the matching rules.
 
-Other Sysmon event IDs remain generic `log` events. These mappings depend on
-the Windows Event Log record including `EventID` and a Sysmon `Message` with
-the expected fields. Event ID 2 reports a creation-timestamp change, not
-general file-content modification. Sysmon coverage depends on the installed
-Sysmon configuration; this mapping does not make Sysmon a comprehensive file
-integrity monitor.
+All normalized events also retain a `fields` dictionary containing flattened
+query keys, canonical names such as `Image`, `ParentImage`, `CommandLine`,
+`User`, `LogonType`, `IpAddress`, and `Hashes` when present, plus the raw
+structured `EventData`/OCSF payload. `EventID` and `Channel` are available
+both as event metadata and in `fields`. This preserves fields for querying
+without implying every event type has a detection rule. Event ID 2 reports a
+creation-timestamp change, not general file-content modification. Sysmon
+coverage depends on the installed Sysmon configuration; this mapping does
+not make Sysmon a comprehensive file integrity monitor.
 
 The normalizer also extracts structured EventData/OCSF-shaped values for
 Security Event IDs 4624 and 4625: `LogonType`, `IpAddress`, and
 `TargetUserName`. Common Windows message labels and nested OCSF
 `src_endpoint.ip` / `user.name` values are accepted. Naive ISO timestamps are
-treated as UTC; epoch timestamps from Fluent Bit are UTC. The stored alert time is the source
-event time when the record provides one; absent timestamps fall back to the
-backend normalization time. A separate receipt timestamp is not stored. The
-current pipeline does not persist every ingested event, so preserve the
+treated as UTC; epoch timestamps from Fluent Bit are UTC. The normalized event
+includes UTC `event_time` and `ingest_time`; the alert row persists source
+event time only. Missing source timestamps fall back to normalization time.
+The current pipeline does not persist every ingested event, so preserve the
 labeled source dataset separately for evaluation.
 
 Windows records are labeled `platform: windows`; the Linux-specific rules
@@ -368,6 +373,21 @@ normalized but no longer creates a generic alert.
 | 2001, 2002 | Linux `sudo` command / authentication-failure message patterns. | Linux `sudo` messages only; not Windows UAC or PowerShell. | Existing levels; raw message. |
 | 3002 | Linux FIM changes to selected `/etc` account/SSH configuration paths. | Linux FIM path and change message required. | Critical (12); raw event evidence. |
 | 4001-4004 | Linux process command-line patterns for reverse-shell-like strings, download-to-shell, miner names, and SUID `chmod`. | Linux process command lines only; string matches are heuristic and can have benign examples. | Existing levels; raw command-line evidence. |
+
+Additional Windows rules are loaded from `backend/app/rules/sigma/`. Their
+supported YAML subset, required telemetry, assumptions, benign explanations,
+tuning guidance, and evidence are documented in
+[the Sigma rule catalog](./backend/app/rules/SIGMA_SUBSET.md). This loader is a
+limited subset and rejects unsupported constructs; it is not a general Sigma
+engine.
+
+`ts` is the source event time as UTC Unix seconds. `event_time` is that same
+time in UTC ISO-8601 form, and `ingest_time` records when normalization took
+place. Explicit offsets are converted to UTC; naive ISO strings are treated
+as UTC. When the source record has no event time, the current time is used for
+`ts` and `event_time`. Fluent Bit JSONL and forwarded events are not retained
+as a complete source-event archive by the backend, so preserve raw telemetry
+separately for evaluation.
 
 The lab profile collects additional events, but collection is not equivalent
 to coverage: only the specific behaviors above currently have rules. PowerShell

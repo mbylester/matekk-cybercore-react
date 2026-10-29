@@ -1,0 +1,52 @@
+title: Office application launched a script-capable child
+id: lab-office-child-process
+rule_id: 4101
+description: Detects Office applications directly starting a script host or shell.
+status: test
+level: medium
+logsource:
+  product: windows
+  service:
+    - sysmon
+    - security
+  category: process_creation
+detection:
+  office_parent:
+    ParentImage|endswith:
+      - '\winword.exe'
+      - '\excel.exe'
+      - '\powerpnt.exe'
+      - '\outlook.exe'
+      - '\onenote.exe'
+      - '\msaccess.exe'
+  script_child:
+    Image|endswith:
+      - '\cmd.exe'
+      - '\cscript.exe'
+      - '\mshta.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\wscript.exe'
+    CommandLine|re: '.+'
+  condition: office_parent and script_child
+mitre:
+  id: T1204.002
+  name: User Execution
+required_fields:
+  - EventID
+  - ParentImage
+  - Image
+  - CommandLine
+  - User
+  - ParentCommandLine
+  - ProcessId
+  - ParentProcessId
+  - ProcessGuid
+  - ParentProcessGuid
+severity_rationale: "Medium heuristic: Office-to-script-host ancestry is suspicious context but is not proof of malicious execution."
+benign_explanations:
+  - Approved macros and Office add-ins may start script hosts.
+  - Document conversion and enterprise automation may use command shells.
+tuning:
+  - Validate expected parent paths, publishers, users, and business workflows against a labeled baseline.
+  - Keep Sysmon Event ID 1 and Security Event ID 4688 process creation auditing enabled.

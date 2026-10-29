@@ -9,9 +9,11 @@ from app.services import detection_engine
 def clear_correlation_state():
     detection_engine._hits.clear()
     detection_engine._windows_logon_failures.clear()
+    detection_engine._sigma_hits.clear()
     yield
     detection_engine._hits.clear()
     detection_engine._windows_logon_failures.clear()
+    detection_engine._sigma_hits.clear()
 
 
 def _analyze(monkeypatch, record):
@@ -360,6 +362,155 @@ def test_security_message_labels_are_mapped_to_structured_logon_fields():
     assert event["ip_address"] == "192.0.2.91"
     assert event["target_user_name"] == "lab-user"
     assert event["ts"] == 1_800_014_400
+    assert event["fields"]["LogonType"] == "10"
+    assert event["fields"]["IpAddress"] == "192.0.2.91"
+    assert event["fields"]["TargetUserName"] == "lab-user"
+    assert event["fields"]["EventID"] == "4625"
+    assert event["fields"]["Channel"] == "Security"
+    assert event["event_time"] == "2027-01-15T12:00:00.000000Z"
+    assert event["ingest_time"].endswith("Z")
+
+
+def test_sysmon_event_preserves_all_detection_and_hash_fields():
+    event = normalize_event(
+        {
+            "EventID": 1,
+            "Channel": "Microsoft-Windows-Sysmon/Operational",
+            "timestamp": "2027-01-15T04:00:00-08:00",
+            "EventData": {
+                "ProcessGuid": "{11111111-1111-1111-1111-111111111111}",
+                "ProcessId": "1234",
+                "Image": r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+                "CommandLine": "powershell.exe -NoProfile",
+                "User": "LAB\\analyst",
+                "ParentProcessGuid": "{22222222-2222-2222-2222-222222222222}",
+                "ParentProcessId": "5678",
+                "ParentImage": r"C:\Windows\explorer.exe",
+                "ParentCommandLine": "explorer.exe",
+                "Hashes": "SHA256=0123456789ABCDEF",
+            },
+            "Message": "Process Create",
+        }
+    )
+
+    assert event["process_name"].endswith("powershell.exe")
+    assert event["parent_process_name"] == r"C:\Windows\explorer.exe"
+    assert event["command_line"] == "powershell.exe -NoProfile"
+    assert event["user"] == "LAB\\analyst"
+    assert event["event_id"] == "1"
+    assert event["channel"] == "Microsoft-Windows-Sysmon/Operational"
+    assert event["fields"]["Image"] == event["process_name"]
+    assert event["fields"]["ParentImage"] == event["parent_process_name"]
+    assert event["fields"]["CommandLine"] == event["command_line"]
+    assert event["fields"]["User"] == event["user"]
+    assert event["fields"]["Hashes"] == "SHA256=0123456789ABCDEF"
+    assert event["fields"]["ProcessGuid"] == (
+        "{11111111-1111-1111-1111-111111111111}"
+    )
+    assert event["fields"]["ParentProcessGuid"] == (
+        "{22222222-2222-2222-2222-222222222222}"
+    )
+    assert event["fields"]["EventID"] == "1"
+    assert event["fields"]["Channel"] == "Microsoft-Windows-Sysmon/Operational"
+    assert event["event_time"] == "2027-01-15T12:00:00.000000Z"
+    assert event["ts"] == 1_800_014_400
+    assert event["ingest_time"].endswith("Z")
+
+
+@pytest.mark.parametrize(
+    ("event_id", "channel"),
+    [
+        ("3", "Microsoft-Windows-Sysmon/Operational"),
+        ("7", "Microsoft-Windows-Sysmon/Operational"),
+        ("8", "Microsoft-Windows-Sysmon/Operational"),
+        ("10", "Microsoft-Windows-Sysmon/Operational"),
+        ("11", "Microsoft-Windows-Sysmon/Operational"),
+        ("12", "Microsoft-Windows-Sysmon/Operational"),
+        ("13", "Microsoft-Windows-Sysmon/Operational"),
+        ("14", "Microsoft-Windows-Sysmon/Operational"),
+        ("22", "Microsoft-Windows-Sysmon/Operational"),
+        ("4648", "Security"),
+        ("4672", "Security"),
+        ("4698", "Security"),
+        ("4722", "Security"),
+        ("4768", "Security"),
+        ("4769", "Security"),
+        ("1102", "Security"),
+        ("7045", "System"),
+    ],
+)
+def test_unruled_windows_events_retain_structured_source_fields(event_id, channel):
+    source_fields = {
+        "Image": r"C:\Windows\System32\example.exe",
+        "ParentImage": r"C:\Windows\explorer.exe",
+        "CommandLine": "example.exe --test",
+        "User": "LAB\\analyst",
+        "Hashes": "SHA256=0123456789ABCDEF",
+        "RemoteIp": "192.0.2.101",
+    }
+    event = normalize_event(
+        {
+            "EventID": event_id,
+            "Channel": channel,
+            "EventData": source_fields,
+            "timestamp": 1_800_000_000,
+            "Message": "Sanitized Windows event",
+        }
+    )
+
+    assert event["event_id"] == event_id
+    assert event["channel"] == channel
+    assert event["fields"]["EventID"] == event_id
+    assert event["fields"]["Channel"] == channel
+    assert event["fields"]["Image"] == source_fields["Image"]
+    assert event["fields"]["ParentImage"] == source_fields["ParentImage"]
+    assert event["fields"]["CommandLine"] == source_fields["CommandLine"]
+    assert event["fields"]["User"] == source_fields["User"]
+    assert event["fields"]["Hashes"] == source_fields["Hashes"]
+    assert event["fields"]["RemoteIp"] == source_fields["RemoteIp"]
+    assert event["fields"]["EventData"] == source_fields
+
+
+def test_windows_system_timecreated_is_normalized_to_utc():
+    event = normalize_event(
+        {
+            "EventID": 7045,
+            "Channel": "System",
+            "System": {
+                "TimeCreated": {"SystemTime": "2027-01-15T20:00:00+08:00"}
+            },
+            "EventData": {"ServiceName": "LabService"},
+            "Message": "A service was installed.",
+        }
+    )
+
+    assert event["ts"] == 1_800_014_400
+    assert event["event_time"] == "2027-01-15T12:00:00.000000Z"
+    assert event["fields"]["ServiceName"] == "LabService"
+
+
+def test_xml_named_eventdata_fields_remain_queryable():
+    event_data = [
+        {"Name": "Image", "Value": r"C:\Windows\System32\example.exe"},
+        {"Name": "User", "Value": "LAB\\analyst"},
+        {"Name": "DestinationIp", "Value": "192.0.2.111"},
+        {"Name": "Hashes", "Value": "SHA256=0123456789ABCDEF"},
+    ]
+    event = normalize_event(
+        {
+            "EventID": 3,
+            "Channel": "Microsoft-Windows-Sysmon/Operational",
+            "EventData": event_data,
+            "Message": "Network connection detected.",
+            "timestamp": "2027-01-15T12:00:00Z",
+        }
+    )
+
+    assert event["fields"]["Image"] == r"C:\Windows\System32\example.exe"
+    assert event["fields"]["User"] == "LAB\\analyst"
+    assert event["fields"]["DestinationIp"] == "192.0.2.111"
+    assert event["fields"]["Hashes"] == "SHA256=0123456789ABCDEF"
+    assert event["fields"]["EventData"] == event_data
 
 
 def test_security_4688_office_child_is_normalized_and_detected(monkeypatch):

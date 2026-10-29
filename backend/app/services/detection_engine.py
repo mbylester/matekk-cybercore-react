@@ -3,9 +3,11 @@ from collections import defaultdict, deque
 from ..repositories.database import save_alert
 from ..models.detection import Event, Batch
 from ..rules.rule import RULES, CORRELATION
+from ..rules.sigma_loader import event_field_value
 
 _hits: dict = defaultdict(deque)
 _windows_logon_failures: dict = defaultdict(deque)
+_sigma_hits: dict = defaultdict(deque)
 
 def analyze(batch: Batch, ev: Event) -> int:
     """Run one event through the rules. Returns the number of alerts raised."""
@@ -37,6 +39,40 @@ def analyze(batch: Batch, ev: Event) -> int:
                 continue
             ip = m.groupdict().get("ip")
             evidence = ev.log
+        evidence = (
+            f"Host={batch.hostname}; Synthetic={ev.synthetic}; "
+            f"EventTimeUTC={getattr(ev, 'event_time', None)}; {evidence}"
+        )
+
+        aggregation = rule.get("aggregation")
+        if aggregation:
+            correlation_key = event_field_value(ev, aggregation["field"])
+            if correlation_key is None or not str(correlation_key).strip():
+                continue
+            key = (
+                rule["id"],
+                batch.hostname.casefold(),
+                str(correlation_key).casefold(),
+                ev.synthetic,
+            )
+            window = aggregation["window"]
+            hits = _sigma_hits[key]
+            hits = deque(
+                (ts, hit_evidence)
+                for ts, hit_evidence in hits
+                if 0 <= ev.ts - ts <= window
+            )
+            hits.append((ev.ts, evidence))
+            _sigma_hits[key] = hits
+            if len(hits) < aggregation["count"]:
+                break
+            evidence = (
+                f"{evidence}; CorrelationField={aggregation['field']}; "
+                f"CorrelationValue={correlation_key}; Count={len(hits)}; "
+                f"WindowSeconds={window}; PriorEvidence="
+                + " | ".join(hit_evidence for _, hit_evidence in list(hits)[:-1])
+            )
+            _sigma_hits.pop(key, None)
 
         save_alert(batch.agent_id, batch.hostname, ev.ts,
                    rule["id"], rule["level"], rule["desc"], ip, evidence,

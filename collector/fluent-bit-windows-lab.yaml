@@ -37,16 +37,33 @@ pipeline:
       db: powershell-lab.sqlite
       storage.type: filesystem
 
+    - name: winlog
+      tag: windows.system
+      channels: System
+      interval_sec: 1
+      db: system-lab.sqlite
+      storage.type: filesystem
+
   filters:
+    - name: grep
+      match: windows.sysmon
+      regex:
+        - EventID ^(1|3|7|8|10|11|12|13|14|22)$
+
     - name: grep
       match: windows.security
       regex:
-        - EventID ^(4624|4625|4688|4720|4732)$
+        - EventID ^(4624|4625|4648|4672|4688|4698|4720|4722|4732|4768|4769|1102)$
 
     - name: grep
       match: windows.powershell
       regex:
         - EventID ^4104$
+
+    - name: grep
+      match: windows.system
+      regex:
+        - EventID ^7045$
 
     - name: modify
       match: windows.*

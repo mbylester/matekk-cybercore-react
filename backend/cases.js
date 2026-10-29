@@ -20,6 +20,23 @@ export function listCases() {
   return rows.map(normalizeCase);
 }
 
+export function createCase({ title, severity = "medium", owner = "Tier 1 Analyst", summary = title }) {
+  const existingIds = db.prepare("SELECT id FROM cases").all();
+  const highestId = existingIds.reduce((highest, row) => {
+    const match = /^C-(\d+)$/.exec(row.id);
+    return match ? Math.max(highest, Number(match[1])) : highest;
+  }, 0);
+  const id = `C-${String(highestId + 1).padStart(3, "0")}`;
+  const opened = new Date().toISOString().slice(0, 10);
+
+  db.prepare(`
+    INSERT INTO cases (id, title, owner, status, severity, opened, summary, updated)
+    VALUES (?, ?, ?, 'open', ?, ?, ?, ?)
+  `).run(id, title, owner, severity, opened, summary, opened);
+
+  return getCaseById(id);
+}
+
 export function getCaseById(id) {
   const row = db.prepare(`SELECT * FROM cases WHERE id = ?`).get(id);
   if (!row) return null;

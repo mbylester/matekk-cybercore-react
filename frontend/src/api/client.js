@@ -47,11 +47,7 @@ export const api = {
   cases: () => get("/cases"),
   case: (id) => get(`/cases/${id}`),
   updateCase: (id, data) => patch(`/cases/${id}`, data),
-  addCaseNote: (id, data) => fetch(`${BASE}/cases/${id}/notes`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data)
-  }).then(r => r.json()),
+  addCaseNote: (id, data) => post(`/cases/${id}/notes`, data),
   volume: () => get("/volume"),
   csf: () => get("/csf"),
   network: () => get("/network"),

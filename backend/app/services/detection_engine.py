@@ -25,7 +25,12 @@ def analyze(batch: Batch, ev: Event) -> int:
             if not matcher(ev):
                 continue
             ip = None
-            evidence = _process_evidence(ev)
+            evidence_builder = rule.get("evidence_builder")
+            evidence = (
+                evidence_builder(ev)
+                if evidence_builder
+                else _process_evidence(ev)
+            )
         else:
             m = rule["_rx"].search(ev.log)
             if not m:
@@ -114,7 +119,7 @@ def _correlate_windows_logon(batch: Batch, ev: Event) -> int:
 def _process_evidence(ev: Event) -> str:
     image = getattr(ev, "process_name", None)
     parent_image = getattr(ev, "parent_process_name", None)
-    if ev.event_id != "1" or not image or not parent_image:
+    if ev.event_id not in {"1", "4688"} or not image or not parent_image:
         return ev.log
 
     fields = [
@@ -132,7 +137,7 @@ def _process_evidence(ev: Event) -> str:
     ):
         if value is not None:
             fields.append(f"{label}={value}")
-    return f"Sysmon Event ID 1: {'; '.join(fields)}"
+    return f"Windows process creation Event ID {ev.event_id}: {'; '.join(fields)}"
 
 
 def _correlate(batch: Batch, ev: Event, group: str, ip: str) -> int:

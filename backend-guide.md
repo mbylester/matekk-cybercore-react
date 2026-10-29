@@ -323,6 +323,14 @@ multiline `Message` fields and maps:
 - Event ID 11 (File Create) to `source: fim` with `change_type: created`.
 - Event IDs 23 and 26 (file deletion) to `source: fim` with
   `change_type: deleted`.
+- Security Event ID 4688 to a process event using `NewProcessName`,
+  `ParentProcessName`, `CommandLine`, `NewProcessId`, `ProcessId`, and
+  `SubjectUserName` where provided. Command-line auditing must be enabled to
+  receive `CommandLine`.
+- PowerShell Event ID 4104 to a log event with `ScriptBlockText`,
+  `ScriptBlockId`, and user context where provided.
+- Security Event IDs 4720 and 4732 to log events with account/group fields
+  preserved for the matching rules.
 
 Other Sysmon event IDs remain generic `log` events. These mappings depend on
 the Windows Event Log record including `EventID` and a Sysmon `Message` with
@@ -350,7 +358,10 @@ normalized but no longer creates a generic alert.
 
 | Rule | Behavior, data, and logic | Benign explanations and tuning | Severity and alert evidence |
 | --- | --- | --- | --- |
-| 4101 | Sysmon Event ID 1 where an Office parent image launches `cmd`, `cscript`, `mshta`, PowerShell/`pwsh`, or `wscript`; requires parent image, child image, and child command line. | Approved macros, Office add-ins, scripts, or business automation may launch script hosts. Review software publisher, paths, user, command line, and expected workflow. The prototype has no organization allowlist. | Medium (6), heuristic only. Evidence includes parent/child images, command lines, user, PIDs, and process GUIDs when present. |
+| 4101 | Sysmon Event ID 1 or Security Event ID 4688 where an Office parent image launches `cmd`, `cscript`, `mshta`, PowerShell/`pwsh`, or `wscript`; requires parent image, child image, and child command line. | Approved macros, Office add-ins, scripts, or business automation may launch script hosts. Review software publisher, paths, user, command line, and expected workflow. The prototype has no organization allowlist. Security 4688 command-line data requires the corresponding audit policy. | Medium (6), heuristic only. Evidence includes event ID, parent/child images, command lines, user, PIDs, and process GUIDs when present. |
+| 4102 | PowerShell Operational Event ID 4104 where one script block contains both a remote-content retrieval primitive (`DownloadString`, `Invoke-WebRequest`, etc.) and dynamic execution (`Invoke-Expression`/`IEX` or `[ScriptBlock]::Create`). | Software deployment and administrative scripts may retrieve and execute content. Review script block, user, script-block ID, parent process telemetry, and approved tooling; tune against the lab baseline. | High (8), suspicious behavior heuristic, not proof of malicious activity. Alert includes channel, event ID, script-block ID, user, and script text/message. |
+| 4201 | Security Event ID 4720 for a user account creation with a target account name. | Approved help-desk, identity provisioning, and joiner/mover/leaver workflows routinely create accounts. Correlate the subject and target with a change ticket and expected workflow. | Medium (6), security-relevant change requiring review. Evidence includes subject, target account, channel, event ID, and source message. |
+| 4202 | Security Event ID 4732 adding a member to the local Administrators group, matched by group SID `S-1-5-32-544` or the English group name. | Approved endpoint management or administrator changes can add members. Check the initiating subject and change records; localized group names need SID data for matching. | High (10), privileged-group change indicator. Evidence includes subject, group SID/name, member, event ID, and source message. |
 | 1201 | Security Event IDs 4625 then 4624 for the same host, source IP, target username, and LogonType 3 or 10, with at least five failures in the prior 300 seconds. Missing/loopback IPs and other logon types are ignored. | Repeated mistyped passwords, shared NAT/VPN addresses, scheduled jobs, and account lockout/recovery can resemble this sequence. Tune failure count/window using labeled baseline data; verify the account and source endpoint. | High (10), correlated indicator, not proof of compromise. Evidence includes host/account/IP/logon type, count/window, the successful event and failed-event messages. |
 | 1001, 1002, 1003 | Linux SSH failed/invalid-user/root-login text rules. | Linux auth log content is required; these do not detect Windows Security logons. | Existing levels; raw message and extracted IP. |
 | 1100 | Five matching Linux SSH failure events from one source IP within 60 seconds. In-memory correlation. | NAT, scanners, and mistyped logins may cause benign matches. | High (10); event count/window and IP. Correlation state is lost on backend restart. |
@@ -358,10 +369,15 @@ normalized but no longer creates a generic alert.
 | 3002 | Linux FIM changes to selected `/etc` account/SSH configuration paths. | Linux FIM path and change message required. | Critical (12); raw event evidence. |
 | 4001-4004 | Linux process command-line patterns for reverse-shell-like strings, download-to-shell, miner names, and SUID `chmod`. | Linux process command lines only; string matches are heuristic and can have benign examples. | Existing levels; raw command-line evidence. |
 
-Security Event IDs 4688, 4720, and 4732 and PowerShell Event ID 4104 are
-collected by the lab profile but currently do not have detection rules. They
-remain generic log events. In particular, collection of 4104 depends on
-PowerShell Script Block Logging being enabled by authorized lab policy.
+The lab profile collects additional events, but collection is not equivalent
+to coverage: only the specific behaviors above currently have rules. PowerShell
+4104 requires Script Block Logging; Security 4688 command-line visibility
+requires the relevant audit policy. Validate the resulting event fields from
+the actual endpoint before relying on these detections. No rule establishes
+that an alert is a confirmed attack. PowerShell may split a script block across
+multiple 4104 records; the current rule evaluates each record independently
+and does not correlate fragments by `ScriptBlockId`, so a behavior split across
+records can be missed.
 
 All test events can include `synthetic: true`. They are tagged in the alert
 database, excluded from `/api/detection/alerts` and the dashboard's operational

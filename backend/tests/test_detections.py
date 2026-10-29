@@ -360,3 +360,170 @@ def test_security_message_labels_are_mapped_to_structured_logon_fields():
     assert event["ip_address"] == "192.0.2.91"
     assert event["target_user_name"] == "lab-user"
     assert event["ts"] == 1_800_014_400
+
+
+def test_security_4688_office_child_is_normalized_and_detected(monkeypatch):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4688,
+            "Channel": "Security",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "NewProcessName": (
+                    r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
+                ),
+                "NewProcessId": "0x1234",
+                "ParentProcessName": (
+                    r"C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE"
+                ),
+                "ProcessId": "0x5678",
+                "SubjectUserName": "LAB\\analyst",
+                "CommandLine": (
+                    r"powershell.exe -NoProfile -File C:\Lab\report.ps1"
+                ),
+            },
+        },
+    )
+
+    assert count == 1
+    assert saved[0][3] == 4101
+    assert "Event ID 4688" in saved[0][7]
+    assert "User=LAB\\analyst" in saved[0][7]
+
+
+def test_security_4688_benign_child_process_does_not_alert(monkeypatch):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4688,
+            "Channel": "Security",
+            "EventData": {
+                "NewProcessName": r"C:\Program Files\Microsoft Office\Updater.exe",
+                "ParentProcessName": (
+                    r"C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE"
+                ),
+                "CommandLine": "Updater.exe --check",
+            },
+        },
+    )
+
+    assert count == 0
+    assert saved == []
+
+
+def test_powershell_remote_download_and_dynamic_execution_alerts(monkeypatch):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4104,
+            "Channel": "Microsoft-Windows-PowerShell/Operational",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "ScriptBlockId": "abc-123",
+                "ScriptBlockText": (
+                    "$client.DownloadString($uri); Invoke-Expression $content"
+                ),
+                "User": "LAB\\analyst",
+            },
+            "Message": "Creating Scriptblock text (1 of 1)",
+        },
+    )
+
+    assert count == 1
+    assert saved[0][3:6] == (
+        4102,
+        8,
+        "PowerShell script retrieves remote content and dynamically executes it",
+    )
+    assert saved[0][8] == "4104"
+    assert "ScriptBlockId=abc-123" in saved[0][7]
+    assert "ScriptBlockText=$client.DownloadString($uri); Invoke-Expression $content" in saved[0][7]
+
+
+@pytest.mark.parametrize(
+    "script",
+    [
+        "Invoke-WebRequest -Uri $uri -OutFile $path",
+        "Invoke-Expression $trustedLocalScript",
+        "Get-Process; Write-Output 'maintenance complete'",
+    ],
+)
+def test_powershell_benign_lookalikes_do_not_alert(monkeypatch, script):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4104,
+            "Channel": "Microsoft-Windows-PowerShell/Operational",
+            "EventData": {"ScriptBlockText": script},
+            "Message": script,
+        },
+    )
+
+    assert count == 0
+    assert saved == []
+
+
+def test_windows_account_creation_alerts_with_subject_and_target(monkeypatch):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4720,
+            "Channel": "Security",
+            "EventData": {
+                "SubjectUserName": "LAB\\administrator",
+                "TargetUserName": "new.lab.user",
+            },
+            "Message": "A user account was created.",
+        },
+    )
+
+    assert count == 1
+    assert saved[0][3:6] == (4201, 6, "Windows account created")
+    assert "SubjectUserName=LAB\\administrator" in saved[0][7]
+    assert "TargetUserName=new.lab.user" in saved[0][7]
+
+
+def test_local_administrators_membership_addition_alerts(monkeypatch):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4732,
+            "Channel": "Security",
+            "EventData": {
+                "SubjectUserName": "LAB\\administrator",
+                "TargetUserName": "Administrators",
+                "TargetSid": "S-1-5-32-544",
+                "MemberName": "LAB\\new.user",
+            },
+            "Message": "A member was added to a security-enabled local group.",
+        },
+    )
+
+    assert count == 1
+    assert saved[0][3:6] == (
+        4202,
+        10,
+        "Member added to the local Administrators group",
+    )
+    assert "TargetGroupSID=S-1-5-32-544" in saved[0][7]
+    assert "MemberName=LAB\\new.user" in saved[0][7]
+
+
+def test_non_admin_group_membership_change_is_not_flagged(monkeypatch):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4732,
+            "Channel": "Security",
+            "EventData": {
+                "TargetUserName": "Users",
+                "TargetSid": "S-1-5-32-545",
+                "MemberName": "LAB\\new.user",
+            },
+            "Message": "A member was added to a security-enabled local group.",
+        },
+    )
+
+    assert count == 0
+    assert saved == []

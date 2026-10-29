@@ -106,12 +106,22 @@ def normalize_event(rec: dict) -> dict:
     fields = _record_fields(rec, message)
     synthetic = _synthetic(rec, fields)
 
-    # Sysmon Event ID 1: Process Create
-    if event_id == "1":
-        image = _pick(fields, "Image", "process.file.path", "process.name")
+    # Sysmon Event ID 1 and Security Event ID 4688: Process Create
+    if event_id in {"1", "4688"}:
+        image = _pick(
+            fields,
+            "Image" if event_id == "1" else "NewProcessName",
+            "Image",
+            "process.file.path",
+            "process.name",
+        )
         parent_image = _pick(
             fields,
+            "ParentProcessName" if event_id == "4688" else "ParentImage",
+            "CreatorProcessName" if event_id == "4688" else "ParentImage",
             "ParentImage",
+            "ParentProcessName",
+            "CreatorProcessName",
             "process.parent_process.file.path",
             "process.parent_process.name",
         )
@@ -125,16 +135,63 @@ def normalize_event(rec: dict) -> dict:
             "synthetic": synthetic,
             "process_name": image,
             "command_line": _pick(fields, "CommandLine", "process.cmd_line"),
-            "pid": _parse_pid(_pick(fields, "ProcessId", "process.pid")),
+            "pid": _parse_pid(
+                _pick(
+                    fields,
+                    "NewProcessId" if event_id == "4688" else "ProcessId",
+                    "ProcessId",
+                    "NewProcessId",
+                    "process.pid",
+                )
+            ),
             "parent_process_name": parent_image,
             "parent_process_id": _parse_pid(
-                _pick(fields, "ParentProcessId", "process.parent_process.pid")
+                _pick(
+                    fields,
+                    "ProcessId" if event_id == "4688" else "ParentProcessId",
+                    "ParentProcessId",
+                    "ProcessId",
+                    "process.parent_process.pid",
+                )
             ),
             "parent_command_line": _pick(fields, "ParentCommandLine"),
             "process_guid": _pick(fields, "ProcessGuid"),
             "parent_process_guid": _pick(fields, "ParentProcessGuid"),
-            "user": _pick(fields, "User", "actor.user.name"),
+            "user": _pick(
+                fields, "User", "SubjectUserName", "actor.user.name"
+            ),
             "action": "create",
+        }
+
+    if event_id == "4104":
+        return {
+            "source": "log",
+            "ts": ts,
+            "platform": platform or "windows",
+            "event_id": event_id,
+            "channel": channel,
+            "provider": provider,
+            "synthetic": synthetic,
+            "script_block_text": _pick(fields, "ScriptBlockText") or message,
+            "script_block_id": _pick(fields, "ScriptBlockId"),
+            "user": _pick(fields, "User", "UserName", "actor.user.name"),
+            "log": message or str(rec),
+        }
+
+    if event_id in {"4720", "4732"}:
+        return {
+            "source": "log",
+            "ts": ts,
+            "platform": platform or "windows",
+            "event_id": event_id,
+            "channel": channel,
+            "provider": provider,
+            "synthetic": synthetic,
+            "subject_user_name": _pick(fields, "SubjectUserName"),
+            "target_user_name": _pick(fields, "TargetUserName"),
+            "target_group_sid": _pick(fields, "TargetSid"),
+            "member_name": _pick(fields, "MemberName", "MemberSid"),
+            "log": message or str(rec),
         }
 
     # Sysmon Event IDs 2, 11, 23, and 26 report file metadata/create/delete activity.

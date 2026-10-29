@@ -57,6 +57,17 @@ export const api = {
   runPlaybook: (id) => post(`/playbooks/${id}/run`),
   stats: () => get("/stats"),
   alerts: () => get("/alerts"),
+  runAttackerDetection: () => post("/detection-agent/run"),
+  attackerHistory: () => get("/detection-agent/history"),
+  updateAttackerMitigation: (sourceIp, stepId, status) => patch(
+    `/detection-agent/mitigations/${encodeURIComponent(sourceIp)}`,
+    { stepId, status }
+  ),
+  requestAttackerApproval: (sourceIp, body) => post(`/detection-agent/approvals/${encodeURIComponent(sourceIp)}`, body),
+  reviewAttackerApproval: (sourceIp, approvalId, body) => patch(
+    `/detection-agent/approvals/${encodeURIComponent(sourceIp)}/${encodeURIComponent(approvalId)}`,
+    body
+  ),
   cases: () => get("/cases"),
   case: (id) => get(`/cases/${id}`),
   updateCase: (id, data) => patch(`/cases/${id}`, data),

@@ -13,6 +13,9 @@ import {
 import multer from "multer";
 import fs from "node:fs";
 import { safeFileName, saveUploadedFile } from "./storage.js";
+import { analyzeAlerts } from "./detection.js";
+import { attackerHistory } from "./attackerHistory.js";
+import { isIP } from "node:net";
 
 // ---------------------------------------------------------------------------
 // MATEKK CYBERCORE API — reference implementation.
@@ -81,6 +84,89 @@ setInterval(() => {
 // ---- REST: read models ---------------------------------------------------
 app.get("/api/stats", (req, res) => res.json(stats));
 app.get("/api/alerts", (req, res) => res.json(alerts));
+app.get("/api/detection-agent/history", (req, res) => res.json(attackerHistory.report()));
+app.patch("/api/detection-agent/mitigations/:sourceIp", (req, res) => {
+  const { sourceIp } = req.params;
+  const { stepId, status } = req.body ?? {};
+  const stepIds = new Set([
+    "preserve-evidence", "confirm-scope", "secure-accounts", "limit-authentication",
+    "inspect-web-logs", "patch-web-service", "investigate-endpoint", "review-egress",
+    "review-lateral-access", "restrict-remote-services", "verify-scan-authorization",
+    "reduce-exposure", "review-related-alerts", "revoke-sessions", "restore-accounts",
+    "tune-auth-detections", "remove-web-persistence", "validate-web-service",
+    "review-web-controls", "remove-endpoint-persistence", "restore-endpoint",
+    "review-c2-detections", "remove-unauthorized-access", "restore-affected-hosts",
+    "review-segmentation", "remediate-exposed-service", "validate-exposure",
+    "review-asset-inventory", "contain-after-validation", "remove-confirmed-threat",
+    "restore-validated-systems", "document-lessons"
+  ]);
+  if (!isIP(sourceIp)) return res.status(400).json({ error: "valid source IP required" });
+  if (!attackerHistory.report().attacks.some(attack => attack.sourceIp === sourceIp)) {
+    return res.status(404).json({ error: "attacker not found in detection history" });
+  }
+  if (!stepIds.has(stepId)) return res.status(400).json({ error: "invalid mitigation step" });
+  if (!["not_started", "in_progress", "done"].includes(status)) {
+    return res.status(400).json({ error: "invalid mitigation status" });
+  }
+  res.json(attackerHistory.setMitigation(sourceIp, stepId, status));
+});
+app.post("/api/detection-agent/approvals/:sourceIp", (req, res) => {
+  const { sourceIp } = req.params;
+  const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+  if (!isIP(sourceIp)) return res.status(400).json({ error: "valid source IP required" });
+  if (!attackerHistory.report().attacks.some(attack => attack.sourceIp === sourceIp)) {
+    return res.status(404).json({ error: "attacker not found in detection history" });
+  }
+  if (body.action !== "block_ip") return res.status(400).json({ error: "invalid approval action" });
+  if (typeof body.reason !== "string" || !body.reason.trim()) {
+    return res.status(400).json({ error: "approval reason is required" });
+  }
+  if (typeof body.requestedBy !== "string" || !body.requestedBy.trim()) {
+    return res.status(400).json({ error: "requester name is required" });
+  }
+  try {
+    res.status(201).json(attackerHistory.requestApproval(sourceIp, body));
+  } catch (error) {
+    if (error.message.includes("pending approval request")) {
+      return res.status(409).json({ error: error.message });
+    }
+    throw error;
+  }
+});
+app.patch("/api/detection-agent/approvals/:sourceIp/:approvalId", (req, res) => {
+  const { sourceIp, approvalId } = req.params;
+  const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+  if (!isIP(sourceIp)) return res.status(400).json({ error: "valid source IP required" });
+  if (!["approved", "declined"].includes(body.decision)) {
+    return res.status(400).json({ error: "decision must be approved or declined" });
+  }
+  if (typeof body.reviewedBy !== "string" || !body.reviewedBy.trim()) {
+    return res.status(400).json({ error: "reviewer name is required" });
+  }
+  if (body.reviewNote !== undefined && typeof body.reviewNote !== "string") {
+    return res.status(400).json({ error: "review note must be a string" });
+  }
+  try {
+    res.json(attackerHistory.reviewApproval(sourceIp, approvalId, body));
+  } catch (error) {
+    if (error.message === "approval request not found") return res.status(404).json({ error: error.message });
+    if (error.message.includes("already been reviewed") || error.message.includes("cannot review their own")) {
+      return res.status(409).json({ error: error.message });
+    }
+    throw error;
+  }
+});
+app.post("/api/detection-agent/run", (req, res) => {
+  const result = analyzeAlerts(alerts);
+  const history = attackerHistory.record(result.findings, result.runAt);
+  broadcast("feed", {
+    tag: "siem",
+    level: result.severityCounts.critical || result.severityCounts.high ? "warn" : "",
+    text: `Attacker Detection Agent scanned ${result.scannedAlerts} alerts and found ${result.detections} findings`,
+    ts: result.runAt
+  });
+  res.json({ ...result, history });
+});
 app.get("/api/cases", (req, res) => res.json(listCases()));
 app.get("/api/cases/:id", (req, res) => {
   const item = getCaseById(req.params.id);

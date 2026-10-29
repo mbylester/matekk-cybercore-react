@@ -3,6 +3,7 @@ dist/
 .env
 .DS_Store
 
-# local case data
+# local application data
 backend/data/*.db*
+backend/data/attacker-history.json
 backend/uploads/

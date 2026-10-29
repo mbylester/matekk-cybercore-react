@@ -28,6 +28,7 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 | Overview | **Dashboard** | KPI cards (open cases, assigned alerts, MTTD, MTTR), 7-day alert volume, severity donut, threat-level gauge, live operations feed, analyst workload and SLA, top ATT&CK techniques, recent alerts and open cases |
 | Overview | **Threat Map** | Global attack map with animated arcs, top origins, attack types, plus a network topology tab and defense-stack coverage |
 | Investigation | **Alerts** | Virtualized, sortable table. Click a row to open a detail drawer with Acknowledge, Close and Escalate actions that update every open tab in real time |
+| Investigation | **Attacker Detection** | Persist alert-backed attacker activity and a complete detection/mitigation/approval response timeline in `backend/data/attacker-history.json`, review attacker details, follow attack-specific response plans through triage, containment, eradication, recovery and lessons learned, request a second-person review for proposed IP blocks, and print PDF-ready incident reports or export CSV and JSON |
 | Investigation | **Cases** | Sortable case table with a detail drawer |
 | Investigation | **Case reports** | Download a printable HTML investigation report with linked alerts, tasks, notes, evidence metadata, and case activity |
 | Investigation | **Search (SIEM)** | SPL-style query box wired to `POST /api/search` (stub) |
@@ -151,6 +152,11 @@ All routes are served from `http://localhost:4000` and proxied at `/api` by the 
 |---|---|---|
 | GET | `/api/stats` | Dashboard KPIs |
 | GET | `/api/alerts` | All alerts |
+| GET | `/api/detection-agent/history` | Read saved attacks, mitigation and approval state, and the complete response event timeline |
+| POST | `/api/detection-agent/run` | Scan current alerts, save findings and timeline events to `backend/data/attacker-history.json`, and return the updated history |
+| PATCH | `/api/detection-agent/mitigations/:sourceIp` | Save an analyst-managed mitigation checklist status (`not_started`, `in_progress` or `done`) |
+| POST | `/api/detection-agent/approvals/:sourceIp` | Request a recorded human review of a proposed IP block |
+| PATCH | `/api/detection-agent/approvals/:sourceIp/:approvalId` | Record a second-person approval or decline, with reviewer and note |
 | PATCH | `/api/alerts/:id` | Update alert status (broadcasts `alert-update` over SSE) |
 | GET | `/api/cases` | All cases |
 | GET | `/api/cases/:id` | Case details, notes, activity, tasks and linked alert IDs |
@@ -185,6 +191,8 @@ All routes are served from `http://localhost:4000` and proxied at `/api` by the 
 | POST | `/api/block/:value` | Toggle a firewall block for an IP, domain, URL or hash (simulated) |
 | POST | `/api/cases` | Create a case (`title`, `severity`) |
 | GET | `/api/stream` | SSE stream (`feed` and `alert-update` events) |
+
+Approval names in this prototype are self-reported and are not authenticated accounts. An approval records review only; it does not apply a firewall rule or execute another response action.
 
 ## Theming
 

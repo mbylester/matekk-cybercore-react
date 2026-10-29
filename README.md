@@ -232,7 +232,7 @@ implemented, so do not expose the prototype to untrusted networks.
 | API migration | Done | Dashboard and detection API routes use FastAPI; Express server removed |
 | PostgreSQL / SQLAlchemy / Alembic | Partially done | Detection agents, alerts, and cases persist. Dashboard analytics and other fixtures remain mock-backed |
 | Analyst authentication / RBAC | Not started | Event ingestion uses a machine API key; analyst routes have no analyst authentication |
-| Event ingestion | Local development flow verified | A Sysmon Event ID 11 probe produced an alert; a five-minute 30,000-record collector run and outage retry recovery were observed. Extended production capacity, network deployment security, and exactly-once delivery are not established |
+| Event ingestion | Local development flow verified | A historical Sysmon Event ID 11 probe reached a catch-all rule and created an alert; that benign-file rule has been removed because it was noisy. A five-minute 30,000-record collector run and outage retry recovery were observed. These probes do not establish detection quality, extended production capacity, network deployment security, or exactly-once delivery |
 | WebSockets or SSE | Partial | SSE works, but its feed is simulated/in-process |
 | OpenSearch / Elastic | Not started | `/api/search` returns a fixed stub |
 | Redis | Not started | Not used for ingestion or background jobs |

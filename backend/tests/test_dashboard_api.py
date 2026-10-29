@@ -145,6 +145,7 @@ def test_ingested_detection_alert_is_saved_and_listed(supabase_test_database, mo
             "events": [
                 {
                     "source": "log",
+                    "platform": "linux",
                     "log": "Failed password for root from 192.0.2.44",
                 }
             ],

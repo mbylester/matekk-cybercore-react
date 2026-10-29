@@ -14,6 +14,10 @@ class DetectionEvent(BaseModel):
     )
     log: str = Field(validation_alias=AliasChoices("log", "message"))
     level: str = ""
+    platform: Literal["windows", "linux"] | None = None
+    event_id: str | None = None
+    channel: str | None = None
+    provider: str | None = None
 
     @field_validator("ts", mode="before")
     @classmethod
@@ -52,6 +56,11 @@ class ProcessEvent(DetectionEvent):
     process_name: str | None = None
     command_line: str | None = None
     pid: int | None = None
+    parent_process_name: str | None = None
+    parent_process_id: int | None = None
+    parent_command_line: str | None = None
+    process_guid: str | None = None
+    parent_process_guid: str | None = None
     user: str | None = None
     action: str | None = None
 

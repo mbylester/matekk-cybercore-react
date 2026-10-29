@@ -113,6 +113,7 @@ $body = @{
     events = @(
         @{
             source = "log"
+            platform = "linux"
             log = "Failed password for testuser from 192.0.2.10"
         }
     )
@@ -126,10 +127,12 @@ Invoke-RestMethod `
     -Body $body
 ```
 
-The event `source` must be `log`, `fim`, or `process`. `ts` is optional and
-defaults to the current Unix timestamp. A successful response includes the
-number of events received and the number of alerts raised. The sample failed
-SSH login can match a detection rule and create an alert.
+The event `source` must be `log`, `fim`, or `process`. `platform` should be
+`windows` or `linux` when known; the Linux-specific SSH, sudo, FIM, and process
+rules require `platform: linux`. `ts` is optional and defaults to the current
+Unix timestamp. A successful response includes the number of events received
+and the number of alerts raised. The sample failed SSH login can match a
+detection rule and create an alert.
 
 Read the resulting records:
 
@@ -293,6 +296,11 @@ general file-content modification. Sysmon coverage depends on the installed
 Sysmon configuration; this mapping does not make Sysmon a comprehensive file
 integrity monitor.
 
+Windows records are labeled `platform: windows`; the Linux-specific rules
+require an explicit `platform: linux` field and therefore do not run against
+the checked-in Windows collector's records. Routine Sysmon file activity is
+normalized but no longer creates a generic alert.
+
 The normalizer is unit/API-tested with representative Sysmon-shaped records.
 An earlier 10-minute check on 2026-10-22 found Event ID 1 process events but
 no file-related Event IDs 2, 11, 23, or 26. A later benign Event ID 11 probe
@@ -311,9 +319,11 @@ Follow-up verification on 2026-10-22:
   Event ID 11 or backend alert appeared during the 45-second check. That probe
   did not verify the active Sysmon rule path on this host.
 - A subsequent probe, `C:\Users\sabri\Downloads\fluentbit-sysmon-probe-e15ef43831844bb99b09f13577d3868d.txt`,
-  appeared in the backend alerts as alert ID 17 under rule 3001 (`Monitored
-  file changed`). This confirms that a Sysmon Event ID 11 file-create event
-  was collected by Fluent Bit, normalized as FIM, and accepted by the backend.
+  appeared in the backend alerts as alert ID 17 under the then-existing rule
+  3001 (`Monitored file changed`). This confirmed collection and normalization,
+  but the generic alert was a false positive for attack detection. Rule 3001
+  has since been removed; benign file activity should not create a security
+  alert.
 - The FIM tail input read 6 records (786 bytes). A separate restart probe
   created while Fluent Bit was stopped was read after restart (`tail.1`:
   1 record, 106 bytes), and the backend returned HTTP 200 with

@@ -405,6 +405,49 @@ view by default, and available only when explicitly selecting **Synthetic
 tests** (`?synthetic=true`). Synthetic correlation state is isolated from
 operational events.
 
+### Correlation, suppression, and coverage
+
+The Alerts view groups repeated alerts by host, rule, event user, and synthetic
+status. A group is bounded to five minutes from its first alert; a later alert
+starts a new group. This affects presentation only and does not delete or merge
+the alert records. Windows 4625/4624 correlation remains a separate rule and
+includes the account, host, source address, and logon type in its correlation
+key.
+
+Scoped, expiring suppressions are available through the key-protected
+`/api/detection/suppressions` API. A suppression requires a known rule ID, a
+non-empty reason, a timezone-qualified future `expires_at`, and at least one of
+`hostname` or `user_name`. Suppressions can be listed and revoked; expiry also
+disables them automatically. They apply to operational alerts only, so
+synthetic fixtures remain visible while validating detection behavior. Protect
+the API key and limit suppression creation to authorized analysts. Example:
+
+Before deploying this feature, apply the new additive database migration from
+the `backend` directory with `uv run alembic upgrade head`. Existing databases
+must be migrated before the updated detection engine handles operational
+events; the new alert user field and suppression table are required.
+
+```powershell
+$headers = @{ "X-API-Key" = $env:SIEM_KEY }
+$suppression = @{
+  rule_id = 4201
+  hostname = "lab-workstation"
+  user_name = "LAB\provisioner"
+  reason = "Approved identity provisioning change CHG-1234"
+  expires_at = "2026-10-29T18:00:00Z"
+} | ConvertTo-Json
+Invoke-RestMethod -Method Post `
+  -Uri "http://127.0.0.1:8000/api/detection/suppressions" `
+  -Headers $headers -ContentType "application/json" -Body $suppression
+```
+
+`GET /api/detection/coverage` and the MITRE page's **Detection Rule &
+Telemetry Coverage** panel show a curated in-scope technique inventory. A
+technique is marked covered only when a configured rule, referenced test case,
+and matching collector event/channel are all present. The panel distinguishes
+telemetry-only and neither states. This inventory reports configuration and
+test presence, not successful detection quality or complete ATT&CK coverage.
+
 ### Detection-quality evaluation
 
 The standard-library harness accepts one JSON object per line. Labeled event
@@ -413,7 +456,10 @@ records require `host`, `event_id`, `timestamp`, and `label` (`attack` or
 exported from `/api/detection/alerts` (operational alerts only by default).
 The evaluator performs one-to-one matching by host and event ID within a
 configurable time tolerance (default 300 seconds), reports precision/recall,
-and counts false-positive alerts by host and UTC day. Correlated rules should
+and counts false-positive alerts by host and UTC day. It reports `not enough
+data` and leaves rates unavailable until both 10 labeled attack events and 10
+labeled benign events are present; this is only a minimum reporting floor,
+not a sufficient sample size for production claims. Correlated rules should
 label the event that actually raises the alert (for rule 1201, the successful
 4624 event). Unmatched alerts count as false positives; unmatched labeled
 attack events count as false negatives. The harness is event-level and does
@@ -428,11 +474,15 @@ python backend\tools\detection_metrics.py `
 Build the dataset from a representative normal-use baseline that covers
 different users, logon types, business schedules, maintenance, and expected
 automation. Have a reviewer label events and preserve host, source event ID,
-event timestamp, and rationale. Keep tuning data separate from an evaluation
-period or host set. Then, in an isolated VM snapshot with explicit
-authorization, conduct controlled technique validation and label the observed
-telemetry; restore the snapshot after each test cycle. Do not label synthetic
-API fixture events as real attack evidence. Report true/false positives and
+event timestamp, attack/benign label, and rationale. Include enough days and
+host diversity to capture normal variation; remove secrets and unnecessary
+personal data while preserving stable pseudonymous host/user identifiers.
+Keep tuning data separate from a holdout evaluation period or host set. Then,
+in an isolated VM snapshot with explicit authorization, conduct controlled
+technique validation using published test IDs mapped to the rule catalog and
+label the resulting endpoint telemetry; restore the snapshot after each test
+cycle. Do not label synthetic API fixture events as real attack evidence.
+Report true/false positives and
 false negatives with their denominators. Precision = TP/(TP+FP), recall =
 TP/(TP+FN), false-positive rate = labeled benign events that alerted / all
 labeled benign events, and false positives per host/day are computed from the labeled

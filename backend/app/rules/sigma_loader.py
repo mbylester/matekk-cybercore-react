@@ -428,13 +428,38 @@ def compile_sigma_rule(data: dict[str, Any], path: Path) -> dict[str, Any]:
 def _evidence(
     event: Event, title: str, mitre_id: str, required_fields: list[str]
 ) -> str:
-    fields = getattr(event, "fields", {}) or {}
-    matched = [
-        f"{'TargetGroupSID' if name.casefold() == 'targetsid' else name}="
-        f"{event_field_value(event, name)}"
-        for name in required_fields
-        if event_field_value(event, name) is not None
+    matched = []
+    seen = set()
+    evidence_fields = required_fields + [
+        "Image",
+        "ParentImage",
+        "CommandLine",
+        "ParentCommandLine",
+        "ProcessId",
+        "ParentProcessId",
+        "ProcessGuid",
+        "ParentProcessGuid",
+        "User",
+        "SubjectUserName",
+        "TargetUserName",
+        "IpAddress",
+        "SourceNetworkAddress",
+        "SourceIp",
+        "DestinationIp",
+        "GrantedAccess",
+        "TargetImage",
+        "CallTrace",
     ]
+    for name in evidence_fields:
+        normalized_name = name.casefold()
+        if normalized_name in seen:
+            continue
+        value = event_field_value(event, name)
+        if value is None:
+            continue
+        seen.add(normalized_name)
+        label = "TargetGroupSID" if normalized_name == "targetsid" else name
+        matched.append(f"{label}={value}")
     return (
         f"Rule={title}; MITRE={mitre_id}; EventID={event.event_id or ''}; "
         f"Event ID {event.event_id or ''}; "

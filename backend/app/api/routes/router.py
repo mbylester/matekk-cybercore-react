@@ -1,13 +1,16 @@
 """HTTP API endpoints."""
 from typing import Optional
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from ...repositories import database
 from ...services.detection_engine import analyze, Batch
 from ...core.security import require_key
 from ...ingestion.normalization import normalize_event
+from ...rules.rule import RULES
+from ...services.mitre_coverage import get_mitre_coverage
 from .dashboard import router as dashboard_router
 
 router = APIRouter(prefix="/api")
@@ -15,6 +18,41 @@ router.include_router(dashboard_router)
 
 FLUENT_BIT_MAX_RECORDS = 5000
 INGESTION_BATCH_SIZE = 500
+
+
+class CreateSuppressionRequest(BaseModel):
+    rule_id: int = Field(gt=0)
+    hostname: str | None = Field(default=None, max_length=128)
+    user_name: str | None = Field(default=None, max_length=256)
+    reason: str = Field(min_length=1, max_length=1000)
+    expires_at: datetime
+
+    @field_validator("hostname", "user_name")
+    @classmethod
+    def normalize_optional_scope(cls, value):
+        return value.strip() if value and value.strip() else None
+
+    @field_validator("reason")
+    @classmethod
+    def require_reason_text(cls, value):
+        if not value.strip():
+            raise ValueError("reason must contain non-whitespace text")
+        return value.strip()
+
+    @field_validator("expires_at")
+    @classmethod
+    def require_timezone(cls, value):
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("expires_at must include a timezone")
+        return value.astimezone(timezone.utc)
+
+    @model_validator(mode="after")
+    def require_scoped_suppression(self):
+        if not self.hostname and not self.user_name:
+            raise ValueError("hostname or user_name is required to scope suppression")
+        if self.expires_at <= datetime.now(timezone.utc):
+            raise ValueError("expires_at must be in the future")
+        return self
 
 
 @router.post("/events", dependencies=[Depends(require_key)])
@@ -77,3 +115,44 @@ def list_alerts(
 @router.get("/detection/agents")
 def list_agents():
     return database.get_agents()
+
+
+@router.get("/detection/coverage")
+def detection_coverage():
+    return get_mitre_coverage()
+
+
+@router.get(
+    "/detection/suppressions",
+    dependencies=[Depends(require_key)],
+)
+def list_suppressions(limit: int = Query(default=100, ge=1, le=1000)):
+    return database.get_detection_suppressions(limit)
+
+
+@router.post(
+    "/detection/suppressions",
+    dependencies=[Depends(require_key)],
+    status_code=201,
+)
+def create_suppression(body: CreateSuppressionRequest):
+    if body.rule_id not in {rule["id"] for rule in RULES}:
+        raise HTTPException(status_code=404, detail="detection rule not found")
+    return database.create_detection_suppression(
+        body.rule_id,
+        body.hostname,
+        body.user_name,
+        body.reason,
+        body.expires_at,
+    )
+
+
+@router.delete(
+    "/detection/suppressions/{suppression_id}",
+    dependencies=[Depends(require_key)],
+)
+def revoke_suppression(suppression_id: int):
+    suppression = database.revoke_detection_suppression(suppression_id)
+    if suppression is None:
+        raise HTTPException(status_code=404, detail="not found")
+    return suppression

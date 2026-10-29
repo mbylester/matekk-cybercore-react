@@ -32,11 +32,27 @@ class DetectionAlert(Base):
     status: Mapped[str] = mapped_column(String(32), default="new", server_default="new")
     description: Mapped[str] = mapped_column(Text)
     source_ip: Mapped[Optional[str]] = mapped_column(String(45))
+    user_name: Mapped[Optional[str]] = mapped_column(String(256))
     event_id: Mapped[Optional[str]] = mapped_column(String(32))
     synthetic: Mapped[bool] = mapped_column(default=False, server_default=false())
     log: Mapped[Optional[str]] = mapped_column(Text)
 
     agent: Mapped["Agent"] = relationship(back_populates="alerts")
+
+
+class DetectionSuppression(Base):
+    __tablename__ = "detection_suppressions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    rule_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    hostname: Mapped[Optional[str]] = mapped_column(String(128))
+    user_name: Mapped[Optional[str]] = mapped_column(String(256))
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
 
 class Case(Base):

@@ -1,18 +1,62 @@
 const SEVERITIES = ["critical", "high", "medium", "low"];
 
-export function groupDuplicateAlerts(alerts) {
-  const groups = new Map();
-  for (const alert of alerts) {
-    const key = `${String(alert.title).toLowerCase()}|${String(alert.attacker).toLowerCase()}|${String(alert.source).toLowerCase()}`;
-    const group = groups.get(key);
-    if (group) group.events.push(alert);
-    else groups.set(key, { id: String(alert.id), alert, events: [alert] });
+function alertUser(alert) {
+  if (alert.user_name) return String(alert.user_name).toLowerCase();
+  const match = String(alert.evidence || "").match(
+    /(?:User|TargetUserName|SubjectUserName)=([^;\r\n]+)/
+  );
+  return match ? match[1].trim().toLowerCase() : "";
+}
+
+export function groupDuplicateAlerts(alerts, windowSeconds = 300) {
+  const groupsByKey = new Map();
+  const groups = [];
+  const orderedAlerts = [...alerts].sort(
+    (left, right) => new Date(left.time) - new Date(right.time)
+  );
+
+  for (const alert of orderedAlerts) {
+    const ruleId = alert.rule_id
+      ?? String(alert.classification || "").match(/Rule #(\d+)/)?.[1]
+      ?? alert.title;
+    const host = alert.hostname || alert.target || "";
+    const key = [
+      String(ruleId).toLowerCase(),
+      String(host).toLowerCase(),
+      alertUser(alert),
+      Boolean(alert.synthetic)
+    ].join("|");
+    const timestamp = new Date(alert.time).getTime();
+    const candidates = groupsByKey.get(key) || [];
+    let group = candidates[candidates.length - 1];
+    if (
+      !group
+      || !Number.isFinite(timestamp)
+      || !Number.isFinite(group.firstTimestamp)
+      || timestamp - group.firstTimestamp > windowSeconds * 1000
+    ) {
+      group = {
+        id: String(alert.id),
+        alert,
+        events: [],
+        firstTimestamp: timestamp
+      };
+      candidates.push(group);
+      groupsByKey.set(key, candidates);
+      groups.push(group);
+    }
+    group.events.push(alert);
   }
-  return [...groups.values()].map(group => ({
-    ...group,
-    events: group.events.sort((a, b) => new Date(b.time) - new Date(a.time)),
-    alert: group.events[0]
-  }));
+
+  return groups
+    .map(group => ({
+      id: group.id,
+      events: [...group.events].sort(
+        (left, right) => new Date(right.time) - new Date(left.time)
+      ),
+      alert: group.events[group.events.length - 1]
+    }))
+    .sort((left, right) => new Date(right.alert.time) - new Date(left.alert.time));
 }
 
 export function countBySeverity(alerts) {

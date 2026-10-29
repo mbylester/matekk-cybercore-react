@@ -41,6 +41,7 @@ def _windows_event_evidence(event: LogEvent) -> str:
     fields = [
         f"Channel={event.channel or ''}",
         f"EventID={event.event_id or ''}",
+        "MITRE=T1059.001",
     ]
     for label, attribute in (
         ("SubjectUserName", "subject_user_name"),

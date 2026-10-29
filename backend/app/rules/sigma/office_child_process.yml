@@ -31,7 +31,7 @@ detection:
   condition: office_parent and script_child
 mitre:
   id: T1204.002
-  name: User Execution
+  name: Malicious File
 required_fields:
   - EventID
   - ParentImage

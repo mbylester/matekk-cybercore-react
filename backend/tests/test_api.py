@@ -91,6 +91,7 @@ def test_fluent_bit_ingestion_normalizes_all_event_types(monkeypatch):
     saved = []
     monkeypatch.setattr(routes.database, "touch_agent", lambda *args: touched.append(args))
     monkeypatch.setattr(detection_engine, "save_alert", lambda *args: saved.append(args))
+    monkeypatch.setattr(detection_engine, "is_alert_suppressed", lambda *args: False)
 
     response = client.post(
         "/api/events/fluent-bit",
@@ -311,6 +312,7 @@ def test_fluent_bit_ingestion_rejects_invalid_event(monkeypatch):
 def test_detection_engine_matches_event_log(monkeypatch):
     saved = []
     monkeypatch.setattr(detection_engine, "save_alert", lambda *args: saved.append(args))
+    monkeypatch.setattr(detection_engine, "is_alert_suppressed", lambda *args: False)
     batch = Batch(
         agent_id="a1",
         hostname="host-1",

@@ -6,6 +6,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+DEFAULT_MIN_ATTACK_EVENTS = 10
+DEFAULT_MIN_BENIGN_EVENTS = 10
+
 
 def _timestamp(value: Any) -> float:
     if isinstance(value, (int, float)):
@@ -45,9 +48,13 @@ def evaluate_records(
     alerts: list[dict],
     tolerance_seconds: float = 300,
     include_synthetic: bool = False,
+    minimum_attack_events: int = DEFAULT_MIN_ATTACK_EVENTS,
+    minimum_benign_events: int = DEFAULT_MIN_BENIGN_EVENTS,
 ) -> dict:
     if tolerance_seconds < 0:
         raise ValueError("tolerance_seconds must not be negative")
+    if minimum_attack_events < 1 or minimum_benign_events < 1:
+        raise ValueError("minimum sample thresholds must be positive")
 
     events = []
     for row in labeled_events:
@@ -120,6 +127,10 @@ def evaluate_records(
     )
     benign_count = sum(event["label"] == "benign" for event in events)
     attack_count = sum(event["label"] == "attack" for event in events)
+    insufficient = (
+        attack_count < minimum_attack_events
+        or benign_count < minimum_benign_events
+    )
     return {
         "true_positives": true_positives,
         "false_positives": false_positives,
@@ -129,14 +140,29 @@ def evaluate_records(
         "benign_events_flagged": benign_events_flagged,
         "precision": (
             true_positives / (true_positives + false_positives)
-            if true_positives + false_positives else None
+            if not insufficient and true_positives + false_positives else None
         ),
-        "recall": true_positives / attack_count if attack_count else None,
+        "recall": (
+            true_positives / attack_count
+            if not insufficient and attack_count
+            else None
+        ),
         "false_positive_rate": (
-            benign_events_flagged / benign_count if benign_count else None
+            benign_events_flagged / benign_count
+            if not insufficient and benign_count
+            else None
         ),
         "false_positives_per_host_day": dict(sorted(false_positives_by_host_day.items())),
         "synthetic_records_included": include_synthetic,
+        "validation_status": "not_enough_data" if insufficient else "metrics_available",
+        "validation_message": (
+            "not enough data: labeled sample counts are below the configured "
+            f"minimums (attacks {attack_count}/{minimum_attack_events}, "
+            f"benign {benign_count}/{minimum_benign_events})"
+            if insufficient
+            else "sample-count minimums met; metrics are descriptive and not proof "
+            "of representative real-world detection quality"
+        ),
         "matching": f"same host + event_id within {tolerance_seconds:g}s; one-to-one",
     }
 
@@ -146,6 +172,18 @@ def main() -> None:
     parser.add_argument("--events", required=True, type=Path, help="Labeled event JSONL")
     parser.add_argument("--alerts", required=True, type=Path, help="Alert JSONL")
     parser.add_argument("--tolerance-seconds", type=float, default=300)
+    parser.add_argument(
+        "--minimum-attack-events",
+        type=int,
+        default=DEFAULT_MIN_ATTACK_EVENTS,
+        help="Minimum labeled attack events before reporting rates (default: 10)",
+    )
+    parser.add_argument(
+        "--minimum-benign-events",
+        type=int,
+        default=DEFAULT_MIN_BENIGN_EVENTS,
+        help="Minimum labeled benign events before reporting rates (default: 10)",
+    )
     parser.add_argument(
         "--include-synthetic",
         action="store_true",
@@ -157,6 +195,8 @@ def main() -> None:
         _read_jsonl(args.alerts),
         args.tolerance_seconds,
         args.include_synthetic,
+        args.minimum_attack_events,
+        args.minimum_benign_events,
     )
     print(json.dumps(result, indent=2, sort_keys=True))
 

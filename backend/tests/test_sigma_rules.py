@@ -26,6 +26,7 @@ def clear_correlation_state():
 def _analyze(monkeypatch, record, hostname="workstation-01"):
     saved = []
     monkeypatch.setattr(detection_engine, "save_alert", lambda *args: saved.append(args))
+    monkeypatch.setattr(detection_engine, "is_alert_suppressed", lambda *args: False)
     record.setdefault("synthetic", True)
     event = normalize_event(record)
     batch = Batch(agent_id="endpoint-01", hostname=hostname, events=[event])

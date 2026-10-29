@@ -19,6 +19,7 @@ def clear_correlation_state():
 def _analyze(monkeypatch, record):
     saved = []
     monkeypatch.setattr(detection_engine, "save_alert", lambda *args: saved.append(args))
+    monkeypatch.setattr(detection_engine, "is_alert_suppressed", lambda *args: False)
     record.setdefault("synthetic", True)
     event = normalize_event(record)
     batch = Batch(agent_id="endpoint-01", hostname="workstation-01", events=[event])
@@ -218,6 +219,9 @@ def test_repeated_windows_failures_followed_by_same_user_success_alerts(monkeypa
     assert "FailureCount=5" in saved[0][7]
     assert "LogonType=3" in saved[0][7]
     assert "TargetUserName=LAB-USER" in saved[0][7]
+    assert "MITRE=T1110.001" in saved[0][7]
+    assert "EventTimeUTC=2027-01-15T08:01:00.000000Z" in saved[0][7]
+    assert "4625 failure 1 at 2027-01-15T08:00:00.000000Z" in saved[0][7]
 
 
 def test_few_mistyped_passwords_and_admin_logon_are_benign(monkeypatch):
@@ -588,6 +592,7 @@ def test_powershell_remote_download_and_dynamic_execution_alerts(monkeypatch):
         "PowerShell script retrieves remote content and dynamically executes it",
     )
     assert saved[0][8] == "4104"
+    assert "MITRE=T1059.001" in saved[0][7]
     assert "ScriptBlockId=abc-123" in saved[0][7]
     assert "ScriptBlockText=$client.DownloadString($uri); Invoke-Expression $content" in saved[0][7]
 

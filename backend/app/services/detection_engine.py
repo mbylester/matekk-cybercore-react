@@ -1,6 +1,7 @@
 from collections import defaultdict, deque
+from datetime import datetime, timezone
 
-from ..repositories.database import save_alert
+from ..repositories.database import is_alert_suppressed, save_alert
 from ..models.detection import Event, Batch
 from ..rules.rule import RULES, CORRELATION
 from ..rules.sigma_loader import event_field_value
@@ -74,14 +75,20 @@ def analyze(batch: Batch, ev: Event) -> int:
             )
             _sigma_hits.pop(key, None)
 
+        user_name = _event_user(ev)
+        source_ip = ip or _event_source_ip(ev)
+        if not ev.synthetic and is_alert_suppressed(
+            rule["id"], batch.hostname, user_name
+        ):
+            break
         save_alert(batch.agent_id, batch.hostname, ev.ts,
-                   rule["id"], rule["level"], rule["desc"], ip, evidence,
-                   ev.event_id, ev.synthetic)
+                   rule["id"], rule["level"], rule["desc"], source_ip, evidence,
+                   ev.event_id, ev.synthetic, user_name)
         fired += 1
 
         group = rule.get("group")
-        if group and ip:
-            fired += _correlate(batch, ev, group, ip)
+        if group and source_ip:
+            fired += _correlate(batch, ev, group, source_ip)
         break  # first match wins
     return fired
 
@@ -128,14 +135,19 @@ def _correlate_windows_logon(batch: Batch, ev: Event) -> int:
         return 0
 
     failed_evidence = "\n".join(
-        f"4625 failure {index}: {entry}" for index, (_, entry) in enumerate(failures, 1)
+        f"4625 failure {index} at {_utc_iso(ts)}: {entry}"
+        for index, (ts, entry) in enumerate(failures, 1)
     )
     evidence = (
-        f"Host={batch.hostname}; TargetUserName={username}; "
+        f"Host={batch.hostname}; MITRE=T1110.001; "
+        f"EventTimeUTC={_utc_iso(ev.ts)}; TargetUserName={username}; "
         f"IpAddress={source_ip}; LogonType={logon_type}; "
         f"WindowSeconds={window}; FailureCount={len(failures)}; "
         f"SuccessEventID=4624; Success={ev.log}; Failures={failed_evidence}"
     )
+    if not ev.synthetic and is_alert_suppressed(corr["id"], batch.hostname, username):
+        del _windows_logon_failures[key]
+        return 0
     save_alert(
         batch.agent_id,
         batch.hostname,
@@ -147,6 +159,7 @@ def _correlate_windows_logon(batch: Batch, ev: Event) -> int:
         evidence,
         ev.event_id,
         ev.synthetic,
+        username,
     )
     del _windows_logon_failures[key]
     return 1
@@ -174,6 +187,49 @@ def _process_evidence(ev: Event) -> str:
         if value is not None:
             fields.append(f"{label}={value}")
     return f"Windows process creation Event ID {ev.event_id}: {'; '.join(fields)}"
+
+
+def _event_user(ev: Event) -> str | None:
+    if ev.event_id in {"4624", "4625"}:
+        candidates = [getattr(ev, "target_user_name", None)]
+    elif ev.event_id in {"4720", "4732"}:
+        candidates = [
+            getattr(ev, "subject_user_name", None),
+            getattr(ev, "user", None),
+        ]
+    else:
+        candidates = [
+            getattr(ev, "user", None),
+            getattr(ev, "target_user_name", None),
+            getattr(ev, "subject_user_name", None),
+        ]
+    candidates.extend(
+        event_field_value(ev, field)
+        for field in ("User", "SubjectUserName", "TargetUserName")
+    )
+    for candidate in candidates:
+        if candidate is None:
+            continue
+        value = str(candidate).strip()
+        if value and value not in {"-", "ANONYMOUS LOGON"}:
+            return value
+    return None
+
+
+def _event_source_ip(ev: Event) -> str | None:
+    for field in ("IpAddress", "SourceNetworkAddress", "SourceIp", "src_endpoint.ip"):
+        value = event_field_value(ev, field)
+        if value is not None and str(value).strip() not in {"", "-"}:
+            return str(value).strip()
+    return None
+
+
+def _utc_iso(timestamp: float) -> str:
+    return (
+        datetime.fromtimestamp(timestamp, timezone.utc)
+        .isoformat(timespec="microseconds")
+        .replace("+00:00", "Z")
+    )
 
 
 def _correlate(batch: Batch, ev: Event, group: str, ip: str) -> int:

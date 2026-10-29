@@ -53,6 +53,38 @@ db.exec(`
   );
 `);
 
+db.exec(`
+  CREATE TABLE IF NOT EXISTS case_activity (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    action TEXT NOT NULL,
+    details TEXT NOT NULL,
+    created TEXT NOT NULL,
+    FOREIGN KEY (case_id) REFERENCES cases(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS case_tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    assignee TEXT,
+    due_date TEXT,
+    completed INTEGER NOT NULL DEFAULT 0,
+    created TEXT NOT NULL,
+    updated TEXT NOT NULL,
+    FOREIGN KEY (case_id) REFERENCES cases(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS case_alerts (
+    case_id TEXT NOT NULL,
+    alert_id TEXT NOT NULL,
+    created TEXT NOT NULL,
+    PRIMARY KEY (case_id, alert_id),
+    FOREIGN KEY (case_id) REFERENCES cases(id) ON DELETE CASCADE
+  );
+`);
+
 const existingCount = db.prepare("SELECT COUNT(*) AS count FROM cases").get()?.count ?? 0;
 if (existingCount === 0) {
   const insertCase = db.prepare(`

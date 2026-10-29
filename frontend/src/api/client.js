@@ -24,6 +24,19 @@ async function post(path, body) {
   return res.json();
 }
 
+async function del(path) {
+  const res = await fetch(`${BASE}${path}`, { method: "DELETE" });
+  if (!res.ok) throw new Error(`DELETE ${path} failed: ${res.status}`);
+}
+
+async function upload(path, file) {
+  const body = new FormData();
+  body.append("file", file);
+  const res = await fetch(`${BASE}${path}`, { method: "POST", body });
+  if (!res.ok) throw new Error(`POST ${path} failed: ${res.status}`);
+  return res.json();
+}
+
 export const api = {
   overview: () => get("/overview"),
   geo: () => get("/geo"),
@@ -48,6 +61,14 @@ export const api = {
   case: (id) => get(`/cases/${id}`),
   updateCase: (id, data) => patch(`/cases/${id}`, data),
   addCaseNote: (id, data) => post(`/cases/${id}/notes`, data),
+  createCaseTask: (id, data) => post(`/cases/${id}/tasks`, data),
+  updateCaseTask: (id, taskId, data) => patch(`/cases/${id}/tasks/${taskId}`, data),
+  deleteCaseTask: (id, taskId) => del(`/cases/${id}/tasks/${taskId}`),
+  uploadCaseAttachment: (id, file) => upload(`/cases/${id}/attachments`, file),
+  deleteCaseAttachment: (id, attachmentId) => del(`/cases/${id}/attachments/${attachmentId}`),
+  caseAttachmentUrl: (id, attachmentId) => `${BASE}/cases/${id}/attachments/${attachmentId}`,
+  linkAlertToCase: (id, alertId) => post(`/cases/${id}/alerts/${encodeURIComponent(alertId)}`),
+  unlinkAlertFromCase: (id, alertId) => del(`/cases/${id}/alerts/${encodeURIComponent(alertId)}`),
   volume: () => get("/volume"),
   csf: () => get("/csf"),
   network: () => get("/network"),

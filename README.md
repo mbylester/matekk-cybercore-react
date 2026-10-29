@@ -29,6 +29,7 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 | Overview | **Threat Map** | Global attack map with animated arcs, top origins, attack types, plus a network topology tab and defense-stack coverage |
 | Investigation | **Alerts** | Virtualized, sortable table. Click a row to open a detail drawer with Acknowledge, Close and Escalate actions that update every open tab in real time |
 | Investigation | **Cases** | Sortable case table with a detail drawer |
+| Investigation | **Case reports** | Download a printable HTML investigation report with linked alerts, tasks, notes, evidence metadata, and case activity |
 | Investigation | **Search (SIEM)** | SPL-style query box wired to `POST /api/search` (stub) |
 | Intelligence | **MITRE ATT&CK** | Heatmap of 12 tactics and their techniques, shaded by detection count |
 | Intelligence | **Threat Intel** | IOC watchlist (IP, domain, hash, URL) with reputation score, verdict, source, tags, type filter and text search |
@@ -71,14 +72,14 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 | Tables | TanStack Table, TanStack Virtual (virtualized Alerts table) |
 | Live data | Server-Sent Events (`/api/stream`) |
 | Backend | Node.js, Express |
-| Data (current) | In-memory mock data in `backend/data/mock.js` |
+| Data (current) | SQLite for cases, notes, tasks, activity and alert links; mock data for the other modules |
 | Infra stubs | `docker-compose.yml` for PostgreSQL, Redis, OpenSearch and MinIO (not wired in yet) |
 
 ## Getting started
 
 ### Prerequisites
 
-- **Node.js 18 or newer** (check with `node -v`)
+- **Node.js 22 or newer** (the backend uses the built-in `node:sqlite` module; check with `node -v`)
 - Two terminals: one for the backend, one for the frontend
 
 ### 1. Start the backend
@@ -152,6 +153,18 @@ All routes are served from `http://localhost:4000` and proxied at `/api` by the 
 | GET | `/api/alerts` | All alerts |
 | PATCH | `/api/alerts/:id` | Update alert status (broadcasts `alert-update` over SSE) |
 | GET | `/api/cases` | All cases |
+| GET | `/api/cases/:id` | Case details, notes, activity, tasks and linked alert IDs |
+| PATCH | `/api/cases/:id` | Update case fields and record changes in the activity timeline |
+| POST | `/api/cases/:id/notes` | Add a case note |
+| POST | `/api/cases/:id/attachments` | Upload evidence (`file` multipart field; up to 10 MB; `.txt`, `.log`, `.csv`, `.json`, `.pdf`, `.png`, `.jpg`, `.jpeg`, `.pcap`) |
+| GET | `/api/cases/:id/attachments/:attachmentId` | Download case evidence |
+| DELETE | `/api/cases/:id/attachments/:attachmentId` | Remove case evidence |
+| POST | `/api/cases/:id/tasks` | Add an investigation task |
+| PATCH | `/api/cases/:id/tasks/:taskId` | Update a task or mark it complete |
+| DELETE | `/api/cases/:id/tasks/:taskId` | Remove a task |
+| POST | `/api/cases/:id/alerts/:alertId` | Link an existing alert to a case |
+| DELETE | `/api/cases/:id/alerts/:alertId` | Unlink an alert from a case |
+| GET | `/api/overview` | Includes open cases by analyst, overdue task count, and daily case resolutions for the last 7 days |
 | GET | `/api/volume` | 7-day alert volume |
 | GET | `/api/csf` | NIST CSF 2.0 coverage |
 | GET | `/api/network` | Network topology nodes and links |
@@ -195,7 +208,8 @@ The frontend is complete against the original spec. The storage layer is still m
 | Virtualized data tables | Done | TanStack Table + Virtual on Alerts. The Threat Intel and Assets tables are not virtualized |
 | WebSockets or SSE | Done | SSE |
 | OpenSearch / Elastic | Not started | `/api/search` returns a fixed stub |
-| PostgreSQL | Not started | Data is in memory and resets on backend restart |
+| SQLite | In use for case records, notes, tasks, activity and alert links | Other dashboard modules still use mock data |
+| PostgreSQL | Not started | Planned replacement for SQLite and mock stores |
 | Redis | Not started | A `setInterval` simulates pub/sub |
 | S3 / MinIO | Not started | |
 

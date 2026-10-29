@@ -13,9 +13,14 @@ locally. It also documents what is and is not yet connected to Supabase.
   ingested events.
 - Stores detection agents, generated detection alerts, and case management
   records in PostgreSQL through SQLAlchemy.
+- Stores dashboard application state in PostgreSQL, including asset status,
+  integration toggles, playbook toggles/run counters, blocklist changes, and
+  the initial demo/reference dataset.
+- Retains normalized events and OCSF records for a configurable number of days.
 - Provides health endpoints and interactive OpenAPI documentation.
-- Provides dashboard analytics and prototype endpoints whose data is still
-  mock/in-memory state.
+- Provides dashboard endpoints. Their mutable state is persisted, while some
+  metrics and reference content remain seeded sample data and external-service
+  actions remain simulated.
 
 There is currently no analyst login, OAuth2/OIDC integration, role-based
 authorization, or wired audit logging. Do not expose the prototype to an
@@ -36,7 +41,13 @@ Create `backend\.env` (do not commit it) with your project values:
 ```dotenv
 DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:PORT/postgres
 SIEM_KEY=replace-with-a-long-random-secret
+EVENT_READ_KEY=replace-with-a-different-long-random-secret
+EVENT_RETENTION_DAYS=30
 ```
+
+Keep `EVENT_READ_KEY` separate from the collector's `SIEM_KEY`. The collector
+key only permits ingestion; the read key grants access to retained raw events
+and should only be given to trusted investigation tooling.
 
 Use the exact database host, port, username, and database from your Supabase
 connection settings. URL-encode special characters in the password. Keep this
@@ -50,6 +61,14 @@ updating it separately, use:
 ```powershell
 python -m pip install "psycopg[binary]"
 ```
+
+Bundled dashboard demo/reference data is copied into PostgreSQL's
+`application_state` document the first time a dashboard endpoint reads it.
+Subsequent updates to mutable dashboard settings are saved there and survive
+backend restarts. This is persistence for the prototype UI; simulated
+integrations, playbook runs, and host-isolation controls do not perform actions
+in external products. Static dashboard metrics and threat-intelligence/map
+examples are still sample data rather than live telemetry.
 
 ## Database migrations
 
@@ -76,11 +95,13 @@ python -m alembic -c backend\alembic.ini upgrade head
 python -m alembic -c backend\alembic.ini current
 ```
 
-The initial migration is `30e912bf5eb7_initial_schema.py`. The case and alert
-pages use the `cases`, `case_notes`, `agents`, and `alerts` tables. Apply
-`alembic upgrade head` to add the persisted detection-alert status column.
-Migrations update the schema; they do not move data from SQLite or mock
-fixtures.
+The initial migration is `30e912bf5eb7_initial_schema.py`. Later migrations add
+persistent alert status, the `ingested_events` table, and the
+`application_state` table. Apply
+`alembic upgrade head` to bring a database up to date. Migrations update the
+schema; the dashboard's bundled demo data is seeded into `application_state`
+on first use. Migrations do not import or recover prior in-memory changes or
+data from local SQLite files.
 
 ## Run the API
 
@@ -90,15 +111,51 @@ From the repository root, start FastAPI:
 python -m uvicorn app.main:app --app-dir backend --reload --port 8000
 ```
 
-Check health and API documentation:
+Check API liveness, dependency readiness, and API documentation:
 
-- Health: `http://localhost:8000/health`
+- Liveness: `http://localhost:8000/health` (HTTP 200 means FastAPI is responding; inspect `database_available`, `queue.redis_available`, and `queue.worker_alive` for dependencies)
+- Readiness: `http://localhost:8000/ready` (HTTP 200 means PostgreSQL and any enabled queue are ready; otherwise HTTP 503)
 - Interactive Swagger UI: `http://localhost:8000/docs`
 - OpenAPI schema: `http://localhost:8000/openapi.json`
 
 The React development server proxies `/api` requests to FastAPI. Dashboard
 routes are generally under `/api`; detection routes are under
 `/api/detection`.
+
+### Optional Redis Streams queue
+
+The backend includes the Redis client in `requirements.txt`. Set
+`REDIS_EVENT_QUEUE_ENABLED=true` in `backend\.env` to send accepted event
+batches to Redis Streams for background processing. With the queue disabled,
+the API processes events directly. Start the local Compose Redis service with
+`docker compose up -d redis`, or point `REDIS_URL` at a reachable Redis server:
+
+```dotenv
+REDIS_EVENT_QUEUE_ENABLED=true
+REDIS_URL=redis://localhost:6379/0
+```
+
+Restart FastAPI after changing these settings. When queueing is enabled, an
+HTTP success from an ingestion route means the event batch was accepted into
+the queue; check `/ready` and the retained-event endpoint to confirm that the
+worker and database completed processing. The `events_queue_length` value in
+health is the stream's total retained entries, not the number still waiting.
+Use the consumer group's `lag` and `pending` values to assess outstanding work.
+
+The Compose Redis service is a local development instance without
+authentication or a persistent data volume. Do not expose it publicly or rely
+on it for production durability. Install development/test dependencies with:
+
+```powershell
+python -m pip install -r backend\requirements-dev.txt
+```
+
+The test requirements pin `fakeredis` so Redis queue tests run without a live
+Redis server. Run the backend suite from the `backend` directory with:
+
+```powershell
+..\.venv\Scripts\python.exe -m pytest -q
+```
 
 ## Ingest a test event
 
@@ -287,6 +344,75 @@ the expected fields. Event ID 2 reports a creation-timestamp change, not
 general file-content modification. Sysmon coverage depends on the installed
 Sysmon configuration; this mapping does not make Sysmon a comprehensive file
 integrity monitor.
+
+The normalized event envelope includes `event_time`, `source_type`,
+`hostname`, `event_id`, `user`, `src_ip`, `dst_ip`, and `action` when available,
+plus `parser_name`, `parser_version`, and the original JSON record in
+`raw_event`. ISO timestamps without an explicit timezone are interpreted as
+UTC. The parser metadata identifies this normalizer as version `1.1.0`.
+
+### Additional log parsers
+
+The Fluent Bit ingestion endpoint also accepts records tagged with one of
+these `source` values. They are represented internally as generic `log` events
+so the existing detection pipeline still processes them; `source_type` records
+which parser handled each event:
+
+| Input `source` | Supported input | Fields extracted |
+| --- | --- | --- |
+| `syslog` (also `rfc3164`, `rfc5424`) | RFC 5424, RFC 3164, or structured JSON | Timestamp, hostname, application, process ID, message ID, facility, severity, message |
+| `firewall` (also `fw`, `windows_firewall`) | Structured JSON/key-value records; Windows W3C records with `field_names` and `values` arrays | Action, source/destination IP and port, protocol, direction, rule, timestamp |
+| `web_server` (also `web-server`, `apache`, `nginx`, `http_access`) | Apache/Nginx combined access lines, IIS W3C rows with `field_names` and `values`, or structured JSON | Client IP, user, method, URI, protocol, status, bytes, referer, user agent, timestamp |
+
+These parsers retain the complete input in `raw_event` and set a source-specific
+`parser_name` plus normalizer `parser_version`. Generic syslog maps to the OCSF
+Base Event (`0`) because syslog is a transport format and its message may
+describe many different event classes. Firewall events map to Network Activity
+(`4001`), and web-server access events map to HTTP Activity (`4002`). These are
+source-level mappings; vendor-specific formats outside the listed shapes need
+a source adapter or preprocessing before ingestion.
+
+### OCSF output and retained events
+
+The backend uses OCSF schema version `1.9.0`. After normalizing each request,
+it retains the normalized record and OCSF event in PostgreSQL's
+`ingested_events` table. Process events with a PID, supported action, and user
+context map to Process Activity (`1007`); supported FIM events with a file path,
+action, and user context map to File System Activity (`1001`). Events missing
+required actor context, or without a supported action, map to OCSF Base Event
+(`0`) rather than inventing an actor. The device type defaults to desktop
+(`OCSF_DEVICE_TYPE_ID=2`); set it to the matching OCSF endpoint type for your
+environment (`1` server, `2` desktop, `3` laptop, `4` tablet, `5` mobile; see
+the [OCSF endpoint type definitions](https://github.com/ocsf/ocsf-schema/blob/v1.9.0/objects/endpoint.json)).
+File type defaults to Regular File (`1`) when source telemetry does not
+identify a folder or special file. Events that include the observed device
+declare the OCSF `host` profile in metadata. The original input remains inside
+`normalized_event.raw_event`; OCSF records retain it in `raw_data` for generic
+events or in `unmapped.raw_event` for mapped process/file events.
+
+The read endpoint is `GET /api/events/normalized`; it accepts `limit` (1–500,
+default 100) and an optional `agent_id` filter. Send `EVENT_READ_KEY` in the
+`X-Event-Read-Key` header. The database migration enables PostgreSQL row-level
+security on the retained-event table without granting direct client policies;
+the backend database connection must use an authorized server-side role. Apply
+the migrations before starting the updated API. `EVENT_RETENTION_DAYS` defaults to
+30 and must be at least 1. A background task removes records based on their
+database receipt time at startup and every 24 hours. This table retains event
+payloads, which can contain sensitive information; restrict database access
+and choose a retention period that meets your operational and legal needs.
+
+The local Pydantic checks enforce required base fields, supported class IDs,
+activity IDs, type UID calculations, and key nested-object requirements. For a
+full check against the official released schema, download the OCSF Toolkit and
+compiled OCSF 1.9.0 schema, write an event returned by
+`GET /api/events/normalized` to a JSON file, then run:
+
+```powershell
+ocsf-toolkit --schema .\ocsf-schema-v1.9.0.json --event .\event.json --validate --report-output -
+```
+
+The official toolkit validates an event against a compiled schema; local model
+checks alone do not certify full schema conformance.
 
 The normalizer is unit/API-tested with representative Sysmon-shaped records.
 An earlier 10-minute check on 2026-10-22 found Event ID 1 process events but
@@ -489,11 +615,14 @@ disk failure, and lost responses can still cause loss or duplicates.
 | --- | --- | --- | --- |
 | `GET` | `/health` | API health | None |
 | `GET` | `/api/health` | API health alias | None |
+| `GET` | `/ready` | Dependency readiness; HTTP 503 if PostgreSQL or an enabled Redis queue is unavailable | None |
+| `GET` | `/api/ready` | Readiness alias | None |
 | `POST` | `/api/events` | Submit an agent event batch | `X-API-Key` |
 | `POST` | `/api/events/fluent-bit` | Ingest Fluent Bit JSON event records | `X-API-Key`, `agent-id`, `hostname` |
+| `GET` | `/api/events/normalized` | Read retained normalized and mapped OCSF events | `X-Event-Read-Key` |
 | `GET` | `/api/detection/agents` | List known agents | None currently |
 | `GET` | `/api/detection/alerts` | List detection alerts | None currently |
-| `GET` | `/api/stats` | Dashboard statistics (mock data) | None |
+| `GET` | `/api/stats` | Dashboard statistics (case counts are database-backed; remaining demo metrics are sample data) | None |
 | `GET` | `/api/alerts` | Detection alerts from PostgreSQL | None currently |
 | `PATCH` | `/api/alerts/{id}` | Persist an alert status change | None currently |
 | `GET` | `/api/cases` | Cases from PostgreSQL | None currently |
@@ -502,7 +631,9 @@ disk failure, and lost responses can still cause loss or duplicates.
 | `GET` | `/api/stream` | Server-Sent Events dashboard feed | None |
 
 Dashboard endpoints and other routes are listed in the project's README and
-in the interactive API docs at `/docs`.
+in the interactive API docs at `/docs`. Dashboard state and actions retain the
+existing frontend response contracts. Search still returns placeholder
+results, and integration, playbook, and isolation actions are simulated.
 
 ## Persistence and security notes
 

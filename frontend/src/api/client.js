@@ -52,12 +52,20 @@ export const api = {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ query })
-  }).then(r => r.json()),
+  }).then(r => {
+    if (!r.ok) throw new Error(`POST /search failed: ${r.status}`);
+    return r.json();
+  }),
   setAlertStatus: (id, status) => patch(`/alerts/${id}`, { status })
 };
 
 export const detectionAgentApi = {
   health: () => get("/health"),
+  readiness: async () => {
+    const response = await fetch(`${BASE}/ready`);
+    const payload = await response.json();
+    return { ...payload, httpStatus: response.status };
+  },
   agents: () => get("/detection/agents"),
   alerts: () => get("/detection/alerts")
 };

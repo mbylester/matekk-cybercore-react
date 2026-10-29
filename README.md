@@ -83,8 +83,8 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 | Tables | TanStack Table, TanStack Virtual (virtualized Alerts table) |
 | Live data | Server-Sent Events (`/api/stream`) |
 | Backend | Python FastAPI, including dashboard API and detection-event ingestion |
-| Data (current) | Alerts, agents, and cases use Supabase PostgreSQL; dashboard analytics and other prototype fixtures remain in memory |
-| Infra stubs | PostgreSQL is used by detection storage; Redis, OpenSearch and MinIO are not wired into the application |
+| Data (current) | Agents, alerts, cases, retained events, and dashboard application state use PostgreSQL. Dashboard charts and reference content are still seeded demo data |
+| Infrastructure | PostgreSQL stores backend data; Redis Streams can buffer ingestion when enabled; OpenSearch and MinIO are not wired into the application |
 
 ## Getting started
 
@@ -104,17 +104,21 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 ```
 
-Create `backend\.env` with your PostgreSQL `DATABASE_URL` and a private
-`SIEM_KEY`, then apply migrations. Follow the [Backend Guide](backend-guide.md)
-for the exact values and database setup. Start FastAPI:
+Create `backend\.env` with your PostgreSQL `DATABASE_URL`, a private `SIEM_KEY`,
+a separate private `EVENT_READ_KEY`, and `EVENT_RETENTION_DAYS=30`, then apply
+migrations. Follow the [Backend Guide](backend-guide.md) for database setup.
+Start FastAPI:
 
 ```powershell
 .\.venv\Scripts\python.exe -m alembic -c backend\alembic.ini upgrade head
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload --port 8000
 ```
 
-You should see Uvicorn start on port 8000. Check `http://localhost:8000/health`
-or open the interactive API docs at `http://localhost:8000/docs`.
+You should see Uvicorn start on port 8000. `/health` checks that the API process
+is responding and reports database/queue dependency status. `/ready` is the
+readiness check and returns HTTP 503 until PostgreSQL and any enabled Redis
+queue worker are ready. Open the interactive API docs at
+`http://localhost:8000/docs` for the full endpoint list.
 
 ### 2. Start the frontend
 
@@ -128,17 +132,22 @@ npm run dev
 
 Open **http://localhost:5173**. Vite proxies `/api/*` to FastAPI (see `frontend/vite.config.js`), so no CORS setup is needed.
 
-Agent event batches are accepted at `POST /api/events` with the `X-API-Key` header matching `SIEM_KEY`. Fluent Bit can send Windows Event Log and JSONL records to `POST /api/events/fluent-bit`. See the [Backend Guide](backend-guide.md#install-and-run-the-fluent-bit-collector-windows) for installation, configuration, and a delivery test. The browser never receives this ingestion key.
+Agent event batches are accepted at `POST /api/events` with the `X-API-Key` header matching `SIEM_KEY`. Fluent Bit can send Windows Event Log and JSONL records to `POST /api/events/fluent-bit`. Normalized events and OCSF 1.9.0 records are retained for the configured period and can be read from the authenticated `GET /api/events/normalized` endpoint. See the [Backend Guide](backend-guide.md#install-and-run-the-fluent-bit-collector-windows) for installation, configuration, and a delivery test. The browser never receives this ingestion key.
 
 > **Windows PowerShell note:** older versions of PowerShell do not support `&&`. Run each command on its own line, as shown above.
 
-### 3. Optional: infrastructure stubs
+### 3. Optional: local infrastructure
 
 ```bash
 docker compose up -d
 ```
 
-This starts PostgreSQL, Redis, OpenSearch and MinIO with development-only credentials. The app does not use them yet, and the credentials in `docker-compose.yml` must be changed before any real deployment.
+This starts PostgreSQL, Redis, OpenSearch and MinIO with development-only
+credentials. The backend uses the PostgreSQL database selected by `DATABASE_URL`;
+Redis Streams are used when `REDIS_EVENT_QUEUE_ENABLED=true`. OpenSearch and
+MinIO remain unwired. The Compose Redis service has no authentication or data
+volume and is for local development only. Do not expose it to an untrusted
+network or reuse the sample credentials in a deployment.
 
 ### Production build
 
@@ -154,7 +163,7 @@ The output is written to `frontend/dist`.
 ```
 matekk-cybercore-react/
 ├── backend/
-│   ├── app/                 # FastAPI routes, detection, and mock API data
+│   ├── app/                 # FastAPI routes, detection, DB repositories, and demo seed data
 │   └── tests/               # API and detection tests
 ├── frontend/
 │   ├── public/logo.svg
@@ -165,7 +174,7 @@ matekk-cybercore-react/
 │       ├── components/          # Layout, Sidebar, Topbar, tables, charts, panels
 │       └── pages/               # Dashboard, Alerts, Cases, Search, ThreatMap,
 │                                # Mitre, ThreatIntel, Assets, Playbooks, Integrations, NistCsf
-├── docker-compose.yml       # PostgreSQL, Redis, OpenSearch, MinIO (stubs)
+├── docker-compose.yml       # Local PostgreSQL/Redis plus future OpenSearch/MinIO services
 └── README.md
 ```
 
@@ -175,7 +184,7 @@ Dashboard routes are served from FastAPI at `http://localhost:8000` and proxied 
 
 | Method | Route | Description |
 |---|---|---|
-| GET | `/api/stats` | Dashboard KPIs |
+| GET | `/api/stats` | Dashboard KPIs (database case counts; remaining demo metrics) |
 | GET | `/api/alerts` | Detection-agent alerts stored in PostgreSQL |
 | PATCH | `/api/alerts/:id` | Persist alert status and broadcast `alert-update` over SSE |
 | GET | `/api/cases` | All cases |
@@ -187,15 +196,15 @@ Dashboard routes are served from FastAPI at `http://localhost:8000` and proxied 
 | GET | `/api/mitre` | ATT&CK tactics, techniques and detection counts |
 | GET | `/api/iocs` | Threat intel indicators |
 | GET | `/api/assets` | Endpoint inventory |
-| POST | `/api/assets/:id/isolate` | Toggle host isolation (broadcasts to the live feed) |
+| POST | `/api/assets/:id/isolate` | Persist simulated host-isolation status (broadcasts to the live feed) |
 | GET | `/api/playbooks` | SOAR playbooks |
 | POST | `/api/playbooks/:id/run` | Run a playbook (simulated, broadcasts to the live feed) |
 | GET | `/api/analysts` | Analyst workload and SLA |
 | GET | `/api/geo` | Simulated attack origins and the target location |
 | GET | `/api/overview` | Dashboard details: posture, trends, quick stats, top attackers and targets, kill chain, heatmap |
 | GET | `/api/integrations` | Connector status |
-| POST | `/api/integrations/:id/test` | Test a connector (simulated latency) |
-| POST | `/api/integrations/:id/toggle` | Enable or disable a connector |
+| POST | `/api/integrations/:id/test` | Simulate a connector check and persist its displayed status |
+| POST | `/api/integrations/:id/toggle` | Persist the connector's enabled state |
 | GET | `/api/entity/:value` | Entity 360: IOC match, asset match, related alerts, risk score, blocked state |
 | POST | `/api/block/:value` | Toggle a firewall block for an IP, domain, URL or hash (simulated) |
 | POST | `/api/cases` | Create a case (`title`, `severity`) |
@@ -230,12 +239,12 @@ implemented, so do not expose the prototype to untrusted networks.
 | Charts | Done | Recharts (ECharts and Superset embeds not used) |
 | Virtualized data tables | Done | TanStack Table + Virtual on Alerts. The Threat Intel and Assets tables are not virtualized |
 | API migration | Done | Dashboard and detection API routes use FastAPI; Express server removed |
-| PostgreSQL / SQLAlchemy / Alembic | Partially done | Detection agents, alerts, and cases persist. Dashboard analytics and other fixtures remain mock-backed |
+| PostgreSQL / SQLAlchemy / Alembic | Partially done | Agents, alerts, cases, retained events, and dashboard state persist. Backup/restore and failover drills remain unverified; demo metrics remain mock-backed |
 | Analyst authentication / RBAC | Not started | Event ingestion uses a machine API key; analyst routes have no analyst authentication |
 | Event ingestion | Local development flow verified | A Sysmon Event ID 11 probe produced an alert; a five-minute 30,000-record collector run and outage retry recovery were observed. Extended production capacity, network deployment security, and exactly-once delivery are not established |
 | WebSockets or SSE | Partial | SSE works, but its feed is simulated/in-process |
 | OpenSearch / Elastic | Not started | `/api/search` returns a fixed stub |
-| Redis | Not started | Not used for ingestion or background jobs |
+| Redis Streams | Partially done | Optional event-ingestion queue, consumer worker, retries, and dead-letter handling are implemented. Test suite passes; production outage/recovery and durability limits remain to be validated |
 | S3 / MinIO | Not started | |
 
 ## Roadmap
@@ -252,7 +261,7 @@ See the consolidated [Tools and Implementation Roadmap](./docs/TOOLS_AND_IMPLEME
 | `ERR_CONNECTION_REFUSED` on `localhost:5173` | The frontend is not running. Start it with `npm run dev` in `frontend` |
 | Pages load but show no data or `OFFLINE` | The backend is not running. Start Uvicorn from the repository root on port 8000 |
 | Fluent Bit returns `401` | Confirm its `SIEM_KEY` matches `backend\.env`, then restart the backend and Fluent Bit |
-| Fluent Bit does not show `HTTP status=200` | Check `/health`, the configured host/port and route, and the backend terminal; see the [Fluent Bit troubleshooting guide](backend-guide.md#troubleshooting-and-delivery-limits) |
+| Fluent Bit does not show `HTTP status=200` | Check API liveness at `/health`, dependency readiness at `/ready`, the configured host/port and route, and the backend terminal; see the [Fluent Bit troubleshooting guide](backend-guide.md#troubleshooting-and-delivery-limits) |
 | `EADDRINUSE` (port in use) | Another copy is still running. Close the old terminal |
 | `ENOSPC` during `npm install` | Free disk space on the system drive |
 

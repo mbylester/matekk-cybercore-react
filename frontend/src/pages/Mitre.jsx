@@ -7,16 +7,17 @@ import ShieldIcon from "@mui/icons-material/ShieldOutlined";
 import SearchIcon from "@mui/icons-material/SearchOutlined";
 import CopyIcon from "@mui/icons-material/ContentCopyRounded";
 import Layout from "../components/Layout.jsx";
+import DataSourceNotice from "../components/DataSourceNotice.jsx";
 import StatCard from "../components/StatCard.jsx";
 import Panel from "../components/Panel.jsx";
 import { api } from "../api/client.js";
-import { useLive } from "../context/LiveContext.jsx";
+import { useLiveConnection } from "../context/LiveContext.jsx";
 import { colors, tint } from "../theme.js";
 import { useToast } from "../context/Toast.jsx";
 
 export default function Mitre({ onOpenPalette }) {
   const [data, setData] = useState([]);
-  const { connected } = useLive();
+  const { connected } = useLiveConnection();
   const [tech, setTech] = useState(null);
   const [query, setQuery] = useState("");
   const [observedOnly, setObservedOnly] = useState(false);
@@ -48,7 +49,10 @@ export default function Mitre({ onOpenPalette }) {
   }
 
   return (
-    <Layout title="MITRE ATT&CK" subtitle="Detections mapped to adversary tactics & techniques (last 30 days)" connected={connected} onOpenPalette={onOpenPalette}>
+    <Layout title="MITRE ATT&CK reference" subtitle="Technique library and example tactic mapping" connected={connected} onOpenPalette={onOpenPalette}>
+      <DataSourceNotice>
+        Technique counts are sample values and are not calculated from live detections. Rule-to-technique coverage has not been independently validated.
+      </DataSourceNotice>
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} sm={4}><StatCard label="Techniques detected" value={observed.length} hint={`of ${all.length} catalogued techniques`} icon={<GridIcon sx={{ fontSize: 16 }} />} tone={colors.accent} /></Grid>
         <Grid item xs={12} sm={4}><StatCard label="Tactics covered" value={`${hit}/${data.length}`} hint="kill-chain stages seen" icon={<ShieldIcon sx={{ fontSize: 16 }} />} tone={colors.ok} /></Grid>

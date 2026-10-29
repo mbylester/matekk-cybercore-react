@@ -83,7 +83,7 @@ def test_dashboard_read_routes_keep_frontend_shapes(supabase_test_database):
             assert expected_key in payload, path
 
     assert set(client.get("/api/network").json()) == {"nodes", "links"}
-    assert client.get("/api/health").json() == {"ok": True}
+    assert client.get("/api/health").json()["ok"] is True
 
 
 def test_search_route_preserves_response_contract():
@@ -135,7 +135,22 @@ def test_alert_and_case_mutations_are_persisted(supabase_test_database):
 
 
 def test_ingested_detection_alert_is_saved_and_listed(supabase_test_database, monkeypatch):
+    import fakeredis
+    import importlib
+
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    routes = importlib.import_module("app.api.routes.router")
+    from app.queue.redis_stream import (
+        DEFAULT_CONSUMER_GROUP,
+        EventQueue,
+        run_event_queue_worker,
+    )
+
+    redis_client = fakeredis.FakeRedis(decode_responses=True)
+    queue = EventQueue(client=redis_client, group=DEFAULT_CONSUMER_GROUP)
+    monkeypatch.setattr(routes, "REDIS_EVENT_QUEUE_ENABLED", True)
+    monkeypatch.setattr(routes, "get_event_queue", lambda: queue)
+    monkeypatch.setattr(routes, "ping_redis", lambda client: bool(client.ping()))
     response = client.post(
         "/api/events",
         headers={"X-API-Key": "test-api-key"},
@@ -152,12 +167,20 @@ def test_ingested_detection_alert_is_saved_and_listed(supabase_test_database, mo
     )
 
     assert response.status_code == 200
-    assert response.json() == {"received": 1, "alerts": 1}
+    assert response.json()["received"] == 1
+    assert response.json()["queued"] is True
+
+    run_event_queue_worker(
+        client=redis_client,
+        group=DEFAULT_CONSUMER_GROUP,
+        max_messages=10,
+        block_ms=0,
+    )
     alerts = client.get("/api/detection/alerts").json()
-    assert len(alerts) == 1
-    assert alerts[0]["hostname"] == "endpoint-1"
-    assert alerts[0]["source_ip"] == "192.0.2.44"
-    assert client.get("/api/alerts").json()[0]["title"] == "SSH authentication failed"
+    matching_alerts = [alert for alert in alerts if alert["hostname"] == "endpoint-1"]
+    assert len(matching_alerts) == 1
+    assert matching_alerts[0]["source_ip"] == "192.0.2.44"
+    assert matching_alerts[0]["description"] == "SSH authentication failed"
 
 
 def test_entity_playbook_asset_integration_and_block_actions(supabase_test_database):

@@ -1,21 +1,111 @@
 """Database access for detection alerts, agents, and cases."""
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import datetime, timedelta, timezone
+from copy import deepcopy
+from pathlib import Path
+import json
+from typing import Callable, Optional, TypeVar
 
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload, sessionmaker
 
-from ..core.config import DATABASE_URL
-from ..models.database_models import Agent, Case, CaseNote, DetectionAlert
+from ..core.config import DATABASE_URL, EVENT_RETENTION_DAYS
+from ..models.database_models import (
+    Agent, ApplicationState, Case, CaseNote, DetectionAlert, IngestedEvent,
+    ProcessedQueueMessage,
+)
 
 if not DATABASE_URL:
     raise RuntimeError("DATABASE_URL must be set before starting the backend.")
 
-engine = create_engine(DATABASE_URL, echo=False, future=True)
+engine = create_engine(
+    DATABASE_URL,
+    echo=False,
+    future=True,
+    pool_pre_ping=True,
+    pool_recycle=1800,
+)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 SEVERITY_LEVELS = {"low": 3, "medium": 6, "high": 10, "critical": 13}
+_DASHBOARD_STATE_KEY = "dashboard"
+_SEED_PATH = Path(__file__).resolve().parents[1] / "data" / "mock_data.json"
+_STATE_RESULT = TypeVar("_STATE_RESULT")
+
+
+def _seed_application_state() -> dict:
+    """Load the bundled demo content once as initial persisted application data."""
+    seed = json.loads(_SEED_PATH.read_text(encoding="utf-8"))
+    seed["blocklist"] = []
+    return seed
+
+
+def _decode_application_state(payload: dict) -> dict:
+    state = deepcopy(payload)
+    state["blocklist"] = set(state.get("blocklist", []))
+    return state
+
+
+def _encode_application_state(state: dict) -> dict:
+    payload = deepcopy(state)
+    payload["blocklist"] = sorted(payload.get("blocklist", set()))
+    return payload
+
+
+def get_application_state() -> dict:
+    """Read the persisted dashboard document, creating its initial seed once."""
+    with SessionLocal() as session:
+        row = session.get(ApplicationState, _DASHBOARD_STATE_KEY)
+        if row is not None:
+            return _decode_application_state(row.payload)
+        row = ApplicationState(
+            state_key=_DASHBOARD_STATE_KEY,
+            payload=_seed_application_state(),
+        )
+        session.add(row)
+        try:
+            session.commit()
+            return _decode_application_state(row.payload)
+        except IntegrityError:
+            # Another API worker may initialize the row at the same time.
+            session.rollback()
+            row = session.get(ApplicationState, _DASHBOARD_STATE_KEY)
+            if row is None:
+                raise
+            return _decode_application_state(row.payload)
+
+
+def update_application_state(update: Callable[[dict], _STATE_RESULT]) -> _STATE_RESULT:
+    """Apply one serialized state change and commit it to PostgreSQL."""
+    with SessionLocal() as session:
+        row = session.scalar(
+            select(ApplicationState)
+            .where(ApplicationState.state_key == _DASHBOARD_STATE_KEY)
+            .with_for_update()
+        )
+        if row is None:
+            row = ApplicationState(
+                state_key=_DASHBOARD_STATE_KEY,
+                payload=_seed_application_state(),
+            )
+            session.add(row)
+            try:
+                session.flush()
+            except IntegrityError:
+                # A concurrent first request initialized the state row.
+                session.rollback()
+                row = session.scalar(
+                    select(ApplicationState)
+                    .where(ApplicationState.state_key == _DASHBOARD_STATE_KEY)
+                    .with_for_update()
+                )
+                if row is None:
+                    raise
+        state = _decode_application_state(row.payload)
+        result = update(state)
+        row.payload = _encode_application_state(state)
+        session.commit()
+        return result
 
 
 def _severity(level: int) -> str:
@@ -112,6 +202,121 @@ def save_alert(
             )
         )
         session.commit()
+
+
+def save_ingested_events(records: list[dict]) -> None:
+    """Persist normalized inputs and their OCSF mappings in one transaction."""
+    if not records:
+        return
+    with SessionLocal() as session:
+        session.add_all(IngestedEvent(**record) for record in records)
+        session.commit()
+
+
+def persist_queue_message(
+    message_id: str,
+    agent_id: str,
+    hostname: str,
+    records: list[dict],
+    alerts: list[dict],
+) -> bool:
+    """Atomically persist one queue message's effects and its dedupe marker.
+
+    Returns False when another attempt already committed this message. The
+    unique marker and all event/alert rows share one database transaction, so
+    a worker crash cannot commit the effects without also recording completion.
+    """
+    try:
+        with SessionLocal() as session:
+            if session.get(ProcessedQueueMessage, message_id) is not None:
+                return False
+
+            session.add(ProcessedQueueMessage(message_id=message_id))
+            session.flush()
+
+            agent = session.get(Agent, agent_id)
+            now = datetime.now(timezone.utc)
+            if agent is None:
+                session.add(Agent(agent_id=agent_id, hostname=hostname, last_seen=now))
+            else:
+                agent.hostname = hostname
+                agent.last_seen = now
+            session.flush()
+
+            session.add_all(IngestedEvent(**record) for record in records)
+            session.add_all(
+                DetectionAlert(
+                    agent_id=agent_id,
+                    hostname=hostname,
+                    ts=datetime.fromtimestamp(float(alert["ts"]), tz=timezone.utc),
+                    rule_id=int(alert["rule_id"]),
+                    level=int(alert["level"]),
+                    description=str(alert["description"]),
+                    source_ip=alert.get("source_ip"),
+                    log=str(alert.get("log") or "")[:1000],
+                )
+                for alert in alerts
+            )
+            session.commit()
+            return True
+    except IntegrityError:
+        # A concurrent worker may have committed this message after our first
+        # lookup. Treat only that unique-key collision as a duplicate; re-raise
+        # all unrelated integrity errors so the queue retries the message.
+        with SessionLocal() as session:
+            if session.get(ProcessedQueueMessage, message_id) is not None:
+                return False
+        raise
+
+
+def ping_database() -> bool:
+    """Return True when PostgreSQL responds to a trivial query."""
+    try:
+        with SessionLocal() as session:
+            session.execute(select(1))
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def cleanup_ingested_events(retention_days: int = EVENT_RETENTION_DAYS) -> int:
+    """Delete retained event payloads older than the configured window."""
+    if retention_days < 1:
+        raise ValueError("retention_days must be at least 1")
+    cutoff = datetime.now(timezone.utc) - timedelta(days=retention_days)
+    with SessionLocal() as session:
+        result = session.execute(
+            delete(IngestedEvent).where(IngestedEvent.received_at < cutoff)
+        )
+        session.commit()
+        return result.rowcount or 0
+
+
+def get_ingested_events(
+    limit: int = 100,
+    agent_id: Optional[str] = None,
+) -> list[dict]:
+    """Return newest retained normalized events for the authenticated API."""
+    stmt = select(IngestedEvent)
+    if agent_id:
+        stmt = stmt.where(IngestedEvent.agent_id == agent_id)
+    stmt = stmt.order_by(IngestedEvent.id.desc()).limit(max(1, min(limit, 500)))
+
+    with SessionLocal() as session:
+        rows = session.scalars(stmt).all()
+        return [
+            {
+                "id": row.id,
+                "agent_id": row.agent_id,
+                "hostname": row.hostname,
+                "event_time": row.event_time,
+                "source_type": row.source_type,
+                "normalized_event": row.normalized_event,
+                "ocsf_event": row.ocsf_event,
+                "received_at": row.received_at,
+            }
+            for row in rows
+        ]
 
 
 def get_alerts(

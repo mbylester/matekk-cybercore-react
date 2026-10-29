@@ -172,7 +172,17 @@ Keep that window open. In another terminal, check:
 Invoke-RestMethod 'http://127.0.0.1:8000/health'
 ```
 
-The result should include `ok: true`.
+`/health` confirms that FastAPI is responding and reports dependency status. For
+the ingestion pipeline to be ready, check:
+
+```powershell
+Invoke-RestMethod 'http://127.0.0.1:8000/ready'
+```
+
+This returns HTTP 503 until PostgreSQL and, when Redis queueing is enabled, the
+Redis connection and worker are ready. A successful Fluent Bit HTTP response
+means the backend accepted the batch; with queueing enabled, confirm persistence
+through the normalized-events read endpoint as well.
 
 ### 2. Prepare Sysmon
 
@@ -347,7 +357,7 @@ above to verify a particular event. See the official
 | --- | --- | --- |
 | `winevtlog` is an unknown input | The Fluent Bit build may not include the plugin, or the configuration was not saved. | Install the official Windows build and check startup output for configuration errors. |
 | No Sysmon Event ID 11 appears | The file path may not match the active Sysmon rule, or Sysmon may not be installed/running. | Check `Get-Service Sysmon64`, the Operational channel, and the active `FileCreate` rules. |
-| `http_do=-1` or connection refused | Fluent Bit cannot connect to the backend. | Check backend health, port 8000, `SIEM_HOST`, routing, and firewall rules. |
+| `http_do=-1` or connection refused | Fluent Bit cannot connect to the backend. | Check API liveness at `/health`, dependency readiness at `/ready`, port 8000, `SIEM_HOST`, routing, and firewall rules. |
 | HTTP `422 Unprocessable Content` | The request body failed API validation; oversized Fluent Bit chunks previously exceeded the API's 500-record batch limit. | The API now accepts up to 5,000 records per request and processes them in slices of 500. If 422 continues, inspect the response detail for the invalid record field. |
 | HTTP `401` | The collector key does not match the backend key. | Restart the backend after changing `backend\.env`; enter the matching key in Fluent Bit. |
 | HTTP `200`, `alerts: 0` | The batch was accepted, but none of its records matched a rule. | This is normal for benign or generic events. Check the specific alert list for the probe. |

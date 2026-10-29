@@ -10,7 +10,7 @@ import CasesTable from "../components/CasesTable.jsx";
 import StatCard from "../components/StatCard.jsx";
 import Panel from "../components/Panel.jsx";
 import { api } from "../api/client.js";
-import { useLive } from "../context/LiveContext.jsx";
+import { useLiveConnection } from "../context/LiveContext.jsx";
 import { colors } from "../theme.js";
 import { severityColor, statusColor } from "../lib/badges.js";
 import { useToast } from "../context/Toast.jsx";
@@ -26,7 +26,7 @@ export default function Cases({ onOpenPalette }) {
   const [draft, setDraft] = useState({ title: "", severity: "medium" });
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
-  const { connected } = useLive();
+  const { connected } = useLiveConnection();
   const toast = useToast();
 
   useEffect(() => { api.cases().then(setCases).catch(() => {}); }, []);

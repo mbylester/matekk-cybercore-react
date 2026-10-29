@@ -30,11 +30,11 @@ export default function DetectionAgents({ onOpenPalette }) {
     setError("");
     try {
       const [health, agentList, alertList] = await Promise.all([
-        detectionAgentApi.health(),
+        detectionAgentApi.readiness(),
         detectionAgentApi.agents(),
         detectionAgentApi.alerts()
       ]);
-      setConnected(health.ok === true);
+      setConnected(health.ready === true);
       setAgents(agentList);
       setAlerts(alertList);
     } catch (err) {

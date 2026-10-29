@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Grid, Paper, Box, Typography, Table, TableHead, TableBody, TableRow, TableCell, Chip } from "@mui/material";
 import Layout from "../components/Layout.jsx";
+import DataSourceNotice from "../components/DataSourceNotice.jsx";
 import { api } from "../api/client.js";
-import { useLive } from "../context/LiveContext.jsx";
+import { useLiveConnection } from "../context/LiveContext.jsx";
 import { colors } from "../theme.js";
 
 const MAPPING = [
@@ -14,13 +15,16 @@ const MAPPING = [
 
 export default function NistCsf({ onOpenPalette }) {
   const [functions, setFunctions] = useState([]);
-  const { connected } = useLive();
+  const { connected } = useLiveConnection();
 
   useEffect(() => { api.csf().then(setFunctions).catch(() => {}); }, []);
 
   return (
     <Layout title="NIST Cybersecurity Framework 2.0" subtitle="How MATEKK CYBERCORE's modules map to each CSF function"
       connected={connected} onOpenPalette={onOpenPalette}>
+      <DataSourceNotice>
+        This is a reference mapping for the prototype, not an assessment of an organization’s NIST CSF implementation or compliance.
+      </DataSourceNotice>
 
       <Paper sx={{ p: "20px 22px", borderRadius: "16px", mb: 2.5, background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
         <Typography sx={{ fontSize: 15, fontWeight: 700, mb: 2 }}>Function Coverage</Typography>

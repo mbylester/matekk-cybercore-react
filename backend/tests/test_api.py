@@ -27,6 +27,20 @@ def test_agent_reads_are_public(monkeypatch):
     assert client.get("/api/detection/alerts").json() == [{"id": 1}]
 
 
+def test_detection_alert_list_separates_synthetic_events(monkeypatch):
+    seen = []
+    monkeypatch.setattr(
+        routes.database,
+        "get_alerts",
+        lambda *args: seen.append(args) or [],
+    )
+
+    assert client.get("/api/detection/alerts").status_code == 200
+    assert seen[-1][-1] is False
+    assert client.get("/api/detection/alerts?synthetic=true").status_code == 200
+    assert seen[-1][-1] is True
+
+
 def test_event_ingestion_requires_key(monkeypatch):
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
     response = client.post("/api/events", json={

@@ -28,7 +28,9 @@ function toAlert(detection) {
     target: detection.hostname,
     severity,
     status: detection.status,
-    source: "Detection Agent",
+    source: detection.synthetic ? "Synthetic test" : "Detection Agent",
+    synthetic: detection.synthetic,
+    event_id: detection.event_id,
     time: new Date(detection.ts).toISOString(),
     evidence: detection.log
   };
@@ -41,20 +43,21 @@ export default function Alerts({ onOpenPalette }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const sev = params.get("severity") || "all";
+  const synthetic = params.get("synthetic") === "true";
   const { connected } = useLive();
 
   const load = useCallback(async (showLoading = true) => {
     if (showLoading) setLoading(true);
     setError("");
     try {
-      const detections = await detectionAgentApi.alerts();
+      const detections = await detectionAgentApi.alerts(synthetic);
       setAlerts(detections.map(toAlert));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load detection alerts.");
     } finally {
       if (showLoading) setLoading(false);
     }
-  }, []);
+  }, [synthetic]);
 
   useEffect(() => {
     load();
@@ -73,7 +76,7 @@ export default function Alerts({ onOpenPalette }) {
   const groupedShown = useMemo(() => groupDuplicateAlerts(shown), [shown]);
 
   function exportCsv() {
-    const cols = ["id", "title", "classification", "attacker", "target", "severity", "status", "source", "time"];
+    const cols = ["id", "title", "classification", "attacker", "target", "severity", "status", "source", "event_id", "synthetic", "time"];
     const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const csv = [cols.join(","), ...shown.map(a => cols.map(c => esc(a[c])).join(","))].join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
@@ -90,8 +93,33 @@ export default function Alerts({ onOpenPalette }) {
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
       <Paper sx={{ p: "20px 22px", borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
         <Stack direction="row" gap={0.8} flexWrap="wrap" sx={{ mb: 2 }}>
+          {[
+            { value: false, label: "Operational (non-synthetic)" },
+            { value: true, label: "Synthetic tests" }
+          ].map(filter => (
+            <Chip
+              key={String(filter.value)}
+              size="small"
+              label={filter.label}
+              onClick={() => setParams(previous => {
+                const next = new URLSearchParams(previous);
+                if (filter.value) next.set("synthetic", "true");
+                else next.delete("synthetic");
+                return next;
+              })}
+              color={synthetic === filter.value ? "primary" : "default"}
+              variant={synthetic === filter.value ? "filled" : "outlined"}
+            />
+          ))}
+        </Stack>
+        <Stack direction="row" gap={0.8} flexWrap="wrap" sx={{ mb: 2 }}>
           {["all", "critical", "medium", "low"].map(f => (
-            <Chip key={f} size="small" label={f} onClick={() => setParams(f === "all" ? {} : { severity: f })}
+            <Chip key={f} size="small" label={f} onClick={() => setParams(previous => {
+              const next = new URLSearchParams(previous);
+              if (f === "all") next.delete("severity");
+              else next.set("severity", f);
+              return next;
+            })}
               color={sev === f ? "primary" : "default"} variant={sev === f ? "filled" : "outlined"} sx={{ textTransform: "capitalize" }} />
           ))}
         </Stack>

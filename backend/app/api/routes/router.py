@@ -69,8 +69,9 @@ def list_alerts(
     min_level: int = Query(default=0, ge=0, le=15),
     agent_id: Optional[str] = None,
     limit: int = Query(default=100, ge=1, le=1000),
+    synthetic: bool = Query(default=False),
 ):
-    return database.get_alerts(min_level, agent_id, limit)
+    return database.get_alerts(min_level, agent_id, limit, synthetic)
 
 
 @router.get("/detection/agents")

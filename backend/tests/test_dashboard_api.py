@@ -86,6 +86,32 @@ def test_dashboard_read_routes_keep_frontend_shapes(supabase_test_database):
     assert client.get("/api/health").json() == {"ok": True}
 
 
+def test_synthetic_alert_is_separate_from_operational_dashboard(supabase_test_database):
+    with database.SessionLocal() as session:
+        session.add(Agent(agent_id="lab-agent", hostname="lab-host"))
+        session.add(
+            DetectionAlert(
+                agent_id="lab-agent",
+                hostname="lab-host",
+                rule_id=4101,
+                level=6,
+                description="Synthetic lab detection",
+                source_ip=None,
+                event_id="1",
+                synthetic=True,
+                log="Synthetic process event",
+            )
+        )
+        session.commit()
+
+    assert client.get("/api/detection/alerts").json() == []
+    synthetic = client.get("/api/detection/alerts?synthetic=true").json()
+    assert len(synthetic) == 1
+    assert synthetic[0]["synthetic"] is True
+    assert synthetic[0]["event_id"] == "1"
+    assert client.get("/api/alerts").json() == []
+
+
 def test_search_route_preserves_response_contract():
     response = client.post("/api/search", json={"query": "index=alerts"})
 

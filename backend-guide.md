@@ -90,6 +90,12 @@ From the repository root, start FastAPI:
 python -m uvicorn app.main:app --app-dir backend --reload --port 8000
 ```
 
+Apply database migrations before using the updated alert schema:
+
+```powershell
+python -m alembic -c backend\alembic.ini upgrade head
+```
+
 Check health and API documentation:
 
 - Health: `http://localhost:8000/health`
@@ -114,6 +120,7 @@ $body = @{
         @{
             source = "log"
             platform = "linux"
+            synthetic = $true
             log = "Failed password for testuser from 192.0.2.10"
         }
     )
@@ -138,8 +145,12 @@ Read the resulting records:
 
 ```powershell
 Invoke-RestMethod "http://localhost:8000/api/detection/agents"
-Invoke-RestMethod "http://localhost:8000/api/detection/alerts"
+Invoke-RestMethod "http://localhost:8000/api/detection/alerts?synthetic=true"
 ```
+
+The sample event is marked synthetic, so it is hidden from operational alert
+queries by default. Synthetic test alerts can be queried explicitly with
+`?synthetic=true`.
 
 These detection read endpoints currently have no analyst authentication. Keep
 them on a trusted development network until analyst authentication and
@@ -154,6 +165,30 @@ persistence happen in the backend. The checked-in configuration is
 `Microsoft-Windows-Sysmon/Operational`. It can also tail FIM and process
 JSONL files. By default, it sends records to
 `http://127.0.0.1:8000/api/events/fluent-bit` on the same computer.
+
+### Isolated Windows lab collection profile
+
+The default config stays conservative. For an authorized Windows lab VM, the
+additional `collector\fluent-bit-windows-lab.yaml` profile collects Sysmon
+Operational, Security IDs 4624, 4625, 4688, 4720, 4732, and PowerShell
+Operational ID 4104. Security and PowerShell channels can require an elevated
+collector account and appropriate Windows audit policy / PowerShell logging.
+The config contains environment-variable placeholders only; set the same
+private `SIEM_KEY` used by the backend, plus `SIEM_HOST` and `HOSTNAME`, before
+starting it:
+
+```powershell
+$env:SIEM_HOST = "127.0.0.1"
+$env:HOSTNAME = $env:COMPUTERNAME
+$env:FLUENT_BIT_CONFIG = (Join-Path $PWD "collector\fluent-bit-windows-lab.yaml")
+powershell -ExecutionPolicy Bypass -File ".\collector\Start-FluentBit.ps1"
+```
+
+Set `SIEM_KEY` securely in the process environment or allow the launcher to
+read it from the ignored `backend\.env` file. Do not place a real key in YAML,
+source control, terminal screenshots, or chat. This profile filters Security
+and PowerShell events to the requested IDs; Sysmon Operational events remain
+unfiltered.
 
 For a beginner-friendly walkthrough, including multi-computer setup, see
 [Windows Sysmon and Fluent Bit Setup](docs/WINDOWS_SYSMON_FLUENT_BIT_SETUP.md).
@@ -296,10 +331,77 @@ general file-content modification. Sysmon coverage depends on the installed
 Sysmon configuration; this mapping does not make Sysmon a comprehensive file
 integrity monitor.
 
+The normalizer also extracts structured EventData/OCSF-shaped values for
+Security Event IDs 4624 and 4625: `LogonType`, `IpAddress`, and
+`TargetUserName`. Common Windows message labels and nested OCSF
+`src_endpoint.ip` / `user.name` values are accepted. Naive ISO timestamps are
+treated as UTC; epoch timestamps from Fluent Bit are UTC. The stored alert time is the source
+event time when the record provides one; absent timestamps fall back to the
+backend normalization time. A separate receipt timestamp is not stored. The
+current pipeline does not persist every ingested event, so preserve the
+labeled source dataset separately for evaluation.
+
 Windows records are labeled `platform: windows`; the Linux-specific rules
 require an explicit `platform: linux` field and therefore do not run against
 the checked-in Windows collector's records. Routine Sysmon file activity is
 normalized but no longer creates a generic alert.
+
+### Current detection rules and tuning
+
+| Rule | Behavior, data, and logic | Benign explanations and tuning | Severity and alert evidence |
+| --- | --- | --- | --- |
+| 4101 | Sysmon Event ID 1 where an Office parent image launches `cmd`, `cscript`, `mshta`, PowerShell/`pwsh`, or `wscript`; requires parent image, child image, and child command line. | Approved macros, Office add-ins, scripts, or business automation may launch script hosts. Review software publisher, paths, user, command line, and expected workflow. The prototype has no organization allowlist. | Medium (6), heuristic only. Evidence includes parent/child images, command lines, user, PIDs, and process GUIDs when present. |
+| 1201 | Security Event IDs 4625 then 4624 for the same host, source IP, target username, and LogonType 3 or 10, with at least five failures in the prior 300 seconds. Missing/loopback IPs and other logon types are ignored. | Repeated mistyped passwords, shared NAT/VPN addresses, scheduled jobs, and account lockout/recovery can resemble this sequence. Tune failure count/window using labeled baseline data; verify the account and source endpoint. | High (10), correlated indicator, not proof of compromise. Evidence includes host/account/IP/logon type, count/window, the successful event and failed-event messages. |
+| 1001, 1002, 1003 | Linux SSH failed/invalid-user/root-login text rules. | Linux auth log content is required; these do not detect Windows Security logons. | Existing levels; raw message and extracted IP. |
+| 1100 | Five matching Linux SSH failure events from one source IP within 60 seconds. In-memory correlation. | NAT, scanners, and mistyped logins may cause benign matches. | High (10); event count/window and IP. Correlation state is lost on backend restart. |
+| 2001, 2002 | Linux `sudo` command / authentication-failure message patterns. | Linux `sudo` messages only; not Windows UAC or PowerShell. | Existing levels; raw message. |
+| 3002 | Linux FIM changes to selected `/etc` account/SSH configuration paths. | Linux FIM path and change message required. | Critical (12); raw event evidence. |
+| 4001-4004 | Linux process command-line patterns for reverse-shell-like strings, download-to-shell, miner names, and SUID `chmod`. | Linux process command lines only; string matches are heuristic and can have benign examples. | Existing levels; raw command-line evidence. |
+
+Security Event IDs 4688, 4720, and 4732 and PowerShell Event ID 4104 are
+collected by the lab profile but currently do not have detection rules. They
+remain generic log events. In particular, collection of 4104 depends on
+PowerShell Script Block Logging being enabled by authorized lab policy.
+
+All test events can include `synthetic: true`. They are tagged in the alert
+database, excluded from `/api/detection/alerts` and the dashboard's operational
+view by default, and available only when explicitly selecting **Synthetic
+tests** (`?synthetic=true`). Synthetic correlation state is isolated from
+operational events.
+
+### Detection-quality evaluation
+
+The standard-library harness accepts one JSON object per line. Labeled event
+records require `host`, `event_id`, `timestamp`, and `label` (`attack` or
+`benign`). Alert records require `hostname`, `event_id`, and `ts`; they can be
+exported from `/api/detection/alerts` (operational alerts only by default).
+The evaluator performs one-to-one matching by host and event ID within a
+configurable time tolerance (default 300 seconds), reports precision/recall,
+and counts false-positive alerts by host and UTC day. Correlated rules should
+label the event that actually raises the alert (for rule 1201, the successful
+4624 event). Unmatched alerts count as false positives; unmatched labeled
+attack events count as false negatives. The harness is event-level and does
+not replace analyst incident-level review.
+
+```powershell
+python backend\tools\detection_metrics.py `
+  --events .\evaluation\labeled-events.jsonl `
+  --alerts .\evaluation\alerts.jsonl
+```
+
+Build the dataset from a representative normal-use baseline that covers
+different users, logon types, business schedules, maintenance, and expected
+automation. Have a reviewer label events and preserve host, source event ID,
+event timestamp, and rationale. Keep tuning data separate from an evaluation
+period or host set. Then, in an isolated VM snapshot with explicit
+authorization, conduct controlled technique validation and label the observed
+telemetry; restore the snapshot after each test cycle. Do not label synthetic
+API fixture events as real attack evidence. Report true/false positives and
+false negatives with their denominators. Precision = TP/(TP+FP), recall =
+TP/(TP+FN), false-positive rate = labeled benign events that alerted / all
+labeled benign events, and false positives per host/day are computed from the labeled
+evaluation set; do not claim a detection rate without such representative
+labels.
 
 The normalizer is unit/API-tested with representative Sysmon-shaped records.
 An earlier 10-minute check on 2026-10-22 found Event ID 1 process events but

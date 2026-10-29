@@ -64,6 +64,8 @@ def _frontend_alert(alert: dict[str, Any]) -> dict[str, Any]:
         "severity": _severity_label(alert["level"]),
         "status": alert["status"],
         "source": "Detection Agent",
+        "synthetic": alert["synthetic"],
+        "event_id": alert["event_id"],
         "time": alert["ts"],
         "evidence": alert["log"],
     }

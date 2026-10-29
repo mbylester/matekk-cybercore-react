@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, false, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -32,6 +32,8 @@ class DetectionAlert(Base):
     status: Mapped[str] = mapped_column(String(32), default="new", server_default="new")
     description: Mapped[str] = mapped_column(Text)
     source_ip: Mapped[Optional[str]] = mapped_column(String(45))
+    event_id: Mapped[Optional[str]] = mapped_column(String(32))
+    synthetic: Mapped[bool] = mapped_column(default=False, server_default=false())
     log: Mapped[Optional[str]] = mapped_column(Text)
 
     agent: Mapped["Agent"] = relationship(back_populates="alerts")

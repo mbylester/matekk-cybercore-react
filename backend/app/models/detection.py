@@ -1,5 +1,5 @@
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Annotated, Literal, Union
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -18,6 +18,10 @@ class DetectionEvent(BaseModel):
     event_id: str | None = None
     channel: str | None = None
     provider: str | None = None
+    synthetic: bool = False
+    logon_type: str | None = None
+    ip_address: str | None = None
+    target_user_name: str | None = None
 
     @field_validator("ts", mode="before")
     @classmethod
@@ -26,7 +30,10 @@ class DetectionEvent(BaseModel):
             try:
                 return float(value)
             except ValueError:
-                return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+                parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+                if parsed.tzinfo is None:
+                    parsed = parsed.replace(tzinfo=timezone.utc)
+                return parsed.timestamp()
         return value
 
 

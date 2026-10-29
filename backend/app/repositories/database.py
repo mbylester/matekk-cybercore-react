@@ -97,6 +97,8 @@ def save_alert(
     desc: str,
     ip: Optional[str],
     log: str,
+    event_id: Optional[str] = None,
+    synthetic: bool = False,
 ) -> None:
     with SessionLocal() as session:
         session.add(
@@ -108,6 +110,8 @@ def save_alert(
                 level=level,
                 description=desc,
                 source_ip=ip,
+                event_id=event_id,
+                synthetic=synthetic,
                 log=log[:1000],
             )
         )
@@ -118,8 +122,10 @@ def get_alerts(
     min_level: int = 0,
     agent_id: Optional[str] = None,
     limit: int = 100,
+    synthetic: bool = False,
 ) -> list[dict]:
     stmt = select(DetectionAlert).where(DetectionAlert.level >= min_level)
+    stmt = stmt.where(DetectionAlert.synthetic.is_(synthetic))
 
     if agent_id:
         stmt = stmt.where(DetectionAlert.agent_id == agent_id)
@@ -139,6 +145,8 @@ def get_alerts(
                 "status": alert.status,
                 "description": alert.description,
                 "source_ip": alert.source_ip,
+                "event_id": alert.event_id,
+                "synthetic": alert.synthetic,
                 "log": alert.log,
             }
             for alert in alerts
@@ -167,6 +175,8 @@ def update_alert_status(alert_id: str, status: Optional[str]) -> Optional[dict]:
             "status": alert.status,
             "description": alert.description,
             "source_ip": alert.source_ip,
+            "event_id": alert.event_id,
+            "synthetic": alert.synthetic,
             "log": alert.log,
         }
 

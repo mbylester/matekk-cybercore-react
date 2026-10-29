@@ -1,11 +1,23 @@
+import pytest
+
 from app.ingestion.normalization import normalize_event
 from app.models.detection import Batch
 from app.services import detection_engine
 
 
+@pytest.fixture(autouse=True)
+def clear_correlation_state():
+    detection_engine._hits.clear()
+    detection_engine._windows_logon_failures.clear()
+    yield
+    detection_engine._hits.clear()
+    detection_engine._windows_logon_failures.clear()
+
+
 def _analyze(monkeypatch, record):
     saved = []
     monkeypatch.setattr(detection_engine, "save_alert", lambda *args: saved.append(args))
+    record.setdefault("synthetic", True)
     event = normalize_event(record)
     batch = Batch(agent_id="endpoint-01", hostname="workstation-01", events=[event])
     return detection_engine.analyze(batch, batch.events[0]), saved
@@ -39,11 +51,12 @@ def test_office_parent_spawning_script_host_alerts_with_context(monkeypatch):
         6,
         "Office application launched a script-capable child",
     )
-    assert "ParentImage=C:\\Program Files\\Microsoft Office\\root\\Office16\\WINWORD.EXE" in saved[0][-1]
-    assert "Image=C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" in saved[0][-1]
-    assert "CommandLine=powershell.exe -NoProfile -File C:\\Users\\demo\\report.ps1" in saved[0][-1]
-    assert "User=DEMO\\analyst" in saved[0][-1]
-    assert "ParentProcessId=1234" in saved[0][-1]
+    assert "ParentImage=C:\\Program Files\\Microsoft Office\\root\\Office16\\WINWORD.EXE" in saved[0][7]
+    assert "Image=C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" in saved[0][7]
+    assert "CommandLine=powershell.exe -NoProfile -File C:\\Users\\demo\\report.ps1" in saved[0][7]
+    assert "User=DEMO\\analyst" in saved[0][7]
+    assert "ParentProcessId=1234" in saved[0][7]
+    assert saved[0][9] is True
 
 
 def test_benign_process_lookalikes_do_not_alert(monkeypatch):
@@ -62,6 +75,32 @@ def test_benign_process_lookalikes_do_not_alert(monkeypatch):
                 "Process Create:\n"
                 "Image: C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\n"
                 "ParentImage: C:\\Windows\\explorer.exe"
+            ),
+        },
+        {
+            "EventID": 1,
+            "Message": (
+                "Process Create:\n"
+                "Image: C:\\Program Files\\Microsoft Office\\root\\Office16\\OfficeClickToRun.exe\n"
+                "CommandLine: OfficeClickToRun.exe /update\n"
+                "ParentImage: C:\\Program Files\\Microsoft Office\\root\\Office16\\WINWORD.EXE"
+            ),
+        },
+        {
+            "EventID": 1,
+            "Message": (
+                "Process Create:\n"
+                "Image: C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\n"
+                "CommandLine: powershell.exe -NoProfile -File C:\\Admin\\maintenance.ps1\n"
+                "ParentImage: C:\\Windows\\explorer.exe"
+            ),
+        },
+        {
+            "EventID": 1,
+            "Message": (
+                "Process Create:\n"
+                "Image: C:\\Windows\\System32\\wscript.exe\n"
+                "ParentImage: C:\\Program Files\\Microsoft Office\\root\\Office16\\EXCEL.EXE"
             ),
         },
         {
@@ -125,3 +164,199 @@ def test_ordinary_sysmon_file_creation_is_not_an_attack_alert(monkeypatch):
 
     assert count == 0
     assert saved == []
+
+
+def _windows_logon(event_id, ts, synthetic=True, **event_data):
+    return {
+        "EventID": event_id,
+        "Channel": "Security",
+        "timestamp": ts,
+        "synthetic": synthetic,
+        "EventData": event_data,
+        "Message": f"Windows Security event {event_id}",
+    }
+
+
+def test_repeated_windows_failures_followed_by_same_user_success_alerts(monkeypatch):
+    total = 0
+    for index in range(5):
+        count, _ = _analyze(
+            monkeypatch,
+            _windows_logon(
+                4625,
+                1_800_000_000 + index * 10,
+                LogonType="3",
+                IpAddress="192.0.2.55",
+                TargetUserName="lab-user",
+            ),
+        )
+        total += count
+    assert total == 0
+
+    count, saved = _analyze(
+        monkeypatch,
+        _windows_logon(
+            4624,
+            1_800_000_060,
+            LogonType="3",
+            IpAddress="192.0.2.55",
+            TargetUserName="LAB-USER",
+        ),
+    )
+
+    assert count == 1
+    assert saved[0][3:6] == (
+        1201,
+        10,
+        "Repeated Windows logon failures followed by success",
+    )
+    assert saved[0][6] == "192.0.2.55"
+    assert saved[0][8] == "4624"
+    assert saved[0][9] is True
+    assert "FailureCount=5" in saved[0][7]
+    assert "LogonType=3" in saved[0][7]
+    assert "TargetUserName=LAB-USER" in saved[0][7]
+
+
+def test_few_mistyped_passwords_and_admin_logon_are_benign(monkeypatch):
+    for index in range(3):
+        count, saved = _analyze(
+            monkeypatch,
+            _windows_logon(
+                4625,
+                1_800_000_000 + index * 10,
+                LogonType="10",
+                IpAddress="192.0.2.70",
+                TargetUserName="admin-user",
+            ),
+        )
+        assert count == 0
+        assert saved == []
+
+    count, saved = _analyze(
+        monkeypatch,
+        _windows_logon(
+            4624,
+            1_800_000_040,
+            LogonType="10",
+            IpAddress="192.0.2.70",
+            TargetUserName="admin-user",
+        ),
+    )
+    assert count == 0
+    assert saved == []
+
+
+def test_synthetic_and_operational_logon_events_never_correlate(monkeypatch):
+    for index in range(5):
+        _analyze(
+            monkeypatch,
+            _windows_logon(
+                4625,
+                1_800_000_000 + index,
+                synthetic=True,
+                LogonType="3",
+                IpAddress="192.0.2.80",
+                TargetUserName="lab-user",
+            ),
+        )
+
+    count, saved = _analyze(
+        monkeypatch,
+        _windows_logon(
+            4624,
+            1_800_000_010,
+            synthetic=False,
+            LogonType="3",
+            IpAddress="192.0.2.80",
+            TargetUserName="lab-user",
+        ),
+    )
+    assert count == 0
+    assert saved == []
+
+    count, saved = _analyze(
+        monkeypatch,
+        _windows_logon(
+            4624,
+            1_800_000_011,
+            synthetic=True,
+            LogonType="3",
+            IpAddress="192.0.2.80",
+            TargetUserName="lab-user",
+        ),
+    )
+    assert count == 1
+    assert saved[0][9] is True
+
+
+def test_synthetic_ssh_failures_do_not_contribute_to_operational_correlation(monkeypatch):
+    for index in range(4):
+        _analyze(
+            monkeypatch,
+            {
+                "source": "log",
+                "platform": "linux",
+                "synthetic": True,
+                "timestamp": 1_800_000_000 + index,
+                "log": "Failed password for demo from 192.0.2.100",
+            },
+        )
+
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "source": "log",
+            "platform": "linux",
+            "synthetic": False,
+            "timestamp": 1_800_000_010,
+            "log": "Failed password for demo from 192.0.2.100",
+        },
+    )
+
+    assert count == 1
+    assert saved[0][3] == 1001
+
+
+def test_ocsf_authentication_fields_and_naive_time_are_normalized_as_utc():
+    event = normalize_event(
+        {
+            "class_uid": 3002,
+            "event_id": "4625",
+            "time": "2027-01-15T12:00:00",
+            "user": {"name": "lab-user"},
+            "src_endpoint": {"ip": "192.0.2.90"},
+            "logon_type": 10,
+            "synthetic": True,
+            "message": "Authentication failure",
+        }
+    )
+
+    assert event["event_id"] == "4625"
+    assert event["logon_type"] == "10"
+    assert event["ip_address"] == "192.0.2.90"
+    assert event["target_user_name"] == "lab-user"
+    assert event["synthetic"] is True
+    assert event["ts"] == 1_800_014_400
+
+
+def test_security_message_labels_are_mapped_to_structured_logon_fields():
+    event = normalize_event(
+        {
+            "EventID": 4625,
+            "Channel": "Security",
+            "timestamp": "2027-01-15T12:00:00Z",
+            "Message": (
+                "Logon Type: 10\n"
+                "Source Network Address: 192.0.2.91\n"
+                "TargetUserName: lab-user"
+            ),
+        }
+    )
+
+    assert event["platform"] == "windows"
+    assert event["event_id"] == "4625"
+    assert event["logon_type"] == "10"
+    assert event["ip_address"] == "192.0.2.91"
+    assert event["target_user_name"] == "lab-user"
+    assert event["ts"] == 1_800_014_400

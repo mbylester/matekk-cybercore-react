@@ -1,14 +1,18 @@
 from collections import defaultdict, deque
-import ntpath
 
 from ..repositories.database import save_alert
 from ..models.detection import Event, Batch
 from ..rules.rule import RULES, CORRELATION
 
-_hits: dict = defaultdict(deque)  # group -> deque of (ts, ip)
+_hits: dict = defaultdict(deque)
+_windows_logon_failures: dict = defaultdict(deque)
 
 def analyze(batch: Batch, ev: Event) -> int:
     """Run one event through the rules. Returns the number of alerts raised."""
+    windows_logon_alerts = _correlate_windows_logon(batch, ev)
+    if windows_logon_alerts:
+        return windows_logon_alerts
+
     fired = 0
     for rule in RULES:
         if rule["source"] != ev.source:
@@ -30,7 +34,8 @@ def analyze(batch: Batch, ev: Event) -> int:
             evidence = ev.log
 
         save_alert(batch.agent_id, batch.hostname, ev.ts,
-                   rule["id"], rule["level"], rule["desc"], ip, evidence)
+                   rule["id"], rule["level"], rule["desc"], ip, evidence,
+                   ev.event_id, ev.synthetic)
         fired += 1
 
         group = rule.get("group")
@@ -38,6 +43,72 @@ def analyze(batch: Batch, ev: Event) -> int:
             fired += _correlate(batch, ev, group, ip)
         break  # first match wins
     return fired
+
+
+def _correlate_windows_logon(batch: Batch, ev: Event) -> int:
+    if ev.platform != "windows" or ev.source != "log":
+        return 0
+    if ev.event_id not in {"4624", "4625"}:
+        return 0
+
+    logon_type = getattr(ev, "logon_type", None)
+    source_ip = getattr(ev, "ip_address", None)
+    username = getattr(ev, "target_user_name", None)
+    if logon_type not in {"3", "10"} or not source_ip or source_ip in {"-", "::1", "127.0.0.1"}:
+        return 0
+    if not username or username in {"-", "ANONYMOUS LOGON"}:
+        return 0
+
+    key = (
+        batch.hostname.casefold(),
+        source_ip.casefold(),
+        username.casefold(),
+        logon_type,
+        ev.synthetic,
+    )
+    failures = _windows_logon_failures[key]
+    corr = CORRELATION["windows_logon"]
+    window = corr["window"]
+    failures = deque(
+        (ts, evidence)
+        for ts, evidence in failures
+        if 0 <= ev.ts - ts <= window
+    )
+
+    if ev.event_id == "4625":
+        failures.append((ev.ts, ev.log))
+        while len(failures) > corr["count"]:
+            failures.popleft()
+        _windows_logon_failures[key] = failures
+        return 0
+
+    if len(failures) < corr["count"]:
+        _windows_logon_failures[key] = failures
+        return 0
+
+    failed_evidence = "\n".join(
+        f"4625 failure {index}: {entry}" for index, (_, entry) in enumerate(failures, 1)
+    )
+    evidence = (
+        f"Host={batch.hostname}; TargetUserName={username}; "
+        f"IpAddress={source_ip}; LogonType={logon_type}; "
+        f"WindowSeconds={window}; FailureCount={len(failures)}; "
+        f"SuccessEventID=4624; Success={ev.log}; Failures={failed_evidence}"
+    )
+    save_alert(
+        batch.agent_id,
+        batch.hostname,
+        ev.ts,
+        corr["id"],
+        corr["level"],
+        corr["desc"],
+        source_ip,
+        evidence,
+        ev.event_id,
+        ev.synthetic,
+    )
+    del _windows_logon_failures[key]
+    return 1
 
 
 def _process_evidence(ev: Event) -> str:
@@ -66,13 +137,15 @@ def _process_evidence(ev: Event) -> str:
 
 def _correlate(batch: Batch, ev: Event, group: str, ip: str) -> int:
     corr = CORRELATION[group]
-    q = _hits[(group, ip)]
+    key = (group, ip, batch.hostname.casefold(), ev.synthetic)
+    q = _hits[key]
     q.append(ev.ts)
     while q and ev.ts - q[0] > corr["window"]:
         q.popleft()
     if len(q) < corr["count"]:
         return 0
     save_alert(batch.agent_id, batch.hostname, ev.ts, corr["id"], corr["level"],
-               corr["desc"], ip, f"{len(q)} events in {corr['window']}s from {ip}")
-    q.clear()  # avoid re-alerting on every following event
+           corr["desc"], ip, f"{len(q)} events in {corr['window']}s from {ip}",
+           ev.event_id, ev.synthetic)
+    q.clear()
     return 1

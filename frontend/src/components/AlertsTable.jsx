@@ -39,6 +39,7 @@ export default function AlertsTable({
         <Stack direction="row" gap={0.8} alignItems="center">
           <Box><Typography sx={{ fontSize: 13, fontWeight: 600 }}>{info.getValue()}</Typography><Typography sx={{ fontSize: 11, color: colors.textFaint, mt: 0.3 }}>{info.row.original.alert.classification}</Typography></Box>
           {info.row.original.events.length > 1 && <Chip size="small" label={`x${info.row.original.events.length} events`} />}
+          {info.row.original.alert.synthetic && <Chip size="small" color="info" label="Synthetic test" />}
         </Stack>
       )
     }),

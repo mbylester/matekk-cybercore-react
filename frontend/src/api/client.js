@@ -59,7 +59,7 @@ export const api = {
 export const detectionAgentApi = {
   health: () => get("/health"),
   agents: () => get("/detection/agents"),
-  alerts: () => get("/detection/alerts")
+  alerts: (synthetic = false) => get(`/detection/alerts?synthetic=${synthetic}`)
 };
 
 /**

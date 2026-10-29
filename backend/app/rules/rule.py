@@ -31,6 +31,7 @@ def _office_spawned_script_host(event: ProcessEvent) -> bool:
     return (
         ntpath.basename(event.parent_process_name or "").lower() in parents
         and ntpath.basename(event.process_name or "").lower() in children
+        and bool(event.command_line)
     )
 
 
@@ -73,4 +74,11 @@ for _r in RULES:
 CORRELATION = {
     "ssh_fail": dict(id=1100, level=10, count=5, window=60,
                      desc="SSH brute force: repeated failures from same source"),
+    "windows_logon": dict(
+        id=1201,
+        level=10,
+        count=5,
+        window=300,
+        desc="Repeated Windows logon failures followed by success",
+    ),
 }

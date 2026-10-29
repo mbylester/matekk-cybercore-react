@@ -1,14 +1,31 @@
 import re
 import time
+from datetime import datetime, timezone
 
-SYSMON_FIELD_PATTERN = re.compile(r"^(\w+):\s*(.*)$", re.MULTILINE)
+KEY_VALUE_PATTERN = re.compile(r"^[ \t]*([^:\r\n]+):[ \t]*(.*?)[ \t]*$", re.MULTILINE)
+
+
+def _key(value: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", value.lower())
+
+
+def _flatten_fields(value: dict, prefix: str = "") -> dict[str, object]:
+    result = {}
+    for name, item in value.items():
+        path = f"{prefix}.{name}" if prefix else str(name)
+        if isinstance(item, dict):
+            result.update(_flatten_fields(item, path))
+        else:
+            result[_key(str(name))] = item
+            result[_key(path)] = item
+    return result
 
 
 def parse_sysmon_message(message: str) -> dict:
-    """Parse Sysmon's 'Key: Value' block into a dict."""
+    """Parse a Windows Event Log message containing named fields."""
     if not message:
         return {}
-    return {k: v.strip() for k, v in SYSMON_FIELD_PATTERN.findall(message)}
+    return {_key(k): v.strip() for k, v in KEY_VALUE_PATTERN.findall(message)}
 
 
 def _parse_pid(value: str | None) -> int | None:
@@ -20,22 +37,84 @@ def _parse_pid(value: str | None) -> int | None:
         return None
 
 
+def _timestamp(value: object) -> float:
+    if value is None or value == "":
+        return time.time()
+    if isinstance(value, datetime):
+        parsed = value
+    elif isinstance(value, (int, float)):
+        return float(value)
+    else:
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.timestamp()
+
+
+def _record_fields(record: dict, message: str) -> dict[str, object]:
+    fields = _flatten_fields(record)
+    for name in ("EventData", "event_data", "data", "ocsf"):
+        nested = record.get(name)
+        if isinstance(nested, dict):
+            fields.update(_flatten_fields(nested))
+        elif isinstance(nested, list):
+            for entry in nested:
+                if isinstance(entry, dict):
+                    field_name = entry.get("Name") or entry.get("name")
+                    if field_name:
+                        fields[_key(str(field_name))] = entry.get("Value", entry.get("value"))
+    fields.update(parse_sysmon_message(message))
+    return fields
+
+
+def _pick(fields: dict[str, object], *names: str) -> str | None:
+    for name in names:
+        value = fields.get(_key(name))
+        if value is not None and str(value).strip():
+            return str(value).strip()
+    return None
+
+
+def _synthetic(record: dict, fields: dict[str, object]) -> bool:
+    value = record.get("synthetic", record.get("is_synthetic", fields.get("synthetic")))
+    return value is True or (isinstance(value, str) and value.lower() in {"true", "1", "yes"})
+
+
 def normalize_event(rec: dict) -> dict:
     """Turn a raw winlog/tail record into a dict matching one of
-    LogEvent / FimEvent / ProcessEvent, keyed by 'source'."""
-    raw_event_id = rec.get("EventID") or rec.get("event_id")
+    LogEvent / FimEvent / ProcessEvent, keyed by 'source'.
+
+    Windows Event Log records and OCSF-shaped records are accepted. Naive ISO
+    timestamps are interpreted as UTC; Fluent Bit epoch timestamps are UTC.
+    """
+    raw_event_id = rec.get("EventID") or rec.get("event_id") or rec.get("event_code")
     event_id = str(raw_event_id) if raw_event_id is not None else None
     message = rec.get("Message") or rec.get("message") or ""
-    ts = rec.get("timestamp") or rec.get("time") or rec.get("EventTime") or time.time()
+    ts = _timestamp(
+        rec.get("timestamp")
+        if rec.get("timestamp") is not None
+        else rec.get("time", rec.get("EventTime"))
+    )
     channel = rec.get("Channel") or rec.get("channel")
     provider = rec.get("SourceName") or rec.get("ProviderName") or rec.get("provider")
     platform = rec.get("platform")
     if not platform and (event_id or (channel and "sysmon" in channel.lower())):
         platform = "windows"
+    fields = _record_fields(rec, message)
+    synthetic = _synthetic(rec, fields)
 
     # Sysmon Event ID 1: Process Create
     if event_id == "1":
-        fields = parse_sysmon_message(message)
+        image = _pick(fields, "Image", "process.file.path", "process.name")
+        parent_image = _pick(
+            fields,
+            "ParentImage",
+            "process.parent_process.file.path",
+            "process.parent_process.name",
+        )
         return {
             "source": "process",
             "ts": ts,
@@ -43,15 +122,18 @@ def normalize_event(rec: dict) -> dict:
             "event_id": event_id,
             "channel": channel,
             "provider": provider,
-            "process_name": fields.get("Image"),
-            "command_line": fields.get("CommandLine") or fields.get("Image"),
-            "pid": _parse_pid(fields.get("ProcessId")),
-            "parent_process_name": fields.get("ParentImage"),
-            "parent_process_id": _parse_pid(fields.get("ParentProcessId")),
-            "parent_command_line": fields.get("ParentCommandLine"),
-            "process_guid": fields.get("ProcessGuid"),
-            "parent_process_guid": fields.get("ParentProcessGuid"),
-            "user": fields.get("User"),
+            "synthetic": synthetic,
+            "process_name": image,
+            "command_line": _pick(fields, "CommandLine", "process.cmd_line"),
+            "pid": _parse_pid(_pick(fields, "ProcessId", "process.pid")),
+            "parent_process_name": parent_image,
+            "parent_process_id": _parse_pid(
+                _pick(fields, "ParentProcessId", "process.parent_process.pid")
+            ),
+            "parent_command_line": _pick(fields, "ParentCommandLine"),
+            "process_guid": _pick(fields, "ProcessGuid"),
+            "parent_process_guid": _pick(fields, "ParentProcessGuid"),
+            "user": _pick(fields, "User", "actor.user.name"),
             "action": "create",
         }
 
@@ -63,8 +145,7 @@ def normalize_event(rec: dict) -> dict:
         "26": "deleted",
     }
     if event_id in change_types:
-        fields = parse_sysmon_message(message)
-        file_path = fields.get("TargetFilename")
+        file_path = _pick(fields, "TargetFilename")
         if file_path:
             return {
                 "source": "fim",
@@ -73,10 +154,29 @@ def normalize_event(rec: dict) -> dict:
                 "event_id": event_id,
                 "channel": channel,
                 "provider": provider,
+                "synthetic": synthetic,
                 "file_path": file_path,
                 "change_type": change_types[event_id],
-                "user": fields.get("User"),
+                "user": _pick(fields, "User"),
             }
+
+    if event_id in {"4624", "4625"}:
+        logon_type = _pick(fields, "LogonType", "logon_type")
+        ip_address = _pick(fields, "IpAddress", "SourceNetworkAddress", "src_endpoint.ip")
+        target_user = _pick(fields, "TargetUserName", "TargetAccountName", "user.name")
+        return {
+            "source": "log",
+            "ts": ts,
+            "platform": platform or "windows",
+            "event_id": event_id,
+            "channel": channel,
+            "provider": provider,
+            "synthetic": synthetic,
+            "logon_type": logon_type,
+            "ip_address": ip_address,
+            "target_user_name": target_user,
+            "log": message or str(rec),
+        }
 
     # Preserve structured events already labeled by the FIM/process file inputs.
     source = rec.get("source")
@@ -88,6 +188,7 @@ def normalize_event(rec: dict) -> dict:
             "event_id": event_id or rec.get("event_id"),
             "channel": channel or rec.get("channel"),
             "provider": provider or rec.get("provider"),
+            "synthetic": synthetic,
         }
 
     # Everything else: PowerShell, Setup, Application channels, etc.
@@ -98,5 +199,6 @@ def normalize_event(rec: dict) -> dict:
         "event_id": event_id,
         "channel": channel,
         "provider": provider,
+        "synthetic": synthetic,
         "log": message or str(rec),
     }

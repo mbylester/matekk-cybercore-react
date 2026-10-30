@@ -9,7 +9,7 @@ export default function DataGrid({ cols, rows, onRow, minW = 800 }) {
       <Box sx={{ minWidth: minW }}>
         <Box sx={{ display: "grid", gridTemplateColumns: tpl, borderBottom: `1px solid ${colors.panelBorder}` }}>
           {cols.map(c => (
-            <Box key={c.key} sx={{ p: "8px 10px", fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: colors.textFaint }}>{c.label}</Box>
+            <Box key={c.key} sx={{ p: "8px 10px", fontSize: 11, fontWeight: 700, letterSpacing: "0.03em", color: colors.textFaint }}>{c.label}</Box>
           ))}
         </Box>
         {rows.map((r, i) => (
@@ -43,4 +43,3 @@ export const Bar = ({ value, color = colors.accent, max = 100 }) => (
 );
 
 export const riskColor = v => (v >= 75 ? colors.crit : v >= 45 ? colors.warn : colors.ok);
-

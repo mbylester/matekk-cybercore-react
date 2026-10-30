@@ -2,12 +2,13 @@ import asyncio
 import math
 import random
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from time import perf_counter
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ...repositories import database
 
@@ -16,7 +17,34 @@ _stream_clients: set[asyncio.Queue] = set()
 
 
 class SearchRequest(BaseModel):
-    query: str = ""
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(default="", max_length=512)
+    start_time: datetime | None = None
+    end_time: datetime | None = None
+    hostname: str | None = Field(default=None, max_length=128)
+    agent_id: str | None = Field(default=None, max_length=64)
+    source_type: str | None = Field(default=None, max_length=32)
+    event_id: str | None = Field(default=None, max_length=64)
+    record_type: Literal["all", "events", "alerts"] = "all"
+    limit: int = Field(default=50, ge=1, le=100)
+    offset: int = Field(default=0, ge=0, le=10000)
+
+    @field_validator("start_time", "end_time")
+    @classmethod
+    def normalize_search_time(cls, value: datetime | None) -> datetime | None:
+        if value is not None and value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value
+
+    @model_validator(mode="after")
+    def validate_search_window(self):
+        if self.start_time and self.end_time:
+            if self.start_time >= self.end_time:
+                raise ValueError("start_time must be earlier than end_time")
+            if self.end_time - self.start_time > timedelta(days=90):
+                raise ValueError("search window cannot exceed 90 days")
+        return self
 
 
 class CreateCaseRequest(BaseModel):
@@ -58,11 +86,16 @@ def _frontend_alert(alert: dict[str, Any]) -> dict[str, Any]:
         "id": str(alert["id"]),
         "title": alert["description"],
         "classification": f"Rule #{alert['rule_id']} · {alert['hostname']}",
+        "rule_id": alert["rule_id"],
+        "hostname": alert["hostname"],
+        "user_name": alert.get("user_name"),
         "attacker": alert["source_ip"] or "Unknown",
         "target": alert["hostname"],
         "severity": _severity_label(alert["level"]),
         "status": alert["status"],
         "source": "Detection Agent",
+        "synthetic": alert["synthetic"],
+        "event_id": alert["event_id"],
         "time": alert["ts"],
         "evidence": alert["log"],
     }
@@ -146,15 +179,33 @@ def get_network():
 
 @router.post("/search")
 def search(body: SearchRequest):
+    end_time = body.end_time or datetime.now(timezone.utc)
+    start_time = body.start_time or end_time - timedelta(hours=24)
+    if start_time >= end_time:
+        raise HTTPException(status_code=422, detail="start_time must be earlier than end_time")
+    if end_time - start_time > timedelta(days=90):
+        raise HTTPException(status_code=422, detail="search window cannot exceed 90 days")
+
+    started_at = perf_counter()
+    result = database.search_records(
+        query=body.query,
+        start_time=start_time,
+        end_time=end_time,
+        hostname=body.hostname,
+        agent_id=body.agent_id,
+        source_type=body.source_type,
+        event_id=body.event_id,
+        record_type=body.record_type,
+        limit=body.limit,
+        offset=body.offset,
+    )
     return {
         "query": body.query,
-        "tookMs": 42,
-        "results": [
-            {"src_ip": "172.16.22.7", "count": 18},
-            {"src_ip": "172.16.22.6", "count": 42},
-            {"src_ip": "172.16.22.5", "count": 25},
-            {"src_ip": "172.16.22.13", "count": 15},
-        ],
+        "source": "postgresql",
+        "tookMs": round((perf_counter() - started_at) * 1000, 2),
+        "start_time": start_time,
+        "end_time": end_time,
+        **result,
     }
 
 

@@ -344,8 +344,7 @@ remain optional until there is a concrete need.
   relational constraints justify it.
 
 ### 6. Make detections testable and traceable
-
-**Status: Partially complete**
+**Status: Implemented for the current curated rules; broader production validation remains**
 
 **Tools**
 
@@ -361,19 +360,30 @@ remain optional until there is a concrete need.
 
 - Give each rule an ID, description, severity, source requirements, and tests
   for both matches and non-matches.
-- Map rules to ATT&CK techniques and show rule-backed coverage, not fabricated
-  counts.
-- Test event volume/correlation thresholds against representative data and
-  document expected false positives.
+- Rule-backed ATT&CK mappings live with loaded rule metadata. The
+  `/api/detection/coverage` endpoint derives mapped rule IDs from those rules
+  and reports named tests plus collector-profile event coverage; unmapped
+  patterns are not counted, and coverage does not claim observed attacks.
+- Positive and nearby negative pytest samples cover the current deterministic
+  Linux and curated Windows rules. Correlation thresholds and expiry boundaries
+  are tested. Expected benign matches and tuning guidance are documented in
+  [`backend/app/rules/SIGMA_SUBSET.md`](../backend/app/rules/SIGMA_SUBSET.md).
+- The MITRE page displays backend rule/test/telemetry coverage rather than
+  bundled example technique counts. Dashboard coverage labels do not imply
+  detections or measured effectiveness.
 - Keep response actions separate from detection logic.
 - Existing deterministic patterns include SSH authentication failures and
   brute-force correlation, suspicious sudo activity, monitored-file changes,
   and selected suspicious process command lines. They are not comprehensive
-  attack coverage; add representative tests and accurate ATT&CK mappings.
+  attack coverage. Only patterns with a defensible ATT&CK relationship are
+  mapped; broad sudo and file-change signals intentionally remain unmapped.
+- Remaining: validate rule quality against independently labeled deployment
+  data, measure precision/recall and real-world false-positive rates, and add
+  a Linux collector profile before claiming Linux telemetry coverage.
 
 ### 7. Add search and investigation
 
-**Status: Partially implemented**
+**Status: Implemented for initial PostgreSQL-backed investigation; OpenSearch remains optional**
 
 **Tools**
 
@@ -384,13 +394,25 @@ remain optional until there is a concrete need.
 
 **Work and exit criteria**
 
-- Implement time-bounded search, filters, pagination, and safe query validation.
-- Define which records are authoritative in PostgreSQL and which event
-  documents are indexed in OpenSearch.
-- Plan index mappings, retention, and reindexing before relying on search in
-  investigations.
+- `POST /api/search` searches retained normalized events and detection alerts
+  in PostgreSQL. PostgreSQL is authoritative; this endpoint does not read or
+  write an OpenSearch index.
+- Searches default to the previous 24 hours and require a positive time range
+  no longer than 90 days. Literal case-insensitive text, hostname, agent,
+  source type, event ID, and record-type filters are supported, with bounded
+  offset pagination. Query text is not an SPL, SQL, or OpenSearch query.
+- Normalized events use the configured `EVENT_RETENTION_DAYS` cleanup. Alert
+  retention is not currently automated, so operators must account for that
+  separately when planning storage and retention.
+- Before enabling OpenSearch for investigations, define an event/alert mapping
+  (`@timestamp`, record type and PostgreSQL ID, agent, hostname, source type,
+  event ID, normalized event/OCSF data, and alert details), align index
+  retention with PostgreSQL retention, and provide an idempotent reindex path
+  from PostgreSQL. PostgreSQL remains the source of truth; OpenSearch is not
+  currently required by the application.
 - Keep OpenSearch optional until measured query volume or latency justifies
-  operating it.
+  operating it. The initial PostgreSQL search has not been validated as a
+  high-volume or production-scale investigation store.
 
 ### 8. Manage alerts and cases
 

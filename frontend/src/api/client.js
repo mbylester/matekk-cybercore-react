@@ -35,6 +35,7 @@ export const api = {
   createCase: (body) => post("/cases", body),
   updateCase: (id, body) => patch(`/cases/${id}`, body),
   mitre: () => get("/mitre"),
+  detectionCoverage: () => get("/detection/coverage"),
   iocs: () => get("/iocs"),
   assets: () => get("/assets"),
   playbooks: () => get("/playbooks"),
@@ -48,14 +49,25 @@ export const api = {
   volume: () => get("/volume"),
   csf: () => get("/csf"),
   network: () => get("/network"),
-  search: (query) => fetch(`${BASE}/search`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ query })
-  }).then(r => {
-    if (!r.ok) throw new Error(`POST /search failed: ${r.status}`);
-    return r.json();
-  }),
+  search: (filters) => {
+    const body = typeof filters === "string" ? { query: filters } : filters;
+    return fetch(`${BASE}/search`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    }).then(async response => {
+      const payload = await response.json();
+      if (!response.ok) {
+        const detail = typeof payload.detail === "string"
+          ? payload.detail
+          : Array.isArray(payload.detail)
+            ? payload.detail.map(item => item.msg).join("; ")
+            : `HTTP ${response.status}`;
+        throw new Error(`Search failed: ${detail}`);
+      }
+      return payload;
+    });
+  },
   setAlertStatus: (id, status) => patch(`/alerts/${id}`, { status })
 };
 
@@ -69,7 +81,10 @@ export const detectionAgentApi = {
   agents: () => get("/detection/agents"),
   alerts: (filters = {}) => {
     const query = new URLSearchParams();
-    Object.entries(filters).forEach(([key, value]) => {
+    const alertFilters = typeof filters === "boolean"
+      ? { synthetic: filters }
+      : filters;
+    Object.entries(alertFilters).forEach(([key, value]) => {
       if (value !== undefined && value !== null && value !== "") {
         query.set(key, String(value));
       }

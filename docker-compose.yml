@@ -1,13 +1,11 @@
 # Local development services. FastAPI uses DATABASE_URL for PostgreSQL and can
 # use the Redis service for queued ingestion when REDIS_EVENT_QUEUE_ENABLED=true.
 # OpenSearch and MinIO are included for future work and are not wired in yet.
-# The sample credentials and unauthenticated Redis port are local-development
+# The sample credentials and unauthenticated Redis service are local-development
 # settings only; do not expose these services to an untrusted network.
 #
 # Usage:  docker compose up -d
 #
-version: "3.8"
-
 services:
   postgres:
     image: postgres:16-alpine
@@ -16,13 +14,25 @@ services:
       POSTGRES_USER: matekk
       POSTGRES_PASSWORD: matekk
       POSTGRES_DB: cybercore
-    ports: ["5432:5432"]
+    ports: ["127.0.0.1:5432:5432"]
     volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U matekk -d cybercore"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    ports: ["6379:6379"]
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: ["redisdata:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   opensearch:
     image: opensearchproject/opensearch:2.17.0
@@ -49,5 +59,6 @@ services:
 
 volumes:
   pgdata:
+  redisdata:
   osdata:
   miniodata:

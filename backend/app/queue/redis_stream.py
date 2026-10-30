@@ -1593,7 +1593,13 @@ def process_event_batch(
         description: str,
         source_ip: str | None,
         log: str,
+        event_id: str,
+        synthetic: bool,
     ) -> None:
+        if event_id and f"EventID={event_id}" not in log:
+            log = f"{log}; EventID={event_id}"
+        if event_id or synthetic:
+            log = f"{log}; Synthetic={synthetic}"
         alert_records.append(
             {
                 "agent_id": alert_agent_id,

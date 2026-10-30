@@ -91,14 +91,14 @@ Review the generated migration before applying it. Then apply pending
 migrations and verify the current revision:
 
 ```powershell
-python -m alembic -c backend\alembic.ini upgrade head
+python -m alembic -c backend\alembic.ini upgrade heads
 python -m alembic -c backend\alembic.ini current
 ```
 
 The initial migration is `30e912bf5eb7_initial_schema.py`. Later migrations add
 persistent alert status, the `ingested_events` table, and the
-`application_state` table. Apply
-`alembic upgrade head` to bring a database up to date. Migrations update the
+`application_state` table. This repository currently has multiple migration
+heads; apply `alembic upgrade heads` to bring every branch up to date. Migrations update the
 schema; the dashboard's bundled demo data is seeded into `application_state`
 on first use. Migrations do not import or recover prior in-memory changes or
 data from local SQLite files.

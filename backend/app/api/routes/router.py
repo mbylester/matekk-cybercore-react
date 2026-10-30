@@ -13,6 +13,7 @@ from ...core.security import require_event_read_key, require_key
 from ...ingestion.normalization import normalize_event
 from ...ingestion.records import event_records as _event_records
 from ...models.detection import Batch as DetectionBatch
+from ...services.mitre_coverage import get_mitre_coverage
 from .dashboard import router as dashboard_router
 
 from ...queue.redis_stream import (
@@ -207,3 +208,9 @@ def list_alerts(
 @router.get("/detection/agents")
 def list_agents():
     return database.get_agents()
+
+
+@router.get("/detection/coverage")
+def detection_coverage():
+    """Report rule-, test-, and collector-backed ATT&CK coverage."""
+    return get_mitre_coverage()

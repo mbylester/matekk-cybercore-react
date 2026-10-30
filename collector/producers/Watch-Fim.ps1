@@ -12,6 +12,7 @@ if ($outputDirectory) { New-Item -ItemType Directory -Force -Path $outputDirecto
 function Write-FimEvent([string]$ChangeType, [string]$Path) {
     $event = @{
         ts = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() / 1000.0
+        platform = "windows"
         file_path = $Path
         change_type = $ChangeType
         level = "info"
@@ -29,6 +30,7 @@ $action = {
     if ($Event.SourceEventArgs -is [System.IO.RenamedEventArgs]) { $change = "renamed" }
     $record = @{
         ts = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() / 1000.0
+        platform = "windows"
         file_path = $Event.SourceEventArgs.FullPath
         change_type = $change
         level = "info"

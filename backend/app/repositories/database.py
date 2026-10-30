@@ -5,7 +5,19 @@ from pathlib import Path
 import json
 from typing import Callable, Optional, TypeVar
 
-from sqlalchemy import create_engine, delete, select
+from sqlalchemy import (
+    JSON,
+    String,
+    Text,
+    cast,
+    create_engine,
+    delete,
+    func,
+    literal,
+    or_,
+    select,
+    union_all,
+)
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload, sessionmaker
 
@@ -189,7 +201,13 @@ def save_alert(
     desc: str,
     ip: Optional[str],
     log: str,
+    event_id: str = "",
+    synthetic: bool = False,
 ) -> None:
+    if event_id and f"EventID={event_id}" not in log:
+        log = f"{log}; EventID={event_id}"
+    if event_id or synthetic:
+        log = f"{log}; Synthetic={synthetic}"
     with SessionLocal() as session:
         session.add(
             DetectionAlert(
@@ -319,6 +337,144 @@ def get_ingested_events(
             }
             for row in rows
         ]
+
+
+def search_records(
+    *,
+    query: str,
+    start_time: datetime,
+    end_time: datetime,
+    hostname: Optional[str] = None,
+    agent_id: Optional[str] = None,
+    source_type: Optional[str] = None,
+    event_id: Optional[str] = None,
+    record_type: str = "all",
+    limit: int = 50,
+    offset: int = 0,
+) -> dict:
+    """Search PostgreSQL's authoritative event and alert records."""
+    if start_time.tzinfo is None:
+        start_time = start_time.replace(tzinfo=timezone.utc)
+    if end_time.tzinfo is None:
+        end_time = end_time.replace(tzinfo=timezone.utc)
+    if end_time <= start_time or end_time - start_time > timedelta(days=90):
+        raise ValueError("search window must be positive and no longer than 90 days")
+    if record_type not in {"all", "events", "alerts"}:
+        raise ValueError("record_type must be all, events, or alerts")
+    if not 1 <= limit <= 100 or not 0 <= offset <= 10000:
+        raise ValueError("search pagination is outside the supported bounds")
+
+    def literal_contains(value: str) -> str:
+        escaped = value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        return f"%{escaped}%"
+
+    events = None
+    if record_type in {"all", "events"}:
+        event_filters = [
+            IngestedEvent.event_time >= start_time,
+            IngestedEvent.event_time < end_time,
+        ]
+        if query.strip():
+            event_filters.append(
+                cast(IngestedEvent.normalized_event, Text).ilike(
+                    literal_contains(query.strip()), escape="\\"
+                )
+            )
+        if hostname:
+            event_filters.append(
+                IngestedEvent.hostname.ilike(literal_contains(hostname.strip()), escape="\\")
+            )
+        if agent_id:
+            event_filters.append(IngestedEvent.agent_id == agent_id.strip())
+        if source_type:
+            event_filters.append(IngestedEvent.source_type == source_type)
+        if event_id:
+            event_filters.append(
+                IngestedEvent.normalized_event["event_id"].as_string() == event_id
+            )
+
+        events = select(
+            literal("event", type_=String).label("record_type"),
+            IngestedEvent.id.label("id"),
+            IngestedEvent.event_time.label("timestamp"),
+            IngestedEvent.hostname.label("hostname"),
+            IngestedEvent.agent_id.label("agent_id"),
+            IngestedEvent.source_type.label("source_type"),
+            IngestedEvent.normalized_event["event_id"].as_string().label("event_id"),
+            IngestedEvent.normalized_event["log"].as_string().label("message"),
+            literal(None, type_=String).label("source_ip"),
+            IngestedEvent.normalized_event.label("normalized_event"),
+            IngestedEvent.ocsf_event.label("ocsf_event"),
+        ).where(*event_filters)
+
+    alerts = None
+    if record_type in {"all", "alerts"} and source_type is None:
+        alert_filters = [
+            DetectionAlert.ts >= start_time,
+            DetectionAlert.ts < end_time,
+        ]
+        if query.strip():
+            search_pattern = literal_contains(query.strip())
+            alert_filters.append(
+                or_(
+                    DetectionAlert.description.ilike(search_pattern, escape="\\"),
+                    DetectionAlert.log.ilike(search_pattern, escape="\\"),
+                    DetectionAlert.source_ip.ilike(search_pattern, escape="\\"),
+                )
+            )
+        if hostname:
+            alert_filters.append(
+                DetectionAlert.hostname.ilike(
+                    literal_contains(hostname.strip()), escape="\\"
+                )
+            )
+        if agent_id:
+            alert_filters.append(DetectionAlert.agent_id == agent_id.strip())
+        if event_id:
+            alert_filters.append(
+                DetectionAlert.log.ilike(
+                    literal_contains(f"EventID={event_id}"), escape="\\"
+                )
+            )
+
+        alerts = select(
+            literal("alert", type_=String).label("record_type"),
+            DetectionAlert.id.label("id"),
+            DetectionAlert.ts.label("timestamp"),
+            DetectionAlert.hostname.label("hostname"),
+            DetectionAlert.agent_id.label("agent_id"),
+            literal(None, type_=String).label("source_type"),
+            literal(None, type_=String).label("event_id"),
+            (func.coalesce(DetectionAlert.description, "") + " "
+             + func.coalesce(DetectionAlert.log, "")).label("message"),
+            DetectionAlert.source_ip.label("source_ip"),
+            literal(None, type_=JSON).label("normalized_event"),
+            literal(None, type_=JSON).label("ocsf_event"),
+        ).where(*alert_filters)
+
+    statements = [statement for statement in (events, alerts) if statement is not None]
+    records = union_all(*statements).subquery()
+    with SessionLocal() as session:
+        total = session.scalar(select(func.count()).select_from(records)) or 0
+        rows = session.execute(
+            select(records)
+            .order_by(
+                records.c.timestamp.desc(),
+                records.c.id.desc(),
+                records.c.record_type.asc(),
+            )
+            .offset(offset)
+            .limit(limit)
+        ).mappings()
+        results = [dict(row) for row in rows]
+
+    return {
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+        "next_offset": offset + limit if offset + limit < total else None,
+        "results": results,
+    }
 
 
 def get_alerts(

@@ -66,14 +66,21 @@ pipeline:
         - source log
 
     - name: record_modifier
+      match: windows.events
+      record:
+        - platform windows
+
+    - name: record_modifier
       match: events.fim
       record:
         - source fim
+        - platform windows
 
     - name: record_modifier
       match: events.process
       record:
         - source process
+        - platform windows
 
   outputs:
     - name: http

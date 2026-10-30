@@ -1,4 +1,5 @@
 from urllib.parse import quote
+from datetime import datetime, timedelta, timezone
 
 import asyncio
 import pytest
@@ -9,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from app.data.mock_store import reset_state
 from app.core import security
-from app.models.database_models import Agent, Base, Case, DetectionAlert
+from app.models.database_models import Agent, Base, Case, DetectionAlert, IngestedEvent
 from app.repositories import database
 from app.main import app
 from app.api.routes.dashboard import _stream_clients, broadcast
@@ -86,20 +87,269 @@ def test_dashboard_read_routes_keep_frontend_shapes(supabase_test_database):
     assert client.get("/api/health").json()["ok"] is True
 
 
-def test_search_route_preserves_response_contract():
-    response = client.post("/api/search", json={"query": "index=alerts"})
+def test_synthetic_alert_is_separate_from_operational_dashboard(supabase_test_database):
+    with database.SessionLocal() as session:
+        session.add(Agent(agent_id="lab-agent", hostname="lab-host"))
+        session.add(
+            DetectionAlert(
+                agent_id="lab-agent",
+                hostname="lab-host",
+                rule_id=4101,
+                level=6,
+                description="Synthetic lab detection",
+                source_ip=None,
+                event_id="1",
+                synthetic=True,
+                log="Synthetic process event",
+            )
+        )
+        session.commit()
+
+    assert client.get("/api/detection/alerts").json() == []
+    synthetic = client.get("/api/detection/alerts?synthetic=true").json()
+    assert len(synthetic) == 1
+    assert synthetic[0]["synthetic"] is True
+    assert synthetic[0]["event_id"] == "1"
+    assert client.get("/api/alerts").json() == []
+
+
+def test_detection_coverage_endpoint_reports_rules_tests_and_collection_state():
+    response = client.get("/api/detection/coverage")
 
     assert response.status_code == 200
-    assert response.json() == {
-        "query": "index=alerts",
-        "tookMs": 42,
-        "results": [
-            {"src_ip": "172.16.22.7", "count": 18},
-            {"src_ip": "172.16.22.6", "count": 42},
-            {"src_ip": "172.16.22.5", "count": 25},
-            {"src_ip": "172.16.22.13", "count": 15},
-        ],
+    coverage = {item["id"]: item for item in response.json()["techniques"]}
+    assert coverage["T1059.001"]["covered"] is True
+    assert coverage["T1059.001"]["rule_ids"] == [4102, 4301]
+    assert coverage["T1059.003"]["coverage_state"] == "telemetry_only"
+    assert coverage["T1562.002"]["coverage_state"] == "neither"
+    assert "count" not in coverage["T1059.001"]
+    assert "does not prove" in response.json()["note"]
+
+
+def test_detection_suppressions_require_scope_reason_and_future_expiry(
+    supabase_test_database, monkeypatch
+):
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    endpoint = "/api/detection/suppressions"
+    headers = {"X-API-Key": "test-api-key"}
+    request = {
+        "rule_id": 4201,
+        "hostname": "lab-host",
+        "user_name": "LAB\\administrator",
+        "reason": "Approved account provisioning window.",
+        "expires_at": (
+            datetime.now(timezone.utc) + timedelta(hours=2)
+        ).isoformat(),
     }
+
+    assert client.get(endpoint).status_code == 401
+    assert client.post(endpoint, json=request).status_code == 401
+    assert client.post(
+        endpoint,
+        headers=headers,
+        json={**request, "user_name": None, "hostname": None},
+    ).status_code == 422
+    assert client.post(
+        endpoint,
+        headers=headers,
+        json={**request, "reason": "   "},
+    ).status_code == 422
+    assert client.post(
+        endpoint,
+        headers=headers,
+        json={
+            **request,
+            "expires_at": (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat(),
+        },
+    ).status_code == 422
+
+    created = client.post(endpoint, headers=headers, json=request)
+    assert created.status_code == 201
+    suppression = created.json()
+    assert suppression["reason"] == request["reason"]
+    assert suppression["active"] is True
+    assert database.is_alert_suppressed(4201, "LAB-HOST", "lab\\administrator")
+    assert not database.is_alert_suppressed(4201, "other-host", "LAB\\administrator")
+    assert not database.is_alert_suppressed(4201, "lab-host", "another-user")
+
+    listed = client.get(endpoint, headers=headers)
+    assert listed.status_code == 200
+    assert listed.json()[0]["id"] == suppression["id"]
+
+    revoked = client.delete(
+        f"{endpoint}/{suppression['id']}", headers=headers
+    )
+    assert revoked.status_code == 200
+    assert revoked.json()["active"] is False
+    assert revoked.json()["revoked_at"] is not None
+    assert not database.is_alert_suppressed(4201, "lab-host", "LAB\\administrator")
+    assert client.delete(f"{endpoint}/999", headers=headers).status_code == 404
+
+
+def test_active_suppression_prevents_matching_operational_alert(
+    supabase_test_database, monkeypatch
+):
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    headers = {"X-API-Key": "test-api-key"}
+    client.post(
+        "/api/detection/suppressions",
+        headers=headers,
+        json={
+            "rule_id": 4201,
+            "hostname": "endpoint-1",
+            "user_name": "LAB\\administrator",
+            "reason": "Approved test provisioning window.",
+            "expires_at": (
+                datetime.now(timezone.utc) + timedelta(hours=1)
+            ).isoformat(),
+        },
+    ).raise_for_status()
+
+    response = client.post(
+        "/api/events",
+        headers=headers,
+        json={
+            "agent_id": "agent-1",
+            "hostname": "endpoint-1",
+            "events": [
+                {
+                    "source": "log",
+                    "platform": "windows",
+                    "event_id": "4720",
+                    "channel": "Security",
+                    "log": "Sanitized account creation event.",
+                    "fields": {
+                        "EventID": "4720",
+                        "Channel": "Security",
+                        "SubjectUserName": "LAB\\administrator",
+                        "TargetUserName": "lab-new-user",
+                    },
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"received": 1, "alerts": 0}
+    assert client.get("/api/detection/alerts").json() == []
+
+
+def test_search_route_returns_filtered_postgresql_records_and_pages(supabase_test_database):
+    now = datetime.now(timezone.utc)
+    with database.SessionLocal() as session:
+        session.add(Agent(agent_id="search-agent", hostname="search-host"))
+        session.flush()
+        session.add_all(
+            [
+                IngestedEvent(
+                    agent_id="search-agent",
+                    hostname="search-host",
+                    event_time=now - timedelta(minutes=2),
+                    source_type="sysmon",
+                    normalized_event={
+                        "event_id": "4624",
+                        "log": "Successful logon for alice",
+                    },
+                    ocsf_event={"class_uid": 3002},
+                ),
+                IngestedEvent(
+                    agent_id="search-agent",
+                    hostname="search-host",
+                    event_time=now - timedelta(minutes=1),
+                    source_type="sysmon",
+                    normalized_event={"event_id": "1", "log": "Process created"},
+                    ocsf_event={"class_uid": 1007},
+                ),
+                DetectionAlert(
+                    agent_id="search-agent",
+                    hostname="search-host",
+                    rule_id=1001,
+                    level=10,
+                    description="SSH authentication failed",
+                    source_ip="192.0.2.44",
+                    log="Failed password for root",
+                    ts=now,
+                ),
+            ]
+        )
+        session.commit()
+
+    start = (now - timedelta(minutes=5)).isoformat()
+    end = (now + timedelta(minutes=1)).isoformat()
+    response = client.post(
+        "/api/search",
+        json={
+            "query": "successful LOGON",
+            "start_time": start,
+            "end_time": end,
+            "hostname": "search",
+            "agent_id": "search-agent",
+            "source_type": "sysmon",
+            "event_id": "4624",
+            "record_type": "events",
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["source"] == "postgresql"
+    assert payload["total"] == 1
+    assert payload["results"][0]["record_type"] == "event"
+    assert payload["results"][0]["message"] == "Successful logon for alice"
+    assert payload["results"][0]["event_id"] == "4624"
+
+    wildcard_query = client.post(
+        "/api/search",
+        json={"query": "%", "start_time": start, "end_time": end},
+    ).json()
+    assert wildcard_query["total"] == 0
+
+    first_page = client.post(
+        "/api/search",
+        json={"start_time": start, "end_time": end, "limit": 1},
+    ).json()
+    assert first_page["total"] == 3
+    assert first_page["next_offset"] == 1
+    second_page = client.post(
+        "/api/search",
+        json={"start_time": start, "end_time": end, "limit": 1, "offset": 1},
+    ).json()
+    assert second_page["results"][0]["id"] != first_page["results"][0]["id"]
+
+    alert_search = client.post(
+        "/api/search",
+        json={
+            "query": "SSH authentication failed",
+            "start_time": start,
+            "end_time": end,
+            "record_type": "alerts",
+        },
+    ).json()
+    assert alert_search["total"] == 1
+    assert alert_search["results"][0]["record_type"] == "alert"
+    assert alert_search["results"][0]["source_ip"] == "192.0.2.44"
+
+
+def test_search_route_rejects_unbounded_or_unsupported_requests(supabase_test_database):
+    assert client.post(
+        "/api/search",
+        json={
+            "start_time": "2026-01-02T00:00:00Z",
+            "end_time": "2026-01-01T00:00:00Z",
+        },
+    ).status_code == 422
+    assert client.post(
+        "/api/search",
+        json={
+            "start_time": "2025-01-01T00:00:00Z",
+            "end_time": "2026-01-01T00:00:00Z",
+        },
+    ).status_code == 422
+    literal_query = client.post("/api/search", json={"query": "index=*"})
+    assert literal_query.status_code == 200
+    assert literal_query.json()["total"] == 0
+    assert client.post("/api/search", json={"filter": "raw SQL"}).status_code == 422
+    assert client.post("/api/search", json={"offset": 10001}).status_code == 422
 
 
 def test_alert_and_case_mutations_are_persisted(supabase_test_database):
@@ -235,6 +485,7 @@ def test_ingested_detection_alert_is_saved_and_listed(supabase_test_database, mo
             "events": [
                 {
                     "source": "log",
+                    "platform": "linux",
                     "log": "Failed password for root from 192.0.2.44",
                 }
             ],

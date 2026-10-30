@@ -32,13 +32,33 @@ $fimFiles = @(Get-ChildItem -LiteralPath (Join-Path $repositoryRoot "collector\d
 Write-Host "Repository root: $repositoryRoot"
 Write-Host "FIM JSONL files found: $($fimFiles.Count)"
 Write-Host "Backend host: $env:SIEM_HOST"
+$configPath = if ([string]::IsNullOrWhiteSpace($env:FLUENT_BIT_CONFIG)) {
+    Join-Path $repositoryRoot "collector\fluent-bit.yaml"
+} else {
+    $env:FLUENT_BIT_CONFIG
+}
+if (-not (Test-Path -LiteralPath $configPath -PathType Leaf)) {
+    throw "Fluent Bit config was not found at $configPath."
+}
+Write-Host "Fluent Bit config: $configPath"
 
-$fluentBit = "C:\Program Files\fluent-bit\bin\fluent-bit.exe"
+$fluentBit = if ([string]::IsNullOrWhiteSpace($env:FLUENT_BIT_PATH)) {
+    "C:\Program Files\fluent-bit\bin\fluent-bit.exe"
+} else {
+    $env:FLUENT_BIT_PATH
+}
 if (-not (Test-Path -LiteralPath $fluentBit)) {
-    throw "Fluent Bit was not found at $fluentBit. Update this path for your installation."
+    $portableInstall = Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA "Matekk\fluent-bit-*\*\bin\fluent-bit.exe") `
+        -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if ($portableInstall) {
+        $fluentBit = $portableInstall.FullName
+    }
+}
+if (-not (Test-Path -LiteralPath $fluentBit)) {
+    throw "Fluent Bit was not found at $fluentBit. Install Fluent Bit or set FLUENT_BIT_PATH to fluent-bit.exe."
 }
 
-& $fluentBit -c (Join-Path $repositoryRoot "collector\fluent-bit.yaml") -vv
+& $fluentBit -c $configPath
 if ($LASTEXITCODE -ne 0) {
     throw "Fluent Bit exited with code $LASTEXITCODE. Review the startup messages above."
 }

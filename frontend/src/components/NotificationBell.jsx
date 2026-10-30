@@ -30,7 +30,7 @@ export default function NotificationBell() {
           {important.length === 0 && <Typography sx={{ fontSize: 13, color: colors.textFaint, p: 1 }}>No warnings yet. Critical and warning events appear here.</Typography>}
           {[...important].reverse().slice(0, 12).map((l, i) => (
             <Box key={i} sx={{ p: "8px 6px", borderBottom: `1px solid ${colors.panelBorder}`, opacity: seen.current.has(l) ? 0.55 : 1 }}>
-              <Typography sx={{ fontSize: 11, fontWeight: 800, color: lvl(l.level), textTransform: "uppercase" }}>{l.tag}</Typography>
+              <Typography sx={{ fontSize: 11, fontWeight: 800, color: lvl(l.level), textTransform: "capitalize" }}>{l.tag}</Typography>
               <Typography sx={{ fontSize: 12.5 }}>{l.text}</Typography>
             </Box>
           ))}

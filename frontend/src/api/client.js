@@ -48,6 +48,7 @@ export const api = {
   createCase: (body) => post("/cases", body),
   updateCase: (id, body) => patch(`/cases/${id}`, body),
   mitre: () => get("/mitre"),
+  detectionCoverage: () => get("/detection/coverage"),
   iocs: () => get("/iocs"),
   assets: () => get("/assets"),
   playbooks: () => get("/playbooks"),
@@ -102,7 +103,7 @@ export const detectionAgentApi = {
     return { ...payload, httpStatus: response.status };
   },
   agents: () => get("/detection/agents"),
-  alerts: () => get("/detection/alerts")
+  alerts: (synthetic = false) => get(`/detection/alerts?synthetic=${synthetic}`)
 };
 
 /**

@@ -1,4 +1,5 @@
 from urllib.parse import quote
+from datetime import datetime, timedelta, timezone
 
 import asyncio
 import pytest
@@ -86,6 +87,151 @@ def test_dashboard_read_routes_keep_frontend_shapes(supabase_test_database):
     assert client.get("/api/health").json()["ok"] is True
 
 
+def test_synthetic_alert_is_separate_from_operational_dashboard(supabase_test_database):
+    with database.SessionLocal() as session:
+        session.add(Agent(agent_id="lab-agent", hostname="lab-host"))
+        session.add(
+            DetectionAlert(
+                agent_id="lab-agent",
+                hostname="lab-host",
+                rule_id=4101,
+                level=6,
+                description="Synthetic lab detection",
+                source_ip=None,
+                event_id="1",
+                synthetic=True,
+                log="Synthetic process event",
+            )
+        )
+        session.commit()
+
+    assert client.get("/api/detection/alerts").json() == []
+    synthetic = client.get("/api/detection/alerts?synthetic=true").json()
+    assert len(synthetic) == 1
+    assert synthetic[0]["synthetic"] is True
+    assert synthetic[0]["event_id"] == "1"
+    assert client.get("/api/alerts").json() == []
+
+
+def test_detection_coverage_endpoint_reports_rules_tests_and_collection_state():
+    response = client.get("/api/detection/coverage")
+
+    assert response.status_code == 200
+    coverage = {item["id"]: item for item in response.json()["techniques"]}
+    assert coverage["T1059.001"]["covered"] is True
+    assert coverage["T1059.003"]["coverage_state"] == "telemetry_only"
+    assert coverage["T1562.002"]["coverage_state"] == "neither"
+    assert "not proof" in response.json()["note"]
+
+
+def test_detection_suppressions_require_scope_reason_and_future_expiry(
+    supabase_test_database, monkeypatch
+):
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    endpoint = "/api/detection/suppressions"
+    headers = {"X-API-Key": "test-api-key"}
+    request = {
+        "rule_id": 4201,
+        "hostname": "lab-host",
+        "user_name": "LAB\\administrator",
+        "reason": "Approved account provisioning window.",
+        "expires_at": (
+            datetime.now(timezone.utc) + timedelta(hours=2)
+        ).isoformat(),
+    }
+
+    assert client.get(endpoint).status_code == 401
+    assert client.post(endpoint, json=request).status_code == 401
+    assert client.post(
+        endpoint,
+        headers=headers,
+        json={**request, "user_name": None, "hostname": None},
+    ).status_code == 422
+    assert client.post(
+        endpoint,
+        headers=headers,
+        json={**request, "reason": "   "},
+    ).status_code == 422
+    assert client.post(
+        endpoint,
+        headers=headers,
+        json={
+            **request,
+            "expires_at": (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat(),
+        },
+    ).status_code == 422
+
+    created = client.post(endpoint, headers=headers, json=request)
+    assert created.status_code == 201
+    suppression = created.json()
+    assert suppression["reason"] == request["reason"]
+    assert suppression["active"] is True
+    assert database.is_alert_suppressed(4201, "LAB-HOST", "lab\\administrator")
+    assert not database.is_alert_suppressed(4201, "other-host", "LAB\\administrator")
+    assert not database.is_alert_suppressed(4201, "lab-host", "another-user")
+
+    listed = client.get(endpoint, headers=headers)
+    assert listed.status_code == 200
+    assert listed.json()[0]["id"] == suppression["id"]
+
+    revoked = client.delete(
+        f"{endpoint}/{suppression['id']}", headers=headers
+    )
+    assert revoked.status_code == 200
+    assert revoked.json()["active"] is False
+    assert revoked.json()["revoked_at"] is not None
+    assert not database.is_alert_suppressed(4201, "lab-host", "LAB\\administrator")
+    assert client.delete(f"{endpoint}/999", headers=headers).status_code == 404
+
+
+def test_active_suppression_prevents_matching_operational_alert(
+    supabase_test_database, monkeypatch
+):
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    headers = {"X-API-Key": "test-api-key"}
+    client.post(
+        "/api/detection/suppressions",
+        headers=headers,
+        json={
+            "rule_id": 4201,
+            "hostname": "endpoint-1",
+            "user_name": "LAB\\administrator",
+            "reason": "Approved test provisioning window.",
+            "expires_at": (
+                datetime.now(timezone.utc) + timedelta(hours=1)
+            ).isoformat(),
+        },
+    ).raise_for_status()
+
+    response = client.post(
+        "/api/events",
+        headers=headers,
+        json={
+            "agent_id": "agent-1",
+            "hostname": "endpoint-1",
+            "events": [
+                {
+                    "source": "log",
+                    "platform": "windows",
+                    "event_id": "4720",
+                    "channel": "Security",
+                    "log": "Sanitized account creation event.",
+                    "fields": {
+                        "EventID": "4720",
+                        "Channel": "Security",
+                        "SubjectUserName": "LAB\\administrator",
+                        "TargetUserName": "lab-new-user",
+                    },
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"received": 1, "alerts": 0}
+    assert client.get("/api/detection/alerts").json() == []
+
+
 def test_search_route_preserves_response_contract():
     response = client.post("/api/search", json={"query": "index=alerts"})
 
@@ -160,6 +306,7 @@ def test_ingested_detection_alert_is_saved_and_listed(supabase_test_database, mo
             "events": [
                 {
                     "source": "log",
+                    "platform": "linux",
                     "log": "Failed password for root from 192.0.2.44",
                 }
             ],

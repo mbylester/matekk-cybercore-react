@@ -5,14 +5,17 @@ from pathlib import Path
 import json
 from typing import Callable, Optional, TypeVar
 
-from sqlalchemy import create_engine, delete, select
+from sqlalchemy import create_engine, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload, sessionmaker
 
-from ..core.config import DATABASE_URL, EVENT_RETENTION_DAYS
+from ..core.config import DATABASE_URL
 from ..models.database_models import (
-    Agent, ApplicationState, Case, CaseNote, DetectionAlert, IngestedEvent,
-    ProcessedQueueMessage,
+    Agent,
+    Case,
+    CaseNote,
+    DetectionAlert,
+    DetectionSuppression,
 )
 
 if not DATABASE_URL:
@@ -187,6 +190,9 @@ def save_alert(
     desc: str,
     ip: Optional[str],
     log: str,
+    event_id: Optional[str] = None,
+    synthetic: bool = False,
+    user_name: Optional[str] = None,
 ) -> None:
     with SessionLocal() as session:
         session.add(
@@ -198,6 +204,9 @@ def save_alert(
                 level=level,
                 description=desc,
                 source_ip=ip,
+                user_name=user_name,
+                event_id=event_id,
+                synthetic=synthetic,
                 log=log[:1000],
             )
         )
@@ -323,8 +332,10 @@ def get_alerts(
     min_level: int = 0,
     agent_id: Optional[str] = None,
     limit: int = 100,
+    synthetic: bool = False,
 ) -> list[dict]:
     stmt = select(DetectionAlert).where(DetectionAlert.level >= min_level)
+    stmt = stmt.where(DetectionAlert.synthetic.is_(synthetic))
 
     if agent_id:
         stmt = stmt.where(DetectionAlert.agent_id == agent_id)
@@ -344,6 +355,9 @@ def get_alerts(
                 "status": alert.status,
                 "description": alert.description,
                 "source_ip": alert.source_ip,
+                "user_name": alert.user_name,
+                "event_id": alert.event_id,
+                "synthetic": alert.synthetic,
                 "log": alert.log,
             }
             for alert in alerts
@@ -372,8 +386,112 @@ def update_alert_status(alert_id: str, status: Optional[str]) -> Optional[dict]:
             "status": alert.status,
             "description": alert.description,
             "source_ip": alert.source_ip,
+            "user_name": alert.user_name,
+            "event_id": alert.event_id,
+            "synthetic": alert.synthetic,
             "log": alert.log,
         }
+
+
+def is_alert_suppressed(
+    rule_id: int, hostname: str, user_name: Optional[str]
+) -> bool:
+    now = datetime.now(timezone.utc)
+    scope_matches = [
+        DetectionSuppression.hostname.is_(None),
+        func.lower(DetectionSuppression.hostname) == hostname.casefold(),
+    ]
+    user_scope_matches = [
+        DetectionSuppression.user_name.is_(None),
+    ]
+    if user_name:
+        user_scope_matches.append(
+            func.lower(DetectionSuppression.user_name) == user_name.casefold()
+        )
+    else:
+        user_scope_matches.append(DetectionSuppression.user_name.is_(None))
+
+    stmt = select(DetectionSuppression.id).where(
+        DetectionSuppression.rule_id == rule_id,
+        DetectionSuppression.revoked_at.is_(None),
+        DetectionSuppression.expires_at > now,
+        or_(*scope_matches),
+        or_(*user_scope_matches),
+    ).limit(1)
+    with SessionLocal() as session:
+        return session.scalar(stmt) is not None
+
+
+def create_detection_suppression(
+    rule_id: int,
+    hostname: Optional[str],
+    user_name: Optional[str],
+    reason: str,
+    expires_at: datetime,
+) -> dict:
+    suppression = DetectionSuppression(
+        rule_id=rule_id,
+        hostname=hostname,
+        user_name=user_name,
+        reason=reason,
+        expires_at=expires_at,
+    )
+    with SessionLocal() as session:
+        session.add(suppression)
+        session.commit()
+        session.refresh(suppression)
+        return _serialize_suppression(suppression)
+
+
+def _serialize_suppression(suppression: DetectionSuppression) -> dict:
+    def iso_utc(value: Optional[datetime]) -> Optional[str]:
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=timezone.utc)
+        else:
+            value = value.astimezone(timezone.utc)
+        return value.isoformat().replace("+00:00", "Z")
+
+    expires_at = suppression.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    return {
+        "id": suppression.id,
+        "rule_id": suppression.rule_id,
+        "hostname": suppression.hostname,
+        "user_name": suppression.user_name,
+        "reason": suppression.reason,
+        "created_at": iso_utc(suppression.created_at),
+        "expires_at": iso_utc(suppression.expires_at),
+        "revoked_at": iso_utc(suppression.revoked_at),
+        "active": suppression.revoked_at is None and expires_at > datetime.now(timezone.utc),
+    }
+
+
+def get_detection_suppressions(limit: int = 100) -> list[dict]:
+    stmt = (
+        select(DetectionSuppression)
+        .order_by(DetectionSuppression.id.desc())
+        .limit(max(1, min(limit, 1000)))
+    )
+    with SessionLocal() as session:
+        return [
+            _serialize_suppression(item)
+            for item in session.scalars(stmt).all()
+        ]
+
+
+def revoke_detection_suppression(suppression_id: int) -> Optional[dict]:
+    with SessionLocal() as session:
+        suppression = session.get(DetectionSuppression, suppression_id)
+        if suppression is None:
+            return None
+        if suppression.revoked_at is None:
+            suppression.revoked_at = datetime.now(timezone.utc)
+            session.commit()
+            session.refresh(suppression)
+        return _serialize_suppression(suppression)
 
 
 def get_agents() -> list[dict]:

@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { Grid, Paper, Box, Typography, Table, TableHead, TableBody, TableRow, TableCell, Chip } from "@mui/material";
 import Layout from "../components/Layout.jsx";
-import DataSourceNotice from "../components/DataSourceNotice.jsx";
-import { api } from "../api/client.js";
-import { useLiveConnection } from "../context/LiveContext.jsx";
+import { socApi } from "../services/socApi.js";
+import { useLive } from "../context/LiveContext.jsx";
 import { colors } from "../theme.js";
+import DataSourceBadge from "../components/DataSourceBadge.jsx";
 
 const MAPPING = [
   { tool: "Splunk (SIEM)", fn: "Detect", color: "info", role: "Log ingestion, correlation, alerting" },
@@ -17,7 +17,7 @@ export default function NistCsf({ onOpenPalette }) {
   const [functions, setFunctions] = useState([]);
   const { connected } = useLiveConnection();
 
-  useEffect(() => { api.csf().then(setFunctions).catch(() => {}); }, []);
+  useEffect(() => { socApi.getCsf().then(result => setFunctions(result.data)); }, []);
 
   return (
     <Layout title="NIST Cybersecurity Framework 2.0" subtitle="How MATEKK CYBERCORE's modules map to each CSF function"
@@ -27,7 +27,7 @@ export default function NistCsf({ onOpenPalette }) {
       </DataSourceNotice>
 
       <Paper sx={{ p: "20px 22px", borderRadius: "16px", mb: 2.5, background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
-        <Typography sx={{ fontSize: 15, fontWeight: 700, mb: 2 }}>Function Coverage</Typography>
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}><Typography sx={{ fontSize: 15, fontWeight: 700 }}>Function Coverage</Typography><DataSourceBadge type="demo" /></Box>
         <Grid container spacing={2}>
           {functions.map(f => (
             <Grid item xs={12} sm={6} md={4} key={f.key}>
@@ -49,7 +49,7 @@ export default function NistCsf({ onOpenPalette }) {
           <TableHead>
             <TableRow>
               {["Tool", "Primary CSF Function", "Role"].map(h => (
-                <TableCell key={h} sx={{ fontSize: 11, textTransform: "uppercase", color: colors.textFaint, fontWeight: 700, borderColor: colors.panelBorder }}>{h}</TableCell>
+                <TableCell key={h} sx={{ fontSize: 11, color: colors.textFaint, fontWeight: 700, borderColor: colors.panelBorder }}>{h}</TableCell>
               ))}
             </TableRow>
           </TableHead>

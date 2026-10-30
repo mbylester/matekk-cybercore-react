@@ -28,6 +28,7 @@ export default function AlertDetailDrawer({ alert, onClose, onStatusChange, savi
       <Stack direction="row" gap={1} sx={{ mb: 2.5 }}>
         <Chip size="small" label={`${alert.severity} · ${alert.level ?? "—"}`} color={severityColor(alert.severity)} sx={{ fontWeight: 700, textTransform: "capitalize" }} />
         <Chip size="small" label={alert.status} color={statusColor(alert.status)} sx={{ fontWeight: 700, textTransform: "capitalize" }} />
+        {alert.synthetic && <Chip size="small" color="info" label="Synthetic test" />}
       </Stack>
 
       <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2, mb: 2.5 }}>

@@ -7,9 +7,10 @@ computer. It assumes you are new to SIEM collection and PowerShell.
 ## What this setup does
 
 Sysmon records selected activity in the Windows Event Log. Fluent Bit reads
-those records and sends them to the MATEKK backend. The backend converts
-recognized Sysmon events into searchable event types, runs detection rules,
-and saves matching alerts to PostgreSQL.
+those records and sends them to the MATEKK backend. The backend normalizes supported Sysmon events, applies the prototype's
+detections, and saves matching alerts to PostgreSQL. Collected events do not
+all become alerts, and an alert is a reviewable indicator rather than proof
+that an attack occurred.
 
 ```mermaid
 flowchart LR
@@ -37,13 +38,76 @@ IP address.
 | SIEM key | The shared key lets the backend reject ingestion requests that do not have the configured collector credential. Keep it private and identical on the collector and backend. This is machine-to-machine access, not analyst sign-in or role-based authorization. |
 | Backend validation and normalization | The backend checks incoming data, maps supported Sysmon events into the application's event types, and runs detection rules. A consistent event shape lets rules and the dashboard interpret different inputs reliably while retaining useful event details. |
 | PostgreSQL alert storage | Matching alerts are saved so they remain available to the detection API and can be reviewed after the request finishes or the backend restarts. An accepted event does not necessarily create an alert: only rule-matching events do. |
-| Verification metrics and probe | Output counters and input queue state show whether Fluent Bit is sending data and whether it has caught up. A benign file-create probe checks the whole route—Sysmon rule, Windows channel, Fluent Bit, HTTP authentication, backend processing, and alert creation—instead of checking only that a process started. |
+| Verification metrics and probe | Output counters and input queue state show whether Fluent Bit is sending data and whether it has caught up. A benign file-create probe checks collection and transport; it should not create a security alert. |
 
 Together, these parts turn selected host activity into reviewable detection
 evidence. Each has a distinct job: recording, transporting, validating,
 detecting, or retaining. A healthy snapshot proves the observed local path was
 working at that time; it does not prove every event type is enabled or provide
 production-grade identity controls and availability.
+
+## What the current detections mean
+
+The default Fluent Bit config collects `Setup`, `Windows PowerShell`,
+`Application`, and Sysmon `Operational`; it does not collect the Windows
+`Security` channel. The isolated lab profile additionally filters and collects
+Sysmon IDs 1, 3, 7, 8, 10, 11, 12, 13, 14, and 22; Security IDs 4624, 4625,
+4648, 4672, 4688, 4698, 4720, 4722, 4732, 4768, 4769, and 1102; PowerShell
+Operational ID 4104; and System ID 7045. Check the Windows audit policies,
+PowerShell logging policy, collector permissions, and installed Sysmon
+configuration; collection cannot recover events the endpoint did not record.
+
+The normalizer maps supported process, file, logon, PowerShell, account, and
+group event IDs to typed event properties. Every normalized record also has a
+queryable `fields` dictionary containing flattened field names, canonical
+Windows field names where available, and the original structured EventData
+payload. `EventID`, `Channel`, hashes, and other fields remain available even
+when no detection currently uses them. Source event time is represented as
+UTC Unix seconds (`ts`) and UTC ISO-8601 (`event_time`); `ingest_time` records
+when the backend normalized the record. Records without source timestamps use
+normalization time for the event-time fallback.
+
+| Detection | Required data and logic | Benign explanations and tuning | Severity and evidence |
+| --- | --- | --- | --- |
+| Office application launches a script-capable child (rule 4101) | Sysmon Event ID 1 with `Image` and `ParentImage`; fires when Word, Excel, PowerPoint, Outlook, OneNote, or Access directly starts `cmd.exe`, `cscript.exe`, `mshta.exe`, PowerShell, or `wscript.exe`. | Office add-ins, approved macros, document conversion, and enterprise automation can do this. Validate publisher/signature, approved parent paths, user, command line, and expected software workflows before tuning. The current rule has no organization-specific allowlist. | Medium heuristic (level 6), not a confirmed attack. The alert evidence includes parent and child images, command lines, user, PIDs, and process GUIDs when available. |
+| Linux SSH, sudo, critical-file, and command-line patterns (rules 1001-1003, 2001-2002, 3002, 4001-4004) | Explicit `platform: linux` plus the corresponding log/FIM/process message. | A text pattern alone can be misleading; validate source and event context. Windows collector records are labeled `windows` and do not match these rules. | Existing rule levels; alert evidence is the original event message and any extracted source IP. |
+
+Routine Sysmon file activity no longer creates an alert. The previous
+catch-all rule treated every observed file change as a medium-severity alert;
+that behavior was noisy and made a benign probe look like a security incident.
+The collector's optional process snapshot is sampled every 30 seconds and has
+no parent process, so it is inventory data, not a reliable process-start
+stream, and cannot satisfy rule 4101.
+
+The backend persists alerts in PostgreSQL. The React Alerts page loads
+`GET /api/alerts`, which formats those persisted detection alerts for the UI;
+`GET /api/detection/alerts` returns the backend detection representation.
+Dashboard mock/fallback data may appear when the API is unavailable. Neither
+the alert description nor its severity is a ground-truth attack label.
+
+## Detection validation
+
+Use an authorized, representative dataset labeled by an analyst or other
+trusted review process. Include ordinary administration, software deployment,
+known benign Office automation, and relevant security incidents from the
+Windows versions and applications in scope. Split evaluation by time, host, or
+incident so near-duplicate events do not leak between tuning and evaluation.
+Synthetic fixtures validate code behavior only; they do not establish
+real-world precision or recall.
+
+Report counts and denominators with each metric:
+
+- **Precision** = confirmed true-positive alerts / all reviewed alerts.
+- **Recall** = detected known attack cases / all known attack cases in the
+  labeled evaluation set.
+- **False-positive rate** = benign events incorrectly alerted / all labeled
+  benign events.
+
+Review alert-level outcomes as well as event-level outcomes, because many
+duplicate alerts from one incident can make event counts misleading. Preserve
+the rule ID, event timestamp, host, source event ID, and evidence needed to
+reproduce each label. Do not describe an alert as a confirmed attack unless
+investigation establishes that conclusion.
 
 ## Beginner glossary
 
@@ -78,12 +142,13 @@ The launcher is [`collector/Start-FluentBit.ps1`](../collector/Start-FluentBit.p
 The Sysmon example configuration is
 [`Sysmon/sysmonconfig-export.xml`](../Sysmon/sysmonconfig-export.xml).
 
-## What has been verified on the development computer
+## Historical verification before routine file-alert removal
 
-A benign file was created in Downloads. The backend alerts endpoint later
-returned alert ID `17`, rule `3001` (`Monitored file changed`), with the test
-file path in the alert log. This verified one Sysmon Event ID 11 file-create
-event through Sysmon, Fluent Bit, the backend normalizer, and the alert rule.
+A development probe previously created alert ID `17`, rule `3001`
+(`Monitored file changed`), for a benign Downloads file. This confirmed that
+one Sysmon Event ID 11 reached the former catch-all rule, but the alert was a
+false positive for attack detection. Rule 3001 has since been removed; the
+same benign event should now be collected without creating a security alert.
 
 During a later collector snapshot, output metrics showed `errors: 0`,
 `retries_failed: 0`, and `dropped_records: 0`. Retry counters are cumulative;
@@ -109,8 +174,8 @@ On each Windows endpoint that will collect events:
   you want. Event ID 11 is generated only when the Sysmon `FileCreate` rules
   include the file path.
 - Fluent Bit for Windows with the `winevtlog` input plugin. The launcher
-  expects `C:\Program Files\fluent-bit\bin\fluent-bit.exe`; edit the path in
-  the launcher if Fluent Bit was installed elsewhere.
+  detects the standard installer path and the per-user portable install
+  directory, or accepts an explicit `FLUENT_BIT_PATH`.
 - Network access to the backend on TCP port 8000 (only required when the
   backend is on another computer).
 
@@ -221,14 +286,18 @@ and Services Logs > Microsoft > Windows > Sysmon > Operational**.
 
 ### 3. Install and start Fluent Bit
 
-Install the Windows Fluent Bit package. The default installer path expected by
-the launcher is:
+Install Fluent Bit from the official Windows downloads page. The ZIP package
+can be extracted without machine-wide installation; the launcher searches
+under `%LOCALAPPDATA%\Matekk\fluent-bit-*`. For another location, set
+`FLUENT_BIT_PATH` to the full path of `fluent-bit.exe`.
 
 ```text
-C:\Program Files\fluent-bit\bin\fluent-bit.exe
+C:\Users\<you>\AppData\Local\Matekk\fluent-bit-<version>\<package>\bin\fluent-bit.exe
 ```
 
-In a third PowerShell terminal, start the collector:
+In a third **Administrator PowerShell** terminal, start the collector. Event
+log channel permissions can prevent a regular user process from reading
+Sysmon's Operational channel. The collector stays in the foreground:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File 'C:\path\to\matekk-cybercore-react\collector\Start-FluentBit.ps1'
@@ -257,15 +326,18 @@ that Windows recorded Event ID 11:
 Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Sysmon/Operational'; Id = 11; StartTime = (Get-Date).AddMinutes(-5) } -MaxEvents 10 | Select-Object TimeCreated, Id, Message
 ```
 
-Confirm that the backend created an alert for that exact probe:
+The benign file creation is not expected to create an alert. Instead, confirm
+that the Sysmon input and Fluent Bit HTTP output show successful collection
+and delivery. The backend reports alerts, not a durable count of all accepted
+events, so absence of an alert does not by itself prove delivery.
 
 ```powershell
-(Invoke-RestMethod 'http://127.0.0.1:8000/api/detection/alerts?limit=100').value | Where-Object { $_.log -like "*$([IO.Path]::GetFileName($probe))*" } | Format-List id, rule_id, description, log, ts
+(Invoke-RestMethod 'http://127.0.0.1:8000/api/detection/alerts?limit=100').value | Where-Object { $_.log -like "*$([IO.Path]::GetFileName($probe))*" }
 ```
 
-The expected result is an alert under rule `3001`, `Monitored file changed`.
-An HTTP `200` by itself only confirms that a batch was accepted; it does not
-mean every event raised an alert.
+An empty result is expected for ordinary file creation. An HTTP `200` from
+Fluent Bit confirms that the ingestion endpoint accepted the batch, not that
+the event was suspicious or should have raised an alert.
 
 ## Set up additional Windows computers
 
@@ -316,9 +388,9 @@ authentication and authorization.
    `SIEM_HOST` unset; it defaults to `127.0.0.1`.
 5. Enter the backend's `SIEM_KEY` at the secure prompt. Do not place the key in
    the YAML file, source control, a screenshot, or a command copied into chat.
-6. Repeat the benign probe test and check for an alert containing the
-   endpoint's probe filename. The alert should show that endpoint's computer
-   name as its agent/host identity.
+6. Repeat the benign probe test. The event should be collected without an
+   alert; use Fluent Bit input/output metrics and backend request logs to
+   confirm delivery. Alerts are reserved for configured detection matches.
 
 Each collector needs its own local offset databases and `collector\storage`
 directory. Keep them between restarts on the same endpoint. Do not share these

@@ -1,9 +1,13 @@
 [project]
 name = "backend"
 version = "0.1.0"
-requires-python = ">=3.14"
+requires-python = ">=3.10"
 dependencies = [
-    "fastapi[standard]>=0.153.0",
-    "pwdlib[argon2]>=0.3.1",
-    "pyjwt>=2.15.1",
+    "fastapi>=0.115,<1.0",
+    "uvicorn>=0.30,<1.0",
+    "alembic>=1.13,<2.0",
+    "sqlalchemy>=2.0,<3.0",
+    "psycopg[binary]>=3.2,<4.0",
+    "python-dotenv>=1.0,<2.0",
+    "ruamel.yaml>=0.18,<0.19",
 ]

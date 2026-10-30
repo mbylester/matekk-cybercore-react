@@ -1,5 +1,9 @@
 node_modules/
 dist/
+.venv/
+.pytest_cache/
+__pycache__/
+*.py[cod]
 .env
 .DS_Store
 # local application data

@@ -41,9 +41,9 @@ export default function Assets({ onOpenPalette }) {
   ];
 
   return (
-    <Layout title="Assets & Endpoints" subtitle="Reference inventory · confirmed isolation requests are submitted through n8n" connected={connected} onOpenPalette={onOpenPalette}>
+    <Layout title="Assets & Endpoints" subtitle="Reference inventory · confirmed isolation requests are submitted through shuffle" connected={connected} onOpenPalette={onOpenPalette}>
       <DataSourceNotice>
-        Asset records and risk scores are bundled reference data. Inspect a host and submit an explicitly confirmed request to the configured n8n workflow; verify completion in n8n and the endpoint control.
+        Asset records and risk scores are bundled reference data. Inspect a host and submit an explicitly confirmed request to the configured shuffle workflow; verify completion in shuffle and the endpoint control.
       </DataSourceNotice>
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} sm={6} md={3}><StatCard label="Total assets" value={assets.length} hint="reference endpoints" icon={<DevicesIcon sx={{ fontSize: 16 }} />} tone={colors.accent} /></Grid>

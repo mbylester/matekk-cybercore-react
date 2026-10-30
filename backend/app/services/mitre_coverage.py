@@ -68,7 +68,7 @@ _TECHNIQUES = (
         ],
     },
     {
-        "id": "T1136",
+        "id": "T1136.001",
         "name": "Create Account",
         "test_cases": [
             "test_windows_account_creation_alerts_with_subject_and_target",
@@ -172,11 +172,74 @@ _TECHNIQUES = (
         "telemetry_alternatives": [],
     },
     {
+        "id": "T1548.003",
+        "name": "Sudo and Sudo Caching",
+        "test_cases": ["test_builtin_linux_patterns_match_and_nonmatches"],
+        "telemetry_alternatives": [],
+    },
+    {
         "id": "T1548.001",
         "name": "Setuid and Setgid",
         "test_cases": ["test_builtin_linux_patterns_match_and_nonmatches"],
         "telemetry_alternatives": [],
     },
+    {"id": "T1053.003", "name": "Cron", "test_cases": [], "telemetry_alternatives": []},
+    {"id": "T1543.002", "name": "Systemd Service", "test_cases": [], "telemetry_alternatives": []},
+    {"id": "T1546.003", "name": "WMI Event Subscription", "test_cases": [], "telemetry_alternatives": [
+        {"channel": "Security", "event_ids": ["4688"]},
+        {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+    ]},
+    {"id": "T1547.001", "name": "Registry Run Keys / Startup Folder", "test_cases": [], "telemetry_alternatives": [
+        {"channel": "Security", "event_ids": ["4688"]},
+        {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+    ]},
+    {"id": "T1548.002", "name": "Bypass User Account Control", "test_cases": [], "telemetry_alternatives": [
+        {"channel": "Security", "event_ids": ["4688"]},
+        {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+    ]},
+    {"id": "T1134", "name": "Access Token Manipulation", "test_cases": [], "telemetry_alternatives": [
+        {"channel": "Security", "event_ids": ["4688"]},
+        {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+    ]},
+    {"id": "T1003.002", "name": "Security Account Manager", "test_cases": [], "telemetry_alternatives": [
+        {"channel": "Security", "event_ids": ["4688"]},
+        {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+    ]},
+    {"id": "T1558.003", "name": "Kerberoasting", "test_cases": [], "telemetry_alternatives": [
+        {"channel": "Security", "event_ids": ["4688"]},
+        {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+    ]},
+    {"id": "T1087", "name": "Account Discovery", "test_cases": [], "telemetry_alternatives": [
+        {"channel": "Security", "event_ids": ["4688"]},
+        {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+    ]},
+    {"id": "T1569.002", "name": "Service Execution", "test_cases": [], "telemetry_alternatives": [
+        {"channel": "Security", "event_ids": ["4688"]},
+        {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+    ]},
+    {"id": "T1021.006", "name": "Windows Remote Management", "test_cases": [], "telemetry_alternatives": [
+        {"channel": "Security", "event_ids": ["4688"]},
+        {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+    ]},
+    {"id": "T1021.001", "name": "Remote Desktop Protocol", "test_cases": [], "telemetry_alternatives": [
+        {"channel": "Security", "event_ids": ["4688"]},
+        {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+    ]},
+    {"id": "T1490", "name": "Inhibit System Recovery", "test_cases": [], "telemetry_alternatives": [
+        {"channel": "Security", "event_ids": ["4688"]},
+        {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+    ]},
+    {"id": "T1486", "name": "Data Encrypted for Impact", "test_cases": [], "telemetry_alternatives": [
+        {"channel": "Security", "event_ids": ["4688"]},
+        {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+    ]},
+    {"id": "T1489", "name": "Service Stop", "test_cases": [], "telemetry_alternatives": [
+        {"channel": "Security", "event_ids": ["4688"]},
+        {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+    ]},
+    {"id": "T1560", "name": "Archive Collected Data", "test_cases": [], "telemetry_alternatives": []},
+    {"id": "T1071.004", "name": "DNS", "test_cases": [], "telemetry_alternatives": []},
+    {"id": "T1552.001", "name": "Credentials In Files", "test_cases": [], "telemetry_alternatives": []},
 )
 
 

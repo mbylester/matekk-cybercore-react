@@ -1,0 +1,37 @@
+name: matekk-normalized-event-schema
+priority: 20
+transformations:
+  - id: normalized-event-field-mapping
+    type: field_name_mapping
+    mapping:
+      EventID: event_id
+      Channel: channel
+      Image: process_name
+      ParentImage: parent_process_name
+      CommandLine: command_line
+      ParentCommandLine: parent_command_line
+      User: user
+      SubjectUserName: subject_user_name
+      TargetUserName: target_user_name
+      TargetSid: target_group_sid
+      MemberName: member_name
+      TaskName: task_name
+      TaskContent: task_content
+      ServiceName: service_name
+      ImagePath: image_path
+      AccountName: account_name
+      TargetImage: target_image
+      SourceImage: source_image
+      GrantedAccess: granted_access
+      CallTrace: call_trace
+      ScriptBlockText: script_block_text
+      ScriptBlockId: script_block_id
+      IpAddress: src_ip
+      DestinationIp: dst_ip
+      DestinationPort: dst_port
+      TargetFilename: file_path
+      ProcessId: process_id
+      ParentProcessId: parent_process_id
+      ProcessGuid: process_guid
+      ParentProcessGuid: parent_process_guid
+      LogonType: logon_type

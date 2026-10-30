@@ -1,0 +1,306 @@
+import asyncio
+import hashlib
+import hmac
+import json
+
+import pytest
+from fastapi import HTTPException
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+from fastapi.testclient import TestClient
+
+from app.models import Agent, Base, DetectionAlert, SoarExecution, SoarSettings, SoarWorkflow
+from app.main import app
+from app.repositories import database
+from app.services import safety, soar
+
+
+def _setup_safety_database(monkeypatch, *, global_dry_run):
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine, expire_on_commit=False)
+    monkeypatch.setattr(safety.database, "SessionLocal", session_factory)
+    with session_factory() as session:
+        session.add(Agent(agent_id="test-agent", hostname="test-host"))
+        session.add(DetectionAlert(id=1, agent_id="test-agent", hostname="test-host", rule_id=1,
+            level=10, description="Test alert", source_ip="198.51.100.7", log="Test event"))
+        session.add(DetectionAlert(id=2, agent_id="test-agent", hostname="test-host", rule_id=1,
+            level=10, description="Test alert", source_ip="8.8.8.8", log="Test event"))
+        session.add(SoarSettings(id=1, automation_paused=False, global_dry_run=global_dry_run))
+        session.commit()
+    return engine
+
+
+def test_validate_workflow_normalizes_ordered_steps_and_rejects_unknown_types():
+    normalized = soar.validate_workflow({"trigger": {"type": "manual"}, "steps": [
+        {"name": "lookup", "type": "enrich", "params": {"indicator": "$exec.ip"}},
+    ]})
+    assert normalized["steps"][0]["id"] == "lookup"
+    assert normalized["steps"][0]["timeout_seconds"] == 30
+
+    with pytest.raises(HTTPException):
+        soar.validate_workflow({"steps": [{"id": "x", "type": "arbitrary_code"}]})
+
+
+def test_resolve_step_references_and_condition_operators():
+    context = {"exec": {"ip": "198.51.100.7"}, "enrich": {"output": {"score": 90}}}
+    assert soar.resolve({"ip": "$exec.ip", "score": "$enrich.output.score"}, context) == {
+        "ip": "198.51.100.7", "score": 90,
+    }
+    assert soar._condition({"gte": ["$enrich.output.score", 80]}, context)
+    assert not soar._condition({"eq": ["$exec.ip", "203.0.113.9"]}, context)
+
+
+def test_workflow_conditions_data_mapping_and_forward_branch(monkeypatch):
+    engine = _setup_safety_database(monkeypatch, global_dry_run=False)
+    calls = []
+    monkeypatch.setattr(soar.database, "create_soar_execution", lambda *_args, **_kwargs: {"id": 94})
+    monkeypatch.setattr(soar.database, "update_soar_execution", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(soar, "_record_step", lambda *_args, **_kwargs: None)
+
+    async def fake_action(action, _context):
+        calls.append((action["id"], action["params"]))
+        if action["id"] == "lookup":
+            return {"status": "completed", "confidence": 91}
+        return {"status": "completed"}
+
+    monkeypatch.setattr(soar, "execute_action", fake_action)
+    workflow = {"id": 9, "mode": "native", "dry_run_default": False, "definition": {"steps": [
+        {"id": "lookup", "type": "enrich", "params": {"ip": "$exec.ip"}},
+        {"id": "route_high", "type": "notify", "params": {"text": "score=$steps.lookup.output.confidence"},
+         "when": {"gte": ["$steps.lookup.output.confidence", 80]}, "on_success": "finish"},
+        {"id": "low_path", "type": "create_case", "params": {"title": "Low reputation"}},
+        {"id": "finish", "type": "notify", "params": {"text": "Done for $trigger.ip"}},
+    ]}}
+    result = asyncio.run(soar.execute_workflow(workflow, {"ip": "8.8.8.8"}))
+    assert result["status"] == "completed"
+    assert [step["step_id"] for step in result["results"]] == ["lookup", "route_high", "finish"]
+    assert calls[1] == ("route_high", {"text": "score=91"})
+    assert calls[2] == ("finish", {"text": "Done for 8.8.8.8"})
+    engine.dispose()
+
+
+def test_workflow_rejects_backward_branch_to_prevent_loops():
+    with pytest.raises(HTTPException) as error:
+        soar.validate_workflow({"steps": [
+            {"id": "first", "type": "notify", "on_success": "second"},
+            {"id": "second", "type": "notify", "on_error": "first"},
+        ]})
+    assert error.value.status_code == 422
+
+
+def test_alert_created_trigger_is_queued_atomically_and_synthetic_stays_dry_run(monkeypatch):
+    engine = _setup_safety_database(monkeypatch, global_dry_run=False)
+    workflow = database.create_soar_workflow("Alert trigger test", None,
+        {"trigger": {"type": "alert_created"}, "steps": [
+            {"id": "notify", "type": "notify", "params": {"text": "Alert $trigger.alert_id"}}
+        ]}, enabled=True, mode="native", dry_run_default=False)
+    database.save_alert("test-agent", "test-host", 1_800_000_000, 44, 8,
+        "Synthetic workflow trigger", "8.8.8.8", "safe test event", synthetic=True)
+    with database.SessionLocal() as session:
+        executions = session.query(SoarExecution).filter_by(workflow_id=workflow["id"]).all()
+        assert len(executions) == 1
+        assert executions[0].trigger_type == "alert_created"
+        assert executions[0].synthetic is True
+        assert executions[0].dry_run is True
+        assert executions[0].input["trigger"]["alert"]["level"] == 8
+        execution_id = executions[0].id
+    assert asyncio.run(soar.process_one_queued_workflow("test-worker")) is True
+    with database.SessionLocal() as session:
+        execution = session.get(SoarExecution, execution_id)
+        assert execution.status == "dry_run"
+    engine.dispose()
+
+
+def test_workflow_edit_keeps_queued_execution_on_its_original_version(monkeypatch):
+    engine = _setup_safety_database(monkeypatch, global_dry_run=True)
+    first_definition = {"trigger": {"type": "manual"}, "steps": [
+        {"id": "first", "type": "callback", "params": {}}
+    ]}
+    workflow = database.create_soar_workflow("Version test", None, first_definition)
+    queued = database.enqueue_soar_execution(workflow["id"], {}, "versioned-run-1")
+    second_definition = {"trigger": {"type": "manual"}, "steps": [
+        {"id": "second", "type": "callback", "params": {}}
+    ]}
+    updated = database.update_soar_workflow(workflow["id"], "Version test", None, second_definition)
+    assert updated["definition_version"] == 2
+    snapshot = database.get_soar_workflow_for_execution(workflow["id"], queued["id"])
+    assert snapshot["definition"] == first_definition
+    assert snapshot["definition_version"] == 1
+    engine.dispose()
+
+
+def test_synthetic_execution_never_invokes_destructive_action(monkeypatch):
+    engine = _setup_safety_database(monkeypatch, global_dry_run=True)
+    monkeypatch.setattr(soar.database, "create_soar_execution", lambda *_args, **_kwargs: {"id": 51})
+    monkeypatch.setattr(soar.database, "update_soar_execution", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(soar, "_record_step", lambda *_args, **_kwargs: None)
+
+    async def forbidden(*_args, **_kwargs):
+        raise AssertionError("destructive action handler must never run")
+
+    monkeypatch.setattr(soar, "execute_action", forbidden)
+    result = asyncio.run(soar.execute_workflow({"id": 2, "mode": "native", "dry_run_default": False,
+        "definition": {"steps": [{"id": "block", "type": "block_ip", "params": {"target": "198.51.100.7"}}]}},
+        {"synthetic": True, "ip": "198.51.100.7"}))
+    assert result["status"] == "dry_run", result
+    assert result["results"][0]["status"] == "dry_run"
+    engine.dispose()
+
+
+def test_response_action_is_gated_even_when_workflow_is_not_dry_run(monkeypatch):
+    engine = _setup_safety_database(monkeypatch, global_dry_run=False)
+    monkeypatch.setattr(soar.database, "create_soar_execution", lambda *_args, **_kwargs: {"id": 52})
+    monkeypatch.setattr(soar.database, "update_soar_execution", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(soar, "_record_step", lambda *_args, **_kwargs: None)
+
+    async def forbidden(*_args, **_kwargs):
+        raise AssertionError("block action must wait for safety/approval implementation")
+
+    monkeypatch.setattr(soar, "execute_action", forbidden)
+    result = asyncio.run(soar.execute_workflow({"id": 2, "mode": "native", "dry_run_default": False,
+        "definition": {"steps": [{"id": "block", "type": "block_ip", "params": {
+            "target": "8.8.8.8", "reason": "Contain this test threat", "confirmation": "EXECUTE"}}]}},
+        {"dry_run": False}))
+    assert result["status"] == "waiting_approval", result
+    assert result["results"][0]["status"] == "waiting_approval"
+    engine.dispose()
+
+
+def test_host_isolation_fails_closed_until_a_provider_is_configured(monkeypatch):
+    engine = _setup_safety_database(monkeypatch, global_dry_run=False)
+    monkeypatch.setattr(soar.database, "create_soar_execution", lambda *_args, **_kwargs: {"id": 53})
+    monkeypatch.setattr(soar.database, "update_soar_execution", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(soar, "_record_step", lambda *_args, **_kwargs: None)
+    result = asyncio.run(soar.execute_workflow({"id": 2, "mode": "native", "dry_run_default": False,
+        "definition": {"steps": [{"id": "isolate", "type": "isolate_host", "params": {
+            "target": "test-host", "reason": "Isolate confirmed compromised host", "confirmation": "EXECUTE"}}]}},
+        {"reason": "Isolate confirmed compromised host", "confirmation": "EXECUTE"}))
+    assert result["status"] == "failed"
+    assert result["results"][0]["error"] == "isolation_connector_not_configured"
+    assert safety.list_pending_approvals() == []
+    engine.dispose()
+
+
+def test_live_shuffle_requires_distinct_approver_before_dispatch(monkeypatch):
+    engine = _setup_safety_database(monkeypatch, global_dry_run=False)
+    workflow = {"id": 7, "mode": "shuffle_api", "shuffle_workflow_id": "remote-42",
+                "definition": {"steps": [{"id": "lookup", "type": "enrich"}]}}
+    context = {"_request_id": "manual-42", "reason": "Investigate confirmed test incident",
+               "_actor": {"sub": "analyst-1", "username": "analyst"}}
+    with safety.database.SessionLocal() as session:
+        session.add(SoarWorkflow(id=7, name="Shuffle test", definition=workflow["definition"],
+            mode="shuffle_api", shuffle_workflow_id="remote-42", dry_run_default=False))
+        session.add(SoarExecution(id=42, workflow_id=7, request_id="manual-42", status="waiting_approval",
+            input=context, dry_run=False, synthetic=False, trigger_type="manual"))
+        session.commit()
+
+    result = safety.ensure_shuffle_execution_approval(42, workflow, context, context["_actor"])
+    assert result["status"] == "pending"
+    with pytest.raises(HTTPException) as error:
+        safety.decide_approval(result["request_id"], {"sub": "analyst-1", "username": "analyst"}, True)
+    assert error.value.status_code == 403
+    decision = safety.decide_approval(result["request_id"], {"sub": "approver-1", "username": "approver"}, True)
+    assert decision["approval_status"] == "approved"
+    with safety.database.SessionLocal() as session:
+        execution = session.get(SoarExecution, 42)
+        assert execution.status == "queued"
+        assert execution.input == context
+        assert session.scalar(select(safety.SoarOutbox).where(
+            safety.SoarOutbox.idempotency_key == "workflow.execute:shuffle-approved:42")) is not None
+    engine.dispose()
+
+
+def test_native_workflow_api_dry_run_end_to_end(monkeypatch):
+    engine = _setup_safety_database(monkeypatch, global_dry_run=True)
+    client = TestClient(app)
+    created = client.post("/api/soar/workflows", json={"name": "API dry-run check", "mode": "native",
+        "dry_run_default": False, "definition": {"trigger": {"type": "manual"}, "steps": [
+            {"id": "notify_ops", "type": "notify", "params": {"text": "Test $exec.ip"}}
+        ]}})
+    assert created.status_code == 201, created.text
+    queued = client.post(f"/api/soar/workflows/{created.json()['id']}/execute",
+        headers={"Idempotency-Key": "api-dry-run-e2e"}, json={"ip": "8.8.8.8"})
+    assert queued.status_code == 200, queued.text
+    assert queued.json()["status"] == "queued"
+
+    assert asyncio.run(soar.process_one_queued_workflow("test-worker")) is True
+    execution = client.get(f"/api/soar/executions/{queued.json()['id']}")
+    assert execution.status_code == 200, execution.text
+    assert execution.json()["status"] == "dry_run"
+    assert execution.json()["result"]["results"][0]["status"] == "dry_run"
+    engine.dispose()
+
+
+def test_native_response_action_api_waits_for_approver(monkeypatch):
+    engine = _setup_safety_database(monkeypatch, global_dry_run=False)
+    client = TestClient(app)
+    created = client.post("/api/soar/workflows", json={"name": "API approval check", "mode": "native",
+        "dry_run_default": False, "definition": {"trigger": {"type": "manual"}, "steps": [
+            {"id": "block_test_ip", "type": "block_ip", "params": {
+                "target": "8.8.8.8", "reason": "Contain confirmed test threat", "confirmation": "EXECUTE"}}
+        ]}})
+    assert created.status_code == 201, created.text
+    queued = client.post(f"/api/soar/workflows/{created.json()['id']}/execute",
+        headers={"Idempotency-Key": "api-approval-e2e"}, json={
+            "reason": "Contain confirmed test threat", "confirmation": "EXECUTE"})
+    assert queued.status_code == 200, queued.text
+    assert asyncio.run(soar.process_one_queued_workflow("test-worker")) is True
+    execution = client.get(f"/api/soar/executions/{queued.json()['id']}").json()
+    assert execution["status"] == "waiting_approval"
+    assert execution["result"]["results"][0]["status"] == "waiting_approval"
+    approval = safety.list_pending_approvals()[0]
+    decision = safety.decide_approval(approval["request_id"],
+        {"sub": "test-approver", "username": "approver"}, True)
+    assert decision["approval_status"] == "approved"
+    assert safety.list_pending_approvals() == []
+    engine.dispose()
+
+
+def test_shuffle_dry_run_never_calls_remote_service(monkeypatch):
+    engine = _setup_safety_database(monkeypatch, global_dry_run=True)
+    client = TestClient(app)
+    created = client.post("/api/soar/workflows", json={"name": "Shuffle dry-run check", "mode": "shuffle_api",
+        "shuffle_workflow_id": "remote-test-1", "dry_run_default": False,
+        "definition": {"trigger": {"type": "manual"}, "steps": []}})
+    assert created.status_code == 201, created.text
+    queued = client.post(f"/api/soar/workflows/{created.json()['id']}/execute",
+        headers={"Idempotency-Key": "shuffle-dry-run-e2e"}, json={
+            "reason": "Confirm safe Shuffle dry run", "confirmation": "EXECUTE"})
+    assert queued.status_code == 200, queued.text
+
+    async def forbidden_client(*_args, **_kwargs):
+        raise AssertionError("dry-run must not call Shuffle")
+
+    monkeypatch.setattr(soar.httpx, "AsyncClient", forbidden_client)
+    assert asyncio.run(soar.process_one_queued_workflow("test-worker")) is True
+    execution = client.get(f"/api/soar/executions/{queued.json()['id']}").json()
+    assert execution["status"] == "dry_run"
+    engine.dispose()
+
+
+def test_shuffle_callback_requires_signature_and_rejects_replay(monkeypatch):
+    engine = _setup_safety_database(monkeypatch, global_dry_run=False)
+    secret = "test-callback-secret-with-at-least-32-bytes"
+    monkeypatch.setattr(safety, "SOAR_CALLBACK_SECRET", secret)
+    with safety.database.SessionLocal() as session:
+        session.add(SoarExecution(id=86, workflow_id=None, request_id="shuffle-callback-86",
+            status="accepted", mode="shuffle_api", dry_run=False, synthetic=False, trigger_type="manual"))
+        session.commit()
+    raw = json.dumps({"request_id": "shuffle-callback-86", "status": "completed",
+        "external_execution_id": "remote-exec-86"}, separators=(",", ":")).encode()
+    signature = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
+    client = TestClient(app)
+    headers = {"X-SOAR-Signature": signature, "X-SOAR-Delivery-ID": "callback-delivery-86",
+        "Content-Type": "application/json"}
+    first = client.post("/api/soar/callbacks/shuffle", content=raw, headers=headers)
+    replay = client.post("/api/soar/callbacks/shuffle", content=raw, headers=headers)
+    assert first.status_code == 200, first.text
+    assert first.json()["status"] == "completed"
+    assert replay.status_code == 200, replay.text
+    assert replay.json()["duplicate"] is True
+    invalid = client.post("/api/soar/callbacks/shuffle", content=raw,
+        headers={**headers, "X-SOAR-Delivery-ID": "bad-signature", "X-SOAR-Signature": "sha256=invalid"})
+    assert invalid.status_code == 401
+    engine.dispose()

@@ -1,8 +1,17 @@
 title: Windows Security audit log cleared
-id: lab-security-log-cleared
+id: 00000000-0000-4000-8000-000000004306
 rule_id: 4306
 description: Detects clearing of the Windows Security audit log.
-status: test
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references: []
+falsepositives:
+  - Authorized administration or software maintenance matching the behavior.
+tags:
+  - attack.t1070.001
+
 level: high
 logsource:
   product: windows

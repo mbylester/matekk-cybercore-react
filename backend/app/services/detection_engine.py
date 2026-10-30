@@ -1,9 +1,11 @@
 from collections import defaultdict, deque
 from datetime import datetime, timezone
+import re
 from typing import Any, Callable
 
 from ..models.detection import Batch, Event
 from ..repositories.database import save_alert
+from ..repositories import rule_repository
 from ..rules.rule import CORRELATION, RULES
 from ..rules.sigma_loader import event_field_value
 
@@ -12,11 +14,15 @@ _windows_logon_failures: dict[
     tuple[str, str, str, str, bool], deque[float]
 ] = defaultdict(deque)
 _sigma_hits: dict[tuple[int, str, str, bool], deque[float]] = defaultdict(deque)
-_WINDOWS_LOGON_WINDOW = 300
 
 
-def is_alert_suppressed(*_: Any) -> bool:
-    return False
+def is_alert_suppressed(hostname: Any, rule_id: Any, ip: Any, ts: Any, user_name: Any = None) -> bool:
+    try:
+        from ..repositories import database
+
+        return database.is_alert_suppressed(int(rule_id), str(hostname), str(user_name or ""))
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def _event_time_utc(timestamp: float) -> str:
@@ -35,6 +41,29 @@ def _field(event: Event, *names: str) -> str | None:
     return None
 
 
+def _rule_evidence(rule: dict[str, Any], event: Event) -> str:
+    metadata = rule.get("metadata", {})
+    mitre = rule.get("mitre") or metadata.get("mitre") or {}
+    technique = mitre.get("id", "unmapped") if isinstance(mitre, dict) else "unmapped"
+    names = list(rule.get("required_fields", []))
+    names.extend(("EventID", "Channel", "Image", "ParentImage", "CommandLine", "User", "TargetUserName", "IpAddress"))
+    matched = []
+    seen = set()
+    for name in names:
+        if name.casefold() in seen:
+            continue
+        value = event_field_value(event, name)
+        if value in (None, ""):
+            continue
+        seen.add(name.casefold())
+        matched.append(f"{name}={value}")
+    return (
+        f"Rule={rule.get('desc', '')}; Author={metadata.get('author', 'MATEKK CyberCore')}; MITRE={technique}; "
+        f"EventID={event.event_id or ''}; Channel={event.channel or ''}; "
+        f"MatchedFields={'; '.join(matched)}; Message={event.log}"
+    )
+
+
 def _emit_alert(
     batch: Batch,
     ev: Event,
@@ -48,7 +77,10 @@ def _emit_alert(
 ) -> int:
     event_id = str(ev.event_id) if ev.event_id is not None else ""
     synthetic = bool(getattr(ev, "synthetic", False))
-    if is_alert_suppressed(batch.hostname, rule_id, ip, ev.ts):
+    user_name = getattr(ev, "user", None)
+    if user_name is None and getattr(ev, "fields", None):
+        user_name = ev.fields.get("SubjectUserName") or ev.fields.get("TargetUserName")
+    if is_alert_suppressed(batch.hostname, rule_id, ip, ev.ts, user_name):
         return 0
     alert_sink(
         batch.agent_id,
@@ -71,6 +103,10 @@ def _correlate_windows_logon(
     *,
     alert_sink: Callable[..., None],
 ) -> int:
+    correlation = CORRELATION["windows_logon"]
+    correlation_id = correlation["id"]
+    if not rule_repository.is_enabled(correlation_id) or rule_repository.is_allowlisted(correlation_id, ev):
+        return 0
     if getattr(ev, "platform", None) != "windows":
         return 0
     event_id = str(ev.event_id or "")
@@ -93,14 +129,17 @@ def _correlate_windows_logon(
     )
     failures = _windows_logon_failures[key]
     timestamp = float(ev.ts)
-    while failures and not 0 <= timestamp - failures[0] <= _WINDOWS_LOGON_WINDOW:
+    tuning = rule_repository.tuning_for(correlation_id)
+    window = int(tuning.get("window_seconds", correlation["window"]))
+    threshold = int(tuning.get("threshold", correlation["count"]))
+    while failures and not 0 <= timestamp - failures[0] <= window:
         failures.popleft()
 
     if event_id == "4625":
         failures.append(timestamp)
         return 0
 
-    if len(failures) < CORRELATION["windows_logon"]["count"]:
+    if len(failures) < threshold:
         return 0
 
     failure_count = len(failures)
@@ -113,7 +152,6 @@ def _correlate_windows_logon(
         f"TargetUserName={username}; MITRE=T1110.001; "
         f"EventTimeUTC={_event_time_utc(timestamp)}; Failures={failure_evidence}"
     )
-    correlation = CORRELATION["windows_logon"]
     emitted = _emit_alert(
         batch,
         ev,
@@ -148,10 +186,13 @@ def _correlate_sigma_rule(
     key = (rule["id"], batch.hostname.casefold(), str(value).casefold(), synthetic)
     hits = _sigma_hits[key]
     timestamp = float(ev.ts)
-    while hits and not 0 <= timestamp - hits[0] <= aggregation["window"]:
+    tuning = rule_repository.tuning_for(rule["id"])
+    window = int(tuning.get("window_seconds", aggregation["window"]))
+    threshold = int(tuning.get("threshold", aggregation["count"]))
+    while hits and not 0 <= timestamp - hits[0] <= window:
         hits.popleft()
     hits.append(timestamp)
-    if len(hits) < aggregation["count"]:
+    if len(hits) < threshold:
         return 0
 
     evidence = (
@@ -184,18 +225,23 @@ def _correlate_rule_group(
     if not group or not ip:
         return 0
     correlation = CORRELATION[group]
+    if not rule_repository.is_enabled(correlation["id"]) or rule_repository.is_allowlisted(correlation["id"], ev):
+        return 0
     synthetic = bool(getattr(ev, "synthetic", False))
     key = (group, batch.hostname.casefold(), ip.casefold(), synthetic)
     hits = _hits[key]
     timestamp = float(ev.ts)
-    while hits and not 0 <= timestamp - hits[0] <= correlation["window"]:
+    tuning = rule_repository.tuning_for(correlation["id"])
+    window = int(tuning.get("window_seconds", correlation["window"]))
+    threshold = int(tuning.get("threshold", correlation["count"]))
+    while hits and not 0 <= timestamp - hits[0] <= window:
         hits.popleft()
     hits.append(timestamp)
-    if len(hits) < correlation["count"]:
+    if len(hits) < threshold:
         return 0
 
     evidence = (
-        f"{len(hits)} events in {correlation['window']}s from {ip}"
+        f"{len(hits)} events in {window}s from {ip}"
     )
     emitted = _emit_alert(
         batch,
@@ -224,6 +270,8 @@ def analyze(
         return fired
 
     for rule in RULES:
+        if not rule_repository.is_enabled(rule["id"]):
+            continue
         if rule["source"] != ev.source:
             continue
         platform = rule.get("platform")
@@ -239,6 +287,8 @@ def analyze(
             matched = regex_match is not None
         if not matched:
             continue
+        if rule_repository.is_allowlisted(rule["id"], ev):
+            break
 
         aggregation = rule.get("aggregation")
         if aggregation:
@@ -248,10 +298,13 @@ def analyze(
             break
 
         evidence_builder = rule.get("evidence_builder")
-        evidence = evidence_builder(ev) if evidence_builder else ev.log
-        ip = _field(ev, "IpAddress", "SourceNetworkAddress", "SourceIp", "ip")
+        evidence = evidence_builder(ev) if evidence_builder else _rule_evidence(rule, ev)
+        ip = _field(ev, "IpAddress", "SourceNetworkAddress", "SourceIp", "src_ip", "ip")
         if ip is None and regex_match is not None:
             ip = regex_match.groupdict().get("ip")
+        if ip is None and rule.get("group_regex") is not None:
+            grouped = rule["group_regex"].search(ev.log)
+            ip = grouped.groupdict().get("ip") if grouped else None
         fired += _emit_alert(
             batch,
             ev,

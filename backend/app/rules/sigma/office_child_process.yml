@@ -1,8 +1,17 @@
 title: Office application launched a script-capable child
-id: lab-office-child-process
+id: 00000000-0000-4000-8000-000000004101
 rule_id: 4101
 description: Detects Office applications directly starting a script host or shell.
-status: test
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references: []
+falsepositives:
+  - Authorized administration or software maintenance matching the behavior.
+tags:
+  - attack.t1204.002
+
 level: medium
 logsource:
   product: windows

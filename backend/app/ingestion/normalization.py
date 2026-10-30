@@ -15,7 +15,8 @@ STRUCTURED_EVENT_METADATA = {
     "source", "source_type", "event_time", "ts", "timestamp", "time",
     "log", "message", "hostname", "host", "event_id", "EventID",
     "user", "User", "src_ip", "source_ip", "SourceIp", "dst_ip",
-    "destination_ip", "DestinationIp", "action",
+    "destination_ip", "DestinationIp", "action", "fields", "parser_name",
+    "parser_version", "raw_event",
 }
 
 

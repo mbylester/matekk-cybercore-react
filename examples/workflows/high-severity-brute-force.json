@@ -1,0 +1,131 @@
+{
+  "schema_version": "1.0",
+  "name": "High-severity brute force to timed block",
+  "mode": "native",
+  "trigger": {
+    "type": "alert_created",
+    "filters": {
+      "min_level": 8,
+      "synthetic": false,
+      "rule_ids": [1001]
+    }
+  },
+  "settings": {
+    "dry_run": false,
+    "max_duration_seconds": 3600,
+    "require_approvals": 2
+  },
+  "steps": [
+    {
+      "id": "enrich_ip",
+      "type": "enrich",
+      "connector": "abuseipdb",
+      "action": "check_ip",
+      "params": {
+        "ip": "$trigger.alert.source_ip"
+      },
+      "timeout_seconds": 15,
+      "retries": {
+        "max": 3,
+        "backoff": "exponential",
+        "base_seconds": 1
+      },
+      "on_error": "notify_failure"
+    },
+    {
+      "id": "notify_soc",
+      "type": "notify",
+      "connector": "slack",
+      "action": "post_message",
+      "params": {
+        "channel": "#soc-alerts",
+        "text": "High-severity brute force from $trigger.alert.source_ip on $trigger.alert.hostname. AbuseIPDB confidence: $steps.enrich_ip.output.confidence"
+      },
+      "timeout_seconds": 10,
+      "on_error": "continue"
+    },
+    {
+      "id": "approve_block",
+      "type": "wait_for_approval",
+      "params": {
+        "action": "block_ip",
+        "target": "$trigger.alert.source_ip",
+        "reason": "$trigger.alert.description",
+        "approvals_required": 2,
+        "expires_in": "30m"
+      }
+    },
+    {
+      "id": "block_ip",
+      "type": "block_ip",
+      "connector": "cloudflare",
+      "params": {
+        "ip": "$trigger.alert.source_ip",
+        "duration_hours": 24,
+        "reason": "$trigger.alert.description"
+      },
+      "when": "$steps.approve_block.decision == 'approved'",
+      "timeout_seconds": 30,
+      "retries": {
+        "max": 2,
+        "backoff": "exponential",
+        "base_seconds": 2
+      },
+      "on_error": "rollback_and_notify"
+    },
+    {
+      "id": "verify_block",
+      "type": "callback",
+      "params": {
+        "expect": "block_verified",
+        "target": "$trigger.alert.source_ip",
+        "timeout_seconds": 300
+      },
+      "when": "$steps.block_ip.status == 'accepted'",
+      "on_error": "rollback_and_notify"
+    }
+  ],
+  "error_handlers": [
+    {
+      "id": "notify_failure",
+      "on": "step_failed",
+      "steps": [
+        {
+          "id": "notify_enrichment_failure",
+          "type": "notify",
+          "connector": "slack",
+          "action": "post_message",
+          "params": {
+            "channel": "#soc-alerts",
+            "text": "Enrichment failed for $trigger.alert.source_ip; workflow stopped before any response action."
+          }
+        }
+      ]
+    },
+    {
+      "id": "rollback_and_notify",
+      "on": "step_failed",
+      "steps": [
+        {
+          "id": "unblock",
+          "type": "callback",
+          "params": {
+            "action": "unblock_ip",
+            "target": "$trigger.alert.source_ip",
+            "reason": "Automatic rollback after a failed block or verification"
+          }
+        },
+        {
+          "id": "notify_rollback",
+          "type": "notify",
+          "connector": "slack",
+          "action": "post_message",
+          "params": {
+            "channel": "#soc-alerts",
+            "text": "Block rollback attempted for $trigger.alert.source_ip. Verify the firewall state and the execution timeline."
+          }
+        }
+      ]
+    }
+  ]
+}

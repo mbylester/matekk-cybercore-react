@@ -27,10 +27,10 @@ export default function Integrations({ onOpenPalette }) {
       setup: "Set ABUSEIPDB_API_KEY in backend/.env. No indicator is submitted automatically."
     },
     {
-      name: "n8n",
+      name: "shuffle",
       category: "Response orchestration",
       configured: status?.response?.configured,
-      description: "Confirmed IP-block and managed-host isolation requests are sent to a configured n8n webhook.",
+      description: "Confirmed IP-block and managed-host isolation requests are sent to a configured shuffle webhook.",
       setup: status?.response?.configurationError || "Webhook is configured. Each action requires analyst authorization, a reason, and typing EXECUTE."
     }
   ];
@@ -38,7 +38,7 @@ export default function Integrations({ onOpenPalette }) {
   return (
     <Layout title="Integrations" subtitle="Server-side threat intelligence and confirmed response actions" connected={connected} onOpenPalette={onOpenPalette}>
       <Alert severity="info" sx={{ mb: 2 }}>
-        Provider credentials stay on the backend. Public-IP lookups are user initiated; private and non-public IPs are rejected. n8n accepts workflow requests, but its execution and target state must be verified in n8n and the managed control.
+        Provider credentials stay on the backend. Public-IP lookups are user initiated; private and non-public IPs are rejected. shuffle accepts workflow requests, but its execution and target state must be verified in shuffle and the managed control.
       </Alert>
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
       <Grid container spacing={2}>

@@ -1,0 +1,436 @@
+{
+  "rules": [
+    {
+      "file": "app/rules/sigma/encoded_powershell.yml",
+      "rule_id": 4301,
+      "title": "Encoded or hidden PowerShell process",
+      "status": "testing",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image",
+        "user"
+      ],
+      "unknown_fields": [],
+      "event_ids": [
+        "4688"
+      ],
+      "source_available": {
+        "default": false,
+        "lab": true
+      },
+      "runnable_profiles": [
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/linux_critical_system_file_changed.yml",
+      "rule_id": 3002,
+      "title": "Critical system file changed",
+      "status": "testing",
+      "fields": [
+        "change_type",
+        "file_path",
+        "log"
+      ],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false
+      },
+      "runnable_profiles": [],
+      "cannot_run_reason": "required log source/event ID is not configured in the checked-in collector profiles"
+    },
+    {
+      "file": "app/rules/sigma/linux_download_piped_to_shell.yml",
+      "rule_id": 4002,
+      "title": "Download piped to shell",
+      "status": "testing",
+      "fields": [
+        "command_line",
+        "log"
+      ],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false
+      },
+      "runnable_profiles": [],
+      "cannot_run_reason": "required log source/event ID is not configured in the checked-in collector profiles"
+    },
+    {
+      "file": "app/rules/sigma/linux_possible_crypto_miner.yml",
+      "rule_id": 4003,
+      "title": "Possible crypto miner",
+      "status": "testing",
+      "fields": [
+        "command_line",
+        "log",
+        "process_name"
+      ],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false
+      },
+      "runnable_profiles": [],
+      "cannot_run_reason": "required log source/event ID is not configured in the checked-in collector profiles"
+    },
+    {
+      "file": "app/rules/sigma/linux_possible_reverse_shell.yml",
+      "rule_id": 4001,
+      "title": "Possible reverse shell",
+      "status": "testing",
+      "fields": [
+        "command_line",
+        "log",
+        "process_name"
+      ],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false
+      },
+      "runnable_profiles": [],
+      "cannot_run_reason": "required log source/event ID is not configured in the checked-in collector profiles"
+    },
+    {
+      "file": "app/rules/sigma/linux_ssh_authentication_failed.yml",
+      "rule_id": 1001,
+      "title": "SSH authentication failed",
+      "status": "testing",
+      "fields": [
+        "log",
+        "src_ip",
+        "user"
+      ],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false
+      },
+      "runnable_profiles": [],
+      "cannot_run_reason": "required log source/event ID is not configured in the checked-in collector profiles"
+    },
+    {
+      "file": "app/rules/sigma/linux_ssh_invalid_user.yml",
+      "rule_id": 1002,
+      "title": "SSH login attempt with invalid user",
+      "status": "testing",
+      "fields": [
+        "log",
+        "src_ip",
+        "user"
+      ],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false
+      },
+      "runnable_profiles": [],
+      "cannot_run_reason": "required log source/event ID is not configured in the checked-in collector profiles"
+    },
+    {
+      "file": "app/rules/sigma/linux_ssh_root_login.yml",
+      "rule_id": 1003,
+      "title": "Direct root login over SSH",
+      "status": "testing",
+      "fields": [
+        "log",
+        "src_ip"
+      ],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false
+      },
+      "runnable_profiles": [],
+      "cannot_run_reason": "required log source/event ID is not configured in the checked-in collector profiles"
+    },
+    {
+      "file": "app/rules/sigma/linux_sudo_auth_failure.yml",
+      "rule_id": 2002,
+      "title": "sudo authentication failure",
+      "status": "testing",
+      "fields": [
+        "log"
+      ],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false
+      },
+      "runnable_profiles": [],
+      "cannot_run_reason": "required log source/event ID is not configured in the checked-in collector profiles"
+    },
+    {
+      "file": "app/rules/sigma/linux_sudo_command.yml",
+      "rule_id": 2001,
+      "title": "sudo command executed",
+      "status": "testing",
+      "fields": [
+        "log"
+      ],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false
+      },
+      "runnable_profiles": [],
+      "cannot_run_reason": "required log source/event ID is not configured in the checked-in collector profiles"
+    },
+    {
+      "file": "app/rules/sigma/linux_suid_bit_set.yml",
+      "rule_id": 4004,
+      "title": "SUID bit set via chmod",
+      "status": "testing",
+      "fields": [
+        "command_line",
+        "log"
+      ],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false
+      },
+      "runnable_profiles": [],
+      "cannot_run_reason": "required log source/event ID is not configured in the checked-in collector profiles"
+    },
+    {
+      "file": "app/rules/sigma/local_admin_membership.yml",
+      "rule_id": 4202,
+      "title": "Member added to the local Administrators group",
+      "status": "testing",
+      "fields": [
+        "eventid",
+        "membername",
+        "subjectusername",
+        "targetsid"
+      ],
+      "unknown_fields": [],
+      "event_ids": [
+        "4732"
+      ],
+      "source_available": {
+        "default": false,
+        "lab": true
+      },
+      "runnable_profiles": [
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/lolbin_suspicious_arguments.yml",
+      "rule_id": 4302,
+      "title": "LOLBin process uses download or script execution arguments",
+      "status": "testing",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image",
+        "user"
+      ],
+      "unknown_fields": [],
+      "event_ids": [
+        "4688"
+      ],
+      "source_available": {
+        "default": false,
+        "lab": true
+      },
+      "runnable_profiles": [
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/lsass_process_access.yml",
+      "rule_id": 4303,
+      "title": "Process accesses LSASS with high-privilege rights",
+      "status": "testing",
+      "fields": [
+        "calltrace",
+        "eventid",
+        "grantedaccess",
+        "sourceimage",
+        "targetimage",
+        "user"
+      ],
+      "unknown_fields": [],
+      "event_ids": [
+        "10"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/office_child_process.yml",
+      "rule_id": 4101,
+      "title": "Office application launched a script-capable child",
+      "status": "testing",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image",
+        "parentcommandline",
+        "parentimage",
+        "parentprocessguid",
+        "parentprocessid",
+        "processguid",
+        "processid",
+        "user"
+      ],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": true
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/scheduled_task_created.yml",
+      "rule_id": 4305,
+      "title": "Scheduled task created",
+      "status": "testing",
+      "fields": [
+        "eventid",
+        "subjectusername",
+        "taskcontent",
+        "taskname"
+      ],
+      "unknown_fields": [],
+      "event_ids": [
+        "4698"
+      ],
+      "source_available": {
+        "default": false,
+        "lab": true
+      },
+      "runnable_profiles": [
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/security_log_cleared.yml",
+      "rule_id": 4306,
+      "title": "Windows Security audit log cleared",
+      "status": "testing",
+      "fields": [
+        "eventid",
+        "subjectusername"
+      ],
+      "unknown_fields": [],
+      "event_ids": [
+        "1102"
+      ],
+      "source_available": {
+        "default": false,
+        "lab": true
+      },
+      "runnable_profiles": [
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/service_installed.yml",
+      "rule_id": 4304,
+      "title": "Windows service installed",
+      "status": "testing",
+      "fields": [
+        "accountname",
+        "eventid",
+        "imagepath",
+        "servicename"
+      ],
+      "unknown_fields": [],
+      "event_ids": [
+        "7045"
+      ],
+      "source_available": {
+        "default": false,
+        "lab": true
+      },
+      "runnable_profiles": [
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/windows_account_created.yml",
+      "rule_id": 4201,
+      "title": "Windows account created",
+      "status": "testing",
+      "fields": [
+        "eventid",
+        "subjectusername",
+        "targetusername"
+      ],
+      "unknown_fields": [],
+      "event_ids": [
+        "4720"
+      ],
+      "source_available": {
+        "default": false,
+        "lab": true
+      },
+      "runnable_profiles": [
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/windows_powershell_download_execute.yml",
+      "rule_id": 4102,
+      "title": "PowerShell script retrieves remote content and dynamically executes it",
+      "status": "testing",
+      "fields": [
+        "channel",
+        "eventid",
+        "scriptblocktext"
+      ],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": true
+      },
+      "runnable_profiles": [
+        "lab"
+      ],
+      "cannot_run_reason": null
+    }
+  ],
+  "errors": [],
+  "summary": {
+    "total": 20,
+    "errors": 0,
+    "runnable_default": 2,
+    "runnable_lab": 10
+  }
+}

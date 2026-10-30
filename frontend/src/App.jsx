@@ -14,6 +14,8 @@ const ThreatIntel = lazy(() => import("./pages/ThreatIntel.jsx"));
 const Assets = lazy(() => import("./pages/Assets.jsx"));
 const Playbooks = lazy(() => import("./pages/Playbooks.jsx"));
 const Integrations = lazy(() => import("./pages/Integrations.jsx"));
+const Soar = lazy(() => import("./pages/Soar.jsx"));
+const WorkflowBuilder = lazy(() => import("./pages/WorkflowBuilder.jsx"));
 const NistCsf = lazy(() => import("./pages/NistCsf.jsx"));
 const Settings = lazy(() => import("./pages/Settings.jsx"));
 const DetectionAgents = lazy(() => import("./pages/DetectionAgents.jsx"));
@@ -50,6 +52,8 @@ export default function App() {
         <Route path="/assets" element={<Assets onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/playbooks" element={<Playbooks onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/integrations" element={<Integrations onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/soar" element={<Soar onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/workflow-builder" element={<WorkflowBuilder onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/settings" element={<Settings onOpenPalette={() => setPaletteOpen(true)} />} />
       </Routes>
       </Suspense>

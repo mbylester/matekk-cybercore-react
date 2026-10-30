@@ -49,11 +49,50 @@ async def _event_retention_loop():
         await asyncio.sleep(24 * 60 * 60)
 
 
+async def _soar_worker_loop():
+    """Poll the PostgreSQL transactional outbox for durable workflow jobs."""
+    from .services.soar import process_one_queued_workflow
+
+    schema_warning = False
+    while True:
+        try:
+            schema_ready = await asyncio.to_thread(database.soar_outbox_schema_available)
+            if not schema_ready:
+                if not schema_warning:
+                    logger.warning(
+                        "SOAR worker is waiting for the SOAR schema; run 'alembic upgrade heads'"
+                    )
+                    schema_warning = True
+                await asyncio.sleep(15)
+                continue
+            schema_warning = False
+            handled = await process_one_queued_workflow("api-worker")
+            if not handled:
+                await asyncio.sleep(0.5)
+        except Exception:
+            logger.exception("SOAR worker iteration failed")
+            await asyncio.sleep(2)
+
+
+async def _soar_expiry_loop():
+    """Queue firewall rollback work for approved blocks after their TTL."""
+    from .services.safety import expire_due_blocks
+
+    while True:
+        try:
+            await asyncio.to_thread(expire_due_blocks)
+        except Exception:
+            logger.exception("SOAR block expiry check failed")
+        await asyncio.sleep(30)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     tasks = [
         asyncio.create_task(_feed_loop()),
         asyncio.create_task(_event_retention_loop()),
+        asyncio.create_task(_soar_worker_loop()),
+        asyncio.create_task(_soar_expiry_loop()),
     ]
     worker_stop = threading.Event()
     worker_thread = None

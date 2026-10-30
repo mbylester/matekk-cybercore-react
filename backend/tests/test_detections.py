@@ -62,6 +62,26 @@ def test_office_parent_spawning_script_host_alerts_with_context(monkeypatch):
     assert saved[0][9] is True
 
 
+def test_encoded_powershell_sigma_rule_matches_normalized_process(monkeypatch):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "source": "process",
+            "source_type": "process",
+            "platform": "windows",
+            "channel": "Security",
+            "event_id": 4688,
+            "process_name": r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+            "command_line": "powershell.exe -EncodedCommand VABFAFMAVA==",
+            "user": "LAB\\test-user",
+            "log": "Synthetic encoded PowerShell process creation",
+        },
+    )
+
+    assert count == 1
+    assert saved[0][3] == 4301
+
+
 def test_benign_process_lookalikes_do_not_alert(monkeypatch):
     benign_records = [
         {

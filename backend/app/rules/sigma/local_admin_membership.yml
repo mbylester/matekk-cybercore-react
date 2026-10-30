@@ -1,8 +1,17 @@
 title: Member added to the local Administrators group
-id: lab-local-admin-membership
+id: 00000000-0000-4000-8000-000000004202
 rule_id: 4202
 description: Detects a member added to the built-in local Administrators group.
-status: test
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references: []
+falsepositives:
+  - Authorized administration or software maintenance matching the behavior.
+tags:
+  - attack.t1098.007
+
 level: high
 logsource:
   product: windows

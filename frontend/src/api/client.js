@@ -16,6 +16,12 @@ async function get(path) {
   return res.json();
 }
 
+async function del(path) {
+  const res = await authorizedFetch(path, { method: "DELETE" });
+  if (!res.ok) throw new Error(`DELETE ${path} failed: ${res.status}`);
+  return res.json();
+}
+
 async function patch(path, body) {
   const res = await authorizedFetch(path, {
     method: "PATCH",
@@ -23,6 +29,16 @@ async function patch(path, body) {
     body: JSON.stringify(body)
   });
   if (!res.ok) throw new Error(`PATCH ${path} failed: ${res.status}`);
+  return res.json();
+}
+
+async function put(path, body) {
+  const res = await authorizedFetch(path, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) throw new Error(`${await postErrorMessage(res)} (HTTP ${res.status})`);
   return res.json();
 }
 
@@ -47,11 +63,39 @@ async function post(path, body) {
   return res.json();
 }
 
+async function postWithHeaders(path, body, extraHeaders = {}) {
+  const res = await authorizedFetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...extraHeaders },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  if (!res.ok) throw new Error(`POST ${path} failed: ${await postErrorMessage(res)}`);
+  return res.json();
+}
+
 export const api = {
   overview: () => get("/overview"),
   geo: () => get("/geo"),
   integrations: () => get("/integrations"),
   integrationStatus: () => get("/integrations/status"),
+  soarWorkflows: () => get("/soar/workflows"),
+  createSoarWorkflow: (body) => post("/soar/workflows", body),
+  updateSoarWorkflow: (id, body) => put(`/soar/workflows/${id}`, body),
+  deleteSoarWorkflow: (id) => del(`/soar/workflows/${id}`),
+  soarExecutions: () => get("/soar/executions"),
+  soarExecution: (id) => get(`/soar/executions/${id}`),
+  executeSoarWorkflow: (id, context) => post(`/soar/workflows/${id}/execute`, context || {}),
+  soarConnectors: () => get("/soar/connectors"),
+  saveSoarConnector: (name, body) => put(`/soar/connectors/${encodeURIComponent(name)}`, body),
+  testSoarConnector: (name) => post(`/soar/connectors/${encodeURIComponent(name)}/test`, {}),
+  soarApprovals: () => get("/soar/approvals"),
+  decideSoarApproval: (requestId, approve, comment) => post(`/soar/approvals/${encodeURIComponent(requestId)}/decision`, { approve, comment }),
+  soarResponseActions: (target, limit = 50) => get(`/soar/response-actions?limit=${limit}${target ? `&target=${encodeURIComponent(target)}` : ""}`),
+  soarSafetyControls: () => get("/soar/safety/controls"),
+  updateSoarSafetyControls: (body) => patch("/soar/safety/controls", body),
+  soarProtectedAssets: () => get("/soar/safety/protected-assets"),
+  addSoarProtectedAsset: (body) => post("/soar/safety/protected-assets", body),
+  deleteSoarProtectedAsset: (id) => del(`/soar/safety/protected-assets/${id}`),
   testIntegration: (id) => post(`/integrations/${id}/test`),
   toggleIntegration: (id) => post(`/integrations/${id}/toggle`),
   entity: (v) => get(`/entity/${encodeURIComponent(v)}`),
@@ -70,7 +114,9 @@ export const api = {
   analysts: () => get("/analysts"),
   runPlaybook: (id) => post(`/playbooks/${id}/run`),
   lookupAbuseIPDB: indicator => post("/threat-intel/abuseipdb", { indicator }),
-  executeResponseAction: body => post("/response-actions", body),
+  executeResponseAction: body => postWithHeaders("/response-actions", body, {
+    "Idempotency-Key": globalThis.crypto?.randomUUID?.() || `response-${Date.now()}-${Math.random().toString(16).slice(2)}`
+  }),
   stats: () => get("/stats"),
   alerts: () => get("/alerts"),
   cases: () => get("/cases"),

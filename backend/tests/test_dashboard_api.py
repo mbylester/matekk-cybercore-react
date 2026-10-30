@@ -222,6 +222,7 @@ def test_active_suppression_prevents_matching_operational_alert(
     supabase_test_database, monkeypatch
 ):
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    monkeypatch.setattr("app.api.routes.router.REDIS_EVENT_QUEUE_ENABLED", False)
     headers = {"X-API-Key": "test-api-key"}
     client.post(
         "/api/detection/suppressions",

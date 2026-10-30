@@ -1,0 +1,162 @@
+{
+  "name": "MATEKK CyberCore Detection Coverage",
+  "versions": {
+    "attack": "14",
+    "navigator": "4.9.1",
+    "layer": "4.5"
+  },
+  "domain": "enterprise-attack",
+  "description": "Coverage based on implemented deterministic rules.",
+  "filters": {
+    "platforms": [
+      "Windows",
+      "Linux",
+      "macOS"
+    ]
+  },
+  "sorting": 0,
+  "layout": {
+    "layout": "side",
+    "aggregateFunction": "average",
+    "showID": true,
+    "showName": true
+  },
+  "hideDisabled": false,
+  "techniques": [
+    {
+      "techniqueID": "T1110.001",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "SSH authentication failed",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1021.004",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "Direct root login over SSH",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1548.003",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "sudo authentication failure",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1565.001",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "Critical system file changed",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1059.004",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "Possible reverse shell",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1105",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "Download piped to shell",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1496",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "Possible crypto miner",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1548.001",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "SUID bit set via chmod",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1059.001",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "PowerShell script retrieves remote content and dynamically executes it",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1098",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "Member added to local Administrators group",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1218",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "LOLBin process uses download or script execution arguments",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1003.001",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "Process accesses LSASS with high-privilege rights",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1566.001",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "Office application launched script-capable child",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1053.005",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "Scheduled task created",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1070.001",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "Windows Security audit log cleared",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1543.003",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "Windows service installed",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1136.001",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "Windows account created",
+      "enabled": true
+    }
+  ],
+  "gradient": {
+    "colors": [
+      "#ff6666",
+      "#ffe766",
+      "#8ec843"
+    ],
+    "minValue": 0,
+    "maxValue": 100
+  },
+  "legendItems": [],
+  "metadata": [],
+  "links": [],
+  "showTacticRowBackground": false,
+  "tacticRowBackground": "#dddddd",
+  "selectTechniquesAcrossTactics": true,
+  "selectSubtechniquesWithParent": false
+}

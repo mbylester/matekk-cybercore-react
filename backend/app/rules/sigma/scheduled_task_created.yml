@@ -1,8 +1,17 @@
 title: Scheduled task created
-id: lab-scheduled-task-created
+id: 00000000-0000-4000-8000-000000004305
 rule_id: 4305
 description: Detects scheduled task creation in the Windows Security log.
-status: test
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references: []
+falsepositives:
+  - Authorized administration or software maintenance matching the behavior.
+tags:
+  - attack.t1053.005
+
 level: medium
 logsource:
   product: windows

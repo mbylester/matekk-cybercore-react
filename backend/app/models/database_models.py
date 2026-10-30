@@ -1,7 +1,18 @@
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import DateTime, ForeignKey, Integer, JSON, String, Text, func
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    JSON,
+    String,
+    Text,
+    func,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -146,6 +157,110 @@ class ProcessedQueueMessage(Base):
     processed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+class SoarWorkflow(Base):
+    """Workflow definition plus its execution mode and safety defaults."""
+
+    __tablename__ = "soar_workflows"
+    __table_args__ = (
+        CheckConstraint(
+            "mode IN ('native', 'shuffle_webhook', 'shuffle_api')",
+            name="ck_soar_workflows_mode",
+        ),
+        Index("ix_soar_workflows_enabled", "enabled"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(128), unique=True)
+    description: Mapped[Optional[str]] = mapped_column(Text)
+    definition: Mapped[dict] = mapped_column(JSON)
+    enabled: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default="true"
+    )
+    mode: Mapped[str] = mapped_column(
+        String(16), default="native", server_default="native", nullable=False
+    )
+    schema_version: Mapped[str] = mapped_column(
+        String(16), default="1.0", server_default="1.0", nullable=False
+    )
+    definition_version: Mapped[int] = mapped_column(
+        Integer, default=1, server_default="1", nullable=False
+    )
+    definition_hash: Mapped[Optional[str]] = mapped_column(String(64))
+    trigger_type: Mapped[str] = mapped_column(
+        String(32), default="manual", server_default="manual", nullable=False
+    )
+    settings: Mapped[dict] = mapped_column(JSON, default=dict)
+    dry_run_default: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default="true", nullable=False
+    )
+    max_duration_seconds: Mapped[int] = mapped_column(
+        Integer, default=3600, server_default="3600", nullable=False
+    )
+    shuffle_workflow_id: Mapped[Optional[str]] = mapped_column(String(128))
+    created_by_sub: Mapped[Optional[str]] = mapped_column(String(255))
+    created_by_username: Mapped[Optional[str]] = mapped_column(String(256))
+    updated_by_sub: Mapped[Optional[str]] = mapped_column(String(255))
+    updated_by_username: Mapped[Optional[str]] = mapped_column(String(256))
+    archived_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class SoarExecution(Base):
+    """One queued/running/completed workflow execution."""
+
+    __tablename__ = "soar_executions"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ("
+            "'queued', 'pending', 'accepted', 'running', 'waiting_approval', 'completed', "
+            "'failed', 'denied', 'rejected', 'dry_run', 'expired', 'cancelled'"
+            ")",
+            name="ck_soar_executions_status",
+        ),
+        Index("ix_soar_executions_workflow_started", "workflow_id", "started_at"),
+        Index("ix_soar_executions_status", "status"),
+        Index("ix_soar_executions_synthetic_started", "synthetic", "started_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    workflow_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("soar_workflows.id"), nullable=True)
+    workflow_version_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("soar_workflow_versions.id", ondelete="SET NULL")
+    )
+    request_id: Mapped[Optional[str]] = mapped_column(
+        String(64), unique=True, index=True
+    )
+    correlation_id: Mapped[Optional[str]] = mapped_column(String(64), index=True)
+    trigger_type: Mapped[str] = mapped_column(
+        String(32), default="manual", server_default="manual", nullable=False
+    )
+    trigger_ref: Mapped[Optional[str]] = mapped_column(String(128))
+    trigger_payload: Mapped[Optional[dict]] = mapped_column(JSON)
+    actor_sub: Mapped[Optional[str]] = mapped_column(String(255))
+    actor_username: Mapped[Optional[str]] = mapped_column(String(256))
+    reason: Mapped[Optional[str]] = mapped_column(Text)
+    dry_run: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default="true", nullable=False
+    )
+    synthetic: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false", nullable=False
+    )
+    mode: Mapped[Optional[str]] = mapped_column(String(16))
+    input: Mapped[Optional[dict]] = mapped_column(JSON)
+    output: Mapped[Optional[dict]] = mapped_column(JSON)
+    error: Mapped[Optional[str]] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(32), default="pending")
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    finished_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+    result: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
 
 
 class AuditLog(Base):

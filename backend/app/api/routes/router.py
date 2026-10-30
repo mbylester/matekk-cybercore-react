@@ -5,10 +5,11 @@ from typing import Optional
 import time
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from ...core.config import OCSF_DEVICE_TYPE_ID
-from ...repositories import database
+from ...repositories import database, rule_repository
+from ...rules.rule import CORRELATION, RULES
 from ...services.detection_engine import analyze, Batch
 from ...core.security import require_event_read_key, require_key
 from ...core.oidc import require_analyst
@@ -17,6 +18,7 @@ from ...ingestion.ocsf import to_ocsf
 from ...models.detection import Batch as DetectionBatch
 from ...services.mitre_coverage import get_mitre_coverage
 from .dashboard import router as dashboard_router
+from .soar import router as soar_router
 from .integrations import router as integrations_router
 
 from ...queue.redis_stream import (
@@ -27,6 +29,7 @@ from ...queue.redis_stream import (
 
 router = APIRouter(prefix="/api")
 router.include_router(dashboard_router)
+router.include_router(soar_router)
 router.include_router(integrations_router)
 
 FLUENT_BIT_MAX_RECORDS = 5000
@@ -173,6 +176,131 @@ def ingest_fluent_bit(
         raise HTTPException(status_code=503, detail="Redis queue write failed") from last_error
 
     return {"received": len(events), "queued": True, "message_id": message_id}
+
+
+class DetectionSuppressionRequest(BaseModel):
+    rule_id: int
+    hostname: str = Field(min_length=1)
+    user_name: str = Field(min_length=1)
+    reason: str
+    expires_at: datetime
+
+    @field_validator("reason")
+    @classmethod
+    def normalize_reason(cls, value: str) -> str:
+        normalized = value.strip()
+        if len(normalized) < 10:
+            raise ValueError("reason must be at least 10 characters")
+        return normalized
+
+    @model_validator(mode="after")
+    def validate_expiry(self):
+        if self.expires_at.tzinfo is None:
+            self.expires_at = self.expires_at.replace(tzinfo=timezone.utc)
+        if self.expires_at <= datetime.now(timezone.utc):
+            raise ValueError("expires_at must be in the future")
+        return self
+
+
+class DetectionRuleStateRequest(BaseModel):
+    environment: str | None = None
+    enabled: bool
+    tuning: dict = Field(default_factory=dict)
+    reason: str = Field(min_length=10, max_length=1000)
+
+    @field_validator("environment")
+    @classmethod
+    def validate_environment(cls, value: str | None):
+        if value is None:
+            return value
+        value = value.strip()
+        if not value or len(value) > 64:
+            raise ValueError("environment must contain 1 to 64 characters")
+        return value
+
+    @field_validator("tuning")
+    @classmethod
+    def validate_tuning(cls, value: dict):
+        unknown = set(value) - {"allowlist", "threshold", "window_seconds"}
+        if unknown:
+            raise ValueError(f"unsupported tuning key(s): {', '.join(sorted(unknown))}")
+        allowlist = value.get("allowlist", {})
+        if not isinstance(allowlist, dict) or any(
+            not isinstance(values, list) or not all(isinstance(item, str) for item in values)
+            for values in allowlist.values()
+        ):
+            raise ValueError("allowlist must map event fields to string lists")
+        for key, minimum in (("threshold", 2), ("window_seconds", 1)):
+            number = value.get(key)
+            if number is not None and (not isinstance(number, int) or number < minimum):
+                raise ValueError(f"{key} must be an integer >= {minimum}")
+        return value
+
+    @field_validator("reason")
+    @classmethod
+    def normalize_reason(cls, value: str):
+        value = value.strip()
+        if len(value) < 10:
+            raise ValueError("reason must be at least 10 characters")
+        return value
+
+
+@router.get("/detection/rules/state", dependencies=[Depends(require_key)])
+def list_detection_rule_state(environment: str | None = None):
+    selected = environment or rule_repository.current_environment()
+    states = rule_repository.get_states(selected)
+    rules = [*RULES, *CORRELATION.values()]
+    return [
+        {
+            "rule_id": rule["id"],
+            "title": rule.get("desc"),
+            "source": rule.get("source"),
+            "platform": rule.get("platform"),
+            "enabled": states.get(str(rule["id"]), {}).get("enabled", True),
+            "tuning": states.get(str(rule["id"]), {}).get("tuning", {}),
+            "environment": selected,
+            "metadata": rule.get("metadata", {}),
+        }
+        for rule in rules
+    ]
+
+
+@router.put("/detection/rules/{rule_id}/state", dependencies=[Depends(require_key)])
+def update_detection_rule_state(rule_id: int, body: DetectionRuleStateRequest):
+    rules = {int(rule["id"]): rule for rule in [*RULES, *CORRELATION.values()]}
+    if rule_id not in rules:
+        raise HTTPException(status_code=404, detail="rule not found")
+    environment = body.environment or rule_repository.current_environment()
+    return rule_repository.set_state(
+        rule_id, environment, body.enabled, body.tuning, body.reason
+    )
+
+
+@router.get("/detection/suppressions", dependencies=[Depends(require_key)])
+def list_detection_suppressions():
+    return database.list_suppressions()
+
+
+@router.post("/detection/suppressions", dependencies=[Depends(require_key)], status_code=201)
+def create_detection_suppression(body: DetectionSuppressionRequest):
+    record = database.create_suppression(
+        body.rule_id,
+        body.hostname,
+        body.user_name,
+        body.reason,
+        body.expires_at.isoformat(),
+    )
+    record["active"] = True
+    record["revoked_at"] = None
+    return record
+
+
+@router.delete("/detection/suppressions/{suppression_id}", dependencies=[Depends(require_key)])
+def revoke_detection_suppression(suppression_id: int):
+    record = database.revoke_suppression(suppression_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="suppression not found")
+    return record
 
 
 @router.get("/events/normalized", dependencies=[Depends(require_event_read_key)])

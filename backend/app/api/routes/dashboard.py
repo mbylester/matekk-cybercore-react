@@ -334,7 +334,7 @@ def get_assets():
 async def toggle_asset_isolation(asset_id: str):
     raise HTTPException(
         status_code=410,
-        detail="Local isolation simulation is disabled; use the confirmed n8n response action",
+        detail="Local isolation simulation is disabled; use the confirmed shuffle response action",
     )
 
 
@@ -429,7 +429,7 @@ def get_entity(value: str):
 async def toggle_block(value: str):
     raise HTTPException(
         status_code=410,
-        detail="Local blocklist simulation is disabled; use the confirmed n8n response action",
+        detail="Local blocklist simulation is disabled; use the confirmed shuffle response action",
     )
 
 

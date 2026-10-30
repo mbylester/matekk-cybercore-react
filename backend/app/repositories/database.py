@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 from copy import deepcopy
 from pathlib import Path
 import json
+import hashlib
 from typing import Any, Callable, Optional, TypeVar
 
 from sqlalchemy import (
@@ -13,6 +14,7 @@ from sqlalchemy import (
     create_engine,
     delete,
     func,
+    inspect,
     literal,
     or_,
     select,
@@ -24,8 +26,10 @@ from sqlalchemy.orm import selectinload, sessionmaker
 from ..core.config import DATABASE_URL, EVENT_RETENTION_DAYS
 from ..models.database_models import (
     Agent, ApplicationState, AuditLog, Case, CaseEvidence, CaseNote,
-    DetectionAlert, IngestedEvent, ProcessedQueueMessage, ThreatIntelLookup,
+    DetectionAlert, IngestedEvent, ProcessedQueueMessage, SoarExecution, SoarWorkflow, ThreatIntelLookup,
 )
+from ..models.soar_models import (SoarConnector, SoarExecutionEvent, SoarOutbox,
+                                  SoarStepRun, SoarWorkflowVersion)
 
 if not DATABASE_URL:
     raise RuntimeError("DATABASE_URL must be set before starting the backend.")
@@ -291,8 +295,7 @@ def save_alert(
     if event_id or synthetic:
         log = f"{log}; Synthetic={synthetic}"
     with SessionLocal() as session:
-        session.add(
-            DetectionAlert(
+        alert = DetectionAlert(
                 agent_id=agent_id,
                 hostname=hostname,
                 ts=datetime.fromtimestamp(ts, tz=timezone.utc),
@@ -305,8 +308,56 @@ def save_alert(
                 synthetic=synthetic,
                 user_name=user_name,
             )
-        )
+        session.add(alert)
+        session.flush()
+        _enqueue_alert_created_workflows(session, [alert])
         session.commit()
+
+
+def _enqueue_alert_created_workflows(session, alerts: list[DetectionAlert]) -> None:
+    """Atomically queue enabled alert-triggered workflows with their alert."""
+    workflows = session.scalars(select(SoarWorkflow).where(SoarWorkflow.enabled.is_(True))).all()
+    for alert in alerts:
+        for workflow in workflows:
+            trigger = (workflow.definition or {}).get("trigger") or {}
+            if trigger.get("type", "manual") != "alert_created":
+                continue
+            request_id = f"alert:{alert.id}:workflow:{workflow.id}"
+            existing = session.scalar(select(SoarExecution.id).where(SoarExecution.request_id == request_id))
+            if existing is not None:
+                continue
+            alert_payload = {"id": alert.id, "agent_id": alert.agent_id, "hostname": alert.hostname,
+                "source_ip": alert.source_ip, "level": alert.level, "description": alert.description,
+                "synthetic": bool(alert.synthetic)}
+            context = {
+                "trigger_type": "alert_created",
+                "trigger": {"type": "alert_created", "alert_id": alert.id, "alert": alert_payload,
+                    "ip": alert.source_ip, "hostname": alert.hostname, "synthetic": bool(alert.synthetic)},
+                "alert_id": alert.id,
+                "alert": alert_payload,
+                "ip": alert.source_ip, "hostname": alert.hostname,
+                "synthetic": bool(alert.synthetic),
+                "_actor": {"sub": "system:alert-trigger", "username": "Alert trigger"},
+                "_request_id": request_id,
+            }
+            version = session.scalar(select(SoarWorkflowVersion).where(
+                SoarWorkflowVersion.workflow_id == workflow.id,
+                SoarWorkflowVersion.definition_version == workflow.definition_version))
+            execution = SoarExecution(workflow_id=workflow.id, status="queued", request_id=request_id,
+                workflow_version_id=version.id if version else None, correlation_id=request_id,
+                trigger_type="alert_created", trigger_ref=str(alert.id), trigger_payload=context,
+                actor_sub="system:alert-trigger", actor_username="Alert trigger",
+                mode=workflow.mode, input=context, synthetic=bool(alert.synthetic),
+                dry_run=bool(alert.synthetic or workflow.dry_run_default))
+            session.add(execution)
+            session.flush()
+            session.add(SoarOutbox(topic="workflow.execute",
+                idempotency_key=f"workflow.execute:{request_id}", aggregate_type="execution",
+                aggregate_id=str(execution.id), payload={"request_id": request_id,
+                    "workflow_id": workflow.id, "execution_id": execution.id, "context": context},
+                status="pending"))
+            session.add(SoarExecutionEvent(execution_id=execution.id, event_type="execution_queued",
+                data={"request_id": request_id, "trigger_type": "alert_created", "alert_id": alert.id}))
 
 
 def save_ingested_events(records: list[dict]) -> None:
@@ -349,7 +400,7 @@ def persist_queue_message(
             session.flush()
 
             session.add_all(IngestedEvent(**record) for record in records)
-            session.add_all(
+            alert_rows = [
                 DetectionAlert(
                     agent_id=agent_id,
                     hostname=hostname,
@@ -364,7 +415,10 @@ def persist_queue_message(
                     user_name=alert.get("user_name"),
                 )
                 for alert in alerts
-            )
+            ]
+            session.add_all(alert_rows)
+            session.flush()
+            _enqueue_alert_created_workflows(session, alert_rows)
             session.commit()
             return True
     except IntegrityError:
@@ -1007,3 +1061,500 @@ def record_response_action(
             },
         )
         session.commit()
+
+
+
+def create_soar_workflow(name: str, description: str | None, definition: dict, enabled: bool = True,
+                         mode: str = "native", dry_run_default: bool = True,
+                         shuffle_workflow_id: str | None = None) -> dict:
+    with SessionLocal() as session:
+        workflow = SoarWorkflow(name=name, description=description, definition=definition, enabled=enabled,
+                                mode=mode, dry_run_default=dry_run_default,
+                                shuffle_workflow_id=shuffle_workflow_id)
+        session.add(workflow)
+        session.flush()
+        canonical = json.dumps(definition, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        workflow.definition_hash = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        session.add(SoarWorkflowVersion(workflow_id=workflow.id, definition_version=workflow.definition_version,
+            mode=workflow.mode, schema_version=workflow.schema_version, definition=definition,
+            definition_hash=workflow.definition_hash, dry_run_default=workflow.dry_run_default))
+        session.commit()
+        session.refresh(workflow)
+        return {
+            "id": workflow.id,
+            "name": workflow.name,
+            "description": workflow.description,
+            "definition": workflow.definition,
+            "enabled": workflow.enabled,
+            "mode": workflow.mode,
+            "dry_run_default": workflow.dry_run_default,
+            "definition_version": workflow.definition_version,
+            "shuffle_workflow_id": workflow.shuffle_workflow_id,
+        }
+
+
+def list_soar_workflows() -> list[dict]:
+    with SessionLocal() as session:
+        rows = session.scalars(select(SoarWorkflow).order_by(SoarWorkflow.id)).all()
+        return [
+            {
+                "id": row.id,
+                "name": row.name,
+                "description": row.description,
+                "definition": row.definition,
+                "enabled": row.enabled,
+                "mode": row.mode,
+                "dry_run_default": row.dry_run_default,
+                "definition_version": row.definition_version,
+                "shuffle_workflow_id": row.shuffle_workflow_id,
+            }
+            for row in rows
+        ]
+
+
+def get_soar_workflow(workflow_id: int) -> dict | None:
+    with SessionLocal() as session:
+        row = session.get(SoarWorkflow, workflow_id)
+        if row is None:
+            return None
+        return {
+            "id": row.id,
+            "name": row.name,
+            "description": row.description,
+            "definition": row.definition,
+            "enabled": row.enabled,
+            "mode": row.mode,
+            "dry_run_default": row.dry_run_default,
+            "definition_version": row.definition_version,
+            "shuffle_workflow_id": row.shuffle_workflow_id,
+        }
+
+
+def get_soar_workflow_for_execution(workflow_id: int, execution_id: int) -> dict | None:
+    """Read the immutable workflow snapshot captured when an execution was queued."""
+    with SessionLocal() as session:
+        workflow = session.get(SoarWorkflow, workflow_id)
+        execution = session.get(SoarExecution, execution_id)
+        if workflow is None or execution is None or execution.workflow_id != workflow_id:
+            return None
+        version = session.get(SoarWorkflowVersion, execution.workflow_version_id) if execution.workflow_version_id else None
+        return {
+            "id": workflow.id, "name": workflow.name, "description": workflow.description,
+            "definition": version.definition if version else workflow.definition,
+            "enabled": workflow.enabled,
+            "mode": version.mode if version else workflow.mode,
+            "dry_run_default": version.dry_run_default if version else workflow.dry_run_default,
+            "definition_version": version.definition_version if version else workflow.definition_version,
+            "shuffle_workflow_id": workflow.shuffle_workflow_id,
+        }
+
+
+def update_soar_workflow(workflow_id: int, name: str, description: str | None,
+                         definition: dict, enabled: bool = True,
+                         mode: str = "native", dry_run_default: bool = True,
+                         shuffle_workflow_id: str | None = None) -> dict | None:
+    """Update a workflow and append a version snapshot without rewriting history."""
+    canonical = json.dumps(definition, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    definition_hash = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    with SessionLocal() as session:
+        workflow = session.get(SoarWorkflow, workflow_id)
+        if workflow is None:
+            return None
+        workflow.name = name
+        workflow.description = description
+        workflow.definition = definition
+        workflow.enabled = enabled
+        workflow.mode = mode
+        workflow.dry_run_default = dry_run_default
+        workflow.shuffle_workflow_id = shuffle_workflow_id
+        workflow.definition_version += 1
+        workflow.definition_hash = definition_hash
+        session.add(SoarWorkflowVersion(workflow_id=workflow.id,
+            definition_version=workflow.definition_version, mode=workflow.mode,
+            schema_version=workflow.schema_version, definition=definition,
+            definition_hash=definition_hash, dry_run_default=workflow.dry_run_default,
+            created_by_sub=workflow.created_by_sub, created_by_username=workflow.created_by_username))
+        try:
+            session.commit()
+        except IntegrityError as exc:
+            session.rollback()
+            raise ValueError("A workflow with this name already exists") from exc
+        session.refresh(workflow)
+        return {"id": workflow.id, "name": workflow.name, "description": workflow.description,
+            "definition": workflow.definition, "enabled": workflow.enabled, "mode": workflow.mode,
+            "dry_run_default": workflow.dry_run_default,
+            "definition_version": workflow.definition_version,
+            "shuffle_workflow_id": workflow.shuffle_workflow_id}
+
+
+def delete_soar_workflow(workflow_id: int) -> bool:
+    with SessionLocal() as session:
+        row = session.get(SoarWorkflow, workflow_id)
+        if row is None:
+            return False
+        session.delete(row)
+        session.commit()
+        return True
+
+
+def create_soar_execution(workflow_id: int | None, status: str = "pending", result: dict | None = None) -> dict:
+    with SessionLocal() as session:
+        execution = SoarExecution(workflow_id=workflow_id, status=status, result=result)
+        session.add(execution)
+        session.commit()
+        session.refresh(execution)
+        return {
+            "id": execution.id,
+            "workflow_id": execution.workflow_id,
+            "status": execution.status,
+            "started_at": execution.started_at.isoformat() if execution.started_at else None,
+            "finished_at": execution.finished_at.isoformat() if execution.finished_at else None,
+            "result": execution.result,
+        }
+
+
+def update_soar_execution(execution_id: int, status: str, result: dict | None = None) -> dict | None:
+    with SessionLocal() as session:
+        execution = session.get(SoarExecution, execution_id)
+        if execution is None:
+            return None
+        execution.status = status
+        execution.result = result
+        if status in {"completed", "failed", "denied", "rejected", "dry_run", "expired", "cancelled"}:
+            execution.finished_at = datetime.now(timezone.utc)
+        session.commit()
+        session.refresh(execution)
+        return {
+            "id": execution.id,
+            "workflow_id": execution.workflow_id,
+            "status": execution.status,
+            "started_at": execution.started_at.isoformat() if execution.started_at else None,
+            "finished_at": execution.finished_at.isoformat() if execution.finished_at else None,
+            "result": execution.result,
+        }
+
+
+def list_soar_executions(limit: int = 50) -> list[dict]:
+    with SessionLocal() as session:
+        rows = session.scalars(select(SoarExecution).order_by(SoarExecution.id.desc()).limit(limit)).all()
+        return [
+            {
+                "id": row.id,
+                "workflow_id": row.workflow_id,
+                "status": row.status,
+                "started_at": row.started_at.isoformat() if row.started_at else None,
+                "finished_at": row.finished_at.isoformat() if row.finished_at else None,
+                "result": row.result,
+            }
+            for row in rows
+        ]
+
+
+def get_soar_execution(execution_id: int) -> dict | None:
+    with SessionLocal() as session:
+        execution = session.get(SoarExecution, execution_id)
+        if execution is None:
+            return None
+        steps = session.scalars(select(SoarStepRun).where(
+            SoarStepRun.execution_id == execution_id).order_by(SoarStepRun.created_at, SoarStepRun.id)).all()
+        return {
+            "id": execution.id, "workflow_id": execution.workflow_id,
+            "workflow_version_id": execution.workflow_version_id,
+            "request_id": execution.request_id, "status": execution.status,
+            "synthetic": execution.synthetic, "dry_run": execution.dry_run,
+            "mode": execution.mode, "started_at": execution.started_at.isoformat() if execution.started_at else None,
+            "finished_at": execution.finished_at.isoformat() if execution.finished_at else None,
+            "result": execution.result,
+            "steps": [{"id": row.step_id, "type": row.step_type, "attempt": row.attempt,
+                       "status": row.status, "input": row.input, "output": row.output,
+                       "error": row.error, "dry_run": row.dry_run,
+                       "started_at": row.started_at.isoformat() if row.started_at else None,
+                       "finished_at": row.finished_at.isoformat() if row.finished_at else None}
+                      for row in steps],
+        }
+
+
+def enqueue_soar_execution(workflow_id: int, context: dict, request_id: str,
+                           trigger_type: str = "manual") -> dict:
+    """Atomically persist an execution and its durable worker message."""
+    with SessionLocal() as session:
+        existing = session.scalar(select(SoarExecution).where(SoarExecution.request_id == request_id))
+        if existing:
+            return {"id": existing.id, "workflow_id": existing.workflow_id, "status": existing.status,
+                    "request_id": request_id, "duplicate": True}
+        workflow = session.get(SoarWorkflow, workflow_id)
+        if workflow is None:
+            return None
+        context = dict(context or {})
+        context["_request_id"] = request_id
+        alert_input = context.get("alert") if isinstance(context.get("alert"), dict) else {}
+        alert_id = context.get("alert_id") or alert_input.get("id")
+        if alert_id is not None:
+            try:
+                alert = session.get(DetectionAlert, int(alert_id))
+            except (TypeError, ValueError):
+                alert = None
+            if alert is None:
+                raise ValueError("alert_id must reference an existing detection alert")
+            context["alert"] = {"id": alert.id, "source_ip": alert.source_ip,
+                "hostname": alert.hostname, "agent_id": alert.agent_id, "level": alert.level,
+                "description": alert.description, "synthetic": bool(alert.synthetic)}
+            context["synthetic"] = bool(alert.synthetic)
+            context["ip"] = alert.source_ip or context.get("ip")
+            context["hostname"] = alert.hostname or context.get("hostname")
+        else:
+            # Client-supplied alert fields cannot change the authoritative
+            # synthetic flag or impersonate a persisted detection record.
+            context.pop("alert", None)
+            context.pop("alert_id", None)
+            context["synthetic"] = bool(context.get("synthetic", False))
+        version = session.scalar(select(SoarWorkflowVersion).where(
+            SoarWorkflowVersion.workflow_id == workflow_id,
+            SoarWorkflowVersion.definition_version == workflow.definition_version))
+        execution = SoarExecution(workflow_id=workflow_id, status="queued", request_id=request_id,
+                                  workflow_version_id=version.id if version else None,
+                                  correlation_id=request_id, trigger_type=trigger_type, trigger_payload=context,
+                                  actor_sub=(context.get("_actor") or {}).get("sub"),
+                                  actor_username=(context.get("_actor") or {}).get("username"),
+                                  input=context, synthetic=bool(context.get("synthetic") or
+                                      (context.get("alert") or {}).get("synthetic")),
+                                  dry_run=bool(context.get("synthetic") or
+                                      (context.get("alert") or {}).get("synthetic") or workflow.dry_run_default),
+                                  mode=workflow.mode)
+        session.add(execution)
+        session.flush()
+        session.add(SoarOutbox(topic="workflow.execute", idempotency_key=f"workflow.execute:{request_id}",
+                               aggregate_type="execution", aggregate_id=str(execution.id),
+                               payload={"execution_id": execution.id, "workflow_id": workflow_id,
+                                        "context": context}, status="pending"))
+        session.add(SoarExecutionEvent(execution_id=execution.id, event_type="execution_queued",
+                                       data={"request_id": request_id}))
+        session.commit()
+        return {"id": execution.id, "workflow_id": workflow_id, "status": "queued",
+                "request_id": request_id, "duplicate": False}
+
+
+def claim_soar_outbox(worker_id: str = "api-worker") -> dict | None:
+    """Claim the oldest available SOAR message, recovering stale worker locks."""
+    from datetime import timedelta
+    now = datetime.now(timezone.utc)
+    with SessionLocal() as session:
+        row = session.scalar(select(SoarOutbox).where(
+            ((SoarOutbox.status == "pending") & (SoarOutbox.available_at <= now)) |
+            ((SoarOutbox.status == "processing") & (SoarOutbox.locked_at < now - timedelta(minutes=5)))
+        ).order_by(SoarOutbox.id).with_for_update(skip_locked=True).limit(1))
+        if row is None:
+            return None
+        row.status, row.locked_at, row.locked_by = "processing", now, worker_id
+        row.attempts += 1
+        session.commit()
+        return {"id": row.id, "topic": row.topic, "payload": row.payload,
+                "attempts": row.attempts, "max_attempts": row.max_attempts}
+
+
+def soar_outbox_schema_available() -> bool:
+    """Return whether the SOAR queue migration is present in the active database."""
+    try:
+        return inspect(engine).has_table("soar_outbox")
+    except Exception:
+        return False
+
+
+def finish_soar_outbox(message_id: int, error: str | None = None) -> None:
+    from datetime import timedelta
+    with SessionLocal() as session:
+        row = session.get(SoarOutbox, message_id)
+        if row is None:
+            return
+        if error is None:
+            row.status, row.completed_at = "completed", datetime.now(timezone.utc)
+        elif row.attempts >= row.max_attempts:
+            row.status, row.last_error = "dead", error[:500]
+            if row.aggregate_type == "execution" and row.aggregate_id:
+                execution = session.get(SoarExecution, int(row.aggregate_id))
+                if execution is not None and execution.status in {"queued", "running"}:
+                    execution.status = "failed"
+                    execution.error = "queue_delivery_failed"
+                    execution.finished_at = datetime.now(timezone.utc)
+        else:
+            row.status, row.last_error = "pending", error[:500]
+            row.available_at = datetime.now(timezone.utc) + timedelta(seconds=min(2 ** row.attempts, 300))
+        row.locked_at, row.locked_by = None, None
+        session.commit()
+
+
+def list_soar_connectors() -> list[dict]:
+    with SessionLocal() as session:
+        rows = session.scalars(select(SoarConnector).order_by(SoarConnector.name)).all()
+        return [{"name": row.name, "connector_type": row.connector_type, "enabled": row.enabled,
+                 "config": row.config, "credentials_configured": bool(row.secret_ciphertext),
+                 "last_test_at": row.last_test_at.isoformat() if row.last_test_at else None,
+                 "last_test_status": row.last_test_status, "last_test_error": row.last_test_error}
+                for row in rows]
+
+
+def get_soar_connector(name: str) -> dict | None:
+    """Internal-only read including ciphertext; callers must never serialize it."""
+    with SessionLocal() as session:
+        row = session.scalar(select(SoarConnector).where(SoarConnector.name == name))
+        if row is None:
+            return None
+        return {"name": row.name, "connector_type": row.connector_type, "enabled": row.enabled,
+                "config": row.config, "secret_ciphertext": row.secret_ciphertext,
+                "secret_key_version": row.secret_key_version}
+
+
+def upsert_soar_connector(name: str, connector_type: str, config: dict, enabled: bool,
+                          secret_ciphertext: str | None, secret_key_version: str | None,
+                          actor: dict) -> dict:
+    with SessionLocal() as session:
+        row = session.scalar(select(SoarConnector).where(SoarConnector.name == name))
+        if row is None:
+            row = SoarConnector(name=name, connector_type=connector_type, config=config,
+                                enabled=enabled, created_by_sub=actor.get("sub"),
+                                created_by_username=actor.get("preferred_username"))
+            session.add(row)
+        row.connector_type = connector_type
+        row.config = config
+        row.enabled = enabled
+        if secret_ciphertext is not None:
+            row.secret_ciphertext = secret_ciphertext
+            row.secret_key_version = secret_key_version
+        row.updated_by_sub = actor.get("sub")
+        row.updated_by_username = actor.get("preferred_username")
+        row.last_test_at = None
+        row.last_test_status = None
+        row.last_test_error = None
+        session.commit()
+        session.refresh(row)
+        return {"name": row.name, "connector_type": row.connector_type, "enabled": row.enabled,
+                "config": row.config, "credentials_configured": bool(row.secret_ciphertext),
+                "last_test_status": row.last_test_status}
+
+
+def update_soar_connector_test(name: str, status: str, error: str | None = None) -> None:
+    with SessionLocal() as session:
+        row = session.scalar(select(SoarConnector).where(SoarConnector.name == name))
+        if row is None:
+            return
+        row.last_test_at = datetime.now(timezone.utc)
+        row.last_test_status = status
+        row.last_test_error = error[:500] if error else None
+        session.commit()
+def _normalize_suppression_value(value):
+    if value is None:
+        return None
+    return str(value).strip().casefold()
+
+
+def create_suppression(rule_id, hostname, user_name, reason, expires_at):
+    def update(state):
+        records = state.setdefault("detection_suppressions", [])
+        next_id = int(state.get("detection_suppression_next_id", 1))
+        record = {
+            "id": next_id, "rule_id": int(rule_id), "hostname": hostname,
+            "user_name": user_name, "reason": reason,
+            "expires_at": expires_at, "active": True, "revoked_at": None,
+        }
+        records.append(record)
+        state["detection_suppression_next_id"] = next_id + 1
+        return dict(record)
+    record = update_application_state(update)
+    with SessionLocal() as session:
+        _record_audit(session, "detection_suppression", str(record["id"]),
+                      "suppression.created", {"sub": "api-key", "preferred_username": "API key"}, record)
+        session.commit()
+    return record
+
+
+def list_suppressions():
+    now = datetime.now(timezone.utc)
+    records = [dict(record) for record in get_application_state().get("detection_suppressions", [])]
+    for record in records:
+        expires_at = record.get("expires_at")
+        if isinstance(expires_at, str):
+            try:
+                expires_at = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+                if expires_at.tzinfo is None:
+                    expires_at = expires_at.replace(tzinfo=timezone.utc)
+            except ValueError:
+                expires_at = None
+        if expires_at is not None and expires_at <= now:
+            record["active"] = False
+            record["expired"] = True
+    return records
+
+
+def revoke_suppression(suppression_id):
+    def update(state):
+        for record in state.get("detection_suppressions", []):
+            if int(record["id"]) == int(suppression_id):
+                record["active"] = False
+                record["revoked_at"] = datetime.now(timezone.utc).isoformat()
+                return dict(record)
+        return None
+    record = update_application_state(update)
+    if record:
+        with SessionLocal() as session:
+            _record_audit(session, "detection_suppression", str(record["id"]),
+                          "suppression.revoked", {"sub": "api-key", "preferred_username": "API key"}, record)
+            session.commit()
+    return record
+
+
+def is_alert_suppressed(rule_id, hostname, user_name):
+    now = datetime.now(timezone.utc)
+    for record in list_suppressions():
+        if not record.get("active"):
+            continue
+        expires_at = record.get("expires_at")
+        if isinstance(expires_at, str):
+            try:
+                expires_at = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+                if expires_at.tzinfo is None:
+                    expires_at = expires_at.replace(tzinfo=timezone.utc)
+            except ValueError:
+                expires_at = None
+        if expires_at is not None and expires_at <= now:
+            record["active"] = False
+            continue
+        if int(record["rule_id"]) != int(rule_id):
+            continue
+        if _normalize_suppression_value(record.get("hostname")) != _normalize_suppression_value(hostname):
+            continue
+        if _normalize_suppression_value(record.get("user_name")) != _normalize_suppression_value(user_name):
+            continue
+        return True
+    return False
+
+
+def get_detection_rule_states(environment: str) -> dict[str, dict[str, Any]]:
+    state = get_application_state()
+    return dict(state.get("detection_rule_states", {}).get(environment, {}))
+
+
+def set_detection_rule_state(
+    rule_id: int, environment: str, enabled: bool, tuning: dict[str, Any], reason: str
+) -> dict[str, Any]:
+    key = str(int(rule_id))
+    changed_at = datetime.now(timezone.utc).isoformat()
+    record = {"rule_id": int(rule_id), "environment": environment,
+              "enabled": bool(enabled), "tuning": dict(tuning),
+              "reason": reason,
+              "updated_at": changed_at}
+    def update(state):
+        environments = state.setdefault("detection_rule_states", {})
+        env_state = environments.setdefault(environment, {})
+        env_state[key] = record
+        history = state.setdefault("detection_rule_state_history", [])
+        history.append(dict(record))
+        del history[:-1000]
+        return dict(record)
+    saved = update_application_state(update)
+    with SessionLocal() as session:
+        _record_audit(
+            session, "detection_rule", f"{environment}:{key}", "rule.state.updated",
+            {"sub": "api-key", "preferred_username": "API key"}, saved,
+        )
+        session.commit()
+    return saved

@@ -6,9 +6,11 @@ import {
   Button,
   Chip,
   CircularProgress,
+  FormControlLabel,
   MenuItem,
   Paper,
   Stack,
+  Switch,
   TextField,
   Typography
 } from "@mui/material";
@@ -46,6 +48,7 @@ function toAlert(detection) {
     level: detection.level,
     status: detection.status,
     caseId: detection.case_id || null,
+    synthetic: Boolean(detection.synthetic),
     source: "Backend detection rules",
     time: new Date(detection.ts).toISOString(),
     evidence: detection.log
@@ -70,6 +73,7 @@ export default function Alerts({ onOpenPalette }) {
   const [updatingError, setUpdatingError] = useState("");
   const severityFilter = params.get("severity") || "all";
   const statusFilter = params.get("status") || "all";
+  const includeSynthetic = params.get("synthetic") === "true";
   const { connected } = useLiveConnection();
   const toast = useToast();
 
@@ -77,14 +81,14 @@ export default function Alerts({ onOpenPalette }) {
     if (showLoading) setLoading(true);
     setError("");
     try {
-      const detections = await detectionAgentApi.alerts();
+      const detections = await detectionAgentApi.alerts(includeSynthetic);
       setAlerts(detections.map(toAlert));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load detection alerts.");
     } finally {
       if (showLoading) setLoading(false);
     }
-  }, []);
+  }, [includeSynthetic]);
 
   useEffect(() => {
     load();
@@ -234,6 +238,17 @@ export default function Alerts({ onOpenPalette }) {
             <TextField select size="small" label="Status" value={statusFilter} onChange={event => setFilter("status", event.target.value)} sx={{ minWidth: 165 }}>
               {STATUSES.map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value === "all" ? "All statuses" : value}</MenuItem>)}
             </TextField>
+            <FormControlLabel
+              control={(
+                <Switch
+                  size="small"
+                  checked={includeSynthetic}
+                  onChange={event => setFilter("synthetic", event.target.checked ? "true" : "")}
+                />
+              )}
+              label="Include synthetic test alerts"
+              sx={{ ml: 0.25, color: colors.textDim, "& .MuiFormControlLabel-label": { fontSize: 12 } }}
+            />
           </Stack>
           <TextField
             size="small"

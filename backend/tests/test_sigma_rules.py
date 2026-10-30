@@ -57,7 +57,7 @@ def test_curated_sigma_rules_load_and_replace_migrated_rule_ids():
     )
     assert len(rules) == len(rules_by_id)
     assert rules_by_id[4101]["metadata"]["mitre"]["id"] == "T1204.002"
-    assert rules_by_id[4201]["metadata"]["mitre"]["id"] == "T1136"
+    assert rules_by_id[4201]["metadata"]["mitre"]["id"] == "T1136.001"
     assert rules_by_id[4301]["metadata"]["required_fields"] == [
         "EventID",
         "Image",

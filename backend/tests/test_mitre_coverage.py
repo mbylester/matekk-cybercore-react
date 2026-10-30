@@ -45,10 +45,11 @@ def test_coverage_rule_ids_come_from_rule_attack_metadata():
     assert techniques["T1105"]["rule_ids"] == [4002]
     assert techniques["T1496"]["rule_ids"] == [4003]
     assert techniques["T1548.001"]["rule_ids"] == [4004]
-    assert techniques["T1110.001"]["rule_ids"] == [1100, 1201]
+    assert techniques["T1547.001"]["rule_ids"] == [5004, 5005]
+    assert techniques["T1110.001"]["rule_ids"] == [1001, 1002, 1100, 1201]
     assert techniques["T1110.001"]["rules"][0]["source"] == "log"
     assert techniques["T1110.001"]["rules"][0]["platform"] == "linux"
-    assert techniques["T1110.001"]["rules"][0]["required_fields"] == ["log", "ip"]
+    assert techniques["T1110.001"]["rules"][0]["required_fields"] == ["log", "src_ip", "user"]
     assert techniques["T1021.004"]["has_tests"] is True
     assert techniques["T1021.004"]["has_telemetry"] is False
     assert techniques["T1021.004"]["covered"] is False
@@ -95,8 +96,7 @@ def test_all_coverage_test_references_exist_as_pytest_functions():
         )
 
     for technique in get_mitre_coverage()["techniques"]:
-        if technique["has_rule"]:
-            assert technique["test_cases"], technique["id"]
+        assert technique["has_tests"] is bool(technique["test_cases"]), technique["id"]
         for test_case in technique["test_cases"]:
             assert test_case in test_names, (technique["id"], test_case)
 

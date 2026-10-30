@@ -1,8 +1,17 @@
 title: Windows service installed
-id: lab-windows-service-installed
+id: 00000000-0000-4000-8000-000000004304
 rule_id: 4304
 description: Detects service installation reported by the Windows System log.
-status: test
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references: []
+falsepositives:
+  - Authorized administration or software maintenance matching the behavior.
+tags:
+  - attack.t1543.003
+
 level: medium
 logsource:
   product: windows

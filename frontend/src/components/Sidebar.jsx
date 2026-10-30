@@ -33,6 +33,8 @@ const NAV = [
   ]},
   { group: "Automation", items: [
     { to: "/playbooks", label: "SOAR Playbooks", icon: PlaybookIcon },
+    { to: "/soar", label: "SOAR Operations", icon: ExtIcon },
+    { to: "/workflow-builder", label: "Workflow Builder", icon: ExtIcon },
     { to: "/integrations", label: "Integrations", icon: ExtIcon }
   ]},
   { group: "Framework", items: [

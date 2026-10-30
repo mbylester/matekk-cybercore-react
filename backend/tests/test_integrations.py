@@ -35,8 +35,8 @@ def test_integration_status_only_reports_configuration(monkeypatch):
     monkeypatch.setattr(integrations_route, "ABUSEIPDB_API_KEY", "test-key")
     monkeypatch.setattr(
         integrations_route,
-        "n8n_configuration_error",
-        lambda: "N8N_WEBHOOK_URL is not configured",
+        "shuffle_configuration_error",
+        lambda: "SHUFFLE_WEBHOOK_URL is not configured",
     )
 
     response = client.get("/api/integrations/status")
@@ -45,9 +45,9 @@ def test_integration_status_only_reports_configuration(monkeypatch):
     assert response.json() == {
         "threatIntel": {"provider": "AbuseIPDB", "configured": True},
         "response": {
-            "provider": "n8n",
+            "provider": "shuffle",
             "configured": False,
-            "configurationError": "N8N_WEBHOOK_URL is not configured",
+            "configurationError": "SHUFFLE_WEBHOOK_URL is not configured",
         },
     }
 
@@ -197,23 +197,11 @@ def test_abuseipdb_rate_limit_returns_clear_provider_error(monkeypatch):
 
 
 def test_response_action_requires_confirmation_and_known_target(monkeypatch):
-    dispatched = []
-
-    async def dispatch(payload, request_id):
-        dispatched.append((payload, request_id))
-        return 200
-
-    monkeypatch.setattr(integrations_route.database, "is_alert_indicator", lambda _ip: True)
-    monkeypatch.setattr(
-        integrations_route,
-        "dispatch_n8n_action",
-        dispatch,
-    )
-    monkeypatch.setattr(
-        integrations_route.database,
-        "record_response_action",
-        lambda *args, **kwargs: None,
-    )
+    requested = []
+    def request_action(*args, **kwargs):
+        requested.append((args, kwargs))
+        raise HTTPException(status_code=422, detail="The IP must appear in an existing detection alert")
+    monkeypatch.setattr(integrations_route.safety, "request_response_action", request_action)
 
     missing_confirmation = client.post(
         "/api/response-actions",
@@ -224,13 +212,7 @@ def test_response_action_requires_confirmation_and_known_target(monkeypatch):
         },
     )
     assert missing_confirmation.status_code == 422
-    assert dispatched == []
-
-    monkeypatch.setattr(
-        integrations_route.database,
-        "is_alert_indicator",
-        lambda _ip: False,
-    )
+    assert requested == []
     unknown_target = client.post(
         "/api/response-actions",
         json={
@@ -241,50 +223,41 @@ def test_response_action_requires_confirmation_and_known_target(monkeypatch):
         },
     )
     assert unknown_target.status_code == 422
-    assert dispatched == []
+    assert len(requested) == 1
 
 
 def test_response_action_records_accepted_and_failed_attempts(monkeypatch):
-    audit = []
-    monkeypatch.setattr(integrations_route.database, "is_alert_indicator", lambda _ip: True)
-    monkeypatch.setattr(
-        integrations_route.database,
-        "record_response_action",
-        lambda *args, **kwargs: audit.append((args, kwargs)),
-    )
-
-    async def accepted(payload, request_id):
-        assert payload["actor"]["sub"] == "test-analyst"
-        assert payload["confirmation"] == "EXECUTE"
-        return 202
-
-    monkeypatch.setattr(integrations_route, "dispatch_n8n_action", accepted)
+    captured = []
+    def accepted(actor, action, target, reason, confirmation, **kwargs):
+        captured.append((actor, action, target, reason, confirmation, kwargs))
+        return {"request_id": "request-1", "action": action, "target": target,
+                "status": "accepted", "approval_status": "pending", "dry_run": False,
+                "duplicate": False}
+    monkeypatch.setattr(integrations_route.safety, "request_response_action", accepted)
     body = {
         "action": "block_ip",
         "target": "8.8.8.8",
         "reason": "Contain observed threat",
         "confirmation": "EXECUTE",
     }
-    response = client.post("/api/response-actions", json=body)
+    response = client.post("/api/response-actions", json=body,
+                           headers={"Idempotency-Key": "request-1"})
 
     assert response.status_code == 200
-    assert response.json()["status"] == "submitted"
-    assert response.json()["providerStatus"] == 202
-    assert [entry[0][4] for entry in audit] == ["attempted", "accepted_by_n8n"]
+    assert response.json()["approval_status"] == "pending"
+    assert captured[0][0]["sub"] == "test-analyst"
+    assert captured[0][1:5] == ("block_ip", "8.8.8.8", "Contain observed threat", "EXECUTE")
+    assert captured[0][5]["request_id"] == "request-1"
 
-    audit.clear()
-
-    async def failed(payload, request_id):
-        raise HTTPException(status_code=502, detail="n8n rejected request")
-
-    monkeypatch.setattr(integrations_route, "dispatch_n8n_action", failed)
+    def failed(*_args, **_kwargs):
+        raise HTTPException(status_code=502, detail="safety service unavailable")
+    monkeypatch.setattr(integrations_route.safety, "request_response_action", failed)
     failure = client.post("/api/response-actions", json=body)
 
     assert failure.status_code == 502
-    assert [entry[0][4] for entry in audit] == ["attempted", "unconfirmed"]
 
 
-def test_n8n_dispatch_uses_configured_webhook_and_actor_token(monkeypatch):
+def test_shuffle_dispatch_uses_configured_webhook_and_actor_token(monkeypatch):
     class ProviderResponse:
         status_code = 202
 
@@ -299,7 +272,7 @@ def test_n8n_dispatch_uses_configured_webhook_and_actor_token(monkeypatch):
             return False
 
         async def post(self, url, json, headers):
-            assert url == "https://n8n.example.org/webhook/workflow-hook"
+            assert url == "https://shuffle.example.org/webhook/workflow-hook"
             assert json["request_id"] == "request-123"
             assert headers["Idempotency-Key"] == "request-123"
             assert headers["Authorization"] == "Bearer test-token"
@@ -307,14 +280,14 @@ def test_n8n_dispatch_uses_configured_webhook_and_actor_token(monkeypatch):
 
     monkeypatch.setattr(
         response_actions,
-        "N8N_WEBHOOK_URL",
-        "https://n8n.example.org/webhook/workflow-hook",
+        "SHUFFLE_WEBHOOK_URL",
+        "https://shuffle.example.org/webhook/workflow-hook",
     )
-    monkeypatch.setattr(response_actions, "N8N_WEBHOOK_TOKEN", "test-token")
+    monkeypatch.setattr(response_actions, "SHUFFLE_WEBHOOK_TOKEN", "test-token")
     monkeypatch.setattr(response_actions.httpx, "AsyncClient", ProviderClient)
 
     status = asyncio.run(
-        response_actions.dispatch_n8n_action(
+        response_actions.dispatch_shuffle_action(
             {"request_id": "request-123", "action": "block_ip"},
             "request-123",
         )
@@ -323,7 +296,7 @@ def test_n8n_dispatch_uses_configured_webhook_and_actor_token(monkeypatch):
     assert status == 202
 
 
-def test_n8n_dispatch_rejects_non_success_response(monkeypatch):
+def test_shuffle_dispatch_rejects_non_success_response(monkeypatch):
     class ProviderResponse:
         status_code = 403
 
@@ -342,15 +315,15 @@ def test_n8n_dispatch_rejects_non_success_response(monkeypatch):
 
     monkeypatch.setattr(
         response_actions,
-        "N8N_WEBHOOK_URL",
-        "https://n8n.example.org/webhook/workflow-hook",
+        "SHUFFLE_WEBHOOK_URL",
+        "https://shuffle.example.org/webhook/workflow-hook",
     )
-    monkeypatch.setattr(response_actions, "N8N_WEBHOOK_TOKEN", "")
+    monkeypatch.setattr(response_actions, "SHUFFLE_WEBHOOK_TOKEN", "")
     monkeypatch.setattr(response_actions.httpx, "AsyncClient", ProviderClient)
 
     with pytest.raises(HTTPException) as error:
         asyncio.run(
-            response_actions.dispatch_n8n_action(
+            response_actions.dispatch_shuffle_action(
                 {"request_id": "request-123"},
                 "request-123",
             )
@@ -365,14 +338,14 @@ def test_n8n_dispatch_rejects_non_success_response(monkeypatch):
     [
         ("http://example.org/hook", True),
         ("http://localhost:5001/hook", False),
-        ("https://n8n.example.org/hook", False),
-        ("https://user:pass@n8n.example.org/hook", True),
+        ("https://shuffle.example.org/hook", False),
+        ("https://user:pass@shuffle.example.org/hook", True),
     ],
 )
-def test_n8n_webhook_url_scheme_validation(monkeypatch, url, expected_error):
-    monkeypatch.setattr(response_actions, "N8N_WEBHOOK_URL", url)
+def test_shuffle_webhook_url_scheme_validation(monkeypatch, url, expected_error):
+    monkeypatch.setattr(response_actions, "SHUFFLE_WEBHOOK_URL", url)
 
-    assert (response_actions.n8n_configuration_error() is not None) is expected_error
+    assert (response_actions.shuffle_configuration_error() is not None) is expected_error
 
 
 def test_provider_failures_have_clear_http_errors(monkeypatch):

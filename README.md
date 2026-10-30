@@ -44,8 +44,8 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 | Investigation | **Search (SIEM)** | Time-bounded literal-text and structured-filter search over retained PostgreSQL events and detection alerts |
 | Intelligence | **MITRE ATT&CK** | Heatmap of 12 tactics and their techniques, shaded by detection count |
 | Intelligence | **Threat Intel** | IOC watchlist (IP, domain, hash, URL) with reputation score, verdict, source, tags, type filter and text search |
-| Intelligence | **Assets & Endpoints** | Reference inventory with an explicitly confirmed n8n isolation request when configured |
-| System | **Integrations** | Live server configuration status for AbuseIPDB and n8n |
+| Intelligence | **Assets & Endpoints** | Reference inventory with an explicitly confirmed shuffle isolation request when configured |
+| System | **Integrations** | Live server configuration status for AbuseIPDB and shuffle |
 | Automation | **SOAR Playbooks** | Playbook cards with trigger, steps, run count, success rate and average time. Run on demand or toggle on and off |
 | Framework | **NIST CSF 2.0** | Function coverage cards and tool mapping |
 
@@ -53,12 +53,12 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 
 - **Global Threat Map:** a dot-matrix world map with animated attack arcs heading to the Manila HQ. Pins are clickable and open Entity 360. Filter by severity, and see top origins and attack types. The geo-IP data is simulated. The previous network topology view is now a second tab.
 - **Richer dashboard:** a security posture banner, KPI trend sparklines with week-over-week deltas, six quick-stat tiles, a mini attack map, kill chain progress, top attackers, most targeted assets, alerts by source, and a 7-day by hour alert heatmap. Everything is clickable.
-- **Integrations page:** reports whether the server-side AbuseIPDB and n8n settings are configured. Other provider cards and connector health checks are not live integrations.
+- **Integrations page:** reports whether the server-side AbuseIPDB and shuffle settings are configured. Other provider cards and connector health checks are not live integrations.
 - **Alerts CSV export** of the currently filtered list.
 
 **Interactive features (v0.5)**
 
-- **Entity 360 drawer:** click any IP, host, domain or hash to see its risk score, threat intel verdict, asset details and related alerts. Public-IP AbuseIPDB lookups require an explicit click. Configured n8n workflows can receive a confirmed block/isolation request; analysts must verify execution in n8n and the target control.
+- **Entity 360 drawer:** click any IP, host, domain or hash to see its risk score, threat intel verdict, asset details and related alerts. Public-IP AbuseIPDB lookups require an explicit click. Configured shuffle workflows can receive a confirmed block/isolation request; analysts must verify execution in shuffle and the target control.
 - **Clickable dashboard:** KPI cards open their pages, severity donut slices filter the Alerts page, and analyst and technique rows jump to Cases and MITRE.
 - **Alert filters:** severity and unacknowledged chips on the Alerts page. Filters and selected alerts are stored in the URL, so they can be linked.
 - **MITRE technique dialog:** click a technique for its detection count, a suggested hunt query, and a link to the official MITRE page.
@@ -200,15 +200,15 @@ Dashboard routes are served from FastAPI at `http://localhost:8000` and proxied 
 | GET | `/api/mitre` | ATT&CK tactics, techniques and detection counts |
 | GET | `/api/iocs` | Threat intel indicators |
 | GET | `/api/assets` | Endpoint inventory |
-| POST | `/api/assets/:id/isolate` | Retired simulation endpoint (HTTP 410); use the confirmed n8n request instead |
+| POST | `/api/assets/:id/isolate` | Retired simulation endpoint (HTTP 410); use the confirmed shuffle request instead |
 | GET | `/api/playbooks` | SOAR playbooks |
 | POST | `/api/playbooks/:id/run` | Run a playbook (simulated, broadcasts to the live feed) |
 | GET | `/api/analysts` | Analyst workload and SLA |
 | GET | `/api/geo` | Simulated attack origins and the target location |
 | GET | `/api/overview` | Dashboard details: posture, trends, quick stats, top attackers and targets, kill chain, heatmap |
-| GET | `/api/integrations/status` | Report server-side AbuseIPDB and n8n configuration |
+| GET | `/api/integrations/status` | Report server-side AbuseIPDB and shuffle configuration |
 | POST | `/api/threat-intel/abuseipdb` | Explicitly look up/cache a public IP; private/non-public IPs are rejected |
-| POST | `/api/response-actions` | Submit an analyst-confirmed IP-block or registered-host isolation request to n8n |
+| POST | `/api/response-actions` | Submit an analyst-confirmed IP-block or registered-host isolation request to shuffle |
 | GET | `/api/entity/:value` | Entity 360: IOC match, asset match, related alerts, risk score, blocked state |
 | POST | `/api/block/:value` | Retired simulation endpoint (HTTP 410) |
 | POST | `/api/cases` | Create a case (`title`, `severity`) |

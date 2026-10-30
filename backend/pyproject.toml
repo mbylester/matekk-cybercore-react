@@ -8,8 +8,13 @@ dependencies = [
     "alembic>=1.13,<2.0",
     "sqlalchemy>=2.0,<3.0",
     "psycopg[binary]>=3.2,<4.0",
+    "cryptography>=43,<47",
     "PyJWT[crypto]>=2.10,<3.0",
     "httpx>=0.27,<1.0",
     "python-dotenv>=1.0,<2.0",
     "ruamel.yaml>=0.18,<0.19",
+    "pySigma>=0.11,<1.0",
 ]
+
+[tool.pytest.ini_options]
+cache_dir = "../soar-pytest-cache"

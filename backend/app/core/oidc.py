@@ -82,3 +82,37 @@ def require_analyst(
             detail="The analyst or admin realm role is required",
         )
     return claims
+
+
+def require_admin(claims: dict[str, Any] = Depends(require_analyst)) -> dict[str, Any]:
+    realm_access = claims.get("realm_access")
+    roles = realm_access.get("roles") if isinstance(realm_access, dict) else None
+    if not isinstance(roles, list) or "admin" not in roles:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                            detail="The admin realm role is required")
+    return claims
+
+
+def require_viewer(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
+) -> dict[str, Any]:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
+                            detail="Bearer access token required",
+                            headers={"WWW-Authenticate": "Bearer"})
+    claims = verify_access_token(credentials.credentials)
+    realm_access = claims.get("realm_access")
+    roles = realm_access.get("roles") if isinstance(realm_access, dict) else None
+    if not isinstance(roles, list) or not {"viewer", "analyst", "approver", "admin"}.intersection(roles):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                            detail="A CyberCore realm role is required")
+    return claims
+
+
+def require_approver(claims: dict[str, Any] = Depends(require_viewer)) -> dict[str, Any]:
+    realm_access = claims.get("realm_access")
+    roles = realm_access.get("roles") if isinstance(realm_access, dict) else None
+    if not isinstance(roles, list) or not {"approver", "admin"}.intersection(roles):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                            detail="The approver or admin realm role is required")
+    return claims

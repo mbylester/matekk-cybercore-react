@@ -1,7 +1,8 @@
 # Local development services. FastAPI uses DATABASE_URL for PostgreSQL and can
 # use the Redis service for queued ingestion when REDIS_EVENT_QUEUE_ENABLED=true.
-# Keycloak is available for local identity-provider development but is not yet
-# integrated with the app. OpenSearch and MinIO are not wired in.
+# Keycloak is available as the local OIDC provider. OpenSearch is available as
+# a local development service, but the application's search API still uses
+# PostgreSQL. MinIO is not wired in.
 # The sample credentials and unauthenticated Redis service are local-development
 # settings only; do not expose these services to an untrusted network.
 #
@@ -15,7 +16,8 @@ services:
       POSTGRES_USER: matekk
       POSTGRES_PASSWORD: matekk
       POSTGRES_DB: cybercore
-    ports: ["127.0.0.1:5432:5432"]
+    # Host port 5433 avoids colliding with an existing local PostgreSQL service.
+    ports: ["127.0.0.1:5433:5432"]
     volumes: ["pgdata:/var/lib/postgresql/data"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U matekk -d cybercore"]
@@ -53,12 +55,17 @@ services:
     image: opensearchproject/opensearch:2.17.0
     restart: unless-stopped
     environment:
-      - discovery.type=single-node
-      - plugins.security.disabled=true
-      - OPENSEARCH_INITIAL_ADMIN_PASSWORD=MatekkCyberCore!1
-      - "OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m"
-    ports: ["9200:9200"]
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      OPENSEARCH_JAVA_OPTS: "-Xms512m -Xmx512m"
+    ports: ["127.0.0.1:9200:9200"]
     volumes: ["osdata:/usr/share/opensearch/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9200/_cluster/health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
 
   minio:
     image: minio/minio:latest

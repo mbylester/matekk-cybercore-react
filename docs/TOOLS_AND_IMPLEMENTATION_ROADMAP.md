@@ -448,11 +448,11 @@ remain optional until there is a concrete need.
 
 ### 9. Integrate response and threat intelligence
 
-**Status: Partially implemented; explicit AbuseIPDB lookups and confirmed n8n webhook actions are available when configured**
+**Status: Partially implemented; explicit AbuseIPDB lookups and confirmed shuffle webhook actions are available when configured**
 
 **Tools**
 
-- n8n for orchestrating response workflows, if automation is needed.
+- shuffle for orchestrating response workflows, if automation is needed.
 - Celery with Redis for Python background jobs and retries; avoid adding it if
   synchronous work is sufficient.
 - Provider/vendor APIs for approved EDR, firewall, SIEM, and threat-intel
@@ -469,15 +469,15 @@ remain optional until there is a concrete need.
   internal/private indicators are never sent. Successful results retain source,
   confidence, lookup time, expiration, provider evidence, and requesting
   identity in PostgreSQL.
-- n8n accepts confirmed IP-block and managed-agent host-isolation requests
+- shuffle accepts confirmed IP-block and managed-agent host-isolation requests
   only when its HTTPS production webhook is configured. Each request requires analyst
   authorization, a reason, typed `EXECUTE` confirmation, an enrolled/observed
   target, and identity-attributed audit records. A successful webhook response
   means accepted for processing, not that containment completed; analysts must
-  verify the n8n execution and resulting control state.
+  verify the shuffle execution and resulting control state.
 - The previous local block/isolation toggles now return HTTP 410 rather than
   claiming simulated state as a real containment result.
-- n8n actions, AbuseIPDB response/error handling, privacy gates, and
+- shuffle actions, AbuseIPDB response/error handling, privacy gates, and
   persistence need continued integration testing with approved provider
   credentials and a non-production workflow. Other providers and direct EDR or
   firewall connectors are not configured.

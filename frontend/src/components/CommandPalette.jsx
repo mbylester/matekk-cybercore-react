@@ -14,6 +14,8 @@ const COMMANDS = [
   { label: "Threat Intel (IOCs)", to: "/threat-intel" },
   { label: "Assets (EDR)", to: "/assets" },
   { label: "SOAR Playbooks", to: "/playbooks" },
+  { label: "Workflow Builder", to: "/workflow-builder" },
+  { label: "SOAR Operations", to: "/soar" },
   { label: "Integrations", to: "/integrations" },
   { label: "NIST CSF 2.0", to: "/nist-csf" },
   { label: "Settings", to: "/settings" }

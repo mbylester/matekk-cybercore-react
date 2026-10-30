@@ -36,6 +36,7 @@ export function EntityProvider({ children }) {
   const [confirmAction, setConfirmAction] = useState(null);
   const [actionError, setActionError] = useState("");
   const [integrationStatus, setIntegrationStatus] = useState(null);
+  const [responseActions, setResponseActions] = useState([]);
   const [intelResult, setIntelResult] = useState(null);
   const [intelBusy, setIntelBusy] = useState(false);
   const [intelError, setIntelError] = useState("");
@@ -64,10 +65,14 @@ export function EntityProvider({ children }) {
     setIntelResult(null);
     setIntelError("");
     setIntegrationStatus(null);
+    setResponseActions([]);
     socApi.getEntity(value).then(result => setData(result.data)).catch(() => toast("Could not load entity details", { severity: "error" }));
     api.integrationStatus()
       .then(setIntegrationStatus)
       .catch(error => setActionError(error instanceof Error ? error.message : "Could not load integration status."));
+    api.soarResponseActions(value, 10)
+      .then(setResponseActions)
+      .catch(() => setResponseActions([]));
   }, [value]);
 
   const type = entityType(value || "");
@@ -100,12 +105,18 @@ export function EntityProvider({ children }) {
         confirmation: confirmationText
       });
       setActionError("");
-      toast(`${result.provider} accepted the request. Verify the workflow run and target state there.`, { severity: "warning" });
+      const message = result.dry_run
+        ? `Request ${result.request_id} recorded as a dry run.`
+        : result.approval_status === "pending"
+          ? `Request ${result.request_id} is waiting for a second approver.`
+          : `Request ${result.request_id} status: ${result.status}.`;
+      toast(message, { severity: result.dry_run ? "info" : "warning" });
+      setResponseActions(await api.soarResponseActions(value, 10));
       setResponseReason("");
       setConfirmationText("");
       setConfirmAction(null);
     } catch (error) {
-      setActionError(`Response action outcome is unconfirmed: ${error.message} Verify the n8n execution before retrying.`);
+      setActionError(`Response action was not accepted: ${error.message}`);
     } finally {
       setBusy(false);
     }
@@ -223,18 +234,29 @@ export function EntityProvider({ children }) {
           </Sec>
 
           <Divider sx={{ my: 2 }} />
-          <MuiAlert severity={integrationStatus?.response?.configured ? "warning" : "info"} sx={{ mb: 1.5 }}>
-            {integrationStatus?.response?.configured
-              ? "Requests are sent to the configured n8n webhook. IPs must be present in a detection alert and hosts must have a registered agent. A successful response means accepted, not completed; verify the workflow and resulting target state in n8n."
-              : "Response actions are disabled until a valid n8n webhook is configured on the backend."}
+          <MuiAlert severity="info" sx={{ mb: 1.5 }}>
+            Requests are checked by the backend. Real response actions require a second authorized approver; synthetic or dry-run requests are recorded without dispatch. Accepted means queued, not completed.
           </MuiAlert>
           {actionError && <MuiAlert severity="error" sx={{ mb: 1.5 }}>{actionError}</MuiAlert>}
           <Typography sx={{ fontSize: 11, letterSpacing: "0.03em", color: colors.textFaint, fontWeight: 700, mb: 1.2 }}>Response actions</Typography>
           <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1 }}>
-            {type === "IP" && <Button variant="outlined" color="error" startIcon={<BlockIcon />} disabled={busy || !integrationStatus?.response?.configured} onClick={() => openResponseConfirmation("block")}>Request IP block</Button>}
-            {data.asset && <Button variant="outlined" color="error" startIcon={<HostIcon />} disabled={busy || !integrationStatus?.response?.configured || data.asset.status === "offline"} onClick={() => openResponseConfirmation("isolate")}>Request host isolation</Button>}
+            {type === "IP" && <Button variant="outlined" color="error" startIcon={<BlockIcon />} disabled={busy || !data.alerts.length} onClick={() => openResponseConfirmation("block")}>Request IP block</Button>}
+            {data.asset && <Button variant="outlined" color="error" startIcon={<HostIcon />} disabled={busy || data.asset.status === "offline"} onClick={() => openResponseConfirmation("isolate")}>Request host isolation</Button>}
             <Button variant="outlined" startIcon={<SearchIcon />} onClick={hunt}>Hunt in SIEM</Button>
             <Button variant="contained" startIcon={<CaseIcon />} disabled={busy} onClick={createCase}>Create case</Button>
+          </Box>
+          <Box sx={{ mt: 1.5 }}>
+            {!responseActions.length
+              ? <Typography sx={{ fontSize: 11.5, color: colors.textFaint }}>No SOAR response actions recorded for this entity.</Typography>
+              : <Stack gap={0.7}>{responseActions.map(action => (
+                <Box key={action.request_id} sx={{ p: 1, borderRadius: 1, border: `1px solid ${colors.panelBorder}`, bgcolor: colors.panel }}>
+                  <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
+                    <Typography sx={{ fontSize: 12, fontWeight: 700 }}>{action.action.replaceAll("_", " ")} · {action.target}</Typography>
+                    <Pill label={action.status.replaceAll("_", " ")} color={action.status === "completed" ? colors.ok : action.status === "failed" || action.status === "denied" ? colors.crit : colors.warn} />
+                  </Stack>
+                  <Typography sx={{ mt: 0.4, fontSize: 10.5, color: colors.textFaint, ...mono }}>Request {action.request_id}{action.expires_at ? ` · expires ${new Date(action.expires_at).toLocaleString()}` : ""}</Typography>
+                </Box>
+              ))}</Stack>}
           </Box>
         </>)}
       </Drawer>
@@ -243,11 +265,11 @@ export function EntityProvider({ children }) {
         <DialogContent>
           <Typography sx={{ fontSize: 13, color: colors.textDim }}>
             {confirmAction === "block"
-              ? `Send an IP block request for ${value} to n8n? This can interrupt network access.`
-              : `Send a host isolation request for ${data?.asset?.hostname} to n8n? This can interrupt network access.`}
+              ? `Request an IP block for ${value}? This can interrupt network access and requires approval.`
+              : `Request isolation for ${data?.asset?.hostname}? This can interrupt network access and requires approval.`}
           </Typography>
           <MuiAlert severity="warning" sx={{ mt: 1.5 }}>
-            This can trigger a real response workflow. Include a reason and type EXECUTE to confirm. n8n acceptance does not guarantee completion.
+            The backend will validate this target. Include a reason and type EXECUTE to confirm. A second authorized user must approve real actions.
           </MuiAlert>
           <Stack gap={1.2} sx={{ mt: 1.5 }}>
             <TextField
@@ -269,7 +291,7 @@ export function EntityProvider({ children }) {
         <DialogActions>
           <Button disabled={busy} onClick={closeResponseConfirmation}>Cancel</Button>
           <Button disabled={busy || confirmationText !== "EXECUTE" || responseReason.trim().length < 10} color="error" onClick={() => void executeResponseAction()}>
-            {busy ? "Submitting…" : "Submit to n8n"}
+            {busy ? "Submitting…" : "Submit request"}
           </Button>
         </DialogActions>
       </Dialog>

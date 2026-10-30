@@ -1,20 +1,16 @@
 """Threat-intelligence and response integrations kept separate from detection."""
 import ipaddress
 import re
-import uuid
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ...core.config import ABUSEIPDB_API_KEY
 from ...core.oidc import require_analyst
-from ...repositories import database
-from ...services.response_actions import (
-    dispatch_n8n_action,
-    n8n_configuration_error,
-)
+from ...services.response_actions import shuffle_configuration_error
 from ...services.threat_intel import lookup_abuseipdb
+from ...services import safety
 
 router = APIRouter()
 
@@ -67,9 +63,9 @@ def integrations_status():
             "configured": bool(ABUSEIPDB_API_KEY),
         },
         "response": {
-            "provider": "n8n",
-            "configured": n8n_configuration_error() is None,
-            "configurationError": n8n_configuration_error(),
+            "provider": "shuffle",
+            "configured": shuffle_configuration_error() is None,
+            "configurationError": shuffle_configuration_error(),
         },
     }
 
@@ -86,65 +82,9 @@ async def enrich_public_ip(
 async def submit_response_action(
     body: ResponseActionRequest,
     actor: dict[str, Any] = Depends(require_analyst),
+    request: Request = None,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ):
-    if body.action == "block_ip" and not database.is_alert_indicator(body.target):
-        raise HTTPException(
-            status_code=422,
-            detail="Only IP indicators present in a recorded detection alert can be submitted",
-        )
-    if body.action == "isolate_host" and not database.is_managed_agent_hostname(body.target):
-        raise HTTPException(
-            status_code=422,
-            detail="Only hosts with a registered detection agent can be submitted",
-        )
-    request_id = uuid.uuid4().hex
-    database.record_response_action(
-        actor,
-        body.action,
-        body.target,
-        body.reason,
-        "attempted",
-        request_id,
-    )
-    payload = {
-        "request_id": request_id,
-        "action": body.action,
-        "target": body.target,
-        "reason": body.reason,
-        "actor": {
-            "sub": str(actor["sub"]),
-            "username": str(
-                actor.get("preferred_username") or actor.get("name") or actor["sub"]
-            ),
-        },
-        "confirmation": "EXECUTE",
-    }
-    try:
-        provider_status = await dispatch_n8n_action(payload, request_id)
-    except HTTPException:
-        database.record_response_action(
-            actor,
-            body.action,
-            body.target,
-            body.reason,
-            "unconfirmed",
-            request_id,
-        )
-        raise
-
-    database.record_response_action(
-        actor,
-        body.action,
-        body.target,
-        body.reason,
-        "accepted_by_n8n",
-        request_id,
-        provider_status,
-    )
-    return {
-        "requestId": request_id,
-        "provider": "n8n",
-        "status": "submitted",
-        "providerStatus": provider_status,
-        "message": "n8n accepted the webhook request. Verify the workflow run and target state in n8n.",
-    }
+    source_ip = request.client.host if request and request.client else None
+    return safety.request_response_action(actor, body.action, body.target, body.reason,
+        body.confirmation, source_ip=source_ip, request_id=idempotency_key)

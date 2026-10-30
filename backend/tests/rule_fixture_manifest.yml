@@ -1,0 +1,63 @@
+version: 1
+description: Existing positive and benign/near-miss regression fixtures for the curated Sigma pack.
+rules:
+  1001:
+    positive: test_builtin_linux_patterns_match_and_nonmatches
+    negative: test_builtin_linux_patterns_match_and_nonmatches
+  1002:
+    positive: test_builtin_linux_patterns_match_and_nonmatches
+    negative: test_builtin_linux_patterns_match_and_nonmatches
+  1003:
+    positive: test_builtin_linux_patterns_match_and_nonmatches
+    negative: test_builtin_linux_patterns_match_and_nonmatches
+  2001:
+    positive: test_builtin_linux_patterns_match_and_nonmatches
+    negative: test_builtin_linux_patterns_match_and_nonmatches
+  2002:
+    positive: test_builtin_linux_patterns_match_and_nonmatches
+    negative: test_builtin_linux_patterns_match_and_nonmatches
+  3002:
+    positive: test_builtin_linux_patterns_match_and_nonmatches
+    negative: test_builtin_linux_patterns_match_and_nonmatches
+  4001:
+    positive: test_builtin_linux_patterns_match_and_nonmatches
+    negative: test_builtin_linux_patterns_match_and_nonmatches
+  4002:
+    positive: test_builtin_linux_patterns_match_and_nonmatches
+    negative: test_builtin_linux_patterns_match_and_nonmatches
+  4003:
+    positive: test_builtin_linux_patterns_match_and_nonmatches
+    negative: test_builtin_linux_patterns_match_and_nonmatches
+  4004:
+    positive: test_builtin_linux_patterns_match_and_nonmatches
+    negative: test_builtin_linux_patterns_match_and_nonmatches
+  4101:
+    positive: test_office_parent_spawning_script_host_alerts_with_context
+    negative: test_office_updater_and_unusual_word_in_non_office_command_are_benign
+  4102:
+    positive: test_powershell_remote_download_and_dynamic_execution_alerts
+    negative: test_powershell_benign_lookalikes_do_not_alert
+  4201:
+    positive: test_windows_account_creation_alerts_with_subject_and_target
+    negative: test_windows_account_creation_requires_event_4720_and_target
+  4202:
+    positive: test_local_administrators_membership_addition_alerts
+    negative: test_non_admin_group_membership_change_is_not_flagged
+  4301:
+    positive: test_encoded_powershell_alerts_and_approved_admin_powershell_lookalike_does_not
+    negative: test_encoded_powershell_alerts_and_approved_admin_powershell_lookalike_does_not
+  4302:
+    positive: test_lolbin_matching_requires_expected_image_and_arguments
+    negative: test_lolbin_matching_requires_expected_image_and_arguments
+  4303:
+    positive: test_lsass_process_access_requires_target_and_selected_access_mask
+    negative: test_lsass_process_access_requires_target_and_selected_access_mask
+  4304:
+    positive: test_persistence_and_log_clear_events_alert_with_structured_evidence
+    negative: test_account_persistence_and_audit_rules_reject_other_event_ids
+  4305:
+    positive: test_persistence_and_log_clear_events_alert_with_structured_evidence
+    negative: test_account_persistence_and_audit_rules_reject_other_event_ids
+  4306:
+    positive: test_persistence_and_log_clear_events_alert_with_structured_evidence
+    negative: test_account_persistence_and_audit_rules_reject_other_event_ids

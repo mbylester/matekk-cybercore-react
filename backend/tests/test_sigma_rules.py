@@ -57,6 +57,7 @@ def test_curated_sigma_rules_load_and_replace_migrated_rule_ids():
     )
     assert len(rules) == len(rules_by_id)
     assert rules_by_id[4101]["metadata"]["mitre"]["id"] == "T1204.002"
+    assert rules_by_id[4201]["metadata"]["mitre"]["id"] == "T1136"
     assert rules_by_id[4301]["metadata"]["required_fields"] == [
         "EventID",
         "Image",
@@ -203,6 +204,32 @@ def test_persistence_and_log_clear_events_alert_with_structured_evidence(
     assert saved[0][3] == rule_id
     assert f"EventID={event_id}" in saved[0][7]
     assert f"Channel={channel}" in saved[0][7]
+
+
+@pytest.mark.parametrize(
+    ("event_id", "channel", "event_data"),
+    [
+        (4722, "Security", {"TargetUserName": "lab-user"}),
+        (7046, "System", {"ServiceName": "LabAgent"}),
+        (4702, "Security", {"TaskName": "\\Lab\\Maintenance"}),
+        (1101, "Security", {"SubjectUserName": "LAB\\admin"}),
+    ],
+)
+def test_account_persistence_and_audit_rules_reject_other_event_ids(
+    monkeypatch, event_id, channel, event_data
+):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": event_id,
+            "Channel": channel,
+            "EventData": event_data,
+            "Message": "Sanitized nearby Windows event.",
+        },
+    )
+
+    assert count == 0
+    assert saved == []
 
 
 def test_benign_installer_service_event_is_reported_as_reviewable_change(monkeypatch):

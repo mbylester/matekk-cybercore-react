@@ -49,14 +49,25 @@ export const api = {
   volume: () => get("/volume"),
   csf: () => get("/csf"),
   network: () => get("/network"),
-  search: (query) => fetch(`${BASE}/search`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ query })
-  }).then(r => {
-    if (!r.ok) throw new Error(`POST /search failed: ${r.status}`);
-    return r.json();
-  }),
+  search: (filters) => {
+    const body = typeof filters === "string" ? { query: filters } : filters;
+    return fetch(`${BASE}/search`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    }).then(async response => {
+      const payload = await response.json();
+      if (!response.ok) {
+        const detail = typeof payload.detail === "string"
+          ? payload.detail
+          : Array.isArray(payload.detail)
+            ? payload.detail.map(item => item.msg).join("; ")
+            : `HTTP ${response.status}`;
+        throw new Error(`Search failed: ${detail}`);
+      }
+      return payload;
+    });
+  },
   setAlertStatus: (id, status) => patch(`/alerts/${id}`, { status })
 };
 

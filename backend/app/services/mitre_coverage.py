@@ -1,4 +1,4 @@
-"""MITRE coverage derived from rule IDs, test references, and the lab collector profile."""
+"""MITRE coverage derived from rule metadata, tests, and the lab collector profile."""
 from typing import Any
 
 from ..rules.rule import CORRELATION, RULES
@@ -20,10 +20,10 @@ _TECHNIQUES = (
     {
         "id": "T1204.002",
         "name": "Malicious File",
-        "rule_ids": [4101],
         "test_cases": [
             "test_office_parent_spawning_script_host_alerts_with_context",
             "test_security_4688_office_child_is_normalized_and_detected",
+            "test_benign_process_lookalikes_do_not_alert",
         ],
         "telemetry_alternatives": [
             {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
@@ -33,10 +33,10 @@ _TECHNIQUES = (
     {
         "id": "T1059.001",
         "name": "PowerShell",
-        "rule_ids": [4301, 4102],
         "test_cases": [
             "test_encoded_powershell_alerts_and_approved_admin_powershell_lookalike_does_not",
             "test_powershell_remote_download_and_dynamic_execution_alerts",
+            "test_powershell_benign_lookalikes_do_not_alert",
         ],
         "telemetry_alternatives": [
             {"channel": "Security", "event_ids": ["4688"]},
@@ -49,7 +49,6 @@ _TECHNIQUES = (
     {
         "id": "T1218",
         "name": "System Binary Proxy Execution",
-        "rule_ids": [4302],
         "test_cases": ["test_lolbin_matching_requires_expected_image_and_arguments"],
         "telemetry_alternatives": [
             {"channel": "Security", "event_ids": ["4688"]}
@@ -58,7 +57,6 @@ _TECHNIQUES = (
     {
         "id": "T1003.001",
         "name": "LSASS Memory",
-        "rule_ids": [4303],
         "test_cases": [
             "test_lsass_process_access_requires_target_and_selected_access_mask"
         ],
@@ -70,10 +68,12 @@ _TECHNIQUES = (
         ],
     },
     {
-        "id": "T1136.001",
-        "name": "Create Account: Local Account",
-        "rule_ids": [4201],
-        "test_cases": ["test_windows_account_creation_alerts_with_subject_and_target"],
+        "id": "T1136",
+        "name": "Create Account",
+        "test_cases": [
+            "test_windows_account_creation_alerts_with_subject_and_target",
+            "test_windows_account_creation_requires_event_4720_and_target",
+        ],
         "telemetry_alternatives": [
             {"channel": "Security", "event_ids": ["4720"]}
         ],
@@ -81,8 +81,10 @@ _TECHNIQUES = (
     {
         "id": "T1098.007",
         "name": "Additional Local or Domain Groups",
-        "rule_ids": [4202],
-        "test_cases": ["test_local_administrators_membership_addition_alerts"],
+        "test_cases": [
+            "test_local_administrators_membership_addition_alerts",
+            "test_non_admin_group_membership_change_is_not_flagged",
+        ],
         "telemetry_alternatives": [
             {"channel": "Security", "event_ids": ["4732"]}
         ],
@@ -90,31 +92,39 @@ _TECHNIQUES = (
     {
         "id": "T1543.003",
         "name": "Windows Service",
-        "rule_ids": [4304],
-        "test_cases": ["test_persistence_and_log_clear_events_alert_with_structured_evidence"],
+        "test_cases": [
+            "test_persistence_and_log_clear_events_alert_with_structured_evidence",
+            "test_account_persistence_and_audit_rules_reject_other_event_ids",
+        ],
         "telemetry_alternatives": [{"channel": "System", "event_ids": ["7045"]}],
     },
     {
         "id": "T1053.005",
         "name": "Scheduled Task",
-        "rule_ids": [4305],
-        "test_cases": ["test_persistence_and_log_clear_events_alert_with_structured_evidence"],
+        "test_cases": [
+            "test_persistence_and_log_clear_events_alert_with_structured_evidence",
+            "test_account_persistence_and_audit_rules_reject_other_event_ids",
+        ],
         "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4698"]}],
     },
     {
         "id": "T1070.001",
         "name": "Clear Windows Event Logs",
-        "rule_ids": [4306],
-        "test_cases": ["test_persistence_and_log_clear_events_alert_with_structured_evidence"],
+        "test_cases": [
+            "test_persistence_and_log_clear_events_alert_with_structured_evidence",
+            "test_account_persistence_and_audit_rules_reject_other_event_ids",
+        ],
         "telemetry_alternatives": [{"channel": "Security", "event_ids": ["1102"]}],
     },
     {
         "id": "T1110.001",
         "name": "Password Guessing",
-        "rule_ids": [1201],
         "test_cases": [
+            "test_ssh_bruteforce_requires_five_failures_within_sixty_seconds",
+            "test_ssh_failures_outside_sixty_seconds_do_not_complete_correlation",
             "test_repeated_windows_failures_followed_by_same_user_success_alerts",
             "test_few_mistyped_passwords_and_admin_logon_are_benign",
+            "test_repeated_windows_failures_outside_five_minutes_do_not_correlate",
         ],
         "telemetry_alternatives": [
             {"channel": "Security", "event_ids": ["4625", "4624"]}
@@ -123,7 +133,6 @@ _TECHNIQUES = (
     {
         "id": "T1059.003",
         "name": "Windows Command Shell",
-        "rule_ids": [],
         "test_cases": [],
         "telemetry_alternatives": [
             {"channel": "Security", "event_ids": ["4688"]},
@@ -133,11 +142,40 @@ _TECHNIQUES = (
     {
         "id": "T1562.002",
         "name": "Disable Windows Event Logging",
-        "rule_ids": [],
         "test_cases": [],
         "telemetry_alternatives": [
             {"channel": "Security", "event_ids": ["4719"]}
         ],
+    },
+    {
+        "id": "T1021.004",
+        "name": "SSH",
+        "test_cases": ["test_builtin_linux_patterns_match_and_nonmatches"],
+        "telemetry_alternatives": [],
+    },
+    {
+        "id": "T1059.004",
+        "name": "Unix Shell",
+        "test_cases": ["test_builtin_linux_patterns_match_and_nonmatches"],
+        "telemetry_alternatives": [],
+    },
+    {
+        "id": "T1105",
+        "name": "Ingress Tool Transfer",
+        "test_cases": ["test_builtin_linux_patterns_match_and_nonmatches"],
+        "telemetry_alternatives": [],
+    },
+    {
+        "id": "T1496",
+        "name": "Resource Hijacking",
+        "test_cases": ["test_builtin_linux_patterns_match_and_nonmatches"],
+        "telemetry_alternatives": [],
+    },
+    {
+        "id": "T1548.001",
+        "name": "Setuid and Setgid",
+        "test_cases": ["test_builtin_linux_patterns_match_and_nonmatches"],
+        "telemetry_alternatives": [],
     },
 )
 
@@ -146,11 +184,43 @@ def _configured_channel(channel: str) -> set[str]:
     return COLLECTED_WINDOWS_EVENTS.get(channel.casefold(), set())
 
 
+def _rule_mitre_id(rule: dict[str, Any]) -> str | None:
+    metadata = rule.get("metadata", {})
+    mitre = rule.get("mitre")
+    if mitre is None and isinstance(metadata, dict):
+        mitre = metadata.get("mitre")
+    if not isinstance(mitre, dict):
+        return None
+    technique_id = mitre.get("id")
+    return technique_id if isinstance(technique_id, str) else None
+
+
+def _rule_details(rule: dict[str, Any]) -> dict[str, Any]:
+    metadata = rule.get("metadata", {})
+    required_fields = rule.get("required_fields")
+    if not required_fields and isinstance(metadata, dict):
+        required_fields = metadata.get("required_fields", [])
+    return {
+        "id": rule["id"],
+        "description": rule["desc"],
+        "severity": rule["level"],
+        "source": rule.get("source"),
+        "platform": rule.get("platform"),
+        "required_fields": required_fields or [],
+    }
+
+
 def get_mitre_coverage() -> dict[str, Any]:
-    loaded_rule_ids = {rule["id"] for rule in RULES}
-    loaded_rule_ids.update(rule["id"] for rule in CORRELATION.values())
+    rules_by_technique: dict[str, list[dict[str, Any]]] = {}
+    for rule in [*RULES, *CORRELATION.values()]:
+        technique_id = _rule_mitre_id(rule)
+        if technique_id:
+            rules_by_technique.setdefault(technique_id, []).append(_rule_details(rule))
+
     techniques = []
     for item in _TECHNIQUES:
+        rules = sorted(rules_by_technique.get(item["id"], []), key=lambda rule: rule["id"])
+        rule_ids = [rule["id"] for rule in rules]
         telemetry = []
         for source in item["telemetry_alternatives"]:
             configured_ids = _configured_channel(source["channel"])
@@ -162,7 +232,7 @@ def get_mitre_coverage() -> dict[str, Any]:
                     "configured": required_ids <= configured_ids,
                 }
             )
-        has_rule = any(rule_id in loaded_rule_ids for rule_id in item["rule_ids"])
+        has_rule = bool(rule_ids)
         has_telemetry = any(source["configured"] for source in telemetry)
         has_tests = has_rule and bool(item["test_cases"])
         covered = has_rule and has_tests and has_telemetry
@@ -179,6 +249,8 @@ def get_mitre_coverage() -> dict[str, Any]:
         techniques.append(
             {
                 **item,
+                "rules": rules,
+                "rule_ids": rule_ids,
                 "has_rule": has_rule,
                 "has_tests": has_tests,
                 "has_telemetry": has_telemetry,
@@ -197,7 +269,9 @@ def get_mitre_coverage() -> dict[str, Any]:
             "neither": sum(item["coverage_state"] == "neither" for item in techniques),
         },
         "note": (
-            "Coverage is configuration and test presence, not proof of detection "
-            "quality or real-world effectiveness."
+            "Coverage requires a loaded rule, named tests, and at least one "
+            "configured telemetry alternative. It does not prove that every "
+            "mapped rule is collected or measure detection quality or "
+            "real-world effectiveness."
         ),
     }

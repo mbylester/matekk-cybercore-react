@@ -1,17 +1,32 @@
 import os
+import re
 from pathlib import Path
 
 from dotenv import load_dotenv
 
+
+def _env_int(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    match = re.search(r"[-+]?\d+", str(raw).strip())
+    if match is None:
+        raise ValueError(f"{name} must be an integer, got {raw!r}")
+    value = int(match.group(0))
+    if value < 1 and name == "EVENT_RETENTION_DAYS":
+        raise ValueError("EVENT_RETENTION_DAYS must be at least 1")
+    return value
+
+
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
-API_KEY = os.getenv("SIEM_KEY")
+API_KEY = os.getenv("SIEM_KEY") or os.getenv("API_KEY")
 EVENT_READ_KEY = os.getenv("EVENT_READ_KEY", "")
 DATABASE_URL = os.getenv("DATABASE_URL")
 DB_PATH = os.getenv("DB_PATH", "alert.db")
-EVENT_RETENTION_DAYS = int(os.getenv("EVENT_RETENTION_DAYS", "30"))
+EVENT_RETENTION_DAYS = _env_int("EVENT_RETENTION_DAYS", 30)
 if EVENT_RETENTION_DAYS < 1:
     raise ValueError("EVENT_RETENTION_DAYS must be at least 1")
-OCSF_DEVICE_TYPE_ID = int(os.getenv("OCSF_DEVICE_TYPE_ID", "2"))
+OCSF_DEVICE_TYPE_ID = _env_int("OCSF_DEVICE_TYPE_ID", 2)
 if OCSF_DEVICE_TYPE_ID not in range(1, 16):
     raise ValueError("OCSF_DEVICE_TYPE_ID must be a valid OCSF endpoint type ID (1-15)")

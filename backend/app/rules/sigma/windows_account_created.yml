@@ -14,8 +14,8 @@ detection:
     TargetUserName|re: '.+'
   condition: selection
 mitre:
-  id: T1136.001
-  name: "Create Account: Local Account"
+  id: T1136
+  name: Create Account
 required_fields:
   - EventID
   - SubjectUserName

@@ -204,6 +204,20 @@ Open PowerShell in the project root:
 Set-Location 'C:\path\to\matekk-cybercore-react'
 ```
 
+Start PostgreSQL and Redis from Docker Compose. Both database ports are bound
+to loopback; Redis has append-only persistence:
+
+```powershell
+docker compose up -d postgres redis
+docker compose ps postgres redis
+docker compose exec redis redis-cli ping
+docker compose exec postgres pg_isready -U matekk -d cybercore
+```
+
+Redis should return `PONG`, and PostgreSQL should report that it accepts
+connections. If Docker reports that its engine is unavailable, start Docker
+Desktop first; starting its Windows service may require an elevated session.
+
 Create and install the backend environment:
 
 ```powershell
@@ -217,12 +231,18 @@ Use the same key for Fluent Bit later:
 ```dotenv
 DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:PORT/postgres
 SIEM_KEY=put-a-long-random-secret-here
+REDIS_EVENT_QUEUE_ENABLED=true
+REDIS_URL=redis://127.0.0.1:6379/0
 ```
 
-Keep this file private and do not commit it. Apply database migrations:
+Keep this file private and do not commit it. Point `DATABASE_URL` at the local
+PostgreSQL service (`postgresql+psycopg://matekk:matekk@127.0.0.1:5432/cybercore`).
+Redis queueing requires the Redis
+service above and starts the backend's background event worker. To run without
+Redis, set `REDIS_EVENT_QUEUE_ENABLED=false`. Apply database migrations:
 
 ```powershell
-.\.venv\Scripts\python.exe -m alembic -c backend\alembic.ini upgrade head
+.\.venv\Scripts\python.exe -m alembic -c backend\alembic.ini upgrade heads
 ```
 
 Start the backend in its own PowerShell terminal:
@@ -264,6 +284,9 @@ If Sysmon is already installed, update its configuration instead:
 ```powershell
 & '.\Sysmon\Sysmon64.exe' -c '.\Sysmon\sysmonconfig-export.xml'
 ```
+
+Applying the configuration requires an elevated PowerShell session, even when
+the Sysmon service is already running.
 
 Review the XML before applying it on another computer. It selects event types
 and paths; it is not a universal policy. The included Event ID 11 rule watches

@@ -36,7 +36,7 @@ export default function Dashboard({ onOpenPalette }) {
   const [agents, setAgents] = useState([]);
   const [fastApiConnected, setFastApiConnected] = useState(false);
   const [serviceHealth, setServiceHealth] = useState(null);
-  const [mitre, setMitre] = useState([]);
+  const [coverage, setCoverage] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState(null);
   const refreshInFlight = useRef(false);
@@ -76,9 +76,9 @@ export default function Dashboard({ onOpenPalette }) {
 
   useEffect(() => {
     let active = true;
-    Promise.allSettled([api.volume(), api.overview(), api.geo(), api.mitre()]).then(results => {
+    Promise.allSettled([api.volume(), api.overview(), api.geo(), api.detectionCoverage()]).then(results => {
       if (!active) return;
-      const setters = [setVolume, setOv, setGeo, setMitre];
+      const setters = [setVolume, setOv, setGeo, setCoverage];
       results.forEach((result, index) => {
         if (result.status === "fulfilled") setters[index](result.value);
       });
@@ -102,7 +102,7 @@ export default function Dashboard({ onOpenPalette }) {
     }, 1000);
   }
 
-  const topTech = mitre.flatMap(t => t.techniques.map(x => ({ ...x, tactic: t.tactic }))).sort((a, b) => b.count - a.count).slice(0, 5);
+  const topTech = (coverage?.techniques || []).filter(item => item.has_rule).slice(0, 5);
   const onlineAgents = agents.filter(agent => agent.status === "active").length;
   const highSeverityDetections = alerts.filter(alert => alert.severity === "high" || alert.severity === "critical").length;
   const criticalDetections = alerts.filter(alert => alert.severity === "critical").length;
@@ -289,14 +289,16 @@ export default function Dashboard({ onOpenPalette }) {
           </Panel>
         </Grid>
         <Grid item xs={12} md={6}>
-          <Panel title="Sample ATT&CK techniques" meta="Bundled reference data · not calculated from live detections">
+          <Panel title="Rule-backed ATT&CK coverage" meta={coverage ? `${coverage.summary.covered} fully covered · ${coverage.techniques.filter(item => item.has_rule).length} rule-backed` : "Coverage unavailable"}>
             {topTech.map(t => (
               <Box key={t.id} onClick={() => navigate("/mitre")} sx={{ display: "grid", gridTemplateColumns: "60px 1fr 140px", alignItems: "center", gap: 1.5, mb: 1, p: "6px 8px", borderRadius: "8px", cursor: "pointer", "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.07)" } }}>
                 <Typography sx={{ fontSize: 12, fontFamily: "ui-monospace, Consolas, monospace", color: colors.accent, fontWeight: 700 }}>{t.id}</Typography>
-                <Box><Typography sx={{ fontSize: 13, fontWeight: 600 }}>{t.name}</Typography><Typography sx={{ fontSize: 11, color: colors.textFaint }}>{t.tactic}</Typography></Box>
-                <Bar value={t.count} max={12} color={riskColor(t.count * 8)} />
+                <Box><Typography sx={{ fontSize: 13, fontWeight: 600 }}>{t.name}</Typography><Typography sx={{ fontSize: 11, color: colors.textFaint }}>Rules {t.rule_ids.join(", ")}</Typography></Box>
+                <Typography sx={{ fontSize: 11, fontWeight: 700, textAlign: "right", color: t.covered ? colors.ok : colors.textDim, textTransform: "capitalize" }}>{t.coverage_state.replaceAll("_", " ")}</Typography>
               </Box>
             ))}
+            {coverage && topTech.length === 0 && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>No rule-backed ATT&CK techniques are available.</Typography>}
+            {!coverage && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>Rule-backed coverage will appear when the detection API is available.</Typography>}
           </Panel>
         </Grid>
       </Grid>

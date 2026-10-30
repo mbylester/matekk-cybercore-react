@@ -52,6 +52,13 @@ class NormalizedEvent(BaseModel):
                 return parsed.timestamp()
         return value
 
+    @field_validator("event_id", mode="before")
+    @classmethod
+    def parse_numeric_event_id(cls, value: Any) -> Any:
+        if isinstance(value, str) and value.isdigit():
+            return int(value)
+        return value
+
     @model_validator(mode="after")
     def default_source_type(self):
         source = getattr(self, "source", None)

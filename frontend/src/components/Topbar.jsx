@@ -62,7 +62,7 @@ export default function Topbar({ title, subtitle, connected, onOpenPalette, onMe
             animation: connected ? "livePulse 1.8s infinite" : "none",
             "@keyframes livePulse": { "0%,100%": { boxShadow: "0 0 0 0 rgba(52,211,153,0.5)" }, "70%": { boxShadow: "0 0 0 6px rgba(52,211,153,0)" } }
           }} />}
-          label={connected ? "LIVE" : "OFFLINE"}
+          label={connected ? "CONNECTED" : "DISCONNECTED"}
         />
         <UtcClock />
         <NotificationBell />

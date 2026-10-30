@@ -4,6 +4,7 @@ import DashboardIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import MapIcon from "@mui/icons-material/HubOutlined";
 import AlertIcon from "@mui/icons-material/WarningAmberOutlined";
 import DetectionIcon from "@mui/icons-material/RadarOutlined";
+import AgentIcon from "@mui/icons-material/MemoryOutlined";
 import CaseIcon from "@mui/icons-material/FolderOpenOutlined";
 import SearchIcon from "@mui/icons-material/SearchOutlined";
 import CsfIcon from "@mui/icons-material/ShieldOutlined";
@@ -23,6 +24,7 @@ const NAV = [
   { group: "Investigation", items: [
     { to: "/alerts", label: "Alerts", icon: AlertIcon },
     { to: "/attacker-detection", label: "Attacker Detection", icon: DetectionIcon },
+    { to: "/detection-agents", label: "Detection Agents", icon: AgentIcon },
     { to: "/cases", label: "Cases", icon: CaseIcon },
     { to: "/search", label: "Search (SIEM)", icon: SearchIcon }
   ]},

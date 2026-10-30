@@ -1,7 +1,8 @@
-import { createContext, useContext, useState, useCallback } from "react";
+import { createContext, useContext, useState, useCallback, useMemo } from "react";
 import { useLiveFeed } from "../api/client.js";
 
-const LiveContext = createContext(null);
+const LiveStatusContext = createContext({ connected: false, lastUpdate: null });
+const LiveEventsContext = createContext({ lines: [] });
 
 export function LiveProvider({ children }) {
   const [lines, setLines] = useState([]);
@@ -16,14 +17,21 @@ export function LiveProvider({ children }) {
   }, []);
 
   const { connected } = useLiveFeed(onFeedLine, onAlertUpdate);
+  const statusValue = useMemo(() => ({ connected, lastUpdate }), [connected, lastUpdate]);
+  const eventsValue = useMemo(() => ({ lines }), [lines]);
 
   return (
-    <LiveContext.Provider value={{ connected, lines, lastUpdate }}>
-      {children}
-    </LiveContext.Provider>
+    <LiveStatusContext.Provider value={statusValue}>
+      <LiveEventsContext.Provider value={eventsValue}>
+        {children}
+      </LiveEventsContext.Provider>
+    </LiveStatusContext.Provider>
   );
 }
 
 export function useLive() {
-  return useContext(LiveContext);
+  return { ...useContext(LiveStatusContext), ...useContext(LiveEventsContext) };
 }
+
+export const useLiveConnection = () => useContext(LiveStatusContext);
+export const useLiveEvents = () => useContext(LiveEventsContext);

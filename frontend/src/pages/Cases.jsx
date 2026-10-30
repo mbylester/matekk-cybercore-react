@@ -14,7 +14,7 @@ import CasesTable from "../components/CasesTable.jsx";
 import StatCard from "../components/StatCard.jsx";
 import Panel from "../components/Panel.jsx";
 import { api } from "../api/client.js";
-import { useLive } from "../context/LiveContext.jsx";
+import { useLiveConnection } from "../context/LiveContext.jsx";
 import { colors } from "../theme.js";
 import { severityColor, statusColor } from "../lib/badges.js";
 import { useToast } from "../context/Toast.jsx";
@@ -50,7 +50,7 @@ export default function Cases({ onOpenPalette }) {
   const [taskDraft, setTaskDraft] = useState({ title: "", assignee: "", dueDate: "" });
   const [alertToLink, setAlertToLink] = useState("");
   const attachmentInput = useRef(null);
-  const { connected } = useLive();
+  const { connected } = useLiveConnection();
   const toast = useToast();
   const [severityFilter, setSeverityFilter] = useState("all");
 

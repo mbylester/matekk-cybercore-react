@@ -7,6 +7,7 @@ const COMMANDS = [
   { label: "Dashboard", to: "/" },
   { label: "Threat Map", to: "/threat-map" },
   { label: "Alerts", to: "/alerts" },
+  { label: "Detection Agents", to: "/detection-agents" },
   { label: "Cases", to: "/cases" },
   { label: "Search (SIEM)", to: "/search" },
   { label: "MITRE ATT&CK", to: "/mitre" },

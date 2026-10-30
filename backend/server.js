@@ -1,21 +1,10 @@
 import express from "express";
 import cors from "cors";
 import {
-  stats, alerts, weeklyVolume, csfFunctions,
+  stats, alerts, cases, weeklyVolume, csfFunctions,
   networkNodes, networkLinks, feedLines,
   mitre, iocs, assets, playbooks, analysts, geo, geoTarget, integrations
 } from "./data/mock.js";
-import {
-  listCases, getCaseById, createCase, updateCase, addCaseNote,
-  createCaseTask, updateCaseTask, deleteCaseTask, linkAlertToCase, unlinkAlertFromCase,
-  addAttachment, getCaseAttachment, deleteCaseAttachment, getCaseDashboardStats
-} from "./cases.js";
-import multer from "multer";
-import fs from "node:fs";
-import { safeFileName, saveUploadedFile } from "./storage.js";
-import { analyzeAlerts } from "./detection.js";
-import { attackerHistory } from "./attackerHistory.js";
-import { isIP } from "node:net";
 
 // ---------------------------------------------------------------------------
 // MATEKK CYBERCORE API — reference implementation.
@@ -34,22 +23,6 @@ const PORT = process.env.PORT || 4000;
 const app = express();
 app.use(cors());
 app.use(express.json());
-const evidenceExtensions = new Set([".txt", ".log", ".csv", ".json", ".pdf", ".png", ".jpg", ".jpeg", ".pcap"]);
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024, files: 1 },
-  fileFilter: (req, file, callback) => {
-    const extension = file.originalname.toLowerCase().match(/\.[^.\\/]+$/)?.[0] || "";
-    if (!evidenceExtensions.has(extension)) {
-      callback(Object.assign(new Error("Unsupported evidence file type"), { status: 415 }));
-      return;
-    }
-    callback(null, true);
-  }
-});
-const isValidDateOnly = value => /^\d{4}-\d{2}-\d{2}$/.test(value)
-  && !Number.isNaN(Date.parse(`${value}T00:00:00Z`))
-  && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
 
 // ---- SSE client registry -----------------------------------------------
 const clients = new Set();
@@ -84,222 +57,7 @@ setInterval(() => {
 // ---- REST: read models ---------------------------------------------------
 app.get("/api/stats", (req, res) => res.json(stats));
 app.get("/api/alerts", (req, res) => res.json(alerts));
-app.get("/api/detection-agent/history", (req, res) => res.json(attackerHistory.report()));
-app.patch("/api/detection-agent/mitigations/:sourceIp", (req, res) => {
-  const { sourceIp } = req.params;
-  const { stepId, status } = req.body ?? {};
-  const stepIds = new Set([
-    "preserve-evidence", "confirm-scope", "secure-accounts", "limit-authentication",
-    "inspect-web-logs", "patch-web-service", "investigate-endpoint", "review-egress",
-    "review-lateral-access", "restrict-remote-services", "verify-scan-authorization",
-    "reduce-exposure", "review-related-alerts", "revoke-sessions", "restore-accounts",
-    "tune-auth-detections", "remove-web-persistence", "validate-web-service",
-    "review-web-controls", "remove-endpoint-persistence", "restore-endpoint",
-    "review-c2-detections", "remove-unauthorized-access", "restore-affected-hosts",
-    "review-segmentation", "remediate-exposed-service", "validate-exposure",
-    "review-asset-inventory", "contain-after-validation", "remove-confirmed-threat",
-    "restore-validated-systems", "document-lessons"
-  ]);
-  if (!isIP(sourceIp)) return res.status(400).json({ error: "valid source IP required" });
-  if (!attackerHistory.report().attacks.some(attack => attack.sourceIp === sourceIp)) {
-    return res.status(404).json({ error: "attacker not found in detection history" });
-  }
-  if (!stepIds.has(stepId)) return res.status(400).json({ error: "invalid mitigation step" });
-  if (!["not_started", "in_progress", "done"].includes(status)) {
-    return res.status(400).json({ error: "invalid mitigation status" });
-  }
-  res.json(attackerHistory.setMitigation(sourceIp, stepId, status));
-});
-app.post("/api/detection-agent/approvals/:sourceIp", (req, res) => {
-  const { sourceIp } = req.params;
-  const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
-  if (!isIP(sourceIp)) return res.status(400).json({ error: "valid source IP required" });
-  if (!attackerHistory.report().attacks.some(attack => attack.sourceIp === sourceIp)) {
-    return res.status(404).json({ error: "attacker not found in detection history" });
-  }
-  if (body.action !== "block_ip") return res.status(400).json({ error: "invalid approval action" });
-  if (typeof body.reason !== "string" || !body.reason.trim()) {
-    return res.status(400).json({ error: "approval reason is required" });
-  }
-  if (typeof body.requestedBy !== "string" || !body.requestedBy.trim()) {
-    return res.status(400).json({ error: "requester name is required" });
-  }
-  try {
-    res.status(201).json(attackerHistory.requestApproval(sourceIp, body));
-  } catch (error) {
-    if (error.message.includes("pending approval request")) {
-      return res.status(409).json({ error: error.message });
-    }
-    throw error;
-  }
-});
-app.patch("/api/detection-agent/approvals/:sourceIp/:approvalId", (req, res) => {
-  const { sourceIp, approvalId } = req.params;
-  const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
-  if (!isIP(sourceIp)) return res.status(400).json({ error: "valid source IP required" });
-  if (!["approved", "declined"].includes(body.decision)) {
-    return res.status(400).json({ error: "decision must be approved or declined" });
-  }
-  if (typeof body.reviewedBy !== "string" || !body.reviewedBy.trim()) {
-    return res.status(400).json({ error: "reviewer name is required" });
-  }
-  if (body.reviewNote !== undefined && typeof body.reviewNote !== "string") {
-    return res.status(400).json({ error: "review note must be a string" });
-  }
-  try {
-    res.json(attackerHistory.reviewApproval(sourceIp, approvalId, body));
-  } catch (error) {
-    if (error.message === "approval request not found") return res.status(404).json({ error: error.message });
-    if (error.message.includes("already been reviewed") || error.message.includes("cannot review their own")) {
-      return res.status(409).json({ error: error.message });
-    }
-    throw error;
-  }
-});
-app.post("/api/detection-agent/run", (req, res) => {
-  const result = analyzeAlerts(alerts);
-  const history = attackerHistory.record(result.findings, result.runAt);
-  broadcast("feed", {
-    tag: "siem",
-    level: result.severityCounts.critical || result.severityCounts.high ? "warn" : "",
-    text: `Attacker Detection Agent scanned ${result.scannedAlerts} alerts and found ${result.detections} findings`,
-    ts: result.runAt
-  });
-  res.json({ ...result, history });
-});
-app.get("/api/cases", (req, res) => res.json(listCases()));
-app.get("/api/cases/:id", (req, res) => {
-  const item = getCaseById(req.params.id);
-  if (!item) return res.status(404).json({ error: "case not found" });
-  res.json(item);
-});
-app.patch("/api/cases/:id", (req, res) => {
-  const current = getCaseById(req.params.id);
-  if (!current) return res.status(404).json({ error: "case not found" });
-  const fields = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
-  if (fields.status !== undefined && !["open", "investigating", "closed"].includes(fields.status)) {
-    return res.status(400).json({ error: "invalid status" });
-  }
-  if (fields.severity !== undefined && !["low", "medium", "high", "critical"].includes(fields.severity)) {
-    return res.status(400).json({ error: "invalid severity" });
-  }
-  for (const key of ["title", "owner", "summary"]) {
-    if (fields[key] !== undefined && (typeof fields[key] !== "string" || !fields[key].trim())) {
-      return res.status(400).json({ error: `invalid ${key}` });
-    }
-  }
-  const item = updateCase(req.params.id, fields);
-  if (current.status !== "closed" && item.status === "closed") stats.casesOpen -= 1;
-  if (current.status === "closed" && item.status !== "closed") stats.casesOpen += 1;
-  broadcast("feed", { tag: "iris", level: "", text: `Case ${req.params.id} updated by analyst`, ts: new Date().toISOString() });
-  res.json(item);
-});
-app.post("/api/cases/:id/notes", (req, res) => {
-  if (!getCaseById(req.params.id)) return res.status(404).json({ error: "case not found" });
-  const body = typeof req.body?.body === "string" ? req.body.body.trim() : "";
-  if (!body) return res.status(400).json({ error: "note body required" });
-  const item = addCaseNote(req.params.id, { ...req.body, body });
-  broadcast("feed", { tag: "iris", level: "", text: `New note added to case ${req.params.id}`, ts: new Date().toISOString() });
-  res.json(item);
-});
-app.post("/api/cases/:id/tasks", (req, res) => {
-  if (!getCaseById(req.params.id)) return res.status(404).json({ error: "case not found" });
-  const title = typeof req.body?.title === "string" ? req.body.title.trim() : "";
-  const assignee = typeof req.body?.assignee === "string" ? req.body.assignee.trim() : "";
-  const dueDate = typeof req.body?.dueDate === "string" ? req.body.dueDate : "";
-  if (!title) return res.status(400).json({ error: "task title required" });
-  if (dueDate && !isValidDateOnly(dueDate)) {
-    return res.status(400).json({ error: "invalid due date" });
-  }
-  const task = createCaseTask(req.params.id, { title, assignee, dueDate });
-  broadcast("feed", { tag: "iris", level: "", text: `Task added to case ${req.params.id}`, ts: new Date().toISOString() });
-  res.status(201).json(task);
-});
-app.patch("/api/cases/:id/tasks/:taskId", (req, res) => {
-  const taskId = Number(req.params.taskId);
-  if (!Number.isSafeInteger(taskId) || taskId < 1) return res.status(400).json({ error: "invalid task id" });
-  if (!getCaseById(req.params.id)) return res.status(404).json({ error: "case not found" });
-  const fields = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
-  if (fields.completed !== undefined && typeof fields.completed !== "boolean") {
-    return res.status(400).json({ error: "completed must be a boolean" });
-  }
-  if (fields.title !== undefined && (typeof fields.title !== "string" || !fields.title.trim())) {
-    return res.status(400).json({ error: "invalid task title" });
-  }
-  if (fields.assignee !== undefined && typeof fields.assignee !== "string") {
-    return res.status(400).json({ error: "invalid assignee" });
-  }
-  if (fields.dueDate !== undefined && (typeof fields.dueDate !== "string" || (fields.dueDate && !isValidDateOnly(fields.dueDate)))) {
-    return res.status(400).json({ error: "invalid due date" });
-  }
-  const task = updateCaseTask(req.params.id, taskId, fields);
-  if (!task) return res.status(404).json({ error: "task not found" });
-  res.json(task);
-});
-app.delete("/api/cases/:id/tasks/:taskId", (req, res) => {
-  const taskId = Number(req.params.taskId);
-  if (!Number.isSafeInteger(taskId) || taskId < 1) return res.status(400).json({ error: "invalid task id" });
-  if (!getCaseById(req.params.id)) return res.status(404).json({ error: "case not found" });
-  if (!deleteCaseTask(req.params.id, taskId)) return res.status(404).json({ error: "task not found" });
-  res.status(204).end();
-});
-app.post("/api/cases/:id/alerts/:alertId", (req, res) => {
-  if (!getCaseById(req.params.id)) return res.status(404).json({ error: "case not found" });
-  const alert = alerts.find(item => item.id === req.params.alertId);
-  if (!alert) return res.status(404).json({ error: "alert not found" });
-  res.json(linkAlertToCase(req.params.id, alert.id));
-});
-app.delete("/api/cases/:id/alerts/:alertId", (req, res) => {
-  if (!getCaseById(req.params.id)) return res.status(404).json({ error: "case not found" });
-  if (!unlinkAlertFromCase(req.params.id, req.params.alertId)) {
-    return res.status(404).json({ error: "linked alert not found" });
-  }
-  res.status(204).end();
-});
-app.post("/api/cases/:id/attachments", (req, res, next) => {
-  if (!getCaseById(req.params.id)) return res.status(404).json({ error: "case not found" });
-  upload.single("file")(req, res, error => error ? next(error) : next());
-}, (req, res) => {
-  if (!req.file) return res.status(400).json({ error: "evidence file required" });
-  const name = safeFileName(req.file.originalname);
-  const saved = saveUploadedFile(name, req.file.buffer);
-  try {
-    const item = addAttachment(req.params.id, {
-      name,
-      path: saved.path,
-      size: req.file.size,
-      mime: req.file.mimetype || "application/octet-stream"
-    });
-    broadcast("feed", { tag: "iris", level: "", text: `Evidence uploaded to case ${req.params.id}`, ts: new Date().toISOString() });
-    res.status(201).json(item);
-  } catch (error) {
-    fs.unlinkSync(saved.path);
-    throw error;
-  }
-});
-app.get("/api/cases/:id/attachments/:attachmentId", (req, res, next) => {
-  const attachmentId = Number(req.params.attachmentId);
-  if (!Number.isSafeInteger(attachmentId) || attachmentId < 1) {
-    return res.status(400).json({ error: "invalid attachment id" });
-  }
-  const attachment = getCaseAttachment(req.params.id, attachmentId);
-  if (!attachment) return res.status(404).json({ error: "attachment not found" });
-  if (!fs.existsSync(attachment.path)) return res.status(404).json({ error: "attachment file not found" });
-  res.set("X-Content-Type-Options", "nosniff");
-  res.download(attachment.path, attachment.name, error => {
-    if (error) next(error);
-  });
-});
-app.delete("/api/cases/:id/attachments/:attachmentId", (req, res) => {
-  const attachmentId = Number(req.params.attachmentId);
-  if (!Number.isSafeInteger(attachmentId) || attachmentId < 1) {
-    return res.status(400).json({ error: "invalid attachment id" });
-  }
-  if (!deleteCaseAttachment(req.params.id, attachmentId)) {
-    return res.status(404).json({ error: "attachment not found" });
-  }
-  res.status(204).end();
-});
+app.get("/api/cases", (req, res) => res.json(cases));
 app.get("/api/volume", (req, res) => res.json(weeklyVolume));
 app.get("/api/csf", (req, res) => res.json(csfFunctions));
 app.get("/api/network", (req, res) => res.json({ nodes: networkNodes, links: networkLinks }));
@@ -388,20 +146,34 @@ app.post("/api/block/:value", (req, res) => {
 });
 
 app.post("/api/cases", (req, res) => {
-  const title = typeof req.body?.title === "string" ? req.body.title.trim() : "";
-  const severity = req.body?.severity ?? "medium";
-  const owner = typeof req.body?.owner === "string" ? req.body.owner.trim() : "Tier 1 Analyst";
-  const summary = typeof req.body?.summary === "string" ? req.body.summary.trim() : title;
+  const { title, severity = "medium" } = req.body || {};
   if (!title) return res.status(400).json({ error: "title required" });
-  if (!["low", "medium", "high", "critical"].includes(severity)) {
-    return res.status(400).json({ error: "invalid severity" });
-  }
-  if (!owner || !summary) return res.status(400).json({ error: "owner and summary are required" });
-  const c = createCase({ title, severity, owner, summary });
-  stats.casesOpen += 1;
-  stats.casesTotal += 1;
+  const n = Math.max(...cases.map(c => parseInt(c.id.slice(2), 10))) + 1;
+  const c = { id: `C-${String(n).padStart(3, "0")}`, title, owner: "Tier 1 Analyst", status: "open", severity, opened: new Date().toISOString().slice(0, 10), notes: [] };
+  cases.unshift(c);
+  if (stats) { stats.casesOpen = (stats.casesOpen ?? 0) + 1; stats.casesTotal = (stats.casesTotal ?? 0) + 1; }
   broadcast("feed", { tag: "iris", level: "", text: `Case ${c.id} created: ${title}`, ts: new Date().toISOString() });
   res.status(201).json(c);
+});
+
+app.patch("/api/cases/:id", (req, res) => {
+  const c = cases.find(x => x.id === req.params.id);
+  if (!c) return res.status(404).json({ error: "not found" });
+  const { status, owner, note } = req.body || {};
+  if (status && !["open", "investigating", "closed"].includes(status)) return res.status(400).json({ error: "invalid status" });
+  if (status) {
+    const wasOpen = c.status !== "closed";
+    c.status = status;
+    const isOpen = c.status !== "closed";
+    if (stats && wasOpen !== isOpen) stats.casesOpen += isOpen ? 1 : -1;
+  }
+  if (typeof owner === "string" && owner.trim()) c.owner = owner.trim();
+  if (typeof note === "string" && note.trim()) {
+    c.notes ??= [];
+    c.notes.unshift({ text: note.trim(), author: "SOC Analyst", createdAt: new Date().toISOString() });
+  }
+  broadcast("feed", { tag: "iris", level: c.status === "closed" ? "" : "warn", text: `Case ${c.id} updated · ${c.status} · ${c.owner}`, ts: new Date().toISOString() });
+  res.json(c);
 });
 
 // ---- v0.6: geo map, dashboard overview, integrations ----
@@ -411,7 +183,6 @@ app.get("/api/geo", (req, res) => res.json({ target: geoTarget, origins: geo }))
 const rnd = n => { const x = Math.sin(n * 9301 + 49297) * 233280; return x - Math.floor(x); };
 
 app.get("/api/overview", (req, res) => {
-  const caseManagement = getCaseDashboardStats();
   const countBy = (arr, f) => Object.entries(arr.reduce((m, x) => { const k = f(x); if (k) m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]);
   const geoByIp = Object.fromEntries(geo.map(g => [g.topIp, g]));
   const topAttackers = countBy(alerts, a => a.attacker).slice(0, 5).map(([ip, n]) => ({
@@ -452,7 +223,7 @@ app.get("/api/overview", (req, res) => {
       blockedToday: 1284 + blocklist.size, assetsAtRisk: assets.filter(a => a.risk >= 75).length, iocMatches: iocs.filter(i => i.verdict === "malicious").length,
       autoResolvedPct: 68, slaBreaches: 2, uniqueAttackers: geo.length * 14
     },
-    topAttackers, topTargets, bySource, killChain, heatmap, caseManagement
+    topAttackers, topTargets, bySource, killChain, heatmap
   });
 });
 
@@ -473,17 +244,6 @@ app.post("/api/integrations/:id/toggle", (req, res) => {
   i.status = i.enabled ? "connected" : "disconnected";
   if (i.enabled) { i.latencyMs = 90; i.lastSync = new Date().toISOString(); }
   res.json(i);
-});
-
-app.use((error, req, res, next) => {
-  if (error instanceof multer.MulterError) {
-    const status = error.code === "LIMIT_FILE_SIZE" ? 413 : 400;
-    return res.status(status).json({ error: error.code === "LIMIT_FILE_SIZE" ? "evidence file exceeds 10 MB" : error.message });
-  }
-  if (error.status === 415) return res.status(415).json({ error: error.message });
-  if (res.headersSent) return next(error);
-  console.error("Request failed:", error);
-  res.status(500).json({ error: "internal server error" });
 });
 
 app.listen(PORT, () => {

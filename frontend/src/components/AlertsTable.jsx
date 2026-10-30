@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { useMemo, useRef } from "react";
 import { useReactTable, getCoreRowModel, getSortedRowModel, flexRender, createColumnHelper } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -8,7 +9,7 @@ import { severityColor, statusColor } from "../lib/badges.js";
 
 const col = createColumnHelper();
 
-export default function AlertsTable({ data, onRowClick }) {
+function AlertsTable({ data, onRowClick }) {
   const columns = useMemo(() => [
     col.accessor("id", { header: "ID", cell: i => `#${i.getValue()}` }),
     col.accessor("title", {
@@ -99,3 +100,5 @@ export default function AlertsTable({ data, onRowClick }) {
     </Box>
   );
 }
+
+export default memo(AlertsTable);

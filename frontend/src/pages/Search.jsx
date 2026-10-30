@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Paper, TextField, Button, Stack, Box, Typography, Table, TableHead, TableBody, TableRow, TableCell } from "@mui/material";
 import Layout from "../components/Layout.jsx";
+import DataSourceNotice from "../components/DataSourceNotice.jsx";
 import { api } from "../api/client.js";
-import { useLive } from "../context/LiveContext.jsx";
+import { useLiveConnection } from "../context/LiveContext.jsx";
 import { colors } from "../theme.js";
 
 const SAVED = [
@@ -15,7 +16,7 @@ const SAVED = [
 export default function Search({ onOpenPalette }) {
   const [query, setQuery] = useState("index=* sourcetype=snort_alert_fast | stats count by src_ip");
   const [result, setResult] = useState(null);
-  const { connected } = useLive();
+  const { connected } = useLiveConnection();
   const [params] = useSearchParams();
   useEffect(() => {
     const q = params.get("q");
@@ -30,6 +31,9 @@ export default function Search({ onOpenPalette }) {
   return (
     <Layout title="Search" subtitle="SPL-style query box — backed by /api/search, swap in a real OpenSearch client"
       connected={connected} onOpenPalette={onOpenPalette}>
+      <DataSourceNotice>
+        Search currently returns fixed sample results. It does not query retained events or a live OpenSearch index.
+      </DataSourceNotice>
 
       <Paper sx={{ p: "20px 22px", borderRadius: "16px", mb: 2.5, background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
         <Stack direction="row" gap={1.2} sx={{ mb: 2.2 }}>

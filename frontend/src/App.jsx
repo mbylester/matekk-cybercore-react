@@ -1,21 +1,22 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Routes, Route } from "react-router-dom";
 import { LiveProvider } from "./context/LiveContext.jsx";
 import CommandPalette from "./components/CommandPalette.jsx";
-import Dashboard from "./pages/Dashboard.jsx";
-import Alerts from "./pages/Alerts.jsx";
-import Cases from "./pages/Cases.jsx";
-import Search from "./pages/Search.jsx";
-import ThreatMap from "./pages/ThreatMap.jsx";
-import Mitre from "./pages/Mitre.jsx";
-import ThreatIntel from "./pages/ThreatIntel.jsx";
-import Assets from "./pages/Assets.jsx";
-import Playbooks from "./pages/Playbooks.jsx";
-import Integrations from "./pages/Integrations.jsx";
-import NistCsf from "./pages/NistCsf.jsx";
-import Settings from "./pages/Settings.jsx";
-import DetectionAgents from "./pages/DetectionAgents.jsx";
 import { ConsoleSettingsProvider } from "./context/ConsoleSettings.jsx";
+
+const Dashboard = lazy(() => import("./pages/Dashboard.jsx"));
+const Alerts = lazy(() => import("./pages/Alerts.jsx"));
+const Cases = lazy(() => import("./pages/Cases.jsx"));
+const Search = lazy(() => import("./pages/Search.jsx"));
+const ThreatMap = lazy(() => import("./pages/ThreatMap.jsx"));
+const Mitre = lazy(() => import("./pages/Mitre.jsx"));
+const ThreatIntel = lazy(() => import("./pages/ThreatIntel.jsx"));
+const Assets = lazy(() => import("./pages/Assets.jsx"));
+const Playbooks = lazy(() => import("./pages/Playbooks.jsx"));
+const Integrations = lazy(() => import("./pages/Integrations.jsx"));
+const NistCsf = lazy(() => import("./pages/NistCsf.jsx"));
+const Settings = lazy(() => import("./pages/Settings.jsx"));
+const DetectionAgents = lazy(() => import("./pages/DetectionAgents.jsx"));
 
 export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -35,6 +36,7 @@ export default function App() {
     <LiveProvider>
       <ConsoleSettingsProvider>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <Suspense fallback={<div role="status" style={{ padding: 24, color: "#8FA8C4" }}>Loading SOC console…</div>}>
       <Routes>
         <Route path="/" element={<Dashboard onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/threat-map" element={<ThreatMap onOpenPalette={() => setPaletteOpen(true)} />} />
@@ -50,6 +52,7 @@ export default function App() {
         <Route path="/integrations" element={<Integrations onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/settings" element={<Settings onOpenPalette={() => setPaletteOpen(true)} />} />
       </Routes>
+      </Suspense>
       </ConsoleSettingsProvider>
     </LiveProvider>
   );

@@ -9,7 +9,6 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from ...data.mock_store import state
 from ...repositories import database
 
 router = APIRouter()
@@ -76,7 +75,12 @@ def _frontend_alert(alert: dict[str, Any]) -> dict[str, Any]:
 
 @router.get("/stats")
 def get_stats():
-    return state["stats"]
+    state = database.get_application_state()
+    stats = dict(state["stats"])
+    cases = database.get_cases()
+    stats["casesOpen"] = sum(case["status"] != "closed" for case in cases)
+    stats["casesTotal"] = len(cases)
+    return stats
 
 
 @router.get("/alerts")
@@ -129,16 +133,19 @@ async def update_case(case_id: str, body: UpdateCaseRequest):
 
 @router.get("/volume")
 def get_volume():
+    state = database.get_application_state()
     return state["weeklyVolume"]
 
 
 @router.get("/csf")
 def get_csf():
+    state = database.get_application_state()
     return state["csfFunctions"]
 
 
 @router.get("/network")
 def get_network():
+    state = database.get_application_state()
     return {"nodes": state["networkNodes"], "links": state["networkLinks"]}
 
 
@@ -158,25 +165,33 @@ def search(body: SearchRequest):
 
 @router.get("/mitre")
 def get_mitre():
+    state = database.get_application_state()
     return state["mitre"]
 
 
 @router.get("/iocs")
 def get_iocs():
+    state = database.get_application_state()
     return state["iocs"]
 
 
 @router.get("/assets")
 def get_assets():
+    state = database.get_application_state()
     return state["assets"]
 
 
 @router.post("/assets/{asset_id}/isolate")
 async def toggle_asset_isolation(asset_id: str):
-    asset = next((item for item in state["assets"] if item["id"] == asset_id), None)
+    def toggle(state):
+        asset = next((item for item in state["assets"] if item["id"] == asset_id), None)
+        if asset is not None:
+            asset["status"] = "online" if asset["status"] == "isolated" else "isolated"
+        return asset
+
+    asset = database.update_application_state(toggle)
     if asset is None:
         raise HTTPException(status_code=404, detail="not found")
-    asset["status"] = "online" if asset["status"] == "isolated" else "isolated"
     isolated = asset["status"] == "isolated"
     await broadcast("feed", {
         "tag": "edr",
@@ -189,15 +204,21 @@ async def toggle_asset_isolation(asset_id: str):
 
 @router.get("/playbooks")
 def get_playbooks():
+    state = database.get_application_state()
     return state["playbooks"]
 
 
 @router.post("/playbooks/{playbook_id}/toggle")
 async def toggle_playbook(playbook_id: str):
-    playbook = next((item for item in state["playbooks"] if item["id"] == playbook_id), None)
+    def toggle(state):
+        playbook = next((item for item in state["playbooks"] if item["id"] == playbook_id), None)
+        if playbook is not None:
+            playbook["enabled"] = not playbook["enabled"]
+        return playbook
+
+    playbook = database.update_application_state(toggle)
     if playbook is None:
         raise HTTPException(status_code=404, detail="not found")
-    playbook["enabled"] = not playbook["enabled"]
     await broadcast("feed", {
         "tag": "soar",
         "level": "" if playbook["enabled"] else "warn",
@@ -209,11 +230,16 @@ async def toggle_playbook(playbook_id: str):
 
 @router.post("/playbooks/{playbook_id}/run")
 async def run_playbook(playbook_id: str):
-    playbook = next((item for item in state["playbooks"] if item["id"] == playbook_id), None)
+    def run(state):
+        playbook = next((item for item in state["playbooks"] if item["id"] == playbook_id), None)
+        if playbook is not None:
+            playbook["runs"] += 1
+            playbook["lastRun"] = _now_iso()
+        return playbook
+
+    playbook = database.update_application_state(run)
     if playbook is None:
         raise HTTPException(status_code=404, detail="not found")
-    playbook["runs"] += 1
-    playbook["lastRun"] = _now_iso()
     await broadcast("feed", {
         "tag": "soar",
         "level": "",
@@ -225,11 +251,13 @@ async def run_playbook(playbook_id: str):
 
 @router.get("/analysts")
 def get_analysts():
+    state = database.get_application_state()
     return state["analysts"]
 
 
 @router.get("/entity/{value:path}")
 def get_entity(value: str):
+    state = database.get_application_state()
     normalized = value.lower()
     ioc = next((item for item in state["iocs"] if item["value"].lower() == normalized), None)
     asset = next(
@@ -264,11 +292,14 @@ def get_entity(value: str):
 @router.post("/block/{value:path}")
 async def toggle_block(value: str):
     normalized = value.lower()
-    blocked = normalized not in state["blocklist"]
-    if blocked:
+    def toggle(state):
+        if normalized in state["blocklist"]:
+            state["blocklist"].remove(normalized)
+            return False
         state["blocklist"].add(normalized)
-    else:
-        state["blocklist"].remove(normalized)
+        return True
+
+    blocked = database.update_application_state(toggle)
     await broadcast("feed", {
         "tag": "fw",
         "level": "warn" if blocked else "",
@@ -280,6 +311,7 @@ async def toggle_block(value: str):
 
 @router.get("/geo")
 def get_geo():
+    state = database.get_application_state()
     return {"target": state["geoTarget"], "origins": state["geo"]}
 
 
@@ -295,8 +327,9 @@ def _random_for(n: int) -> float:
 
 @router.get("/overview")
 def get_overview():
-    stats = state["stats"]
-    alerts = state["alerts"]
+    state = database.get_application_state()
+    stats = get_stats()
+    alerts = [_frontend_alert(alert) for alert in database.get_alerts()]
     geo_by_ip = {item["topIp"]: item for item in state["geo"]}
     top_attackers = []
     for ip, count in _count_by(alerts, lambda item: item.get("attacker"))[:5]:
@@ -388,32 +421,43 @@ def get_overview():
 
 @router.get("/integrations")
 def get_integrations():
+    state = database.get_application_state()
     return state["integrations"]
 
 
 @router.post("/integrations/{integration_id}/test")
 def test_integration(integration_id: str):
-    integration = next((item for item in state["integrations"] if item["id"] == integration_id), None)
+    def check(state):
+        integration = next((item for item in state["integrations"] if item["id"] == integration_id), None)
+        if integration is not None and integration["enabled"]:
+            integration["latencyMs"] = math.floor(40 + random.random() * 180 + 0.5)
+            integration["status"] = "degraded" if integration["latencyMs"] > 300 else "connected"
+            integration["lastSync"] = _now_iso()
+        return integration
+
+    integration = database.update_application_state(check)
     if integration is None:
         raise HTTPException(status_code=404, detail="not found")
     if not integration["enabled"]:
         raise HTTPException(status_code=409, detail="integration disabled")
-    integration["latencyMs"] = math.floor(40 + random.random() * 180 + 0.5)
-    integration["status"] = "degraded" if integration["latencyMs"] > 300 else "connected"
-    integration["lastSync"] = _now_iso()
     return integration
 
 
 @router.post("/integrations/{integration_id}/toggle")
 def toggle_integration(integration_id: str):
-    integration = next((item for item in state["integrations"] if item["id"] == integration_id), None)
+    def toggle(state):
+        integration = next((item for item in state["integrations"] if item["id"] == integration_id), None)
+        if integration is not None:
+            integration["enabled"] = not integration["enabled"]
+            integration["status"] = "connected" if integration["enabled"] else "disconnected"
+            if integration["enabled"]:
+                integration["latencyMs"] = 90
+                integration["lastSync"] = _now_iso()
+        return integration
+
+    integration = database.update_application_state(toggle)
     if integration is None:
         raise HTTPException(status_code=404, detail="not found")
-    integration["enabled"] = not integration["enabled"]
-    integration["status"] = "connected" if integration["enabled"] else "disconnected"
-    if integration["enabled"]:
-        integration["latencyMs"] = 90
-        integration["lastSync"] = _now_iso()
     return integration
 
 

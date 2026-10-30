@@ -99,14 +99,14 @@ remain optional until there is a concrete need.
 
 ### 3. Add analyst identity and authorization
 
-**Status: Not started**
+**Status: Initial local OIDC sign-in and analyst/admin API role checks implemented; audit and production hardening remain**
 
 **Tools**
 
 - OAuth2/OIDC.
-- Keycloak if the project needs a self-hosted identity provider, SSO, or
-  multiple applications; otherwise start with a well-maintained application
-  authentication library and secure server-side sessions.
+- Keycloak is available as an optional localhost-only Compose service with a
+  development realm/client; see `docs/KEYCLOAK_LOCAL_SETUP.md`. It is not yet
+  connected to the React app or FastAPI.
 - Role-based access control in FastAPI.
 - PostgreSQL audit records for security-sensitive actions.
 
@@ -115,11 +115,14 @@ remain optional until there is a concrete need.
 - Keep analyst sign-in separate from machine/agent ingestion credentials.
 - Define roles before exposing write actions such as closing alerts, changing
   cases, or isolating assets.
-- Audit who performed sensitive changes and when.
+- Audit who performed sensitive changes and when; identity-attributed audit
+  history is still outstanding.
 - Do not store provider secrets or API keys in frontend code.
 - Enable authentication and role checks on dashboard and detection read/write
   routes before making the service available to untrusted users. The existing
   `SIEM_KEY` remains a separate machine-ingestion credential.
+- Never treat the local Keycloak service or its development settings as
+  production-ready identity infrastructure.
 
 ### 4. Collect and ingest security events
 
@@ -316,8 +319,9 @@ remain optional until there is a concrete need.
 ### Step 1 and Step 2 implementation notes (2026-10-27)
 
 - Step 1's frontend-facing FastAPI routes and response shapes remain in place;
-  search explicitly remains a stub for the later search/investigation phase.
-  The frontend search client now reports non-success HTTP responses instead of
+  at that date, search remained a stub for the later search/investigation
+  phase. Step 7 below now records the PostgreSQL-backed implementation.
+  The frontend search client reports non-success HTTP responses instead of
   silently trying to parse them as successful results.
 - Step 2 now stores mutable dashboard state in PostgreSQL's
   `application_state` JSON document. This keeps the current API shapes and
@@ -416,7 +420,7 @@ remain optional until there is a concrete need.
 
 ### 8. Manage alerts and cases
 
-**Status: Partially complete**
+**Status: Partially complete; cases, alert links, evidence references, status history, and identity-attributed audit events persist**
 
 **Tools**
 
@@ -426,22 +430,29 @@ remain optional until there is a concrete need.
 
 **Work and exit criteria**
 
-- A basic dashboard case workflow exists, but it uses in-memory mock data.
-  Detection alerts are stored separately in PostgreSQL and are not yet
-  integrated into the dashboard case workflow.
-- Link alerts to cases and store status history, ownership, notes, and evidence
-  references.
-- Add audit history and authorization to analyst actions.
+- The internal FastAPI/PostgreSQL workflow stores cases, notes, and evidence
+  URL references. Alerts can be linked to one case and are shown in case
+  details.
+- Case and alert status transitions are recorded as history. Case creation,
+  owner changes, notes, alert links, and evidence additions are recorded in the
+  audit log with the authenticated Keycloak subject and username.
+- Fine-grained authorization beyond the shared `analyst`/`admin` role check
+  remains outstanding. Existing records are not backfilled with historical
+  status transitions or actors.
 - Choose either an internal case system or an external system of record; avoid
   silently maintaining conflicting copies.
+- The internal case system remains the selected source of truth for this
+  prototype. Keycloak protects analyst APIs with `analyst`/`admin` roles;
+  per-case authorization, retention policy, and immutable external audit
+  shipping remain future hardening work.
 
 ### 9. Integrate response and threat intelligence
 
-**Status: Not started; dashboard integrations are simulated**
+**Status: Partially implemented; explicit AbuseIPDB lookups and confirmed n8n webhook actions are available when configured**
 
 **Tools**
 
-- Shuffle for orchestrating response workflows, if automation is needed.
+- n8n for orchestrating response workflows, if automation is needed.
 - Celery with Redis for Python background jobs and retries; avoid adding it if
   synchronous work is sufficient.
 - Provider/vendor APIs for approved EDR, firewall, SIEM, and threat-intel
@@ -453,13 +464,25 @@ remain optional until there is a concrete need.
 
 **Work and exit criteria**
 
+- AbuseIPDB credentials are server-side. An analyst must explicitly request
+  enrichment; only globally routable IP addresses are accepted, and
+  internal/private indicators are never sent. Successful results retain source,
+  confidence, lookup time, expiration, provider evidence, and requesting
+  identity in PostgreSQL.
+- n8n accepts confirmed IP-block and managed-agent host-isolation requests
+  only when its HTTPS production webhook is configured. Each request requires analyst
+  authorization, a reason, typed `EXECUTE` confirmation, an enrolled/observed
+  target, and identity-attributed audit records. A successful webhook response
+  means accepted for processing, not that containment completed; analysts must
+  verify the n8n execution and resulting control state.
+- The previous local block/isolation toggles now return HTTP 410 rather than
+  claiming simulated state as a real containment result.
+- n8n actions, AbuseIPDB response/error handling, privacy gates, and
+  persistence need continued integration testing with approved provider
+  credentials and a non-production workflow. Other providers and direct EDR or
+  firewall connectors are not configured.
 - Keep provider credentials on the server in environment-specific secret
-  storage.
-- Record source, confidence, lookup time, expiration, and evidence for each
-  enriched indicator.
-- Avoid submitting internal/private indicators externally without approval.
-- Require authorization, confirmation where appropriate, audit logging, and
-  clear error handling for containment actions.
+  storage. Do not send internal/private indicators externally.
 
 ### 10. Store evidence and attachments
 

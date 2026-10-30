@@ -22,6 +22,7 @@ django==6.0.2
 djlint==1.36.4
 editorconfig==0.17.1
 fastapi==0.150.0
+PyJWT[crypto]>=2.10,<3
 fonttools==4.66.1
 frozenlist==1.8.0
 h11==0.16.0

@@ -1,10 +1,21 @@
-import { Drawer, Box, Typography, Chip, Stack, Button, IconButton, Divider, CircularProgress } from "@mui/material";
+import { Drawer, Box, Typography, Chip, Stack, Button, IconButton, Divider, CircularProgress, MenuItem, TextField } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import EntityLink from "./EntityLink.jsx";
 import { colors } from "../theme.js";
 import { severityColor, statusColor } from "../lib/badges.js";
 
-export default function AlertDetailDrawer({ alert, onClose, onStatusChange, saving = false, readOnly = false }) {
+export default function AlertDetailDrawer({
+  alert,
+  onClose,
+  onStatusChange,
+  onCaseChange,
+  caseOptions = [],
+  history = [],
+  historyError = "",
+  saving = false,
+  savingCase = false,
+  readOnly = false
+}) {
   if (!alert) return null;
 
   const isClosed = alert.status === "closed";
@@ -52,6 +63,26 @@ export default function AlertDetailDrawer({ alert, onClose, onStatusChange, savi
         <>
           <Divider sx={{ borderColor: colors.panelBorder, mb: 2 }} />
           <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 1 }}>
+            Linked case
+          </Typography>
+          <TextField
+            select
+            fullWidth
+            size="small"
+            label="Case"
+            value={alert.caseId || ""}
+            disabled={savingCase}
+            onChange={event => onCaseChange?.(alert.id, event.target.value || null)}
+            sx={{ mb: 2 }}
+          >
+            <MenuItem value="">No case</MenuItem>
+            {caseOptions.map(item => (
+              <MenuItem key={item.id} value={item.id}>{item.id} · {item.title}</MenuItem>
+            ))}
+          </TextField>
+          {savingCase && <CircularProgress size={17} sx={{ mb: 2 }} />}
+          <Divider sx={{ borderColor: colors.panelBorder, mb: 2 }} />
+          <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 1 }}>
             Analyst disposition
           </Typography>
           <Stack gap={1}>
@@ -62,6 +93,21 @@ export default function AlertDetailDrawer({ alert, onClose, onStatusChange, savi
           </Stack>
         </>
       )}
+      <Divider sx={{ borderColor: colors.panelBorder, my: 2 }} />
+      <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 1 }}>
+        Status & audit history
+      </Typography>
+      {historyError && <Typography role="alert" sx={{ fontSize: 12, color: colors.crit, mb: 1 }}>{historyError}</Typography>}
+      <Stack gap={0.8}>
+        {history.map(item => (
+          <Box key={item.id} sx={{ p: 1, borderRadius: "6px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
+            <Typography sx={{ fontSize: 12, fontWeight: 600 }}>{item.action.replaceAll("_", " ")}</Typography>
+            {item.action === "status_changed" && <Typography sx={{ fontSize: 11.5 }}>{item.details.from} → {item.details.to}</Typography>}
+            <Typography sx={{ fontSize: 10.5, color: colors.textFaint, mt: 0.4 }}>{item.actorUsername} · {new Date(item.createdAt).toLocaleString()}</Typography>
+          </Box>
+        ))}
+        {!history.length && !historyError && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>No history yet.</Typography>}
+      </Stack>
     </Drawer>
   );
 }

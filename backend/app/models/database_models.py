@@ -33,8 +33,13 @@ class DetectionAlert(Base):
     description: Mapped[str] = mapped_column(Text)
     source_ip: Mapped[Optional[str]] = mapped_column(String(45))
     log: Mapped[Optional[str]] = mapped_column(Text)
+    event_id: Mapped[Optional[str]] = mapped_column(String(32))
+    synthetic: Mapped[bool] = mapped_column(default=False, server_default="false")
+    user_name: Mapped[Optional[str]] = mapped_column(String(256))
+    case_id: Mapped[Optional[int]] = mapped_column(ForeignKey("cases.id"), index=True)
 
     agent: Mapped["Agent"] = relationship(back_populates="alerts")
+    case: Mapped[Optional["Case"]] = relationship(back_populates="alerts")
 
 
 class IngestedEvent(Base):
@@ -77,6 +82,8 @@ class Case(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     log: Mapped[Optional[str]] = mapped_column(Text)
     notes: Mapped[list["CaseNote"]] = relationship(back_populates="case")
+    alerts: Mapped[list["DetectionAlert"]] = relationship(back_populates="case")
+    evidence: Mapped[list["CaseEvidence"]] = relationship(back_populates="case")
 
 
 class CaseNote(Base):
@@ -88,6 +95,23 @@ class CaseNote(Base):
     content: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     case: Mapped["Case"] = relationship(back_populates="notes")
+
+
+class CaseEvidence(Base):
+    __tablename__ = "case_evidence"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"), index=True)
+    title: Mapped[str] = mapped_column(String(128))
+    uri: Mapped[str] = mapped_column(String(2048))
+    description: Mapped[Optional[str]] = mapped_column(Text)
+    created_by_sub: Mapped[str] = mapped_column(String(255))
+    created_by_username: Mapped[str] = mapped_column(String(256))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    case: Mapped["Case"] = relationship(back_populates="evidence")
 
 
 class Asset(Base):
@@ -132,3 +156,24 @@ class AuditLog(Base):
     user: Mapped[str] = mapped_column(String(64))
     timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     details: Mapped[Optional[str]] = mapped_column(Text)
+    entity_type: Mapped[Optional[str]] = mapped_column(String(32), index=True)
+    entity_id: Mapped[Optional[str]] = mapped_column(String(64), index=True)
+    actor_sub: Mapped[Optional[str]] = mapped_column(String(255))
+    actor_username: Mapped[Optional[str]] = mapped_column(String(256))
+    payload: Mapped[Optional[dict]] = mapped_column(JSON)
+
+
+class ThreatIntelLookup(Base):
+    __tablename__ = "threat_intel_lookups"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    indicator: Mapped[str] = mapped_column(String(64), index=True)
+    source: Mapped[str] = mapped_column(String(32))
+    confidence: Mapped[int] = mapped_column(Integer)
+    looked_up_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    evidence: Mapped[dict] = mapped_column(JSON)
+    actor_sub: Mapped[str] = mapped_column(String(255))
+    actor_username: Mapped[str] = mapped_column(String(256))

@@ -1,6 +1,7 @@
 # Local development services. FastAPI uses DATABASE_URL for PostgreSQL and can
 # use the Redis service for queued ingestion when REDIS_EVENT_QUEUE_ENABLED=true.
-# OpenSearch and MinIO are included for future work and are not wired in yet.
+# Keycloak is available for local identity-provider development but is not yet
+# integrated with the app. OpenSearch and MinIO are not wired in.
 # The sample credentials and unauthenticated Redis service are local-development
 # settings only; do not expose these services to an untrusted network.
 #
@@ -34,6 +35,20 @@ services:
       timeout: 3s
       retries: 10
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.3.3
+    profiles: ["identity"]
+    restart: unless-stopped
+    command: ["start-dev", "--import-realm"]
+    env_file:
+      - .env.keycloak
+    environment:
+      KC_HEALTH_ENABLED: "true"
+    ports: ["127.0.0.1:8081:8080"]
+    volumes:
+      - keycloakdata:/opt/keycloak/data
+      - ./keycloak/realms:/opt/keycloak/data/import:ro
+
   opensearch:
     image: opensearchproject/opensearch:2.17.0
     restart: unless-stopped
@@ -60,5 +75,6 @@ services:
 volumes:
   pgdata:
   redisdata:
+  keycloakdata:
   osdata:
   miniodata:

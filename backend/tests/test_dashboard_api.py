@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 import asyncio
 import pytest
+from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -10,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from app.data.mock_store import reset_state
 from app.core import security
+from app.core import oidc
 from app.models.database_models import Agent, Base, Case, DetectionAlert, IngestedEvent
 from app.repositories import database
 from app.main import app
@@ -124,6 +126,36 @@ def test_detection_coverage_endpoint_reports_rules_tests_and_collection_state():
     assert coverage["T1562.002"]["coverage_state"] == "neither"
     assert "count" not in coverage["T1059.001"]
     assert "does not prove" in response.json()["note"]
+
+
+def test_analyst_routes_require_bearer_token_and_realm_role(monkeypatch):
+    app.dependency_overrides.pop(oidc.require_analyst, None)
+
+    identities = {
+        "analyst-token": {"sub": "analyst-123", "realm_access": {"roles": ["analyst"]}},
+        "admin-token": {"sub": "admin-123", "realm_access": {"roles": ["admin"]}},
+        "viewer-token": {"sub": "viewer-123", "realm_access": {"roles": ["viewer"]}},
+    }
+
+    def verify_token(token):
+        if token not in identities:
+            raise HTTPException(status_code=401, detail="Invalid or expired access token")
+        return identities[token]
+
+    monkeypatch.setattr(oidc, "verify_access_token", verify_token)
+    endpoint = "/api/detection/coverage"
+
+    assert client.get(endpoint).status_code == 401
+    assert client.get(endpoint, headers={"Authorization": "Bearer bad-token"}).status_code == 401
+    assert client.get(
+        endpoint, headers={"Authorization": "Bearer viewer-token"}
+    ).status_code == 403
+    assert client.get(
+        endpoint, headers={"Authorization": "Bearer analyst-token"}
+    ).status_code == 200
+    assert client.get(
+        endpoint, headers={"Authorization": "Bearer admin-token"}
+    ).status_code == 200
 
 
 def test_detection_suppressions_require_scope_reason_and_future_expiry(
@@ -357,7 +389,22 @@ def test_alert_and_case_mutations_are_persisted(supabase_test_database):
     alert = client.patch("/api/alerts/1159", json={"status": "acknowledged"})
     assert alert.status_code == 200
     assert alert.json()["status"] == "acknowledged"
+    assert alert.json()["synthetic"] is False
+    assert alert.json()["event_id"] is None
     assert client.get("/api/alerts").json()[0]["status"] == "acknowledged"
+    investigating = client.patch(
+        "/api/alerts/1159", json={"status": "investigating"}
+    )
+    assert investigating.status_code == 200
+    assert investigating.json()["status"] == "investigating"
+    alert_history = client.get("/api/alerts/1159/history")
+    assert alert_history.status_code == 200
+    assert alert_history.json()[0]["action"] == "status_changed"
+    assert alert_history.json()[0]["details"] == {
+        "from": "acknowledged",
+        "to": "investigating",
+    }
+    assert alert_history.json()[0]["actorUsername"] == "test-analyst"
     missing_alert = client.patch("/api/alerts/missing", json={})
     assert missing_alert.status_code == 404
     assert missing_alert.json() == {"error": "not found"}
@@ -374,12 +421,58 @@ def test_alert_and_case_mutations_are_persisted(supabase_test_database):
     assert updated.status_code == 200
     assert updated.json()["owner"] == "Analyst"
     assert updated.json()["notes"][0]["text"] == "Review event"
+    assert updated.json()["notes"][0]["author"] == "test-analyst"
+    linked_alert = client.patch(
+        "/api/alerts/1159/case", json={"case_id": "C-001"}
+    )
+    assert linked_alert.status_code == 200
+    assert linked_alert.json()["caseId"] == "C-001"
+    case = client.get("/api/cases").json()[0]
+    assert case["alerts"][0]["id"] == "1159"
+    unlinked_alert = client.patch(
+        "/api/alerts/1159/case", json={"case_id": None}
+    )
+    assert unlinked_alert.status_code == 200
+    assert unlinked_alert.json()["caseId"] is None
+    assert client.get("/api/cases").json()[0]["alerts"] == []
+    evidence = client.post(
+        "/api/cases/C-001/evidence",
+        json={
+            "title": "Analyst report",
+            "uri": "https://example.test/reports/1",
+            "description": "Investigation notes",
+        },
+    )
+    assert evidence.status_code == 201
+    assert evidence.json()["createdBy"] == "test-analyst"
+    invalid_evidence = client.post(
+        "/api/cases/C-001/evidence",
+        json={"title": "Invalid", "uri": "file:///private.txt"},
+    )
+    assert invalid_evidence.status_code == 422
+    case = client.get("/api/cases").json()[0]
+    assert case["evidence"][0]["title"] == "Analyst report"
+    case_history = client.get("/api/cases/C-001/history")
+    assert case_history.status_code == 200
+    assert {item["action"] for item in case_history.json()} >= {
+        "case_created",
+        "status_changed",
+        "owner_changed",
+        "note_added",
+        "alert_linked",
+        "alert_unlinked",
+        "evidence_added",
+    }
+    assert all(item["actorSub"] == "test-analyst" for item in case_history.json())
+    global_audit = client.get("/api/audit")
+    assert global_audit.status_code == 200
+    assert any(item["action"] == "status_changed" for item in global_audit.json())
     with database.SessionLocal() as session:
         saved_case = session.get(Case, 1)
         assert saved_case.status == "investigating"
         assert saved_case.notes[0].content == "Review event"
         saved_alert = session.get(DetectionAlert, 1159)
-        assert saved_alert.status == "acknowledged"
+        assert saved_alert.status == "investigating"
     assert client.patch("/api/cases/C-001", json={"status": "invalid"}).status_code == 400
     assert client.patch("/api/cases/missing", json={}).status_code == 404
 
@@ -434,20 +527,18 @@ def test_ingested_detection_alert_is_saved_and_listed(supabase_test_database, mo
     assert matching_alerts[0]["description"] == "SSH authentication failed"
 
 
-def test_entity_playbook_asset_integration_and_block_actions(supabase_test_database):
+def test_entity_playbook_and_retired_response_simulations(supabase_test_database):
     entity = client.get("/api/entity/172.16.20.3")
     assert entity.status_code == 200
     assert entity.json()["asset"]["hostname"] == "SRVDC-01"
     url_ioc = "hxxp://login-m1crosoft.example/auth"
     assert client.get(f"/api/entity/{quote(url_ioc, safe='')}").json()["ioc"]["value"] == url_ioc
 
-    blocked = client.post("/api/block/192.0.2.44")
-    assert blocked.json()["blocked"] is True
-    assert client.get("/api/entity/192.0.2.44").json()["blocked"] is True
-    assert client.post("/api/block/192.0.2.44").json()["blocked"] is False
+    assert client.post("/api/block/192.0.2.44").status_code == 410
+    assert client.get("/api/entity/192.0.2.44").json()["blocked"] is False
 
-    assert client.post("/api/assets/A-001/isolate").json()["status"] == "isolated"
-    assert client.post("/api/assets/missing/isolate").status_code == 404
+    assert client.post("/api/assets/A-001/isolate").status_code == 410
+    assert client.post("/api/assets/missing/isolate").status_code == 410
     assert client.post("/api/playbooks/PB-01/toggle").json()["enabled"] is False
     assert client.post("/api/playbooks/PB-01/run").json()["runs"] == 42
     assert client.post("/api/playbooks/missing/run").status_code == 404

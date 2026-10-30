@@ -22,10 +22,11 @@ locally. It also documents what is and is not yet connected to Supabase.
   metrics and reference content remain seeded sample data and external-service
   actions remain simulated.
 
-There is currently no analyst login, OAuth2/OIDC integration, role-based
-authorization, or wired audit logging. Do not expose the prototype to an
-untrusted network. The API-key check is for machine ingestion, not analyst
-authentication.
+The prototype uses Keycloak OIDC for analyst sign-in and requires analyst or
+admin roles on dashboard and detection APIs. It does not yet provide
+identity-attributed audit logging or fine-grained permissions. Do not expose
+the development configuration to an untrusted network. The API key remains
+separate and is used only for machine event ingestion.
 
 ## Requirements and environment
 
@@ -96,9 +97,9 @@ python -m alembic -c backend\alembic.ini current
 ```
 
 The initial migration is `30e912bf5eb7_initial_schema.py`. Later migrations add
-persistent alert status, the `ingested_events` table, and the
-`application_state` table. This repository currently has multiple migration
-heads; apply `alembic upgrade heads` to bring every branch up to date. Migrations update the
+persistent alert status, the `ingested_events` table, the
+`application_state` table, and case workflow history/evidence support. Apply
+`alembic upgrade heads` to bring every branch up to date. Migrations update the
 schema; the dashboard's bundled demo data is seeded into `application_state`
 on first use. Migrations do not import or recover prior in-memory changes or
 data from local SQLite files.
@@ -121,6 +122,66 @@ Check API liveness, dependency readiness, and API documentation:
 The React development server proxies `/api` requests to FastAPI. Dashboard
 routes are generally under `/api`; detection routes are under
 `/api/detection`.
+
+### Analyst login and API authorization
+
+Start the local Keycloak service and create a Keycloak user with the `analyst`
+or `admin` realm role. Configure these values in `backend\.env`:
+
+```dotenv
+OIDC_ISSUER_URL=http://localhost:8081/realms/cybercore
+OIDC_AUDIENCE=cybercore-api
+```
+
+The frontend defaults to the `cybercore-web` public client at
+`http://localhost:8081` and uses Authorization Code + PKCE S256. Open the app
+at `http://localhost:5173`, sign in through Keycloak, and restart FastAPI after
+changing the backend environment. Optional frontend overrides are
+`VITE_KEYCLOAK_URL`, `VITE_KEYCLOAK_REALM`, and `VITE_KEYCLOAK_CLIENT_ID`.
+
+FastAPI verifies RS256 signature via the realm JWKS and validates expiry,
+issuer, and `cybercore-api` audience. Dashboard and detection API routes
+require `analyst` or `admin` in `realm_access.roles`; missing credentials
+return 401 and missing roles return 403. The browser sends the access token as
+an `Authorization: Bearer` header, including for the live event stream.
+Health/readiness remain public. Event ingestion remains protected by `SIEM_KEY`
+and retained normalized event reads by `EVENT_READ_KEY`; do not put those
+machine/read keys in browser code.
+
+### Search retained events and alerts
+
+The Search page and `POST /api/search` query PostgreSQL directly. PostgreSQL is
+the authoritative store; the route does not query OpenSearch. Enter plain
+literal text such as an IP address, hostname, or phrase in **Text contains**.
+The box does not execute SPL, SQL, or OpenSearch syntax. For example, search
+for `192.0.2.102`, not `index=* "192.0.2.102" | stats count by src_ip`.
+
+The UI defaults to the preceding 24 hours. You can filter by time range,
+record type (`all`, `events`, or `alerts`), hostname, agent ID, source type,
+and event ID. Time ranges must be positive and no longer than 90 days. Results
+are ordered newest first, with pages of up to 50 records. Event retention uses
+`EVENT_RETENTION_DAYS`; alert retention is not currently automated. A
+`source_type` filter applies to event records, so alerts are excluded when it
+is set.
+
+Example request for the previous 24 hours:
+
+```powershell
+$body = @{
+    query = "192.0.2.102"
+    record_type = "all"
+    limit = 50
+    offset = 0
+} | ConvertTo-Json
+
+Invoke-RestMethod -Uri "http://localhost:8000/api/search" `
+    -Method Post -ContentType "application/json" -Body $body
+```
+
+The response includes `total`, `limit`, `offset`, `next_offset`, the applied
+time bounds, elapsed time, and matching `results`. An empty query returns
+records matching the selected time and filters. Use `next_offset` for the
+next page; leave it unset/null when there are no more results.
 
 ### Optional Redis Streams queue
 
@@ -620,20 +681,89 @@ disk failure, and lost responses can still cause loss or duplicates.
 | `POST` | `/api/events` | Submit an agent event batch | `X-API-Key` |
 | `POST` | `/api/events/fluent-bit` | Ingest Fluent Bit JSON event records | `X-API-Key`, `agent-id`, `hostname` |
 | `GET` | `/api/events/normalized` | Read retained normalized and mapped OCSF events | `X-Event-Read-Key` |
-| `GET` | `/api/detection/agents` | List known agents | None currently |
-| `GET` | `/api/detection/alerts` | List detection alerts | None currently |
-| `GET` | `/api/stats` | Dashboard statistics (case counts are database-backed; remaining demo metrics are sample data) | None |
-| `GET` | `/api/alerts` | Detection alerts from PostgreSQL | None currently |
-| `PATCH` | `/api/alerts/{id}` | Persist an alert status change | None currently |
-| `GET` | `/api/cases` | Cases from PostgreSQL | None currently |
-| `POST` | `/api/cases` | Create a persistent case | None currently |
-| `PATCH` | `/api/cases/{id}` | Persist case status, owner, or note changes | None currently |
-| `GET` | `/api/stream` | Server-Sent Events dashboard feed | None |
+| `GET` | `/api/detection/agents` | List known agents | Analyst/admin Bearer token |
+| `GET` | `/api/detection/alerts` | List detection alerts | Analyst/admin Bearer token |
+| `GET` | `/api/stats` | Dashboard statistics (case counts are database-backed; remaining demo metrics are sample data) | Analyst/admin Bearer token |
+| `GET` | `/api/alerts` | Detection alerts from PostgreSQL | Analyst/admin Bearer token |
+| `PATCH` | `/api/alerts/{id}` | Persist alert status and record history | Analyst/admin Bearer token |
+| `PATCH` | `/api/alerts/{id}/case` | Link or unlink an alert to a case | Analyst/admin Bearer token |
+| `GET` | `/api/alerts/{id}/history` | Read alert status and audit history | Analyst/admin Bearer token |
+| `GET` | `/api/cases` | Cases from PostgreSQL | Analyst/admin Bearer token |
+| `POST` | `/api/cases` | Create a persistent case | Analyst/admin Bearer token |
+| `PATCH` | `/api/cases/{id}` | Persist case status, owner, or note changes | Analyst/admin Bearer token |
+| `GET` | `/api/cases/{id}/history` | Read case history and audit events | Analyst/admin Bearer token |
+| `POST` | `/api/cases/{id}/evidence` | Add an HTTP(S) evidence reference | Analyst/admin Bearer token |
+| `GET` | `/api/audit` | Read the latest identity-attributed workflow audit events | Analyst/admin Bearer token |
+| `GET` | `/api/integrations/status` | Report server-side AbuseIPDB and n8n configuration state | Analyst/admin Bearer token |
+| `POST` | `/api/threat-intel/abuseipdb` | Explicitly look up and cache a public IP; private/non-public IPs are rejected | Analyst/admin Bearer token |
+| `POST` | `/api/response-actions` | Submit a typed-confirmed IP-block or enrolled-host isolation request to n8n | Analyst/admin Bearer token |
+| `GET` | `/api/stream` | Server-Sent Events dashboard feed | Analyst/admin Bearer token |
 
 Dashboard endpoints and other routes are listed in the project's README and
-in the interactive API docs at `/docs`. Dashboard state and actions retain the
-existing frontend response contracts. Search still returns placeholder
-results, and integration, playbook, and isolation actions are simulated.
+in the interactive API docs at `/docs`. Dashboard state retains the existing
+frontend response contracts. Search and playbook execution remain prototypes;
+AbuseIPDB lookups and confirmed n8n response requests use the configured
+server integrations described below. Old block/isolation simulation routes
+return HTTP 410.
+
+### Test the case workflow
+
+1. Sign in to the frontend with a Keycloak account that has the `analyst` or
+   `admin` realm role.
+2. In **Cases**, create a case. In **Alerts**, open an alert and select that
+   case under **Linked case**. Confirm the alert appears in the case details.
+3. Change the alert status, then change the case status or owner and add a
+   note. Add an HTTP(S) evidence URL reference to the case.
+4. Check the alert and case **Status & audit history** sections. Entries should
+   show the Keycloak username; notes and evidence references should show their
+   creator.
+5. Refresh the app or restart the backend and confirm the case, linked alert,
+   evidence, and history remain. `/api/audit` returns the latest global events
+   for an authenticated analyst/admin.
+
+History is recorded from the migration onward; existing cases and alerts are
+not backfilled with historical status changes or actor identities.
+
+### Threat-intel and response integration
+
+Set optional server-only values in `backend\.env`:
+
+```dotenv
+ABUSEIPDB_API_KEY=your-AbuseIPDB-key
+N8N_WEBHOOK_URL=https://your-n8n-host/webhook/your-webhook-id
+N8N_WEBHOOK_TOKEN=optional-bearer-token
+```
+
+Restart FastAPI after changing configuration. Keep the webhook URL and tokens
+private. Plain HTTP n8n webhooks are accepted only on loopback for local
+development; non-loopback hosts must use HTTPS. The app does not contact
+AbuseIPDB until an analyst clicks **Look up public IP** in Entity 360; the
+selected globally routable IP is then sent to AbuseIPDB and cached for 24 hours.
+Private, reserved, and non-public addresses are rejected before any external
+request.
+
+In Entity 360, **Request IP block** only accepts an IP already present in a
+detection alert; **Request host isolation** only accepts a host with a
+registered detection agent. Both require a reason and typing `EXECUTE`. The
+backend sends a structured JSON request to the configured n8n production
+webhook and records the attempt and outcome in the identity-attributed audit
+log. Configure an n8n Webhook node for POST and, if needed, Header Auth. The
+workflow receives `action`, `target`, `reason`, `request_id`, and `actor` in
+the JSON body. If using Header Auth, set the header to `Authorization` and
+the value to `Bearer <token>`; `N8N_WEBHOOK_TOKEN` contains only the token
+portion. A 2xx response only confirms webhook acceptance. Verify workflow
+execution and the actual firewall/EDR state independently. No rollback is
+automatic.
+
+Use the n8n production URL (`/webhook/...`), activate the workflow, and make
+sure the backend machine can reach its HTTPS hostname. The `/webhook-test/...`
+URL is temporary and works only while the workflow is listening in test mode.
+The old `SHUFFLE_WEBHOOK_URL` and `SHUFFLE_WEBHOOK_TOKEN` settings are no
+longer read; replace them with the n8n settings above. Use the URL generated by
+your n8n Webhook node, not the previous Shuffle URL.
+
+The old `/api/block/{value}` and `/api/assets/{id}/isolate` simulation routes
+return HTTP 410 and do not change app state.
 
 ## Persistence and security notes
 
@@ -646,9 +776,10 @@ results, and integration, playbook, and isolation actions are simulated.
 - Do not expose `DATABASE_URL` or `SIEM_KEY` to the frontend, logs, screenshots,
   or source control.
 - The frontend must not use a Supabase service-role key.
-- Before deployment, implement analyst authentication, role checks, and
-  security-sensitive audit logging; add narrowly scoped policies as appropriate
-  for any Supabase Data API access.
+- Analyst API actions record the authenticated Keycloak subject and username
+  for case creation/changes, alert status changes, case links, notes, and
+  evidence references. Per-case authorization, audit retention/tamper
+  protection, and external audit shipping still need production design.
 
 ## Tests
 

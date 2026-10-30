@@ -25,11 +25,35 @@ export default function Cases({ onOpenPalette }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [draft, setDraft] = useState({ title: "", severity: "medium" });
   const [note, setNote] = useState("");
+  const [history, setHistory] = useState([]);
+  const [historyError, setHistoryError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [evidenceDraft, setEvidenceDraft] = useState({ title: "", uri: "", description: "" });
   const [saving, setSaving] = useState(false);
   const { connected } = useLiveConnection();
   const toast = useToast();
 
-  useEffect(() => { api.cases().then(setCases).catch(() => {}); }, []);
+  useEffect(() => {
+    api.cases()
+      .then(setCases)
+      .catch(error => setLoadError(error instanceof Error ? error.message : "Could not load cases."));
+  }, []);
+
+  useEffect(() => {
+    if (!selected) {
+      setHistory([]);
+      setHistoryError("");
+      return;
+    }
+    let active = true;
+    setHistoryError("");
+    api.getCaseHistory(selected.id)
+      .then(items => { if (active) setHistory(items); })
+      .catch(error => {
+        if (active) setHistoryError(error instanceof Error ? error.message : "Could not load case history.");
+      });
+    return () => { active = false; };
+  }, [selected?.id]);
 
   const filtered = useMemo(() => cases.filter(item => {
     const searchable = `${item.id} ${item.title} ${item.owner}`.toLowerCase();
@@ -43,10 +67,38 @@ export default function Cases({ onOpenPalette }) {
       const updated = await api.updateCase(selected.id, changes);
       setCases(prev => prev.map(item => item.id === updated.id ? updated : item));
       setSelected(updated);
+      api.getCaseHistory(updated.id)
+        .then(setHistory)
+        .catch(error => setHistoryError(error instanceof Error ? error.message : "Could not load case history."));
       if (changes.note) setNote("");
       toast(changes.note ? "Case note added" : "Case updated");
     } catch {
       toast("Could not update case", { severity: "error" });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function addEvidence() {
+    if (!selected || !evidenceDraft.title.trim() || !evidenceDraft.uri.trim() || saving) return;
+    setSaving(true);
+    try {
+      const evidence = await api.addCaseEvidence(selected.id, {
+        ...evidenceDraft,
+        title: evidenceDraft.title.trim(),
+        uri: evidenceDraft.uri.trim(),
+        description: evidenceDraft.description.trim() || null
+      });
+      const updated = { ...selected, evidence: [evidence, ...(selected.evidence || [])] };
+      setSelected(updated);
+      setCases(previous => previous.map(item => item.id === updated.id ? updated : item));
+      setEvidenceDraft({ title: "", uri: "", description: "" });
+      api.getCaseHistory(updated.id)
+        .then(setHistory)
+        .catch(error => setHistoryError(error instanceof Error ? error.message : "Could not load case history."));
+      toast("Evidence reference added");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Could not add evidence reference", { severity: "error" });
     } finally {
       setSaving(false);
     }
@@ -85,6 +137,7 @@ export default function Cases({ onOpenPalette }) {
         <Grid item xs={6} md={3}><StatCard label="Investigating" value={investigating.length} hint="actively being worked" icon={<ActiveIcon sx={{ fontSize: 16 }} />} tone={colors.warn} /></Grid>
         <Grid item xs={6} md={3}><StatCard label="Resolved" value={closedCases.length} hint="closed cases" icon={<ClosedIcon sx={{ fontSize: 16 }} />} tone={colors.ok} /></Grid>
       </Grid>
+      {loadError && <Typography role="alert" sx={{ color: colors.crit, mb: 1.5 }}>{loadError}</Typography>}
       <Panel title="Case Queue" meta={`${filtered.length} of ${cases.length} cases`}>
         <Stack direction={{ xs: "column", md: "row" }} gap={1.2} sx={{ mb: 1.5 }}>
           <TextField size="small" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search case, title or owner" inputProps={{ "aria-label": "Search cases" }} sx={{ flex: 1 }} />
@@ -126,6 +179,46 @@ export default function Cases({ onOpenPalette }) {
             <TextField multiline minRows={2} maxRows={5} value={note} onChange={event => setNote(event.target.value)} placeholder="Add an investigation note" inputProps={{ "aria-label": "Add a case note" }} sx={{ mb: 1.2 }} />
             <Stack gap={1}>
               <Button variant="contained" disabled={!note.trim() || saving} onClick={() => updateSelected({ note })}>Add note</Button>
+            </Stack>
+            <Typography sx={{ mt: 2.5, fontSize: 11, letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 0.8 }}>LINKED ALERTS</Typography>
+            <Stack gap={0.8} sx={{ mb: 1.5 }}>
+              {(selected.alerts || []).map(alert => (
+                <Box key={alert.id} sx={{ p: 1, borderRadius: "6px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
+                  <Typography sx={{ fontSize: 12, fontWeight: 600 }}>Alert #{alert.id} · {alert.title}</Typography>
+                  <Typography sx={{ fontSize: 10.5, color: colors.textFaint, mt: 0.4 }}>Status: {alert.status} · Severity: {alert.severity}</Typography>
+                </Box>
+              ))}
+              {!selected.alerts?.length && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>No alerts linked to this case.</Typography>}
+            </Stack>
+            <Typography sx={{ fontSize: 11, letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 0.8 }}>EVIDENCE REFERENCES</Typography>
+            <Stack gap={0.8} sx={{ mb: 1.2 }}>
+              {(selected.evidence || []).map(item => (
+                <Box key={item.id} sx={{ p: 1, borderRadius: "6px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
+                  <Typography component="a" href={item.uri} target="_blank" rel="noreferrer" sx={{ fontSize: 12, color: colors.accent, overflowWrap: "anywhere" }}>{item.title}</Typography>
+                  {item.description && <Typography sx={{ fontSize: 11.5, mt: 0.4 }}>{item.description}</Typography>}
+                  <Typography sx={{ fontSize: 10.5, color: colors.textFaint, mt: 0.4 }}>{item.createdBy} · {new Date(item.createdAt).toLocaleString()}</Typography>
+                </Box>
+              ))}
+              {!selected.evidence?.length && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>No evidence references yet.</Typography>}
+            </Stack>
+            <Stack gap={1} sx={{ mb: 2.5 }}>
+              <TextField size="small" label="Evidence title" value={evidenceDraft.title} onChange={event => setEvidenceDraft(prev => ({ ...prev, title: event.target.value }))} />
+              <TextField size="small" type="url" label="Evidence URL" value={evidenceDraft.uri} onChange={event => setEvidenceDraft(prev => ({ ...prev, uri: event.target.value }))} />
+              <TextField size="small" multiline minRows={2} label="Description (optional)" value={evidenceDraft.description} onChange={event => setEvidenceDraft(prev => ({ ...prev, description: event.target.value }))} />
+              <Button variant="outlined" disabled={!evidenceDraft.title.trim() || !evidenceDraft.uri.trim() || saving} onClick={addEvidence}>Add evidence reference</Button>
+            </Stack>
+            <Typography sx={{ fontSize: 11, letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 0.8 }}>STATUS & AUDIT HISTORY</Typography>
+            {historyError && <Typography role="alert" sx={{ fontSize: 12, color: colors.crit, mb: 1 }}>{historyError}</Typography>}
+            <Stack gap={0.8} sx={{ mb: 2.5, maxHeight: 240, overflowY: "auto" }}>
+              {history.map(item => (
+                <Box key={item.id} sx={{ p: 1, borderRadius: "6px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
+                  <Typography sx={{ fontSize: 12, fontWeight: 600 }}>{item.action.replaceAll("_", " ")}</Typography>
+                  {item.action === "status_changed" && <Typography sx={{ fontSize: 11.5 }}>{item.details.from} → {item.details.to}</Typography>}
+                  {item.action === "owner_changed" && <Typography sx={{ fontSize: 11.5 }}>{item.details.from} → {item.details.to}</Typography>}
+                  <Typography sx={{ fontSize: 10.5, color: colors.textFaint, mt: 0.4 }}>{item.actorUsername} · {new Date(item.createdAt).toLocaleString()}</Typography>
+                </Box>
+              ))}
+              {!history.length && !historyError && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>No history yet.</Typography>}
             </Stack>
           </>
         )}

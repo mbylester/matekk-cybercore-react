@@ -45,6 +45,7 @@ function toAlert(detection) {
     severity,
     level: detection.level,
     status: detection.status,
+    caseId: detection.case_id || null,
     source: "Backend detection rules",
     time: new Date(detection.ts).toISOString(),
     evidence: detection.log
@@ -61,6 +62,10 @@ export default function Alerts({ onOpenPalette }) {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [savingStatus, setSavingStatus] = useState(false);
+  const [savingCase, setSavingCase] = useState(false);
+  const [caseOptions, setCaseOptions] = useState([]);
+  const [history, setHistory] = useState([]);
+  const [historyError, setHistoryError] = useState("");
   const [error, setError] = useState("");
   const [updatingError, setUpdatingError] = useState("");
   const severityFilter = params.get("severity") || "all";
@@ -86,6 +91,28 @@ export default function Alerts({ onOpenPalette }) {
     const interval = setInterval(() => load(false), 5000);
     return () => clearInterval(interval);
   }, [load]);
+
+  useEffect(() => {
+    api.cases()
+      .then(setCaseOptions)
+      .catch(err => setUpdatingError(err instanceof Error ? err.message : "Could not load cases."));
+  }, []);
+
+  useEffect(() => {
+    if (!selected) {
+      setHistory([]);
+      setHistoryError("");
+      return;
+    }
+    let active = true;
+    setHistoryError("");
+    api.getAlertHistory(selected.id)
+      .then(items => { if (active) setHistory(items); })
+      .catch(err => {
+        if (active) setHistoryError(err instanceof Error ? err.message : "Could not load alert history.");
+      });
+    return () => { active = false; };
+  }, [selected?.id]);
 
   useEffect(() => {
     const id = params.get("id");
@@ -127,6 +154,9 @@ export default function Alerts({ onOpenPalette }) {
       await api.setAlertStatus(id, status);
       setAlerts(previous => previous.map(alert => alert.id === String(id) ? { ...alert, status } : alert));
       setSelected(previous => previous?.id === String(id) ? { ...previous, status } : previous);
+      api.getAlertHistory(id)
+        .then(setHistory)
+        .catch(err => setHistoryError(err instanceof Error ? err.message : "Could not load alert history."));
       toast(`Alert #${id} marked ${status}.`, { severity: "success" });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Could not update this alert.";
@@ -134,6 +164,30 @@ export default function Alerts({ onOpenPalette }) {
       toast("Alert status was not saved.", { severity: "error" });
     } finally {
       setSavingStatus(false);
+    }
+  }
+
+  async function updateCaseLink(id, caseId) {
+    setSavingCase(true);
+    setUpdatingError("");
+    try {
+      const updated = await api.linkAlertToCase(id, caseId);
+      setAlerts(previous => previous.map(alert => alert.id === String(id)
+        ? { ...alert, caseId: updated.caseId }
+        : alert));
+      setSelected(previous => previous?.id === String(id)
+        ? { ...previous, caseId: updated.caseId }
+        : previous);
+      api.getAlertHistory(id)
+        .then(setHistory)
+        .catch(err => setHistoryError(err instanceof Error ? err.message : "Could not load alert history."));
+      toast(updated.caseId ? `Alert #${id} linked to ${updated.caseId}.` : `Alert #${id} unlinked from its case.`);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not link this alert to a case.";
+      setUpdatingError(message);
+      toast("Alert case link was not saved.", { severity: "error" });
+    } finally {
+      setSavingCase(false);
     }
   }
 
@@ -210,7 +264,12 @@ export default function Alerts({ onOpenPalette }) {
 
       <AlertDetailDrawer
         alert={selected}
+        caseOptions={caseOptions}
+        history={history}
+        historyError={historyError}
         saving={savingStatus}
+        savingCase={savingCase}
+        onCaseChange={updateCaseLink}
         onClose={() => { setSelected(null); setParams(previous => { const next = new URLSearchParams(previous); next.delete("id"); return next; }); }}
         onStatusChange={updateStatus}
       />

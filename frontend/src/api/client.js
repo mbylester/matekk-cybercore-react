@@ -1,15 +1,23 @@
 import { useEffect, useRef, useState } from "react";
+import { getAccessToken } from "../auth/keycloak.js";
 
 const BASE = "/api";
 
+async function authorizedFetch(path, options = {}) {
+  const token = await getAccessToken();
+  const headers = new Headers(options.headers || {});
+  headers.set("Authorization", `Bearer ${token}`);
+  return fetch(`${BASE}${path}`, { ...options, headers });
+}
+
 async function get(path) {
-  const res = await fetch(`${BASE}${path}`);
+  const res = await authorizedFetch(path);
   if (!res.ok) throw new Error(`GET ${path} failed: ${res.status}`);
   return res.json();
 }
 
 async function patch(path, body) {
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await authorizedFetch(path, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body)
@@ -18,9 +26,24 @@ async function patch(path, body) {
   return res.json();
 }
 
+async function postErrorMessage(response) {
+  const text = await response.text();
+  try {
+    const payload = JSON.parse(text);
+    const detail = payload.error ?? payload.detail;
+    if (typeof detail === "string") return detail;
+    if (Array.isArray(detail)) {
+      return detail.map(item => item.msg).filter(Boolean).join("; ");
+    }
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+  }
+  return `HTTP ${response.status}`;
+}
+
 async function post(path, body) {
-  const res = await fetch(`${BASE}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
-  if (!res.ok) throw new Error(`POST ${path} failed: ${res.status}`);
+  const res = await authorizedFetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  if (!res.ok) throw new Error(`POST ${path} failed: ${await postErrorMessage(res)}`);
   return res.json();
 }
 
@@ -28,12 +51,16 @@ export const api = {
   overview: () => get("/overview"),
   geo: () => get("/geo"),
   integrations: () => get("/integrations"),
+  integrationStatus: () => get("/integrations/status"),
   testIntegration: (id) => post(`/integrations/${id}/test`),
   toggleIntegration: (id) => post(`/integrations/${id}/toggle`),
   entity: (v) => get(`/entity/${encodeURIComponent(v)}`),
-  toggleBlock: (v) => post(`/block/${encodeURIComponent(v)}`),
   createCase: (body) => post("/cases", body),
   updateCase: (id, body) => patch(`/cases/${id}`, body),
+  addCaseEvidence: (id, body) => post(`/cases/${id}/evidence`, body),
+  getCaseHistory: (id) => get(`/cases/${id}/history`),
+  getAlertHistory: (id) => get(`/alerts/${id}/history`),
+  getAuditLog: (limit = 100) => get(`/audit?limit=${limit}`),
   mitre: () => get("/mitre"),
   detectionCoverage: () => get("/detection/coverage"),
   iocs: () => get("/iocs"),
@@ -41,8 +68,9 @@ export const api = {
   playbooks: () => get("/playbooks"),
   togglePlaybook: (id) => post(`/playbooks/${id}/toggle`),
   analysts: () => get("/analysts"),
-  isolateAsset: (id) => post(`/assets/${id}/isolate`),
   runPlaybook: (id) => post(`/playbooks/${id}/run`),
+  lookupAbuseIPDB: indicator => post("/threat-intel/abuseipdb", { indicator }),
+  executeResponseAction: body => post("/response-actions", body),
   stats: () => get("/stats"),
   alerts: () => get("/alerts"),
   cases: () => get("/cases"),
@@ -51,7 +79,7 @@ export const api = {
   network: () => get("/network"),
   search: (filters) => {
     const body = typeof filters === "string" ? { query: filters } : filters;
-    return fetch(`${BASE}/search`, {
+    return authorizedFetch("/search", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body)
@@ -68,7 +96,8 @@ export const api = {
       return payload;
     });
   },
-  setAlertStatus: (id, status) => patch(`/alerts/${id}`, { status })
+  setAlertStatus: (id, status) => patch(`/alerts/${id}`, { status }),
+  linkAlertToCase: (id, caseId) => patch(`/alerts/${id}/case`, { case_id: caseId })
 };
 
 export const detectionAgentApi = {
@@ -83,25 +112,66 @@ export const detectionAgentApi = {
 };
 
 /**
- * Subscribes to the API's SSE stream (/api/stream) for live threat-feed
- * lines and alert-status updates. Falls back to "disconnected" if the
- * backend isn't running — the UI should degrade gracefully, not crash.
+ * Reads the authenticated SSE stream for live feed lines and alert updates.
  */
 export function useLiveFeed(onFeedLine, onAlertUpdate) {
   const [connected, setConnected] = useState(false);
   const sourceRef = useRef(null);
 
   useEffect(() => {
-    const es = new EventSource(`${BASE}/stream`);
-    sourceRef.current = es;
+    const controller = new AbortController();
+    sourceRef.current = controller;
+    let active = true;
 
-    es.addEventListener("hello", () => setConnected(true));
-    es.addEventListener("feed", (e) => onFeedLine?.(JSON.parse(e.data)));
-    es.addEventListener("alert-update", (e) => onAlertUpdate?.(JSON.parse(e.data)));
-    es.onerror = () => setConnected(false);
+    async function connect() {
+      while (active) {
+        try {
+          const response = await authorizedFetch("/stream", { signal: controller.signal });
+          if (!response.ok || !response.body) {
+            throw new Error(`Live stream request failed: HTTP ${response.status}`);
+          }
+          setConnected(true);
+          const reader = response.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
 
-    return () => es.close();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+          while (active) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+            let boundary = buffer.indexOf("\n\n");
+            while (boundary >= 0) {
+              const frame = buffer.slice(0, boundary);
+              buffer = buffer.slice(boundary + 2);
+              let event = "message";
+              const data = [];
+              for (const line of frame.split("\n")) {
+                if (line.startsWith("event:")) event = line.slice(6).trim();
+                if (line.startsWith("data:")) data.push(line.slice(5).trimStart());
+              }
+              if (data.length) {
+                const payload = JSON.parse(data.join("\n"));
+                if (event === "feed") onFeedLine?.(payload);
+                if (event === "alert-update") onAlertUpdate?.(payload);
+              }
+              if (event === "hello") setConnected(true);
+              boundary = buffer.indexOf("\n\n");
+            }
+          }
+        } catch (error) {
+          if (!active || error.name === "AbortError") break;
+        }
+        setConnected(false);
+        await new Promise(resolve => setTimeout(resolve, 2000));
+      }
+    }
+
+    connect();
+    return () => {
+      active = false;
+      controller.abort();
+      setConnected(false);
+    };
   }, []);
 
   return { connected };

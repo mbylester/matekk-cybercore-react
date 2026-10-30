@@ -1610,6 +1610,8 @@ def process_event_batch(
                 "description": description,
                 "source_ip": source_ip,
                 "log": log,
+                "event_id": event_id or None,
+                "synthetic": synthetic,
             }
         )
 
@@ -1645,7 +1647,8 @@ def process_event_batch(
             database.save_alert(
                 alert["agent_id"], alert["hostname"], alert["ts"],
                 alert["rule_id"], alert["level"], alert["description"],
-                alert["source_ip"], alert["log"],
+                alert["source_ip"], alert["log"], alert["event_id"],
+                alert["synthetic"], alert.get("user_name"),
             )
 
     return {"received": len(events), "alerts": alerts, "agent_id": agent_id, "hostname": hostname}

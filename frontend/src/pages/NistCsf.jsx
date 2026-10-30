@@ -8,7 +8,7 @@ import { colors } from "../theme.js";
 
 const MAPPING = [
   { tool: "Splunk (SIEM)", fn: "Detect", color: "info", role: "Log ingestion, correlation, alerting" },
-  { tool: "Shuffle (SOAR)", fn: "Respond", color: "warning", role: "Enrichment, playbooks, automated actions" },
+  { tool: "n8n (SOAR)", fn: "Respond", color: "warning", role: "Enrichment, playbooks, automated actions" },
   { tool: "IRIS (DFIR)", fn: "Recover", color: "error", role: "Case management, post-incident review" },
   { tool: "MATEKK CYBERCORE", fn: "All functions", color: "default", role: "Unified front end tying the above together" }
 ];

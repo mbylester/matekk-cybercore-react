@@ -11,11 +11,13 @@ from ...core.config import OCSF_DEVICE_TYPE_ID
 from ...repositories import database
 from ...services.detection_engine import analyze, Batch
 from ...core.security import require_event_read_key, require_key
+from ...core.oidc import require_analyst
 from ...ingestion.normalization import normalize_event
 from ...ingestion.ocsf import to_ocsf
 from ...models.detection import Batch as DetectionBatch
 from ...services.mitre_coverage import get_mitre_coverage
 from .dashboard import router as dashboard_router
+from .integrations import router as integrations_router
 
 from ...queue.redis_stream import (
     REDIS_EVENT_QUEUE_ENABLED,
@@ -25,6 +27,7 @@ from ...queue.redis_stream import (
 
 router = APIRouter(prefix="/api")
 router.include_router(dashboard_router)
+router.include_router(integrations_router)
 
 FLUENT_BIT_MAX_RECORDS = 5000
 INGESTION_BATCH_SIZE = 500
@@ -180,21 +183,22 @@ def list_ingested_events(
     """Read retained normalized and OCSF events for investigation."""
     return database.get_ingested_events(limit=limit, agent_id=agent_id)
 
-@router.get("/detection/alerts")
+@router.get("/detection/alerts", dependencies=[Depends(require_analyst)])
 def list_alerts(
     min_level: int = Query(default=0, ge=0, le=15),
     agent_id: Optional[str] = None,
     limit: int = Query(default=100, ge=1, le=1000),
+    synthetic: bool = False,
 ):
-    return database.get_alerts(min_level, agent_id, limit)
+    return database.get_alerts(min_level, agent_id, limit, synthetic)
 
 
-@router.get("/detection/agents")
+@router.get("/detection/agents", dependencies=[Depends(require_analyst)])
 def list_agents():
     return database.get_agents()
 
 
-@router.get("/detection/coverage")
+@router.get("/detection/coverage", dependencies=[Depends(require_analyst)])
 def detection_coverage():
     """Report rule-, test-, and collector-backed ATT&CK coverage."""
     return get_mitre_coverage()

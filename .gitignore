@@ -5,6 +5,7 @@ dist/
 __pycache__/
 *.py[cod]
 .env
+.env.keycloak
 .DS_Store
 collector/storage/
 /storage/

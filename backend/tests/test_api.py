@@ -65,7 +65,7 @@ def test_health_requires_redis_worker_when_queue_is_enabled(monkeypatch):
     assert response.json()["ready"] is False
 
 
-def test_agent_reads_are_public(monkeypatch):
+def test_agent_reads_allow_authenticated_analysts(monkeypatch):
     monkeypatch.setattr(routes.database, "get_agents", lambda: [{"agent_id": "a1"}])
     monkeypatch.setattr(routes.database, "get_alerts", lambda *args: [{"id": 1}])
 

@@ -40,12 +40,12 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 | Overview | **Threat Map** | Global attack map with animated arcs, top origins, attack types, plus a network topology tab and defense-stack coverage |
 | Investigation | **Alerts** | Sortable, filterable alerts persisted from detection-agent events in Supabase; includes evidence and CSV export |
 | Investigation | **Detection Agents** | Supabase-backed agent status and rule-based detection alerts |
-| Investigation | **Cases** | Supabase-backed case management with persistent status, owner, and notes |
-| Investigation | **Search (SIEM)** | SPL-style query box wired to `POST /api/search` (stub) |
+| Investigation | **Cases** | PostgreSQL-backed cases with status/owner history, linked alerts, notes, evidence references, and Keycloak-attributed audit history |
+| Investigation | **Search (SIEM)** | Time-bounded literal-text and structured-filter search over retained PostgreSQL events and detection alerts |
 | Intelligence | **MITRE ATT&CK** | Heatmap of 12 tactics and their techniques, shaded by detection count |
 | Intelligence | **Threat Intel** | IOC watchlist (IP, domain, hash, URL) with reputation score, verdict, source, tags, type filter and text search |
-| Intelligence | **Assets (EDR)** | Endpoint inventory with risk scores and one-click **Isolate / Restore** host response |
-| System | **Integrations** | Connector health, latency, last sync, test and enable/disable |
+| Intelligence | **Assets & Endpoints** | Reference inventory with an explicitly confirmed n8n isolation request when configured |
+| System | **Integrations** | Live server configuration status for AbuseIPDB and n8n |
 | Automation | **SOAR Playbooks** | Playbook cards with trigger, steps, run count, success rate and average time. Run on demand or toggle on and off |
 | Framework | **NIST CSF 2.0** | Function coverage cards and tool mapping |
 
@@ -53,12 +53,12 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 
 - **Global Threat Map:** a dot-matrix world map with animated attack arcs heading to the Manila HQ. Pins are clickable and open Entity 360. Filter by severity, and see top origins and attack types. The geo-IP data is simulated. The previous network topology view is now a second tab.
 - **Richer dashboard:** a security posture banner, KPI trend sparklines with week-over-week deltas, six quick-stat tiles, a mini attack map, kill chain progress, top attackers, most targeted assets, alerts by source, and a 7-day by hour alert heatmap. Everything is clickable.
-- **Integrations page:** health cards for Splunk, DFIR-IRIS, Shuffle, CrowdStrike, Wazuh, VirusTotal, AbuseIPDB and OTX, with test connection and enable/disable.
+- **Integrations page:** reports whether the server-side AbuseIPDB and n8n settings are configured. Other provider cards and connector health checks are not live integrations.
 - **Alerts CSV export** of the currently filtered list.
 
 **Interactive features (v0.5)**
 
-- **Entity 360 drawer:** click any IP, host, domain or hash (in Alerts, Threat Intel, Assets, alert details, or the live feed) to see its risk score, threat intel verdict, asset details and related alerts. From there you can **Block** at the firewall, **Isolate** a host, **Hunt in SIEM** or **Create a case**.
+- **Entity 360 drawer:** click any IP, host, domain or hash to see its risk score, threat intel verdict, asset details and related alerts. Public-IP AbuseIPDB lookups require an explicit click. Configured n8n workflows can receive a confirmed block/isolation request; analysts must verify execution in n8n and the target control.
 - **Clickable dashboard:** KPI cards open their pages, severity donut slices filter the Alerts page, and analyst and technique rows jump to Cases and MITRE.
 - **Alert filters:** severity and unacknowledged chips on the Alerts page. Filters and selected alerts are stored in the URL, so they can be linked.
 - **MITRE technique dialog:** click a technique for its detection count, a suggested hunt query, and a link to the official MITRE page.
@@ -84,7 +84,7 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 | Live data | Server-Sent Events (`/api/stream`) |
 | Backend | Python FastAPI, including dashboard API and detection-event ingestion |
 | Data (current) | Agents, alerts, cases, retained events, and dashboard application state use PostgreSQL. Dashboard charts and reference content are still seeded demo data |
-| Infrastructure | PostgreSQL stores backend data; Redis Streams can buffer ingestion when enabled; OpenSearch and MinIO are not wired into the application |
+| Infrastructure | PostgreSQL stores backend data; Redis Streams can buffer ingestion when enabled; Keycloak provides local OIDC sign-in and analyst/admin role validation; OpenSearch and MinIO are not wired in |
 
 ## Getting started
 
@@ -149,6 +149,10 @@ MinIO remain unwired. The Compose Redis service has no authentication or data
 volume and is for local development only. Do not expose it to an untrusted
 network or reuse the sample credentials in a deployment.
 
+To start the optional local Keycloak identity provider, follow
+[Keycloak local setup](docs/KEYCLOAK_LOCAL_SETUP.md). It is isolated behind the
+`identity` Compose profile and does not authenticate or authorize the app yet.
+
 ### Production build
 
 ```bash
@@ -174,7 +178,7 @@ matekk-cybercore-react/
 │       ├── components/          # Layout, Sidebar, Topbar, tables, charts, panels
 │       └── pages/               # Dashboard, Alerts, Cases, Search, ThreatMap,
 │                                # Mitre, ThreatIntel, Assets, Playbooks, Integrations, NistCsf
-├── docker-compose.yml       # Local PostgreSQL/Redis plus future OpenSearch/MinIO services
+├── docker-compose.yml       # Local PostgreSQL/Redis, optional Keycloak, OpenSearch and MinIO
 └── README.md
 ```
 
@@ -192,21 +196,21 @@ Dashboard routes are served from FastAPI at `http://localhost:8000` and proxied 
 | GET | `/api/volume` | 7-day alert volume |
 | GET | `/api/csf` | NIST CSF 2.0 coverage |
 | GET | `/api/network` | Network topology nodes and links |
-| POST | `/api/search` | SIEM search (stub) |
+| POST | `/api/search` | Time-bounded search over retained PostgreSQL events and alerts (literal text, filters, pagination; not SPL) |
 | GET | `/api/mitre` | ATT&CK tactics, techniques and detection counts |
 | GET | `/api/iocs` | Threat intel indicators |
 | GET | `/api/assets` | Endpoint inventory |
-| POST | `/api/assets/:id/isolate` | Persist simulated host-isolation status (broadcasts to the live feed) |
+| POST | `/api/assets/:id/isolate` | Retired simulation endpoint (HTTP 410); use the confirmed n8n request instead |
 | GET | `/api/playbooks` | SOAR playbooks |
 | POST | `/api/playbooks/:id/run` | Run a playbook (simulated, broadcasts to the live feed) |
 | GET | `/api/analysts` | Analyst workload and SLA |
 | GET | `/api/geo` | Simulated attack origins and the target location |
 | GET | `/api/overview` | Dashboard details: posture, trends, quick stats, top attackers and targets, kill chain, heatmap |
-| GET | `/api/integrations` | Connector status |
-| POST | `/api/integrations/:id/test` | Simulate a connector check and persist its displayed status |
-| POST | `/api/integrations/:id/toggle` | Persist the connector's enabled state |
+| GET | `/api/integrations/status` | Report server-side AbuseIPDB and n8n configuration |
+| POST | `/api/threat-intel/abuseipdb` | Explicitly look up/cache a public IP; private/non-public IPs are rejected |
+| POST | `/api/response-actions` | Submit an analyst-confirmed IP-block or registered-host isolation request to n8n |
 | GET | `/api/entity/:value` | Entity 360: IOC match, asset match, related alerts, risk score, blocked state |
-| POST | `/api/block/:value` | Toggle a firewall block for an IP, domain, URL or hash (simulated) |
+| POST | `/api/block/:value` | Retired simulation endpoint (HTTP 410) |
 | POST | `/api/cases` | Create a case (`title`, `severity`) |
 | GET | `/api/stream` | SSE stream (`feed` and `alert-update` events) |
 | GET | `/api/detection/agents` | Agents registered through event ingestion |
@@ -240,10 +244,11 @@ implemented, so do not expose the prototype to untrusted networks.
 | Virtualized data tables | Done | TanStack Table + Virtual on Alerts. The Threat Intel and Assets tables are not virtualized |
 | API migration | Done | Dashboard and detection API routes use FastAPI; Express server removed |
 | PostgreSQL / SQLAlchemy / Alembic | Partially done | Agents, alerts, cases, retained events, and dashboard state persist. Backup/restore and failover drills remain unverified; demo metrics remain mock-backed |
-| Analyst authentication / RBAC | Not started | Event ingestion uses a machine API key; analyst routes have no analyst authentication |
+| Analyst authentication / RBAC | Initial local integration | React uses Keycloak OIDC/PKCE; FastAPI validates RS256 issuer/audience/expiry and requires analyst/admin roles. Case/alert actions record Keycloak identity; per-case authorization and production audit hardening remain outstanding |
 | Event ingestion | Local development flow verified | A historical Sysmon Event ID 11 probe reached a catch-all rule and created an alert; that benign-file rule has been removed because it was noisy. A five-minute 30,000-record collector run and outage retry recovery were observed. These probes do not establish detection quality, extended production capacity, network deployment security, or exactly-once delivery |
 | WebSockets or SSE | Partial | SSE works, but its feed is simulated/in-process |
-| OpenSearch / Elastic | Not started | `/api/search` returns a fixed stub |
+| PostgreSQL search | Implemented (initial) | `/api/search` queries retained events and alerts; bounded literal-text search and pagination. Not production-scale validated |
+| OpenSearch / Elastic | Optional / not wired | PostgreSQL remains authoritative; no OpenSearch index is populated or queried |
 | Redis Streams | Partially done | Optional event-ingestion queue, consumer worker, retries, and dead-letter handling are implemented. Test suite passes; production outage/recovery and durability limits remain to be validated |
 | S3 / MinIO | Not started | |
 

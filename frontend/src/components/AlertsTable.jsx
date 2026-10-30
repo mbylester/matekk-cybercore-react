@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, memo, useMemo, useState } from "react";
 import {
   Box, Button, Checkbox, Chip, Collapse, IconButton, Menu, MenuItem, Paper,
   Stack, Table, TableBody, TableCell, TableContainer, TableHead,
@@ -19,7 +19,7 @@ const BASE_COLUMNS = [
   ["severity", "Severity"], ["status", "Status"], ["assignee", "Assignee"], ["time", "Time"]
 ];
 
-export default function AlertsTable({
+function AlertsTable({
   data, onRowClick, selectedIds = [], onSelectionChange,
   onAcknowledge, onAssign, onStatusChange, pageSize, onPageSizeChange, onFocusedRow, focusedId
 }) {

@@ -1593,6 +1593,9 @@ def process_event_batch(
         description: str,
         source_ip: str | None,
         log: str,
+        event_id: str | int | None = None,
+        synthetic: bool = False,
+        user_name: str | None = None,
     ) -> None:
         alert_records.append(
             {
@@ -1603,6 +1606,9 @@ def process_event_batch(
                 "level": level,
                 "description": description,
                 "source_ip": source_ip,
+                "event_id": event_id,
+                "synthetic": synthetic,
+                "user_name": user_name,
                 "log": log,
             }
         )
@@ -1640,6 +1646,7 @@ def process_event_batch(
                 alert["agent_id"], alert["hostname"], alert["ts"],
                 alert["rule_id"], alert["level"], alert["description"],
                 alert["source_ip"], alert["log"],
+                alert["event_id"], alert["synthetic"], alert["user_name"],
             )
 
     return {"received": len(events), "alerts": alerts, "agent_id": agent_id, "hostname": hostname}

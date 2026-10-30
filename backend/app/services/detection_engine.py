@@ -1,5 +1,6 @@
 from collections import defaultdict, deque
 from datetime import datetime, timezone
+from typing import Callable
 
 from ..repositories.database import is_alert_suppressed, save_alert
 from ..models.detection import Event, Batch
@@ -17,7 +18,8 @@ def analyze(
     alert_sink: Callable[..., None] | None = None,
 ) -> int:
     """Run one event through the rules. Returns the number of alerts raised."""
-    windows_logon_alerts = _correlate_windows_logon(batch, ev)
+    save = alert_sink or save_alert
+    windows_logon_alerts = _correlate_windows_logon(batch, ev, save)
     if windows_logon_alerts:
         return windows_logon_alerts
 
@@ -86,19 +88,33 @@ def analyze(
             rule["id"], batch.hostname, user_name
         ):
             break
-        save_alert(batch.agent_id, batch.hostname, ev.ts,
-                   rule["id"], rule["level"], rule["desc"], source_ip, evidence,
-                   ev.event_id, ev.synthetic, user_name)
+        save(
+            batch.agent_id,
+            batch.hostname,
+            ev.ts,
+            rule["id"],
+            rule["level"],
+            rule["desc"],
+            source_ip,
+            evidence,
+            ev.event_id,
+            ev.synthetic,
+            user_name,
+        )
         fired += 1
 
         group = rule.get("group")
         if group and source_ip:
-            fired += _correlate(batch, ev, group, source_ip)
+            fired += _correlate(batch, ev, group, source_ip, save)
         break  # first match wins
     return fired
 
 
-def _correlate_windows_logon(batch: Batch, ev: Event) -> int:
+def _correlate_windows_logon(
+    batch: Batch,
+    ev: Event,
+    save: Callable[..., None],
+) -> int:
     if ev.platform != "windows" or ev.source != "log":
         return 0
     if ev.event_id not in {"4624", "4625"}:
@@ -153,7 +169,7 @@ def _correlate_windows_logon(batch: Batch, ev: Event) -> int:
     if not ev.synthetic and is_alert_suppressed(corr["id"], batch.hostname, username):
         del _windows_logon_failures[key]
         return 0
-    save_alert(
+    save(
         batch.agent_id,
         batch.hostname,
         ev.ts,
@@ -237,7 +253,13 @@ def _utc_iso(timestamp: float) -> str:
     )
 
 
-def _correlate(batch: Batch, ev: Event, group: str, ip: str) -> int:
+def _correlate(
+    batch: Batch,
+    ev: Event,
+    group: str,
+    ip: str,
+    save: Callable[..., None],
+) -> int:
     corr = CORRELATION[group]
     key = (group, ip, batch.hostname.casefold(), ev.synthetic)
     q = _hits[key]
@@ -246,8 +268,17 @@ def _correlate(batch: Batch, ev: Event, group: str, ip: str) -> int:
         q.popleft()
     if len(q) < corr["count"]:
         return 0
-    save_alert(batch.agent_id, batch.hostname, ev.ts, corr["id"], corr["level"],
-           corr["desc"], ip, f"{len(q)} events in {corr['window']}s from {ip}",
-           ev.event_id, ev.synthetic)
+    save(
+        batch.agent_id,
+        batch.hostname,
+        ev.ts,
+        corr["id"],
+        corr["level"],
+        corr["desc"],
+        ip,
+        f"{len(q)} events in {corr['window']}s from {ip}",
+        ev.event_id,
+        ev.synthetic,
+    )
     q.clear()
     return 1

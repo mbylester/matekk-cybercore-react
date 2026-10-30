@@ -1,26 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import {
-  Alert as InlineAlert,
-  Box,
-  Button,
-  Chip,
-  CircularProgress,
-  MenuItem,
-  Paper,
-  Stack,
-  TextField,
-  Typography
-} from "@mui/material";
+import { Alert, Paper, Chip, Stack, Button, CircularProgress, Typography } from "@mui/material";
 import DownloadIcon from "@mui/icons-material/FileDownloadOutlined";
 import RefreshIcon from "@mui/icons-material/RefreshOutlined";
-import SearchIcon from "@mui/icons-material/SearchOutlined";
 import Layout from "../components/Layout.jsx";
 import AlertsTable from "../components/AlertsTable.jsx";
 import AlertDetailDrawer from "../components/AlertDetailDrawer.jsx";
-import { api, detectionAgentApi } from "../api/client.js";
-import { useLiveConnection } from "../context/LiveContext.jsx";
-import { useToast } from "../context/Toast.jsx";
+import { detectionAgentApi } from "../api/client.js";
+import { useLive } from "../context/LiveContext.jsx";
 import { colors } from "../theme.js";
 import { groupDuplicateAlerts } from "../utils/selectors.js";
 
@@ -41,11 +28,8 @@ function toAlert(detection) {
     hostname: detection.hostname,
     user_name: detection.user_name,
     attacker: detection.source_ip || "Unknown",
-    sourceIp: detection.source_ip || "",
     target: detection.hostname,
-    hostname: detection.hostname,
     severity,
-    level: detection.level,
     status: detection.status,
     source: detection.synthetic ? "Synthetic test" : "Detection Agent",
     synthetic: detection.synthetic,
@@ -55,16 +39,11 @@ function toAlert(detection) {
   };
 }
 
-const STATUSES = ["all", "new", "acknowledged", "investigating", "closed"];
-const SEVERITIES = ["all", "critical", "high", "medium", "low"];
-
 export default function Alerts({ onOpenPalette }) {
   const [alerts, setAlerts] = useState([]);
   const [selected, setSelected] = useState(null);
   const [params, setParams] = useSearchParams();
-  const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
-  const [savingStatus, setSavingStatus] = useState(false);
   const [error, setError] = useState("");
   const sev = params.get("severity") || "all";
   const synthetic = params.get("synthetic") === "true";
@@ -91,7 +70,7 @@ export default function Alerts({ onOpenPalette }) {
 
   useEffect(() => {
     const id = params.get("id");
-    if (id && alerts.length) setSelected(alerts.find(alert => alert.id === id) || null);
+    if (id && alerts.length) setSelected(alerts.find(x => x.id === id) || null);
   }, [params, alerts]);
 
   const shown = useMemo(() => alerts.filter(a =>
@@ -105,16 +84,12 @@ export default function Alerts({ onOpenPalette }) {
     const csv = [cols.join(","), ...shown.map(a => cols.map(c => esc(a[c])).join(","))].join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const link = document.createElement("a");
-    link.href = url;
-    link.download = `alerts-${statusFilter}-${severityFilter}-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+    link.href = url; link.download = `alerts-${sev}-${new Date().toISOString().slice(0, 10)}.csv`; link.click();
     URL.revokeObjectURL(url);
   }
 
   return (
-    <Layout title="Alert triage" subtitle="Review the latest 100 detections, investigate evidence, and record analyst disposition"
+    <Layout title="Alerts" subtitle="Detection alerts reported by connected agents"
       connected={connected} onOpenPalette={onOpenPalette}
       topRight={<Stack direction="row" gap={1} alignItems="center"><Button size="small" onClick={() => load()} startIcon={<RefreshIcon />} disabled={loading}>Refresh</Button><Button size="small" variant="outlined" startIcon={<DownloadIcon />} onClick={exportCsv}>Export CSV</Button><Chip size="small" label={`${shown.length} of ${alerts.length} alerts`} sx={{ bgcolor: colors.panel, color: colors.textDim, border: `1px solid ${colors.panelBorder}` }} /></Stack>}
     >
@@ -151,68 +126,13 @@ export default function Alerts({ onOpenPalette }) {
               color={sev === f ? "primary" : "default"} variant={sev === f ? "filled" : "outlined"} sx={{ textTransform: "capitalize" }} />
           ))}
         </Stack>
-      )}
-    >
-      {error && <InlineAlert severity="error" sx={{ mb: 2 }}>{error}</InlineAlert>}
-      {updatingError && <InlineAlert severity="error" onClose={() => setUpdatingError("")} sx={{ mb: 2 }}>{updatingError}</InlineAlert>}
-
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(4, minmax(0, 1fr))" }, gap: 1.2, mb: 2 }}>
-        <QueueMetric label="Open alerts" value={counts.open} color={colors.accent} />
-        <QueueMetric label="Open critical" value={counts.critical} color={colors.crit} />
-        <QueueMetric label="Investigating" value={counts.investigating} color={colors.warn} />
-        <QueueMetric label="Closed" value={counts.closed} color={colors.textDim} />
-      </Box>
-
-      <Paper sx={{ p: { xs: 1.5, sm: 2.2 }, borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
-        <Stack direction={{ xs: "column", lg: "row" }} gap={1} alignItems={{ lg: "center" }} justifyContent="space-between" sx={{ mb: 1.5 }}>
-          <Stack direction="row" gap={1} flexWrap="wrap">
-            <TextField select size="small" label="Severity" value={severityFilter} onChange={event => setFilter("severity", event.target.value)} sx={{ minWidth: 145 }}>
-              {SEVERITIES.map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value === "all" ? "All severities" : value === "critical" ? "High + critical" : value}</MenuItem>)}
-            </TextField>
-            <TextField select size="small" label="Status" value={statusFilter} onChange={event => setFilter("status", event.target.value)} sx={{ minWidth: 165 }}>
-              {STATUSES.map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value === "all" ? "All statuses" : value}</MenuItem>)}
-            </TextField>
-          </Stack>
-          <TextField
-            size="small"
-            value={query}
-            onChange={event => setQuery(event.target.value)}
-            placeholder="Search alert, host, IP, rule, or evidence"
-            inputProps={{ "aria-label": "Search alerts" }}
-            InputProps={{ startAdornment: <SearchIcon sx={{ color: colors.textFaint, mr: 1, fontSize: 18 }} /> }}
-            sx={{ width: { xs: "100%", lg: 360 } }}
-          />
-        </Stack>
-
-        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ pb: 1.2 }}>
-          <Typography sx={{ color: colors.textDim, fontSize: 12.5 }}>
-            Showing {shown.length} of {alerts.length} latest backend detections
-          </Typography>
-          {loading && <CircularProgress size={16} />}
-        </Stack>
-
         {loading && alerts.length === 0
           ? <CircularProgress size={22} />
           : groupedShown.length
             ? <AlertsTable data={groupedShown} onRowClick={setSelected} />
             : <Typography sx={{ color: colors.textFaint, fontSize: 13 }}>No detection alerts have been reported yet.</Typography>}
       </Paper>
-
-      <AlertDetailDrawer
-        alert={selected}
-        saving={savingStatus}
-        onClose={() => { setSelected(null); setParams(previous => { const next = new URLSearchParams(previous); next.delete("id"); return next; }); }}
-        onStatusChange={updateStatus}
-      />
+      <AlertDetailDrawer alert={selected} onClose={() => setSelected(null)} readOnly />
     </Layout>
-  );
-}
-
-function QueueMetric({ label, value, color }) {
-  return (
-    <Paper sx={{ p: "13px 16px", borderRadius: "12px", minWidth: 0 }}>
-      <Typography sx={{ fontSize: 10.5, color: colors.textFaint, textTransform: "uppercase", letterSpacing: ".07em", fontWeight: 700 }}>{label}</Typography>
-      <Typography sx={{ mt: 0.35, fontSize: 24, lineHeight: 1.15, fontWeight: 800, color }}>{value}</Typography>
-    </Paper>
   );
 }

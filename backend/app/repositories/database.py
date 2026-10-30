@@ -5,17 +5,14 @@ from pathlib import Path
 import json
 from typing import Callable, Optional, TypeVar
 
-from sqlalchemy import create_engine, func, or_, select
+from sqlalchemy import create_engine, delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload, sessionmaker
 
-from ..core.config import DATABASE_URL
+from ..core.config import DATABASE_URL, EVENT_RETENTION_DAYS
 from ..models.database_models import (
-    Agent,
-    Case,
-    CaseNote,
-    DetectionAlert,
-    DetectionSuppression,
+    Agent, ApplicationState, Case, CaseNote, DetectionAlert, DetectionSuppression, IngestedEvent,
+    ProcessedQueueMessage,
 )
 
 if not DATABASE_URL:
@@ -204,9 +201,9 @@ def save_alert(
                 level=level,
                 description=desc,
                 source_ip=ip,
-                user_name=user_name,
                 event_id=event_id,
                 synthetic=synthetic,
+                user_name=user_name,
                 log=log[:1000],
             )
         )
@@ -262,6 +259,9 @@ def persist_queue_message(
                     level=int(alert["level"]),
                     description=str(alert["description"]),
                     source_ip=alert.get("source_ip"),
+                    user_name=alert.get("user_name"),
+                    event_id=alert.get("event_id"),
+                    synthetic=bool(alert.get("synthetic", False)),
                     log=str(alert.get("log") or "")[:1000],
                 )
                 for alert in alerts
@@ -334,8 +334,10 @@ def get_alerts(
     limit: int = 100,
     synthetic: bool = False,
 ) -> list[dict]:
-    stmt = select(DetectionAlert).where(DetectionAlert.level >= min_level)
-    stmt = stmt.where(DetectionAlert.synthetic.is_(synthetic))
+    stmt = select(DetectionAlert).where(
+        DetectionAlert.level >= min_level,
+        DetectionAlert.synthetic.is_(synthetic),
+    )
 
     if agent_id:
         stmt = stmt.where(DetectionAlert.agent_id == agent_id)
@@ -364,35 +366,6 @@ def get_alerts(
         ]
 
 
-def update_alert_status(alert_id: str, status: Optional[str]) -> Optional[dict]:
-    if not alert_id.isdecimal():
-        return None
-
-    with SessionLocal() as session:
-        alert = session.get(DetectionAlert, int(alert_id))
-        if alert is None:
-            return None
-        if status is not None:
-            alert.status = status
-            session.commit()
-        session.refresh(alert)
-        return {
-            "id": alert.id,
-            "ts": alert.ts,
-            "agent_id": alert.agent_id,
-            "hostname": alert.hostname,
-            "rule_id": alert.rule_id,
-            "level": alert.level,
-            "status": alert.status,
-            "description": alert.description,
-            "source_ip": alert.source_ip,
-            "user_name": alert.user_name,
-            "event_id": alert.event_id,
-            "synthetic": alert.synthetic,
-            "log": alert.log,
-        }
-
-
 def is_alert_suppressed(
     rule_id: int, hostname: str, user_name: Optional[str]
 ) -> bool:
@@ -401,9 +374,7 @@ def is_alert_suppressed(
         DetectionSuppression.hostname.is_(None),
         func.lower(DetectionSuppression.hostname) == hostname.casefold(),
     ]
-    user_scope_matches = [
-        DetectionSuppression.user_name.is_(None),
-    ]
+    user_scope_matches = [DetectionSuppression.user_name.is_(None)]
     if user_name:
         user_scope_matches.append(
             func.lower(DetectionSuppression.user_name) == user_name.casefold()
@@ -476,10 +447,7 @@ def get_detection_suppressions(limit: int = 100) -> list[dict]:
         .limit(max(1, min(limit, 1000)))
     )
     with SessionLocal() as session:
-        return [
-            _serialize_suppression(item)
-            for item in session.scalars(stmt).all()
-        ]
+        return [_serialize_suppression(item) for item in session.scalars(stmt).all()]
 
 
 def revoke_detection_suppression(suppression_id: int) -> Optional[dict]:
@@ -492,6 +460,32 @@ def revoke_detection_suppression(suppression_id: int) -> Optional[dict]:
             session.commit()
             session.refresh(suppression)
         return _serialize_suppression(suppression)
+
+
+def update_alert_status(alert_id: str, status: Optional[str]) -> Optional[dict]:
+    if not alert_id.isdecimal():
+        return None
+
+    with SessionLocal() as session:
+        alert = session.get(DetectionAlert, int(alert_id))
+        if alert is None:
+            return None
+        if status is not None:
+            alert.status = status
+            session.commit()
+        session.refresh(alert)
+        return {
+            "id": alert.id,
+            "ts": alert.ts,
+            "agent_id": alert.agent_id,
+            "hostname": alert.hostname,
+            "rule_id": alert.rule_id,
+            "level": alert.level,
+            "status": alert.status,
+            "description": alert.description,
+            "source_ip": alert.source_ip,
+            "log": alert.log,
+        }
 
 
 def get_agents() -> list[dict]:

@@ -92,7 +92,7 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 
 ### Prerequisites
 
-- **Python 3.14 or newer** (required by `backend/pyproject.toml`)
+- **Python 3.10 or newer** (required by `backend/pyproject.toml`)
 - **Node.js 18 or newer** (check with `node -v`)
 - Two terminals: one for the backend, one for the frontend
 - A configured PostgreSQL database for the persisted detection data

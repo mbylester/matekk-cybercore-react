@@ -23,17 +23,24 @@ class NormalizedEvent(BaseModel):
     )
     log: str = Field(validation_alias=AliasChoices("log", "message"))
     level: str = ""
+    source_type: Literal["log", "fim", "process", "syslog", "firewall", "web_server"] | None = None
+    hostname: str | None = None
+    event_id: str | int | None = None
     platform: Literal["windows", "linux"] | None = None
-    event_id: str | None = None
     channel: str | None = None
     provider: str | None = None
-    event_time: datetime | None = None
-    ingest_time: datetime | None = None
     fields: dict[str, Any] = Field(default_factory=dict)
     synthetic: bool = False
+    user: str | None = None
+    target_user_name: str | None = None
     logon_type: str | None = None
     ip_address: str | None = None
-    target_user_name: str | None = None
+    src_ip: str | None = None
+    dst_ip: str | None = None
+    action: str | None = None
+    parser_name: str = "unspecified"
+    parser_version: str = "1.1.0"
+    raw_event: dict[str, Any] | None = None
 
     @property
     def ts(self) -> float:
@@ -53,17 +60,12 @@ class NormalizedEvent(BaseModel):
                 return parsed.timestamp()
         return value
 
-    @field_validator("event_time", "ingest_time", mode="before")
-    @classmethod
-    def parse_utc_datetime(cls, value):
-        if value is None:
-            return None
-        if isinstance(value, str):
-            value = datetime.fromisoformat(value.replace("Z", "+00:00"))
-        if value.tzinfo is None:
-            return value.replace(tzinfo=timezone.utc)
-        return value.astimezone(timezone.utc)
-
+    @model_validator(mode="after")
+    def default_source_type(self):
+        source = getattr(self, "source", None)
+        if self.source_type is None and source is not None:
+            self.source_type = source
+        return self
 
 
 # Backward-compatible name for callers that used the former base model.
@@ -102,8 +104,6 @@ class ProcessEvent(NormalizedEvent):
     parent_command_line: str | None = None
     process_guid: str | None = None
     parent_process_guid: str | None = None
-    user: str | None = None
-    action: str | None = None
 
     @model_validator(mode="before")
     @classmethod

@@ -6,7 +6,7 @@ import DataSourceBadge from "./DataSourceBadge.jsx";
 
 const tagColor = (level) => level === "crit" ? colors.crit : level === "warn" ? colors.warn : colors.accent;
 
-export default function LiveFeed({ lines, height = 168, onSelect }) {
+function LiveFeed({ lines, height = 168, onSelect }) {
   const boxRef = useRef(null);
 
   useEffect(() => {

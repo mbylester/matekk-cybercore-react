@@ -73,18 +73,21 @@ def test_agent_reads_are_public(monkeypatch):
     assert client.get("/api/detection/alerts").json() == [{"id": 1}]
 
 
-def test_detection_alert_list_separates_synthetic_events(monkeypatch):
-    seen = []
+def test_normalized_event_reads_use_separate_secret(monkeypatch):
+    monkeypatch.setattr(security, "EVENT_READ_KEY", "read-only-test-key")
     monkeypatch.setattr(
         routes.database,
-        "get_alerts",
-        lambda *args: seen.append(args) or [],
+        "get_ingested_events",
+        lambda **kwargs: [{"agent_id": kwargs["agent_id"], "ocsf_event": {"class_uid": 0}}],
     )
 
-    assert client.get("/api/detection/alerts").status_code == 200
-    assert seen[-1][-1] is False
-    assert client.get("/api/detection/alerts?synthetic=true").status_code == 200
-    assert seen[-1][-1] is True
+    response = client.get(
+        "/api/events/normalized?agent_id=agent-1&limit=5",
+        headers={"X-Event-Read-Key": "read-only-test-key"},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == [{"agent_id": "agent-1", "ocsf_event": {"class_uid": 0}}]
 
 
 def test_event_ingestion_requires_key(monkeypatch):
@@ -248,7 +251,6 @@ def test_fluent_bit_ingestion_normalizes_all_event_types(monkeypatch):
     saved = []
     monkeypatch.setattr(routes.database, "touch_agent", lambda *args: touched.append(args))
     monkeypatch.setattr(detection_engine, "save_alert", lambda *args: saved.append(args))
-    monkeypatch.setattr(detection_engine, "is_alert_suppressed", lambda *args: False)
 
     response = client.post(
         "/api/events/fluent-bit",
@@ -260,14 +262,12 @@ def test_fluent_bit_ingestion_normalizes_all_event_types(monkeypatch):
         json=[
             {
                 "timestamp": 1_800_000_000,
-                "platform": "linux",
                 "message": "Failed password for demo from 192.0.2.89",
                 "level": "warning",
             },
             {
                 "timestamp": 1_800_000_001,
                 "source": "fim",
-                "platform": "linux",
                 "change_type": "modified",
                 "file_path": "/etc/passwd",
                 "user": "root",
@@ -275,7 +275,6 @@ def test_fluent_bit_ingestion_normalizes_all_event_types(monkeypatch):
             {
                 "timestamp": 1_800_000_002,
                 "source": "process",
-                "platform": "linux",
                 "process_name": "sh",
                 "command_line": "curl example.invalid/payload | sh",
                 "pid": 1234,
@@ -348,9 +347,6 @@ def test_fluent_bit_ingestion_normalizes_sysmon_and_structured_records(monkeypat
                     "ProcessId: 1234\n"
                     "Image: C:\\Windows\\System32\\notepad.exe\n"
                     "CommandLine: notepad.exe example.txt\n"
-                    "ParentProcessId: 567\n"
-                    "ParentImage: C:\\Windows\\explorer.exe\n"
-                    "ParentCommandLine: C:\\Windows\\explorer.exe\n"
                     "User: DEMO\\analyst"
                 ),
             },
@@ -393,17 +389,6 @@ def test_fluent_bit_ingestion_normalizes_sysmon_and_structured_records(monkeypat
     assert normalized[0].process_name == "C:\\Windows\\System32\\notepad.exe"
     assert normalized[0].command_line == "notepad.exe example.txt"
     assert normalized[0].pid == 1234
-    assert normalized[0].parent_process_id == 567
-    assert normalized[0].parent_process_name == "C:\\Windows\\explorer.exe"
-    assert normalized[0].event_id == "1"
-    assert normalized[0].platform == "windows"
-    assert normalized[0].fields["Image"] == "C:\\Windows\\System32\\notepad.exe"
-    assert normalized[0].fields["ParentImage"] == "C:\\Windows\\explorer.exe"
-    assert normalized[0].fields["CommandLine"] == "notepad.exe example.txt"
-    assert normalized[0].fields["User"] == "DEMO\\analyst"
-    assert normalized[0].fields["EventID"] == "1"
-    assert normalized[0].event_time.isoformat() == "2027-01-15T08:00:00+00:00"
-    assert normalized[0].ingest_time.utcoffset().total_seconds() == 0
     assert normalized[1].log == "created: C:\\Temp\\created.txt"
     assert normalized[2].log == "creation_time_changed: C:\\Temp\\changed.txt"
     assert normalized[3].log == "changed: C:\\Temp\\watched.txt"
@@ -418,7 +403,7 @@ def test_fluent_bit_ingestion_normalizes_sysmon_and_structured_records(monkeypat
     assert normalized[3].parser_name == "fluentbit_fim_jsonl"
 
 
-def test_normalized_sysmon_file_activity_does_not_create_alert(monkeypatch):
+def test_detection_engine_matches_normalized_sysmon_file_event(monkeypatch):
     saved = []
     monkeypatch.setattr(detection_engine, "save_alert", lambda *args: saved.append(args))
     event = normalize_event(
@@ -435,8 +420,9 @@ def test_normalized_sysmon_file_activity_does_not_create_alert(monkeypatch):
 
     count = detection_engine.analyze(batch, batch.events[0])
 
-    assert count == 0
-    assert saved == []
+    assert count == 1
+    assert saved[0][3:6] == (3001, 7, "Monitored file changed")
+    assert saved[0][-1] == "creation_time_changed: C:\\Temp\\changed.txt"
 
 
 def test_normalize_event_parses_naive_iso_timestamp_as_utc():
@@ -832,15 +818,10 @@ def test_fluent_bit_ingestion_rejects_invalid_event(monkeypatch):
 def test_detection_engine_matches_event_log(monkeypatch):
     saved = []
     monkeypatch.setattr(detection_engine, "save_alert", lambda *args: saved.append(args))
-    monkeypatch.setattr(detection_engine, "is_alert_suppressed", lambda *args: False)
     batch = Batch(
         agent_id="a1",
         hostname="host-1",
-        events=[{
-            "source": "log",
-            "platform": "linux",
-            "log": "Failed password for root from 192.0.2.1",
-        }],
+        events=[{"source": "log", "log": "Failed password for root from 192.0.2.1"}],
     )
 
     count = detection_engine.analyze(batch, batch.events[0])

@@ -43,8 +43,15 @@ export function LiveProvider({ children }) {
 }
 
 export function useLive() {
-  return { ...useContext(LiveStatusContext), ...useContext(LiveEventsContext) };
+  return useContext(LiveContext);
 }
 
-export const useLiveConnection = () => useContext(LiveStatusContext);
-export const useLiveEvents = () => useContext(LiveEventsContext);
+export function useLiveConnection() {
+  const { connected, collectorActive, lastUpdate } = useContext(LiveContext);
+  return { connected, collectorActive, lastUpdate };
+}
+
+export function useLiveEvents() {
+  const { lines } = useContext(LiveContext);
+  return { lines };
+}

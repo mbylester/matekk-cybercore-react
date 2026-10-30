@@ -2,6 +2,12 @@ import re
 import time
 from datetime import datetime, timezone
 
+from .source_parsers import (
+    parse_firewall_record,
+    parse_syslog_record,
+    parse_web_access_record,
+)
+
 KEY_VALUE_PATTERN = re.compile(r"^[ \t]*([^:\r\n]+):[ \t]*(.*?)[ \t]*$", re.MULTILINE)
 
 
@@ -164,7 +170,7 @@ def _queryable_fields(
     return result
 
 
-def normalize_event(rec: dict) -> dict:
+def _normalize_event(rec: dict) -> dict:
     """Turn a raw winlog/tail record into a dict matching one of
     LogEvent / FimEvent / ProcessEvent, keyed by 'source'.
 
@@ -349,3 +355,75 @@ def normalize_event(rec: dict) -> dict:
         "fields": queryable_fields,
         "log": message or str(rec),
     }
+
+
+def normalize_event(
+    rec: dict,
+    hostname: str | None = None,
+    raw_event: dict | None = None,
+) -> dict:
+    """Normalize an event and attach trusted ingestion metadata."""
+    source_type = str(rec.get("source_type") or rec.get("source") or "").lower()
+    message = str(rec.get("Message") or rec.get("message") or rec.get("log") or "")
+    parser = None
+    normalized_source_type = source_type
+    if source_type in {"syslog", "rfc3164", "rfc5424"}:
+        parser = parse_syslog_record(rec, message)
+        normalized_source_type = "syslog"
+    elif source_type in {"firewall", "fw", "windows_firewall"}:
+        parser = parse_firewall_record(rec, message)
+        normalized_source_type = "firewall"
+    elif source_type in {"web_server", "web-server", "apache", "nginx", "http_access"}:
+        parser = parse_web_access_record(rec, message)
+        normalized_source_type = "web_server"
+
+    if parser is not None:
+        parser_name = parser.pop("parser_name", "unspecified")
+        parsed_message = str(parser.pop("message", message) or message)
+        timestamp = parser.pop("event_time", None)
+        timestamp = _timestamp(timestamp if timestamp is not None else _event_timestamp(rec))
+        event_id = rec.get("event_id") or rec.get("EventID")
+        if event_id is None and normalized_source_type == "syslog":
+            event_id = parser.pop("syslog_message_id", None)
+        normalized = {
+            "source": "log",
+            "source_type": normalized_source_type,
+            "event_time": timestamp,
+            "ts": timestamp,
+            "ingest_time": _utc_iso(time.time()),
+            "log": parsed_message,
+            "level": str(parser.get("level") or rec.get("level") or ""),
+            "hostname": hostname or parser.pop("hostname", None) or rec.get("hostname") or rec.get("host"),
+            "event_id": event_id,
+            "fields": dict(parser),
+            "parser_name": parser_name,
+            "parser_version": "1.1.0",
+            "raw_event": raw_event if raw_event is not None else rec,
+        }
+        normalized.update(parser)
+        return normalized
+
+    normalized = _normalize_event(rec)
+    normalized.setdefault(
+        "source_type",
+        rec.get("source_type") or rec.get("source") or normalized["source"],
+    )
+    if normalized["source"] not in {"log", "fim", "process"}:
+        normalized["source"] = "log"
+    normalized["hostname"] = hostname or rec.get("hostname")
+    normalized["raw_event"] = raw_event if raw_event is not None else rec
+    normalized.setdefault(
+        "parser_name",
+        "sysmon" if normalized.get("platform") == "windows" else "unspecified",
+    )
+    normalized.setdefault("parser_version", "1.1.0")
+    if normalized.get("source") == "fim" and normalized.get("platform") is None:
+        normalized["parser_name"] = "fluentbit_fim_jsonl"
+    if normalized.get("source") == "process" and normalized.get("platform") is None:
+        normalized["parser_name"] = "fluentbit_process_jsonl"
+    if normalized.get("platform") is None and not normalized.get("event_id"):
+        normalized["event_time"] = normalized["ts"]
+    fields = normalized.get("fields", {})
+    normalized.setdefault("src_ip", _pick(fields, "SourceIp", "src_ip", "src_endpoint.ip"))
+    normalized.setdefault("dst_ip", _pick(fields, "DestinationIp", "dst_ip", "dst_endpoint.ip"))
+    return normalized

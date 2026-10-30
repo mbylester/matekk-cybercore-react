@@ -1,7 +1,6 @@
 """HTTP API endpoints."""
 from datetime import datetime, timezone
 from typing import Optional
-from datetime import datetime, timezone
 
 import time
 
@@ -13,6 +12,8 @@ from ...repositories import database
 from ...services.detection_engine import analyze, Batch
 from ...core.security import require_event_read_key, require_key
 from ...ingestion.normalization import normalize_event
+from ...ingestion.ocsf import to_ocsf
+from ...models.detection import Batch as DetectionBatch
 from ...rules.rule import RULES
 from ...services.mitre_coverage import get_mitre_coverage
 from .dashboard import router as dashboard_router
@@ -29,33 +30,6 @@ router.include_router(dashboard_router)
 FLUENT_BIT_MAX_RECORDS = 5000
 INGESTION_BATCH_SIZE = 500
 QUEUE_FULL_THRESHOLD_MULTIPLIER = 4
-
-
-def _event_records(batch: DetectionBatch) -> list[dict]:
-    """Prepare retained normalized records and OCSF mappings for one batch."""
-    records = []
-    for event in batch.events:
-        normalized = event.model_dump(mode="json", exclude_none=True)
-        normalized["hostname"] = event.hostname or batch.hostname
-        normalized["device_type_id"] = OCSF_DEVICE_TYPE_ID
-        source_type = event.source_type or event.source
-        try:
-            ocsf_event = to_ocsf(normalized)
-        except ValueError:
-            # Keep the normalized source record even when that event variant
-            # cannot be represented by one of the currently supported OCSF maps.
-            ocsf_event = None
-        records.append(
-            {
-                "agent_id": batch.agent_id,
-                "hostname": event.hostname or batch.hostname,
-                "event_time": datetime.fromtimestamp(event.event_time, tz=timezone.utc),
-                "source_type": source_type,
-                "normalized_event": normalized,
-                "ocsf_event": ocsf_event,
-            }
-        )
-    return records
 
 
 class CreateSuppressionRequest(BaseModel):
@@ -91,6 +65,33 @@ class CreateSuppressionRequest(BaseModel):
         if self.expires_at <= datetime.now(timezone.utc):
             raise ValueError("expires_at must be in the future")
         return self
+
+
+def _event_records(batch: DetectionBatch) -> list[dict]:
+    """Prepare retained normalized records and OCSF mappings for one batch."""
+    records = []
+    for event in batch.events:
+        normalized = event.model_dump(mode="json", exclude_none=True)
+        normalized["hostname"] = event.hostname or batch.hostname
+        normalized["device_type_id"] = OCSF_DEVICE_TYPE_ID
+        source_type = event.source_type or event.source
+        try:
+            ocsf_event = to_ocsf(normalized)
+        except ValueError:
+            # Keep the normalized source record even when that event variant
+            # cannot be represented by one of the currently supported OCSF maps.
+            ocsf_event = None
+        records.append(
+            {
+                "agent_id": batch.agent_id,
+                "hostname": event.hostname or batch.hostname,
+                "event_time": datetime.fromtimestamp(event.event_time, tz=timezone.utc),
+                "source_type": source_type,
+                "normalized_event": normalized,
+                "ocsf_event": ocsf_event,
+            }
+        )
+    return records
 
 
 @router.post("/events", dependencies=[Depends(require_key)])
@@ -235,10 +236,7 @@ def detection_coverage():
     return get_mitre_coverage()
 
 
-@router.get(
-    "/detection/suppressions",
-    dependencies=[Depends(require_key)],
-)
+@router.get("/detection/suppressions", dependencies=[Depends(require_key)])
 def list_suppressions(limit: int = Query(default=100, ge=1, le=1000)):
     return database.get_detection_suppressions(limit)
 

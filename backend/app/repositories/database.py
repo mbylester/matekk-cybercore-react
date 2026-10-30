@@ -9,9 +9,9 @@ from sqlalchemy import create_engine, delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload, sessionmaker
 
-from ..core.config import DATABASE_URL, EVENT_RETENTION_DAYS
+from ..core.config import DATABASE_URL, EVENT_RETENTION_DAYS, USING_DEFAULT_DATABASE
 from ..models.database_models import (
-    Agent, ApplicationState, Case, CaseNote, DetectionAlert, IngestedEvent,
+    Agent, ApplicationState, Base, Case, CaseNote, DetectionAlert, IngestedEvent,
     ProcessedQueueMessage,
 )
 
@@ -25,6 +25,8 @@ engine = create_engine(
     pool_pre_ping=True,
     pool_recycle=1800,
 )
+if USING_DEFAULT_DATABASE:
+    Base.metadata.create_all(engine)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 SEVERITY_LEVELS = {"low": 3, "medium": 6, "high": 10, "critical": 13}
@@ -323,11 +325,36 @@ def get_alerts(
     min_level: int = 0,
     agent_id: Optional[str] = None,
     limit: int = 100,
+    *,
+    exclude_agent_id: Optional[str] = None,
+    max_level: Optional[int] = None,
+    hostname: Optional[str] = None,
+    source_ip: Optional[str] = None,
+    rule_id: Optional[int] = None,
+    status: Optional[str] = None,
+    since: Optional[datetime] = None,
+    until: Optional[datetime] = None,
 ) -> list[dict]:
     stmt = select(DetectionAlert).where(DetectionAlert.level >= min_level)
 
     if agent_id:
         stmt = stmt.where(DetectionAlert.agent_id == agent_id)
+    if exclude_agent_id:
+        stmt = stmt.where(DetectionAlert.agent_id != exclude_agent_id)
+    if max_level is not None:
+        stmt = stmt.where(DetectionAlert.level <= max_level)
+    if hostname:
+        stmt = stmt.where(DetectionAlert.hostname.ilike(f"%{hostname}%"))
+    if source_ip:
+        stmt = stmt.where(DetectionAlert.source_ip == source_ip)
+    if rule_id is not None:
+        stmt = stmt.where(DetectionAlert.rule_id == rule_id)
+    if status:
+        stmt = stmt.where(DetectionAlert.status == status)
+    if since is not None:
+        stmt = stmt.where(DetectionAlert.ts >= since)
+    if until is not None:
+        stmt = stmt.where(DetectionAlert.ts <= until)
 
     stmt = stmt.order_by(DetectionAlert.id.desc()).limit(max(1, min(limit, 1000)))
 

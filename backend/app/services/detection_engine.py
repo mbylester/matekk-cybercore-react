@@ -23,7 +23,7 @@ def analyze(
         if not m:
             continue
  
-        ip = m.groupdict().get("ip")
+        ip = m.groupdict().get("ip") or ev.src_ip
         save(batch.agent_id, batch.hostname, ev.ts,
              rule["id"], rule["level"], rule["desc"], ip, ev.log)
         fired += 1
@@ -51,7 +51,15 @@ def _correlate(
         q.popleft()
     if len(q) < corr["count"]:
         return 0
-    save(batch.agent_id, batch.hostname, ev.ts, corr["id"], corr["level"],
-         corr["desc"], ip, f"{len(q)} events in {corr['window']}s from {ip}")
+    save(
+        batch.agent_id,
+        batch.hostname,
+        ev.ts,
+        corr["id"],
+        corr["level"],
+        corr["desc"],
+        ip,
+        f"{len(q)} events in {corr['window']}s from {ip}; {ev.log}",
+    )
     q.clear()  # avoid re-alerting on every following event
     return 1

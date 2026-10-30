@@ -38,7 +38,7 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 |---|---|---|
 | Overview | **Dashboard** | KPI cards (open cases, assigned alerts, MTTD, MTTR), 7-day alert volume, severity donut, threat-level gauge, live operations feed, analyst workload and SLA, top ATT&CK techniques, recent alerts and open cases |
 | Overview | **Threat Map** | Global attack map with animated arcs, top origins, attack types, plus a network topology tab and defense-stack coverage |
-| Investigation | **Alerts** | Sortable, filterable alerts persisted from detection-agent events in Supabase; includes evidence and CSV export |
+| Investigation | **Alerts** | Advanced hunting across severity, status, source, host, IP, rule, and time; related-event timelines, rule explanations, and CSV/JSON investigation exports |
 | Investigation | **Detection Agents** | Supabase-backed agent status and rule-based detection alerts |
 | Investigation | **Cases** | Supabase-backed case management with persistent status, owner, and notes |
 | Investigation | **Search (SIEM)** | SPL-style query box wired to `POST /api/search` (stub) |
@@ -55,6 +55,7 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 - **Richer dashboard:** a security posture banner, KPI trend sparklines with week-over-week deltas, six quick-stat tiles, a mini attack map, kill chain progress, top attackers, most targeted assets, alerts by source, and a 7-day by hour alert heatmap. Everything is clickable.
 - **Integrations page:** health cards for Splunk, DFIR-IRIS, Shuffle, CrowdStrike, Wazuh, VirusTotal, AbuseIPDB and OTX, with test connection and enable/disable.
 - **Alerts CSV export** of the currently filtered list.
+- **Advanced alert investigations:** combine host, source IP, rule, severity, status, source type, and time-range filters; open an alert for related-event timelines, rule explanations, and safe analyst checks; export filtered evidence to CSV or a structured JSON investigation report.
 
 **Interactive features (v0.5)**
 
@@ -93,7 +94,7 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 - **Python 3.10 or newer**
 - **Node.js 18 or newer** (check with `node -v`)
 - Two terminals: one for the backend, one for the frontend
-- A configured PostgreSQL database for the persisted detection data
+- A configured PostgreSQL database for persisted detection data (optional for a local dashboard demo)
 
 ### 1. Start the backend
 
@@ -104,10 +105,19 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 ```
 
-Create `backend\.env` with your PostgreSQL `DATABASE_URL`, a private `SIEM_KEY`,
-a separate private `EVENT_READ_KEY`, and `EVENT_RETENTION_DAYS=30`, then apply
-migrations. Follow the [Backend Guide](backend-guide.md) for database setup.
-Start FastAPI:
+For a local dashboard demo, you can skip the database configuration: the
+backend creates `backend\cybercore.sqlite` automatically. This local database
+starts empty, so alerts and cases appear after they are ingested or created.
+For this mode, skip the migration command and start FastAPI directly:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload --port 8000
+```
+
+For persistent PostgreSQL data, create `backend\.env` with `DATABASE_URL`, a
+private `SIEM_KEY`, a separate private `EVENT_READ_KEY`, and
+`EVENT_RETENTION_DAYS=30`, then apply migrations. Follow the
+[Backend Guide](backend-guide.md) for database setup:
 
 ```powershell
 .\.venv\Scripts\python.exe -m alembic -c backend\alembic.ini upgrade head

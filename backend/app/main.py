@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 
 from .api.routes.dashboard import broadcast
 from .api.routes.router import router
-from .core.config import EVENT_RETENTION_DAYS
+from .core.config import EVENT_RETENTION_DAYS, SIMULATED_ATTACKS_ENABLED
 from .data.mock_store import state
 from .queue.redis_stream import (
     REDIS_EVENT_QUEUE_ENABLED,
@@ -19,6 +19,14 @@ from .queue.redis_stream import (
     run_event_queue_worker,
 )
 from .repositories import database
+from .services.simulator import (
+    SIMULATED_ATTACKER_IP,
+    SIMULATED_TARGET_IP,
+    SIMULATION_HOSTNAME,
+    SIMULATION_INTERVAL_SECONDS,
+    run_simulated_attack_cycle,
+    scenario_count,
+)
 
 # REDIS_EVENT_QUEUE_ENABLED is defined in app.queue.redis_stream
 
@@ -49,12 +57,37 @@ async def _event_retention_loop():
         await asyncio.sleep(24 * 60 * 60)
 
 
+async def _simulated_attack_loop():
+    scenario_index = 0
+    while True:
+        try:
+            result = await asyncio.to_thread(
+                run_simulated_attack_cycle, scenario_index
+            )
+            logger.info(
+                "Synthetic-only detection cycle completed: %s events, %s alerts, "
+                "scenario=%s, attacker=%s, target=%s",
+                result["events"],
+                result["alerts"],
+                result["scenario"],
+                SIMULATED_ATTACKER_IP,
+                result["target"],
+            )
+        except Exception:
+            logger.exception("Synthetic detection cycle failed")
+        else:
+            scenario_index = (scenario_index + 1) % scenario_count()
+        await asyncio.sleep(SIMULATION_INTERVAL_SECONDS)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     tasks = [
         asyncio.create_task(_feed_loop()),
         asyncio.create_task(_event_retention_loop()),
     ]
+    if SIMULATED_ATTACKS_ENABLED:
+        tasks.append(asyncio.create_task(_simulated_attack_loop()))
     worker_stop = threading.Event()
     worker_thread = None
     if REDIS_EVENT_QUEUE_ENABLED:
@@ -99,6 +132,14 @@ def health():
         "ok": True,
         "ready": dependencies_ready,
         "database_available": database_available,
+        "simulation": {
+            "enabled": SIMULATED_ATTACKS_ENABLED,
+            "interval_seconds": SIMULATION_INTERVAL_SECONDS,
+            "mode": "synthetic events only",
+            "attacker_ip": SIMULATED_ATTACKER_IP,
+            "target_hostname": SIMULATION_HOSTNAME,
+            "target_ip": SIMULATED_TARGET_IP,
+        },
     }
     if REDIS_EVENT_QUEUE_ENABLED:
         queue = queue_status()

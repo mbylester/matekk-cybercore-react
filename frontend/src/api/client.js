@@ -67,7 +67,16 @@ export const detectionAgentApi = {
     return { ...payload, httpStatus: response.status };
   },
   agents: () => get("/detection/agents"),
-  alerts: () => get("/detection/alerts")
+  alerts: (filters = {}) => {
+    const query = new URLSearchParams();
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== "") {
+        query.set(key, String(value));
+      }
+    });
+    const suffix = query.toString();
+    return get(`/detection/alerts${suffix ? `?${suffix}` : ""}`);
+  }
 };
 
 /**

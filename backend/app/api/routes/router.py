@@ -1,18 +1,17 @@
 """HTTP API endpoints."""
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import datetime
+from typing import Literal, Optional
 
 import time
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query
 from pydantic import ValidationError
 
-from ...core.config import OCSF_DEVICE_TYPE_ID
 from ...repositories import database
 from ...services.detection_engine import analyze, Batch
 from ...core.security import require_event_read_key, require_key
 from ...ingestion.normalization import normalize_event
-from ...ingestion.ocsf import to_ocsf
+from ...ingestion.records import event_records as _event_records
 from ...models.detection import Batch as DetectionBatch
 from .dashboard import router as dashboard_router
 
@@ -28,33 +27,6 @@ router.include_router(dashboard_router)
 FLUENT_BIT_MAX_RECORDS = 5000
 INGESTION_BATCH_SIZE = 500
 QUEUE_FULL_THRESHOLD_MULTIPLIER = 4
-
-
-def _event_records(batch: DetectionBatch) -> list[dict]:
-    """Prepare retained normalized records and OCSF mappings for one batch."""
-    records = []
-    for event in batch.events:
-        normalized = event.model_dump(mode="json", exclude_none=True)
-        normalized["hostname"] = event.hostname or batch.hostname
-        normalized["device_type_id"] = OCSF_DEVICE_TYPE_ID
-        source_type = event.source_type or event.source
-        try:
-            ocsf_event = to_ocsf(normalized)
-        except ValueError:
-            # Keep the normalized source record even when that event variant
-            # cannot be represented by one of the currently supported OCSF maps.
-            ocsf_event = None
-        records.append(
-            {
-                "agent_id": batch.agent_id,
-                "hostname": event.hostname or batch.hostname,
-                "event_time": datetime.fromtimestamp(event.event_time, tz=timezone.utc),
-                "source_type": source_type,
-                "normalized_event": normalized,
-                "ocsf_event": ocsf_event,
-            }
-        )
-    return records
 
 
 @router.post("/events", dependencies=[Depends(require_key)])
@@ -182,10 +154,54 @@ def list_ingested_events(
 @router.get("/detection/alerts")
 def list_alerts(
     min_level: int = Query(default=0, ge=0, le=15),
+    max_level: Optional[int] = Query(default=None, ge=0, le=15),
     agent_id: Optional[str] = None,
+    exclude_agent_id: Optional[str] = None,
+    hostname: Optional[str] = Query(default=None, max_length=128),
+    source_ip: Optional[str] = Query(default=None, max_length=45),
+    rule_id: Optional[int] = Query(default=None, ge=1),
+    status: Optional[Literal["new", "acknowledged", "investigating", "closed"]] = None,
+    since: Optional[datetime] = None,
+    until: Optional[datetime] = None,
     limit: int = Query(default=100, ge=1, le=1000),
 ):
-    return database.get_alerts(min_level, agent_id, limit)
+    if max_level is not None and min_level > max_level:
+        raise HTTPException(
+            status_code=422,
+            detail="min_level must be less than or equal to max_level",
+        )
+    if since is not None and until is not None and since > until:
+        raise HTTPException(
+            status_code=422,
+            detail="since must be earlier than or equal to until",
+        )
+    if not any(
+        (
+            max_level is not None,
+            exclude_agent_id,
+            hostname,
+            source_ip,
+            rule_id is not None,
+            status,
+            since,
+            until,
+        )
+    ):
+        return database.get_alerts(min_level, agent_id, limit)
+
+    return database.get_alerts(
+        min_level,
+        agent_id,
+        limit,
+        exclude_agent_id=exclude_agent_id,
+        max_level=max_level,
+        hostname=hostname,
+        source_ip=source_ip,
+        rule_id=rule_id,
+        status=status,
+        since=since,
+        until=until,
+    )
 
 
 @router.get("/detection/agents")

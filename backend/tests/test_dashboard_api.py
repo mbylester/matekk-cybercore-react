@@ -134,6 +134,81 @@ def test_alert_and_case_mutations_are_persisted(supabase_test_database):
     assert client.patch("/api/cases/missing", json={}).status_code == 404
 
 
+def test_detection_alert_hunting_filters(supabase_test_database):
+    from datetime import datetime, timedelta, timezone
+
+    seed_detection_alert()
+    with database.SessionLocal() as session:
+        session.add_all(
+            [
+                DetectionAlert(
+                    id=1160,
+                    agent_id="test-agent",
+                    hostname="PC-06",
+                    ts=datetime.now(timezone.utc),
+                    rule_id=3002,
+                    level=12,
+                    status="investigating",
+                    description="Critical system file changed",
+                    source_ip="192.0.2.55",
+                    log="SIMULATION ONLY: modified /etc/shadow",
+                ),
+                DetectionAlert(
+                    id=1161,
+                    agent_id="test-agent",
+                    hostname="server-02",
+                    ts=datetime.now(timezone.utc),
+                    rule_id=3001,
+                    level=7,
+                    status="new",
+                    description="Monitored file changed",
+                    source_ip="192.0.2.55",
+                    log="modified: /tmp/demo",
+                ),
+            ]
+        )
+        session.commit()
+
+    response = client.get(
+        "/api/detection/alerts",
+        params={
+            "hostname": "pc-06",
+            "source_ip": "192.0.2.55",
+            "rule_id": 3002,
+            "status": "investigating",
+            "min_level": 12,
+            "max_level": 15,
+            "since": (datetime.now(timezone.utc) - timedelta(days=1)).isoformat(),
+            "limit": 1000,
+        },
+    )
+
+    assert response.status_code == 200
+    alerts = response.json()
+    assert len(alerts) == 1
+    assert alerts[0]["id"] == 1160
+
+    live_only = client.get(
+        "/api/detection/alerts",
+        params={"exclude_agent_id": "test-agent"},
+    )
+    assert live_only.status_code == 200
+    assert live_only.json() == []
+
+
+def test_detection_alert_hunting_rejects_reversed_ranges(supabase_test_database):
+    response = client.get(
+        "/api/detection/alerts",
+        params={
+            "since": "2026-10-29T12:00:00Z",
+            "until": "2026-10-28T12:00:00Z",
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"] == "since must be earlier than or equal to until"
+
+
 def test_ingested_detection_alert_is_saved_and_listed(supabase_test_database, monkeypatch):
     import fakeredis
     import importlib

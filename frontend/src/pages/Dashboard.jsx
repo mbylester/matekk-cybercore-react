@@ -36,6 +36,7 @@ export default function Dashboard({ onOpenPalette }) {
   const [agents, setAgents] = useState([]);
   const [fastApiConnected, setFastApiConnected] = useState(false);
   const [serviceHealth, setServiceHealth] = useState(null);
+  const [alertTelemetryAvailable, setAlertTelemetryAvailable] = useState(null);
   const [mitre, setMitre] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState(null);
@@ -55,9 +56,14 @@ export default function Dashboard({ onOpenPalette }) {
         if (index === 0) {
           setServiceHealth(result.status === "fulfilled" ? result.value : null);
           setFastApiConnected(result.status === "fulfilled" && result.value.ready === true);
+        } else if (index === 2) {
+          setAlertTelemetryAvailable(result.status === "fulfilled");
+          if (result.status === "fulfilled") {
+            setAlerts(result.value.map(toDashboardAlert));
+          }
         } else if (result.status === "fulfilled") {
           const setter = [null, setAgents, setAlerts, setCases][index];
-          setter(index === 2 ? result.value.map(toDashboardAlert) : result.value);
+          setter(result.value);
         }
       });
       setUpdatedAt(new Date());
@@ -205,6 +211,15 @@ export default function Dashboard({ onOpenPalette }) {
               <HealthRow label="PostgreSQL" ready={serviceHealth?.database_available} detail={serviceHealth?.database_available ? "Available" : serviceHealth ? "Unavailable" : "Unknown"} />
               {serviceHealth?.queue && <HealthRow label="Redis" ready={serviceHealth.queue.redis_available} detail={serviceHealth.queue.redis_available ? "Available" : "Unavailable"} />}
               {serviceHealth?.queue && <HealthRow label="Queue worker" ready={serviceHealth.queue.worker_alive} detail={serviceHealth.queue.worker_alive ? "Heartbeat seen" : "No recent heartbeat"} />}
+              <HealthRow
+                label="Synthetic detections"
+                ready={serviceHealth?.simulation?.enabled === true ? true : null}
+                detail={serviceHealth?.simulation?.enabled
+                  ? `Every ${Math.round(serviceHealth.simulation.interval_seconds / 60)} min · ${serviceHealth.simulation.attacker_ip} to ${serviceHealth.simulation.target_hostname} (${serviceHealth.simulation.target_ip})`
+                  : serviceHealth?.simulation
+                    ? "Disabled for this database"
+                    : "Unknown"}
+              />
               <Typography sx={{ pt: 0.5, color: fastApiConnected ? colors.ok : colors.warn, fontSize: 12, fontWeight: 700 }}>
                 {fastApiConnected ? "Ready to accept and process events" : serviceHealth ? "Not ready — inspect unavailable dependencies" : "Backend is unreachable"}
               </Typography>
@@ -324,7 +339,17 @@ export default function Dashboard({ onOpenPalette }) {
 
       <Paper sx={{ p: "20px 22px", borderRadius: "16px", mb: 2.5, background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
         <PanelHead title="Recent backend detections" meta={`${alerts.length} latest records returned`} />
-        <AlertsTable data={alerts.slice(0, 6)} onRowClick={setSelected} />
+        {alerts.length ? (
+          <AlertsTable data={alerts.slice(0, 6)} onRowClick={setSelected} />
+        ) : (
+          <Typography sx={{ py: 3, textAlign: "center", color: colors.textFaint, fontSize: 13 }}>
+            {alertTelemetryAvailable === null
+              ? "Loading detection alerts…"
+              : alertTelemetryAvailable
+                ? "No detections have been reported yet."
+                : "Detection alerts are unavailable. Check the backend connection."}
+          </Typography>
+        )}
       </Paper>
 
       <Paper sx={{ p: "20px 22px", borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
@@ -377,11 +402,18 @@ function toDashboardAlert(alert) {
     id: String(alert.id),
     title: alert.description,
     classification: `Rule #${alert.rule_id} · ${alert.agent_id}`,
+    ruleId: alert.rule_id,
+    agentId: alert.agent_id,
     attacker: alert.source_ip || "Unknown",
+    sourceIp: alert.source_ip || "",
     target: alert.hostname || "Unknown",
+    hostname: alert.hostname || "",
     severity,
+    level: alert.level,
     status: alert.status || "new",
-    source: "FastAPI detection",
+    source: alert.agent_id === "simulated-pc-06"
+      ? "SIMULATION ONLY · Synthetic event"
+      : "FastAPI detection",
     time: Number.isNaN(parsedTime.getTime()) ? "" : parsedTime.toISOString(),
     evidence: alert.log
   };

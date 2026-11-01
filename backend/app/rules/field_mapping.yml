@@ -35,3 +35,19 @@ transformations:
       ProcessGuid: process_guid
       ParentProcessGuid: parent_process_guid
       LogonType: logon_type
+      ProcessName: process_name
+      AuthenticationPackageName: authentication_package_name
+      LogonProcessName: logon_process_name
+      PrivilegeList: privilege_list
+      TicketEncryptionType: ticket_encryption_type
+      PreAuthType: pre_auth_type
+      TargetServerName: target_server_name
+      Status: status
+      SubStatus: sub_status
+      KeyName: key_name
+      TargetObject: target_object
+      ServicePrincipalName: service_principal_name
+      SourceIp: src_ip
+      SourceNetworkAddress: src_ip
+      Hashes: hashes
+      log: log

@@ -14,6 +14,7 @@ import { useLiveConnection } from "../context/LiveContext.jsx";
 import { colors } from "../theme.js";
 import { severityColor, statusColor } from "../lib/badges.js";
 import { useToast } from "../context/Toast.jsx";
+import CaseEvidenceFiles from "../components/CaseEvidenceFiles.jsx";
 
 const OWNERS = ["Tier 1 Analyst", "Tier 2 Analyst", "Threat Hunter", "Incident Responder"];
 
@@ -207,6 +208,7 @@ export default function Cases({ onOpenPalette }) {
               <TextField size="small" multiline minRows={2} label="Description (optional)" value={evidenceDraft.description} onChange={event => setEvidenceDraft(prev => ({ ...prev, description: event.target.value }))} />
               <Button variant="outlined" disabled={!evidenceDraft.title.trim() || !evidenceDraft.uri.trim() || saving} onClick={addEvidence}>Add evidence reference</Button>
             </Stack>
+            <CaseEvidenceFiles caseId={selected.id} />
             <Typography sx={{ fontSize: 11, letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 0.8 }}>STATUS & AUDIT HISTORY</Typography>
             {historyError && <Typography role="alert" sx={{ fontSize: 12, color: colors.crit, mb: 1 }}>{historyError}</Typography>}
             <Stack gap={0.8} sx={{ mb: 2.5, maxHeight: 240, overflowY: "auto" }}>

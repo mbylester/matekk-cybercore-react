@@ -97,7 +97,9 @@ def test_alert_created_trigger_is_queued_atomically_and_synthetic_stays_dry_run(
             {"id": "notify", "type": "notify", "params": {"text": "Alert $trigger.alert_id"}}
         ]}, enabled=True, mode="native", dry_run_default=False)
     database.save_alert("test-agent", "test-host", 1_800_000_000, 44, 8,
-        "Synthetic workflow trigger", "8.8.8.8", "safe test event", synthetic=True)
+        "Synthetic workflow trigger", "8.8.8.8", "safe test event", synthetic=True,
+        threat_intel_matches=[{"type": "ip", "value": "8.8.8.8",
+                               "source": "test-feed", "confidence": 91}])
     with database.SessionLocal() as session:
         executions = session.query(SoarExecution).filter_by(workflow_id=workflow["id"]).all()
         assert len(executions) == 1
@@ -105,6 +107,10 @@ def test_alert_created_trigger_is_queued_atomically_and_synthetic_stays_dry_run(
         assert executions[0].synthetic is True
         assert executions[0].dry_run is True
         assert executions[0].input["trigger"]["alert"]["level"] == 8
+        assert executions[0].input["trigger"]["alert"]["threat_intel_confidence"] == 91
+        assert executions[0].input["trigger"]["alert"]["threat_intel_matches"][0][
+            "source"
+        ] == "test-feed"
         execution_id = executions[0].id
     assert asyncio.run(soar.process_one_queued_workflow("test-worker")) is True
     with database.SessionLocal() as session:

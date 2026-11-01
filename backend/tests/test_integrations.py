@@ -12,7 +12,20 @@ from app.services import response_actions, threat_intel
 client = TestClient(app)
 
 
-def test_private_ip_lookup_is_rejected_without_provider_call(monkeypatch):
+@pytest.mark.parametrize(
+    "indicator",
+    [
+        "10.1.2.3",
+        "198.51.100.10",
+        "203.0.113.10",
+        "192.0.2.10",
+        "240.0.0.1",
+        "127.0.0.1",
+        "::1",
+        "2001:db8::1",
+    ],
+)
+def test_non_public_ip_lookup_is_rejected_without_provider_call(monkeypatch, indicator):
     calls = []
 
     class UnexpectedClient:
@@ -24,7 +37,7 @@ def test_private_ip_lookup_is_rejected_without_provider_call(monkeypatch):
 
     response = client.post(
         "/api/threat-intel/abuseipdb",
-        json={"indicator": "10.1.2.3"},
+        json={"indicator": indicator},
     )
 
     assert response.status_code == 422
@@ -90,6 +103,9 @@ def test_public_ip_lookup_persists_provider_evidence(monkeypatch):
         threat_intel.database,
         "get_threat_intel_lookup",
         lambda _indicator: None,
+    )
+    monkeypatch.setattr(
+        threat_intel.database, "record_threat_intel_external_request", lambda *_args: None
     )
 
     def save_lookup(indicator, confidence, looked_up_at, expires_at, evidence, actor):
@@ -185,6 +201,9 @@ def test_abuseipdb_rate_limit_returns_clear_provider_error(monkeypatch):
         threat_intel.database,
         "get_threat_intel_lookup",
         lambda _indicator: None,
+    )
+    monkeypatch.setattr(
+        threat_intel.database, "record_threat_intel_external_request", lambda *_args: None
     )
 
     response = client.post(

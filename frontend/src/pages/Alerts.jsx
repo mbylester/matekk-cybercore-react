@@ -69,6 +69,10 @@ export default function Alerts({ onOpenPalette }) {
   const [caseOptions, setCaseOptions] = useState([]);
   const [history, setHistory] = useState([]);
   const [historyError, setHistoryError] = useState("");
+  const [feedback, setFeedback] = useState(null);
+  const [feedbackReason, setFeedbackReason] = useState("");
+  const [feedbackError, setFeedbackError] = useState("");
+  const [savingFeedback, setSavingFeedback] = useState(false);
   const [error, setError] = useState("");
   const [updatingError, setUpdatingError] = useState("");
   const severityFilter = params.get("severity") || "all";
@@ -106,6 +110,9 @@ export default function Alerts({ onOpenPalette }) {
     if (!selected) {
       setHistory([]);
       setHistoryError("");
+      setFeedback(null);
+      setFeedbackReason("");
+      setFeedbackError("");
       return;
     }
     let active = true;
@@ -114,6 +121,23 @@ export default function Alerts({ onOpenPalette }) {
       .then(items => { if (active) setHistory(items); })
       .catch(err => {
         if (active) setHistoryError(err instanceof Error ? err.message : "Could not load alert history.");
+      });
+    return () => { active = false; };
+  }, [selected?.id]);
+
+  useEffect(() => {
+    if (!selected) return undefined;
+    let active = true;
+    setFeedbackError("");
+    api.detectionFeedback(selected.id)
+      .then(record => {
+        if (active) {
+          setFeedback(record);
+          setFeedbackReason(record?.reason || "");
+        }
+      })
+      .catch(err => {
+        if (active) setFeedbackError(err instanceof Error ? err.message : "Could not load analyst feedback.");
       });
     return () => { active = false; };
   }, [selected?.id]);
@@ -192,6 +216,27 @@ export default function Alerts({ onOpenPalette }) {
       toast("Alert case link was not saved.", { severity: "error" });
     } finally {
       setSavingCase(false);
+    }
+  }
+
+  async function submitFeedback(verdict) {
+    if (!selected) return;
+    setSavingFeedback(true);
+    setFeedbackError("");
+    try {
+      const record = await api.submitDetectionFeedback(selected.id, {
+        verdict,
+        reason: feedbackReason.trim()
+      });
+      setFeedback(record);
+      setFeedbackReason(record.reason);
+      toast(`Analyst feedback saved as ${verdict.replaceAll("_", " ")}.`, { severity: "success" });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not save analyst feedback.";
+      setFeedbackError(message);
+      toast("Analyst feedback was not saved.", { severity: "error" });
+    } finally {
+      setSavingFeedback(false);
     }
   }
 
@@ -282,8 +327,14 @@ export default function Alerts({ onOpenPalette }) {
         caseOptions={caseOptions}
         history={history}
         historyError={historyError}
+        feedback={feedback}
+        feedbackReason={feedbackReason}
+        feedbackError={feedbackError}
         saving={savingStatus}
         savingCase={savingCase}
+        savingFeedback={savingFeedback}
+        onFeedbackReasonChange={setFeedbackReason}
+        onFeedback={submitFeedback}
         onCaseChange={updateCaseLink}
         onClose={() => { setSelected(null); setParams(previous => { const next = new URLSearchParams(previous); next.delete("id"); return next; }); }}
         onStatusChange={updateStatus}

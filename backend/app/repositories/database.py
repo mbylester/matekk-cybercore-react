@@ -4,6 +4,8 @@ from copy import deepcopy
 from pathlib import Path
 import json
 import hashlib
+import re
+import uuid
 from typing import Any, Callable, Optional, TypeVar
 
 from sqlalchemy import (
@@ -26,7 +28,9 @@ from sqlalchemy.orm import selectinload, sessionmaker
 from ..core.config import DATABASE_URL, EVENT_RETENTION_DAYS
 from ..models.database_models import (
     Agent, ApplicationState, AuditLog, Case, CaseEvidence, CaseNote,
-    DetectionAlert, IngestedEvent, ProcessedQueueMessage, SoarExecution, SoarWorkflow, ThreatIntelLookup,
+    DetectionAlert, DetectionIncident, EntityRiskState, IngestedEvent,
+    ProcessedQueueMessage, SoarExecution, SoarWorkflow, ThreatIntelFeedState,
+    ThreatIntelIndicator, ThreatIntelLookup,
 )
 from ..models.soar_models import (SoarConnector, SoarExecutionEvent, SoarOutbox,
                                   SoarStepRun, SoarWorkflowVersion)
@@ -47,6 +51,16 @@ SEVERITY_LEVELS = {"low": 3, "medium": 6, "high": 10, "critical": 13}
 _DASHBOARD_STATE_KEY = "dashboard"
 _SEED_PATH = Path(__file__).resolve().parents[1] / "data" / "mock_data.json"
 _STATE_RESULT = TypeVar("_STATE_RESULT")
+_ENTITY_RISK_HALF_LIFE_SECONDS = 6 * 60 * 60
+_ENTITY_RISK_RETENTION_DAYS = 30
+_MAX_ENTITY_RISK_STATES = 100_000
+_INCIDENT_WINDOW_SECONDS = 10 * 60
+_MAX_INCIDENT_TIMELINE_ENTRIES = 200
+_MAX_INCIDENT_FINGERPRINTS = 2_000
+
+
+class IncidentCaseConflict(ValueError):
+    """An incident contains alerts that are already assigned to another case."""
 
 
 def _seed_application_state() -> dict:
@@ -194,6 +208,7 @@ def _serialize_case(case: Case) -> dict:
 
 
 def _serialize_alert(alert: DetectionAlert) -> dict:
+    intel_matches = alert.threat_intel_matches or []
     return {
         "id": alert.id,
         "ts": alert.ts,
@@ -209,7 +224,302 @@ def _serialize_alert(alert: DetectionAlert) -> dict:
         "synthetic": alert.synthetic,
         "user_name": alert.user_name,
         "case_id": f"C-{alert.case_id:03d}" if alert.case_id else None,
+        "incident_id": alert.incident_id,
+        "risk_scores": alert.risk_scores or {},
+        "threat_intel_matches": intel_matches,
+        "threat_intel_confidence": max(
+            (int(match.get("confidence", 0)) for match in intel_matches),
+            default=None,
+        ),
     }
+
+
+def _serialize_incident(incident: DetectionIncident) -> dict:
+    return {
+        "id": incident.id,
+        "title": incident.title,
+        "hostname": incident.hostname,
+        "status": incident.status,
+        "severity": _severity(incident.level),
+        "level": incident.level,
+        "risk_score": round(incident.risk_score, 2),
+        "started_at": _as_utc(incident.started_at).isoformat(),
+        "last_seen": _as_utc(incident.last_seen).isoformat(),
+        "synthetic": bool(incident.synthetic),
+        "alert_count": incident.alert_count,
+        "entities": incident.entities or {},
+        "mitre_techniques": incident.mitre_techniques or [],
+        "timeline": incident.event_timeline or [],
+        "case_id": f"C-{incident.case_id:03d}" if incident.case_id else None,
+    }
+
+
+def _as_utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+
+
+def _entity_risk_values(alert: DetectionAlert) -> list[tuple[str, str]]:
+    entities = [("host", alert.hostname)]
+    if alert.user_name:
+        entities.append(("user", alert.user_name))
+    if alert.source_ip:
+        entities.append(("source_ip", alert.source_ip))
+    return [
+        (entity_type, value[:256].casefold())
+        for entity_type, value in entities
+        if value and value.strip()
+    ]
+
+
+def _update_entity_risk(session, alert: DetectionAlert) -> dict[str, float]:
+    event_time = _as_utc(alert.ts)
+    observed_at = datetime.now(timezone.utc)
+    contribution = min(30.0, max(1.0, float(alert.level * 2)))
+    scores: dict[str, float] = {}
+    duplicate_id = session.scalar(
+        select(DetectionAlert.id)
+        .where(
+            DetectionAlert.id != alert.id,
+            DetectionAlert.hostname == alert.hostname,
+            DetectionAlert.ts == alert.ts,
+            DetectionAlert.rule_id == alert.rule_id,
+            DetectionAlert.level == alert.level,
+            DetectionAlert.event_id == alert.event_id,
+            DetectionAlert.source_ip == alert.source_ip,
+            DetectionAlert.user_name == alert.user_name,
+            DetectionAlert.log == alert.log,
+            DetectionAlert.synthetic.is_(bool(alert.synthetic)),
+        )
+        .limit(1)
+    )
+    for entity_type, entity_value in _entity_risk_values(alert):
+        state = session.scalar(
+            select(EntityRiskState)
+            .where(
+                EntityRiskState.entity_type == entity_type,
+                EntityRiskState.entity_value == entity_value,
+                EntityRiskState.synthetic.is_(bool(alert.synthetic)),
+            )
+            .with_for_update()
+        )
+        if duplicate_id is not None:
+            if state is not None:
+                scores[entity_type] = round(state.risk_score, 2)
+            continue
+        if state is None:
+            candidate = EntityRiskState(
+                entity_type=entity_type,
+                entity_value=entity_value,
+                synthetic=bool(alert.synthetic),
+                risk_score=contribution,
+                last_seen=event_time,
+                updated_at=observed_at,
+            )
+            try:
+                with session.begin_nested():
+                    session.add(candidate)
+                    session.flush()
+                state = candidate
+                score = contribution
+            except IntegrityError:
+                state = session.scalar(
+                    select(EntityRiskState)
+                    .where(
+                        EntityRiskState.entity_type == entity_type,
+                        EntityRiskState.entity_value == entity_value,
+                        EntityRiskState.synthetic.is_(bool(alert.synthetic)),
+                    )
+                    .with_for_update()
+                )
+                if state is None:
+                    raise
+                score = _accumulate_entity_risk(
+                    state, event_time, contribution, observed_at
+                )
+        else:
+            score = _accumulate_entity_risk(
+                state, event_time, contribution, observed_at
+            )
+        scores[entity_type] = round(score, 2)
+    return scores
+
+
+def _accumulate_entity_risk(
+    state: EntityRiskState,
+    event_time: datetime,
+    contribution: float,
+    observed_at: datetime,
+) -> float:
+    previous_time = _as_utc(state.last_seen)
+    elapsed = (event_time - previous_time).total_seconds()
+    if elapsed >= 0:
+        state.risk_score = state.risk_score * (
+            2 ** (-elapsed / _ENTITY_RISK_HALF_LIFE_SECONDS)
+        ) + contribution
+        state.last_seen = event_time
+    else:
+        state.risk_score += contribution * (
+            2 ** (elapsed / _ENTITY_RISK_HALF_LIFE_SECONDS)
+        )
+    state.risk_score = min(100.0, state.risk_score)
+    state.updated_at = observed_at
+    return state.risk_score
+
+
+def _incident_fingerprint(alert: DetectionAlert) -> str:
+    identity = {
+        "event_id": alert.event_id or "",
+        "hostname": alert.hostname.casefold(),
+        "level": alert.level,
+        "log": alert.log or "",
+        "rule_id": alert.rule_id,
+        "source_ip": alert.source_ip or "",
+        "synthetic": bool(alert.synthetic),
+        "ts": _as_utc(alert.ts).isoformat(),
+        "user_name": (alert.user_name or "").casefold(),
+    }
+    return hashlib.sha256(
+        json.dumps(identity, sort_keys=True, ensure_ascii=True).encode("utf-8")
+    ).hexdigest()
+
+
+def _incident_timeline_entry(alert: DetectionAlert, fingerprint: str) -> dict[str, Any]:
+    evidence = alert.log or ""
+    technique_values = set()
+    for match in re.findall(r"MITRE=([A-Za-z0-9.,_-]+)", evidence):
+        technique_values.update(
+            value for value in match.split(",") if value.startswith("T")
+        )
+    return {
+        "fingerprint": fingerprint,
+        "alert_id": alert.id,
+        "timestamp": _as_utc(alert.ts).isoformat(),
+        "rule_id": alert.rule_id,
+        "title": alert.description,
+        "level": alert.level,
+        "event_id": alert.event_id,
+        "source_ip": alert.source_ip,
+        "user": alert.user_name,
+        "mitre_techniques": sorted(technique_values),
+        "evidence": evidence,
+    }
+
+
+def _update_alert_incident(
+    session,
+    alert: DetectionAlert,
+    risk_scores: dict[str, float],
+) -> DetectionIncident | None:
+    event_time = _as_utc(alert.ts)
+    lower_bound = event_time - timedelta(seconds=_INCIDENT_WINDOW_SECONDS)
+    upper_bound = event_time + timedelta(seconds=120)
+    nearby_alerts = session.scalars(
+        select(DetectionAlert)
+        .where(
+            DetectionAlert.hostname == alert.hostname,
+            DetectionAlert.synthetic.is_(bool(alert.synthetic)),
+            DetectionAlert.ts >= lower_bound,
+            DetectionAlert.ts <= upper_bound,
+        )
+        .order_by(DetectionAlert.ts, DetectionAlert.id)
+        .limit(500)
+    ).all()
+    distinct: dict[str, DetectionAlert] = {}
+    for row in nearby_alerts:
+        distinct.setdefault(_incident_fingerprint(row), row)
+    if not distinct:
+        distinct[_incident_fingerprint(alert)] = alert
+
+    incident = session.scalar(
+        select(DetectionIncident)
+        .where(
+            DetectionIncident.hostname == alert.hostname,
+            DetectionIncident.synthetic.is_(bool(alert.synthetic)),
+            DetectionIncident.last_seen >= lower_bound,
+            DetectionIncident.started_at <= upper_bound,
+        )
+        .order_by(DetectionIncident.last_seen.desc())
+        .limit(1)
+        .with_for_update()
+    )
+    if incident is None and len(distinct) < 2 and alert.level < 10 and max(
+        risk_scores.values(), default=0.0
+    ) < 20:
+        return None
+
+    if incident is None:
+        incident = DetectionIncident(
+            incident_key=uuid.uuid4().hex,
+            hostname=alert.hostname,
+            title=f"Correlated detection activity on {alert.hostname}"[:256],
+            status="open",
+            level=alert.level,
+            risk_score=max(risk_scores.values(), default=0.0),
+            started_at=event_time,
+            last_seen=event_time,
+            synthetic=bool(alert.synthetic),
+            alert_count=0,
+            event_timeline=[],
+            event_fingerprints=[],
+            entities={},
+            mitre_techniques=[],
+        )
+        session.add(incident)
+        session.flush()
+
+    fingerprints = list(incident.event_fingerprints or [])
+    fingerprint_set = set(fingerprints)
+    timeline = list(incident.event_timeline or [])
+    for fingerprint, row in distinct.items():
+        if fingerprint in fingerprint_set:
+            continue
+        fingerprints.append(fingerprint)
+        fingerprint_set.add(fingerprint)
+        timeline.append(_incident_timeline_entry(row, fingerprint))
+    timeline.sort(key=lambda item: (item["timestamp"], item["alert_id"]))
+    incident.event_timeline = timeline[-_MAX_INCIDENT_TIMELINE_ENTRIES:]
+    incident.event_fingerprints = fingerprints[-_MAX_INCIDENT_FINGERPRINTS:]
+    incident.alert_count = min(len(fingerprints), _MAX_INCIDENT_FINGERPRINTS)
+    if timeline:
+        incident.started_at = min(
+            _as_utc(incident.started_at),
+            datetime.fromisoformat(timeline[0]["timestamp"]),
+        )
+        incident.last_seen = max(
+            _as_utc(incident.last_seen),
+            datetime.fromisoformat(timeline[-1]["timestamp"]),
+        )
+    incident.level = max(
+        [incident.level, *(row.level for row in distinct.values())]
+    )
+    incident.risk_score = max(
+        incident.risk_score, max(risk_scores.values(), default=0.0)
+    )
+    entities = dict(incident.entities or {})
+    entities["host"] = alert.hostname
+    if alert.user_name:
+        entities["users"] = sorted(
+            set(entities.get("users", [])) | {alert.user_name}
+        )[-_MAX_INCIDENT_TIMELINE_ENTRIES:]
+    if alert.source_ip:
+        entities["source_ips"] = sorted(
+            set(entities.get("source_ips", [])) | {alert.source_ip}
+        )[-_MAX_INCIDENT_TIMELINE_ENTRIES:]
+    incident.entities = entities
+    techniques = set(incident.mitre_techniques or [])
+    for entry in incident.event_timeline:
+        techniques.update(entry.get("mitre_techniques", []))
+    incident.mitre_techniques = sorted(techniques)
+    for row in nearby_alerts:
+        row.incident_id = incident.id
+    alert.incident_id = incident.id
+    return incident
+
+
+def _persist_alert_correlation_state(session, alerts: list[DetectionAlert]) -> None:
+    for alert in alerts:
+        alert.risk_scores = _update_entity_risk(session, alert)
+        _update_alert_incident(session, alert, alert.risk_scores)
 
 
 def _record_audit(
@@ -289,6 +599,7 @@ def save_alert(
     event_id: str = "",
     synthetic: bool = False,
     user_name: Optional[str] = None,
+    threat_intel_matches: Optional[list[dict]] = None,
 ) -> None:
     if event_id and f"EventID={event_id}" not in log:
         log = f"{log}; EventID={event_id}"
@@ -307,9 +618,11 @@ def save_alert(
                 event_id=event_id or None,
                 synthetic=synthetic,
                 user_name=user_name,
+                threat_intel_matches=threat_intel_matches,
             )
         session.add(alert)
         session.flush()
+        _persist_alert_correlation_state(session, [alert])
         _enqueue_alert_created_workflows(session, [alert])
         session.commit()
 
@@ -326,9 +639,16 @@ def _enqueue_alert_created_workflows(session, alerts: list[DetectionAlert]) -> N
             existing = session.scalar(select(SoarExecution.id).where(SoarExecution.request_id == request_id))
             if existing is not None:
                 continue
+            intel_matches = alert.threat_intel_matches or []
+            intel_confidence = max(
+                (int(match.get("confidence", 0)) for match in intel_matches),
+                default=None,
+            )
             alert_payload = {"id": alert.id, "agent_id": alert.agent_id, "hostname": alert.hostname,
                 "source_ip": alert.source_ip, "level": alert.level, "description": alert.description,
-                "synthetic": bool(alert.synthetic)}
+                "synthetic": bool(alert.synthetic),
+                "threat_intel_matches": intel_matches,
+                "threat_intel_confidence": intel_confidence}
             context = {
                 "trigger_type": "alert_created",
                 "trigger": {"type": "alert_created", "alert_id": alert.id, "alert": alert_payload,
@@ -413,11 +733,13 @@ def persist_queue_message(
                     event_id=alert.get("event_id"),
                     synthetic=bool(alert.get("synthetic", False)),
                     user_name=alert.get("user_name"),
+                    threat_intel_matches=alert.get("threat_intel_matches"),
                 )
                 for alert in alerts
             ]
             session.add_all(alert_rows)
             session.flush()
+            _persist_alert_correlation_state(session, alert_rows)
             _enqueue_alert_created_workflows(session, alert_rows)
             session.commit()
             return True
@@ -452,6 +774,36 @@ def cleanup_ingested_events(retention_days: int = EVENT_RETENTION_DAYS) -> int:
         )
         session.commit()
         return result.rowcount or 0
+
+
+def cleanup_entity_risk_states(
+    retention_days: int = _ENTITY_RISK_RETENTION_DAYS,
+    max_states: int = _MAX_ENTITY_RISK_STATES,
+) -> int:
+    """Expire stale risk state and enforce a bounded persistent entity catalog."""
+    if retention_days < 1:
+        raise ValueError("retention_days must be at least 1")
+    if max_states < 1:
+        raise ValueError("max_states must be at least 1")
+    cutoff = datetime.now(timezone.utc) - timedelta(days=retention_days)
+    with SessionLocal() as session:
+        removed = session.execute(
+            delete(EntityRiskState).where(EntityRiskState.updated_at < cutoff)
+        ).rowcount or 0
+        count = session.scalar(select(func.count()).select_from(EntityRiskState)) or 0
+        excess = count - max_states
+        if excess > 0:
+            stale_ids = session.scalars(
+                select(EntityRiskState.id)
+                .order_by(EntityRiskState.updated_at.asc(), EntityRiskState.id.asc())
+                .limit(excess)
+            ).all()
+            if stale_ids:
+                removed += session.execute(
+                    delete(EntityRiskState).where(EntityRiskState.id.in_(stale_ids))
+                ).rowcount or 0
+        session.commit()
+        return removed
 
 
 def get_ingested_events(
@@ -640,6 +992,170 @@ def get_alerts(
         return [_serialize_alert(alert) for alert in alerts]
 
 
+def get_detection_incidents(
+    *,
+    limit: int = 100,
+    offset: int = 0,
+    include_synthetic: bool = False,
+) -> list[dict]:
+    stmt = select(DetectionIncident)
+    if not include_synthetic:
+        stmt = stmt.where(DetectionIncident.synthetic.is_(False))
+    stmt = stmt.order_by(
+        DetectionIncident.last_seen.desc(), DetectionIncident.id.desc()
+    ).offset(max(0, offset)).limit(max(1, min(limit, 200)))
+    with SessionLocal() as session:
+        return [_serialize_incident(row) for row in session.scalars(stmt).all()]
+
+
+def get_detection_incident(
+    incident_id: int,
+    *,
+    include_synthetic: bool = False,
+) -> dict | None:
+    stmt = select(DetectionIncident).where(DetectionIncident.id == incident_id)
+    if not include_synthetic:
+        stmt = stmt.where(DetectionIncident.synthetic.is_(False))
+    with SessionLocal() as session:
+        incident = session.scalar(stmt)
+        return _serialize_incident(incident) if incident is not None else None
+
+
+def get_entity_risk_scores(
+    *,
+    limit: int = 100,
+    include_synthetic: bool = False,
+) -> list[dict]:
+    now = datetime.now(timezone.utc)
+    with SessionLocal() as session:
+        stmt = select(EntityRiskState)
+        if not include_synthetic:
+            stmt = stmt.where(EntityRiskState.synthetic.is_(False))
+        rows = session.scalars(stmt).all()
+    scored = []
+    for row in rows:
+        last_seen = _as_utc(row.last_seen)
+        age_seconds = max(0.0, (now - last_seen).total_seconds())
+        score = row.risk_score * (2 ** (-age_seconds / _ENTITY_RISK_HALF_LIFE_SECONDS))
+        if score < 0.1:
+            continue
+        scored.append(
+            {
+                "entity_type": row.entity_type,
+                "entity_value": row.entity_value,
+                "risk_score": round(score, 2),
+                "last_seen": last_seen.isoformat(),
+                "synthetic": bool(row.synthetic),
+            }
+        )
+    scored.sort(key=lambda item: (-item["risk_score"], item["entity_type"], item["entity_value"]))
+    return scored[: max(1, min(limit, 500))]
+
+
+def create_case_from_incident(
+    incident_id: int,
+    actor: dict[str, Any],
+) -> dict | None:
+    with SessionLocal() as session:
+        incident = session.scalar(
+            select(DetectionIncident)
+            .where(
+                DetectionIncident.id == incident_id,
+                DetectionIncident.synthetic.is_(False),
+            )
+            .with_for_update()
+        )
+        if incident is None:
+            return None
+        if incident.case_id is not None:
+            case = session.scalar(
+                select(Case)
+                .options(
+                    selectinload(Case.notes),
+                    selectinload(Case.alerts),
+                    selectinload(Case.evidence),
+                )
+                .where(Case.id == incident.case_id)
+            )
+            return _serialize_case(case) if case is not None else None
+
+        alerts = session.scalars(
+            select(DetectionAlert)
+            .where(
+                DetectionAlert.incident_id == incident.id,
+                DetectionAlert.id.in_(
+                    [
+                        entry["alert_id"]
+                        for entry in incident.event_timeline or []
+                        if isinstance(entry.get("alert_id"), int)
+                    ]
+                ),
+            )
+            .order_by(DetectionAlert.ts, DetectionAlert.id)
+        ).all()
+        if any(alert.case_id is not None for alert in alerts):
+            raise IncidentCaseConflict(
+                "one or more incident alerts are already linked to a case"
+            )
+
+        username = str(
+            actor.get("preferred_username") or actor.get("name") or actor["sub"]
+        )
+        case = Case(
+            title=incident.title[:128],
+            status="open",
+            level=incident.level,
+            owner=username[:64],
+            owner_sub=str(actor["sub"]),
+        )
+        session.add(case)
+        session.flush()
+        for alert in alerts:
+            alert.case_id = case.id
+            _record_audit(
+                session,
+                "alert",
+                str(alert.id),
+                "case_linked",
+                actor,
+                {"fromCaseId": None, "toCaseId": f"C-{case.id:03d}"},
+            )
+        incident.case_id = case.id
+        _record_audit(
+            session,
+            "case",
+            f"C-{case.id:03d}",
+            "case_created_from_incident",
+            actor,
+            {
+                "incidentId": incident.id,
+                "status": case.status,
+                "severity": _severity(incident.level),
+                "title": case.title,
+                "alertCount": len(alerts),
+            },
+        )
+        _record_audit(
+            session,
+            "incident",
+            str(incident.id),
+            "case_linked",
+            actor,
+            {"caseId": f"C-{case.id:03d}"},
+        )
+        session.commit()
+        saved = session.scalar(
+            select(Case)
+            .options(
+                selectinload(Case.notes),
+                selectinload(Case.alerts),
+                selectinload(Case.evidence),
+            )
+            .where(Case.id == case.id)
+        )
+        return _serialize_case(saved) if saved is not None else None
+
+
 def get_alert(alert_id: str) -> Optional[dict]:
     if not alert_id.isdecimal():
         return None
@@ -729,6 +1245,7 @@ def create_case(title: str, severity: str, actor: dict[str, Any]) -> dict:
             status="open",
             level=SEVERITY_LEVELS[severity],
             owner="Tier 1 Analyst",
+            owner_sub=str(actor["sub"]),
         )
         session.add(case)
         session.flush()
@@ -1011,6 +1528,29 @@ def save_threat_intel_lookup(
             actor_username=username,
         )
         session.add(record)
+        if confidence > 0:
+            _merge_threat_intel_indicator(
+                session,
+                {
+                    "indicator_type": "ip",
+                    "indicator_value": indicator,
+                    "source": "AbuseIPDB",
+                    "confidence": confidence,
+                    "first_seen": looked_up_at,
+                    "last_seen": looked_up_at,
+                    "expires_at": expires_at,
+                    "tags": ["abuseipdb"],
+                    "context": evidence,
+                },
+            )
+        else:
+            session.execute(
+                delete(ThreatIntelIndicator).where(
+                    ThreatIntelIndicator.indicator_type == "ip",
+                    ThreatIntelIndicator.indicator_value == indicator,
+                    ThreatIntelIndicator.source == "AbuseIPDB",
+                )
+            )
         _record_audit(
             session,
             "indicator",
@@ -1034,6 +1574,218 @@ def save_threat_intel_lookup(
             "evidence": record.evidence,
             "actorUsername": record.actor_username,
         }
+
+
+def record_threat_intel_external_request(
+    indicator: str, actor: dict[str, Any]
+) -> None:
+    with SessionLocal() as session:
+        _record_audit(
+            session,
+            "indicator",
+            indicator,
+            "threat_intel_lookup.requested",
+            actor,
+            {"source": "AbuseIPDB", "indicator": indicator},
+        )
+        session.commit()
+
+
+def _merge_threat_intel_indicator(session, item: dict[str, Any]) -> None:
+    record = session.scalar(
+        select(ThreatIntelIndicator).where(
+            ThreatIntelIndicator.indicator_type == item["indicator_type"],
+            ThreatIntelIndicator.indicator_value == item["indicator_value"],
+            ThreatIntelIndicator.source == item["source"],
+        )
+    )
+    if record is None:
+        session.add(ThreatIntelIndicator(**item))
+        return
+    record.confidence = int(item["confidence"])
+    existing_first = record.first_seen
+    existing_last = record.last_seen
+    if existing_first.tzinfo is None:
+        existing_first = existing_first.replace(tzinfo=timezone.utc)
+    if existing_last.tzinfo is None:
+        existing_last = existing_last.replace(tzinfo=timezone.utc)
+    record.first_seen = min(existing_first, item["first_seen"])
+    record.last_seen = max(existing_last, item["last_seen"])
+    record.expires_at = item["expires_at"]
+    record.tags = item.get("tags", [])
+    record.context = item.get("context")
+
+
+def upsert_threat_intel_indicators(
+    indicators: list[dict[str, Any]],
+    actor: Optional[dict[str, Any]] = None,
+) -> int:
+    if not indicators:
+        return 0
+    with SessionLocal() as session:
+        for item in indicators:
+            _merge_threat_intel_indicator(session, item)
+        if actor is not None:
+            _record_audit(
+                session,
+                "threat_intel",
+                "indicators",
+                "threat_intel.indicators.upserted",
+                actor,
+                {
+                    "count": len(indicators),
+                    "sources": sorted({str(item["source"]) for item in indicators}),
+                },
+            )
+        session.commit()
+    return len(indicators)
+
+
+def lookup_threat_intel_indicators(
+    indicators: list[tuple[str, str]],
+    now: datetime,
+) -> list[dict[str, Any]]:
+    if not indicators:
+        return []
+    predicates = [
+        (
+            ThreatIntelIndicator.indicator_type == indicator_type,
+            ThreatIntelIndicator.indicator_value == indicator_value,
+        )
+        for indicator_type, indicator_value in indicators
+    ]
+    with SessionLocal() as session:
+        rows = session.scalars(
+            select(ThreatIntelIndicator).where(
+                ThreatIntelIndicator.expires_at > now,
+                or_(
+                    *[
+                        (indicator_type_predicate & value_predicate)
+                        for indicator_type_predicate, value_predicate in predicates
+                    ]
+                ),
+            )
+        ).all()
+        return [
+            {
+                "type": row.indicator_type,
+                "value": row.indicator_value,
+                "source": row.source,
+                "confidence": row.confidence,
+                "firstSeen": row.first_seen.isoformat(),
+                "lastSeen": row.last_seen.isoformat(),
+                "expiresAt": row.expires_at.isoformat(),
+                "tags": row.tags or [],
+                "context": row.context or {},
+            }
+            for row in rows
+        ]
+
+
+def list_threat_intel_indicators(
+    indicator_type: Optional[str] = None, limit: int = 100
+) -> list[dict[str, Any]]:
+    stmt = select(ThreatIntelIndicator)
+    if indicator_type:
+        stmt = stmt.where(ThreatIntelIndicator.indicator_type == indicator_type)
+    stmt = stmt.where(ThreatIntelIndicator.expires_at > datetime.now(timezone.utc))
+    stmt = stmt.order_by(ThreatIntelIndicator.updated_at.desc()).limit(
+        max(1, min(limit, 500))
+    )
+    with SessionLocal() as session:
+        return [
+            {
+                "id": row.id,
+                "type": row.indicator_type,
+                "value": row.indicator_value,
+                "source": row.source,
+                "confidence": row.confidence,
+                "firstSeen": row.first_seen.isoformat(),
+                "lastSeen": row.last_seen.isoformat(),
+                "expiresAt": row.expires_at.isoformat(),
+                "tags": row.tags or [],
+                "context": row.context or {},
+            }
+            for row in session.scalars(stmt).all()
+        ]
+
+
+def get_threat_intel_feed_state(feed_id: str) -> Optional[dict[str, Any]]:
+    with SessionLocal() as session:
+        row = session.get(ThreatIntelFeedState, feed_id)
+        if row is None:
+            return None
+        return {
+            "feedId": row.feed_id,
+            "lastAttemptAt": row.last_attempt_at.isoformat() if row.last_attempt_at else None,
+            "lastSuccessAt": row.last_success_at.isoformat() if row.last_success_at else None,
+            "indicatorCount": row.indicator_count,
+            "lastError": row.last_error,
+        }
+
+
+def list_threat_intel_feed_states() -> list[dict[str, Any]]:
+    with SessionLocal() as session:
+        rows = session.scalars(
+            select(ThreatIntelFeedState).order_by(ThreatIntelFeedState.feed_id)
+        ).all()
+        return [
+            {
+                "feedId": row.feed_id,
+                "lastAttemptAt": row.last_attempt_at.isoformat() if row.last_attempt_at else None,
+                "lastSuccessAt": row.last_success_at.isoformat() if row.last_success_at else None,
+                "indicatorCount": row.indicator_count,
+                "lastError": row.last_error,
+            }
+            for row in rows
+        ]
+
+
+def record_threat_intel_feed_sync(
+    feed_id: str,
+    actor: dict[str, Any],
+    attempted_at: datetime,
+    *,
+    indicator_count: int = 0,
+    error: Optional[str] = None,
+) -> None:
+    with SessionLocal() as session:
+        row = session.get(ThreatIntelFeedState, feed_id)
+        if row is None:
+            row = ThreatIntelFeedState(feed_id=feed_id)
+            session.add(row)
+        row.last_attempt_at = attempted_at
+        row.last_error = error[:512] if error else None
+        if error is None:
+            row.last_success_at = attempted_at
+            row.indicator_count = indicator_count
+        _record_audit(
+            session,
+            "threat_intel_feed",
+            feed_id,
+            "threat_intel.feed.sync",
+            actor,
+            {
+                "status": "failed" if error else "success",
+                "indicatorCount": indicator_count,
+                "error": error[:256] if error else None,
+            },
+        )
+        session.commit()
+
+
+def cleanup_expired_threat_intel_indicators(
+    now: Optional[datetime] = None,
+) -> int:
+    current_time = now or datetime.now(timezone.utc)
+    with SessionLocal() as session:
+        result = session.execute(
+            delete(ThreatIntelIndicator).where(
+                ThreatIntelIndicator.expires_at <= current_time
+            )
+        )
+        session.commit()
+        return int(result.rowcount or 0)
 
 
 def record_response_action(
@@ -1534,13 +2286,22 @@ def get_detection_rule_states(environment: str) -> dict[str, dict[str, Any]]:
 
 
 def set_detection_rule_state(
-    rule_id: int, environment: str, enabled: bool, tuning: dict[str, Any], reason: str
+    rule_id: int,
+    environment: str,
+    enabled: bool,
+    tuning: dict[str, Any],
+    reason: str,
+    actor: dict[str, Any],
 ) -> dict[str, Any]:
     key = str(int(rule_id))
     changed_at = datetime.now(timezone.utc).isoformat()
     record = {"rule_id": int(rule_id), "environment": environment,
               "enabled": bool(enabled), "tuning": dict(tuning),
               "reason": reason,
+              "updated_by_sub": str(actor["sub"]),
+              "updated_by_username": str(
+                  actor.get("preferred_username") or actor.get("name") or actor["sub"]
+              ),
               "updated_at": changed_at}
     def update(state):
         environments = state.setdefault("detection_rule_states", {})
@@ -1550,11 +2311,36 @@ def set_detection_rule_state(
         history.append(dict(record))
         del history[:-1000]
         return dict(record)
-    saved = update_application_state(update)
+
     with SessionLocal() as session:
+        row = session.scalar(
+            select(ApplicationState)
+            .where(ApplicationState.state_key == _DASHBOARD_STATE_KEY)
+            .with_for_update()
+        )
+        if row is None:
+            row = ApplicationState(
+                state_key=_DASHBOARD_STATE_KEY,
+                payload=_seed_application_state(),
+            )
+            session.add(row)
+            try:
+                session.flush()
+            except IntegrityError:
+                session.rollback()
+                row = session.scalar(
+                    select(ApplicationState)
+                    .where(ApplicationState.state_key == _DASHBOARD_STATE_KEY)
+                    .with_for_update()
+                )
+                if row is None:
+                    raise
+        state = _decode_application_state(row.payload)
+        saved = update(state)
+        row.payload = _encode_application_state(state)
         _record_audit(
             session, "detection_rule", f"{environment}:{key}", "rule.state.updated",
-            {"sub": "api-key", "preferred_username": "API key"}, saved,
+            actor, saved,
         )
         session.commit()
     return saved

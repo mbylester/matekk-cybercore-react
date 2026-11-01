@@ -12,8 +12,14 @@ export default function AlertDetailDrawer({
   caseOptions = [],
   history = [],
   historyError = "",
+  feedback = null,
+  feedbackReason = "",
+  feedbackError = "",
   saving = false,
   savingCase = false,
+  savingFeedback = false,
+  onFeedbackReasonChange,
+  onFeedback,
   readOnly = false
 }) {
   if (!alert) return null;
@@ -91,6 +97,56 @@ export default function AlertDetailDrawer({
             {!isClosed && <Button variant="outlined" color="inherit" disabled={saving} onClick={() => onStatusChange(alert.id, "closed")}>Close alert</Button>}
             {isClosed && <Typography sx={{ color: colors.textFaint, fontSize: 12 }}>This alert is closed. Reopening is not available from this screen.</Typography>}
           </Stack>
+          <Divider sx={{ borderColor: colors.panelBorder, my: 2 }} />
+          <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 1 }}>
+            Rule feedback · tuning queue
+          </Typography>
+          {alert.synthetic ? (
+            <Typography sx={{ color: colors.textFaint, fontSize: 12 }}>
+              Synthetic/test alerts are excluded from analyst feedback and production metrics.
+            </Typography>
+          ) : (
+            <>
+              {feedback && (
+                <Typography sx={{ color: colors.textDim, fontSize: 11.5, mb: 1 }}>
+                  Current disposition: {feedback.verdict.replaceAll("_", " ")} · {feedback.review_status}
+                  {feedback.actor_username ? ` · submitted by ${feedback.actor_username}` : ""}
+                </Typography>
+              )}
+              <TextField
+                fullWidth
+                multiline
+                minRows={2}
+                maxRows={5}
+                size="small"
+                label="Reason (required)"
+                value={feedbackReason}
+                onChange={event => onFeedbackReasonChange?.(event.target.value)}
+                inputProps={{ maxLength: 2000 }}
+                helperText={`${feedbackReason.trim().length}/2000 characters · explain why the rule was or was not correct`}
+                sx={{ mb: 1.2 }}
+              />
+              {feedbackError && <Typography role="alert" sx={{ color: colors.crit, fontSize: 12, mb: 1 }}>{feedbackError}</Typography>}
+              <Stack direction={{ xs: "column", sm: "row" }} gap={1}>
+                <Button
+                  fullWidth
+                  variant="outlined"
+                  disabled={savingFeedback || feedbackReason.trim().length < 10}
+                  onClick={() => onFeedback?.("false_positive")}
+                >
+                  {savingFeedback ? <CircularProgress size={17} /> : "Mark false positive"}
+                </Button>
+                <Button
+                  fullWidth
+                  variant="outlined"
+                  disabled={savingFeedback || feedbackReason.trim().length < 10}
+                  onClick={() => onFeedback?.("true_positive")}
+                >
+                  {savingFeedback ? <CircularProgress size={17} /> : "Mark true positive"}
+                </Button>
+              </Stack>
+            </>
+          )}
         </>
       )}
       <Divider sx={{ borderColor: colors.panelBorder, my: 2 }} />

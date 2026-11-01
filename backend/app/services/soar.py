@@ -387,7 +387,13 @@ async def process_one_queued_workflow(worker_id: str = "api-worker") -> bool:
         else:
             raise ValueError("unsupported_outbox_topic")
         database.finish_soar_outbox(message["id"])
+        from .metrics import record_job
+
+        record_job("soar", "success")
     except Exception as exc:  # queue-level failures are retried with backoff
+        from .metrics import record_job
+
+        record_job("soar", "failure")
         database.finish_soar_outbox(message["id"], type(exc).__name__)
     return True
 

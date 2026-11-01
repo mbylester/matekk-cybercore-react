@@ -73,6 +73,20 @@ async function postWithHeaders(path, body, extraHeaders = {}) {
   return res.json();
 }
 
+async function uploadFile(path, file) {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await authorizedFetch(path, { method: "POST", body: form });
+  if (!res.ok) throw new Error(`Upload failed: ${await postErrorMessage(res)}`);
+  return res.json();
+}
+
+async function downloadFile(path) {
+  const res = await authorizedFetch(path);
+  if (!res.ok) throw new Error(`Download failed: ${await postErrorMessage(res)}`);
+  return res.blob();
+}
+
 export const api = {
   overview: () => get("/overview"),
   geo: () => get("/geo"),
@@ -102,11 +116,28 @@ export const api = {
   createCase: (body) => post("/cases", body),
   updateCase: (id, body) => patch(`/cases/${id}`, body),
   addCaseEvidence: (id, body) => post(`/cases/${id}/evidence`, body),
+  caseEvidenceFiles: async (id) => (await get(`/cases/${encodeURIComponent(id)}/evidence-files`)).files,
+  uploadCaseEvidenceFile: (id, file) => uploadFile(`/cases/${encodeURIComponent(id)}/evidence-files`, file),
+  downloadCaseEvidenceFile: (caseId, fileId) => downloadFile(`/cases/${encodeURIComponent(caseId)}/evidence-files/${fileId}/download`),
+  deleteCaseEvidenceFile: (caseId, fileId) => del(`/cases/${encodeURIComponent(caseId)}/evidence-files/${fileId}`),
+  updateCaseEvidenceFile: (caseId, fileId, body) => patch(`/cases/${encodeURIComponent(caseId)}/evidence-files/${fileId}`, body),
+  grantCaseEvidenceAccess: async (caseId, principalSub) => {
+    const res = await authorizedFetch(`/cases/${encodeURIComponent(caseId)}/evidence-access`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ principal_sub: principalSub })
+    });
+    if (!res.ok) throw new Error(`Grant access failed: ${await postErrorMessage(res)}`);
+  },
   getCaseHistory: (id) => get(`/cases/${id}/history`),
   getAlertHistory: (id) => get(`/alerts/${id}/history`),
   getAuditLog: (limit = 100) => get(`/audit?limit=${limit}`),
   mitre: () => get("/mitre"),
   detectionCoverage: () => get("/detection/coverage"),
+  detectionOperations: () => get("/detection/operations"),
+  detectionFeedback: alertId => get(`/detection/alerts/${alertId}/feedback`),
+  submitDetectionFeedback: (alertId, body) => post(`/detection/alerts/${alertId}/feedback`, body),
+  reviewDetectionFeedback: (id, body) => put(`/detection/feedback/${id}/review`, body),
   iocs: () => get("/iocs"),
   assets: () => get("/assets"),
   playbooks: () => get("/playbooks"),

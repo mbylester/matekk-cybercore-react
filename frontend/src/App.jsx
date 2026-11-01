@@ -19,6 +19,7 @@ const WorkflowBuilder = lazy(() => import("./pages/WorkflowBuilder.jsx"));
 const NistCsf = lazy(() => import("./pages/NistCsf.jsx"));
 const Settings = lazy(() => import("./pages/Settings.jsx"));
 const DetectionAgents = lazy(() => import("./pages/DetectionAgents.jsx"));
+const Operations = lazy(() => import("./pages/Operations.jsx"));
 
 export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -55,6 +56,7 @@ export default function App() {
         <Route path="/soar" element={<Soar onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/workflow-builder" element={<WorkflowBuilder onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/settings" element={<Settings onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/operations" element={<Operations onOpenPalette={() => setPaletteOpen(true)} />} />
       </Routes>
       </Suspense>
       </ConsoleSettingsProvider>

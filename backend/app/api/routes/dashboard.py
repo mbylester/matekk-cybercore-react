@@ -120,6 +120,8 @@ def _frontend_alert(alert: dict[str, Any]) -> dict[str, Any]:
         "caseId": alert.get("case_id"),
         "time": alert["ts"],
         "evidence": alert["log"],
+        "threat_intel_matches": alert.get("threat_intel_matches", []),
+        "threat_intel_confidence": alert.get("threat_intel_confidence"),
     }
 
 
@@ -182,6 +184,61 @@ def get_alert_history(
 @router.get("/cases")
 def get_cases():
     return database.get_cases()
+
+
+@router.get("/incidents")
+def get_incidents(
+    limit: int = Query(default=100, ge=1, le=200),
+    offset: int = Query(default=0, ge=0, le=10000),
+    include_synthetic: bool = False,
+):
+    return database.get_detection_incidents(
+        limit=limit,
+        offset=offset,
+        include_synthetic=include_synthetic,
+    )
+
+
+@router.get("/incidents/entity-risk")
+def get_incident_entity_risk(
+    limit: int = Query(default=100, ge=1, le=500),
+    include_synthetic: bool = False,
+):
+    return database.get_entity_risk_scores(
+        limit=limit,
+        include_synthetic=include_synthetic,
+    )
+
+
+@router.get("/incidents/{incident_id}")
+def get_incident(incident_id: int, include_synthetic: bool = False):
+    incident = database.get_detection_incident(
+        incident_id,
+        include_synthetic=include_synthetic,
+    )
+    if incident is None:
+        raise HTTPException(status_code=404, detail="not found")
+    return incident
+
+
+@router.post("/incidents/{incident_id}/case", status_code=201)
+async def create_incident_case(
+    incident_id: int,
+    actor: dict[str, Any] = Depends(require_analyst),
+):
+    try:
+        case = database.create_case_from_incident(incident_id, actor)
+    except database.IncidentCaseConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if case is None:
+        raise HTTPException(status_code=404, detail="not found")
+    await broadcast("feed", {
+        "tag": "iris",
+        "level": "",
+        "text": f"Case {case['id']} created from incident {incident_id}",
+        "ts": _now_iso(),
+    })
+    return case
 
 
 @router.post("/cases", status_code=201)

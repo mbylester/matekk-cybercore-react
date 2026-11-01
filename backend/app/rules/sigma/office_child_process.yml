@@ -9,8 +9,7 @@ confidence: medium
 references: []
 falsepositives:
   - Authorized administration or software maintenance matching the behavior.
-tags:
-  - attack.t1204.002
+tags: []
 
 level: medium
 logsource:
@@ -38,9 +37,6 @@ detection:
       - '\wscript.exe'
     CommandLine|re: '.+'
   condition: office_parent and script_child
-mitre:
-  id: T1204.002
-  name: Malicious File
 required_fields:
   - EventID
   - ParentImage

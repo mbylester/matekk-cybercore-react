@@ -1,7 +1,10 @@
 # Phase 1: Detection coverage baseline and gap analysis
 
 **Prepared:** 2026-10-30  
-**Scope:** checked-in backend rules and collector configurations in this repository. This report does not assume that a deployed endpoint has enabled the same channels or Sysmon policy.
+**Scope:** checked-in backend rules and collector configurations as observed on
+2026-10-30. This baseline does not assume that a deployed endpoint has enabled
+the same channels or Sysmon policy; later approved collector changes are
+roadmap implementation, not evidence of deployment or validation.
 
 ## Executive summary
 
@@ -12,6 +15,11 @@ The existing `attack_coverage.json` and Navigator layer overstate coverage by tr
 ## Existing rule inventory
 
 The machine-readable mapping, source assumptions, required fields, and per-rule limitations are in [phase1_coverage_baseline.json](phase1_coverage_baseline.json). It maps the 20 original rules and the two existing correlation rules. A rule is marked partial where a candidate technique has a plausible rule but required collection is absent, lab-only, or unverified. Unmapped signals remain unmapped rather than receiving a speculative ATT&CK tag.
+
+The JSON includes an ATT&CK parent-technique/sub-technique catalog for the
+mapped rules. In particular, the Office-to-script-child heuristic is not
+claimed as T1204.002: process ancestry alone does not establish malicious-file
+execution or user action.
 
 ### Collector reality
 
@@ -45,9 +53,45 @@ Ranking combines expected prevalence and impact with the present telemetry gap. 
 | 6 | Command and control / exfiltration: DNS, proxy, beaconing, archive followed by upload | Medium-high | High | There is no DNS/proxy/flow feed, making these detections impossible to measure from current logs. |
 | 7 | Defense evasion and impact: injection, timestomping, security-tool disablement, shadow-copy deletion, mass encryption, service stops | Medium | Critical | Requires reliable Sysmon configuration, security product state, and file/process behavior baselines. |
 
-## Approval gate
+## Approval decision
 
-Phase 1 artifacts are ready for review. Please approve or amend this roadmap before Phase 2 (Sigma format/pipeline and lifecycle work) begins. In particular, decide whether Windows lab profile telemetry should be promoted into the default collection plan and whether Linux auth/auditd collection is in scope for the next phase.
+The roadmap was approved on 2026-11-01 with these amendments:
+
+- Promote the Windows lab profile's Security, PowerShell Operational, and
+  System channels into the default collection plan.
+- Include Linux auth/syslog and auditd collection in the next implementation
+  phase.
+
+The approved collection plan is now represented in the checked-in
+`collector/fluent-bit.yaml` and `collector/fluent-bit-linux.yaml` profiles. This
+does not assert that the sources are deployed or producing events. The baseline
+above remains a snapshot of the profiles at review time. Do not mark related
+techniques covered until source health and positive/negative validation pass.
+
+Phase 2 is implemented. Phase 3 was approved and delivered as 40 experimental
+rules with passing synthetic positive/negative matcher fixtures and collector
+availability checks. These fixtures do not constitute attack validation;
+current attack-validated ATT&CK techniques remain zero. Phase 4 was approved
+and delivered with bounded sequence/first-seen correlation, persistent
+incidents, entity-risk scoring, and analyst APIs. Its tests are synthetic and
+do not increase the attack-validated technique count. Phase 5 was approved and
+delivered with a local indicator store, operator-triggered feed adapters,
+privacy-gated AbuseIPDB lookup, alert/SOAR enrichment, and expiry/cache
+handling. Phase 5 software tests also do not increase the attack-validated
+technique count. See `docs/phase3_rule_pack.md`,
+`docs/phase4_correlation.md`, and `docs/phase5_threat_intel.md`. Phase 6 was
+approved and its isolated replay/evaluation foundation is delivered in
+`lab/README.md`, `lab/test_case_catalog.json`, and the `tools/` utilities.
+Only fixture-level behavior has been exercised; no Atomic Red Team tests or
+public labeled datasets have been run. Attack-validated ATT&CK techniques
+therefore remain zero. Phase 7 was approved and delivered with production-only
+operations metrics, bounded source-health checks, analyst feedback and a
+review queue, reviewer-gated evaluation records, and admin-attributed rule
+change audit. These controls do not turn synthetic fixtures into attack
+validation; attack-validated ATT&CK techniques remain zero until an eligible
+labeled run is independently reviewed and passes its configured thresholds.
+See `lab/README.md` for source-health limits, role requirements, and review
+procedures.
 
 ## Artifacts
 

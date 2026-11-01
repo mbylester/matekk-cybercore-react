@@ -1,6 +1,10 @@
-from collections import defaultdict, deque
+from bisect import bisect_left, bisect_right, insort
+from collections import OrderedDict
 from datetime import datetime, timezone
 import re
+import sys
+from time import perf_counter
+from threading import RLock
 from typing import Any, Callable
 
 from ..models.detection import Batch, Event
@@ -8,12 +12,41 @@ from ..repositories.database import save_alert
 from ..repositories import rule_repository
 from ..rules.rule import CORRELATION, RULES
 from ..rules.sigma_loader import event_field_value
+from .correlation_engine import correlation_engine, validate_correlation_sources
+from .operational_metrics import record_detection, runtime_snapshot
+from .threat_intel_matching import match_event_indicators
 
-_hits: dict[tuple[str, str, str, bool], deque[float]] = defaultdict(deque)
-_windows_logon_failures: dict[
-    tuple[str, str, str, str, bool], deque[float]
-] = defaultdict(deque)
-_sigma_hits: dict[tuple[int, str, str, bool], deque[float]] = defaultdict(deque)
+_MAX_CORRELATION_KEYS = 5_000
+_MAX_CORRELATION_HITS_PER_KEY = 100
+_MAX_CORRELATION_LATENESS_SECONDS = 120
+_CORRELATION_STATE_LOCK = RLock()
+_hits: OrderedDict[tuple[str, str, str, bool], list[float]] = OrderedDict()
+_windows_logon_failures: OrderedDict[
+    tuple[str, str, str, str, bool], list[float]
+] = OrderedDict()
+_sigma_hits: OrderedDict[tuple[int, str, str, bool], list[float]] = OrderedDict()
+_hit_watermarks: OrderedDict[tuple[str, str, str, bool], float] = OrderedDict()
+_windows_logon_watermarks: OrderedDict[
+    tuple[str, str, str, str, bool], float
+] = OrderedDict()
+_sigma_watermarks: OrderedDict[tuple[int, str, str, bool], float] = OrderedDict()
+THREAT_INTEL_RULE = {
+    "id": 9301,
+    "desc": "Local threat-intelligence indicator match",
+    "source": "threat-intel",
+    "platform": None,
+    "metadata": {
+        "description": "Matches structured event indicators against unexpired local feeds",
+        "mitre": [],
+        "status": "stable",
+        "confidence": "Uses the source indicator confidence; no ATT&CK behavior is inferred",
+        "default_min_confidence": 50,
+    },
+}
+validate_correlation_sources(
+    correlation_engine.rules,
+    {int(rule["id"]) for rule in RULES},
+)
 
 
 def is_alert_suppressed(hostname: Any, rule_id: Any, ip: Any, ts: Any, user_name: Any = None) -> bool:
@@ -31,6 +64,81 @@ def _event_time_utc(timestamp: float) -> str:
         .isoformat(timespec="microseconds")
         .replace("+00:00", "Z")
     )
+
+
+def _window_state(
+    state: OrderedDict,
+    key: tuple,
+    timestamp: float,
+    window_seconds: int,
+    watermarks: OrderedDict,
+    *,
+    append: bool,
+) -> list[float] | None:
+    with _CORRELATION_STATE_LOCK:
+        hits = state.get(key)
+        if hits is None:
+            if not append:
+                return []
+            if len(state) >= _MAX_CORRELATION_KEYS:
+                evicted, _ = state.popitem(last=False)
+                watermarks.pop(evicted, None)
+            hits = []
+            state[key] = hits
+        else:
+            state.move_to_end(key)
+            if key in watermarks:
+                watermarks.move_to_end(key)
+
+        watermark = watermarks.get(key)
+        if watermark is None:
+            watermark = hits[-1] if hits else timestamp
+        if timestamp < watermark - _MAX_CORRELATION_LATENESS_SECONDS:
+            return None
+        if append:
+            insort(hits, timestamp)
+
+        watermark = max(watermark, timestamp)
+        watermarks[key] = watermark
+        watermarks.move_to_end(key)
+        retention_cutoff = watermark - window_seconds - _MAX_CORRELATION_LATENESS_SECONDS
+        first_retained = bisect_left(hits, retention_cutoff)
+        if first_retained:
+            del hits[:first_retained]
+        if len(hits) > _MAX_CORRELATION_HITS_PER_KEY:
+            del hits[: len(hits) - _MAX_CORRELATION_HITS_PER_KEY]
+
+        lower_bound = bisect_left(hits, timestamp - window_seconds)
+        upper_bound = bisect_right(hits, timestamp)
+        return hits[lower_bound:upper_bound]
+
+
+def _take_window_state(
+    state: OrderedDict,
+    key: tuple,
+    timestamp: float,
+    window_seconds: int,
+    watermarks: OrderedDict,
+    threshold: int,
+) -> list[float] | None:
+    with _CORRELATION_STATE_LOCK:
+        recent = _window_state(
+            state,
+            key,
+            timestamp,
+            window_seconds,
+            watermarks,
+            append=False,
+        )
+        if recent is None or len(recent) < threshold:
+            return None
+        hits = state.get(key)
+        if hits is None:
+            return None
+        first = bisect_left(hits, timestamp - window_seconds)
+        last = bisect_right(hits, timestamp)
+        del hits[first:last]
+        return recent
 
 
 def _field(event: Event, *names: str) -> str | None:
@@ -74,12 +182,26 @@ def _emit_alert(
     evidence: str,
     *,
     alert_sink: Callable[..., None],
+    threat_intel_matches: list[dict[str, Any]] | None = None,
 ) -> int:
     event_id = str(ev.event_id) if ev.event_id is not None else ""
     synthetic = bool(getattr(ev, "synthetic", False))
     user_name = getattr(ev, "user", None)
     if user_name is None and getattr(ev, "fields", None):
         user_name = ev.fields.get("SubjectUserName") or ev.fields.get("TargetUserName")
+    if user_name is None:
+        user_name = _field(ev, "user", "SubjectUserName", "TargetUserName")
+    matches = (
+        threat_intel_matches
+        if threat_intel_matches is not None
+        else match_event_indicators(ev)
+    )
+    if matches:
+        summarized = ", ".join(
+            f'{item["type"]}:{item["value"]} ({item["source"]}, confidence={item["confidence"]})'
+            for item in matches[:5]
+        )
+        evidence = f"{evidence}; ThreatIntelMatches={summarized}"
     if is_alert_suppressed(batch.hostname, rule_id, ip, ev.ts, user_name):
         return 0
     alert_sink(
@@ -93,6 +215,8 @@ def _emit_alert(
         evidence,
         event_id,
         synthetic,
+        user_name,
+        matches,
     )
     return 1
 
@@ -127,19 +251,31 @@ def _correlate_windows_logon(
         logon_type,
         synthetic,
     )
-    failures = _windows_logon_failures[key]
     timestamp = float(ev.ts)
     tuning = rule_repository.tuning_for(correlation_id)
     window = int(tuning.get("window_seconds", correlation["window"]))
     threshold = int(tuning.get("threshold", correlation["count"]))
-    while failures and not 0 <= timestamp - failures[0] <= window:
-        failures.popleft()
 
     if event_id == "4625":
-        failures.append(timestamp)
+        _window_state(
+            _windows_logon_failures,
+            key,
+            timestamp,
+            window,
+            _windows_logon_watermarks,
+            append=True,
+        )
         return 0
 
-    if len(failures) < threshold:
+    failures = _take_window_state(
+        _windows_logon_failures,
+        key,
+        timestamp,
+        window,
+        _windows_logon_watermarks,
+        threshold,
+    )
+    if not failures:
         return 0
 
     failure_count = len(failures)
@@ -162,7 +298,6 @@ def _correlate_windows_logon(
         evidence,
         alert_sink=alert_sink,
     )
-    failures.clear()
     return emitted
 
 
@@ -184,15 +319,27 @@ def _correlate_sigma_rule(
 
     synthetic = bool(getattr(ev, "synthetic", False))
     key = (rule["id"], batch.hostname.casefold(), str(value).casefold(), synthetic)
-    hits = _sigma_hits[key]
     timestamp = float(ev.ts)
     tuning = rule_repository.tuning_for(rule["id"])
     window = int(tuning.get("window_seconds", aggregation["window"]))
     threshold = int(tuning.get("threshold", aggregation["count"]))
-    while hits and not 0 <= timestamp - hits[0] <= window:
-        hits.popleft()
-    hits.append(timestamp)
-    if len(hits) < threshold:
+    _window_state(
+        _sigma_hits,
+        key,
+        timestamp,
+        window,
+        _sigma_watermarks,
+        append=True,
+    )
+    hits = _take_window_state(
+        _sigma_hits,
+        key,
+        timestamp,
+        window,
+        _sigma_watermarks,
+        threshold,
+    )
+    if not hits:
         return 0
 
     evidence = (
@@ -209,7 +356,6 @@ def _correlate_sigma_rule(
         evidence,
         alert_sink=alert_sink,
     )
-    hits.clear()
     return emitted
 
 
@@ -229,20 +375,30 @@ def _correlate_rule_group(
         return 0
     synthetic = bool(getattr(ev, "synthetic", False))
     key = (group, batch.hostname.casefold(), ip.casefold(), synthetic)
-    hits = _hits[key]
     timestamp = float(ev.ts)
     tuning = rule_repository.tuning_for(correlation["id"])
     window = int(tuning.get("window_seconds", correlation["window"]))
     threshold = int(tuning.get("threshold", correlation["count"]))
-    while hits and not 0 <= timestamp - hits[0] <= window:
-        hits.popleft()
-    hits.append(timestamp)
-    if len(hits) < threshold:
+    _window_state(
+        _hits,
+        key,
+        timestamp,
+        window,
+        _hit_watermarks,
+        append=True,
+    )
+    hits = _take_window_state(
+        _hits,
+        key,
+        timestamp,
+        window,
+        _hit_watermarks,
+        threshold,
+    )
+    if not hits:
         return 0
 
-    evidence = (
-        f"{len(hits)} events in {window}s from {ip}"
-    )
+    evidence = f"{len(hits)} events in {window}s from {ip}"
     emitted = _emit_alert(
         batch,
         ev,
@@ -253,11 +409,55 @@ def _correlate_rule_group(
         evidence,
         alert_sink=alert_sink,
     )
-    hits.clear()
     return emitted
 
 
-def analyze(
+def _emit_correlation_signals(
+    batch: Batch,
+    ev: Event,
+    rule_id: int,
+    *,
+    alert_sink: Callable[..., None],
+) -> int:
+    active_rule_ids = {
+        rule["id"]
+        for rule in correlation_engine.rules
+        if rule_repository.is_enabled(rule["id"])
+    }
+    window_overrides = {}
+    for rule in correlation_engine.rules:
+        if rule["type"] != "sequence":
+            continue
+        tuned_window = rule_repository.tuning_for(rule["id"]).get("window_seconds")
+        if tuned_window is not None:
+            window_overrides[rule["id"]] = tuned_window
+    signals = correlation_engine.observe_rule(
+        rule_id,
+        batch.hostname,
+        float(ev.ts),
+        ev,
+        synthetic=bool(getattr(ev, "synthetic", False)),
+        active_rule_ids=active_rule_ids,
+        window_overrides=window_overrides,
+    )
+    emitted = 0
+    for signal in signals:
+        if rule_repository.is_allowlisted(signal.rule_id, ev):
+            continue
+        emitted += _emit_alert(
+            batch,
+            ev,
+            signal.rule_id,
+            signal.level,
+            signal.title,
+            _field(ev, "IpAddress", "SourceNetworkAddress", "SourceIp", "src_ip", "ip"),
+            f"{signal.title}; {signal.evidence}; MITRE={','.join(signal.mitre)}",
+            alert_sink=alert_sink,
+        )
+    return emitted
+
+
+def _analyze_event(
     batch: Batch,
     ev: Event,
     *,
@@ -265,9 +465,45 @@ def analyze(
 ) -> int:
     """Run one event through the rules and correlation windows."""
     save = alert_sink or save_alert
-    fired = _correlate_windows_logon(batch, ev, alert_sink=save)
-    if fired:
-        return fired
+    threat_intel_matches = match_event_indicators(ev)
+    intel_fired = 0
+    if (
+        threat_intel_matches
+        and rule_repository.is_enabled(THREAT_INTEL_RULE["id"])
+        and not rule_repository.is_allowlisted(THREAT_INTEL_RULE["id"], ev)
+    ):
+        confidence = max(int(match["confidence"]) for match in threat_intel_matches)
+        tuning = rule_repository.tuning_for(THREAT_INTEL_RULE["id"])
+        minimum_confidence = tuning.get("min_confidence", 50)
+        if (
+            not isinstance(minimum_confidence, int)
+            or isinstance(minimum_confidence, bool)
+            or not 0 <= minimum_confidence <= 100
+        ):
+            raise ValueError("Threat-intelligence min_confidence tuning is invalid")
+        if confidence >= minimum_confidence:
+            source_ip = _field(ev, "IpAddress", "SourceNetworkAddress", "SourceIp", "src_ip")
+            if source_ip is None:
+                source_ip = next(
+                    (match["value"] for match in threat_intel_matches if match["type"] == "ip"),
+                    None,
+                )
+            level = 10 if confidence >= 80 else 6 if confidence >= 50 else 3
+            intel_fired += _emit_alert(
+                batch,
+                ev,
+                THREAT_INTEL_RULE["id"],
+                level,
+                "Threat-intelligence indicator matched",
+                source_ip,
+                "Local indicator match; ATT&CK=not-applicable",
+                alert_sink=save,
+                threat_intel_matches=threat_intel_matches,
+            )
+    window_fired = _correlate_windows_logon(batch, ev, alert_sink=save)
+    if window_fired:
+        return intel_fired + window_fired
+    fired = intel_fired
 
     for rule in RULES:
         if not rule_repository.is_enabled(rule["id"]):
@@ -295,6 +531,9 @@ def analyze(
             fired += _correlate_sigma_rule(
                 batch, ev, rule, alert_sink=save
             )
+            fired += _emit_correlation_signals(
+                batch, ev, rule["id"], alert_sink=save
+            )
             break
 
         evidence_builder = rule.get("evidence_builder")
@@ -318,5 +557,61 @@ def analyze(
         fired += _correlate_rule_group(
             batch, ev, rule, ip, alert_sink=save
         )
+        fired += _emit_correlation_signals(
+            batch, ev, rule["id"], alert_sink=save
+        )
         break
     return fired
+
+
+def analyze(
+    batch: Batch,
+    ev: Event,
+    *,
+    alert_sink: Callable[..., None] | None = None,
+) -> int:
+    """Run one event through detection and retain bounded process-local metrics."""
+    started = perf_counter()
+    try:
+        return _analyze_event(batch, ev, alert_sink=alert_sink)
+    finally:
+        record_detection(
+            perf_counter() - started,
+            synthetic=bool(getattr(ev, "synthetic", False)),
+        )
+
+
+def get_runtime_metrics() -> dict[str, Any]:
+    with _CORRELATION_STATE_LOCK:
+        state_entries = (
+            (_hits, _hit_watermarks),
+            (_windows_logon_failures, _windows_logon_watermarks),
+            (_sigma_hits, _sigma_watermarks),
+        )
+        key_count = sum(len(state) for state, _ in state_entries)
+        hit_count = sum(
+            len(hits)
+            for state, _ in state_entries
+            for hits in state.values()
+        )
+        state_bytes = sum(
+            sys.getsizeof(state)
+            + sys.getsizeof(watermarks)
+            + sum(
+                sys.getsizeof(key) + sys.getsizeof(value)
+                + sum(sys.getsizeof(item) for item in value)
+                for key, value in state.items()
+            )
+            + sum(sys.getsizeof(key) + sys.getsizeof(value) for key, value in watermarks.items())
+            for state, watermarks in state_entries
+        )
+    custom_state = correlation_engine.state_usage()
+    state_bytes += custom_state["shallow_estimate_bytes"]
+    return runtime_snapshot({
+        "builtin_window_keys": key_count,
+        "builtin_hit_timestamps": hit_count,
+        "builtin_max_keys_per_window": _MAX_CORRELATION_KEYS,
+        "builtin_max_hits_per_key": _MAX_CORRELATION_HITS_PER_KEY,
+        "correlation_engine": custom_state,
+        "shallow_estimate_bytes": state_bytes,
+    })

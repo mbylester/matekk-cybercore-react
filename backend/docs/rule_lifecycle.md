@@ -2,7 +2,7 @@
 
 ## Canonical source and runtime
 
-Curated rule source lives in `backend/app/rules/sigma/*.yml`. Author portable
+Curated rule source lives in `backend/app/rules/sigma/**/*.yml`. Author portable
 Sigma detection syntax and the project metadata together. At load and in CI,
 pySigma parses each standard Sigma document and applies the field mapping
 pipeline. The custom backend then compiles the supported subset in
@@ -12,11 +12,18 @@ operators or conditions; it does not claim that every SigmaHQ rule can run
 here.
 
 The source-to-normalized field mapping is declared in
-`app/rules/field_mapping.yml`; the runtime aliases are implemented in
-`sigma_loader.py`. Keep the two aligned. The validator checks syntax, required
-metadata, normalized field names, and source/event-ID presence in both checked-in
-collector profiles. A rule with no runnable profile remains visible in the
-report as unavailable; it must not be described as active coverage.
+`app/rules/field_mapping.yml` and is shared by the runtime evaluator and
+availability validator. The validator checks syntax, required metadata,
+normalized field mappings, and source/event-ID presence in the default Windows,
+Windows lab, and Linux collector profiles. A rule with no runnable profile
+remains visible in the report as unavailable; it must not be described as
+active coverage.
+
+The default Windows profile collects the selected Security, PowerShell
+Operational, and System event IDs from the lab profile. The separate Linux
+profile tails auth/syslog and auditd logs. Deployment still requires validating
+the host's audit policy, file paths, permissions, and source health; a checked-in
+profile is not evidence that a deployed host is sending those events.
 
 ## Required rule metadata
 
@@ -24,7 +31,9 @@ Each curated rule records: stable numeric `rule_id`, Sigma `id`, title,
 description, ATT&CK tag and mapping, severity (`level`), confidence, lifecycle
 status (`experimental`, `testing`, `stable`, or `deprecated`), author, rule
 version, references, data source (`logsource`), required normalized fields,
-false-positive explanations, severity rationale, and tuning notes. Sigma's
+false-positive explanations, severity and confidence rationales, tuning notes,
+and known evasion notes. Phase 3 rules also reference one positive and one benign
+negative event in the synthetic fixture catalog. Sigma's
 canonical spelling `test` is accepted as an alias for the project status
 `testing` during validation.
 
@@ -46,19 +55,43 @@ attribution are documented in `backend/app/rules/SIGMAHQ_ATTRIBUTION.md`.
   a new environment.
 
 Every rule needs at least one positive and one benign negative fixture, indexed
-in `backend/tests/rule_fixture_manifest.yml`. Fixture
-tests only show that the implementation behaves as expected for those events;
-independent attack and benign replay results are reported separately.
+in `backend/tests/rule_fixture_manifest.yml`; Phase 3 also stores the
+referenced normalized records in `backend/tests/fixtures/phase3_events.yml`.
+Fixture tests only show that the implementation behaves as expected for those
+events; independent attack and benign replay results are reported separately.
+
+## Phase 3 rule pack
+
+The 40 additional experimental rules use IDs 5101-5140 and are grouped under
+`backend/app/rules/sigma/phase3/` by tactic. They target collected Windows
+Security, PowerShell Operational, and System records plus Linux auth and auditd
+records. The collection profile does not include DNS/network flow, Windows
+registry telemetry, email, identity-provider, or Linux process/FIM streams, so
+the pack does not claim coverage for those sources.
+
+The Phase 3 fixture cases are deterministic, synthetic matcher tests—not attack
+emulation or labeled-dataset validation. A passing fixture demonstrates only
+that the predicate distinguishes its authored positive and benign look-alike.
+The generated availability report's runnable counts indicate configured
+source, event-ID, and field availability only; they do not prove deployment,
+source health, precision, recall, or validated ATT&CK coverage. Keep the rules
+experimental until Phase 6 evaluation supplies that evidence.
 
 ## Validation
 
-Run `python backend/tools/validate_rules.py` from the repository root in an
-environment with backend dependencies installed. CI installs pySigma and
-ruamel.yaml, parses every rule, applies the local compiler checks, and emits a
-machine-readable availability report. CI rejects schema/parse failures and
-unknown detection fields. It reports source/event-ID gaps instead of silently
-marking such rules runnable. Existing positive and negative fixture tests remain
-the behavior gate for each rule ID.
+Run the following from the repository root in an environment with backend
+dependencies installed:
+
+```shell
+python backend/tools/validate_rules.py --output backend/rule_availability_report.json
+```
+
+CI installs pySigma and
+ruamel.yaml, parses every rule, applies the local compiler checks, and emits the
+same machine-readable availability report. CI rejects schema/parse failures
+and fields without a normalized mapping. It reports source/event-ID gaps
+instead of silently marking such rules runnable. Existing positive and
+negative fixture tests remain the behavior gate for each rule ID.
 
 Enabled state, environment overrides, and tuning payloads are durably stored in
 the existing PostgreSQL-backed `application_state` record and exposed through

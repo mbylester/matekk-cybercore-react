@@ -141,6 +141,132 @@
       "color": "#3b82f6",
       "comment": "Windows account created",
       "enabled": true
+    },
+    {
+      "techniqueID": "T1053.003",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "Cron persistence modification",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1543.002",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "Systemd unit file creation",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1546.003",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "WMI persistence subscription",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1547.001",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "Registry run key modification",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1548.002",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "UAC bypass via fodhelper",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1134",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "Token manipulation / impersonation",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1003.002",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "SAM or NTDS access",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1558.003",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "Kerberoasting tooling",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1087",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "Discovery burst (net/nltest/whoami)",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1569.002",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "PsExec remote execution",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1021.006",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "WinRM remote execution",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1021.001",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "RDP session initiation",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1490",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "Shadow copy deletion",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1486",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "Mass file encryption indicator",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1489",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "Service stop for impact",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1560",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "Archive then upload",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1071.004",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "DNS anomaly / beaconing",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1552.001",
+      "score": 1,
+      "color": "#3b82f6",
+      "comment": "Credential file access",
+      "enabled": true
     }
   ],
   "gradient": {

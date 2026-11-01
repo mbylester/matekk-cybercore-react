@@ -21,6 +21,9 @@ def keep_ingestion_tests_isolated(monkeypatch):
     monkeypatch.setattr(routes.database, "save_ingested_events", lambda _records: None)
     monkeypatch.setattr(routes, "REDIS_EVENT_QUEUE_ENABLED", False)
     monkeypatch.setattr(main_module, "REDIS_EVENT_QUEUE_ENABLED", False)
+    monkeypatch.setattr(detection_engine, "match_event_indicators", lambda _event: [])
+    monkeypatch.setattr(detection_engine.rule_repository, "get_states", lambda *_args: {})
+    monkeypatch.setattr(detection_engine, "is_alert_suppressed", lambda *_args: False)
 
 
 def test_health_reports_database_readiness(monkeypatch):

@@ -9,15 +9,17 @@ locally. It also documents what is and is not yet connected to Supabase.
 - Accepts batches of `log`, `fim`, and `process` events at `POST /api/events`.
 - Requires the `X-API-Key` header for event ingestion. The key is configured as
   `SIEM_KEY`; it is not intended for browser-side use.
-- Runs the configured pattern rules and SSH-failure correlation against
-  ingested events.
-- Stores detection agents, generated detection alerts, and case management
-  records in PostgreSQL through SQLAlchemy.
+- Runs the curated Sigma rules, existing frequency rules, and bounded
+  host-scoped sequence/first-seen correlations against ingested events.
+- Stores detection agents, alerts, correlated incidents, decaying entity-risk
+  state, and case-management records in PostgreSQL through SQLAlchemy.
 - Stores dashboard application state in PostgreSQL, including asset status,
   integration toggles, playbook toggles/run counters, blocklist changes, and
   the initial demo/reference dataset.
 - Retains normalized events and OCSF records for a configurable number of days.
 - Provides health endpoints and interactive OpenAPI documentation.
+- Exposes analyst incident timelines and risk scores; synthetic incident data
+  remains excluded unless explicitly requested.
 - Provides dashboard endpoints. Their mutable state is persisted, while some
   metrics and reference content remain seeded sample data and external-service
   actions remain simulated.
@@ -265,9 +267,10 @@ authorization are implemented.
 Fluent Bit collects records and forwards them to FastAPI; detection and alert
 persistence happen in the backend. The checked-in configuration is
 `collector\fluent-bit.yaml`. It uses `winlog` for the Windows `Application`,
-`Setup`, and `Windows PowerShell` channels, and `winevtlog` for
-`Microsoft-Windows-Sysmon/Operational`. It can also tail FIM and process
-JSONL files. By default, it sends records to
+`Setup`, `Windows PowerShell`, `Security`, `System`, and PowerShell Operational
+channels, and `winevtlog` for `Microsoft-Windows-Sysmon/Operational`. Security,
+System, and PowerShell Operational are filtered to the event IDs required by
+the current rules. It can also tail FIM and process JSONL files. By default, it sends records to
 `http://127.0.0.1:8000/api/events/fluent-bit` on the same computer.
 
 For a beginner-friendly walkthrough, including multi-computer setup, see
@@ -332,13 +335,14 @@ $env:SIEM_KEY = [System.Net.NetworkCredential]::new("", $secureKey).Password
 
 Keep Fluent Bit in the foreground while testing. It sends to
 `SIEM_HOST:8000`, so the backend must be reachable on port 8000 from the
-collector machine. The current configuration reads `Setup`, `Windows
-PowerShell`, and `Application` through `winlog`, and Sysmon's Operational
-channel through `winevtlog`.
+collector machine. The current configuration reads the base channels and selected Security,
+System, and PowerShell Operational event IDs through `winlog`, and Sysmon's
+Operational channel through `winevtlog`.
 Windows channel permissions may require an elevated Fluent Bit process; if
-the Sysmon channel cannot be read, run the collector as Administrator and
-check its startup output. `Security` is deliberately not enabled by default
-because it needs elevated access and can produce substantial volume.
+the Sysmon or Security channels cannot be read, run the collector with the
+required Windows Event Log permissions and check its startup output. The
+Security input is restricted to the configured event IDs; review event volume
+and host policy before expanding that filter.
 
 The collector now uses filesystem buffering under `collector\storage`, enables
 checksums and its health-check endpoint, retries transient output errors
@@ -380,10 +384,26 @@ response such as `{"received":1,"alerts":0}` confirms that the backend accepted
 the event batch. A harmless event normally raises no alert; accepted records
 are not all expected to appear on the Alerts page.
 
-To add more Windows channels, edit the `channels` list in
-`collector\fluent-bit.yaml`, then restart Fluent Bit. Add `Security` only when
-needed and run with the privileges required to read it; it can generate
-substantially more events.
+To add more Windows channels or event IDs, update the relevant input and filter
+in `collector\fluent-bit.yaml`, then restart Fluent Bit. Review event volume
+and permissions before broadening the Security filter.
+
+## Install and run the Fluent Bit collector (Linux)
+
+The Linux profile is `collector/fluent-bit-linux.yaml`. It tails
+`/var/log/auth.log` and `/var/log/secure` when present, plus
+`/var/log/audit/audit.log`. The auth/syslog lines are parsed by the backend;
+auditd records are retained as raw log messages. The profile does not collect
+Linux process telemetry or file-integrity events.
+
+Run Fluent Bit on a Linux host with the required environment variables set
+through the host's secret/service manager: `SIEM_HOST`, `SIEM_KEY`, and
+`HOSTNAME`. Its service account must be able to read the selected log files and
+write under `/var/lib/fluent-bit`. Keep the API key out of command history and
+the configuration file. Confirm backend reachability and Fluent Bit's
+`HTTP status=200` before relying on the source. Linux collection remains
+unvalidated until host permissions, auditd configuration, event delivery, and
+positive/benign rule tests are verified.
 
 ### Sysmon event normalization
 
@@ -698,6 +718,10 @@ disk failure, and lost responses can still cause loss or duplicates.
 | `POST` | `/api/threat-intel/abuseipdb` | Explicitly look up and cache a public IP; private/non-public IPs are rejected | Analyst/admin Bearer token |
 | `POST` | `/api/response-actions` | Submit a typed-confirmed IP-block or enrolled-host isolation request to shuffle | Analyst/admin Bearer token |
 | `GET` | `/api/stream` | Server-Sent Events dashboard feed | Analyst/admin Bearer token |
+
+Correlation windows, sequence stages, process-local state caps, worker-sharing
+limitations, risk decay, incident deduplication, and synthetic-event behavior
+are described in [`backend/docs/phase4_correlation.md`](backend/docs/phase4_correlation.md).
 
 Dashboard endpoints and other routes are listed in the project's README and
 in the interactive API docs at `/docs`. Dashboard state retains the existing

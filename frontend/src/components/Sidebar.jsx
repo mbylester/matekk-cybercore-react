@@ -13,6 +13,7 @@ import AssetIcon from "@mui/icons-material/DevicesOutlined";
 import ExtIcon from "@mui/icons-material/ExtensionOutlined";
 import PlaybookIcon from "@mui/icons-material/AccountTreeOutlined";
 import SettingsIcon from "@mui/icons-material/SettingsOutlined";
+import OperationsIcon from "@mui/icons-material/MonitorHeartOutlined";
 import { colors } from "../theme.js";
 
 const NAV = [
@@ -41,6 +42,7 @@ const NAV = [
     { to: "/nist-csf", label: "NIST CSF 2.0", icon: CsfIcon }
   ]},
   { group: "Console", items: [
+    { to: "/operations", label: "Operations", icon: OperationsIcon },
     { to: "/settings", label: "Settings", icon: SettingsIcon }
   ]}
 ];

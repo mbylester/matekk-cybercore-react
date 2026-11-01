@@ -6,11 +6,14 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Float,
+    BigInteger,
     Index,
     Integer,
     JSON,
     String,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -31,6 +34,55 @@ class Agent(Base):
     alerts: Mapped[list["DetectionAlert"]] = relationship(back_populates="agent")
 
 
+class DetectionIncident(Base):
+    __tablename__ = "detection_incidents"
+    __table_args__ = (
+        Index("ix_detection_incidents_host_last_seen", "hostname", "last_seen"),
+        Index("ix_detection_incidents_synthetic_last_seen", "synthetic", "last_seen"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    incident_key: Mapped[str] = mapped_column(String(64), unique=True)
+    hostname: Mapped[str] = mapped_column(String(128))
+    title: Mapped[str] = mapped_column(String(256))
+    status: Mapped[str] = mapped_column(String(32), default="open", server_default="open")
+    level: Mapped[int] = mapped_column(Integer)
+    risk_score: Mapped[float] = mapped_column(Float)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    synthetic: Mapped[bool] = mapped_column(default=False, server_default="false")
+    alert_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    event_timeline: Mapped[list] = mapped_column(JSON)
+    event_fingerprints: Mapped[list] = mapped_column(JSON)
+    entities: Mapped[dict] = mapped_column(JSON)
+    mitre_techniques: Mapped[list] = mapped_column(JSON)
+    case_id: Mapped[Optional[int]] = mapped_column(ForeignKey("cases.id"), index=True)
+
+    alerts: Mapped[list["DetectionAlert"]] = relationship(back_populates="incident")
+    case: Mapped[Optional["Case"]] = relationship(back_populates="incidents")
+
+
+class EntityRiskState(Base):
+    __tablename__ = "entity_risk_states"
+    __table_args__ = (
+        UniqueConstraint(
+            "entity_type", "entity_value", "synthetic",
+            name="uq_entity_risk_identity",
+        ),
+        Index("ix_entity_risk_updated_at", "updated_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    entity_type: Mapped[str] = mapped_column(String(16))
+    entity_value: Mapped[str] = mapped_column(String(256))
+    synthetic: Mapped[bool] = mapped_column(default=False, server_default="false")
+    risk_score: Mapped[float] = mapped_column(Float)
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
 class DetectionAlert(Base):
     __tablename__ = "alerts"
 
@@ -48,9 +100,15 @@ class DetectionAlert(Base):
     synthetic: Mapped[bool] = mapped_column(default=False, server_default="false")
     user_name: Mapped[Optional[str]] = mapped_column(String(256))
     case_id: Mapped[Optional[int]] = mapped_column(ForeignKey("cases.id"), index=True)
+    incident_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("detection_incidents.id"), index=True
+    )
+    risk_scores: Mapped[Optional[dict]] = mapped_column(JSON, default=dict)
+    threat_intel_matches: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
 
     agent: Mapped["Agent"] = relationship(back_populates="alerts")
     case: Mapped[Optional["Case"]] = relationship(back_populates="alerts")
+    incident: Mapped[Optional["DetectionIncident"]] = relationship(back_populates="alerts")
 
 
 class IngestedEvent(Base):
@@ -67,6 +125,73 @@ class IngestedEvent(Base):
     ocsf_event: Mapped[Optional[dict]] = mapped_column(JSON)
     received_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), index=True
+    )
+
+
+class DetectionFeedback(Base):
+    __tablename__ = "detection_feedback"
+    __table_args__ = (
+        CheckConstraint(
+            "verdict IN ('true_positive', 'false_positive')",
+            name="ck_detection_feedback_verdict",
+        ),
+        CheckConstraint(
+            "review_status IN ('pending', 'reviewed')",
+            name="ck_detection_feedback_review_status",
+        ),
+        UniqueConstraint("alert_id", name="uq_detection_feedback_alert"),
+        Index("ix_detection_feedback_rule_status", "rule_id", "review_status"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    alert_id: Mapped[int] = mapped_column(
+        ForeignKey("alerts.id", ondelete="CASCADE"), nullable=False
+    )
+    rule_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    verdict: Mapped[str] = mapped_column(String(16), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    review_status: Mapped[str] = mapped_column(
+        String(16), default="pending", server_default="pending", nullable=False
+    )
+    review_note: Mapped[Optional[str]] = mapped_column(Text)
+    actor_sub: Mapped[str] = mapped_column(String(255), nullable=False)
+    actor_username: Mapped[str] = mapped_column(String(256), nullable=False)
+    reviewed_by_sub: Mapped[Optional[str]] = mapped_column(String(255))
+    reviewed_by_username: Mapped[Optional[str]] = mapped_column(String(256))
+    reviewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(),
+        nullable=False,
+    )
+
+
+class DetectionEvaluationRun(Base):
+    __tablename__ = "detection_evaluation_runs"
+    __table_args__ = (
+        Index("ix_detection_evaluation_created_at", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    run_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    dataset_name: Mapped[str] = mapped_column(String(256), nullable=False)
+    dataset_kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    report: Mapped[dict] = mapped_column(JSON, nullable=False)
+    positive_test_ids: Mapped[list] = mapped_column(JSON, nullable=False)
+    negative_test_ids: Mapped[list] = mapped_column(JSON, nullable=False)
+    verified_techniques: Mapped[list] = mapped_column(
+        JSON, default=list, server_default="[]", nullable=False
+    )
+    verification_reason: Mapped[Optional[str]] = mapped_column(Text)
+    submitted_by_sub: Mapped[str] = mapped_column(String(255), nullable=False)
+    submitted_by_username: Mapped[str] = mapped_column(String(256), nullable=False)
+    verified_by_sub: Mapped[Optional[str]] = mapped_column(String(255))
+    verified_by_username: Mapped[Optional[str]] = mapped_column(String(256))
+    verified_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
 
@@ -90,11 +215,62 @@ class Case(Base):
     status: Mapped[str] = mapped_column(String(32), default="open")
     level: Mapped[int] = mapped_column(Integer)
     owner: Mapped[str] = mapped_column(String(64))
+    owner_sub: Mapped[Optional[str]] = mapped_column(String(255), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     log: Mapped[Optional[str]] = mapped_column(Text)
     notes: Mapped[list["CaseNote"]] = relationship(back_populates="case")
     alerts: Mapped[list["DetectionAlert"]] = relationship(back_populates="case")
+    incidents: Mapped[list["DetectionIncident"]] = relationship(back_populates="case")
     evidence: Mapped[list["CaseEvidence"]] = relationship(back_populates="case")
+    evidence_files: Mapped[list["EvidenceFile"]] = relationship(back_populates="case")
+    access_grants: Mapped[list["CaseAccessGrant"]] = relationship(back_populates="case")
+
+
+class CaseAccessGrant(Base):
+    __tablename__ = "case_access_grants"
+    __table_args__ = (
+        UniqueConstraint("case_id", "principal_sub", name="uq_case_access_principal"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"))
+    principal_sub: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    granted_by_sub: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    case: Mapped["Case"] = relationship(back_populates="access_grants")
+
+
+class EvidenceFile(Base):
+    __tablename__ = "evidence_files"
+    __table_args__ = (
+        Index("ix_evidence_files_case_created", "case_id", "created_at"),
+        Index("ix_evidence_files_retention", "retention_expires_at", "deleted"),
+        Index("ix_evidence_files_purge", "purge_after", "legal_hold"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id"), nullable=False)
+    uploader_sub: Mapped[str] = mapped_column(String(255), nullable=False)
+    original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    content_type: Mapped[str] = mapped_column(String(128), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    storage_key: Mapped[str] = mapped_column(String(512), nullable=False, unique=True)
+    bucket: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    retention_expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    retention_days: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    purge_after: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    legal_hold: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    case: Mapped["Case"] = relationship(back_populates="evidence_files")
 
 
 class CaseNote(Base):
@@ -276,6 +452,8 @@ class AuditLog(Base):
     actor_sub: Mapped[Optional[str]] = mapped_column(String(255))
     actor_username: Mapped[Optional[str]] = mapped_column(String(256))
     payload: Mapped[Optional[dict]] = mapped_column(JSON)
+    request_id: Mapped[Optional[str]] = mapped_column(String(128))
+    ip_address: Mapped[Optional[str]] = mapped_column(String(64))
 
 
 class ThreatIntelLookup(Base):
@@ -292,3 +470,50 @@ class ThreatIntelLookup(Base):
     evidence: Mapped[dict] = mapped_column(JSON)
     actor_sub: Mapped[str] = mapped_column(String(255))
     actor_username: Mapped[str] = mapped_column(String(256))
+
+
+class ThreatIntelIndicator(Base):
+    __tablename__ = "threat_intel_indicators"
+    __table_args__ = (
+        UniqueConstraint(
+            "indicator_type",
+            "indicator_value",
+            "source",
+            name="uq_threat_intel_indicator_source",
+        ),
+        Index(
+            "ix_threat_intel_indicator_lookup",
+            "indicator_type",
+            "indicator_value",
+            "expires_at",
+        ),
+        Index("ix_threat_intel_indicator_expiry", "expires_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    indicator_type: Mapped[str] = mapped_column(String(16))
+    indicator_value: Mapped[str] = mapped_column(String(2048))
+    source: Mapped[str] = mapped_column(String(128))
+    confidence: Mapped[int] = mapped_column(Integer)
+    first_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    tags: Mapped[list] = mapped_column(JSON, default=list)
+    context: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class ThreatIntelFeedState(Base):
+    __tablename__ = "threat_intel_feed_states"
+
+    feed_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    last_attempt_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_success_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    indicator_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    last_error: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)

@@ -27,6 +27,7 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 - [Windows Sysmon and Fluent Bit Setup](docs/WINDOWS_SYSMON_FLUENT_BIT_SETUP.md): beginner walkthrough for the Windows collector, what changed, local setup, multi-computer setup, and verification.
 - [Backend guide](backend-guide.md): setup, migrations, API usage, and current
   limitations, including [Windows Fluent Bit installation and setup](backend-guide.md#install-and-run-the-fluent-bit-collector-windows).
+- [Operations guide](backend/docs/operations.md): evidence storage, monitoring, alerts, retention, and local verification.
 - [Ingestion contract and JSONL producers](backend-guide.md#fim-and-process-jsonl-inputs): supported event fields, local producer scripts, and recovery limits.
 - [Changelog](changelog.md): notable backend and database changes.
 
@@ -84,7 +85,7 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 | Live data | Server-Sent Events (`/api/stream`) |
 | Backend | Python FastAPI, including dashboard API and detection-event ingestion |
 | Data (current) | Agents, alerts, cases, retained events, and dashboard application state use PostgreSQL. Dashboard charts and reference content are still seeded demo data |
-| Infrastructure | PostgreSQL stores backend data; Redis Streams can buffer ingestion when enabled; Keycloak provides local OIDC sign-in and analyst/admin role validation; OpenSearch and MinIO are not wired in |
+| Infrastructure | PostgreSQL stores metadata; Redis Streams can buffer ingestion; SeaweedFS/S3 stores private evidence objects; Prometheus, Grafana, Loki, and Alloy are opt-in monitoring services |
 
 ## Getting started
 
@@ -134,6 +135,36 @@ Open **http://localhost:5173**. Vite proxies `/api/*` to FastAPI (see `frontend/
 
 Agent event batches are accepted at `POST /api/events` with the `X-API-Key` header matching `SIEM_KEY`. Fluent Bit can send Windows Event Log and JSONL records to `POST /api/events/fluent-bit`. Normalized events and OCSF 1.9.0 records are retained for the configured period and can be read from the authenticated `GET /api/events/normalized` endpoint. See the [Backend Guide](backend-guide.md#install-and-run-the-fluent-bit-collector-windows) for installation, configuration, and a delivery test. The browser never receives this ingestion key.
 
+Evidence file bytes are stored in the private SeaweedFS/S3 bucket; PostgreSQL contains
+only metadata and hashes. For a containerized local stack, copy
+`backend\.env.example` to `backend\.env`, set the database/OIDC values, and run:
+
+```powershell
+docker compose up --build -d
+```
+
+This starts the API, PostgreSQL, Redis, and SeaweedFS, creates the private evidence
+bucket, and runs migrations. Upload/list/download/delete endpoints are scoped to
+the case owner or an explicitly granted analyst; admins can grant case access.
+In the frontend, open **Cases**, select a case, then use **Uploaded Evidence** to
+upload, download, soft-delete, or (as an admin) manage legal hold and case access.
+See the [Operations guide](backend/docs/operations.md) for retention, API usage,
+and SeaweedFS verification.
+
+To opt into local dashboards, logs, alerts, and traces, run:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.monitoring.yml --profile monitoring up --build -d
+```
+
+Grafana is at `http://localhost:3000` (local development credentials documented
+in the Operations guide); Prometheus is at `http://localhost:9090`. Optional
+OpenTelemetry tracing is disabled by default; set `OTEL_ENABLED=true` in
+`backend\.env` when running the monitoring profile. Sentry is also optional and
+requires the observability dependency extra and a DSN.
+The frontend's **Operations** page links to Grafana, Prometheus, Loki/Explore,
+Tempo/Explore, and the local SeaweedFS endpoint.
+
 > **Windows PowerShell note:** older versions of PowerShell do not support `&&`. Run each command on its own line, as shown above.
 
 ### 3. Optional: local infrastructure
@@ -142,10 +173,10 @@ Agent event batches are accepted at `POST /api/events` with the `X-API-Key` head
 docker compose up -d
 ```
 
-This starts PostgreSQL, Redis, OpenSearch and MinIO with development-only
+This starts PostgreSQL, Redis, OpenSearch and SeaweedFS with development-only
 credentials. The backend uses the PostgreSQL database selected by `DATABASE_URL`;
-Redis Streams are used when `REDIS_EVENT_QUEUE_ENABLED=true`. OpenSearch and
-MinIO remain unwired. The Compose Redis service has no authentication or data
+Redis Streams are used when `REDIS_EVENT_QUEUE_ENABLED=true`. OpenSearch remains
+unwired. The Compose Redis service has no authentication or data
 volume and is for local development only. Do not expose it to an untrusted
 network or reuse the sample credentials in a deployment.
 
@@ -178,7 +209,7 @@ matekk-cybercore-react/
 │       ├── components/          # Layout, Sidebar, Topbar, tables, charts, panels
 │       └── pages/               # Dashboard, Alerts, Cases, Search, ThreatMap,
 │                                # Mitre, ThreatIntel, Assets, Playbooks, Integrations, NistCsf
-├── docker-compose.yml       # Local PostgreSQL/Redis, optional Keycloak, OpenSearch and MinIO
+├── docker-compose.yml       # Local PostgreSQL/Redis, optional Keycloak, OpenSearch and SeaweedFS
 └── README.md
 ```
 
@@ -244,13 +275,13 @@ implemented, so do not expose the prototype to untrusted networks.
 | Virtualized data tables | Done | TanStack Table + Virtual on Alerts. The Threat Intel and Assets tables are not virtualized |
 | API migration | Done | Dashboard and detection API routes use FastAPI; Express server removed |
 | PostgreSQL / SQLAlchemy / Alembic | Partially done | Agents, alerts, cases, retained events, and dashboard state persist. Backup/restore and failover drills remain unverified; demo metrics remain mock-backed |
-| Analyst authentication / RBAC | Initial local integration | React uses Keycloak OIDC/PKCE; FastAPI validates RS256 issuer/audience/expiry and requires analyst/admin roles. Case/alert actions record Keycloak identity; per-case authorization and production audit hardening remain outstanding |
+| Analyst authentication / RBAC | Initial local integration | React uses Keycloak OIDC/PKCE; FastAPI validates RS256 issuer/audience/expiry and requires analyst/admin roles. Evidence access is case-scoped and audited; production SSO and audit hardening remain outstanding |
 | Event ingestion | Local development flow verified | A historical Sysmon Event ID 11 probe reached a catch-all rule and created an alert; that benign-file rule has been removed because it was noisy. A five-minute 30,000-record collector run and outage retry recovery were observed. These probes do not establish detection quality, extended production capacity, network deployment security, or exactly-once delivery |
 | WebSockets or SSE | Partial | SSE works, but its feed is simulated/in-process |
 | PostgreSQL search | Implemented (initial) | `/api/search` queries retained events and alerts; bounded literal-text search and pagination. Not production-scale validated |
 | OpenSearch / Elastic | Optional / not wired | PostgreSQL remains authoritative; no OpenSearch index is populated or queried |
 | Redis Streams | Partially done | Optional event-ingestion queue, consumer worker, retries, and dead-letter handling are implemented. Test suite passes; production outage/recovery and durability limits remain to be validated |
-| S3 / MinIO | Not started | |
+| S3-compatible evidence storage | Implemented (initial) | SeaweedFS is the local dev adapter; managed S3 deployment remains to be validated |
 
 ## Roadmap
 

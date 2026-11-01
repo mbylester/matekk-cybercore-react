@@ -5,6 +5,7 @@ from ruamel.yaml import YAML
 
 from app.rules.rule import CORRELATION, RULES
 from app.services.mitre_coverage import (
+    COLLECTED_LINUX_EVENTS,
     COLLECTED_WINDOWS_EVENTS,
     get_mitre_coverage,
 )
@@ -16,12 +17,16 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_coverage_marks_covered_only_when_rule_test_and_telemetry_exist():
     coverage = get_mitre_coverage()
     techniques = {item["id"]: item for item in coverage["techniques"]}
+    assert len(techniques) == len(coverage["techniques"])
 
     covered = techniques["T1003.001"]
     assert covered["has_rule"] is True
     assert covered["has_tests"] is True
     assert covered["has_telemetry"] is True
     assert covered["covered"] is True
+    assert covered["validation_basis"] == "unit_test_references"
+    assert covered["attack_validated"] is False
+    assert coverage["summary"]["attack_validated"] == 0
 
     telemetry_only = techniques["T1059.003"]
     assert telemetry_only["has_rule"] is False
@@ -45,8 +50,8 @@ def test_coverage_rule_ids_come_from_rule_attack_metadata():
     assert techniques["T1105"]["rule_ids"] == [4002]
     assert techniques["T1496"]["rule_ids"] == [4003]
     assert techniques["T1548.001"]["rule_ids"] == [4004]
-    assert techniques["T1547.001"]["rule_ids"] == [5004, 5005]
-    assert techniques["T1110.001"]["rule_ids"] == [1001, 1002, 1100, 1201]
+    assert techniques["T1547.001"]["rule_ids"] == [5004, 5005, 5138]
+    assert techniques["T1110.001"]["rule_ids"] == [1001, 1002, 1100, 1201, 5102]
     assert techniques["T1110.001"]["rules"][0]["source"] == "log"
     assert techniques["T1110.001"]["rules"][0]["platform"] == "linux"
     assert techniques["T1110.001"]["rules"][0]["required_fields"] == ["log", "src_ip", "user"]
@@ -133,3 +138,13 @@ def test_coverage_telemetry_inventory_matches_windows_fluent_bit_profile():
                     )
 
     assert configured == COLLECTED_WINDOWS_EVENTS
+
+
+def test_coverage_telemetry_inventory_matches_linux_fluent_bit_profile():
+    from tools.validate_rules import read_profiles
+
+    linux_profile = read_profiles()["linux"]
+    assert {
+        channel: linux_profile[channel]
+        for channel in COLLECTED_LINUX_EVENTS
+    } == COLLECTED_LINUX_EVENTS

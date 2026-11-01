@@ -1,12 +1,19 @@
 """Compile the documented, deliberately limited Sigma YAML subset."""
 import re
+from functools import lru_cache
 from io import StringIO
 from pathlib import Path
 from typing import Any
 
 from ruamel.yaml import YAML
 
-from ..models.detection import Event
+from ..models.detection import Event, FimEvent, NormalizedEvent, ProcessEvent
+
+_NORMALIZED_FIELDS = {
+    name.casefold()
+    for model in (NormalizedEvent, FimEvent, ProcessEvent)
+    for name in model.model_fields
+}
 
 _YAML = YAML(typ="safe")
 _SUPPORTED_TOP_LEVEL = {
@@ -31,11 +38,14 @@ _SUPPORTED_TOP_LEVEL = {
     "modified",
     "falsepositives",
     "confidence",
+    "confidence_rationale",
     "rule_version",
     "group",
     "group_regex",
     "license",
     "severity_override",
+    "known_evasions",
+    "test_events",
 }
 _LEVELS = {"informational": 1, "low": 3, "medium": 6, "high": 10, "critical": 13}
 _SERVICES = {
@@ -44,9 +54,12 @@ _SERVICES = {
     "powershell": "microsoft-windows-powershell/operational",
     "system": "system",
     "auth": "linux-auth",
+    "auditd": "linux-auditd",
     "process": "linux-process",
     "fim": "linux-fim",
 }
+_WINDOWS_SERVICES = {"sysmon", "security", "powershell", "system"}
+_LINUX_SERVICES = {"auth", "auditd", "process", "fim"}
 _CATEGORIES = {
     "process_creation": "process",
     "process_access": "log",
@@ -59,25 +72,11 @@ _CATEGORIES = {
     "scheduled_task": "log",
     "system_clear": "log",
     "file_event": "fim",
+    "registry_event": "log",
+    "dns_query": "log",
+    "audit": "log",
 }
 _VALUE_OPERATORS = {"equals", "contains", "startswith", "endswith", "re"}
-_FIELD_ALIASES = {
-    "eventid": "EventID",
-    "event_id": "EventID",
-    "channel": "Channel",
-    "image": "Image",
-    "parentimage": "ParentImage",
-    "commandline": "CommandLine",
-    "user": "User",
-    "logontype": "LogonType",
-    "ipaddress": "IpAddress",
-    "targetusername": "TargetUserName",
-    "hashes": "Hashes",
-    "log": "log",
-    "message": "log",
-    "scriptblocktext": "ScriptBlockText",
-    "scriptblockid": "ScriptBlockId",
-}
 _CONDITION_TOKEN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|[()]")
 _TIMEFRAME = re.compile(r"^([1-9][0-9]*)([smhd])$")
 
@@ -97,6 +96,43 @@ def _read_yaml(path: Path) -> dict[str, Any]:
     return data
 
 
+@lru_cache(maxsize=1)
+def load_field_mapping() -> dict[str, str]:
+    path = Path(__file__).with_name("field_mapping.yml")
+    pipeline = _read_yaml(path)
+    transformations = pipeline.get("transformations")
+    if not isinstance(transformations, list):
+        raise SigmaRuleError(f"{path}: transformations must be a list")
+    mappings = [
+        item.get("mapping")
+        for item in transformations
+        if isinstance(item, dict) and item.get("type") == "field_name_mapping"
+    ]
+    if len(mappings) != 1 or not isinstance(mappings[0], dict):
+        raise SigmaRuleError(
+            f"{path}: expected exactly one field_name_mapping transformation"
+        )
+    mapping = mappings[0]
+    if not all(
+        isinstance(source, str)
+        and source.strip()
+        and isinstance(target, str)
+        and target.strip()
+        for source, target in mapping.items()
+    ):
+        raise SigmaRuleError(f"{path}: field mappings must contain non-empty strings")
+    return {source.casefold(): target for source, target in mapping.items()}
+
+
+def normalized_field_name(field: str) -> str | None:
+    if not isinstance(field, str) or not field.strip():
+        return None
+    normalized = load_field_mapping().get(field.casefold())
+    if normalized is not None:
+        return normalized
+    return field.casefold() if field.casefold() in _NORMALIZED_FIELDS else None
+
+
 def _as_string_list(value: Any, path: Path, field: str) -> list[str]:
     if isinstance(value, str) and value.strip():
         return [value]
@@ -109,35 +145,16 @@ def _as_string_list(value: Any, path: Path, field: str) -> list[str]:
 
 def event_field_value(event: Event, field: str) -> Any:
     event_fields = getattr(event, "fields", {}) or {}
-    alias = _FIELD_ALIASES.get(field.casefold(), field)
-    for candidate in (field, alias):
+    normalized_name = normalized_field_name(field)
+    if normalized_name is None:
+        return None
+    for candidate in (field, normalized_name):
         if candidate in event_fields:
             return event_fields[candidate]
-
-    attributes = {
-        "log": "log",
-        "eventid": "event_id",
-        "channel": "channel",
-        "image": "process_name",
-        "parentimage": "parent_process_name",
-        "commandline": "command_line",
-        "user": "user",
-        "logontype": "logon_type",
-        "ipaddress": "ip_address",
-        "src_ip": "src_ip",
-        "dst_ip": "dst_ip",
-        "scriptblocktext": "script_block_text",
-        "scriptblockid": "script_block_id",
-        "file_path": "file_path",
-        "change_type": "change_type",
-        "process_name": "process_name",
-        "command_line": "command_line",
-        "targetusername": "target_user_name",
-    }
-    attribute = attributes.get(field.casefold())
-    if attribute:
-        return getattr(event, attribute, None)
-    return None
+        for key, value in event_fields.items():
+            if isinstance(key, str) and key.casefold() == candidate.casefold():
+                return value
+    return getattr(event, normalized_name, None)
 
 
 def _matches_value(actual: Any, expected: Any, operator: str, path: Path) -> bool:
@@ -360,7 +377,7 @@ def compile_sigma_rule(data: dict[str, Any], path: Path) -> dict[str, Any]:
     service = logsource.get("service")
     category = logsource.get("category")
     services = [service] if isinstance(service, str) else service
-    allowed_services = _SERVICES if product == "windows" else {"auth", "process", "fim"}
+    allowed_services = _WINDOWS_SERVICES if product == "windows" else _LINUX_SERVICES
     if (
         not isinstance(services, list)
         or not services
@@ -399,6 +416,26 @@ def compile_sigma_rule(data: dict[str, Any], path: Path) -> dict[str, Any]:
         raise SigmaRuleError(f"{path}: mitre requires an ATT&CK id and name")
     for key in ("severity_rationale", "benign_explanations", "tuning"):
         _as_string_list(data[key], path, key)
+    confidence_rationale = _as_string_list(
+        data.get(
+            "confidence_rationale",
+            ["Confidence reflects behavior specificity and available event context."],
+        ),
+        path,
+        "confidence_rationale",
+    )
+    known_evasions = _as_string_list(
+        data.get("known_evasions", ["Not documented"]), path, "known_evasions"
+    )
+    test_events = data.get("test_events")
+    if test_events is not None and (
+        not isinstance(test_events, dict)
+        or set(test_events) != {"positive", "negative"}
+        or not all(isinstance(value, str) and value.strip() for value in test_events.values())
+    ):
+        raise SigmaRuleError(
+            f"{path}: test_events must reference positive and negative fixture IDs"
+        )
     for key in ("references", "falsepositives", "tags"):
         value = data.get(key, [])
         if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
@@ -458,6 +495,7 @@ def compile_sigma_rule(data: dict[str, Any], path: Path) -> dict[str, Any]:
             "title": data["title"],
             "status": data.get("status", "experimental"),
             "confidence": confidence,
+            "confidence_rationale": confidence_rationale,
             "author": data.get("author", "MATEKK CyberCore"),
             "version": data.get("rule_version", "1"),
             "license": data.get("license"),
@@ -471,6 +509,8 @@ def compile_sigma_rule(data: dict[str, Any], path: Path) -> dict[str, Any]:
                 data["benign_explanations"], path, "benign_explanations"
             ),
             "tuning": _as_string_list(data["tuning"], path, "tuning"),
+            "known_evasions": known_evasions,
+            "test_events": test_events,
         },
         "aggregation": aggregation,
         "group": data.get("group"),
@@ -528,7 +568,7 @@ def load_sigma_rules(directory: Path | None = None) -> list[dict[str, Any]]:
         raise SigmaRuleError(f"{rules_directory}: Sigma rules directory does not exist")
     compiled = []
     used_ids = set()
-    paths = sorted(rules_directory.glob("*.y*ml"))
+    paths = sorted(rules_directory.rglob("*.y*ml"))
     if not paths:
         raise SigmaRuleError(f"{rules_directory}: no Sigma YAML rules found")
     for path in paths:

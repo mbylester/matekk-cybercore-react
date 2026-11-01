@@ -216,10 +216,210 @@
         "event_id",
         "target_user_name"
       ]
+    },
+    {
+      "id": 5001,
+      "name": "Cron persistence modification",
+      "mitre": "T1053.003",
+      "tactic": "Persistence",
+      "source": "Process telemetry",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5002,
+      "name": "Systemd unit file creation",
+      "mitre": "T1543.002",
+      "tactic": "Persistence",
+      "source": "Process telemetry",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5003,
+      "name": "WMI persistence subscription",
+      "mitre": "T1546.003",
+      "tactic": "Persistence",
+      "source": "Process telemetry",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5004,
+      "name": "Registry run key modification",
+      "mitre": "T1547.001",
+      "tactic": "Persistence",
+      "source": "Process telemetry",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5005,
+      "name": "Startup folder modification",
+      "mitre": "T1547.001",
+      "tactic": "Persistence",
+      "source": "Process telemetry",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5006,
+      "name": "UAC bypass via fodhelper",
+      "mitre": "T1548.002",
+      "tactic": "Privilege Escalation",
+      "source": "Process telemetry",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5007,
+      "name": "Token manipulation / impersonation",
+      "mitre": "T1134",
+      "tactic": "Privilege Escalation",
+      "source": "Process telemetry",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5008,
+      "name": "LSASS memory dump",
+      "mitre": "T1003.001",
+      "tactic": "Credential Access",
+      "source": "Process telemetry",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5009,
+      "name": "SAM or NTDS access",
+      "mitre": "T1003.002",
+      "tactic": "Credential Access",
+      "source": "Process telemetry",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5010,
+      "name": "Kerberoasting tooling",
+      "mitre": "T1558.003",
+      "tactic": "Credential Access",
+      "source": "Process telemetry",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5011,
+      "name": "Discovery burst (net/nltest/whoami)",
+      "mitre": "T1087",
+      "tactic": "Discovery",
+      "source": "Process telemetry",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5012,
+      "name": "PsExec remote execution",
+      "mitre": "T1569.002",
+      "tactic": "Lateral Movement",
+      "source": "Process telemetry",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5013,
+      "name": "WinRM remote execution",
+      "mitre": "T1021.006",
+      "tactic": "Lateral Movement",
+      "source": "Process telemetry",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5014,
+      "name": "RDP session initiation",
+      "mitre": "T1021.001",
+      "tactic": "Lateral Movement",
+      "source": "Process telemetry",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5015,
+      "name": "Shadow copy deletion",
+      "mitre": "T1490",
+      "tactic": "Impact",
+      "source": "Process telemetry",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5016,
+      "name": "Mass file encryption indicator",
+      "mitre": "T1486",
+      "tactic": "Impact",
+      "source": "Process telemetry",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5017,
+      "name": "Service stop for impact",
+      "mitre": "T1489",
+      "tactic": "Impact",
+      "source": "Process telemetry",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5018,
+      "name": "Archive then upload",
+      "mitre": "T1560",
+      "tactic": "Collection",
+      "source": "Process telemetry",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5019,
+      "name": "DNS anomaly / beaconing",
+      "mitre": "T1071.004",
+      "tactic": "Command and Control",
+      "source": "Process telemetry",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5020,
+      "name": "Credential file access",
+      "mitre": "T1552.001",
+      "tactic": "Credential Access",
+      "source": "Log",
+      "fields": [
+        "log"
+      ]
     }
   ],
   "summary": {
-    "total_rules": 20,
-    "unique_techniques": 17
+    "total_rules": 40,
+    "unique_techniques": 35
   }
 }

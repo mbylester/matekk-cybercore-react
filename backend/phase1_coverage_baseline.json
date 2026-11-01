@@ -1,6 +1,6 @@
 {
   "generated_at": "2026-10-30",
-  "scope": "Repository collector profiles and normalized fields; not a claim about an independently deployed host",
+  "scope": "Repository collector profiles and normalized fields as observed 2026-10-30; later approved collector changes do not establish deployment or validation",
   "profiles": {
     "default_windows": {
       "path": "collector/fluent-bit.yaml",
@@ -17,14 +17,14 @@
     {"id":1001,"name":"SSH authentication failed","tactic":"Credential Access","technique":"T1110.001","status":"partial","sources":["Linux auth/syslog (parser/rule support only; no checked-in Linux collector)"],"fields":["log (failure text)","src_ip (parsed from message)","user (parsed from message)"],"reason":"No Linux source configured in either checked-in Fluent Bit profile."},
     {"id":1002,"name":"SSH login attempt with invalid user","tactic":"Credential Access","technique":"T1110.001","status":"partial","sources":["Linux auth/syslog (parser/rule support only)"],"fields":["log","src_ip","user"],"reason":"No Linux source configured."},
     {"id":1003,"name":"Direct root login over SSH","tactic":"Lateral Movement","technique":"T1021.004","status":"partial","sources":["Linux auth/syslog (parser/rule support only)"],"fields":["log","src_ip"],"reason":"No Linux source configured."},
-    {"id":2001,"name":"sudo command executed","tactic":"Privilege Escalation","technique":null,"status":"not_covered","sources":["Linux auth/syslog (parser/rule support only)"],"fields":["log"],"reason":"Broad administrative signal; no defensible ATT&CK mapping on its own and Linux source absent."},
+    {"id":2001,"name":"sudo command executed","tactic":null,"technique":null,"status":"not_covered","sources":["Linux auth/syslog (parser/rule support only)"],"fields":["log"],"reason":"Broad administrative signal; no defensible ATT&CK mapping on its own and Linux source absent."},
     {"id":2002,"name":"sudo authentication failure","tactic":"Privilege Escalation","technique":"T1548.003","status":"partial","sources":["Linux auth/syslog (parser/rule support only)"],"fields":["log"],"reason":"No Linux source configured; mapping is a heuristic signal, not confirmed abuse."},
-    {"id":3002,"name":"Critical system file changed","tactic":"Impact","technique":null,"status":"not_covered","sources":["Linux FIM (rule support only)","Windows FIM JSONL is only optional producer input"],"fields":["file_path","change_type","log"],"reason":"Linux-only rule has no Linux FIM input; broad file changes do not establish T1565.001."},
+    {"id":3002,"name":"Critical system file changed","tactic":null,"technique":null,"status":"not_covered","sources":["Linux FIM (rule support only)","Windows FIM JSONL is only optional producer input"],"fields":["file_path","change_type","log"],"reason":"Linux-only rule has no Linux FIM input; broad file changes do not establish T1565.001."},
     {"id":4001,"name":"Possible reverse shell","tactic":"Execution","technique":"T1059.004","status":"partial","sources":["Linux process JSONL (optional input; no checked-in active producer)"],"fields":["process_name","command_line (rule currently searches log)"],"reason":"Linux telemetry is absent from configured profiles; mapping is heuristic."},
     {"id":4002,"name":"Download piped to shell","tactic":"Command and Control","technique":"T1105","status":"partial","sources":["Linux process JSONL (optional input)"],"fields":["command_line (rule currently searches log)"],"reason":"Linux source absent; proxy/download telemetry is not collected."},
     {"id":4003,"name":"Possible crypto miner","tactic":"Impact","technique":"T1496","status":"partial","sources":["Linux process JSONL (optional input)"],"fields":["process_name","command_line (rule searches log)"],"reason":"Linux source absent; process-name matches alone are weak evidence."},
     {"id":4004,"name":"SUID bit set via chmod","tactic":"Privilege Escalation","technique":"T1548.001","status":"partial","sources":["Linux process JSONL (optional input)"],"fields":["command_line (rule searches log)"],"reason":"Linux source absent; no auditd/FIM privilege-bit telemetry."},
-    {"id":4101,"name":"Office application launched script-capable child","tactic":"Execution","technique":"T1204.002","status":"partial","sources":["Sysmon Event ID 1 in lab profile; not guaranteed by production Sysmon config"],"fields":["ParentImage","Image/process_name","CommandLine","User"],"reason":"Lab profile includes required event type; default profile reads Sysmon but no event filter or endpoint policy guarantee; mapping should be T1204.002 only as a related behavior, not evidence the file was malicious."},
+    {"id":4101,"name":"Office application launched script-capable child","tactic":null,"technique":null,"status":"not_covered","sources":["Sysmon Event ID 1 in lab profile; not guaranteed by production Sysmon config"],"fields":["ParentImage","Image/process_name","CommandLine","User"],"reason":"Office-to-script-child ancestry is a useful heuristic, but does not establish malicious-file execution or a defensible ATT&CK technique."},
     {"id":4102,"name":"PowerShell remote retrieval and dynamic execution","tactic":"Execution","technique":"T1059.001","status":"partial","sources":["PowerShell Operational 4104 in lab profile only"],"fields":["EventID","Channel","ScriptBlockText","script_block_text"],"reason":"Default profile collects legacy Windows PowerShell channel but not explicitly Operational script block channel."},
     {"id":4201,"name":"Windows account created","tactic":"Persistence","technique":"T1136.001","status":"partial","sources":["Security 4720 in lab profile only"],"fields":["EventID","SubjectUserName","TargetUserName"],"reason":"Default profile excludes Security channel."},
     {"id":4202,"name":"Member added to local Administrators group","tactic":"Privilege Escalation","technique":"T1098.007","status":"partial","sources":["Security 4732 in lab profile only"],"fields":["EventID","TargetSid","MemberName","SubjectUserName"],"reason":"Default profile excludes Security channel."},
@@ -37,7 +37,33 @@
     {"id":1100,"name":"SSH failure threshold correlation","tactic":"Credential Access","technique":"T1110.001","status":"partial","sources":["Linux auth/syslog only"],"fields":["log","src_ip","user","timestamp"],"reason":"Correlation state exists but its source is not configured."},
     {"id":1201,"name":"Windows failures followed by success","tactic":"Credential Access","technique":"T1110.001","status":"partial","sources":["Security 4625 and 4624 in lab profile only"],"fields":["EventID","IpAddress","TargetUserName","LogonType","hostname","timestamp"],"reason":"Not collected by default profile; correlation behavior has fixture coverage but no production metrics."}
   ],
-  "coverage_summary": {"fully_validated_techniques": 0, "note":"The repository has fixture tests, but these are not isolated attack simulations or independently labeled data. No ATT&CK technique is considered validated from fixture tests alone."},
+  "technique_catalog": {
+    "T1110.001": {"technique":{"id":"T1110","name":"Brute Force"},"subtechnique":{"id":"T1110.001","name":"Password Guessing"}},
+    "T1021.004": {"technique":{"id":"T1021","name":"Remote Services"},"subtechnique":{"id":"T1021.004","name":"SSH"}},
+    "T1548.003": {"technique":{"id":"T1548","name":"Abuse Elevation Control Mechanism"},"subtechnique":{"id":"T1548.003","name":"Sudo and Sudo Caching"}},
+    "T1059.004": {"technique":{"id":"T1059","name":"Command and Scripting Interpreter"},"subtechnique":{"id":"T1059.004","name":"Unix Shell"}},
+    "T1105": {"technique":{"id":"T1105","name":"Ingress Tool Transfer"},"subtechnique":null},
+    "T1496": {"technique":{"id":"T1496","name":"Resource Hijacking"},"subtechnique":null},
+    "T1548.001": {"technique":{"id":"T1548","name":"Abuse Elevation Control Mechanism"},"subtechnique":{"id":"T1548.001","name":"Setuid and Setgid"}},
+    "T1059.001": {"technique":{"id":"T1059","name":"Command and Scripting Interpreter"},"subtechnique":{"id":"T1059.001","name":"PowerShell"}},
+    "T1136.001": {"technique":{"id":"T1136","name":"Create Account"},"subtechnique":{"id":"T1136.001","name":"Local Account"}},
+    "T1098.007": {"technique":{"id":"T1098","name":"Account Manipulation"},"subtechnique":{"id":"T1098.007","name":"Additional Local or Domain Groups"}},
+    "T1218": {"technique":{"id":"T1218","name":"System Binary Proxy Execution"},"subtechnique":null},
+    "T1003.001": {"technique":{"id":"T1003","name":"OS Credential Dumping"},"subtechnique":{"id":"T1003.001","name":"LSASS Memory"}},
+    "T1543.003": {"technique":{"id":"T1543","name":"Create or Modify System Process"},"subtechnique":{"id":"T1543.003","name":"Windows Service"}},
+    "T1053.005": {"technique":{"id":"T1053","name":"Scheduled Task/Job"},"subtechnique":{"id":"T1053.005","name":"Scheduled Task"}},
+    "T1070.001": {"technique":{"id":"T1070","name":"Indicator Removal"},"subtechnique":{"id":"T1070.001","name":"Clear Windows Event Logs"}}
+  },
+  "coverage_summary": {
+    "fully_validated_techniques": 0,
+    "rule_status_counts": {"covered":0,"partially_covered":19,"not_covered":3},
+    "status_definitions": {
+      "covered": "A defensible ATT&CK rule has configured required telemetry and passed independent positive and benign validation.",
+      "partially_covered": "A candidate rule exists, but telemetry, field availability, technique mapping, or independent validation is incomplete.",
+      "not_covered": "No defensible ATT&CK detection is available for this signal, or the signal does not support a reliable technique mapping."
+    },
+    "note":"The repository has fixture tests, but these are not isolated attack simulations or independently labeled data. No ATT&CK technique is considered validated from fixture tests alone."
+  },
   "priority_gaps": [
     {"rank":1,"area":"Telemetry foundation: Security 4688/4624/4625, PowerShell Operational 4104, System 7045; Linux auth/auditd","prevalence":"High","impact":"High","why":"Rules exist but default profile omits several required channels, while Linux rules have no checked-in Linux collector."},
     {"rank":2,"area":"Initial access and identity: phishing/email, public-facing application exploitation, valid-account abuse","prevalence":"High","impact":"High","why":"No email, application access, identity-provider, VPN, or cloud identity source is configured."},
@@ -46,5 +72,20 @@
     {"rank":5,"area":"Lateral movement and discovery: SMB, WinRM, RDP, PsExec, remote service/task, discovery bursts","prevalence":"High","impact":"High","why":"Host process signals do not show successful remote sessions or network authentication paths; no network telemetry."},
     {"rank":6,"area":"C2 and exfiltration: DNS, proxy, beaconing, archive then upload","prevalence":"Medium-High","impact":"High","why":"No DNS/proxy/flow data; command-line heuristics cannot validate transfer or beacon patterns."},
     {"rank":7,"area":"Defense evasion and impact: injection, timestomping, disabling security, shadow copy, mass encryption, service stop","prevalence":"Medium","impact":"Critical","why":"Limited audit signals; no broad Sysmon config guarantee, file behavior baseline, or security-product health stream."}
-  ]
+  ],
+  "approval": {
+    "approved_at": "2026-11-01",
+    "roadmap_approved": true,
+    "amendments": [
+      {
+        "area": "Windows telemetry",
+        "decision": "Promote the Windows lab Security, PowerShell Operational, and System channels into the default collection plan."
+      },
+      {
+        "area": "Linux telemetry",
+        "decision": "Include Linux auth/syslog and auditd collection in the next implementation phase."
+      }
+    ],
+    "note": "Approval records roadmap intent only; it does not assert that these sources have been deployed or validated."
+  }
 }

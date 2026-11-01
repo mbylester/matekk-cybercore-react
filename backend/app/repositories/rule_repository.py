@@ -59,7 +59,16 @@ def is_allowlisted(rule_id: int, event: Any, environment: str | None = None) -> 
     return False
 
 
-def set_state(rule_id: int, environment: str, enabled: bool, tuning: dict[str, Any], reason: str):
-    saved = database.set_detection_rule_state(rule_id, environment, enabled, tuning, reason)
+def set_state(
+    rule_id: int,
+    environment: str,
+    enabled: bool,
+    tuning: dict[str, Any],
+    reason: str,
+    actor: dict[str, Any],
+):
+    saved = database.set_detection_rule_state(
+        rule_id, environment, enabled, tuning, reason, actor
+    )
     _cache.pop(environment, None)
     return saved

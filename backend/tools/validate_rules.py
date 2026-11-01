@@ -15,26 +15,19 @@ from app.rules.sigma_loader import (  # noqa: E402
     SigmaRuleError,
     _read_yaml,
     compile_sigma_rule,
+    normalized_field_name,
     validate_with_pysigma,
 )
 
-STANDARD_FIELDS = {
-    "eventid", "channel", "image", "parentimage", "commandline", "user", "log",
-    "logontype", "ipaddress", "targetusername", "targetsid", "membername",
-    "taskname", "taskcontent", "servicename", "imagepath", "accountname",
-    "targetimage", "sourceimage", "grantedaccess", "calltrace",
-    "scriptblocktext", "scriptblockid", "targetfilename", "processid",
-    "parentprocessid", "processguid", "parentprocessguid", "destinationip",
-    "destinationport", "sourceip", "sourcenetworkaddress", "hashes", "src_ip",
-    "dst_ip", "file_path", "change_type", "process_name", "command_line",
-    "subjectusername", "parentcommandline", "targetgroupsid", "sourceip",
-    "processguid", "parentprocessguid", "processid", "parentprocessid",
-}
 SERVICES = {
     "sysmon": "Microsoft-Windows-Sysmon/Operational",
     "security": "Security",
     "powershell": "Microsoft-Windows-PowerShell/Operational",
     "system": "System",
+    "auth": "linux-auth",
+    "auditd": "linux-auditd",
+    "process": "linux-process",
+    "fim": "linux-fim",
 }
 
 
@@ -45,18 +38,38 @@ def read_profiles() -> dict[str, dict[str, set[str]]]:
         raise RuntimeError("ruamel.yaml is required") from exc
     yaml = YAML(typ="safe")
     profiles = {}
-    for name, rel in (("default", "../collector/fluent-bit.yaml"), ("lab", "../collector/fluent-bit-windows-lab.yaml")):
+    for name, rel in (
+        ("default", "../collector/fluent-bit.yaml"),
+        ("lab", "../collector/fluent-bit-windows-lab.yaml"),
+        ("linux", "../collector/fluent-bit-linux.yaml"),
+    ):
         data = yaml.load((ROOT / rel).resolve())
         channels: dict[str, set[str]] = {}
+        tag_channels: dict[str, list[str]] = {}
         for item in data.get("pipeline", {}).get("inputs", []):
-            for channel in str(item.get("channels", "")).split(","):
-                if channel.strip():
-                    channels.setdefault(channel.strip().casefold(), set())
-        # Apply the event-ID grep filters attached to each input tag.
-        tag_channels = {
-            item.get("tag"): [part.strip().casefold() for part in str(item.get("channels", "")).split(",") if part.strip()]
-            for item in data.get("pipeline", {}).get("inputs", [])
-        }
+            input_tag = item.get("tag")
+            input_channels = [
+                part.strip()
+                for part in str(item.get("channels", "")).split(",")
+                if part.strip()
+            ]
+            tag_channels[input_tag] = [channel.casefold() for channel in input_channels]
+            for channel in input_channels:
+                channels.setdefault(channel.casefold(), set())
+
+        for filter_config in data.get("pipeline", {}).get("filters", []):
+            if filter_config.get("name") != "record_modifier":
+                continue
+            input_tag = filter_config.get("match")
+            if input_tag not in tag_channels or tag_channels[input_tag]:
+                continue
+            for record in filter_config.get("record", []):
+                key, _, value = str(record).partition(" ")
+                if key.casefold() == "channel" and value.strip():
+                    channel = value.strip().casefold()
+                    tag_channels[input_tag].append(channel)
+                    channels.setdefault(channel, set())
+
         event_ids: dict[str, set[str]] = {key: set() for key in channels}
         filters = data.get("pipeline", {}).get("filters", [])
         for item in data.get("pipeline", {}).get("inputs", []):
@@ -121,7 +134,16 @@ def validate() -> dict[str, Any]:
             name = pair.get(kind)
             if not isinstance(name, str) or name not in known_tests:
                 failures.append(f"fixture manifest rule {rule_id} references missing {kind} test {name!r}")
-    for path in sorted((ROOT / "app/rules/sigma").glob("*.y*ml")):
+    event_fixture_path = ROOT / "tests/fixtures/phase3_events.yml"
+    try:
+        from ruamel.yaml import YAML
+        event_fixture_data = YAML(typ="safe").load(event_fixture_path)
+        event_fixtures = event_fixture_data.get("events", {})
+    except Exception as exc:
+        event_fixtures = {}
+        failures.append(f"{event_fixture_path}: invalid event fixture catalog: {exc}")
+
+    for path in sorted((ROOT / "app/rules/sigma").rglob("*.y*ml")):
         raw = _read_yaml(path)
         for field in ("author", "rule_version", "confidence", "references", "falsepositives", "tags"):
             if field not in raw:
@@ -136,16 +158,50 @@ def validate() -> dict[str, Any]:
             failures.append(str(exc))
             continue
         rule_id = int(raw["rule_id"])
+        if rule_id >= 5101:
+            for field in ("known_evasions", "confidence_rationale", "test_events"):
+                if field not in raw:
+                    failures.append(f"{path}: missing Phase 3 metadata {field}")
+            references = raw.get("references")
+            if not isinstance(references, list) or not references:
+                failures.append(f"{path}: Phase 3 rules need at least one reference")
+            test_events = raw.get("test_events", {})
+            if (
+                not isinstance(test_events, dict)
+                or set(test_events) != {"positive", "negative"}
+            ):
+                failures.append(
+                    f"{path}: Phase 3 rules need positive and negative event fixture references"
+                )
+            else:
+                for kind, reference in test_events.items():
+                    if not isinstance(reference, str) or reference not in event_fixtures:
+                        failures.append(
+                            f"{path}: {kind} event fixture {reference!r} is missing"
+                        )
         fixture = fixtures.get(rule_id, fixtures.get(str(rule_id), {}))
         if not isinstance(fixture, dict) or not fixture.get("positive") or not fixture.get("negative"):
             failures.append(f"{path}: rule {rule_id} needs positive and negative fixture references")
         logsource = raw["logsource"]
         services = logsource["service"] if isinstance(logsource["service"], list) else [logsource["service"]]
-        is_windows = logsource["product"] == "windows"
-        expected_channels = {SERVICES[service].casefold() for service in services if service in SERVICES} if is_windows else set()
+        expected_channels = {
+            SERVICES[service].casefold()
+            for service in services
+            if service in SERVICES
+        }
         used_fields, event_ids = selectors(raw)
         used_fields.update(str(field).casefold() for field in raw.get("required_fields", []))
-        unknown = sorted(field for field in used_fields if field not in STANDARD_FIELDS)
+        mapped_fields = {
+            field: normalized_field_name(field) for field in sorted(used_fields)
+        }
+        missing_fields = sorted(
+            field for field, normalized in mapped_fields.items() if normalized is None
+        )
+        if missing_fields:
+            failures.append(
+                f"{path}: fields missing normalized mappings: "
+                + ", ".join(missing_fields)
+            )
         available = {}
         for profile, channel_map in profiles.items():
             channel_present = bool(expected_channels) and any(channel in channel_map for channel in expected_channels)
@@ -162,16 +218,57 @@ def validate() -> dict[str, Any]:
             "title": raw["title"],
             "status": raw.get("status", "experimental"),
             "fields": sorted(used_fields),
-            "unknown_fields": unknown,
+            "mapped_fields": mapped_fields,
+            "missing_fields": missing_fields,
+            "unknown_fields": missing_fields,
             "event_ids": sorted(event_ids),
             "source_available": available,
-            "runnable_profiles": [name for name, present in available.items() if present and not unknown],
-            "cannot_run_reason": ("unknown normalized fields: " + ", ".join(unknown)) if unknown else ("required log source/event ID is not configured in the checked-in collector profiles" if not any(available.values()) else None),
+            "runnable_profiles": [
+                name
+                for name, present in available.items()
+                if present and not missing_fields
+            ],
+            "cannot_run_reason": (
+                "; ".join(
+                    reason
+                    for reason in (
+                        (
+                            "fields missing normalized mappings: "
+                            + ", ".join(missing_fields)
+                        )
+                        if missing_fields
+                        else None,
+                        (
+                            "required log source/event ID is not configured in the checked-in collector profiles"
+                        )
+                        if not any(available.values())
+                        else None,
+                    )
+                    if reason
+                )
+                or None
+            ),
         })
     loaded_ids = {row["rule_id"] for row in results}
     if loaded_ids != fixture_ids:
         failures.append(f"fixture manifest IDs differ from loaded rules; missing={sorted(loaded_ids-fixture_ids)}, extra={sorted(fixture_ids-loaded_ids)}")
-    return {"rules": results, "errors": failures, "summary": {"total": len(results), "errors": len(failures), "runnable_default": sum("default" in row["runnable_profiles"] for row in results), "runnable_lab": sum("lab" in row["runnable_profiles"] for row in results)}}
+    return {
+        "rules": results,
+        "errors": failures,
+        "summary": {
+            "total": len(results),
+            "errors": len(failures),
+            "runnable_default": sum(
+                "default" in row["runnable_profiles"] for row in results
+            ),
+            "runnable_lab": sum(
+                "lab" in row["runnable_profiles"] for row in results
+            ),
+            "runnable_linux": sum(
+                "linux" in row["runnable_profiles"] for row in results
+            ),
+        },
+    }
 
 
 if __name__ == "__main__":

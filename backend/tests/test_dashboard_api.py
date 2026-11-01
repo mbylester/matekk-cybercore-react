@@ -12,7 +12,15 @@ from fastapi.testclient import TestClient
 from app.data.mock_store import reset_state
 from app.core import security
 from app.core import oidc
-from app.models.database_models import Agent, Base, Case, DetectionAlert, IngestedEvent
+from app.models.database_models import (
+    Agent,
+    Base,
+    Case,
+    DetectionAlert,
+    DetectionIncident,
+    EntityRiskState,
+    IngestedEvent,
+)
 from app.repositories import database
 from app.main import app
 from app.api.routes.dashboard import _stream_clients, broadcast
@@ -115,20 +123,395 @@ def test_synthetic_alert_is_separate_from_operational_dashboard(supabase_test_da
     assert client.get("/api/alerts").json() == []
 
 
-def test_detection_coverage_endpoint_reports_rules_tests_and_collection_state():
+def test_incident_and_entity_risk_routes_exclude_synthetic_by_default(
+    supabase_test_database,
+):
+    now = datetime.now(timezone.utc)
+    with database.SessionLocal() as session:
+        session.add_all(
+            [
+                DetectionIncident(
+                    incident_key="operational-incident",
+                    hostname="host-1",
+                    title="Operational incident",
+                    status="open",
+                    level=10,
+                    risk_score=20,
+                    started_at=now,
+                    last_seen=now,
+                    synthetic=False,
+                    alert_count=1,
+                    event_timeline=[],
+                    event_fingerprints=[],
+                    entities={"host": "host-1"},
+                    mitre_techniques=["T1110.001"],
+                ),
+                DetectionIncident(
+                    incident_key="synthetic-incident",
+                    hostname="lab-host",
+                    title="Synthetic incident",
+                    status="open",
+                    level=13,
+                    risk_score=26,
+                    started_at=now,
+                    last_seen=now,
+                    synthetic=True,
+                    alert_count=1,
+                    event_timeline=[],
+                    event_fingerprints=[],
+                    entities={"host": "lab-host"},
+                    mitre_techniques=["T1059.001"],
+                ),
+                EntityRiskState(
+                    entity_type="host",
+                    entity_value="host-1",
+                    synthetic=False,
+                    risk_score=20,
+                    last_seen=now,
+                ),
+                EntityRiskState(
+                    entity_type="host",
+                    entity_value="lab-host",
+                    synthetic=True,
+                    risk_score=26,
+                    last_seen=now,
+                ),
+            ]
+        )
+        session.commit()
+
+    incidents = client.get("/api/incidents").json()
+    assert len(incidents) == 1
+    assert incidents[0]["mitre_techniques"] == ["T1110.001"]
+    assert len(client.get("/api/incidents?include_synthetic=true").json()) == 2
+    assert client.get(f"/api/incidents/{incidents[0]['id']}").status_code == 200
+    assert client.get("/api/incidents/entity-risk").json()[0]["entity_value"] == "host-1"
+    assert client.get("/api/incidents/entity-risk?include_synthetic=true").json()[0][
+        "entity_value"
+    ] == "lab-host"
+
+
+def test_detection_coverage_endpoint_reports_rules_tests_and_collection_state(
+    supabase_test_database,
+):
     response = client.get("/api/detection/coverage")
 
     assert response.status_code == 200
     coverage = {item["id"]: item for item in response.json()["techniques"]}
     assert coverage["T1059.001"]["covered"] is True
-    assert coverage["T1059.001"]["rule_ids"] == [4102, 4301]
+    assert coverage["T1059.001"]["rule_ids"] == [4102, 4301, 9201]
     assert coverage["T1059.003"]["coverage_state"] == "telemetry_only"
     assert coverage["T1562.002"]["coverage_state"] == "neither"
     assert "count" not in coverage["T1059.001"]
     assert "does not prove" in response.json()["note"]
 
 
-def test_analyst_routes_require_bearer_token_and_realm_role(monkeypatch):
+def test_detection_operations_dashboard_excludes_synthetic_activity(supabase_test_database):
+    seed_detection_alert(1159)
+    with database.SessionLocal() as session:
+        session.add(
+            DetectionAlert(
+                id=1160,
+                agent_id="test-agent",
+                hostname="lab-host",
+                rule_id=1001,
+                level=10,
+                description="Synthetic SSH authentication failed",
+                source_ip="192.0.2.2",
+                log="Failed password for root",
+                synthetic=True,
+            )
+        )
+        session.add(
+            IngestedEvent(
+                agent_id="test-agent",
+                hostname="host-1",
+                event_time=datetime.now(timezone.utc),
+                source_type="log",
+                normalized_event={
+                    "hostname": "host-1",
+                    "event_time": datetime.now(timezone.utc).isoformat(),
+                    "event_id": "4625",
+                    "channel": "Security",
+                    "log": "failed logon",
+                    "platform": "windows",
+                    "synthetic": False,
+                },
+                received_at=datetime.now(timezone.utc),
+            )
+        )
+        session.add(
+            IngestedEvent(
+                agent_id="test-agent",
+                hostname="lab-host",
+                event_time=datetime.now(timezone.utc),
+                source_type="log",
+                normalized_event={
+                    "hostname": "lab-host",
+                    "event_time": datetime.now(timezone.utc).isoformat(),
+                    "event_id": "4625",
+                    "channel": "Security",
+                    "log": "synthetic failed logon",
+                    "platform": "windows",
+                    "synthetic": True,
+                },
+                received_at=datetime.now(timezone.utc),
+            )
+        )
+        session.commit()
+
+    response = client.get("/api/detection/operations")
+
+    assert response.status_code == 200
+    metrics = response.json()
+    assert metrics["alerts"]["total"] == 1
+    assert metrics["sources"]["total_events"] == 1
+    security_source = next(
+        source for source in metrics["sources"]["sources"]
+        if source["source_id"] == "windows-security"
+    )
+    assert security_source["status"] == "healthy"
+    assert security_source["events_sampled_24h"] == 1
+    assert metrics["coverage"]["summary"]["attack_validated"] == 0
+
+
+def test_analyst_feedback_and_reviewed_evaluation_gate(supabase_test_database, monkeypatch):
+    seed_detection_alert(1159)
+    with database.SessionLocal() as session:
+        session.add(
+            DetectionAlert(
+                id=1160,
+                agent_id="test-agent",
+                hostname="lab-host",
+                rule_id=1001,
+                level=10,
+                description="Synthetic SSH authentication failed",
+                source_ip="192.0.2.2",
+                log="Failed password for root",
+                synthetic=True,
+            )
+        )
+        session.commit()
+
+    feedback = client.post(
+        "/api/detection/alerts/1159/feedback",
+        json={"verdict": "false_positive", "reason": "Approved administrator maintenance activity"},
+    )
+    assert feedback.status_code == 201
+    assert feedback.json()["actor_username"] == "test-analyst"
+    assert feedback.json()["review_status"] == "pending"
+
+    synthetic_feedback = client.post(
+        "/api/detection/alerts/1160/feedback",
+        json={"verdict": "false_positive", "reason": "Synthetic test alert should be excluded"},
+    )
+    assert synthetic_feedback.status_code == 422
+
+    report = {
+        "validation_status": "metrics_available",
+        "labeled_attack_events": 10,
+        "labeled_benign_events": 10,
+        "mean_time_to_detect_seconds": 2.5,
+        "per_technique": {
+            "T1059.001": {
+                "attempted": 10,
+                "sample_thresholds_met": True,
+                "precision": 0.95,
+                "recall": 0.9,
+            }
+        },
+    }
+    submitted = client.post(
+        "/api/detection/evaluations",
+        json={
+            "run_name": "reviewed powershell evaluation",
+            "dataset_name": "isolated-lab-run",
+            "dataset_kind": "atomic_lab",
+            "report": report,
+            "positive_test_ids": ["atomic-test-1"],
+            "negative_test_ids": ["benign-admin-test"],
+        },
+    )
+    assert submitted.status_code == 201
+    run_id = submitted.json()["id"]
+    details = client.get(f"/api/detection/evaluations/{run_id}")
+    assert details.status_code == 200
+    assert details.json()["report"]["labeled_attack_events"] == 10
+    unreviewed_coverage = client.get("/api/detection/coverage").json()
+    assert not next(
+        item for item in unreviewed_coverage["techniques"]
+        if item["id"] == "T1059.001"
+    )["attack_validated"]
+
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        oidc.require_admin,
+        lambda: {
+            "sub": "test-admin",
+            "preferred_username": "test-admin",
+            "realm_access": {"roles": ["admin"]},
+        },
+    )
+    verified = client.post(
+        f"/api/detection/evaluations/{run_id}/verify",
+        json={
+            "technique_ids": ["T1059.001"],
+            "minimum_precision": 0.9,
+            "minimum_recall": 0.8,
+            "minimum_samples": 10,
+            "reason": "Reviewed source run and matching benign baseline",
+        },
+    )
+    assert verified.status_code == 200
+    assert verified.json()["verified_techniques"] == ["T1059.001"]
+    coverage = client.get("/api/detection/coverage").json()
+    validated = next(item for item in coverage["techniques"] if item["id"] == "T1059.001")
+    assert validated["attack_validated"] is True
+    assert validated["validation_evidence"]["run_id"] == run_id
+
+    reviewed = client.put(
+        f"/api/detection/feedback/{feedback.json()['id']}/review",
+        json={"review_note": "Queued for tuning review; do not disable automatically"},
+    )
+    assert reviewed.status_code == 200
+    assert reviewed.json()["review_status"] == "reviewed"
+
+
+def test_synthetic_fixture_evaluation_cannot_validate_techniques(
+    supabase_test_database, monkeypatch
+):
+    submitted = client.post(
+        "/api/detection/evaluations",
+        json={
+            "run_name": "fixture-only run",
+            "dataset_name": "local fixture",
+            "dataset_kind": "synthetic_fixture",
+            "report": {
+                "validation_status": "metrics_available",
+                "labeled_attack_events": 10,
+                "labeled_benign_events": 10,
+                "per_technique": {},
+            },
+            "positive_test_ids": ["fixture-positive"],
+            "negative_test_ids": ["fixture-negative"],
+        },
+    )
+    assert submitted.status_code == 201
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        oidc.require_admin,
+        lambda: {"sub": "test-admin", "preferred_username": "test-admin"},
+    )
+    response = client.post(
+        f"/api/detection/evaluations/{submitted.json()['id']}/verify",
+        json={
+            "technique_ids": ["T1059.001"],
+            "minimum_precision": 0.9,
+            "minimum_recall": 0.9,
+            "minimum_samples": 10,
+            "reason": "This synthetic fixture must not validate",
+        },
+    )
+    assert response.status_code == 422
+    error = response.json().get("detail") or response.json().get("error")
+    assert "attack-capable" in error
+
+
+def test_custom_correlation_rules_support_enablement_and_window_tuning(
+    supabase_test_database, monkeypatch
+):
+    monkeypatch.setattr(security, "API_KEY", "phase4-rule-state-key")
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        oidc.require_admin,
+        lambda: {
+            "sub": "test-admin",
+            "preferred_username": "test-admin",
+            "realm_access": {"roles": ["admin"]},
+        },
+    )
+    headers = {"X-API-Key": "phase4-rule-state-key"}
+    listed = client.get(
+        "/api/detection/rules/state?environment=phase4-test",
+        headers=headers,
+    )
+    assert listed.status_code == 200
+    correlation = {item["rule_id"]: item for item in listed.json()}
+    assert correlation[9201]["source"] == "correlation"
+    assert correlation[9301]["source"] == "threat-intel"
+
+    ti_updated = client.put(
+        "/api/detection/rules/9301/state",
+        headers=headers,
+        json={
+            "environment": "phase5-test",
+            "enabled": True,
+            "tuning": {"min_confidence": 75},
+            "reason": "Set a local indicator confidence floor",
+        },
+    )
+    assert ti_updated.status_code == 200
+    assert ti_updated.json()["tuning"]["min_confidence"] == 75
+
+    updated = client.put(
+        "/api/detection/rules/9201/state",
+        headers=headers,
+        json={
+            "environment": "phase4-test",
+            "enabled": False,
+            "tuning": {"window_seconds": 300},
+            "reason": "Validate custom correlation management",
+        },
+    )
+    assert updated.status_code == 200
+    assert updated.json()["enabled"] is False
+    assert updated.json()["tuning"]["window_seconds"] == 300
+
+    listed = client.get(
+        "/api/detection/rules/state?environment=phase4-test",
+        headers=headers,
+    )
+    correlation = {item["rule_id"]: item for item in listed.json()}
+    assert correlation[9201]["enabled"] is False
+    assert correlation[9201]["tuning"]["window_seconds"] == 300
+
+
+def test_rule_state_changes_require_admin_and_record_actor_atomically(
+    supabase_test_database, monkeypatch
+):
+    request = {
+        "environment": "phase7-audit",
+        "enabled": False,
+        "tuning": {},
+        "reason": "Disable during an approved maintenance window",
+    }
+    endpoint = "/api/detection/rules/1001/state"
+    assert client.put(endpoint, json=request).status_code == 403
+
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        oidc.require_admin,
+        lambda: {
+            "sub": "reviewing-admin",
+            "preferred_username": "reviewing-admin",
+            "realm_access": {"roles": ["admin"]},
+        },
+    )
+    updated = client.put(endpoint, json=request)
+    assert updated.status_code == 200
+    assert updated.json()["updated_by_username"] == "reviewing-admin"
+    audit = database.get_audit_history(
+        "detection_rule",
+        "phase7-audit:1001",
+        limit=1,
+    )
+    assert audit[0]["actorUsername"] == "reviewing-admin"
+    assert audit[0]["details"]["reason"] == request["reason"]
+
+
+def test_analyst_routes_require_bearer_token_and_realm_role(
+    supabase_test_database, monkeypatch
+):
     app.dependency_overrides.pop(oidc.require_analyst, None)
 
     identities = {

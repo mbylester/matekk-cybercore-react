@@ -10,16 +10,26 @@ def clear_correlation_state():
     detection_engine._hits.clear()
     detection_engine._windows_logon_failures.clear()
     detection_engine._sigma_hits.clear()
+    detection_engine._hit_watermarks.clear()
+    detection_engine._windows_logon_watermarks.clear()
+    detection_engine._sigma_watermarks.clear()
+    detection_engine.correlation_engine.reset()
     yield
     detection_engine._hits.clear()
     detection_engine._windows_logon_failures.clear()
     detection_engine._sigma_hits.clear()
+    detection_engine._hit_watermarks.clear()
+    detection_engine._windows_logon_watermarks.clear()
+    detection_engine._sigma_watermarks.clear()
+    detection_engine.correlation_engine.reset()
 
 
 def _analyze(monkeypatch, record):
     saved = []
     monkeypatch.setattr(detection_engine, "save_alert", lambda *args: saved.append(args))
     monkeypatch.setattr(detection_engine, "is_alert_suppressed", lambda *args: False)
+    monkeypatch.setattr(detection_engine, "match_event_indicators", lambda _event: [])
+    monkeypatch.setattr(detection_engine.rule_repository, "get_states", lambda *_args: {})
     record.setdefault("synthetic", True)
     event = normalize_event(record)
     batch = Batch(agent_id="endpoint-01", hostname="workstation-01", events=[event])
@@ -60,6 +70,55 @@ def test_office_parent_spawning_script_host_alerts_with_context(monkeypatch):
     assert "User=DEMO\\analyst" in saved[0][7]
     assert "ParentProcessId=1234" in saved[0][7]
     assert saved[0][9] is True
+
+
+def test_office_download_task_sequence_emits_explainable_correlation(monkeypatch):
+    office_count, office_alerts = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4688,
+            "Channel": "Security",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "NewProcessName": r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+                "ParentProcessName": r"C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE",
+                "SubjectUserName": "LAB\\analyst",
+                "CommandLine": "powershell.exe -NoProfile -File C:\\Lab\\report.ps1",
+            },
+        },
+    )
+    download_count, download_alerts = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4104,
+            "Channel": "Microsoft-Windows-PowerShell/Operational",
+            "timestamp": 1_800_000_030,
+            "EventData": {
+                "ScriptBlockText": "$client.DownloadString($uri); Invoke-Expression $content",
+            },
+            "Message": "PowerShell script block",
+        },
+    )
+    task_count, task_alerts = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4698,
+            "Channel": "Security",
+            "timestamp": 1_800_000_060,
+            "EventData": {"TaskName": "\\Lab\\Updater"},
+            "Message": "Scheduled task created",
+        },
+    )
+
+    assert office_count == 1
+    assert office_alerts[0][3] == 4101
+    assert download_count == 1
+    assert download_alerts[0][3] == 4102
+    assert task_count == 2
+    assert [alert[3] for alert in task_alerts] == [4305, 9201]
+    assert "Stages=4101,4102,4305" in task_alerts[1][7]
+    assert "MITRE=T1059.001,T1053.005" in task_alerts[1][7]
+    assert task_alerts[1][9] is True
 
 
 def test_encoded_powershell_sigma_rule_matches_normalized_process(monkeypatch):
@@ -311,6 +370,51 @@ def test_ssh_failures_outside_sixty_seconds_do_not_complete_correlation(monkeypa
     all_saved.extend(saved)
 
     assert not any(alert[3] == 1100 for alert in all_saved)
+
+
+def test_ssh_frequency_correlation_accepts_late_but_not_stale_events(monkeypatch):
+    records = [
+        (100, "Failed password for demo from 192.0.2.10"),
+        (140, "Failed password for demo from 192.0.2.10"),
+        (145, "Failed password for demo from 192.0.2.10"),
+        (149, "Failed password for demo from 192.0.2.10"),
+    ]
+    for timestamp, message in records:
+        _, saved = _analyze(
+            monkeypatch,
+            {"platform": "linux", "timestamp": timestamp, "log": message},
+        )
+        assert all(alert[3] != 1100 for alert in saved)
+
+    _, stale = _analyze(
+        monkeypatch,
+        {
+            "platform": "linux",
+            "timestamp": 28,
+            "log": "Failed password for demo from 192.0.2.10",
+        },
+    )
+    assert all(alert[3] != 1100 for alert in stale)
+
+    _, final = _analyze(
+        monkeypatch,
+        {
+            "platform": "linux",
+            "timestamp": 159,
+            "log": "Failed password for demo from 192.0.2.10",
+        },
+    )
+    assert [alert[3] for alert in final] == [1001, 1100]
+
+    _, stale_after_trigger = _analyze(
+        monkeypatch,
+        {
+            "platform": "linux",
+            "timestamp": 28,
+            "log": "Failed password for demo from 192.0.2.10",
+        },
+    )
+    assert all(alert[3] != 1100 for alert in stale_after_trigger)
 
 
 def test_repeated_windows_failures_outside_five_minutes_do_not_correlate(monkeypatch):
@@ -835,13 +939,13 @@ def test_windows_account_creation_requires_event_4720_and_target(monkeypatch):
     count, saved = _analyze(
         monkeypatch,
         {
-            "EventID": 4722,
+            "EventID": 4738,
             "Channel": "Security",
             "EventData": {
                 "SubjectUserName": "LAB\\admin",
                 "TargetUserName": "lab-user",
             },
-            "Message": "An account was enabled.",
+            "Message": "Account properties were changed.",
         },
     )
     assert count == 0

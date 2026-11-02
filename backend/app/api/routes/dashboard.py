@@ -334,7 +334,16 @@ def get_csf():
 @router.get("/network")
 def get_network():
     state = database.get_application_state()
-    return {"nodes": state["networkNodes"], "links": state["networkLinks"]}
+    nodes = [
+        node for node in state["networkNodes"]
+        if node["label"].casefold() not in {"splunk", "iris"}
+    ]
+    node_ids = {node["id"] for node in nodes}
+    links = [
+        link for link in state["networkLinks"]
+        if all(node_id in node_ids for node_id in link)
+    ]
+    return {"nodes": nodes, "links": links}
 
 
 @router.post("/search")

@@ -8,7 +8,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import PyJWKClient
 from jwt.exceptions import InvalidTokenError, PyJWKClientError
 
-from .config import OIDC_AUDIENCE, OIDC_ISSUER_URL
+from .config import OIDC_AUDIENCE, OIDC_ISSUER_URL, OIDC_JWKS_URL
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -16,7 +16,7 @@ _bearer_scheme = HTTPBearer(auto_error=False)
 @lru_cache(maxsize=1)
 def _jwks_client(issuer: str) -> PyJWKClient:
     return PyJWKClient(
-        f"{issuer}/protocol/openid-connect/certs",
+        OIDC_JWKS_URL or f"{issuer}/protocol/openid-connect/certs",
         cache_keys=True,
         cache_jwk_set=True,
         lifespan=300,

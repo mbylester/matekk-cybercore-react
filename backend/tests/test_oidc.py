@@ -56,6 +56,27 @@ def test_access_token_requires_valid_signature_issuer_audience_and_expiry(monkey
         assert error.value.status_code == 401
 
 
+def test_jwks_client_uses_configured_internal_url(monkeypatch):
+    issuer = "http://localhost:8081/realms/cybercore"
+    jwks_url = "http://keycloak:8080/realms/cybercore/protocol/openid-connect/certs"
+    captured = {}
+
+    def create_client(url, **kwargs):
+        captured["url"] = url
+        captured["kwargs"] = kwargs
+        return object()
+
+    monkeypatch.setattr(oidc, "OIDC_JWKS_URL", jwks_url)
+    monkeypatch.setattr(oidc, "PyJWKClient", create_client)
+    oidc._jwks_client.cache_clear()
+    try:
+        oidc._jwks_client(issuer)
+        assert captured["url"] == jwks_url
+        assert captured["kwargs"]["timeout"] == 5
+    finally:
+        oidc._jwks_client.cache_clear()
+
+
 def test_access_token_validation_fails_closed_when_oidc_is_unconfigured(monkeypatch):
     monkeypatch.setattr(oidc, "OIDC_ISSUER_URL", "")
     monkeypatch.setattr(oidc, "OIDC_AUDIENCE", "")

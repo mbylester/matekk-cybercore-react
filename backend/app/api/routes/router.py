@@ -20,6 +20,7 @@ from ...services.mitre_coverage import get_mitre_coverage
 from ...services.correlation_engine import correlation_engine
 from ...services.metrics import record_ingest
 from .dashboard import router as dashboard_router
+from .attacker_detection import router as attacker_detection_router
 from .soar import router as soar_router
 from .integrations import router as integrations_router
 from .operations import router as operations_router
@@ -33,6 +34,7 @@ from ...queue.redis_stream import (
 
 router = APIRouter(prefix="/api")
 router.include_router(dashboard_router)
+router.include_router(attacker_detection_router)
 router.include_router(soar_router)
 router.include_router(integrations_router)
 router.include_router(operations_router)

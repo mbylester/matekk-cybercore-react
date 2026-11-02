@@ -30,15 +30,13 @@ export function LiveProvider({ children }) {
 }
 
 export function useLive() {
-  return useContext(LiveContext);
+  return useContext(LiveStatusContext);
 }
 
 export function useLiveConnection() {
-  const { connected, collectorActive, lastUpdate } = useContext(LiveContext);
-  return { connected, collectorActive, lastUpdate };
+  return useContext(LiveStatusContext);
 }
 
 export function useLiveEvents() {
-  const { lines } = useContext(LiveContext);
-  return { lines };
+  return useContext(LiveEventsContext);
 }

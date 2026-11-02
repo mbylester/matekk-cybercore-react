@@ -28,7 +28,7 @@ async function patch(path, body) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body)
   });
-  if (!res.ok) throw new Error(`PATCH ${path} failed: ${res.status}`);
+  if (!res.ok) throw new Error(`PATCH ${path} failed: ${await postErrorMessage(res)}`);
   return res.json();
 }
 
@@ -150,8 +150,12 @@ export const api = {
   }),
   stats: () => get("/stats"),
   alerts: () => get("/alerts"),
-  runAttackerDetection: () => post("/detection-agent/run"),
-  attackerHistory: () => get("/detection-agent/history"),
+  runAttackerDetection: (includeSynthetic = false) => post(
+    `/detection-agent/run?include_synthetic=${includeSynthetic}`
+  ),
+  attackerHistory: (includeSynthetic = false) => get(
+    `/detection-agent/history?include_synthetic=${includeSynthetic}`
+  ),
   updateAttackerMitigation: (sourceIp, stepId, status) => patch(
     `/detection-agent/mitigations/${encodeURIComponent(sourceIp)}`,
     { stepId, status }

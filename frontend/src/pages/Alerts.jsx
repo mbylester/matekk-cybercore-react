@@ -4,7 +4,6 @@ import {
   Alert as InlineAlert,
   Box,
   Button,
-  Chip,
   CircularProgress,
   FormControlLabel,
   MenuItem,
@@ -16,12 +15,26 @@ import {
 } from "@mui/material";
 import DownloadIcon from "@mui/icons-material/FileDownloadOutlined";
 import RefreshIcon from "@mui/icons-material/RefreshOutlined";
+import SearchIcon from "@mui/icons-material/SearchOutlined";
 import Layout from "../components/Layout.jsx";
 import AlertsTable from "../components/AlertsTable.jsx";
 import AlertDetailDrawer from "../components/AlertDetailDrawer.jsx";
-import { detectionAgentApi } from "../api/client.js";
-import { useLive } from "../context/LiveContext.jsx";
+import { api, detectionAgentApi } from "../api/client.js";
+import { useLiveConnection } from "../context/LiveContext.jsx";
+import { useToast } from "../context/Toast.jsx";
 import { colors } from "../theme.js";
+
+const SEVERITIES = ["all", "critical", "high", "medium", "low"];
+const STATUSES = ["all", "new", "acknowledged", "investigating", "closed"];
+
+function QueueMetric({ label, value, color }) {
+  return (
+    <Paper sx={{ p: 1.6, borderRadius: "12px", background: colors.panel }}>
+      <Typography sx={{ fontSize: 11, color: colors.textFaint, fontWeight: 700 }}>{label}</Typography>
+      <Typography sx={{ mt: 0.4, fontSize: 24, color, fontWeight: 800 }}>{value}</Typography>
+    </Paper>
+  );
+}
 
 function toAlert(detection) {
   const severity = detection.level >= 12
@@ -37,9 +50,12 @@ function toAlert(detection) {
     title: detection.description,
     classification: `Rule #${detection.rule_id}`,
     ruleId: detection.rule_id,
+    level: detection.level,
     agentId: detection.agent_id,
     attacker: detection.source_ip || "Unknown",
+    sourceIp: detection.source_ip,
     target: detection.hostname,
+    hostname: detection.hostname,
     severity,
     status: detection.status,
     caseId: detection.case_id || null,
@@ -66,6 +82,7 @@ export default function Alerts({ onOpenPalette }) {
   const [savingFeedback, setSavingFeedback] = useState(false);
   const [error, setError] = useState("");
   const [updatingError, setUpdatingError] = useState("");
+  const [query, setQuery] = useState("");
   const severityFilter = params.get("severity") || "all";
   const statusFilter = params.get("status") || "all";
   const includeSynthetic = params.get("synthetic") === "true";
@@ -237,7 +254,7 @@ export default function Alerts({ onOpenPalette }) {
     const csv = [cols.join(","), ...shown.map(alert => cols.map(column => esc(alert[column])).join(","))].join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
-    link.href = url; link.download = `alerts-${sev}-${new Date().toISOString().slice(0, 10)}.csv`; link.click();
+    link.href = url; link.download = `alerts-${severityFilter}-${new Date().toISOString().slice(0, 10)}.csv`; link.click();
     URL.revokeObjectURL(url);
   }
 

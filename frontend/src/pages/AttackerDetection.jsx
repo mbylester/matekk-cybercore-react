@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Chip, CircularProgress, Divider, Drawer, FormControl, Grid, IconButton, InputLabel, MenuItem, Select, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
+import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Chip, CircularProgress, Divider, Drawer, FormControl, FormControlLabel, Grid, IconButton, InputLabel, MenuItem, Select, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import RadarIcon from "@mui/icons-material/RadarOutlined";
 import RefreshIcon from "@mui/icons-material/RefreshRounded";
 import SecurityIcon from "@mui/icons-material/SecurityOutlined";
@@ -21,6 +21,7 @@ import { useLive } from "../context/LiveContext.jsx";
 import { api } from "../api/client.js";
 import { colors } from "../theme.js";
 import { getMitigationSteps, mitigationStatuses, MITIGATION_PHASES } from "../lib/mitigations.js";
+import DetectionCenterTabs from "../components/DetectionCenterTabs.jsx";
 
 const severityColor = severity => ({
   critical: colors.crit,
@@ -374,17 +375,10 @@ function MitigationChecklist({
       <Divider sx={{ my: 2, borderColor: colors.panelBorder }} />
       <Typography sx={{ mb: 0.5, fontSize: 12.5, fontWeight: 800 }}>Approval gate: block attacker IP</Typography>
       <Typography sx={{ mb: 1.2, fontSize: 11, color: colors.textFaint }}>
-        Names are self-reported in this prototype, not authenticated accounts. Approval never applies a firewall rule; an authorized operator must carry out any approved action separately.
+        Requester and reviewer identities come from the authenticated account. Approval only records the decision; it never applies a firewall rule.
       </Typography>
       {!pendingApproval && attacker.sourceIp && (
         <Stack direction={{ xs: "column", sm: "row" }} gap={1} alignItems="flex-start">
-          <TextField
-            size="small"
-            label="Requested by"
-            value={approvalForm?.requestedBy ?? ""}
-            onChange={event => onApprovalField(attacker.sourceIp, "requestedBy", event.target.value)}
-            sx={{ minWidth: { sm: 175 } }}
-          />
           <TextField
             size="small"
             label="Reason for block request"
@@ -394,7 +388,7 @@ function MitigationChecklist({
           />
           <Button
             variant="outlined"
-            disabled={savingApproval === attacker.sourceIp || !approvalForm?.requestedBy?.trim() || !approvalForm?.reason?.trim()}
+            disabled={savingApproval === attacker.sourceIp || !approvalForm?.reason?.trim()}
             onClick={() => onRequestApproval(attacker.sourceIp)}
           >
             Request approval
@@ -438,13 +432,6 @@ function MitigationChecklist({
                 <Stack direction={{ xs: "column", sm: "row" }} gap={1} sx={{ mt: 1.2 }}>
                   <TextField
                     size="small"
-                    label="Reviewer name"
-                    value={approvalForm?.reviewedBy ?? ""}
-                    onChange={event => onApprovalField(attacker.sourceIp, "reviewedBy", event.target.value)}
-                    sx={{ minWidth: { sm: 175 } }}
-                  />
-                  <TextField
-                    size="small"
                     label="Review note"
                     value={approvalForm?.reviewNote ?? ""}
                     onChange={event => onApprovalField(attacker.sourceIp, "reviewNote", event.target.value)}
@@ -453,7 +440,7 @@ function MitigationChecklist({
                   <Button
                     color="success"
                     variant="outlined"
-                    disabled={savingApproval === approval.id || !approvalForm?.reviewedBy?.trim()}
+                    disabled={savingApproval === approval.id}
                     onClick={() => onReviewApproval(attacker.sourceIp, approval.id, "approved")}
                   >
                     Approve
@@ -461,7 +448,7 @@ function MitigationChecklist({
                   <Button
                     color="error"
                     variant="outlined"
-                    disabled={savingApproval === approval.id || !approvalForm?.reviewedBy?.trim()}
+                    disabled={savingApproval === approval.id}
                     onClick={() => onReviewApproval(attacker.sourceIp, approval.id, "declined")}
                   >
                     Decline
@@ -476,11 +463,12 @@ function MitigationChecklist({
   );
 }
 
-export default function AttackerDetection({ onOpenPalette }) {
+export default function AttackerDetection({ onOpenPalette, activeTab = "attackers", onTabChange }) {
   const [scan, setScan] = useState(null);
   const [history, setHistory] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [showSynthetic, setShowSynthetic] = useState(false);
   const [query, setQuery] = useState("");
   const [severity, setSeverity] = useState("all");
   const [view, setView] = useState("attackers");
@@ -490,11 +478,11 @@ export default function AttackerDetection({ onOpenPalette }) {
   const [approvalForms, setApprovalForms] = useState({});
   const { connected } = useLive();
 
-  const runScan = useCallback(async () => {
+  const runScan = useCallback(async (includeSynthetic = showSynthetic) => {
     setLoading(true);
     setError("");
     try {
-      const result = await api.runAttackerDetection();
+      const result = await api.runAttackerDetection(includeSynthetic);
       setScan(result);
       setHistory(result.history);
     } catch (requestError) {
@@ -502,7 +490,7 @@ export default function AttackerDetection({ onOpenPalette }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [showSynthetic]);
 
   useEffect(() => {
     let active = true;
@@ -511,11 +499,11 @@ export default function AttackerDetection({ onOpenPalette }) {
       setLoading(true);
       setError("");
       try {
-        const savedHistory = await api.attackerHistory();
+        const savedHistory = await api.attackerHistory(showSynthetic);
         if (!active) return;
         setHistory(savedHistory);
 
-        const result = await api.runAttackerDetection();
+        const result = await api.runAttackerDetection(showSynthetic);
         if (!active) return;
         setScan(result);
         setHistory(result.history);
@@ -528,7 +516,7 @@ export default function AttackerDetection({ onOpenPalette }) {
 
     loadHistoryAndScan();
     return () => { active = false; };
-  }, []);
+  }, [showSynthetic]);
 
   const attacks = history?.attacks ?? [];
   const attackers = history?.attackers ?? 0;
@@ -680,10 +668,12 @@ export default function AttackerDetection({ onOpenPalette }) {
     try {
       setHistory(await api.requestAttackerApproval(sourceIp, {
         action: "block_ip",
-        reason: form.reason,
-        requestedBy: form.requestedBy
+        reason: form.reason
       }));
-      updateApprovalField(sourceIp, "reason", "");
+      setApprovalForms(previous => ({
+        ...previous,
+        [sourceIp]: { ...previous[sourceIp], reason: "" }
+      }));
     } catch (requestError) {
       setError(requestError.message || "Unable to submit the approval request.");
     } finally {
@@ -698,10 +688,12 @@ export default function AttackerDetection({ onOpenPalette }) {
     try {
       setHistory(await api.reviewAttackerApproval(sourceIp, approvalId, {
         decision,
-        reviewedBy: form.reviewedBy,
         reviewNote: form.reviewNote ?? ""
       }));
-      updateApprovalField(sourceIp, "reviewNote", "");
+      setApprovalForms(previous => ({
+        ...previous,
+        [sourceIp]: { ...previous[sourceIp], reviewNote: "" }
+      }));
     } catch (requestError) {
       setError(requestError.message || "Unable to record the approval decision.");
     } finally {
@@ -739,12 +731,22 @@ export default function AttackerDetection({ onOpenPalette }) {
 
   return (
     <Layout
-      title="Attacker Detection Agent"
+      title="Detection Center"
       subtitle="Persistent incident history grouped by attacker, with exportable reports"
       connected={connected}
       onOpenPalette={onOpenPalette}
       topRight={
         <Stack direction="row" spacing={1}>
+          <FormControlLabel
+            control={
+              <Switch
+                size="small"
+                checked={showSynthetic}
+                onChange={event => setShowSynthetic(event.target.checked)}
+              />
+            }
+            label="Synthetic test data"
+          />
           <Button
             variant="outlined"
             size="small"
@@ -784,9 +786,17 @@ export default function AttackerDetection({ onOpenPalette }) {
         </Stack>
       }
     >
+      <Box sx={{ mb: 2 }}>
+        <DetectionCenterTabs value={activeTab} onChange={onTabChange} />
+      </Box>
       <Alert severity="info" sx={{ mb: 2.5 }}>
-        Findings are saved in <code>backend/data/attacker-history.json</code> and remain available after restarting the backend. Re-running a scan updates matching alerts instead of adding duplicate report entries. Reports include attack time, severity, type, target, original alert evidence, and when each finding was first saved. Source IPs are validated; if an alert only contains a username or no address, its IP is shown as unavailable rather than guessed.
+        Findings and response history are persisted by the backend and remain available after restarting it. Re-running a scan does not add duplicate report entries. Source IPs are validated; if an alert has no valid address, its IP is shown as unavailable rather than guessed.
       </Alert>
+      {showSynthetic && (
+        <Alert severity="warning" sx={{ mb: 2.5 }}>
+          Synthetic test data is included for validation only. These findings are simulated and are not real attackers.
+        </Alert>
+      )}
 
       {error && <Alert severity="error" sx={{ mb: 2.5 }}>{error}</Alert>}
 
@@ -809,8 +819,8 @@ export default function AttackerDetection({ onOpenPalette }) {
             ? `${pendingMitigations} steps remain · ${pendingApprovals} approvals awaiting review`
             : view === "response"
               ? `${history.events?.length ?? 0} recorded events across ${groupedAttackers.length} attackers`
-            : `${groupedAttackers.length} attackers · ${shown.length} of ${history.totalAttacks} attacks · history updated ${formatDate(history.updatedAt)}`
-          : scan ? `${scan.scannedAlerts} alerts scanned` : "Loading saved history"}
+            : `${groupedAttackers.length} sources · ${shown.length} of ${history.totalAttacks} attacks · history updated ${formatDate(history.updatedAt)}`
+          : scan ? `${scan.alertsScanned} alerts scanned` : "Loading saved history"}
       >
         <Stack direction={{ xs: "column", sm: "row" }} gap={1.5} sx={{ mb: 2 }} alignItems={{ sm: "center" }}>
           <ToggleButtonGroup

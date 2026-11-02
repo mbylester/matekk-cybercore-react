@@ -141,6 +141,99 @@ def test_encoded_powershell_sigma_rule_matches_normalized_process(monkeypatch):
     assert saved[0][3] == 4301
 
 
+@pytest.mark.parametrize(
+    ("channel", "event_id", "image_field", "command_line"),
+    [
+        ("Security", 4688, "NewProcessName", "nmap.exe -sV 192.0.2.10"),
+        (
+            "Microsoft-Windows-Sysmon/Operational",
+            1,
+            "Image",
+            "nmap.exe -sn 192.0.2.10",
+        ),
+    ],
+)
+def test_nmap_process_creation_matches_all_scan_flags_and_sources(
+    monkeypatch, channel, event_id, image_field, command_line
+):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": event_id,
+            "Channel": channel,
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                image_field: r"C:\Program Files (x86)\Nmap\nmap.exe",
+                "CommandLine": command_line,
+                "SubjectUserName": "LAB\\analyst",
+            },
+            "Message": "Synthetic Nmap process creation",
+        },
+    )
+
+    assert count == 1
+    assert saved[0][3:6] == (5141, 3, "Nmap network scanner execution")
+    assert "MITRE=T1046" in saved[0][7]
+
+
+@pytest.mark.parametrize(
+    "source_ip_field",
+    [
+        "SourceNetworkAddress",
+        "SourceIp",
+        "SourceAddress",
+        "ClientIP",
+        "RemoteIP",
+        "source-ip",
+        "src-ip",
+        "client_addr",
+        "RemoteAddress",
+    ],
+)
+def test_alert_captures_source_ip_aliases_without_using_destination(
+    monkeypatch, source_ip_field
+):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4688,
+            "Channel": "Security",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "NewProcessName": r"C:\Program Files (x86)\Nmap\nmap.exe",
+                "CommandLine": "nmap.exe -sV 192.0.2.10",
+                source_ip_field: "203.0.113.25",
+                "DestinationIp": "192.0.2.10",
+            },
+            "Message": "Synthetic Nmap process creation",
+        },
+    )
+
+    assert count == 1
+    assert saved[0][6] == "203.0.113.25"
+    assert "203.0.113.25" in saved[0][7]
+
+
+def test_destination_only_ip_is_not_stored_as_alert_source_ip(monkeypatch):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4688,
+            "Channel": "Security",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "NewProcessName": r"C:\Program Files (x86)\Nmap\nmap.exe",
+                "CommandLine": "nmap.exe -sV 192.0.2.10",
+                "DestinationIp": "192.0.2.10",
+            },
+            "Message": "Synthetic Nmap process creation",
+        },
+    )
+
+    assert count == 1
+    assert saved[0][6] is None
+
+
 def test_benign_process_lookalikes_do_not_alert(monkeypatch):
     benign_records = [
         {

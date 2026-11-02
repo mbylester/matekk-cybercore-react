@@ -8,15 +8,15 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import PyJWKClient
 from jwt.exceptions import InvalidTokenError, PyJWKClientError
 
-from .config import OIDC_AUDIENCE, OIDC_ISSUER_URL
+from .config import OIDC_AUDIENCE, OIDC_ISSUER_URL, OIDC_JWKS_URL
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 
 
 @lru_cache(maxsize=1)
-def _jwks_client(issuer: str) -> PyJWKClient:
+def _jwks_client(jwks_url: str) -> PyJWKClient:
     return PyJWKClient(
-        f"{issuer}/protocol/openid-connect/certs",
+        jwks_url,
         cache_keys=True,
         cache_jwk_set=True,
         lifespan=300,
@@ -32,7 +32,10 @@ def verify_access_token(token: str) -> dict[str, Any]:
         )
 
     try:
-        signing_key = _jwks_client(OIDC_ISSUER_URL).get_signing_key_from_jwt(token)
+        jwks_url = OIDC_JWKS_URL or (
+            f"{OIDC_ISSUER_URL}/protocol/openid-connect/certs"
+        )
+        signing_key = _jwks_client(jwks_url).get_signing_key_from_jwt(token)
     except PyJWKClientError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

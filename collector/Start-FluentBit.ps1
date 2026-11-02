@@ -6,6 +6,10 @@ Set-Location -LiteralPath $repositoryRoot
 $env:MATEKK_ROOT = $repositoryRoot
 $env:HOSTNAME = $env:COMPUTERNAME
 $env:SIEM_HOST = if ([string]::IsNullOrWhiteSpace($env:SIEM_HOST)) { "127.0.0.1" } else { $env:SIEM_HOST }
+$env:SIEM_PORT = if ([string]::IsNullOrWhiteSpace($env:SIEM_PORT)) { "8000" } else { $env:SIEM_PORT }
+if ($env:SIEM_PORT -notmatch '^[0-9]{1,5}$' -or [int]$env:SIEM_PORT -lt 1 -or [int]$env:SIEM_PORT -gt 65535) {
+    throw "SIEM_PORT must be a valid TCP port between 1 and 65535."
+}
 
 if ([string]::IsNullOrWhiteSpace($env:SIEM_KEY)) {
     $backendEnv = Join-Path $repositoryRoot "backend\.env"
@@ -32,6 +36,7 @@ $fimFiles = @(Get-ChildItem -LiteralPath (Join-Path $repositoryRoot "collector\d
 Write-Host "Repository root: $repositoryRoot"
 Write-Host "FIM JSONL files found: $($fimFiles.Count)"
 Write-Host "Backend host: $env:SIEM_HOST"
+Write-Host "Backend port: $env:SIEM_PORT"
 $configPath = if ([string]::IsNullOrWhiteSpace($env:FLUENT_BIT_CONFIG)) {
     Join-Path $repositoryRoot "collector\fluent-bit.yaml"
 } else {

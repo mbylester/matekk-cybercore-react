@@ -144,9 +144,18 @@ def test_event_ingestion_enqueues_when_redis_queue_is_enabled(monkeypatch):
 
         def __init__(self):
             self.published = []
+            self.current_length = 0
+            self.stream = self.StreamStub(self)
+
+        class StreamStub:
+            def __init__(self, queue):
+                self.queue = queue
+
+            def safe_trim(self, **_kwargs):
+                self.queue.current_length = 0
 
         def length(self):
-            return 0
+            return self.current_length
 
         def publish(self, payload, **fields):
             self.published.append((payload, fields))
@@ -215,9 +224,18 @@ def test_fluent_bit_ingestion_enqueues_normalized_events(monkeypatch):
 
         def __init__(self):
             self.published = []
+            self.current_length = 0
+            self.stream = self.StreamStub(self)
+
+        class StreamStub:
+            def __init__(self, queue):
+                self.queue = queue
+
+            def safe_trim(self, **_kwargs):
+                self.queue.current_length = 0
 
         def length(self):
-            return 0
+            return self.current_length
 
         def publish(self, payload, **fields):
             self.published.append((payload, fields))
@@ -246,6 +264,53 @@ def test_fluent_bit_ingestion_enqueues_normalized_events(monkeypatch):
     assert queued_payload["events"][0]["log"] == "queued fluent event"
     assert queued_fields["agent_id"] == "fluent-agent"
     assert queued_fields["hostname"] == "fluent-host"
+
+
+def test_fluent_bit_ingestion_trims_processed_history_before_capacity_check(monkeypatch):
+    class QueueStub:
+        client = object()
+        maxlen = 1000
+
+        def __init__(self):
+            self.current_length = 4000
+            self.trim_called = False
+            self.published = []
+            self.stream = self.StreamStub(self)
+
+        class StreamStub:
+            def __init__(self, queue):
+                self.queue = queue
+
+            def safe_trim(self, **_kwargs):
+                self.queue.trim_called = True
+                self.queue.current_length = 0
+
+        def length(self):
+            return self.current_length
+
+        def publish(self, payload, **fields):
+            self.published.append((payload, fields))
+            return "1700000000002-0"
+
+    queue = QueueStub()
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    monkeypatch.setattr(routes, "REDIS_EVENT_QUEUE_ENABLED", True)
+    monkeypatch.setattr(routes, "get_event_queue", lambda: queue)
+    monkeypatch.setattr(routes, "ping_redis", lambda _client: True)
+
+    response = client.post(
+        "/api/events/fluent-bit",
+        headers={
+            "X-API-Key": "test-api-key",
+            "agent-id": "fluent-agent",
+            "hostname": "fluent-host",
+        },
+        json=[{"message": "queued after trim", "timestamp": 1_800_000_000}],
+    )
+
+    assert response.status_code == 200
+    assert queue.trim_called
+    assert len(queue.published) == 1
 
 
 def test_fluent_bit_ingestion_normalizes_all_event_types(monkeypatch):

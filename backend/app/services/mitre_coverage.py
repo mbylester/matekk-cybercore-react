@@ -266,6 +266,12 @@ _TECHNIQUES = (
     {"id": "T1018", "name": "Remote System Discovery", "test_cases": [
         "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
     ], "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}]},
+    {"id": "T1046", "name": "Network Service Discovery", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [
+        {"channel": "Security", "event_ids": ["4688"]},
+        {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+    ]},
     {"id": "T1047", "name": "Windows Management Instrumentation", "test_cases": [
         "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
     ], "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}]},

@@ -663,3 +663,21 @@ events:
       Image: benign.exe
       CommandLine: delete shadows
     Message: Sanitized synthetic Windows event for rule fixture.
+  phase3.5141.positive:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Microsoft-Windows-Sysmon/Operational
+    EventID: '1'
+    EventData:
+      Image: 'C:\Program Files (x86)\Nmap\nmap.exe'
+      CommandLine: 'nmap.exe -sn 192.0.2.10'
+    Message: Sanitized synthetic Windows event for rule fixture.
+  phase3.5141.negative:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Microsoft-Windows-Sysmon/Operational
+    EventID: '1'
+    EventData:
+      Image: 'C:\Windows\System32\ping.exe'
+      CommandLine: 'ping.exe 192.0.2.10'
+    Message: Sanitized synthetic Windows event for rule fixture.

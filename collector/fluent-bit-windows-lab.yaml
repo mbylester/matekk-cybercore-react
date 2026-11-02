@@ -81,7 +81,7 @@ pipeline:
     - name: http
       match: "*"
       host: ${SIEM_HOST}
-      port: 8000
+      port: ${SIEM_PORT}
       uri: /api/events/fluent-bit
       format: json
       json_date_key: timestamp

@@ -420,10 +420,10 @@ def test_rule_availability_covers_approved_windows_and_linux_profiles():
     report = validate()
     assert report["errors"] == []
     assert report["summary"] == {
-        "total": 60,
+        "total": 61,
         "errors": 0,
-        "runnable_default": 44,
-        "runnable_lab": 44,
+        "runnable_default": 45,
+        "runnable_lab": 45,
         "runnable_linux": 11,
     }
     rules = {rule["rule_id"]: rule for rule in report["rules"]}
@@ -433,7 +433,7 @@ def test_rule_availability_covers_approved_windows_and_linux_profiles():
     assert all(not rule["missing_fields"] for rule in report["rules"])
 
 
-@pytest.mark.parametrize("rule_id", range(5101, 5141))
+@pytest.mark.parametrize("rule_id", range(5101, 5142))
 def test_phase3_sigma_rules_match_positive_and_reject_negative_events(
     rule_id, phase3_rule_fixtures, phase3_sigma_rules
 ):

@@ -149,12 +149,47 @@ def _field(event: Event, *names: str) -> str | None:
     return None
 
 
+def _source_ip(event: Event) -> str | None:
+    return _field(
+        event,
+        "src_ip",
+        "source_ip",
+        "source-ip",
+        "src-ip",
+        "ip_address",
+        "IpAddress",
+        "SourceNetworkAddress",
+        "SourceIp",
+        "SourceAddress",
+        "ClientIp",
+        "ClientAddress",
+        "client_addr",
+        "RemoteIp",
+        "RemoteAddress",
+        "remote_addr",
+    )
+
+
 def _rule_evidence(rule: dict[str, Any], event: Event) -> str:
     metadata = rule.get("metadata", {})
     mitre = rule.get("mitre") or metadata.get("mitre") or {}
     technique = mitre.get("id", "unmapped") if isinstance(mitre, dict) else "unmapped"
     names = list(rule.get("required_fields", []))
-    names.extend(("EventID", "Channel", "Image", "ParentImage", "CommandLine", "User", "TargetUserName", "IpAddress"))
+    names.extend(
+        (
+            "EventID",
+            "Channel",
+            "Image",
+            "ParentImage",
+            "CommandLine",
+            "User",
+            "TargetUserName",
+            "IpAddress",
+            "SourceIp",
+            "SourceAddress",
+            "DestinationIp",
+        )
+    )
     matched = []
     seen = set()
     for name in names:
@@ -184,6 +219,7 @@ def _emit_alert(
     alert_sink: Callable[..., None],
     threat_intel_matches: list[dict[str, Any]] | None = None,
 ) -> int:
+    ip = ip or _source_ip(ev)
     event_id = str(ev.event_id) if ev.event_id is not None else ""
     synthetic = bool(getattr(ev, "synthetic", False))
     user_name = getattr(ev, "user", None)
@@ -202,6 +238,17 @@ def _emit_alert(
             for item in matches[:5]
         )
         evidence = f"{evidence}; ThreatIntelMatches={summarized}"
+    if ip:
+        evidence_fields = evidence.split("; Message=", 1)[0]
+        source_ip_pattern = re.compile(
+            r"(?:^|; )(?:SourceIP|IpAddress|SourceIp|SourceAddress|"
+            r"SourceNetworkAddress|src_ip|source_ip|ip_address)="
+            + re.escape(ip)
+            + r"(?:;|$)",
+            re.IGNORECASE,
+        )
+        if not source_ip_pattern.search(evidence_fields):
+            evidence = f"{evidence}; SourceIP={ip}"
     if is_alert_suppressed(batch.hostname, rule_id, ip, ev.ts, user_name):
         return 0
     alert_sink(
@@ -237,7 +284,7 @@ def _correlate_windows_logon(
     if event_id not in {"4624", "4625"}:
         return 0
 
-    ip = _field(ev, "IpAddress", "SourceNetworkAddress", "SourceIp")
+    ip = _source_ip(ev)
     username = _field(ev, "TargetUserName", "user")
     logon_type = _field(ev, "LogonType")
     if not ip or not username or not logon_type:
@@ -352,7 +399,7 @@ def _correlate_sigma_rule(
         rule["id"],
         rule["level"],
         rule["desc"],
-        _field(ev, "IpAddress", "SourceNetworkAddress", "SourceIp"),
+        _source_ip(ev),
         evidence,
         alert_sink=alert_sink,
     )
@@ -450,7 +497,7 @@ def _emit_correlation_signals(
             signal.rule_id,
             signal.level,
             signal.title,
-            _field(ev, "IpAddress", "SourceNetworkAddress", "SourceIp", "src_ip", "ip"),
+            _source_ip(ev),
             f"{signal.title}; {signal.evidence}; MITRE={','.join(signal.mitre)}",
             alert_sink=alert_sink,
         )
@@ -482,12 +529,7 @@ def _analyze_event(
         ):
             raise ValueError("Threat-intelligence min_confidence tuning is invalid")
         if confidence >= minimum_confidence:
-            source_ip = _field(ev, "IpAddress", "SourceNetworkAddress", "SourceIp", "src_ip")
-            if source_ip is None:
-                source_ip = next(
-                    (match["value"] for match in threat_intel_matches if match["type"] == "ip"),
-                    None,
-                )
+            source_ip = _source_ip(ev)
             level = 10 if confidence >= 80 else 6 if confidence >= 50 else 3
             intel_fired += _emit_alert(
                 batch,
@@ -538,7 +580,7 @@ def _analyze_event(
 
         evidence_builder = rule.get("evidence_builder")
         evidence = evidence_builder(ev) if evidence_builder else _rule_evidence(rule, ev)
-        ip = _field(ev, "IpAddress", "SourceNetworkAddress", "SourceIp", "src_ip", "ip")
+        ip = _source_ip(ev)
         if ip is None and regex_match is not None:
             ip = regex_match.groupdict().get("ip")
         if ip is None and rule.get("group_regex") is not None:

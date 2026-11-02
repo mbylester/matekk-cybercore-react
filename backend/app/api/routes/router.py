@@ -26,6 +26,7 @@ from .operations import router as operations_router
 from .evidence import router as evidence_router
 
 from ...queue.redis_stream import (
+    EventQueue,
     REDIS_EVENT_QUEUE_ENABLED,
     get_event_queue,
     ping_redis,
@@ -55,6 +56,11 @@ CUSTOM_CORRELATION_RULES = [
     for rule in correlation_engine.rules
 ]
 QUEUE_FULL_THRESHOLD_MULTIPLIER = 4
+
+
+def _event_queue_is_full(queue: EventQueue) -> bool:
+    queue.stream.safe_trim(maxlen=queue.maxlen)
+    return queue.length() >= queue.maxlen * QUEUE_FULL_THRESHOLD_MULTIPLIER
 
 
 def _event_records(batch: DetectionBatch) -> list[dict]:
@@ -96,7 +102,7 @@ def ingest(batch: Batch):
     queue = get_event_queue()
     if not ping_redis(queue.client):
         raise HTTPException(status_code=503, detail="Redis queue is unavailable")
-    if queue.length() >= queue.maxlen * QUEUE_FULL_THRESHOLD_MULTIPLIER:
+    if _event_queue_is_full(queue):
         raise HTTPException(status_code=503, detail="Redis queue is full")
 
     message_id = None
@@ -175,7 +181,7 @@ def ingest_fluent_bit(
     queue = get_event_queue()
     if not ping_redis(queue.client):
         raise HTTPException(status_code=503, detail="Redis queue is unavailable")
-    if queue.length() >= queue.maxlen * QUEUE_FULL_THRESHOLD_MULTIPLIER:
+    if _event_queue_is_full(queue):
         raise HTTPException(status_code=503, detail="Redis queue is full")
 
     message_id = None

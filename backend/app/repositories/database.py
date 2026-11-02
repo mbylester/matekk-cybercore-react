@@ -1808,7 +1808,7 @@ def record_response_action(
                 "target": target,
                 "reason": reason,
                 "outcome": outcome,
-                "provider": "n8n",
+                "provider": "Shuffle",
                 "providerStatus": provider_status,
             },
         )

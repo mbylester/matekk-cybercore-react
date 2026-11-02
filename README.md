@@ -140,11 +140,14 @@ only metadata and hashes. For a containerized local stack, copy
 `backend\.env.example` to `backend\.env`, set the database/OIDC values, and run:
 
 ```powershell
-docker compose up --build -d
+docker compose --profile identity up --build -d
 ```
 
 This starts the API, PostgreSQL, Redis, and SeaweedFS, creates the private evidence
-bucket, and runs migrations. Upload/list/download/delete endpoints are scoped to
+bucket, runs migrations, and starts local Keycloak for OIDC login. The ignored
+repository-root `.env` selects the API port and Vite proxy target; on this
+workstation it maps the API to port 8001. PostgreSQL uses host port 5433.
+Upload/list/download/delete endpoints are scoped to
 the case owner or an explicitly granted analyst; admins can grant case access.
 In the frontend, open **Cases**, select a case, then use **Uploaded Evidence** to
 upload, download, soft-delete, or (as an admin) manage legal hold and case access.

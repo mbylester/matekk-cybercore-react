@@ -1,4 +1,5 @@
 import ast
+import json
 from pathlib import Path
 
 from ruamel.yaml import YAML
@@ -9,6 +10,7 @@ from app.services.mitre_coverage import (
     COLLECTED_WINDOWS_EVENTS,
     get_mitre_coverage,
 )
+from tools.generate_coverage import build_coverage_artifacts
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -59,6 +61,11 @@ def test_coverage_rule_ids_come_from_rule_attack_metadata():
     assert techniques["T1021.004"]["has_telemetry"] is False
     assert techniques["T1021.004"]["covered"] is False
     assert all("count" not in item for item in coverage["techniques"])
+    assert techniques["T1046"]["rule_ids"] == [5141]
+    assert techniques["T1046"]["has_tests"] is True
+    assert techniques["T1046"]["has_telemetry"] is True
+    assert techniques["T1046"]["covered"] is True
+    assert techniques["T1046"]["attack_validated"] is False
 
     mapped_ids = set()
     for rule in [*RULES, *CORRELATION.values()]:
@@ -66,6 +73,31 @@ def test_coverage_rule_ids_come_from_rule_attack_metadata():
         if mitre:
             mapped_ids.add(mitre["id"])
     assert mapped_ids <= set(techniques)
+
+
+def test_exported_attack_coverage_artifacts_match_live_coverage():
+    matrix, layer = build_coverage_artifacts()
+    exported_matrix = json.loads(
+        (ROOT / "backend" / "attack_coverage.json").read_text(encoding="utf-8")
+    )
+    exported_layer = json.loads(
+        (ROOT / "backend" / "attack_navigator_layer.json").read_text(
+            encoding="utf-8"
+        )
+    )
+
+    assert exported_matrix == matrix
+    assert exported_layer == layer
+    assert exported_matrix["attack_version"] == "16"
+    assert any(
+        rule["id"] == 5141 and rule["mitre"] == "T1046"
+        for rule in exported_matrix["rules"]
+    )
+    nmap_technique = next(
+        item for item in exported_layer["techniques"] if item["techniqueID"] == "T1046"
+    )
+    assert nmap_technique["score"] == 40
+    assert nmap_technique["color"] == "#f1c40f"
 
 
 def test_loaded_rules_expose_identity_severity_source_and_requirements():

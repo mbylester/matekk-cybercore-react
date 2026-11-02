@@ -12,6 +12,7 @@ services:
     volumes:
       - ./backend/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./backend/monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ./backend/monitoring/prometheus/metrics-token.local:/etc/prometheus/metrics-token:ro
       - prometheusdata:/prometheus
     depends_on:
       - api

@@ -442,7 +442,7 @@ which parser handled each event:
 | Input `source` | Supported input | Fields extracted |
 | --- | --- | --- |
 | `syslog` (also `rfc3164`, `rfc5424`) | RFC 5424, RFC 3164, or structured JSON | Timestamp, hostname, application, process ID, message ID, facility, severity, message |
-| `firewall` (also `fw`, `windows_firewall`) | Structured JSON/key-value records; Windows W3C records with `field_names` and `values` arrays | Action, source/destination IP and port, protocol, direction, rule, timestamp |
+| `firewall` (also `fw`, `windows_firewall`) | Structured JSON/key-value records; Windows W3C records with `field_names` and `values` arrays; the Fluent Bit Windows collector also parses the standard `pfirewall.log` row format | Action, source/destination IP and port, protocol, direction, rule, timestamp |
 | `web_server` (also `web-server`, `apache`, `nginx`, `http_access`) | Apache/Nginx combined access lines, IIS W3C rows with `field_names` and `values`, or structured JSON | Client IP, user, method, URI, protocol, status, bytes, referer, user agent, timestamp |
 
 These parsers retain the complete input in `raw_event` and set a source-specific

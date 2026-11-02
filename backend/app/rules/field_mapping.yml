@@ -51,6 +51,7 @@ transformations:
       RemoteAddress: src_ip
       DestinationIp: dst_ip
       DestinationPort: dst_port
+      Direction: direction
       TargetFilename: file_path
       ProcessId: process_id
       ParentProcessId: parent_process_id
@@ -75,3 +76,11 @@ transformations:
       RemoteIp: src_ip
       Hashes: hashes
       log: log
+      URL: url
+      URLPath: url_path
+      UserAgent: user_agent
+      HTTPStatus: http_status
+      DNSQuery: dns_query
+      EmailURL: email_url
+      EmailSubject: email_subject
+      EmailBody: email_body

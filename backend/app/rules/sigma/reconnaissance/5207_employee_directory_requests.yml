@@ -1,0 +1,48 @@
+title: Repeated employee directory and contact page requests
+id: 52070000-0000-4000-8000-000000000007
+rule_id: 5207
+description: Correlates requests for public employee and contact pages as a partial identity-gathering signal.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1589/002/
+  - https://attack.mitre.org/techniques/T1589/003/
+falsepositives:
+  - Search engine crawlers, customers, and normal website navigation.
+tags:
+  - attack.t1589.002
+  - attack.t1589.003
+level: low
+logsource:
+  product: generic
+  service: webserver
+  category: web_access
+detection:
+  selection:
+    URL|re: '(?i)(/team|/staff|/employees|/people|/directory|/contact)(/|$|\?)'
+  condition: selection
+correlation:
+  field: SourceIp
+  count: 5
+  timeframe: 5m
+mitre:
+  id: T1589.003
+  name: "Gather Victim Identity Information: Employee Names"
+required_fields:
+  - SourceIp
+  - URL
+severity_rationale:
+  - Repeated directory requests may indicate identity collection but do not show what information was accessed or retained.
+benign_explanations:
+  - Search crawlers, customers, prospective employees, and normal navigation.
+tuning:
+  - Correlation counts matching requests, not unique identities or paths; baseline crawler traffic and public directory use.
+  - Requires normalized web access events with source_type web_server and fields SourceIp and URL.
+known_evasions:
+  - Identity information obtained from social media, public sources, or third-party datasets is not visible here.
+confidence_rationale: Low confidence because requests are only indirect evidence of identity gathering.
+test_events:
+  positive: recon.5207.positive
+  negative: recon.5207.negative

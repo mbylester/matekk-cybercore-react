@@ -808,6 +808,31 @@
       "cannot_run_reason": null
     },
     {
+      "file": "app/rules/sigma/phase3/discovery/5141_nmap_network_discovery.yml",
+      "rule_id": 5141,
+      "title": "Nmap network scanner execution",
+      "status": "experimental",
+      "fields": [
+        "image"
+      ],
+      "mapped_fields": {
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
       "file": "app/rules/sigma/phase3/execution/5109_wmic_process_execution.yml",
       "rule_id": 5109,
       "title": "WMI process execution utility",
@@ -1600,6 +1625,256 @@
       "cannot_run_reason": null
     },
     {
+      "file": "app/rules/sigma/reconnaissance/5201_scanner_user_agent_or_probe.yml",
+      "rule_id": 5201,
+      "title": "Scanner user agent or sensitive web path",
+      "status": "experimental",
+      "fields": [
+        "sourceip",
+        "url",
+        "useragent"
+      ],
+      "mapped_fields": {
+        "sourceip": "src_ip",
+        "url": "url",
+        "useragent": "user_agent"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [],
+      "cannot_run_reason": "required log source/event ID is not configured in the checked-in collector profiles"
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5202_web_404_wordlist_burst.yml",
+      "rule_id": 5202,
+      "title": "Repeated web not-found responses from one source",
+      "status": "experimental",
+      "fields": [
+        "httpstatus",
+        "sourceip"
+      ],
+      "mapped_fields": {
+        "httpstatus": "http_status",
+        "sourceip": "src_ip"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [],
+      "cannot_run_reason": "required log source/event ID is not configured in the checked-in collector profiles"
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5203_dns_query_burst.yml",
+      "rule_id": 5203,
+      "title": "High-volume DNS queries from one source",
+      "status": "experimental",
+      "fields": [
+        "dnsquery",
+        "sourceip"
+      ],
+      "mapped_fields": {
+        "dnsquery": "dns_query",
+        "sourceip": "src_ip"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [],
+      "cannot_run_reason": "required log source/event ID is not configured in the checked-in collector profiles"
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5204_credential_harvest_email_link.yml",
+      "rule_id": 5204,
+      "title": "Inbound email with credential-harvesting URL indicators",
+      "status": "experimental",
+      "fields": [
+        "emailurl"
+      ],
+      "mapped_fields": {
+        "emailurl": "email_url"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [],
+      "cannot_run_reason": "required log source/event ID is not configured in the checked-in collector profiles"
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5205_sensitive_web_path_burst.yml",
+      "rule_id": 5205,
+      "title": "Repeated sensitive-path requests from one web client",
+      "status": "experimental",
+      "fields": [
+        "sourceip",
+        "url"
+      ],
+      "mapped_fields": {
+        "sourceip": "src_ip",
+        "url": "url"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [],
+      "cannot_run_reason": "required log source/event ID is not configured in the checked-in collector profiles"
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5206_host_information_endpoint_burst.yml",
+      "rule_id": 5206,
+      "title": "Repeated host software information endpoint requests",
+      "status": "experimental",
+      "fields": [
+        "sourceip",
+        "url"
+      ],
+      "mapped_fields": {
+        "sourceip": "src_ip",
+        "url": "url"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [],
+      "cannot_run_reason": "required log source/event ID is not configured in the checked-in collector profiles"
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5207_employee_directory_requests.yml",
+      "rule_id": 5207,
+      "title": "Repeated employee directory and contact page requests",
+      "status": "experimental",
+      "fields": [
+        "sourceip",
+        "url"
+      ],
+      "mapped_fields": {
+        "sourceip": "src_ip",
+        "url": "url"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [],
+      "cannot_run_reason": "required log source/event ID is not configured in the checked-in collector profiles"
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5208_organization_information_requests.yml",
+      "rule_id": 5208,
+      "title": "Repeated organization location and relationship page requests",
+      "status": "experimental",
+      "fields": [
+        "sourceip",
+        "url"
+      ],
+      "mapped_fields": {
+        "sourceip": "src_ip",
+        "url": "url"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [],
+      "cannot_run_reason": "required log source/event ID is not configured in the checked-in collector profiles"
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5209_firewall_distinct_destination_sweep.yml",
+      "rule_id": 5209,
+      "title": "Firewall source scans multiple destination IP addresses",
+      "status": "experimental",
+      "fields": [
+        "destinationip",
+        "destinationport",
+        "sourceip"
+      ],
+      "mapped_fields": {
+        "destinationip": "dst_ip",
+        "destinationport": "dst_port",
+        "sourceip": "src_ip"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5210_firewall_single_target_port_sweep.yml",
+      "rule_id": 5210,
+      "title": "Firewall source scans multiple destination ports on one host",
+      "status": "experimental",
+      "fields": [
+        "destinationip",
+        "destinationport",
+        "direction",
+        "sourceip"
+      ],
+      "mapped_fields": {
+        "destinationip": "dst_ip",
+        "destinationport": "dst_port",
+        "direction": "direction",
+        "sourceip": "src_ip"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
       "file": "app/rules/sigma/scheduled_task_created.yml",
       "rule_id": 4305,
       "title": "Scheduled task created",
@@ -1757,10 +2032,10 @@
   ],
   "errors": [],
   "summary": {
-    "total": 60,
+    "total": 71,
     "errors": 0,
-    "runnable_default": 44,
-    "runnable_lab": 44,
+    "runnable_default": 47,
+    "runnable_lab": 45,
     "runnable_linux": 11
   }
 }

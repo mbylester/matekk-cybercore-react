@@ -20,6 +20,7 @@ const NistCsf = lazy(() => import("./pages/NistCsf.jsx"));
 const Settings = lazy(() => import("./pages/Settings.jsx"));
 const DetectionAgents = lazy(() => import("./pages/DetectionAgents.jsx"));
 const Operations = lazy(() => import("./pages/Operations.jsx"));
+const Reconnaissance = lazy(() => import("./pages/Reconnaissance.jsx"));
 
 export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -49,6 +50,7 @@ export default function App() {
         <Route path="/search" element={<Search onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/nist-csf" element={<NistCsf onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/mitre" element={<Mitre onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/reconnaissance" element={<Reconnaissance onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/threat-intel" element={<ThreatIntel onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/assets" element={<Assets onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/playbooks" element={<Playbooks onOpenPalette={() => setPaletteOpen(true)} />} />

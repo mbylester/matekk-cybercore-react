@@ -57,9 +57,14 @@ _SERVICES = {
     "auditd": "linux-auditd",
     "process": "linux-process",
     "fim": "linux-fim",
+    "webserver": "web_server",
+    "dns": "dns",
+    "email": "email",
+    "firewall": "firewall",
 }
 _WINDOWS_SERVICES = {"sysmon", "security", "powershell", "system"}
 _LINUX_SERVICES = {"auth", "auditd", "process", "fim"}
+_GENERIC_SERVICES = {"webserver", "dns", "email", "firewall"}
 _CATEGORIES = {
     "process_creation": "process",
     "process_access": "log",
@@ -75,6 +80,8 @@ _CATEGORIES = {
     "registry_event": "log",
     "dns_query": "log",
     "audit": "log",
+    "web_access": "log",
+    "email": "log",
 }
 _VALUE_OPERATORS = {"equals", "contains", "startswith", "endswith", "re"}
 _CONDITION_TOKEN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|[()]")
@@ -372,12 +379,16 @@ def compile_sigma_rule(data: dict[str, Any], path: Path) -> dict[str, Any]:
     }:
         raise SigmaRuleError(f"{path}: logsource supports product, service, category")
     product = logsource.get("product")
-    if product not in {"windows", "linux"}:
-        raise SigmaRuleError(f"{path}: logsource.product must be windows or linux")
+    if product not in {"windows", "linux", "generic"}:
+        raise SigmaRuleError(f"{path}: logsource.product must be windows, linux, or generic")
     service = logsource.get("service")
     category = logsource.get("category")
     services = [service] if isinstance(service, str) else service
-    allowed_services = _WINDOWS_SERVICES if product == "windows" else _LINUX_SERVICES
+    allowed_services = (
+        _WINDOWS_SERVICES if product == "windows"
+        else _LINUX_SERVICES if product == "linux"
+        else _GENERIC_SERVICES
+    )
     if (
         not isinstance(services, list)
         or not services
@@ -454,18 +465,22 @@ def compile_sigma_rule(data: dict[str, Any], path: Path) -> dict[str, Any]:
             return False
         if platform == "windows" and (event.channel or "").casefold() not in channels:
             return False
+        if platform == "generic" and (getattr(event, "source_type", "") or "").casefold() not in channels:
+            return False
         return condition_matcher(event)
 
     aggregation = None
     if "correlation" in data:
         correlation = data["correlation"]
-        if not isinstance(correlation, dict) or set(correlation) != {
-            "field",
-            "count",
-            "timeframe",
-        }:
+        if (
+            not isinstance(correlation, dict)
+            or set(correlation) not in (
+                {"field", "count", "timeframe"},
+                {"field", "count", "timeframe", "distinct_field"},
+            )
+        ):
             raise SigmaRuleError(
-                f"{path}: correlation supports exactly field, count, and timeframe"
+                f"{path}: correlation supports field, count, timeframe, and optional distinct_field"
             )
         field = correlation["field"]
         count = correlation["count"]
@@ -478,6 +493,11 @@ def compile_sigma_rule(data: dict[str, Any], path: Path) -> dict[str, Any]:
             "count": count,
             "window": _timeframe_seconds(correlation["timeframe"], path),
         }
+        if "distinct_field" in correlation:
+            distinct_field = correlation["distinct_field"]
+            if not isinstance(distinct_field, str) or not distinct_field:
+                raise SigmaRuleError(f"{path}: correlation.distinct_field must be a field name")
+            aggregation["distinct_field"] = distinct_field
 
     return {
         "id": data["rule_id"],

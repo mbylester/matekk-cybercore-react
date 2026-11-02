@@ -28,6 +28,10 @@ SERVICES = {
     "auditd": "linux-auditd",
     "process": "linux-process",
     "fim": "linux-fim",
+    "firewall": "firewall",
+    "webserver": "web_server",
+    "dns": "dns",
+    "email": "email",
 }
 
 
@@ -46,6 +50,7 @@ def read_profiles() -> dict[str, dict[str, set[str]]]:
         data = yaml.load((ROOT / rel).resolve())
         channels: dict[str, set[str]] = {}
         tag_channels: dict[str, list[str]] = {}
+        generic_sources: set[str] = set()
         for item in data.get("pipeline", {}).get("inputs", []):
             input_tag = item.get("tag")
             input_channels = [
@@ -69,6 +74,8 @@ def read_profiles() -> dict[str, dict[str, set[str]]]:
                     channel = value.strip().casefold()
                     tag_channels[input_tag].append(channel)
                     channels.setdefault(channel, set())
+                elif key.casefold() == "source_type" and value.strip():
+                    generic_sources.add(value.strip().casefold())
 
         event_ids: dict[str, set[str]] = {key: set() for key in channels}
         filters = data.get("pipeline", {}).get("filters", [])
@@ -85,6 +92,8 @@ def read_profiles() -> dict[str, dict[str, set[str]]]:
                 else:
                     # No EventID grep filter means the input accepts any ID.
                     event_ids.setdefault(channel, set()).add("*")
+        for source_type in generic_sources:
+            event_ids.setdefault(source_type, set()).add("*")
         profiles[name] = event_ids
     return profiles
 

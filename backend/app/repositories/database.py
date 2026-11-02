@@ -809,12 +809,20 @@ def cleanup_entity_risk_states(
 def get_ingested_events(
     limit: int = 100,
     agent_id: Optional[str] = None,
+    source_type: Optional[str] = None,
+    after_id: Optional[int] = None,
 ) -> list[dict]:
     """Return newest retained normalized events for the authenticated API."""
     stmt = select(IngestedEvent)
     if agent_id:
         stmt = stmt.where(IngestedEvent.agent_id == agent_id)
-    stmt = stmt.order_by(IngestedEvent.id.desc()).limit(max(1, min(limit, 500)))
+    if source_type:
+        stmt = stmt.where(IngestedEvent.source_type == source_type)
+    if after_id is not None:
+        stmt = stmt.where(IngestedEvent.id > after_id).order_by(IngestedEvent.id.asc())
+    else:
+        stmt = stmt.order_by(IngestedEvent.id.desc())
+    stmt = stmt.limit(max(1, min(limit, 500)))
 
     with SessionLocal() as session:
         rows = session.scalars(stmt).all()

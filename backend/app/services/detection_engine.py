@@ -25,11 +25,17 @@ _windows_logon_failures: OrderedDict[
     tuple[str, str, str, str, bool], list[float]
 ] = OrderedDict()
 _sigma_hits: OrderedDict[tuple[int, str, str, bool], list[float]] = OrderedDict()
+_sigma_distinct_hits: OrderedDict[
+    tuple[int, str, str, bool], list[tuple[float, str]]
+] = OrderedDict()
 _hit_watermarks: OrderedDict[tuple[str, str, str, bool], float] = OrderedDict()
 _windows_logon_watermarks: OrderedDict[
     tuple[str, str, str, str, bool], float
 ] = OrderedDict()
 _sigma_watermarks: OrderedDict[tuple[int, str, str, bool], float] = OrderedDict()
+_sigma_distinct_watermarks: OrderedDict[
+    tuple[int, str, str, bool], float
+] = OrderedDict()
 THREAT_INTEL_RULE = {
     "id": 9301,
     "desc": "Local threat-intelligence indicator match",
@@ -138,6 +144,54 @@ def _take_window_state(
         first = bisect_left(hits, timestamp - window_seconds)
         last = bisect_right(hits, timestamp)
         del hits[first:last]
+        return recent
+
+
+def _distinct_window_state(
+    state: OrderedDict,
+    key: tuple,
+    timestamp: float,
+    window_seconds: int,
+    watermarks: OrderedDict,
+    distinct_value: str,
+    threshold: int,
+) -> list[tuple[float, str]] | None:
+    with _CORRELATION_STATE_LOCK:
+        hits = state.get(key)
+        if hits is None:
+            if len(state) >= _MAX_CORRELATION_KEYS:
+                evicted, _ = state.popitem(last=False)
+                watermarks.pop(evicted, None)
+            hits = []
+            state[key] = hits
+        else:
+            state.move_to_end(key)
+            if key in watermarks:
+                watermarks.move_to_end(key)
+
+        watermark = watermarks.get(key)
+        if watermark is None:
+            watermark = hits[-1][0] if hits else timestamp
+        if timestamp < watermark - _MAX_CORRELATION_LATENESS_SECONDS:
+            return None
+
+        insort(hits, (timestamp, distinct_value))
+        watermark = max(watermark, timestamp)
+        watermarks[key] = watermark
+        watermarks.move_to_end(key)
+        retention_cutoff = watermark - window_seconds - _MAX_CORRELATION_LATENESS_SECONDS
+        first_retained = bisect_left(hits, (retention_cutoff, ""))
+        if first_retained:
+            del hits[:first_retained]
+        if len(hits) > _MAX_CORRELATION_HITS_PER_KEY:
+            del hits[: len(hits) - _MAX_CORRELATION_HITS_PER_KEY]
+
+        lower_bound = bisect_left(hits, (timestamp - window_seconds, ""))
+        upper_bound = bisect_right(hits, (timestamp, "\U0010ffff"))
+        recent = hits[lower_bound:upper_bound]
+        if len({value for _, value in recent}) < threshold:
+            return None
+        del hits[lower_bound:upper_bound]
         return recent
 
 
@@ -370,22 +424,37 @@ def _correlate_sigma_rule(
     tuning = rule_repository.tuning_for(rule["id"])
     window = int(tuning.get("window_seconds", aggregation["window"]))
     threshold = int(tuning.get("threshold", aggregation["count"]))
-    _window_state(
-        _sigma_hits,
-        key,
-        timestamp,
-        window,
-        _sigma_watermarks,
-        append=True,
-    )
-    hits = _take_window_state(
-        _sigma_hits,
-        key,
-        timestamp,
-        window,
-        _sigma_watermarks,
-        threshold,
-    )
+    distinct_field = aggregation.get("distinct_field")
+    if distinct_field:
+        distinct_value = event_field_value(ev, distinct_field)
+        if distinct_value in (None, ""):
+            return 0
+        hits = _distinct_window_state(
+            _sigma_distinct_hits,
+            key,
+            timestamp,
+            window,
+            _sigma_distinct_watermarks,
+            str(distinct_value),
+            threshold,
+        )
+    else:
+        _window_state(
+            _sigma_hits,
+            key,
+            timestamp,
+            window,
+            _sigma_watermarks,
+            append=True,
+        )
+        hits = _take_window_state(
+            _sigma_hits,
+            key,
+            timestamp,
+            window,
+            _sigma_watermarks,
+            threshold,
+        )
     if not hits:
         return 0
 
@@ -393,6 +462,12 @@ def _correlate_sigma_rule(
         f"{rule['evidence_builder'](ev)}; CorrelationField={field}; "
         f"CorrelationValue={value}; Count={len(hits)}"
     )
+    if distinct_field:
+        distinct_values = sorted({item for _, item in hits})
+        evidence += (
+            f"; DistinctField={distinct_field}; DistinctCount={len(distinct_values)}; "
+            f"DistinctValues={','.join(distinct_values)}"
+        )
     emitted = _emit_alert(
         batch,
         ev,
@@ -576,7 +651,7 @@ def _analyze_event(
             fired += _emit_correlation_signals(
                 batch, ev, rule["id"], alert_sink=save
             )
-            break
+            continue
 
         evidence_builder = rule.get("evidence_builder")
         evidence = evidence_builder(ev) if evidence_builder else _rule_evidence(rule, ev)
@@ -629,6 +704,7 @@ def get_runtime_metrics() -> dict[str, Any]:
             (_hits, _hit_watermarks),
             (_windows_logon_failures, _windows_logon_watermarks),
             (_sigma_hits, _sigma_watermarks),
+            (_sigma_distinct_hits, _sigma_distinct_watermarks),
         )
         key_count = sum(len(state) for state, _ in state_entries)
         hit_count = sum(

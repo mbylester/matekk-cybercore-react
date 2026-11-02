@@ -1,6 +1,5 @@
 version: 1
-description: Benign synthetic normalized events for Phase 3 Sigma unit tests; not attack-validation 
-  evidence.
+description: Synthetic normalized events for Sigma unit tests, including benign near misses; not attack-validation evidence.
 events:
   phase3.5101.positive:
     synthetic: true
@@ -681,3 +680,181 @@ events:
       Image: 'C:\Windows\System32\ping.exe'
       CommandLine: 'ping.exe 192.0.2.10'
     Message: Sanitized synthetic Windows event for rule fixture.
+  recon.5201.positive:
+    synthetic: true
+    source_type: web_server
+    platform: generic
+    source_ip: 198.51.100.24
+    url: /.git/config
+    user_agent: Mozilla/5.0 (compatible; Nikto/2.5.0)
+    status_code: 404
+    Message: GET /.git/config
+  recon.5201.negative:
+    synthetic: true
+    source_type: web_server
+    platform: generic
+    source_ip: 203.0.113.8
+    url: /about
+    user_agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64)
+    status_code: 200
+    Message: GET /about
+  recon.5202.positive:
+    synthetic: true
+    source_type: web_server
+    platform: generic
+    source_ip: 198.51.100.24
+    url: /missing-page
+    user_agent: Mozilla/5.0
+    status_code: 404
+    Message: GET /missing-page
+  recon.5202.negative:
+    synthetic: true
+    source_type: web_server
+    platform: generic
+    source_ip: 203.0.113.8
+    url: /about
+    user_agent: Mozilla/5.0
+    status_code: 200
+    Message: GET /about
+  recon.5203.positive:
+    synthetic: true
+    source_type: dns
+    platform: generic
+    source_ip: 198.51.100.24
+    EventData:
+      SourceIp: 198.51.100.24
+      DNSQuery: staging.example.org
+    Message: DNS query staging.example.org
+  recon.5203.negative:
+    synthetic: true
+    source_type: dns
+    platform: generic
+    source_ip: 203.0.113.8
+    EventData:
+      SourceIp: 203.0.113.8
+      DNSQuery: invalid
+    Message: DNS query
+  recon.5204.positive:
+    synthetic: true
+    source_type: email
+    platform: generic
+    EventData:
+      SourceIp: 198.51.100.24
+      EmailURL: https://login-example.invalid/verify
+    Message: inbound message with verification link
+  recon.5204.negative:
+    synthetic: true
+    source_type: email
+    platform: generic
+    EventData:
+      SourceIp: 203.0.113.8
+      EmailURL: https://example.org/news
+    Message: inbound newsletter
+  recon.5205.positive:
+    synthetic: true
+    source_type: web_server
+    platform: generic
+    source_ip: 198.51.100.24
+    url: /robots.txt
+    user_agent: Mozilla/5.0
+    status_code: 200
+    Message: GET /robots.txt
+  recon.5205.negative:
+    synthetic: true
+    source_type: web_server
+    platform: generic
+    source_ip: 203.0.113.8
+    url: /products
+    user_agent: Mozilla/5.0
+    status_code: 200
+    Message: GET /products
+  recon.5206.positive:
+    synthetic: true
+    source_type: web_server
+    platform: generic
+    source_ip: 198.51.100.24
+    url: /server-info
+    user_agent: Mozilla/5.0
+    status_code: 200
+    Message: GET /server-info
+  recon.5206.negative:
+    synthetic: true
+    source_type: web_server
+    platform: generic
+    source_ip: 203.0.113.8
+    url: /about
+    user_agent: Mozilla/5.0
+    status_code: 200
+    Message: GET /about
+  recon.5207.positive:
+    synthetic: true
+    source_type: web_server
+    platform: generic
+    source_ip: 198.51.100.24
+    url: /employees
+    user_agent: Mozilla/5.0
+    status_code: 200
+    Message: GET /employees
+  recon.5207.negative:
+    synthetic: true
+    source_type: web_server
+    platform: generic
+    source_ip: 203.0.113.8
+    url: /products
+    user_agent: Mozilla/5.0
+    status_code: 200
+    Message: GET /products
+  recon.5208.positive:
+    synthetic: true
+    source_type: web_server
+    platform: generic
+    source_ip: 198.51.100.24
+    url: /locations
+    user_agent: Mozilla/5.0
+    status_code: 200
+    Message: GET /locations
+  recon.5208.negative:
+    synthetic: true
+    source_type: web_server
+    platform: generic
+    source_ip: 203.0.113.8
+    url: /products
+    user_agent: Mozilla/5.0
+    status_code: 200
+    Message: GET /products
+  recon.5209.positive:
+    synthetic: true
+    source_type: firewall
+    platform: generic
+    source_ip: 198.51.100.24
+    destination_ip: 203.0.113.10
+    destination_port: 443
+    direction: RECEIVE
+    Message: Firewall connection.
+  recon.5209.negative:
+    synthetic: true
+    source_type: firewall
+    platform: generic
+    source_ip: 203.0.113.8
+    destination_ip: ''
+    destination_port: 0
+    direction: RECEIVE
+    Message: Firewall connection with no destination.
+  recon.5210.positive:
+    synthetic: true
+    source_type: firewall
+    platform: generic
+    source_ip: 198.51.100.24
+    destination_ip: 203.0.113.10
+    destination_port: 445
+    direction: RECEIVE
+    Message: Firewall connection to 203.0.113.10:445
+  recon.5210.negative:
+    synthetic: true
+    source_type: firewall
+    platform: generic
+    source_ip: 203.0.113.8
+    destination_ip: ''
+    destination_port: 0
+    direction: SEND
+    Message: Firewall connection with no destination port.

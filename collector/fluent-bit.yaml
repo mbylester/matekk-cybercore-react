@@ -16,6 +16,9 @@ service:
 parsers:
   - name: json
     format: json
+  - name: windows_firewall_w3c
+    format: regex
+    regex: '^(?<date>\S+)\s+(?<time>\S+)\s+(?<action>\S+)\s+(?<protocol>\S+)\s+(?<src_ip>\S+)\s+(?<dst_ip>\S+)\s+(?<src_port>\S+)\s+(?<dst_port>\S+)\s+(?<size>\S+)\s+(?<tcpflags>\S+)\s+(?<tcpsyn>\S+)\s+(?<tcpack>\S+)\s+(?<tcpwin>\S+)\s+(?<icmptype>\S+)\s+(?<icmpcode>\S+)\s+(?<info>\S+)\s+(?<path>\S+)$'
 
 pipeline:
   inputs:
@@ -78,7 +81,21 @@ pipeline:
       read_from_head: true
       storage.type: filesystem
 
+    - name: tail
+      tag: events.firewall
+      path: 'C:\Windows\System32\LogFiles\Firewall\pfirewall.log'
+      windows.path_encoding: utf8
+      refresh_interval: 2
+      parser: windows_firewall_w3c
+      db: firewall.sqlite
+      read_from_head: false
+      storage.type: filesystem
+
   filters:
+    - name: grep
+      match: events.firewall
+      exclude: log ^#
+
     - name: grep
       match: windows.security
       regex:
@@ -117,6 +134,12 @@ pipeline:
       record:
         - source process
         - platform windows
+
+    - name: record_modifier
+      match: events.firewall
+      record:
+        - source_type firewall
+        - parser_name windows_firewall_w3c
 
   outputs:
     - name: http

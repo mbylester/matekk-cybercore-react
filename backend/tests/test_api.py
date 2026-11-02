@@ -93,6 +93,41 @@ def test_normalized_event_reads_use_separate_secret(monkeypatch):
     assert response.json() == [{"agent_id": "agent-1", "ocsf_event": {"class_uid": 0}}]
 
 
+def test_recon_telemetry_reads_only_firewall_summary_fields(monkeypatch):
+    monkeypatch.setattr(
+        routes.database,
+        "get_ingested_events",
+        lambda **kwargs: [
+            {
+                "id": 14,
+                "event_time": "2026-10-24T10:00:00Z",
+                "normalized_event": {
+                    "src_ip": "192.0.2.91",
+                    "dst_ip": "192.0.2.10",
+                    "dst_port": 445,
+                    "action": "DROP",
+                    "level": "warning",
+                    "raw_event": {"private": "not returned"},
+                },
+            }
+        ],
+    )
+
+    response = client.get("/api/recon/telemetry?after_id=9&limit=10")
+
+    assert response.status_code == 200
+    assert response.json() == [{
+        "id": 14,
+        "timestamp": "2026-10-24T10:00:00Z",
+        "source_ip": "192.0.2.91",
+        "dest_ip": "192.0.2.10",
+        "dest_port": 445,
+        "action": "DROP",
+        "direction": None,
+        "severity": "warning",
+    }]
+
+
 def test_event_ingestion_requires_key(monkeypatch):
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
     response = client.post("/api/events", json={
@@ -615,6 +650,54 @@ def test_normalize_firewall_json_and_w3c_records():
     assert w3c["event_time"] == datetime(2026, 10, 24, 10, tzinfo=timezone.utc).timestamp()
     assert key_value["action"] == "BLOCK"
     assert key_value["dst_ip"] == "198.51.100.21"
+
+
+def test_normalize_fluent_bit_windows_firewall_w3c_parser_record():
+    event = normalize_event(
+        {
+            "source_type": "firewall",
+            "parser_name": "windows_firewall_w3c",
+            "date": "2026-10-24",
+            "time": "10:00:00",
+            "action": "DROP",
+            "protocol": "TCP",
+            "src_ip": "192.0.2.91",
+            "dst_ip": "192.0.2.10",
+            "src_port": "51000",
+            "dst_port": "445",
+            "Message": "2026-10-24 10:00:00 DROP TCP 192.0.2.91 192.0.2.10 51000 445",
+        }
+    )
+
+    assert event["source_type"] == "firewall"
+    assert event["parser_name"] == "windows_firewall_w3c"
+    assert event["src_ip"] == "192.0.2.91"
+    assert event["dst_ip"] == "192.0.2.10"
+    assert event["dst_port"] == 445
+    assert event["action"] == "DROP"
+
+
+def test_normalize_raw_windows_firewall_w3c_log_line():
+    event = normalize_event(
+        {
+            "source_type": "firewall",
+            "parser_name": "windows_firewall_w3c",
+            "timestamp": "2026-10-24T10:00:00Z",
+            "log": (
+                "2026-10-24 10:00:00 DROP TCP 192.0.2.91 192.0.2.10 "
+                "51000 445 60 - 0 0 8192 - - - RECEIVE 1234"
+            ),
+        }
+    )
+
+    assert event["source_type"] == "firewall"
+    assert event["parser_name"] == "windows_firewall_w3c"
+    assert event["src_ip"] == "192.0.2.91"
+    assert event["dst_ip"] == "192.0.2.10"
+    assert event["src_port"] == 51000
+    assert event["dst_port"] == 445
+    assert event["action"] == "DROP"
+    assert event["direction"] == "RECEIVE"
 
 
 def test_normalize_apache_nginx_combined_access_log():

@@ -412,6 +412,36 @@ def list_ingested_events(
     """Read retained normalized and OCSF events for investigation."""
     return database.get_ingested_events(limit=limit, agent_id=agent_id)
 
+
+@router.get("/recon/telemetry", dependencies=[Depends(require_analyst)])
+def list_recon_telemetry(
+    after_id: Optional[int] = Query(default=None, ge=0),
+    limit: int = Query(default=500, ge=1, le=500),
+):
+    """Read firewall connection fields for the authenticated reconnaissance dashboard."""
+    records = database.get_ingested_events(
+        limit=limit,
+        source_type="firewall",
+        after_id=after_id,
+    )
+    telemetry = []
+    for record in records:
+        event = record.get("normalized_event") or {}
+        telemetry.append(
+            {
+                "id": record["id"],
+                "timestamp": record.get("event_time"),
+                "source_ip": event.get("src_ip") or event.get("ip_address"),
+                "dest_ip": event.get("dst_ip"),
+                "dest_port": event.get("dst_port"),
+                "action": event.get("action"),
+                "direction": event.get("direction") or (event.get("fields") or {}).get("direction"),
+                "severity": event.get("level"),
+            }
+        )
+    return telemetry
+
+
 @router.get("/detection/alerts", dependencies=[Depends(require_analyst)])
 def list_alerts(
     min_level: int = Query(default=0, ge=0, le=15),

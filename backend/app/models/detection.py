@@ -23,7 +23,9 @@ class NormalizedEvent(BaseModel):
     )
     log: str = Field(validation_alias=AliasChoices("log", "message"))
     level: str = ""
-    source_type: Literal["log", "fim", "process", "syslog", "firewall", "web_server"] | None = None
+    source_type: Literal[
+        "log", "fim", "process", "syslog", "firewall", "web_server", "dns", "email"
+    ] | None = None
     hostname: str | None = None
     event_id: str | int | None = None
     channel: str | None = None

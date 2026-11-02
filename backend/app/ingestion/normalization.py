@@ -88,6 +88,14 @@ def _platform(rec: dict[str, Any], channel: Any) -> str | None:
     value = rec.get("platform")
     if isinstance(value, str) and value.strip():
         return value.strip().casefold()
+    source_type = str(
+        _first_value(rec.get("source_type"), rec.get("source")) or ""
+    ).casefold()
+    if source_type in {
+        "web_server", "web-server", "apache", "nginx", "http_access",
+        "dns", "email", "firewall", "fw", "windows_firewall",
+    }:
+        return "generic"
     if rec.get("class_uid") == 3002:
         return "windows"
     if isinstance(channel, str) and (
@@ -410,9 +418,15 @@ def normalize_event(
 
     # Everything else is retained as a generic event-log record.
     generic_source = "process" if event_id_text == "4688" else source or "log"
+    generic_source_type = rec.get("source_type")
+    if source in (None, "log") and generic_source_type in {"dns", "email"}:
+        generic_source_type = str(generic_source_type)
+    else:
+        generic_source_type = None
     return _normalized_record(
         rec,
         source=generic_source,
+        source_type=generic_source_type,
         parser_name="windows_eventlog" if event_id is not None else "fluentbit_generic",
         hostname=hostname,
         event_id=event_id,

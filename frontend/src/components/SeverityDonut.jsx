@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
 import { Box, Stack, Typography } from "@mui/material";
 import { useNavigate } from "react-router-dom";
@@ -46,3 +47,5 @@ function SeverityDonut({ alerts }) {
     </Stack>
   );
 }
+
+export default memo(SeverityDonut);

@@ -733,9 +733,6 @@ def persist_queue_message(
                     event_id=alert.get("event_id"),
                     synthetic=bool(alert.get("synthetic", False)),
                     log=str(alert.get("log") or "")[:1000],
-                    event_id=alert.get("event_id"),
-                    synthetic=bool(alert.get("synthetic", False)),
-                    user_name=alert.get("user_name"),
                     threat_intel_matches=alert.get("threat_intel_matches"),
                 )
                 for alert in alerts
@@ -1193,32 +1190,6 @@ def update_alert_status(
             session.commit()
         session.refresh(alert)
         return _serialize_alert(alert)
-
-
-def update_alert_status(alert_id: str, status: Optional[str]) -> Optional[dict]:
-    if not alert_id.isdecimal():
-        return None
-
-    with SessionLocal() as session:
-        alert = session.get(DetectionAlert, int(alert_id))
-        if alert is None:
-            return None
-        if status is not None:
-            alert.status = status
-            session.commit()
-        session.refresh(alert)
-        return {
-            "id": alert.id,
-            "ts": alert.ts,
-            "agent_id": alert.agent_id,
-            "hostname": alert.hostname,
-            "rule_id": alert.rule_id,
-            "level": alert.level,
-            "status": alert.status,
-            "description": alert.description,
-            "source_ip": alert.source_ip,
-            "log": alert.log,
-        }
 
 
 def get_agents() -> list[dict]:

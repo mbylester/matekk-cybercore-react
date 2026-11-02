@@ -173,7 +173,7 @@ def test_alert_persistence_builds_deduplicated_incident_and_decay_risk(monkeypat
     Base.metadata.create_all(engine)
     session_factory = sessionmaker(bind=engine)
     monkeypatch.setattr(database, "SessionLocal", session_factory)
-    start = datetime(2026, 11, 2, tzinfo=timezone.utc)
+    start = datetime.now(timezone.utc)
 
     with session_factory() as session:
         session.add(Agent(agent_id="risk-agent", hostname="risk-host"))

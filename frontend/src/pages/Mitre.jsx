@@ -1,161 +1,245 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Alert, Grid, Box, Typography, Tooltip, Dialog, DialogTitle, DialogContent, DialogActions, Button, Stack, TextField, Chip } from "@mui/material";
-import GridIcon from "@mui/icons-material/GridViewOutlined";
-import BoltIcon from "@mui/icons-material/BoltOutlined";
-import ShieldIcon from "@mui/icons-material/ShieldOutlined";
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Grid,
+  Stack,
+  TextField,
+  Tooltip,
+  Typography
+} from "@mui/material";
 import SearchIcon from "@mui/icons-material/SearchOutlined";
-import CopyIcon from "@mui/icons-material/ContentCopyRounded";
 import Layout from "../components/Layout.jsx";
 import DataSourceNotice from "../components/DataSourceNotice.jsx";
 import StatCard from "../components/StatCard.jsx";
 import Panel from "../components/Panel.jsx";
 import { api } from "../api/client.js";
 import { useLiveConnection } from "../context/LiveContext.jsx";
-import { colors, tint } from "../theme.js";
-import { useToast } from "../context/Toast.jsx";
+import { colors } from "../theme.js";
+
+const STATE_COLORS = {
+  covered: "success",
+  partial: "warning",
+  rule_without_test: "warning",
+  telemetry_only: "info",
+  neither: "default"
+};
+
+function stateLabel(state) {
+  return (state || "unknown").replaceAll("_", " ");
+}
 
 export default function Mitre({ onOpenPalette }) {
-  const [data, setData] = useState([]);
   const [coverage, setCoverage] = useState(null);
-  const [coverageError, setCoverageError] = useState("");
-  const { connected } = useLive();
+  const [error, setError] = useState("");
   const [tech, setTech] = useState(null);
   const [query, setQuery] = useState("");
-  const [observedOnly, setObservedOnly] = useState(false);
-  const toast = useToast();
-  const navigate = useNavigate();
-  const hunt = `index=* mitre_technique="${tech?.id}" | stats count by src_ip, dest_ip, user`;
-  useEffect(() => { api.mitre().then(setData).catch(() => {}); }, []);
+  const [filter, setFilter] = useState("all");
+  const { connected } = useLiveConnection();
+
   useEffect(() => {
+    let active = true;
     api.detectionCoverage()
-      .then(setCoverage)
-      .catch(error => setCoverageError(
-        error instanceof Error ? error.message : "Could not load detection coverage."
-      ));
+      .then(result => {
+        if (active) setCoverage(result);
+      })
+      .catch(requestError => {
+        if (active) setError(requestError.message);
+      });
+    return () => { active = false; };
   }, []);
 
-  const all = data.flatMap(t => t.techniques.map(x => ({ ...x, tactic: t.tactic })));
-  const observed = all.filter(x => x.count > 0);
-  const max = Math.max(1, ...all.map(x => x.count));
-  const top = [...observed].sort((a, b) => b.count - a.count)[0];
-  const hit = data.filter(t => t.techniques.some(x => x.count > 0)).length;
-  const visibleTactics = useMemo(() => data.map(t => ({
-    ...t,
-    techniques: t.techniques.filter(x =>
-      (!observedOnly || x.count > 0) &&
-      (`${x.id} ${x.name} ${t.tactic}`).toLowerCase().includes(query.trim().toLowerCase())
-    )
-  })).filter(t => t.techniques.length), [data, observedOnly, query]);
-
-  async function copyHuntQuery() {
-    try {
-      await navigator.clipboard.writeText(hunt);
-      toast("Hunt query copied");
-    } catch {
-      toast("Clipboard access is unavailable", { severity: "warning" });
-    }
-  }
+  const techniques = coverage?.techniques ?? [];
+  const ruleBacked = techniques.filter(item => item.has_rule);
+  const fullyCovered = techniques.filter(item => item.covered);
+  const collectorReady = ruleBacked.filter(item => item.has_telemetry);
+  const visibleTechniques = useMemo(() => techniques.filter(item => {
+    const matchesFilter = filter === "all"
+      || (filter === "rule-backed" && item.has_rule)
+      || (filter === "covered" && item.covered);
+    const searchable = [
+      item.id,
+      item.name,
+      item.coverage_state,
+      ...(item.rule_ids || []),
+      ...(item.test_cases || []),
+      ...(item.telemetry || []).flatMap(source => [
+        source.channel,
+        ...(source.event_ids || [])
+      ])
+    ].join(" ").toLowerCase();
+    return matchesFilter && searchable.includes(query.trim().toLowerCase());
+  }), [filter, query, techniques]);
 
   return (
-    <Layout title="MITRE ATT&CK" subtitle="Demo activity view · repository rule and telemetry coverage below" connected={connected} onOpenPalette={onOpenPalette}>
+    <Layout
+      title="MITRE ATT&CK detection coverage"
+      subtitle="Coverage derived from loaded rules, named tests, and the Windows lab collector profile"
+      connected={connected}
+      onOpenPalette={onOpenPalette}
+    >
+      <DataSourceNotice>
+        These are rule, test, and configured-telemetry checks—not observed attack counts or proof of detection effectiveness.
+        A covered technique has at least one configured telemetry alternative; this does not mean every mapped rule is collected.
+        Linux collection is not configured in the current Windows lab profile.
+      </DataSourceNotice>
+
+      {error && <Alert severity="error" sx={{ mb: 2 }}>Could not load detection coverage: {error}</Alert>}
+
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
-        <Grid item xs={12} sm={4}><StatCard label="Techniques with sample activity" value={observed.length} hint={`of ${all.length} sample catalog entries`} icon={<GridIcon sx={{ fontSize: 16 }} />} tone={colors.accent} /></Grid>
-        <Grid item xs={12} sm={4}><StatCard label="Tactics with sample activity" value={`${hit}/${data.length}`} hint="demo activity only" icon={<ShieldIcon sx={{ fontSize: 16 }} />} tone={colors.ok} /></Grid>
-        <Grid item xs={12} sm={4}><StatCard label="Top sample technique" value={top?.id ?? "—"} hint={top ? `${top.name} · ${top.count} sample hits` : ""} icon={<BoltIcon sx={{ fontSize: 16 }} />} tone={colors.crit} /></Grid>
+        <Grid item xs={12} sm={4}>
+          <StatCard label="Fully covered" value={coverage ? `${fullyCovered.length}/${techniques.length}` : "—"} hint="rule + test + configured telemetry" tone={colors.ok} />
+        </Grid>
+        <Grid item xs={12} sm={4}>
+          <StatCard label="Rule-backed techniques" value={coverage ? ruleBacked.length : "—"} hint="ATT&CK IDs present in loaded rules" tone={colors.accent} />
+        </Grid>
+        <Grid item xs={12} sm={4}>
+          <StatCard label="Collector configured" value={coverage ? collectorReady.length : "—"} hint="rule-backed techniques with a configured alternative" tone={colors.accent2} />
+        </Grid>
       </Grid>
-      <Panel title="ATT&CK Sample Activity Heatmap" meta={`${visibleTactics.reduce((sum, t) => sum + t.techniques.length, 0)} sample entries · demo counts, not live detections`}>
+
+      <Panel title="Rule-backed coverage" meta={coverage?.profile || "Loading collector profile"}>
         <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ sm: "center" }} justifyContent="space-between" gap={1.4} sx={{ mb: 1.7 }}>
-          <Stack direction="row" gap={0.8}>
-            <Chip size="small" label={`All (${all.length})`} onClick={() => setObservedOnly(false)} color={!observedOnly ? "primary" : "default"} variant={!observedOnly ? "filled" : "outlined"} />
-            <Chip size="small" label={`Observed (${observed.length})`} onClick={() => setObservedOnly(true)} color={observedOnly ? "primary" : "default"} variant={observedOnly ? "filled" : "outlined"} />
+          <Stack direction="row" gap={0.8} flexWrap="wrap">
+            {[
+              ["all", `All (${techniques.length})`],
+              ["rule-backed", `Rule-backed (${ruleBacked.length})`],
+              ["covered", `Fully covered (${fullyCovered.length})`]
+            ].map(([value, label]) => (
+              <Chip
+                key={value}
+                size="small"
+                label={label}
+                onClick={() => setFilter(value)}
+                color={filter === value ? "primary" : "default"}
+                variant={filter === value ? "filled" : "outlined"}
+              />
+            ))}
           </Stack>
-          <TextField size="small" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search technique, ID or tactic" inputProps={{ "aria-label": "Search ATT&CK techniques" }}
-            InputProps={{ startAdornment: <SearchIcon sx={{ mr: 1, color: colors.textFaint, fontSize: 18 }} /> }} sx={{ width: { xs: "100%", sm: 330 } }} />
+          <TextField
+            size="small"
+            value={query}
+            onChange={event => setQuery(event.target.value)}
+            placeholder="Search techniques, rules, or tests"
+            inputProps={{ "aria-label": "Search rule-backed ATT&CK coverage" }}
+            InputProps={{ startAdornment: <SearchIcon sx={{ mr: 1, color: colors.textFaint, fontSize: 18 }} /> }}
+            sx={{ width: { xs: "100%", sm: 340 } }}
+          />
         </Stack>
-        <Box sx={{ display: "flex", gap: 1.2, overflowX: "auto", pb: 1 }}>
-          {visibleTactics.map(t => (
-            <Box key={t.tactic} sx={{ minWidth: 150, flex: 1 }}>
-              <Box sx={{ fontSize: 10.5, fontWeight: 800, letterSpacing: "0.07em", textTransform: "uppercase", color: colors.accent, p: "6px 8px", mb: 1, borderBottom: `2px solid ${colors.accent}` }}>{t.tactic}</Box>
-              {t.techniques.map(x => (
-                <Tooltip key={x.id} title={`${x.id} · ${x.name} · ${x.count} sample activity hits`} arrow>
-                  <Box onClick={() => setTech({ ...x, tactic: t.tactic })} sx={{ mb: 0.8, p: "8px 9px", borderRadius: "8px", cursor: "pointer", border: `1px solid ${tint(colors.crit, 15 + (x.count / max) * 40)}`,
-                    bgcolor: tint(colors.crit, 6 + (x.count / max) * 55), transition: "transform .15s", "&:hover": { transform: "translateY(-2px)" } }}>
-                    <Typography sx={{ fontSize: 10.5, fontFamily: "ui-monospace, Consolas, monospace", color: colors.textDim }}>{x.id}</Typography>
-                    <Typography sx={{ fontSize: 12, fontWeight: 600, lineHeight: 1.25 }}>{x.name}</Typography>
-                    <Typography sx={{ fontSize: 11, fontWeight: 800, color: colors.crit, mt: 0.4 }}>{x.count} sample hits</Typography>
-                  </Box>
-                </Tooltip>
-              ))}
-            </Box>
-          ))}
-        </Box>
-        {!visibleTactics.length && <Typography sx={{ py: 3, textAlign: "center", color: colors.textFaint, fontSize: 13 }}>No techniques match this view.</Typography>}
-      </Panel>
-      <Panel
-        title="Detection Rule & Telemetry Coverage"
-        meta="Repository rules and Windows lab collector profile; not a detection-quality score"
-      >
-        {coverageError && <Alert severity="error" sx={{ mb: 1.5 }}>{coverageError}</Alert>}
-        {coverage && (
-          <>
-            <Stack direction="row" gap={1} flexWrap="wrap" sx={{ mb: 1.5 }}>
-              <Chip size="small" label={`${coverage.summary.covered} covered`} color="success" />
-              <Chip size="small" label={`${coverage.summary.telemetry_only} telemetry only`} />
-              <Chip size="small" label={`${coverage.summary.neither} neither`} color="warning" />
-            </Stack>
-            <Stack gap={0.9}>
-              {coverage.techniques.map(item => (
-                <Box key={item.id} sx={{
+
+        {coverage && visibleTechniques.length > 0 && (
+          <Stack spacing={1}>
+            {visibleTechniques.map(item => (
+              <Box
+                key={item.id}
+                component="button"
+                type="button"
+                onClick={() => setTech(item)}
+                sx={{
+                  width: "100%",
                   display: "grid",
-                  gridTemplateColumns: { xs: "1fr", md: "minmax(190px, 1fr) repeat(3, auto)" },
-                  alignItems: "center",
+                  gridTemplateColumns: { xs: "1fr", sm: "120px 1fr auto" },
                   gap: 1,
-                  p: 1,
+                  alignItems: "center",
+                  textAlign: "left",
+                  p: 1.2,
+                  borderRadius: "10px",
                   border: `1px solid ${colors.panelBorder}`,
-                  borderRadius: "8px"
-                }}>
-                  <Box>
-                    <Typography sx={{ fontSize: 12.5, fontWeight: 700 }}>
-                      {item.id} · {item.name}
-                    </Typography>
-                    <Typography sx={{ fontSize: 10.5, color: colors.textFaint }}>
-                      {item.rule_ids.length ? `Rule ${item.rule_ids.join(", ")}` : "No rule"} ·
-                      {" "}{item.telemetry.filter(source => source.configured)
-                        .map(source => `${source.channel} ${source.event_ids.join("/")}`)
-                        .join("; ") || "No configured telemetry"}
-                    </Typography>
-                  </Box>
-                  <Chip size="small" label={item.has_rule ? "Rule" : "No rule"} />
-                  <Chip size="small" label={item.has_tests ? "Test" : "No test"} />
-                  <Chip
-                    size="small"
-                    color={item.covered ? "success" : item.coverage_state === "neither" ? "warning" : "default"}
-                    label={item.covered ? "Covered" : item.coverage_state.replaceAll("_", " ")}
-                  />
+                  bgcolor: "transparent",
+                  color: "inherit",
+                  cursor: "pointer",
+                  "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.06)" }
+                }}
+              >
+                <Typography sx={{ fontSize: 12, fontFamily: "ui-monospace, Consolas, monospace", color: colors.accent, fontWeight: 700 }}>
+                  {item.id}
+                </Typography>
+                <Box>
+                  <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{item.name}</Typography>
+                  <Typography sx={{ fontSize: 11, color: colors.textFaint }}>
+                    {item.rule_ids?.length ? `Rules: ${item.rule_ids.join(", ")}` : "No mapped detection rule"}
+                  </Typography>
                 </Box>
-              ))}
-            </Stack>
-            <Typography sx={{ mt: 1.5, fontSize: 11, color: colors.textFaint }}>
-              {coverage.note}
-            </Typography>
-          </>
+                <Tooltip title="Click for rule tests and required collector events">
+                  <Chip size="small" color={STATE_COLORS[item.coverage_state] || "default"} label={stateLabel(item.coverage_state)} />
+                </Tooltip>
+              </Box>
+            ))}
+          </Stack>
+        )}
+
+        {!coverage && !error && (
+          <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
+            <CircularProgress size={24} />
+          </Box>
+        )}
+        {coverage && visibleTechniques.length === 0 && (
+          <Typography sx={{ py: 3, textAlign: "center", color: colors.textFaint, fontSize: 13 }}>
+            No coverage entries match this filter.
+          </Typography>
         )}
       </Panel>
-      <Dialog open={!!tech} onClose={() => setTech(null)} fullWidth maxWidth="xs">
-        <DialogTitle sx={{ pb: 0.5 }}>
-          <Typography sx={{ fontSize: 11, fontWeight: 800, color: colors.accent, letterSpacing: "0.08em" }}>{tech?.tactic?.toUpperCase()}</Typography>
-          {tech?.id} · {tech?.name}
+
+      <Dialog open={!!tech} onClose={() => setTech(null)} fullWidth maxWidth="sm">
+        <DialogTitle>
+          <Typography sx={{ fontSize: 11, fontWeight: 800, color: colors.accent, letterSpacing: "0.08em" }}>
+            {tech?.id}
+          </Typography>
+          {tech?.name}
         </DialogTitle>
         <DialogContent>
-          <Typography sx={{ fontSize: 13.5, color: colors.textDim, mb: 1.5 }}>{tech?.count} sample activity hits in the demo data.</Typography>
-          <Typography sx={{ fontSize: 10.5, fontWeight: 700, color: colors.textFaint, letterSpacing: "0.07em", mb: 0.6 }}>SUGGESTED HUNT QUERY</Typography>
-          <Box sx={{ p: 1.4, borderRadius: "10px", bgcolor: colors.terminal, color: "#9ef0ff", fontFamily: "ui-monospace, Consolas, monospace", fontSize: 12, wordBreak: "break-all" }}>{hunt}</Box>
+          <Stack spacing={2}>
+            <Box>
+              <Typography sx={{ fontSize: 12, fontWeight: 700, mb: 0.6 }}>Coverage state</Typography>
+              <Chip size="small" color={STATE_COLORS[tech?.coverage_state] || "default"} label={stateLabel(tech?.coverage_state)} />
+              <Typography sx={{ fontSize: 12, color: colors.textDim, mt: 0.8 }}>
+                Coverage requires a mapped rule, a named test, and at least one configured telemetry alternative. It does not establish that every mapped rule is collected.
+              </Typography>
+            </Box>
+            <Box>
+              <Typography sx={{ fontSize: 12, fontWeight: 700, mb: 0.6 }}>Mapped rules</Typography>
+              {tech?.rules?.length
+                ? tech.rules.map(rule => (
+                  <Box key={rule.id} sx={{ mb: 1 }}>
+                    <Typography sx={{ fontSize: 12, fontWeight: 600 }}>
+                      Rule {rule.id} · severity {rule.severity} · {rule.platform} / {rule.source}
+                    </Typography>
+                    <Typography sx={{ fontSize: 12, color: colors.textDim }}>{rule.description}</Typography>
+                    <Typography sx={{ fontSize: 11, color: colors.textFaint }}>
+                      Required fields: {rule.required_fields.join(", ") || "not specified"}
+                    </Typography>
+                  </Box>
+                ))
+                : <Typography sx={{ fontSize: 12, color: colors.textDim }}>No loaded rule maps to this technique.</Typography>}
+            </Box>
+            <Box>
+              <Typography sx={{ fontSize: 12, fontWeight: 700, mb: 0.6 }}>Test cases</Typography>
+              {tech?.test_cases?.length
+                ? tech.test_cases.map(test => <Typography key={test} sx={{ fontSize: 12, color: colors.textDim }}>{test}</Typography>)
+                : <Typography sx={{ fontSize: 12, color: colors.textDim }}>No named detection tests.</Typography>}
+            </Box>
+            <Box>
+              <Typography sx={{ fontSize: 12, fontWeight: 700, mb: 0.6 }}>Collector telemetry</Typography>
+              {tech?.telemetry?.length
+                ? tech.telemetry.map(source => (
+                  <Typography key={`${source.channel}-${source.event_ids.join(",")}`} sx={{ fontSize: 12, color: colors.textDim }}>
+                    {source.configured ? "Configured" : "Not configured"}: {source.channel} · Event IDs {source.event_ids.join(", ")}
+                  </Typography>
+                ))
+                : <Typography sx={{ fontSize: 12, color: colors.textDim }}>No matching source is collected by this profile.</Typography>}
+            </Box>
+          </Stack>
         </DialogContent>
         <DialogActions sx={{ p: 2, pt: 0 }}>
-          <Button startIcon={<CopyIcon />} onClick={copyHuntQuery}>Copy query</Button>
-          <Button component="a" href={`https://attack.mitre.org/techniques/${tech?.id}/`} target="_blank" rel="noreferrer">MITRE page</Button>
-          <Button variant="contained" onClick={() => { navigate(`/search?q=${encodeURIComponent(hunt)}`); }}>Hunt in SIEM</Button>
+          {tech && <Button component="a" href={`https://attack.mitre.org/techniques/${tech.id}/`} target="_blank" rel="noreferrer">MITRE page</Button>}
+          <Button variant="contained" onClick={() => setTech(null)}>Close</Button>
         </DialogActions>
       </Dialog>
     </Layout>

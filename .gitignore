@@ -2,9 +2,11 @@ node_modules/
 dist/
 .venv/
 .pytest_cache/
+soar-pytest-cache/
 __pycache__/
 *.py[cod]
 .env
+.env.keycloak
 .DS_Store
 # local application data
 backend/data/*.db*

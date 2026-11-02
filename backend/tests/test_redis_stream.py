@@ -164,8 +164,12 @@ def test_pending_recovery_reclaims_idle_message(fake_client):
 
 def test_event_queue_enqueue_and_process(fake_client, monkeypatch):
     import app.repositories.database as database
+    from app.services import detection_engine
 
     persisted = []
+    monkeypatch.setattr(detection_engine, "match_event_indicators", lambda _event: [])
+    monkeypatch.setattr(detection_engine.rule_repository, "get_states", lambda *_args: {})
+    monkeypatch.setattr(detection_engine, "is_alert_suppressed", lambda *_args: False)
     monkeypatch.setattr(
         database,
         "persist_queue_message",
@@ -176,7 +180,7 @@ def test_event_queue_enqueue_and_process(fake_client, monkeypatch):
     queue.ensure_group("g")
 
     message_id = queue.enqueue_batch(
-        "agent-1", "host-1", [{"source": "log", "log": "Failed password for root from 192.0.2.1"}]
+        "agent-1", "host-1", [{"source": "log", "platform": "linux", "log": "Failed password for root from 192.0.2.1"}]
     )
     assert message_id
 
@@ -190,13 +194,18 @@ def test_event_queue_enqueue_and_process(fake_client, monkeypatch):
     assert len(persisted) == 1
     assert len(persisted[0][3]) == 1
     assert len(persisted[0][4]) == 1
+    assert persisted[0][4][0]["threat_intel_matches"] == []
 
     assert queue.ack("g", messages[0].id) == 1
 
 
 def test_run_event_queue_worker_processes_max_messages(fake_client, monkeypatch):
     import app.repositories.database as database
+    from app.services import detection_engine
 
+    monkeypatch.setattr(detection_engine, "match_event_indicators", lambda _event: [])
+    monkeypatch.setattr(detection_engine.rule_repository, "get_states", lambda *_args: {})
+    monkeypatch.setattr(detection_engine, "is_alert_suppressed", lambda *_args: False)
     monkeypatch.setattr(database, "persist_queue_message", lambda *_args: True)
 
     queue = EventQueue(client=fake_client, group="g", consumer="c1")
@@ -219,7 +228,11 @@ def test_run_event_queue_worker_processes_max_messages(fake_client, monkeypatch)
 
 def test_event_batch_processing_propagates_database_failure(fake_client, monkeypatch):
     import app.repositories.database as database
+    from app.services import detection_engine
 
+    monkeypatch.setattr(detection_engine, "match_event_indicators", lambda _event: [])
+    monkeypatch.setattr(detection_engine.rule_repository, "get_states", lambda *_args: {})
+    monkeypatch.setattr(detection_engine, "is_alert_suppressed", lambda *_args: False)
     monkeypatch.setattr(
         database,
         "persist_queue_message",

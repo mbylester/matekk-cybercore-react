@@ -1,0 +1,69 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: matekk_lab
+      POSTGRES_PASSWORD: ${LAB_POSTGRES_PASSWORD:?Set a lab-only alphanumeric password}
+      POSTGRES_DB: cybercore_lab
+    volumes:
+      - lab_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U matekk_lab -d cybercore_lab"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [lab]
+
+  migrate:
+    build:
+      context: ..
+      dockerfile: lab/Dockerfile
+    command: ["alembic", "upgrade", "heads"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://matekk_lab:${LAB_POSTGRES_PASSWORD:?Set a lab-only alphanumeric password}@postgres:5432/cybercore_lab
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [lab]
+    restart: "no"
+
+  api:
+    build:
+      context: ..
+      dockerfile: lab/Dockerfile
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://matekk_lab:${LAB_POSTGRES_PASSWORD:?Set a lab-only alphanumeric password}@postgres:5432/cybercore_lab
+      SIEM_KEY: ${LAB_SIEM_KEY:?Set a lab-only API key}
+      REDIS_EVENT_QUEUE_ENABLED: "false"
+      THREAT_INTEL_FEEDS: "[]"
+      CYBERCORE_LAB_MODE: "true"
+      ABUSEIPDB_API_KEY: ""
+      SHUFFLE_WEBHOOK_URL: ""
+      SHUFFLE_API_URL: ""
+      SHUFFLE_API_KEY: ""
+      OIDC_ISSUER_URL: ""
+      OIDC_AUDIENCE: ""
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${LAB_API_PORT:-18000}:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    networks: [lab, api_host]
+
+networks:
+  lab:
+    internal: true
+  api_host:
+
+volumes:
+  lab_postgres:

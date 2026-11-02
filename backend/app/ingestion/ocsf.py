@@ -150,11 +150,13 @@ def _event_time_ms(event: dict[str, Any]) -> int:
     except (TypeError, ValueError):
         try:
             parsed = datetime.fromisoformat(str(event_time).replace("Z", "+00:00"))
-            if parsed.tzinfo is None:
-                parsed = parsed.replace(tzinfo=timezone.utc)
-            event_time = parsed.timestamp()
         except ValueError as exc:
-            raise ValueError("event_time must be a Unix timestamp in seconds") from exc
+            raise ValueError(
+                "event_time must be a Unix timestamp in seconds or an ISO timestamp"
+            ) from exc
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        event_time = parsed.timestamp()
     if not math.isfinite(event_time):
         raise ValueError("event_time must be a finite Unix timestamp in seconds")
     return round(event_time * 1000)

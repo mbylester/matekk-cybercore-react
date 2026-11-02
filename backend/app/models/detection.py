@@ -26,9 +26,8 @@ class NormalizedEvent(BaseModel):
     source_type: Literal["log", "fim", "process", "syslog", "firewall", "web_server"] | None = None
     hostname: str | None = None
     event_id: str | int | None = None
-    platform: Literal["windows", "linux"] | None = None
     channel: str | None = None
-    provider: str | None = None
+    platform: str | None = None
     fields: dict[str, Any] = Field(default_factory=dict)
     synthetic: bool = False
     user: str | None = None
@@ -58,6 +57,13 @@ class NormalizedEvent(BaseModel):
                 if parsed.tzinfo is None:
                     parsed = parsed.replace(tzinfo=timezone.utc)
                 return parsed.timestamp()
+        return value
+
+    @field_validator("event_id", mode="before")
+    @classmethod
+    def parse_numeric_event_id(cls, value: Any) -> Any:
+        if isinstance(value, str) and value.isdigit():
+            return int(value)
         return value
 
     @model_validator(mode="after")
@@ -99,11 +105,6 @@ class ProcessEvent(NormalizedEvent):
     process_name: str | None = None
     command_line: str | None = None
     pid: int | None = None
-    parent_process_name: str | None = None
-    parent_process_id: int | None = None
-    parent_command_line: str | None = None
-    process_guid: str | None = None
-    parent_process_guid: str | None = None
 
     @model_validator(mode="before")
     @classmethod

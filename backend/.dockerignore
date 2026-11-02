@@ -1,0 +1,13 @@
+.env
+.venv
+__pycache__/
+.pytest_cache/
+node_modules/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+alert.db
+_pytest_out.txt
+soar-pytest-cache/
+soar-pytest-tmp/
+lab/results/

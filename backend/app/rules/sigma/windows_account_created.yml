@@ -1,8 +1,24 @@
 title: Windows account created
-id: lab-windows-account-created
+id: 66b6be3d-55d0-4f47-9855-d69df21740ea
 rule_id: 4201
-description: Detects creation of a Windows account.
-status: test
+description: "Adapted from SigmaHQ's Local User Creation rule; detects Security Event ID 4720. Use on Windows member servers, not domain controllers."
+status: testing
+author: "Patrick Bareiss (SigmaHQ); adaptation: MATEKK CyberCore"
+license: DRL-1.1
+date: '2019-04-18'
+modified: '2021-01-17'
+rule_version: '2'
+confidence: low
+references:
+  - https://github.com/SigmaHQ/sigma/blob/master/rules/windows/builtin/security/win_security_user_creation.yml
+  - https://patrick-bareiss.com/detecting-local-user-creation-in-ad-with-sigma/
+falsepositives:
+  - Domain controller logs.
+  - Local accounts managed by privileged account management tools.
+tags:
+  - attack.persistence
+  - attack.t1136.001
+
 level: medium
 logsource:
   product: windows
@@ -15,13 +31,14 @@ detection:
   condition: selection
 mitre:
   id: T1136.001
-  name: "Create Account: Local Account"
+  name: Local Account
 required_fields:
   - EventID
   - SubjectUserName
   - TargetUserName
 severity_rationale: "Medium: account creation is security-relevant and merits review, but is common in routine administration."
 benign_explanations:
-  - Approved help-desk, provisioning, and joiner/mover/leaver workflows create accounts.
+  - Domain controller logs and managed local account provisioning.
 tuning:
-  - Correlate the initiating subject and target account with approved change records.
+  - Scope this detection to Windows member servers, not domain controllers.
+  - Validate the initiating subject and target against approved provisioning/change records.

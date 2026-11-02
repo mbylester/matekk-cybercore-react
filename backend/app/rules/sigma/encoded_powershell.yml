@@ -1,8 +1,17 @@
 title: Encoded or hidden PowerShell process
-id: lab-encoded-powershell
+id: 00000000-0000-4000-8000-000000004301
 rule_id: 4301
 description: Detects encoded PowerShell commands or hidden non-profile PowerShell.
-status: test
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references: []
+falsepositives:
+  - Authorized administration or software maintenance matching the behavior.
+tags:
+  - attack.t1059.001
+
 level: high
 logsource:
   product: windows

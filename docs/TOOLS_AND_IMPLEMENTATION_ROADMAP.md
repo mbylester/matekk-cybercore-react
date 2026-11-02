@@ -99,14 +99,14 @@ remain optional until there is a concrete need.
 
 ### 3. Add analyst identity and authorization
 
-**Status: Not started**
+**Status: Initial local OIDC sign-in and analyst/admin API role checks implemented; audit and production hardening remain**
 
 **Tools**
 
 - OAuth2/OIDC.
-- Keycloak if the project needs a self-hosted identity provider, SSO, or
-  multiple applications; otherwise start with a well-maintained application
-  authentication library and secure server-side sessions.
+- Keycloak is available as an optional localhost-only Compose service with a
+  development realm/client; see `docs/KEYCLOAK_LOCAL_SETUP.md`. It is not yet
+  connected to the React app or FastAPI.
 - Role-based access control in FastAPI.
 - PostgreSQL audit records for security-sensitive actions.
 
@@ -115,11 +115,14 @@ remain optional until there is a concrete need.
 - Keep analyst sign-in separate from machine/agent ingestion credentials.
 - Define roles before exposing write actions such as closing alerts, changing
   cases, or isolating assets.
-- Audit who performed sensitive changes and when.
+- Audit who performed sensitive changes and when; identity-attributed audit
+  history is still outstanding.
 - Do not store provider secrets or API keys in frontend code.
 - Enable authentication and role checks on dashboard and detection read/write
   routes before making the service available to untrusted users. The existing
   `SIEM_KEY` remains a separate machine-ingestion credential.
+- Never treat the local Keycloak service or its development settings as
+  production-ready identity infrastructure.
 
 ### 4. Collect and ingest security events
 
@@ -316,8 +319,9 @@ remain optional until there is a concrete need.
 ### Step 1 and Step 2 implementation notes (2026-10-27)
 
 - Step 1's frontend-facing FastAPI routes and response shapes remain in place;
-  search explicitly remains a stub for the later search/investigation phase.
-  The frontend search client now reports non-success HTTP responses instead of
+  at that date, search remained a stub for the later search/investigation
+  phase. Step 7 below now records the PostgreSQL-backed implementation.
+  The frontend search client reports non-success HTTP responses instead of
   silently trying to parse them as successful results.
 - Step 2 now stores mutable dashboard state in PostgreSQL's
   `application_state` JSON document. This keeps the current API shapes and
@@ -344,8 +348,7 @@ remain optional until there is a concrete need.
   relational constraints justify it.
 
 ### 6. Make detections testable and traceable
-
-**Status: Partially complete**
+**Status: Implemented for the current curated rules; broader production validation remains**
 
 **Tools**
 
@@ -361,19 +364,30 @@ remain optional until there is a concrete need.
 
 - Give each rule an ID, description, severity, source requirements, and tests
   for both matches and non-matches.
-- Map rules to ATT&CK techniques and show rule-backed coverage, not fabricated
-  counts.
-- Test event volume/correlation thresholds against representative data and
-  document expected false positives.
+- Rule-backed ATT&CK mappings live with loaded rule metadata. The
+  `/api/detection/coverage` endpoint derives mapped rule IDs from those rules
+  and reports named tests plus collector-profile event coverage; unmapped
+  patterns are not counted, and coverage does not claim observed attacks.
+- Positive and nearby negative pytest samples cover the current deterministic
+  Linux and curated Windows rules. Correlation thresholds and expiry boundaries
+  are tested. Expected benign matches and tuning guidance are documented in
+  [`backend/app/rules/SIGMA_SUBSET.md`](../backend/app/rules/SIGMA_SUBSET.md).
+- The MITRE page displays backend rule/test/telemetry coverage rather than
+  bundled example technique counts. Dashboard coverage labels do not imply
+  detections or measured effectiveness.
 - Keep response actions separate from detection logic.
 - Existing deterministic patterns include SSH authentication failures and
   brute-force correlation, suspicious sudo activity, monitored-file changes,
   and selected suspicious process command lines. They are not comprehensive
-  attack coverage; add representative tests and accurate ATT&CK mappings.
+  attack coverage. Only patterns with a defensible ATT&CK relationship are
+  mapped; broad sudo and file-change signals intentionally remain unmapped.
+- Remaining: validate rule quality against independently labeled deployment
+  data, measure precision/recall and real-world false-positive rates, and add
+  a Linux collector profile before claiming Linux telemetry coverage.
 
 ### 7. Add search and investigation
 
-**Status: Partially implemented**
+**Status: Implemented for initial PostgreSQL-backed investigation; OpenSearch remains optional**
 
 **Tools**
 
@@ -384,17 +398,29 @@ remain optional until there is a concrete need.
 
 **Work and exit criteria**
 
-- Implement time-bounded search, filters, pagination, and safe query validation.
-- Define which records are authoritative in PostgreSQL and which event
-  documents are indexed in OpenSearch.
-- Plan index mappings, retention, and reindexing before relying on search in
-  investigations.
+- `POST /api/search` searches retained normalized events and detection alerts
+  in PostgreSQL. PostgreSQL is authoritative; this endpoint does not read or
+  write an OpenSearch index.
+- Searches default to the previous 24 hours and require a positive time range
+  no longer than 90 days. Literal case-insensitive text, hostname, agent,
+  source type, event ID, and record-type filters are supported, with bounded
+  offset pagination. Query text is not an SPL, SQL, or OpenSearch query.
+- Normalized events use the configured `EVENT_RETENTION_DAYS` cleanup. Alert
+  retention is not currently automated, so operators must account for that
+  separately when planning storage and retention.
+- Before enabling OpenSearch for investigations, define an event/alert mapping
+  (`@timestamp`, record type and PostgreSQL ID, agent, hostname, source type,
+  event ID, normalized event/OCSF data, and alert details), align index
+  retention with PostgreSQL retention, and provide an idempotent reindex path
+  from PostgreSQL. PostgreSQL remains the source of truth; OpenSearch is not
+  currently required by the application.
 - Keep OpenSearch optional until measured query volume or latency justifies
-  operating it.
+  operating it. The initial PostgreSQL search has not been validated as a
+  high-volume or production-scale investigation store.
 
 ### 8. Manage alerts and cases
 
-**Status: Partially complete**
+**Status: Partially complete; cases, alert links, evidence references, status history, and identity-attributed audit events persist**
 
 **Tools**
 
@@ -404,22 +430,29 @@ remain optional until there is a concrete need.
 
 **Work and exit criteria**
 
-- A basic dashboard case workflow exists, but it uses in-memory mock data.
-  Detection alerts are stored separately in PostgreSQL and are not yet
-  integrated into the dashboard case workflow.
-- Link alerts to cases and store status history, ownership, notes, and evidence
-  references.
-- Add audit history and authorization to analyst actions.
+- The internal FastAPI/PostgreSQL workflow stores cases, notes, and evidence
+  URL references. Alerts can be linked to one case and are shown in case
+  details.
+- Case and alert status transitions are recorded as history. Case creation,
+  owner changes, notes, alert links, and evidence additions are recorded in the
+  audit log with the authenticated Keycloak subject and username.
+- Fine-grained authorization beyond the shared `analyst`/`admin` role check
+  remains outstanding. Existing records are not backfilled with historical
+  status transitions or actors.
 - Choose either an internal case system or an external system of record; avoid
   silently maintaining conflicting copies.
+- The internal case system remains the selected source of truth for this
+  prototype. Keycloak protects analyst APIs with `analyst`/`admin` roles;
+  per-case authorization, retention policy, and immutable external audit
+  shipping remain future hardening work.
 
 ### 9. Integrate response and threat intelligence
 
-**Status: Not started; dashboard integrations are simulated**
+**Status: Partially implemented; explicit AbuseIPDB lookups and confirmed shuffle webhook actions are available when configured**
 
 **Tools**
 
-- Shuffle for orchestrating response workflows, if automation is needed.
+- shuffle for orchestrating response workflows, if automation is needed.
 - Celery with Redis for Python background jobs and retries; avoid adding it if
   synchronous work is sufficient.
 - Provider/vendor APIs for approved EDR, firewall, SIEM, and threat-intel
@@ -431,13 +464,25 @@ remain optional until there is a concrete need.
 
 **Work and exit criteria**
 
+- AbuseIPDB credentials are server-side. An analyst must explicitly request
+  enrichment; only globally routable IP addresses are accepted, and
+  internal/private indicators are never sent. Successful results retain source,
+  confidence, lookup time, expiration, provider evidence, and requesting
+  identity in PostgreSQL.
+- shuffle accepts confirmed IP-block and managed-agent host-isolation requests
+  only when its HTTPS production webhook is configured. Each request requires analyst
+  authorization, a reason, typed `EXECUTE` confirmation, an enrolled/observed
+  target, and identity-attributed audit records. A successful webhook response
+  means accepted for processing, not that containment completed; analysts must
+  verify the shuffle execution and resulting control state.
+- The previous local block/isolation toggles now return HTTP 410 rather than
+  claiming simulated state as a real containment result.
+- shuffle actions, AbuseIPDB response/error handling, privacy gates, and
+  persistence need continued integration testing with approved provider
+  credentials and a non-production workflow. Other providers and direct EDR or
+  firewall connectors are not configured.
 - Keep provider credentials on the server in environment-specific secret
-  storage.
-- Record source, confidence, lookup time, expiration, and evidence for each
-  enriched indicator.
-- Avoid submitting internal/private indicators externally without approval.
-- Require authorization, confirmation where appropriate, audit logging, and
-  clear error handling for containment actions.
+  storage. Do not send internal/private indicators externally.
 
 ### 10. Store evidence and attachments
 

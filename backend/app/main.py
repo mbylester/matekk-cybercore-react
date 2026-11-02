@@ -1,24 +1,44 @@
 import asyncio
+import hmac
+import ipaddress
 import os
 import threading
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
 import logging
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse, Response
 
 from .api.routes.dashboard import broadcast
 from .api.routes.router import router
-from .core.config import EVENT_RETENTION_DAYS
+from .core.config import EVENT_RETENTION_DAYS, METRICS_TOKEN
+from .core.observability import (
+    configure_json_logging,
+    configure_optional_observability,
+    request_context,
+    request_id_context,
+    trace_id_context,
+)
 from .data.mock_store import state
 from .queue.redis_stream import (
     REDIS_EVENT_QUEUE_ENABLED,
+    STREAM_PREFIX,
+    get_event_queue,
     ping_redis,
     queue_status,
     run_event_queue_worker,
 )
 from .repositories import database
+from .repositories.evidence_repository import purge_expired_evidence
+from .services.metrics import (
+    API_READY,
+    CONTENT_TYPE_LATEST,
+    record_job,
+    record_request,
+    refresh_queue_metrics,
+    render_metrics,
+)
 
 # REDIS_EVENT_QUEUE_ENABLED is defined in app.queue.redis_stream
 
@@ -44,9 +64,118 @@ async def _event_retention_loop():
             )
             if deleted:
                 logger.info("Removed %s ingested events past retention", deleted)
+            expired_risk = await asyncio.to_thread(database.cleanup_entity_risk_states)
+            if expired_risk:
+                logger.info("Removed %s expired entity risk records", expired_risk)
+            expired_indicators = await asyncio.to_thread(
+                database.cleanup_expired_threat_intel_indicators
+            )
+            if expired_indicators:
+                logger.info(
+                    "Removed %s expired threat-intelligence indicators",
+                    expired_indicators,
+                )
+            record_job("retention", "success")
         except Exception:
+            record_job("retention", "failure")
             logger.exception("Ingested-event retention cleanup failed")
         await asyncio.sleep(24 * 60 * 60)
+
+
+async def _evidence_retention_scheduler():
+    """Schedule evidence purges through Redis tasks when the queue is enabled."""
+    while True:
+        try:
+            if REDIS_EVENT_QUEUE_ENABLED:
+                queue = get_event_queue(
+                    name="tasks",
+                    group="matekk-maintenance",
+                    consumer="retention-scheduler",
+                )
+                day = datetime.now(timezone.utc).date().isoformat()
+                lock_key = f"{STREAM_PREFIX}:schedule:evidence-retention:{day}"
+                if queue.client.set(lock_key, "1", nx=True, ex=48 * 60 * 60):
+                    try:
+                        queue.publish({"job_type": "purge_expired_evidence"})
+                    except Exception:
+                        queue.client.delete(lock_key)
+                        raise
+            else:
+                await asyncio.to_thread(purge_expired_evidence)
+                record_job("maintenance", "success")
+        except Exception as exc:
+            record_job("maintenance", "failure")
+            logger.warning("Evidence retention scheduling failed (%s)", type(exc).__name__)
+        await asyncio.sleep(60 if REDIS_EVENT_QUEUE_ENABLED else 24 * 60 * 60)
+
+
+def _run_evidence_retention_worker(stop_event: threading.Event) -> None:
+    while not stop_event.is_set():
+        try:
+            queue = get_event_queue(
+                name="tasks",
+                group="matekk-maintenance",
+                consumer="evidence-retention-worker",
+            )
+            queue.ensure_group(start_id="0")
+            messages = queue.consume(count=1, block_ms=1000)
+            for message in messages:
+                try:
+                    payload = message.payload
+                    if not isinstance(payload, dict) or payload.get(
+                        "job_type"
+                    ) != "purge_expired_evidence":
+                        raise ValueError("unknown maintenance task")
+                    purge_expired_evidence()
+                    queue.ack(message.id)
+                    record_job("maintenance", "success")
+                except Exception as exc:
+                    record_job("maintenance", "failure")
+                    queue.handle_failure(
+                        message, exc, group="matekk-maintenance"
+                    )
+        except Exception as exc:
+            logger.warning("Evidence retention worker iteration failed (%s)", type(exc).__name__)
+            stop_event.wait(5)
+
+
+async def _soar_worker_loop():
+    """Poll the PostgreSQL transactional outbox for durable workflow jobs."""
+    from .services.soar import process_one_queued_workflow
+
+    schema_warning = False
+    while True:
+        try:
+            schema_ready = await asyncio.to_thread(database.soar_outbox_schema_available)
+            if not schema_ready:
+                if not schema_warning:
+                    logger.warning(
+                        "SOAR worker is waiting for the SOAR schema; run 'alembic upgrade heads'"
+                    )
+                    schema_warning = True
+                await asyncio.sleep(15)
+                continue
+            schema_warning = False
+            handled = await process_one_queued_workflow("api-worker")
+            if not handled:
+                await asyncio.sleep(0.5)
+        except Exception:
+            logger.exception("SOAR worker iteration failed")
+            await asyncio.sleep(2)
+
+
+async def _soar_expiry_loop():
+    """Queue firewall rollback work for approved blocks after their TTL."""
+    from .services.safety import expire_due_blocks
+
+    while True:
+        try:
+            expired = await asyncio.to_thread(expire_due_blocks)
+            record_job("response_expiry", "success", expired)
+        except Exception:
+            record_job("response_expiry", "failure")
+            logger.exception("SOAR block expiry check failed")
+        await asyncio.sleep(30)
 
 
 @asynccontextmanager
@@ -54,9 +183,13 @@ async def lifespan(_app: FastAPI):
     tasks = [
         asyncio.create_task(_feed_loop()),
         asyncio.create_task(_event_retention_loop()),
+        asyncio.create_task(_evidence_retention_scheduler()),
+        asyncio.create_task(_soar_worker_loop()),
+        asyncio.create_task(_soar_expiry_loop()),
     ]
     worker_stop = threading.Event()
     worker_thread = None
+    maintenance_thread = None
     if REDIS_EVENT_QUEUE_ENABLED:
         if not ping_redis():
             logger.error("Redis queue is enabled but Redis is unavailable; worker not started")
@@ -68,12 +201,21 @@ async def lifespan(_app: FastAPI):
                 name="matekk-event-queue-worker",
             )
             worker_thread.start()
+            maintenance_thread = threading.Thread(
+                target=_run_evidence_retention_worker,
+                args=(worker_stop,),
+                daemon=True,
+                name="matekk-evidence-retention-worker",
+            )
+            maintenance_thread.start()
     try:
         yield
     finally:
         worker_stop.set()
         if worker_thread is not None:
             worker_thread.join(timeout=5)
+        if maintenance_thread is not None:
+            maintenance_thread.join(timeout=5)
         for task in tasks:
             task.cancel()
         for task in tasks:
@@ -83,6 +225,41 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="MATEKK CYBERCORE API", lifespan=lifespan)
 app.include_router(router)
+configure_json_logging()
+configure_optional_observability(app)
+
+
+@app.middleware("http")
+async def request_context_and_metrics(request: Request, call_next):
+    request_id, trace_id = request_context(request)
+    request_token = request_id_context.set(request_id)
+    trace_token = trace_id_context.set(trace_id)
+    request.state.request_id = request_id
+    started = asyncio.get_running_loop().time()
+    status_code = 500
+    try:
+        response = await call_next(request)
+        status_code = response.status_code
+        response.headers["X-Request-ID"] = request_id
+        return response
+    finally:
+        elapsed = asyncio.get_running_loop().time() - started
+        route = request.scope.get("route")
+        route_template = getattr(route, "path", "unmatched")
+        record_request(request.method, route_template, status_code, elapsed)
+        logger.info(
+            "HTTP request completed method=%s route=%s status=%s duration_ms=%.3f",
+            request.method,
+            route_template,
+            status_code,
+            elapsed * 1000,
+        )
+        if route_template == "/api/events" and status_code >= 400:
+            from .services.metrics import record_ingest
+
+            record_ingest(1, "failure")
+        request_id_context.reset(request_token)
+        trace_id_context.reset(trace_token)
 
 
 @app.get("/health")
@@ -94,6 +271,7 @@ def health():
     except Exception:  # noqa: BLE001
         database_available = False
 
+    # TODO: add OpenSearch readiness when the search backend becomes active.
     dependencies_ready = database_available
     response = {
         "ok": True,
@@ -101,7 +279,12 @@ def health():
         "database_available": database_available,
     }
     if REDIS_EVENT_QUEUE_ENABLED:
-        queue = queue_status()
+        raw_queue = queue_status()
+        queue = {
+            "redis_available": bool(raw_queue.get("redis_available")),
+            "worker_alive": bool(raw_queue.get("worker_alive")),
+            "events_queue_length": int(raw_queue.get("events_queue_length", 0) or 0),
+        }
         response["queue"] = queue
         queue_ready = bool(queue.get("redis_available")) and bool(
             queue.get("worker_alive")
@@ -109,7 +292,33 @@ def health():
         dependencies_ready = dependencies_ready and queue_ready
         response["ready"] = dependencies_ready
 
+    API_READY.set(1 if dependencies_ready else 0)
     return response
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics(request: Request):
+    peer = request.client.host if request.client else ""
+    token = request.headers.get("authorization", "")
+    supplied = token[7:] if token.lower().startswith("bearer ") else ""
+    if METRICS_TOKEN:
+        authorized = hmac.compare_digest(supplied, METRICS_TOKEN)
+    else:
+        try:
+            authorized = ipaddress.ip_address(peer).is_loopback
+        except ValueError:
+            authorized = False
+    if not authorized:
+        raise HTTPException(status_code=404, detail="Not found")
+
+    health()
+    if REDIS_EVENT_QUEUE_ENABLED:
+        try:
+            refresh_queue_metrics(get_event_queue())
+        except Exception as exc:
+            logger.warning("Queue metrics refresh failed (%s)", type(exc).__name__)
+    body, media_type = render_metrics()
+    return Response(content=body, media_type=media_type or CONTENT_TYPE_LATEST)
 
 
 @app.get("/ready")

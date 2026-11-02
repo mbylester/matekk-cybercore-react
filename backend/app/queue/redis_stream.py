@@ -1517,8 +1517,10 @@ def process_event_batch(
     ``{"received": int, "alerts": int}``.
     """
     message_id = None
+    queued_at = None
     if isinstance(payload, StreamMessage):
         message_id = payload.fields.get("_queue_job_id") or payload.id
+        queued_at = payload.fields.get("created_at")
         payload = payload.payload or payload.fields or {}
     if not isinstance(payload, Mapping):
         raise ValueError("queued event payload must be a mapping")
@@ -1593,10 +1595,15 @@ def process_event_batch(
         description: str,
         source_ip: str | None,
         log: str,
-        event_id: str | int | None = None,
-        synthetic: bool = False,
+        event_id: str,
+        synthetic: bool,
         user_name: str | None = None,
+        threat_intel_matches: list[dict[str, Any]] | None = None,
     ) -> None:
+        if event_id and f"EventID={event_id}" not in log:
+            log = f"{log}; EventID={event_id}"
+        if event_id or synthetic:
+            log = f"{log}; Synthetic={synthetic}"
         alert_records.append(
             {
                 "agent_id": alert_agent_id,
@@ -1610,6 +1617,10 @@ def process_event_batch(
                 "synthetic": synthetic,
                 "user_name": user_name,
                 "log": log,
+                "event_id": event_id or None,
+                "synthetic": synthetic,
+                "user_name": user_name,
+                "threat_intel_matches": threat_intel_matches,
             }
         )
 
@@ -1636,6 +1647,16 @@ def process_event_batch(
                 "hostname": hostname,
                 "duplicate": True,
             }
+        if queued_at:
+            try:
+                queued = datetime.fromisoformat(str(queued_at).replace("Z", "+00:00"))
+                from app.services.metrics import record_ingest_delay
+
+                record_ingest_delay(
+                    (datetime.now(timezone.utc) - queued).total_seconds()
+                )
+            except ValueError:
+                logger.warning("Queued event has an invalid created_at timestamp")
     else:
         if touch_agent and agent_id:
             database.touch_agent(agent_id, hostname)
@@ -1645,8 +1666,9 @@ def process_event_batch(
             database.save_alert(
                 alert["agent_id"], alert["hostname"], alert["ts"],
                 alert["rule_id"], alert["level"], alert["description"],
-                alert["source_ip"], alert["log"],
-                alert["event_id"], alert["synthetic"], alert["user_name"],
+                alert["source_ip"], alert["log"], alert["event_id"],
+                alert["synthetic"], alert.get("user_name"),
+                alert.get("threat_intel_matches"),
             )
 
     return {"received": len(events), "alerts": alerts, "agent_id": agent_id, "hostname": hostname}
@@ -1697,7 +1719,13 @@ def run_event_queue_worker(
                 try:
                     process_event_batch(message)
                     queue.ack(grp, message.id)
+                    from app.services.metrics import record_job
+
+                    record_job("events", "success")
                 except Exception as exc:  # noqa: BLE001
+                    from app.services.metrics import record_job
+
+                    record_job("events", "failure")
                     queue.handle_failure(message, exc, group=grp, max_attempts=queue.max_retries)
                 processed += 1
                 if max_messages is not None and processed >= max_messages:
@@ -1729,7 +1757,13 @@ def run_event_queue_worker(
                 queue.ack(grp, message.id)
                 queue.client.set(heartbeat_key, datetime.now(timezone.utc).isoformat(), ex=60)
                 processed += 1
+                from app.services.metrics import record_job
+
+                record_job("events", "success")
             except Exception as exc:  # noqa: BLE001
+                from app.services.metrics import record_job
+
+                record_job("events", "failure")
                 queue.handle_failure(
                     message, exc, group=grp, max_attempts=queue.max_retries
                 )

@@ -1,10 +1,27 @@
-import { Drawer, Box, Typography, Chip, Stack, Button, IconButton, Divider, CircularProgress } from "@mui/material";
+import { Drawer, Box, Typography, Chip, Stack, Button, IconButton, Divider, CircularProgress, MenuItem, TextField } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import EntityLink from "./EntityLink.jsx";
 import { colors } from "../theme.js";
 import { severityColor, statusColor } from "../lib/badges.js";
 
-export default function AlertDetailDrawer({ alert, onClose, onStatusChange, saving = false, readOnly = false }) {
+export default function AlertDetailDrawer({
+  alert,
+  onClose,
+  onStatusChange,
+  onCaseChange,
+  caseOptions = [],
+  history = [],
+  historyError = "",
+  feedback = null,
+  feedbackReason = "",
+  feedbackError = "",
+  saving = false,
+  savingCase = false,
+  savingFeedback = false,
+  onFeedbackReasonChange,
+  onFeedback,
+  readOnly = false
+}) {
   if (!alert) return null;
 
   const isClosed = alert.status === "closed";
@@ -52,6 +69,26 @@ export default function AlertDetailDrawer({ alert, onClose, onStatusChange, savi
         <>
           <Divider sx={{ borderColor: colors.panelBorder, mb: 2 }} />
           <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 1 }}>
+            Linked case
+          </Typography>
+          <TextField
+            select
+            fullWidth
+            size="small"
+            label="Case"
+            value={alert.caseId || ""}
+            disabled={savingCase}
+            onChange={event => onCaseChange?.(alert.id, event.target.value || null)}
+            sx={{ mb: 2 }}
+          >
+            <MenuItem value="">No case</MenuItem>
+            {caseOptions.map(item => (
+              <MenuItem key={item.id} value={item.id}>{item.id} · {item.title}</MenuItem>
+            ))}
+          </TextField>
+          {savingCase && <CircularProgress size={17} sx={{ mb: 2 }} />}
+          <Divider sx={{ borderColor: colors.panelBorder, mb: 2 }} />
+          <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 1 }}>
             Analyst disposition
           </Typography>
           <Stack gap={1}>
@@ -60,8 +97,73 @@ export default function AlertDetailDrawer({ alert, onClose, onStatusChange, savi
             {!isClosed && <Button variant="outlined" color="inherit" disabled={saving} onClick={() => onStatusChange(alert.id, "closed")}>Close alert</Button>}
             {isClosed && <Typography sx={{ color: colors.textFaint, fontSize: 12 }}>This alert is closed. Reopening is not available from this screen.</Typography>}
           </Stack>
+          <Divider sx={{ borderColor: colors.panelBorder, my: 2 }} />
+          <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 1 }}>
+            Rule feedback · tuning queue
+          </Typography>
+          {alert.synthetic ? (
+            <Typography sx={{ color: colors.textFaint, fontSize: 12 }}>
+              Synthetic/test alerts are excluded from analyst feedback and production metrics.
+            </Typography>
+          ) : (
+            <>
+              {feedback && (
+                <Typography sx={{ color: colors.textDim, fontSize: 11.5, mb: 1 }}>
+                  Current disposition: {feedback.verdict.replaceAll("_", " ")} · {feedback.review_status}
+                  {feedback.actor_username ? ` · submitted by ${feedback.actor_username}` : ""}
+                </Typography>
+              )}
+              <TextField
+                fullWidth
+                multiline
+                minRows={2}
+                maxRows={5}
+                size="small"
+                label="Reason (required)"
+                value={feedbackReason}
+                onChange={event => onFeedbackReasonChange?.(event.target.value)}
+                inputProps={{ maxLength: 2000 }}
+                helperText={`${feedbackReason.trim().length}/2000 characters · explain why the rule was or was not correct`}
+                sx={{ mb: 1.2 }}
+              />
+              {feedbackError && <Typography role="alert" sx={{ color: colors.crit, fontSize: 12, mb: 1 }}>{feedbackError}</Typography>}
+              <Stack direction={{ xs: "column", sm: "row" }} gap={1}>
+                <Button
+                  fullWidth
+                  variant="outlined"
+                  disabled={savingFeedback || feedbackReason.trim().length < 10}
+                  onClick={() => onFeedback?.("false_positive")}
+                >
+                  {savingFeedback ? <CircularProgress size={17} /> : "Mark false positive"}
+                </Button>
+                <Button
+                  fullWidth
+                  variant="outlined"
+                  disabled={savingFeedback || feedbackReason.trim().length < 10}
+                  onClick={() => onFeedback?.("true_positive")}
+                >
+                  {savingFeedback ? <CircularProgress size={17} /> : "Mark true positive"}
+                </Button>
+              </Stack>
+            </>
+          )}
         </>
       )}
+      <Divider sx={{ borderColor: colors.panelBorder, my: 2 }} />
+      <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 1 }}>
+        Status & audit history
+      </Typography>
+      {historyError && <Typography role="alert" sx={{ fontSize: 12, color: colors.crit, mb: 1 }}>{historyError}</Typography>}
+      <Stack gap={0.8}>
+        {history.map(item => (
+          <Box key={item.id} sx={{ p: 1, borderRadius: "6px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
+            <Typography sx={{ fontSize: 12, fontWeight: 600 }}>{item.action.replaceAll("_", " ")}</Typography>
+            {item.action === "status_changed" && <Typography sx={{ fontSize: 11.5 }}>{item.details.from} → {item.details.to}</Typography>}
+            <Typography sx={{ fontSize: 10.5, color: colors.textFaint, mt: 0.4 }}>{item.actorUsername} · {new Date(item.createdAt).toLocaleString()}</Typography>
+          </Box>
+        ))}
+        {!history.length && !historyError && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>No history yet.</Typography>}
+      </Stack>
     </Drawer>
   );
 }

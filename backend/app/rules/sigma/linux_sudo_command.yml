@@ -1,0 +1,21 @@
+title: sudo command executed
+id: 00000000-0000-4000-8000-000000002001
+rule_id: 2001
+description: Records a sudo command for audit and investigation; this signal alone is not an ATT&CK detection.
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references: []
+falsepositives: [Routine administrator and service-account use of sudo.]
+tags: []
+level: informational
+logsource: {product: linux, service: auth, category: authentication}
+detection:
+  selection:
+    log|re: 'sudo:.*COMMAND='
+  condition: selection
+required_fields: [log]
+severity_rationale: Broad audit signal retained for investigation; no technique mapping is asserted.
+benign_explanations: [Most sudo use is authorized administration.]
+tuning: [Use as audit context; do not treat routine sudo execution as an incident.]

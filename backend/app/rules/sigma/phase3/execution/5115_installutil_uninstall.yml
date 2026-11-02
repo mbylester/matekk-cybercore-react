@@ -1,0 +1,45 @@
+title: InstallUtil runs an uninstall action
+id: bcab2105-872c-5bfa-9131-fbb3f73198b5
+rule_id: 5115
+description: Detects InstallUtil launched with an uninstall-style argument for review.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1218.004/
+falsepositives:
+  - Approved .NET application setup and removal.
+tags:
+  - attack.t1218.004
+level: medium
+logsource:
+  product: windows
+  service: security
+  category: process_creation
+detection:
+  selection:
+    EventID: '4688'
+    Image|endswith: installutil.exe
+    CommandLine|contains: /u
+  condition: selection
+mitre:
+  id: T1218.004
+  name: InstallUtil
+required_fields:
+  - CommandLine
+  - EventID
+  - Image
+severity_rationale:
+  - InstallUtil is dual-use and this argument alone does not prove proxy execution.
+benign_explanations:
+  - Approved .NET application setup and removal.
+tuning:
+  - Review binary path, signer, parent, and application deployment records.
+known_evasions:
+  - Renamed utilities and other InstallUtil options are not detected.
+test_events:
+  positive: phase3.5115.positive
+  negative: phase3.5115.negative
+confidence_rationale: 'Low confidence: installutil runs an uninstall action is a weak standalone indicator
+  and intent requires host, identity, or sequence context.'

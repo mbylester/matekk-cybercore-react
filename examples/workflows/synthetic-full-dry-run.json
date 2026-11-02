@@ -1,0 +1,73 @@
+{
+  "schema_version": "1.0",
+  "name": "Synthetic test alert — full dry run",
+  "mode": "native",
+  "trigger": {
+    "type": "alert_created",
+    "filters": {
+      "synthetic": true,
+      "min_level": 0
+    }
+  },
+  "settings": {
+    "dry_run": true,
+    "max_duration_seconds": 600,
+    "require_approvals": 0
+  },
+  "steps": [
+    {
+      "id": "enrich_ip",
+      "type": "enrich",
+      "connector": "abuseipdb",
+      "action": "check_ip",
+      "params": {
+        "ip": "$trigger.alert.source_ip"
+      },
+      "timeout_seconds": 10,
+      "on_error": "continue"
+    },
+    {
+      "id": "notify_test",
+      "type": "notify",
+      "connector": "slack",
+      "action": "post_message",
+      "params": {
+        "channel": "#soc-test",
+        "text": "[DRY RUN] Synthetic alert $trigger.alert.id would block $trigger.alert.source_ip and isolate $trigger.alert.hostname."
+      },
+      "timeout_seconds": 10,
+      "on_error": "continue"
+    },
+    {
+      "id": "block_ip",
+      "type": "block_ip",
+      "connector": "cloudflare",
+      "params": {
+        "ip": "$trigger.alert.source_ip",
+        "duration_hours": 1,
+        "reason": "Synthetic validation of the timed block path"
+      },
+      "timeout_seconds": 10
+    },
+    {
+      "id": "isolate_host",
+      "type": "isolate_host",
+      "connector": "cloudflare",
+      "params": {
+        "hostname": "$trigger.alert.hostname",
+        "duration_hours": 1,
+        "reason": "Synthetic validation of the host isolation path"
+      },
+      "timeout_seconds": 10
+    },
+    {
+      "id": "verify_dry_run",
+      "type": "callback",
+      "params": {
+        "expect": "dry_run_complete",
+        "timeout_seconds": 30
+      }
+    }
+  ],
+  "error_handlers": []
+}

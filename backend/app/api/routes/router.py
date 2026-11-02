@@ -8,15 +8,22 @@ from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from ...core.config import OCSF_DEVICE_TYPE_ID
-from ...repositories import database
-from ...services.detection_engine import analyze, Batch
+from ...repositories import database, operations_repository, rule_repository
+from ...rules.rule import CORRELATION, RULES
+from ...services.detection_engine import THREAT_INTEL_RULE, analyze, Batch
 from ...core.security import require_event_read_key, require_key
+from ...core.oidc import require_admin, require_analyst
 from ...ingestion.normalization import normalize_event
 from ...ingestion.ocsf import to_ocsf
 from ...models.detection import Batch as DetectionBatch
-from ...rules.rule import RULES
 from ...services.mitre_coverage import get_mitre_coverage
+from ...services.correlation_engine import correlation_engine
+from ...services.metrics import record_ingest
 from .dashboard import router as dashboard_router
+from .soar import router as soar_router
+from .integrations import router as integrations_router
+from .operations import router as operations_router
+from .evidence import router as evidence_router
 
 from ...queue.redis_stream import (
     REDIS_EVENT_QUEUE_ENABLED,
@@ -26,45 +33,28 @@ from ...queue.redis_stream import (
 
 router = APIRouter(prefix="/api")
 router.include_router(dashboard_router)
+router.include_router(soar_router)
+router.include_router(integrations_router)
+router.include_router(operations_router)
+router.include_router(evidence_router)
 
 FLUENT_BIT_MAX_RECORDS = 5000
 INGESTION_BATCH_SIZE = 500
+CUSTOM_CORRELATION_RULES = [
+    {
+        "id": rule["id"],
+        "desc": rule["title"],
+        "source": "correlation",
+        "platform": None,
+        "metadata": {
+            "description": rule["description"],
+            "mitre": rule["mitre"],
+            "status": "experimental",
+        },
+    }
+    for rule in correlation_engine.rules
+]
 QUEUE_FULL_THRESHOLD_MULTIPLIER = 4
-
-
-class CreateSuppressionRequest(BaseModel):
-    rule_id: int = Field(gt=0)
-    hostname: str | None = Field(default=None, max_length=128)
-    user_name: str | None = Field(default=None, max_length=256)
-    reason: str = Field(min_length=1, max_length=1000)
-    expires_at: datetime
-
-    @field_validator("hostname", "user_name")
-    @classmethod
-    def normalize_optional_scope(cls, value):
-        return value.strip() if value and value.strip() else None
-
-    @field_validator("reason")
-    @classmethod
-    def require_reason_text(cls, value):
-        if not value.strip():
-            raise ValueError("reason must contain non-whitespace text")
-        return value.strip()
-
-    @field_validator("expires_at")
-    @classmethod
-    def require_timezone(cls, value):
-        if value.tzinfo is None or value.utcoffset() is None:
-            raise ValueError("expires_at must include a timezone")
-        return value.astimezone(timezone.utc)
-
-    @model_validator(mode="after")
-    def require_scoped_suppression(self):
-        if not self.hostname and not self.user_name:
-            raise ValueError("hostname or user_name is required to scope suppression")
-        if self.expires_at <= datetime.now(timezone.utc):
-            raise ValueError("expires_at must be in the future")
-        return self
 
 
 def _event_records(batch: DetectionBatch) -> list[dict]:
@@ -100,6 +90,7 @@ def ingest(batch: Batch):
         database.touch_agent(batch.agent_id, batch.hostname)
         database.save_ingested_events(_event_records(batch))
         alerts = sum(analyze(batch, ev) for ev in batch.events)
+        record_ingest(len(batch.events))
         return {"received": len(batch.events), "alerts": alerts}
 
     queue = get_event_queue()
@@ -130,6 +121,7 @@ def ingest(batch: Batch):
     if not message_id:
         raise HTTPException(status_code=503, detail="Redis queue write failed")
 
+    record_ingest(len(batch.events))
     return {"received": len(batch.events), "queued": True, "message_id": message_id}
 
 @router.post("/events/fluent-bit", dependencies=[Depends(require_key)])
@@ -208,6 +200,204 @@ def ingest_fluent_bit(
     return {"received": len(events), "queued": True, "message_id": message_id}
 
 
+class DetectionSuppressionRequest(BaseModel):
+    rule_id: int
+    hostname: str = Field(min_length=1)
+    user_name: str = Field(min_length=1)
+    reason: str
+    expires_at: datetime
+
+    @field_validator("reason")
+    @classmethod
+    def normalize_reason(cls, value: str) -> str:
+        normalized = value.strip()
+        if len(normalized) < 10:
+            raise ValueError("reason must be at least 10 characters")
+        return normalized
+
+    @model_validator(mode="after")
+    def validate_expiry(self):
+        if self.expires_at.tzinfo is None:
+            self.expires_at = self.expires_at.replace(tzinfo=timezone.utc)
+        if self.expires_at <= datetime.now(timezone.utc):
+            raise ValueError("expires_at must be in the future")
+        return self
+
+
+class DetectionRuleStateRequest(BaseModel):
+    environment: str | None = None
+    enabled: bool
+    tuning: dict = Field(default_factory=dict)
+    reason: str = Field(min_length=10, max_length=1000)
+
+    @field_validator("environment")
+    @classmethod
+    def validate_environment(cls, value: str | None):
+        if value is None:
+            return value
+        value = value.strip()
+        if not value or len(value) > 64:
+            raise ValueError("environment must contain 1 to 64 characters")
+        return value
+
+    @field_validator("tuning")
+    @classmethod
+    def validate_tuning(cls, value: dict):
+        unknown = set(value) - {
+            "allowlist",
+            "threshold",
+            "window_seconds",
+            "min_confidence",
+        }
+        if unknown:
+            raise ValueError(f"unsupported tuning key(s): {', '.join(sorted(unknown))}")
+        allowlist = value.get("allowlist", {})
+        if not isinstance(allowlist, dict) or any(
+            not isinstance(values, list) or not all(isinstance(item, str) for item in values)
+            for values in allowlist.values()
+        ):
+            raise ValueError("allowlist must map event fields to string lists")
+        for key, minimum in (("threshold", 2), ("window_seconds", 1)):
+            number = value.get(key)
+            if number is not None and (
+                not isinstance(number, int)
+                or isinstance(number, bool)
+                or number < minimum
+            ):
+                raise ValueError(f"{key} must be an integer >= {minimum}")
+            if key == "window_seconds" and number is not None and number > 86_400:
+                raise ValueError("window_seconds cannot exceed 86400")
+        min_confidence = value.get("min_confidence")
+        if min_confidence is not None and (
+            not isinstance(min_confidence, int)
+            or isinstance(min_confidence, bool)
+            or min_confidence < 0
+            or min_confidence > 100
+        ):
+            raise ValueError("min_confidence must be an integer from 0 to 100")
+        return value
+
+    @field_validator("reason")
+    @classmethod
+    def normalize_reason(cls, value: str):
+        value = value.strip()
+        if len(value) < 10:
+            raise ValueError("reason must be at least 10 characters")
+        return value
+
+
+@router.get("/detection/rules/state", dependencies=[Depends(require_key)])
+def list_detection_rule_state(environment: str | None = None):
+    selected = environment or rule_repository.current_environment()
+    states = rule_repository.get_states(selected)
+    rules = [*RULES, *CORRELATION.values(), *CUSTOM_CORRELATION_RULES, THREAT_INTEL_RULE]
+    return [
+        {
+            "rule_id": rule["id"],
+            "title": rule.get("desc"),
+            "source": rule.get("source"),
+            "platform": rule.get("platform"),
+            "enabled": states.get(str(rule["id"]), {}).get("enabled", True),
+            "tuning": states.get(str(rule["id"]), {}).get("tuning", {}),
+            "environment": selected,
+            "metadata": rule.get("metadata", {}),
+        }
+        for rule in rules
+    ]
+
+
+@router.put("/detection/rules/{rule_id}/state")
+def update_detection_rule_state(
+    rule_id: int,
+    body: DetectionRuleStateRequest,
+    actor: dict = Depends(require_admin),
+):
+    rules = {
+        int(rule["id"]): rule
+        for rule in [
+            *RULES,
+            *CORRELATION.values(),
+            *CUSTOM_CORRELATION_RULES,
+            THREAT_INTEL_RULE,
+        ]
+    }
+    if rule_id not in rules:
+        raise HTTPException(status_code=404, detail="rule not found")
+    custom_rule = next(
+        (rule for rule in correlation_engine.rules if rule["id"] == rule_id),
+        None,
+    )
+    if custom_rule is not None:
+        unsupported_tuning = set(body.tuning) - {
+            "allowlist",
+            *(
+                {"window_seconds"}
+                if custom_rule["type"] == "sequence"
+                else set()
+            ),
+        }
+        if unsupported_tuning:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "unsupported tuning key(s) for custom correlation rule: "
+                    + ", ".join(sorted(unsupported_tuning))
+                ),
+            )
+    elif rule_id == THREAT_INTEL_RULE["id"]:
+        unsupported_tuning = set(body.tuning) - {"allowlist", "min_confidence"}
+        if unsupported_tuning:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "unsupported tuning key(s) for threat-intelligence rule: "
+                    + ", ".join(sorted(unsupported_tuning))
+                ),
+            )
+    elif "min_confidence" in body.tuning:
+        raise HTTPException(
+            status_code=422,
+            detail="min_confidence tuning is only supported by the threat-intelligence rule",
+        )
+    environment = body.environment or rule_repository.current_environment()
+    saved = rule_repository.set_state(
+        rule_id, environment, body.enabled, body.tuning, body.reason, actor
+    )
+    if any(
+        rule["id"] == rule_id and rule["type"] == "sequence"
+        for rule in correlation_engine.rules
+    ):
+        correlation_engine.reset_sequences()
+    return saved
+
+
+@router.get("/detection/suppressions", dependencies=[Depends(require_key)])
+def list_detection_suppressions():
+    return database.list_suppressions()
+
+
+@router.post("/detection/suppressions", dependencies=[Depends(require_key)], status_code=201)
+def create_detection_suppression(body: DetectionSuppressionRequest):
+    record = database.create_suppression(
+        body.rule_id,
+        body.hostname,
+        body.user_name,
+        body.reason,
+        body.expires_at.isoformat(),
+    )
+    record["active"] = True
+    record["revoked_at"] = None
+    return record
+
+
+@router.delete("/detection/suppressions/{suppression_id}", dependencies=[Depends(require_key)])
+def revoke_detection_suppression(suppression_id: int):
+    record = database.revoke_suppression(suppression_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="suppression not found")
+    return record
+
+
 @router.get("/events/normalized", dependencies=[Depends(require_event_read_key)])
 def list_ingested_events(
     agent_id: Optional[str] = None,
@@ -216,54 +406,22 @@ def list_ingested_events(
     """Read retained normalized and OCSF events for investigation."""
     return database.get_ingested_events(limit=limit, agent_id=agent_id)
 
-@router.get("/detection/alerts")
+@router.get("/detection/alerts", dependencies=[Depends(require_analyst)])
 def list_alerts(
     min_level: int = Query(default=0, ge=0, le=15),
     agent_id: Optional[str] = None,
     limit: int = Query(default=100, ge=1, le=1000),
-    synthetic: bool = Query(default=False),
+    synthetic: bool = False,
 ):
     return database.get_alerts(min_level, agent_id, limit, synthetic)
 
 
-@router.get("/detection/agents")
+@router.get("/detection/agents", dependencies=[Depends(require_analyst)])
 def list_agents():
     return database.get_agents()
 
 
-@router.get("/detection/coverage")
+@router.get("/detection/coverage", dependencies=[Depends(require_analyst)])
 def detection_coverage():
-    return get_mitre_coverage()
-
-
-@router.get("/detection/suppressions", dependencies=[Depends(require_key)])
-def list_suppressions(limit: int = Query(default=100, ge=1, le=1000)):
-    return database.get_detection_suppressions(limit)
-
-
-@router.post(
-    "/detection/suppressions",
-    dependencies=[Depends(require_key)],
-    status_code=201,
-)
-def create_suppression(body: CreateSuppressionRequest):
-    if body.rule_id not in {rule["id"] for rule in RULES}:
-        raise HTTPException(status_code=404, detail="detection rule not found")
-    return database.create_detection_suppression(
-        body.rule_id,
-        body.hostname,
-        body.user_name,
-        body.reason,
-        body.expires_at,
-    )
-
-
-@router.delete(
-    "/detection/suppressions/{suppression_id}",
-    dependencies=[Depends(require_key)],
-)
-def revoke_suppression(suppression_id: int):
-    suppression = database.revoke_detection_suppression(suppression_id)
-    if suppression is None:
-        raise HTTPException(status_code=404, detail="not found")
-    return suppression
+    """Report rule-, test-, and collector-backed ATT&CK coverage."""
+    return get_mitre_coverage(operations_repository.get_verified_techniques())

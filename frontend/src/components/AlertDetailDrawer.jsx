@@ -28,7 +28,7 @@ export default function AlertDetailDrawer({
 
   return (
     <Drawer anchor="right" open={!!alert} onClose={onClose}
-      PaperProps={{ sx: { width: { xs: "100vw", sm: 460 }, bgcolor: colors.bgSoft, borderLeft: `1px solid ${colors.panelBorder}`, p: { xs: 2.2, sm: 3 }, overflowY: "auto" } }}
+      PaperProps={{ sx: { width: { xs: "100vw", sm: 460 }, bgcolor: colors.bgSoft, color: colors.text, borderLeft: `1px solid ${colors.panelBorder}`, p: { xs: 2.2, sm: 3 }, overflowY: "auto" } }}
     >
       <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 2 }}>
         <Box>
@@ -61,7 +61,7 @@ export default function AlertDetailDrawer({
       <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 1 }}>
         Matched event evidence
       </Typography>
-      <Box component="pre" sx={{ m: 0, mb: 2.5, p: 1.5, borderRadius: "9px", bgcolor: colors.terminal, border: `1px solid ${colors.panelBorder}`, color: colors.text, fontFamily: "ui-monospace, Consolas, monospace", fontSize: 12, lineHeight: 1.55, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+      <Box component="pre" sx={{ m: 0, mb: 2.5, p: 1.5, borderRadius: "9px", bgcolor: colors.terminal, border: `1px solid ${colors.panelBorder}`, color: colors.terminalText, fontFamily: "ui-monospace, Consolas, monospace", fontSize: 12, lineHeight: 1.55, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
         {alert.evidence || "No event evidence was recorded for this detection."}
       </Box>
 

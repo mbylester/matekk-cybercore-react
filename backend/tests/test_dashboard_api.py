@@ -93,7 +93,14 @@ def test_dashboard_read_routes_keep_frontend_shapes(supabase_test_database):
         else:
             assert expected_key in payload, path
 
-    assert set(client.get("/api/network").json()) == {"nodes", "links"}
+    network = client.get("/api/network").json()
+    assert set(network) == {"nodes", "links"}
+    assert {node["label"].casefold() for node in network["nodes"]}.isdisjoint({"splunk", "iris"})
+    assert all(
+        node_id in {node["id"] for node in network["nodes"]}
+        for link in network["links"]
+        for node_id in link
+    )
     assert client.get("/api/health").json()["ok"] is True
 
 

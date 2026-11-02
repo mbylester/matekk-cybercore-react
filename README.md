@@ -103,7 +103,7 @@ The backend Sigma pack in `backend/app/rules/sigma/reconnaissance/` contains exp
 
 ### Prerequisites
 
-- **Python 3.10 or newer**
+- **Python 3.10 or newer** (required by `backend/pyproject.toml`)
 - **Node.js 18 or newer** (check with `node -v`)
 - Two terminals: one for the backend, one for the frontend
 - A configured PostgreSQL database for the persisted detection data
@@ -234,9 +234,9 @@ Dashboard routes are served from FastAPI at `http://localhost:8000` and proxied 
 
 | Method | Route | Description |
 |---|---|---|
-| GET | `/api/stats` | Dashboard KPIs (database case counts; remaining demo metrics) |
-| GET | `/api/alerts` | Detection-agent alerts stored in PostgreSQL |
-| PATCH | `/api/alerts/:id` | Persist alert status and broadcast `alert-update` over SSE |
+| GET | `/api/stats` | Dashboard KPIs |
+| GET | `/api/alerts` | All alerts |
+| PATCH | `/api/alerts/:id` | Update alert status (broadcasts `alert-update` over SSE) |
 | GET | `/api/cases` | All cases |
 | PATCH | `/api/cases/:id` | Persist case status, owner, or note |
 | GET | `/api/volume` | 7-day alert volume |
@@ -264,6 +264,8 @@ Dashboard routes are served from FastAPI at `http://localhost:8000` and proxied 
 | POST | `/api/events` | Ingest an authenticated event batch (`X-API-Key`) |
 | POST | `/api/events/fluent-bit` | Ingest Fluent Bit event records (`X-API-Key`, `agent-id`, `hostname`) |
 
+Approval names in this prototype are self-reported and are not authenticated accounts. An approval records review only; it does not apply a firewall rule or execute another response action.
+
 ## Theming
 
 Colors live in one place: `frontend/src/theme.js`.
@@ -277,10 +279,10 @@ To re-skin the app, edit the two palette objects.
 ## Project status
 
 The frontend uses the migrated FastAPI routes. Alerts, agents, and cases use
-Supabase PostgreSQL; dashboard analytics and other prototype fixtures remain
-mock-backed. Apply pending Alembic migrations before starting the updated
-backend. Analyst authentication and role-based authorization are not
-implemented, so do not expose the prototype to untrusted networks.
+PostgreSQL; dashboard analytics and other prototype fixtures remain mock-backed.
+Apply pending Alembic migrations before starting the updated backend. Analyst
+authentication and role-based authorization are not implemented, so do not
+expose the prototype to untrusted networks.
 
 | Spec item | Status | Notes |
 |---|---|---|

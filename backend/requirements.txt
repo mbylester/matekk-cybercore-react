@@ -43,7 +43,7 @@ matplotlib==3.11.2
 multidict==6.9.1
 numpy==2.5.3
 opentelemetry-api==1.45.1
-packaging==26.0
+packaging==24.2
 pandas==3.0.6
 parameters==0.2.1
 pathspec==1.1.1

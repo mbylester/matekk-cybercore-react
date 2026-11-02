@@ -57,6 +57,13 @@ _MAX_ENTITY_RISK_STATES = 100_000
 _INCIDENT_WINDOW_SECONDS = 10 * 60
 _MAX_INCIDENT_TIMELINE_ENTRIES = 200
 _MAX_INCIDENT_FINGERPRINTS = 2_000
+_ATTACKER_DETECTION_STATE_KEY = "attacker-detection"
+_ATTACKER_DETECTION_DEFAULT = {
+    "mitigations": {},
+    "approvals": {},
+    "events": [],
+    "seenAlertIds": [],
+}
 
 
 class IncidentCaseConflict(ValueError):
@@ -136,6 +143,56 @@ def update_application_state(update: Callable[[dict], _STATE_RESULT]) -> _STATE_
         row.payload = _encode_application_state(state)
         session.commit()
         return result
+
+
+def get_attacker_detection_state() -> dict:
+    """Read persisted attacker-response state without creating a row."""
+    with SessionLocal() as session:
+        row = session.get(ApplicationState, _ATTACKER_DETECTION_STATE_KEY)
+        if row is None:
+            return deepcopy(_ATTACKER_DETECTION_DEFAULT)
+        return deepcopy(row.payload or _ATTACKER_DETECTION_DEFAULT)
+
+
+def update_attacker_detection_state(
+    update: Callable[[dict], _STATE_RESULT],
+) -> _STATE_RESULT:
+    """Apply one serialized attacker-response state change."""
+    try:
+        with SessionLocal() as session:
+            row = session.scalar(
+                select(ApplicationState)
+                .where(ApplicationState.state_key == _ATTACKER_DETECTION_STATE_KEY)
+                .with_for_update()
+            )
+            if row is None:
+                row = ApplicationState(
+                    state_key=_ATTACKER_DETECTION_STATE_KEY,
+                    payload=deepcopy(_ATTACKER_DETECTION_DEFAULT),
+                )
+                session.add(row)
+                session.flush()
+            state = deepcopy(row.payload or _ATTACKER_DETECTION_DEFAULT)
+            result = update(state)
+            row.payload = state
+            session.commit()
+            return deepcopy(result)
+    except IntegrityError:
+        # If two first writes race, the winner created the state row; apply the
+        # losing update against that row instead of losing analyst input.
+        with SessionLocal() as session:
+            row = session.scalar(
+                select(ApplicationState)
+                .where(ApplicationState.state_key == _ATTACKER_DETECTION_STATE_KEY)
+                .with_for_update()
+            )
+            if row is None:
+                raise
+            state = deepcopy(row.payload or _ATTACKER_DETECTION_DEFAULT)
+            result = update(state)
+            row.payload = state
+            session.commit()
+            return deepcopy(result)
 
 
 def _severity(level: int) -> str:
@@ -729,10 +786,10 @@ def persist_queue_message(
                     level=int(alert["level"]),
                     description=str(alert["description"]),
                     source_ip=alert.get("source_ip"),
-                    log=str(alert.get("log") or "")[:1000],
+                    user_name=alert.get("user_name"),
                     event_id=alert.get("event_id"),
                     synthetic=bool(alert.get("synthetic", False)),
-                    user_name=alert.get("user_name"),
+                    log=str(alert.get("log") or "")[:1000],
                     threat_intel_matches=alert.get("threat_intel_matches"),
                 )
                 for alert in alerts

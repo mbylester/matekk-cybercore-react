@@ -365,7 +365,6 @@ def test_fluent_bit_ingestion_normalizes_all_event_types(monkeypatch):
         json=[
             {
                 "timestamp": 1_800_000_000,
-                "platform": "linux",
                 "message": "Failed password for demo from 192.0.2.89",
                 "level": "warning",
             },

@@ -44,13 +44,7 @@ Create `backend\.env` (do not commit it) with your project values:
 ```dotenv
 DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:PORT/postgres
 SIEM_KEY=replace-with-a-long-random-secret
-EVENT_READ_KEY=replace-with-a-different-long-random-secret
-EVENT_RETENTION_DAYS=30
 ```
-
-Keep `EVENT_READ_KEY` separate from the collector's `SIEM_KEY`. The collector
-key only permits ingestion; the read key grants access to retained raw events
-and should only be given to trusted investigation tooling.
 
 Use the exact database host, port, username, and database from your Supabase
 connection settings. URL-encode special characters in the password. Keep this
@@ -64,14 +58,6 @@ updating it separately, use:
 ```powershell
 python -m pip install "psycopg[binary]"
 ```
-
-Bundled dashboard demo/reference data is copied into PostgreSQL's
-`application_state` document the first time a dashboard endpoint reads it.
-Subsequent updates to mutable dashboard settings are saved there and survive
-backend restarts. This is persistence for the prototype UI; simulated
-integrations, playbook runs, and host-isolation controls do not perform actions
-in external products. Static dashboard metrics and threat-intelligence/map
-examples are still sample data rather than live telemetry.
 
 ## Database migrations
 
@@ -116,8 +102,7 @@ python -m uvicorn app.main:app --app-dir backend --reload --port 8000
 
 Check API liveness, dependency readiness, and API documentation:
 
-- Liveness: `http://localhost:8000/health` (HTTP 200 means FastAPI is responding; inspect `database_available`, `queue.redis_available`, and `queue.worker_alive` for dependencies)
-- Readiness: `http://localhost:8000/ready` (HTTP 200 means PostgreSQL and any enabled queue are ready; otherwise HTTP 503)
+- Health: `http://localhost:8000/health`
 - Interactive Swagger UI: `http://localhost:8000/docs`
 - OpenAPI schema: `http://localhost:8000/openapi.json`
 
@@ -226,7 +211,7 @@ Set the same `SIEM_KEY` value in the shell where you run the test request. Do
 not put this key in frontend code or commit it:
 
 ```powershell
-$env:SIEM_KEY = "test123"
+$env:SIEM_KEY = "your-local-test-key"
 $body = @{
     agent_id = "endpoint-001"
     hostname = "workstation-01"
@@ -696,8 +681,6 @@ disk failure, and lost responses can still cause loss or duplicates.
 | --- | --- | --- | --- |
 | `GET` | `/health` | API health | None |
 | `GET` | `/api/health` | API health alias | None |
-| `GET` | `/ready` | Dependency readiness; HTTP 503 if PostgreSQL or an enabled Redis queue is unavailable | None |
-| `GET` | `/api/ready` | Readiness alias | None |
 | `POST` | `/api/events` | Submit an agent event batch | `X-API-Key` |
 | `POST` | `/api/events/fluent-bit` | Ingest Fluent Bit JSON event records | `X-API-Key`, `agent-id`, `hostname` |
 | `GET` | `/api/events/normalized` | Read retained normalized and mapped OCSF events | `X-Event-Read-Key` |

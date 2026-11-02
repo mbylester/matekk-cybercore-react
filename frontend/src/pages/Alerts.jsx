@@ -4,7 +4,6 @@ import {
   Alert as InlineAlert,
   Box,
   Button,
-  Chip,
   CircularProgress,
   FormControlLabel,
   MenuItem,
@@ -25,6 +24,18 @@ import { useLiveConnection } from "../context/LiveContext.jsx";
 import { useToast } from "../context/Toast.jsx";
 import { colors } from "../theme.js";
 
+const SEVERITIES = ["all", "critical", "high", "medium", "low"];
+const STATUSES = ["all", "new", "acknowledged", "investigating", "closed"];
+
+function QueueMetric({ label, value, color }) {
+  return (
+    <Paper sx={{ p: 1.6, borderRadius: "12px", background: colors.panel }}>
+      <Typography sx={{ fontSize: 11, color: colors.textFaint, fontWeight: 700 }}>{label}</Typography>
+      <Typography sx={{ mt: 0.4, fontSize: 24, color, fontWeight: 800 }}>{value}</Typography>
+    </Paper>
+  );
+}
+
 function toAlert(detection) {
   const severity = detection.level >= 12
     ? "critical"
@@ -39,13 +50,13 @@ function toAlert(detection) {
     title: detection.description,
     classification: `Rule #${detection.rule_id}`,
     ruleId: detection.rule_id,
+    level: detection.level,
     agentId: detection.agent_id,
     attacker: detection.source_ip || "Unknown",
-    sourceIp: detection.source_ip || "",
+    sourceIp: detection.source_ip,
     target: detection.hostname,
     hostname: detection.hostname,
     severity,
-    level: detection.level,
     status: detection.status,
     caseId: detection.case_id || null,
     synthetic: Boolean(detection.synthetic),
@@ -55,14 +66,10 @@ function toAlert(detection) {
   };
 }
 
-const STATUSES = ["all", "new", "acknowledged", "investigating", "closed"];
-const SEVERITIES = ["all", "critical", "high", "medium", "low"];
-
 export default function Alerts({ onOpenPalette }) {
   const [alerts, setAlerts] = useState([]);
   const [selected, setSelected] = useState(null);
   const [params, setParams] = useSearchParams();
-  const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [savingStatus, setSavingStatus] = useState(false);
   const [savingCase, setSavingCase] = useState(false);
@@ -75,6 +82,7 @@ export default function Alerts({ onOpenPalette }) {
   const [savingFeedback, setSavingFeedback] = useState(false);
   const [error, setError] = useState("");
   const [updatingError, setUpdatingError] = useState("");
+  const [query, setQuery] = useState("");
   const severityFilter = params.get("severity") || "all";
   const statusFilter = params.get("status") || "all";
   const includeSynthetic = params.get("synthetic") === "true";
@@ -144,7 +152,7 @@ export default function Alerts({ onOpenPalette }) {
 
   useEffect(() => {
     const id = params.get("id");
-    if (id && alerts.length) setSelected(alerts.find(alert => alert.id === id) || null);
+    if (id && alerts.length) setSelected(alerts.find(x => x.id === id) || null);
   }, [params, alerts]);
 
   const shown = useMemo(() => {
@@ -246,16 +254,12 @@ export default function Alerts({ onOpenPalette }) {
     const csv = [cols.join(","), ...shown.map(alert => cols.map(column => esc(alert[column])).join(","))].join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
-    link.href = url;
-    link.download = `alerts-${statusFilter}-${severityFilter}-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+    link.href = url; link.download = `alerts-${severityFilter}-${new Date().toISOString().slice(0, 10)}.csv`; link.click();
     URL.revokeObjectURL(url);
   }
 
   return (
-    <Layout title="Alert triage" subtitle="Review the latest 100 detections, investigate evidence, and record analyst disposition"
+    <Layout title="Alerts" subtitle="Detection alerts reported by connected agents"
       connected={connected} onOpenPalette={onOpenPalette}
       topRight={(
         <Stack direction="row" gap={0.8} alignItems="center">
@@ -340,14 +344,5 @@ export default function Alerts({ onOpenPalette }) {
         onStatusChange={updateStatus}
       />
     </Layout>
-  );
-}
-
-function QueueMetric({ label, value, color }) {
-  return (
-    <Paper sx={{ p: "13px 16px", borderRadius: "12px", minWidth: 0 }}>
-      <Typography sx={{ fontSize: 10.5, color: colors.textFaint, textTransform: "uppercase", letterSpacing: ".07em", fontWeight: 700 }}>{label}</Typography>
-      <Typography sx={{ mt: 0.35, fontSize: 24, lineHeight: 1.15, fontWeight: 800, color }}>{value}</Typography>
-    </Paper>
   );
 }

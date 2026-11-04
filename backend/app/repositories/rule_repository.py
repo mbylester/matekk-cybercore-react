@@ -5,6 +5,7 @@ import os
 import time
 from typing import Any
 
+from ..core.config import DETECTION_ENVIRONMENT, DETECTION_ENVIRONMENTS
 from . import database
 from ..rules.sigma_loader import event_field_value
 
@@ -12,23 +13,31 @@ _CACHE_SECONDS = 5.0
 _cache: dict[str, tuple[float, dict[str, dict[str, Any]]]] = {}
 
 
+def normalize_environment(environment: str | None = None) -> str:
+    value = (
+        os.getenv("DETECTION_ENVIRONMENT", DETECTION_ENVIRONMENT)
+        if environment is None
+        else environment
+    )
+    if not isinstance(value, str):
+        raise ValueError("environment must be dev, test, or prod")
+    normalized = value.strip().casefold()
+    if normalized not in DETECTION_ENVIRONMENTS:
+        raise ValueError("environment must be dev, test, or prod")
+    return normalized
+
+
 def current_environment() -> str:
-    value = os.getenv("DETECTION_ENVIRONMENT", "default").strip()
-    return value[:64] or "default"
+    return normalize_environment()
 
 
 def get_states(environment: str | None = None) -> dict[str, dict[str, Any]]:
-    selected = environment or current_environment()
+    selected = normalize_environment(environment)
     now = time.monotonic()
     cached = _cache.get(selected)
     if cached and now - cached[0] < _CACHE_SECONDS:
         return cached[1]
-    try:
-        states = database.get_detection_rule_states(selected)
-    except Exception:  # noqa: BLE001
-        # Keep detections available if persisted tuning state is temporarily
-        # unavailable; defaults are enabled. The API reports write failures.
-        states = {}
+    states = database.get_detection_rule_states(selected)
     _cache[selected] = (now, states)
     return states
 
@@ -67,6 +76,7 @@ def set_state(
     reason: str,
     actor: dict[str, Any],
 ):
+    environment = normalize_environment(environment)
     saved = database.set_detection_rule_state(
         rule_id, environment, enabled, tuning, reason, actor
     )

@@ -84,6 +84,15 @@ python -m alembic -c backend\alembic.ini upgrade heads
 python -m alembic -c backend\alembic.ini current
 ```
 
+Migration `d7a4c91f8e20` recreates missing detection-rule state tables even if
+an older database already recorded the lifecycle revision.
+Migration `e8b5d2a7c913` aligns the PostgreSQL alert-confidence column with the
+runtime string values. Migration `f1a6c8d93042` disables broad firewall-drop
+rule 5023 in `dev`, `test`, and `prod`; raw firewall events continue to be
+ingested and searchable. These migrations preserve existing alerts and
+events. They do not replay Redis dead-letter batches; inspect those
+separately after resolving a processing failure.
+
 The initial migration is `30e912bf5eb7_initial_schema.py`. Later migrations add
 persistent alert status, the `ingested_events` table, the
 `application_state` table, and case workflow history/evidence support. Apply
@@ -151,6 +160,22 @@ are ordered newest first, with pages of up to 50 records. Event retention uses
 `source_type` filter applies to event records, so alerts are excluded when it
 is set.
 
+The Alerts page lists rule-matched detections rather than all collected logs.
+Source tabs separate alerts with an IP from those without one; an “unknown
+source” label means no source IP was recorded and does not identify an
+attacker. The alert detail view presents structured matched fields and
+correlation context, with the original evidence available in an expandable
+section. Search (SIEM) remains the place to inspect retained raw events.
+
+The firewall scan correlations use inbound events normalized with
+`Direction=RECEIVE`: rule 5209 requires nine distinct destination IPs from one
+source within five minutes, and rule 5210 requires five distinct destination
+ports. These thresholds indicate scan-like activity, not a confirmed attack;
+they require target-side firewall logs to be collected and forwarded. Rule
+5141 detects `nmap.exe` process creation on a monitored Windows endpoint from
+Sysmon Event ID 1 or Security Event ID 4688. It does not detect a phone's
+remote scan merely because that scan targets the endpoint.
+
 Example request for the previous 24 hours:
 
 ```powershell
@@ -192,7 +217,14 @@ Use the consumer group's `lag` and `pending` values to assess outstanding work.
 
 The Compose Redis service is a local development instance without
 authentication or a persistent data volume. Do not expose it publicly or rely
-on it for production durability. Install development/test dependencies with:
+on it for production durability.
+
+Failed event batches can be retried and eventually moved to the event
+dead-letter stream. A schema fix or API restart does not automatically replay
+dead-letter entries. Preserve the stream, inspect the recorded failure reason,
+and only replay events through an approved, deduplicated recovery process.
+
+Install development/test dependencies with:
 
 ```powershell
 python -m pip install -r backend\requirements-dev.txt

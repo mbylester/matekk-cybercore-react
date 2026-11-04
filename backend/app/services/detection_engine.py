@@ -45,9 +45,19 @@ THREAT_INTEL_RULE = {
         "description": "Matches structured event indicators against unexpired local feeds",
         "mitre": [],
         "status": "stable",
-        "confidence": "Uses the source indicator confidence; no ATT&CK behavior is inferred",
+        "confidence": "medium",
+        "confidence_rationale": "Uses source indicator confidence; no ATT&CK behavior is inferred",
         "default_min_confidence": 50,
     },
+}
+_RULES_BY_ID = {
+    int(rule["id"]): rule
+    for rule in [
+        *RULES,
+        *CORRELATION.values(),
+        *correlation_engine.rules,
+        THREAT_INTEL_RULE,
+    ]
 }
 validate_correlation_sources(
     correlation_engine.rules,
@@ -56,12 +66,9 @@ validate_correlation_sources(
 
 
 def is_alert_suppressed(hostname: Any, rule_id: Any, ip: Any, ts: Any, user_name: Any = None) -> bool:
-    try:
-        from ..repositories import database
+    from ..repositories import database
 
-        return database.is_alert_suppressed(int(rule_id), str(hostname), str(user_name or ""))
-    except Exception:  # noqa: BLE001
-        return False
+    return database.is_alert_suppressed(int(rule_id), str(hostname), str(user_name or ""))
 
 
 def _event_time_utc(timestamp: float) -> str:
@@ -272,6 +279,7 @@ def _emit_alert(
     *,
     alert_sink: Callable[..., None],
     threat_intel_matches: list[dict[str, Any]] | None = None,
+    alert_confidence: str | None = None,
 ) -> int:
     ip = ip or _source_ip(ev)
     event_id = str(ev.event_id) if ev.event_id is not None else ""
@@ -305,6 +313,32 @@ def _emit_alert(
             evidence = f"{evidence}; SourceIP={ip}"
     if is_alert_suppressed(batch.hostname, rule_id, ip, ev.ts, user_name):
         return 0
+    rule = _RULES_BY_ID.get(int(rule_id), {})
+    metadata = rule.get("metadata") or {}
+    mitre = metadata.get("mitre") or rule.get("mitre")
+    mitre_technique = (
+        mitre.get("id")
+        if isinstance(mitre, dict)
+        else mitre
+        if isinstance(mitre, str)
+        else None
+    )
+    required_fields = metadata.get("required_fields") or rule.get(
+        "required_fields", []
+    )
+    matched_fields = {
+        str(field): value
+        for field in required_fields
+        if (value := event_field_value(ev, str(field))) is not None
+    }
+    matched_events = [
+        {
+            "event_id": str(ev.event_id) if ev.event_id is not None else None,
+            "event_time": _event_time_utc(ev.ts),
+            "hostname": batch.hostname,
+            "source": ev.source,
+        }
+    ]
     alert_sink(
         batch.agent_id,
         batch.hostname,
@@ -318,6 +352,10 @@ def _emit_alert(
         synthetic,
         user_name,
         matches,
+        mitre_technique,
+        matched_fields,
+        matched_events,
+        alert_confidence or metadata.get("confidence"),
     )
     return 1
 
@@ -616,6 +654,13 @@ def _analyze_event(
                 "Local indicator match; ATT&CK=not-applicable",
                 alert_sink=save,
                 threat_intel_matches=threat_intel_matches,
+                alert_confidence=(
+                    "high"
+                    if confidence >= 80
+                    else "medium"
+                    if confidence >= 50
+                    else "low"
+                ),
             )
     window_fired = _correlate_windows_logon(batch, ev, alert_sink=save)
     if window_fired:

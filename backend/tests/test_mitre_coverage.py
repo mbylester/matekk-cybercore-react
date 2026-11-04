@@ -31,10 +31,10 @@ def test_coverage_marks_covered_only_when_rule_test_and_telemetry_exist():
     assert coverage["summary"]["attack_validated"] == 0
 
     telemetry_only = techniques["T1059.003"]
-    assert telemetry_only["has_rule"] is False
+    assert telemetry_only["has_rule"] is True
     assert telemetry_only["has_telemetry"] is True
-    assert telemetry_only["covered"] is False
-    assert telemetry_only["coverage_state"] == "telemetry_only"
+    assert telemetry_only["covered"] is True
+    assert telemetry_only["coverage_state"] == "covered"
 
     neither = techniques["T1562.002"]
     assert neither["has_rule"] is False
@@ -58,8 +58,8 @@ def test_coverage_rule_ids_come_from_rule_attack_metadata():
     assert techniques["T1110.001"]["rules"][0]["platform"] == "linux"
     assert techniques["T1110.001"]["rules"][0]["required_fields"] == ["log", "src_ip", "user"]
     assert techniques["T1021.004"]["has_tests"] is True
-    assert techniques["T1021.004"]["has_telemetry"] is False
-    assert techniques["T1021.004"]["covered"] is False
+    assert techniques["T1021.004"]["has_telemetry"] is True
+    assert techniques["T1021.004"]["covered"] is True
     assert all("count" not in item for item in coverage["techniques"])
     assert techniques["T1046"]["rule_ids"] == [5141]
     assert techniques["T1046"]["has_tests"] is True

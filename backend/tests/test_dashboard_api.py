@@ -207,10 +207,10 @@ def test_detection_coverage_endpoint_reports_rules_tests_and_collection_state(
     coverage = {item["id"]: item for item in response.json()["techniques"]}
     assert coverage["T1059.001"]["covered"] is True
     assert coverage["T1059.001"]["rule_ids"] == [4102, 4301, 9201]
-    assert coverage["T1059.003"]["coverage_state"] == "telemetry_only"
+    assert coverage["T1059.003"]["coverage_state"] == "covered"
     assert coverage["T1562.002"]["coverage_state"] == "neither"
     assert "count" not in coverage["T1059.001"]
-    assert "does not prove" in response.json()["note"]
+    assert "Test references are not run-result evidence" in response.json()["note"]
 
 
 def test_detection_operations_dashboard_excludes_synthetic_activity(supabase_test_database):
@@ -272,6 +272,9 @@ def test_detection_operations_dashboard_excludes_synthetic_activity(supabase_tes
     assert response.status_code == 200
     metrics = response.json()
     assert metrics["alerts"]["total"] == 1
+    assert [
+        rule["rule_id"] for rule in metrics["rules"]["top_noisy"]
+    ] == [1001]
     assert metrics["sources"]["total_events"] == 1
     security_source = next(
         source for source in metrics["sources"]["sources"]
@@ -280,6 +283,11 @@ def test_detection_operations_dashboard_excludes_synthetic_activity(supabase_tes
     assert security_source["status"] == "healthy"
     assert security_source["events_sampled_24h"] == 1
     assert metrics["coverage"]["summary"]["attack_validated"] == 0
+    coverage = metrics["coverage"]
+    assert coverage["summary"]["claimed_covered"] == sum(
+        technique["claimed_covered"] for technique in coverage["techniques"]
+    )
+    assert coverage["summary"]["claimed_covered"] > coverage["summary"]["covered"]
 
 
 def test_analyst_feedback_and_reviewed_evaluation_gate(supabase_test_database, monkeypatch):
@@ -439,7 +447,7 @@ def test_custom_correlation_rules_support_enablement_and_window_tuning(
     )
     headers = {"X-API-Key": "phase4-rule-state-key"}
     listed = client.get(
-        "/api/detection/rules/state?environment=phase4-test",
+        "/api/detection/rules/state?environment=test",
         headers=headers,
     )
     assert listed.status_code == 200
@@ -451,7 +459,7 @@ def test_custom_correlation_rules_support_enablement_and_window_tuning(
         "/api/detection/rules/9301/state",
         headers=headers,
         json={
-            "environment": "phase5-test",
+            "environment": "dev",
             "enabled": True,
             "tuning": {"min_confidence": 75},
             "reason": "Set a local indicator confidence floor",
@@ -464,7 +472,7 @@ def test_custom_correlation_rules_support_enablement_and_window_tuning(
         "/api/detection/rules/9201/state",
         headers=headers,
         json={
-            "environment": "phase4-test",
+            "environment": "test",
             "enabled": False,
             "tuning": {"window_seconds": 300},
             "reason": "Validate custom correlation management",
@@ -475,19 +483,24 @@ def test_custom_correlation_rules_support_enablement_and_window_tuning(
     assert updated.json()["tuning"]["window_seconds"] == 300
 
     listed = client.get(
-        "/api/detection/rules/state?environment=phase4-test",
+        "/api/detection/rules/state?environment=test",
         headers=headers,
     )
     correlation = {item["rule_id"]: item for item in listed.json()}
     assert correlation[9201]["enabled"] is False
     assert correlation[9201]["tuning"]["window_seconds"] == 300
+    invalid_environment = client.get(
+        "/api/detection/rules/state?environment=staging",
+        headers=headers,
+    )
+    assert invalid_environment.status_code == 422
 
 
 def test_rule_state_changes_require_admin_and_record_actor_atomically(
     supabase_test_database, monkeypatch
 ):
     request = {
-        "environment": "phase7-audit",
+        "environment": "prod",
         "enabled": False,
         "tuning": {},
         "reason": "Disable during an approved maintenance window",
@@ -507,9 +520,18 @@ def test_rule_state_changes_require_admin_and_record_actor_atomically(
     updated = client.put(endpoint, json=request)
     assert updated.status_code == 200
     assert updated.json()["updated_by_username"] == "reviewing-admin"
+    history = client.get("/api/detection/rules/1001/history?environment=prod")
+    assert history.status_code == 200
+    assert history.json()[0]["reason"] == request["reason"]
+    assert history.json()[0]["changed_by_username"] == "reviewing-admin"
+    invalid_environment = client.put(
+        endpoint,
+        json={**request, "environment": "staging"},
+    )
+    assert invalid_environment.status_code == 422
     audit = database.get_audit_history(
         "detection_rule",
-        "phase7-audit:1001",
+        "prod:1001",
         limit=1,
     )
     assert audit[0]["actorUsername"] == "reviewing-admin"
@@ -916,6 +938,9 @@ def test_ingested_detection_alert_is_saved_and_listed(supabase_test_database, mo
     assert len(matching_alerts) == 1
     assert matching_alerts[0]["source_ip"] == "192.0.2.44"
     assert matching_alerts[0]["description"] == "SSH authentication failed"
+    assert matching_alerts[0]["mitre_technique"] == "T1110.001"
+    assert matching_alerts[0]["matched_fields"]["log"]
+    assert matching_alerts[0]["matched_events"][0]["hostname"] == "endpoint-1"
 
 
 def test_entity_playbook_and_retired_response_simulations(supabase_test_database):

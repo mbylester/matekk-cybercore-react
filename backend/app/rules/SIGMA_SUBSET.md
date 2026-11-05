@@ -8,8 +8,10 @@ are not silently skipped.
 
 ## Supported rule format
 
-- `logsource` requires `product: windows` and a supported `service` (one
-  service or a list of services) and `category`.
+- `logsource` supports `product: windows` with configured Windows services, or
+  `product: linux` with `auth`, `process`, or `fim`; each also requires a
+  supported `category`. Linux parsing/runtime support does not imply a Linux
+  collector is configured.
 - Each detection selector is a mapping of event field names to scalar values
   or scalar lists. Fields in a selector are ANDed; a scalar list is ORed.
   A list of selector mappings is ORed.
@@ -27,8 +29,9 @@ are not silently skipped.
   does not correlate across hosts, and is not a substitute for the dedicated
   Windows failure-then-success rule 1201.
 - Required metadata is validated and retained on each loaded rule:
-  `mitre`, `required_fields`, `severity_rationale`, `benign_explanations`, and
-  `tuning`. The alert evidence records the rule, MITRE ID, event ID, channel,
+  `required_fields`, `severity_rationale`, `benign_explanations`, and `tuning`,
+  plus lifecycle status, confidence, author, version, and references. The alert
+  evidence records the rule, MITRE ID (or `unmapped`), event ID, channel,
   matched fields, source message, host, event time, and synthetic status.
 - The engine preserves its existing first-match-per-event behavior. When an
   event can match multiple rules, the rule order determines which alert is

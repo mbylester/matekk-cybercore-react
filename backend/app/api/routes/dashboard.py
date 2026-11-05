@@ -6,13 +6,14 @@ from datetime import datetime, timedelta, timezone
 from time import perf_counter
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ...repositories import database
+from ...core.oidc import require_analyst
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_analyst)])
 _stream_clients: set[asyncio.Queue] = set()
 
 
@@ -48,18 +49,38 @@ class SearchRequest(BaseModel):
 
 
 class CreateCaseRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     title: str | None = Field(default=None, max_length=128)
     severity: Literal["low", "medium", "high", "critical"] = "medium"
 
 
 class UpdateAlertRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     status: Literal["new", "acknowledged", "investigating", "closed"] | None = None
 
 
 class UpdateCaseRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     status: str | None = None
-    owner: str | None = None
-    note: str | None = None
+    owner: str | None = Field(default=None, max_length=64)
+    note: str | None = Field(default=None, max_length=10000)
+
+
+class LinkAlertRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    case_id: str | None
+
+
+class CreateEvidenceRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=128)
+    uri: AnyHttpUrl
+    description: str | None = Field(default=None, max_length=5000)
 
 
 async def broadcast(event: str, data: dict[str, Any]) -> None:
@@ -94,10 +115,17 @@ def _frontend_alert(alert: dict[str, Any]) -> dict[str, Any]:
         "severity": _severity_label(alert["level"]),
         "status": alert["status"],
         "source": "Detection Agent",
-        "synthetic": alert.get("synthetic", False),
+        "synthetic": bool(alert.get("synthetic", False)),
         "event_id": alert.get("event_id"),
+        "mitre_technique": alert.get("mitre_technique"),
+        "matched_fields": alert.get("matched_fields", {}),
+        "matched_events": alert.get("matched_events", []),
+        "confidence": alert.get("confidence"),
+        "caseId": alert.get("case_id"),
         "time": alert["ts"],
         "evidence": alert["log"],
+        "threat_intel_matches": alert.get("threat_intel_matches", []),
+        "threat_intel_confidence": alert.get("threat_intel_confidence"),
     }
 
 
@@ -117,8 +145,12 @@ def get_alerts():
 
 
 @router.patch("/alerts/{alert_id}")
-async def update_alert(alert_id: str, body: UpdateAlertRequest):
-    alert = database.update_alert_status(alert_id, body.status)
+async def update_alert(
+    alert_id: str,
+    body: UpdateAlertRequest,
+    actor: dict[str, Any] = Depends(require_analyst),
+):
+    alert = database.update_alert_status(alert_id, body.status, actor)
     if alert is None:
         raise HTTPException(status_code=404, detail="not found")
     updated = _frontend_alert(alert)
@@ -126,17 +158,102 @@ async def update_alert(alert_id: str, body: UpdateAlertRequest):
     return updated
 
 
+@router.patch("/alerts/{alert_id}/case")
+async def link_alert_case(
+    alert_id: str,
+    body: LinkAlertRequest,
+    actor: dict[str, Any] = Depends(require_analyst),
+):
+    alert = database.link_alert_to_case(alert_id, body.case_id, actor)
+    if alert is None:
+        raise HTTPException(status_code=404, detail="alert or case not found")
+    updated = _frontend_alert(alert)
+    await broadcast("alert-update", updated)
+    return updated
+
+
+@router.get("/alerts/{alert_id}/history")
+def get_alert_history(
+    alert_id: str,
+    limit: int = Query(default=100, ge=1, le=500),
+):
+    if not alert_id.isdecimal():
+        raise HTTPException(status_code=404, detail="not found")
+    history = database.get_audit_history("alert", alert_id, limit)
+    if database.get_alert(alert_id) is None:
+        raise HTTPException(status_code=404, detail="not found")
+    return history
+
+
 @router.get("/cases")
 def get_cases():
     return database.get_cases()
 
 
+@router.get("/incidents")
+def get_incidents(
+    limit: int = Query(default=100, ge=1, le=200),
+    offset: int = Query(default=0, ge=0, le=10000),
+    include_synthetic: bool = False,
+):
+    return database.get_detection_incidents(
+        limit=limit,
+        offset=offset,
+        include_synthetic=include_synthetic,
+    )
+
+
+@router.get("/incidents/entity-risk")
+def get_incident_entity_risk(
+    limit: int = Query(default=100, ge=1, le=500),
+    include_synthetic: bool = False,
+):
+    return database.get_entity_risk_scores(
+        limit=limit,
+        include_synthetic=include_synthetic,
+    )
+
+
+@router.get("/incidents/{incident_id}")
+def get_incident(incident_id: int, include_synthetic: bool = False):
+    incident = database.get_detection_incident(
+        incident_id,
+        include_synthetic=include_synthetic,
+    )
+    if incident is None:
+        raise HTTPException(status_code=404, detail="not found")
+    return incident
+
+
+@router.post("/incidents/{incident_id}/case", status_code=201)
+async def create_incident_case(
+    incident_id: int,
+    actor: dict[str, Any] = Depends(require_analyst),
+):
+    try:
+        case = database.create_case_from_incident(incident_id, actor)
+    except database.IncidentCaseConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if case is None:
+        raise HTTPException(status_code=404, detail="not found")
+    await broadcast("feed", {
+        "tag": "iris",
+        "level": "",
+        "text": f"Case {case['id']} created from incident {incident_id}",
+        "ts": _now_iso(),
+    })
+    return case
+
+
 @router.post("/cases", status_code=201)
-async def create_case(body: CreateCaseRequest):
+async def create_case(
+    body: CreateCaseRequest,
+    actor: dict[str, Any] = Depends(require_analyst),
+):
     title = (body.title or "").strip()
     if not title:
         raise HTTPException(status_code=400, detail="title required")
-    case = database.create_case(title, body.severity)
+    case = database.create_case(title, body.severity, actor)
     await broadcast("feed", {
         "tag": "iris", "level": "", "text": f"Case {case['id']} created: {title}", "ts": _now_iso()
     })
@@ -144,10 +261,20 @@ async def create_case(body: CreateCaseRequest):
 
 
 @router.patch("/cases/{case_id}")
-async def update_case(case_id: str, body: UpdateCaseRequest):
+async def update_case(
+    case_id: str,
+    body: UpdateCaseRequest,
+    actor: dict[str, Any] = Depends(require_analyst),
+):
     if body.status and body.status not in {"open", "investigating", "closed"}:
         raise HTTPException(status_code=400, detail="invalid status")
-    case = database.update_case(case_id, body.status, body.owner, body.note)
+    case = database.update_case(
+        case_id,
+        actor,
+        status=body.status,
+        owner=body.owner,
+        note=body.note,
+    )
     if case is None:
         raise HTTPException(status_code=404, detail="not found")
     await broadcast("feed", {
@@ -157,6 +284,43 @@ async def update_case(case_id: str, body: UpdateCaseRequest):
         "ts": _now_iso(),
     })
     return case
+
+
+@router.get("/cases/{case_id}/history")
+def get_case_history(
+    case_id: str,
+    limit: int = Query(default=100, ge=1, le=500),
+):
+    history = database.get_audit_history("case", case_id, limit)
+    if not database.case_exists(case_id):
+        raise HTTPException(status_code=404, detail="not found")
+    return history
+
+
+@router.post("/cases/{case_id}/evidence", status_code=201)
+async def add_case_evidence(
+    case_id: str,
+    body: CreateEvidenceRequest,
+    actor: dict[str, Any] = Depends(require_analyst),
+):
+    title = body.title.strip()
+    if not title:
+        raise HTTPException(status_code=422, detail="evidence title required")
+    evidence = database.add_case_evidence(
+        case_id,
+        title,
+        str(body.uri),
+        body.description.strip() if body.description else None,
+        actor,
+    )
+    if evidence is None:
+        raise HTTPException(status_code=404, detail="case not found")
+    return evidence
+
+
+@router.get("/audit")
+def get_audit_log(limit: int = Query(default=100, ge=1, le=500)):
+    return database.get_audit_history(limit=limit)
 
 
 @router.get("/volume")
@@ -174,7 +338,16 @@ def get_csf():
 @router.get("/network")
 def get_network():
     state = database.get_application_state()
-    return {"nodes": state["networkNodes"], "links": state["networkLinks"]}
+    nodes = [
+        node for node in state["networkNodes"]
+        if node["label"].casefold() not in {"splunk", "iris"}
+    ]
+    node_ids = {node["id"] for node in nodes}
+    links = [
+        link for link in state["networkLinks"]
+        if all(node_id in node_ids for node_id in link)
+    ]
+    return {"nodes": nodes, "links": links}
 
 
 @router.post("/search")
@@ -229,23 +402,10 @@ def get_assets():
 
 @router.post("/assets/{asset_id}/isolate")
 async def toggle_asset_isolation(asset_id: str):
-    def toggle(state):
-        asset = next((item for item in state["assets"] if item["id"] == asset_id), None)
-        if asset is not None:
-            asset["status"] = "online" if asset["status"] == "isolated" else "isolated"
-        return asset
-
-    asset = database.update_application_state(toggle)
-    if asset is None:
-        raise HTTPException(status_code=404, detail="not found")
-    isolated = asset["status"] == "isolated"
-    await broadcast("feed", {
-        "tag": "edr",
-        "level": "warn" if isolated else "",
-        "text": f"Host {asset['hostname']} {'ISOLATED from network' if isolated else 'restored to network'}",
-        "ts": _now_iso(),
-    })
-    return asset
+    raise HTTPException(
+        status_code=410,
+        detail="Local isolation simulation is disabled; use the confirmed shuffle response action",
+    )
 
 
 @router.get("/playbooks")
@@ -337,22 +497,10 @@ def get_entity(value: str):
 
 @router.post("/block/{value:path}")
 async def toggle_block(value: str):
-    normalized = value.lower()
-    def toggle(state):
-        if normalized in state["blocklist"]:
-            state["blocklist"].remove(normalized)
-            return False
-        state["blocklist"].add(normalized)
-        return True
-
-    blocked = database.update_application_state(toggle)
-    await broadcast("feed", {
-        "tag": "fw",
-        "level": "warn" if blocked else "",
-        "text": f"Firewall rule {'ADDED: block' if blocked else 'REMOVED: unblock'} {value}",
-        "ts": _now_iso(),
-    })
-    return {"value": value, "blocked": blocked}
+    raise HTTPException(
+        status_code=410,
+        detail="Local blocklist simulation is disabled; use the confirmed shuffle response action",
+    )
 
 
 @router.get("/geo")

@@ -1,0 +1,801 @@
+{
+  "generated_at": "2026-11-04",
+  "rules": [
+    {
+      "id": 5001,
+      "name": "Cron persistence modification",
+      "mitre": "T1053.003",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5002,
+      "name": "Systemd unit file creation",
+      "mitre": "T1543.002",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5003,
+      "name": "WMI persistence subscription",
+      "mitre": "T1546.003",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5004,
+      "name": "Registry run key modification",
+      "mitre": "T1547.001",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5005,
+      "name": "Startup folder modification",
+      "mitre": "T1547.001",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5006,
+      "name": "UAC bypass via fodhelper",
+      "mitre": "T1548.002",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5007,
+      "name": "Token manipulation / impersonation",
+      "mitre": "T1134",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5008,
+      "name": "LSASS memory dump",
+      "mitre": "T1003.001",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5009,
+      "name": "SAM or NTDS access",
+      "mitre": "T1003.002",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5010,
+      "name": "Kerberoasting tooling",
+      "mitre": "T1558.003",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5011,
+      "name": "Discovery burst (net/nltest/whoami)",
+      "mitre": "T1087",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5012,
+      "name": "PsExec remote execution",
+      "mitre": "T1569.002",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5013,
+      "name": "WinRM remote execution",
+      "mitre": "T1021.006",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5014,
+      "name": "RDP session initiation",
+      "mitre": "T1021.001",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5015,
+      "name": "Shadow copy deletion",
+      "mitre": "T1490",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5016,
+      "name": "Mass file encryption indicator",
+      "mitre": "T1486",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5017,
+      "name": "Service stop for impact",
+      "mitre": "T1489",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5018,
+      "name": "Archive then upload",
+      "mitre": "T1560",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5019,
+      "name": "DNS anomaly / beaconing",
+      "mitre": "T1071.004",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 5020,
+      "name": "Credential file access",
+      "mitre": "T1552.001",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 4301,
+      "name": "Encoded or hidden PowerShell process",
+      "mitre": "T1059.001",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 5301,
+      "name": "Windows command shell execution",
+      "mitre": "T1059.003",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 5302,
+      "name": "Malicious file execution from temp",
+      "mitre": "T1204.002",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 4002,
+      "name": "Download piped to shell",
+      "mitre": "T1105",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 4003,
+      "name": "Possible crypto miner",
+      "mitre": "T1496",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 4001,
+      "name": "Possible reverse shell",
+      "mitre": "T1059.004",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 1001,
+      "name": "SSH authentication failed",
+      "mitre": "T1110.001",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 1002,
+      "name": "SSH login attempt with invalid user",
+      "mitre": "T1110.001",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 1003,
+      "name": "Direct root login over SSH",
+      "mitre": "T1021.004",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 2002,
+      "name": "sudo authentication failure",
+      "mitre": "T1548.003",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 4004,
+      "name": "SUID bit set via chmod",
+      "mitre": "T1548.001",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 4202,
+      "name": "Member added to the local Administrators group",
+      "mitre": "T1098",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 4302,
+      "name": "LOLBin process uses download or script execution arguments",
+      "mitre": "T1218",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 4303,
+      "name": "Process accesses LSASS with high-privilege rights",
+      "mitre": "T1003.001",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5009,
+      "name": "SAM or NTDS access",
+      "mitre": "T1003.002",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 5107,
+      "name": "Kerberos service ticket uses RC4",
+      "mitre": "T1558.003",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5108,
+      "name": "Kerberos account without pre-authentication",
+      "mitre": "T1558.004",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5129,
+      "name": "Registry utility saves the SAM hive",
+      "mitre": "T1003.002",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 5130,
+      "name": "Directory services utility uses IFM mode",
+      "mitre": "T1003.003",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 5131,
+      "name": "Windows Credential Manager enumeration",
+      "mitre": "T1555.004",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 5132,
+      "name": "Audit record references the Linux shadow file",
+      "mitre": "T1003.008",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5133,
+      "name": "Audit record references an SSH private key",
+      "mitre": "T1552.004",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5125,
+      "name": "PowerShell changes real-time protection settings",
+      "mitre": "T1562.001",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5126,
+      "name": "PowerShell references an endpoint-protection exclusion",
+      "mitre": "T1562.001",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5127,
+      "name": "PowerShell changes script-block logging policy",
+      "mitre": "T1562.001",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5128,
+      "name": "Audit record shows audit service disabled",
+      "mitre": "T1562.012",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5136,
+      "name": "Nltest queries domain controller discovery",
+      "mitre": "T1018",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 5137,
+      "name": "Net command enumerates domain administrators",
+      "mitre": "T1069.002",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 5141,
+      "name": "Nmap network scanner execution",
+      "mitre": "T1046",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 5109,
+      "name": "WMI process execution utility",
+      "mitre": "T1047",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 5110,
+      "name": "MSHTA launches remote or script content",
+      "mitre": "T1218.005",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 5111,
+      "name": "Regsvr32 references a scriptlet handler",
+      "mitre": "T1218.010",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 5112,
+      "name": "Rundll32 uses a script or URL handler",
+      "mitre": "T1218.011",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 5113,
+      "name": "Windows Installer references remote package",
+      "mitre": "T1218.007",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 5114,
+      "name": "Script host references remote content",
+      "mitre": "T1059.007",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 5115,
+      "name": "InstallUtil runs an uninstall action",
+      "mitre": "T1218.004",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 5116,
+      "name": "BITSAdmin creates a remote transfer",
+      "mitre": "T1197",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 5117,
+      "name": "MSBuild invoked on a user-writable project",
+      "mitre": "T1127.001",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 5118,
+      "name": "Office process launches a script interpreter",
+      "mitre": "T1059",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 5139,
+      "name": "Taskkill targets an endpoint security process",
+      "mitre": "T1562.001",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 5140,
+      "name": "Vssadmin requests shadow-copy deletion",
+      "mitre": "T1490",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 5101,
+      "name": "Built-in Administrator account logs in over RDP",
+      "mitre": "T1021.001",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5102,
+      "name": "Remote interactive logon targets an unknown account",
+      "mitre": "T1110.001",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5103,
+      "name": "Process supplied alternate credentials",
+      "mitre": "T1078",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5104,
+      "name": "New-credentials network logon",
+      "mitre": "T1078",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5134,
+      "name": "PsExec utility launched",
+      "mitre": "T1569.002",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 5135,
+      "name": "Windows Remote Management provider process",
+      "mitre": "T1021.006",
+      "tactic": "Unknown",
+      "source": "process",
+      "fields": []
+    },
+    {
+      "id": 5106,
+      "name": "Windows account enabled",
+      "mitre": "T1098",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5119,
+      "name": "Scheduled task contains script execution",
+      "mitre": "T1053.005",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5120,
+      "name": "Scheduled task action uses a user-writable path",
+      "mitre": "T1053.005",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5121,
+      "name": "New service image uses a user-writable path",
+      "mitre": "T1543.003",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5122,
+      "name": "Audit record references a cron configuration path",
+      "mitre": "T1053.003",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5123,
+      "name": "Audit record references a systemd unit path",
+      "mitre": "T1543.002",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5138,
+      "name": "Sysmon reports a Run key value change",
+      "mitre": "T1547.001",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5105,
+      "name": "Special privileges assigned at logon",
+      "mitre": "T1078",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5124,
+      "name": "Linux sudo starts an interactive root shell",
+      "mitre": "T1548.003",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5201,
+      "name": "Scanner user agent or sensitive web path",
+      "mitre": "T1595.002",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5202,
+      "name": "Repeated web not-found responses from one source",
+      "mitre": "T1595.003",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5203,
+      "name": "High-volume DNS queries from one source",
+      "mitre": "T1590.002",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5204,
+      "name": "Inbound email with credential-harvesting URL indicators",
+      "mitre": "T1598.003",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5205,
+      "name": "Repeated sensitive-path requests from one web client",
+      "mitre": "T1594",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5206,
+      "name": "Repeated host software information endpoint requests",
+      "mitre": "T1592.002",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5207,
+      "name": "Repeated employee directory and contact page requests",
+      "mitre": "T1589.003",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5208,
+      "name": "Repeated organization location and relationship page requests",
+      "mitre": "T1591.001",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5209,
+      "name": "Inbound firewall source scans multiple destination IP addresses",
+      "mitre": "T1595.001",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 5210,
+      "name": "Firewall source scans multiple destination ports on one host",
+      "mitre": "T1595.001",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 4305,
+      "name": "Scheduled task created",
+      "mitre": "T1053.005",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 4306,
+      "name": "Windows Security audit log cleared",
+      "mitre": "T1070.001",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 4304,
+      "name": "Windows service installed",
+      "mitre": "T1543.003",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 4201,
+      "name": "Windows account created",
+      "mitre": "T1136.001",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 4102,
+      "name": "PowerShell script retrieves remote content and dynamically executes it",
+      "mitre": "T1059.001",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": []
+    },
+    {
+      "id": 1100,
+      "name": "SSH brute force: repeated failures from same source",
+      "mitre": "T1110.001",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": [
+        "log",
+        "ip"
+      ]
+    },
+    {
+      "id": 1201,
+      "name": "Repeated Windows logon failures followed by success",
+      "mitre": "T1110.001",
+      "tactic": "Unknown",
+      "source": "log",
+      "fields": [
+        "EventID",
+        "IpAddress",
+        "TargetUserName",
+        "LogonType"
+      ]
+    }
+  ],
+  "summary": {
+    "total_rules": 93,
+    "unique_techniques": 65
+  }
+}

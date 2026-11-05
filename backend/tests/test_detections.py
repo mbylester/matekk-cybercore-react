@@ -10,16 +10,26 @@ def clear_correlation_state():
     detection_engine._hits.clear()
     detection_engine._windows_logon_failures.clear()
     detection_engine._sigma_hits.clear()
+    detection_engine._hit_watermarks.clear()
+    detection_engine._windows_logon_watermarks.clear()
+    detection_engine._sigma_watermarks.clear()
+    detection_engine.correlation_engine.reset()
     yield
     detection_engine._hits.clear()
     detection_engine._windows_logon_failures.clear()
     detection_engine._sigma_hits.clear()
+    detection_engine._hit_watermarks.clear()
+    detection_engine._windows_logon_watermarks.clear()
+    detection_engine._sigma_watermarks.clear()
+    detection_engine.correlation_engine.reset()
 
 
 def _analyze(monkeypatch, record):
     saved = []
     monkeypatch.setattr(detection_engine, "save_alert", lambda *args: saved.append(args))
     monkeypatch.setattr(detection_engine, "is_alert_suppressed", lambda *args: False)
+    monkeypatch.setattr(detection_engine, "match_event_indicators", lambda _event: [])
+    monkeypatch.setattr(detection_engine.rule_repository, "get_states", lambda *_args: {})
     record.setdefault("synthetic", True)
     event = normalize_event(record)
     batch = Batch(agent_id="endpoint-01", hostname="workstation-01", events=[event])
@@ -60,6 +70,168 @@ def test_office_parent_spawning_script_host_alerts_with_context(monkeypatch):
     assert "User=DEMO\\analyst" in saved[0][7]
     assert "ParentProcessId=1234" in saved[0][7]
     assert saved[0][9] is True
+
+
+def test_office_download_task_sequence_emits_explainable_correlation(monkeypatch):
+    office_count, office_alerts = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4688,
+            "Channel": "Security",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "NewProcessName": r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+                "ParentProcessName": r"C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE",
+                "SubjectUserName": "LAB\\analyst",
+                "CommandLine": "powershell.exe -NoProfile -File C:\\Lab\\report.ps1",
+            },
+        },
+    )
+    download_count, download_alerts = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4104,
+            "Channel": "Microsoft-Windows-PowerShell/Operational",
+            "timestamp": 1_800_000_030,
+            "EventData": {
+                "ScriptBlockText": "$client.DownloadString($uri); Invoke-Expression $content",
+            },
+            "Message": "PowerShell script block",
+        },
+    )
+    task_count, task_alerts = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4698,
+            "Channel": "Security",
+            "timestamp": 1_800_000_060,
+            "EventData": {"TaskName": "\\Lab\\Updater"},
+            "Message": "Scheduled task created",
+        },
+    )
+
+    assert office_count == 1
+    assert office_alerts[0][3] == 4101
+    assert download_count == 1
+    assert download_alerts[0][3] == 4102
+    assert task_count == 2
+    assert [alert[3] for alert in task_alerts] == [4305, 9201]
+    assert "Stages=4101,4102,4305" in task_alerts[1][7]
+    assert "MITRE=T1059.001,T1053.005" in task_alerts[1][7]
+    assert task_alerts[1][9] is True
+
+
+def test_encoded_powershell_sigma_rule_matches_normalized_process(monkeypatch):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "source": "process",
+            "source_type": "process",
+            "platform": "windows",
+            "channel": "Security",
+            "event_id": 4688,
+            "process_name": r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+            "command_line": "powershell.exe -EncodedCommand VABFAFMAVA==",
+            "user": "LAB\\test-user",
+            "log": "Synthetic encoded PowerShell process creation",
+        },
+    )
+
+    assert count == 1
+    assert saved[0][3] == 4301
+
+
+@pytest.mark.parametrize(
+    ("channel", "event_id", "image_field", "command_line"),
+    [
+        ("Security", 4688, "NewProcessName", "nmap.exe -sV 192.0.2.10"),
+        (
+            "Microsoft-Windows-Sysmon/Operational",
+            1,
+            "Image",
+            "nmap.exe -sn 192.0.2.10",
+        ),
+    ],
+)
+def test_nmap_process_creation_matches_all_scan_flags_and_sources(
+    monkeypatch, channel, event_id, image_field, command_line
+):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": event_id,
+            "Channel": channel,
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                image_field: r"C:\Program Files (x86)\Nmap\nmap.exe",
+                "CommandLine": command_line,
+                "SubjectUserName": "LAB\\analyst",
+            },
+            "Message": "Synthetic Nmap process creation",
+        },
+    )
+
+    assert count == 1
+    assert saved[0][3:6] == (5141, 3, "Nmap network scanner execution")
+    assert "MITRE=T1046" in saved[0][7]
+
+
+@pytest.mark.parametrize(
+    "source_ip_field",
+    [
+        "SourceNetworkAddress",
+        "SourceIp",
+        "SourceAddress",
+        "ClientIP",
+        "RemoteIP",
+        "source-ip",
+        "src-ip",
+        "client_addr",
+        "RemoteAddress",
+    ],
+)
+def test_alert_captures_source_ip_aliases_without_using_destination(
+    monkeypatch, source_ip_field
+):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4688,
+            "Channel": "Security",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "NewProcessName": r"C:\Program Files (x86)\Nmap\nmap.exe",
+                "CommandLine": "nmap.exe -sV 192.0.2.10",
+                source_ip_field: "203.0.113.25",
+                "DestinationIp": "192.0.2.10",
+            },
+            "Message": "Synthetic Nmap process creation",
+        },
+    )
+
+    assert count == 1
+    assert saved[0][6] == "203.0.113.25"
+    assert "203.0.113.25" in saved[0][7]
+
+
+def test_destination_only_ip_is_not_stored_as_alert_source_ip(monkeypatch):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4688,
+            "Channel": "Security",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "NewProcessName": r"C:\Program Files (x86)\Nmap\nmap.exe",
+                "CommandLine": "nmap.exe -sV 192.0.2.10",
+                "DestinationIp": "192.0.2.10",
+            },
+            "Message": "Synthetic Nmap process creation",
+        },
+    )
+
+    assert count == 1
+    assert saved[0][6] is None
 
 
 def test_benign_process_lookalikes_do_not_alert(monkeypatch):
@@ -291,6 +463,51 @@ def test_ssh_failures_outside_sixty_seconds_do_not_complete_correlation(monkeypa
     all_saved.extend(saved)
 
     assert not any(alert[3] == 1100 for alert in all_saved)
+
+
+def test_ssh_frequency_correlation_accepts_late_but_not_stale_events(monkeypatch):
+    records = [
+        (100, "Failed password for demo from 192.0.2.10"),
+        (140, "Failed password for demo from 192.0.2.10"),
+        (145, "Failed password for demo from 192.0.2.10"),
+        (149, "Failed password for demo from 192.0.2.10"),
+    ]
+    for timestamp, message in records:
+        _, saved = _analyze(
+            monkeypatch,
+            {"platform": "linux", "timestamp": timestamp, "log": message},
+        )
+        assert all(alert[3] != 1100 for alert in saved)
+
+    _, stale = _analyze(
+        monkeypatch,
+        {
+            "platform": "linux",
+            "timestamp": 28,
+            "log": "Failed password for demo from 192.0.2.10",
+        },
+    )
+    assert all(alert[3] != 1100 for alert in stale)
+
+    _, final = _analyze(
+        monkeypatch,
+        {
+            "platform": "linux",
+            "timestamp": 159,
+            "log": "Failed password for demo from 192.0.2.10",
+        },
+    )
+    assert [alert[3] for alert in final] == [1001, 1100]
+
+    _, stale_after_trigger = _analyze(
+        monkeypatch,
+        {
+            "platform": "linux",
+            "timestamp": 28,
+            "log": "Failed password for demo from 192.0.2.10",
+        },
+    )
+    assert all(alert[3] != 1100 for alert in stale_after_trigger)
 
 
 def test_repeated_windows_failures_outside_five_minutes_do_not_correlate(monkeypatch):
@@ -815,13 +1032,13 @@ def test_windows_account_creation_requires_event_4720_and_target(monkeypatch):
     count, saved = _analyze(
         monkeypatch,
         {
-            "EventID": 4722,
+            "EventID": 4738,
             "Channel": "Security",
             "EventData": {
                 "SubjectUserName": "LAB\\admin",
                 "TargetUserName": "lab-user",
             },
-            "Message": "An account was enabled.",
+            "Message": "Account properties were changed.",
         },
     )
     assert count == 0
@@ -881,5 +1098,296 @@ def test_non_admin_group_membership_change_is_not_flagged(monkeypatch):
         },
     )
 
+    assert count == 0
+    assert saved == []
+
+
+def test_t1087_account_discovery_alerts_and_benign_net_use_does_not(monkeypatch):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4688,
+            "Channel": "Security",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "NewProcessName": r"C:\Windows\System32\net.exe",
+                "CommandLine": "net user /domain",
+                "SubjectUserName": "LAB\\analyst",
+            },
+        },
+    )
+    assert count == 1
+    assert saved[0][3] == 5011
+    assert "MITRE=T1087" in saved[0][7]
+
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4688,
+            "Channel": "Security",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "NewProcessName": r"C:\Windows\System32\net.exe",
+                "CommandLine": "net use Z: \\\\server\\share",
+                "SubjectUserName": "LAB\\analyst",
+            },
+        },
+    )
+    assert count == 0
+    assert saved == []
+
+
+def test_t1486_data_encrypted_for_impact_alerts_and_benign_cipher_does_not(
+    monkeypatch,
+):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4688,
+            "Channel": "Security",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "NewProcessName": r"C:\Windows\System32\cipher.exe",
+                "CommandLine": "cipher /e /s:C:\\Users\\demo\\Documents",
+                "SubjectUserName": "LAB\\analyst",
+            },
+        },
+    )
+    assert count == 1
+    assert saved[0][3] == 5016
+    assert "MITRE=T1486" in saved[0][7]
+
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4688,
+            "Channel": "Security",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "NewProcessName": r"C:\Windows\System32\cipher.exe",
+                "CommandLine": "cipher /w:C:\\temp",
+                "SubjectUserName": "LAB\\analyst",
+            },
+        },
+    )
+    assert count == 0
+    assert saved == []
+
+
+def test_t1489_service_stop_alerts_and_benign_net_start_does_not(monkeypatch):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4688,
+            "Channel": "Security",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "NewProcessName": r"C:\Windows\System32\net.exe",
+                "CommandLine": "net stop spooler",
+                "SubjectUserName": "LAB\\administrator",
+            },
+        },
+    )
+    assert count == 1
+    assert saved[0][3] == 5017
+    assert "MITRE=T1489" in saved[0][7]
+
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4688,
+            "Channel": "Security",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "NewProcessName": r"C:\Windows\System32\net.exe",
+                "CommandLine": "net start spooler",
+                "SubjectUserName": "LAB\\administrator",
+            },
+        },
+    )
+    assert count == 0
+    assert saved == []
+
+
+def test_t1546_003_wmi_event_subscription_alerts_and_benign_wmic_does_not(
+    monkeypatch,
+):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4688,
+            "Channel": "Security",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "NewProcessName": r"C:\Windows\System32\wbem\wmic.exe",
+                "CommandLine": (
+                    'wmic /namespace:\\\\root\\subscription path __EventFilter create '
+                    'name="malicious",EventNameSpace="root\\cimv2"'
+                ),
+                "SubjectUserName": "LAB\\analyst",
+            },
+        },
+    )
+    assert count == 1
+    assert saved[0][3] == 5003
+    assert "MITRE=T1546.003" in saved[0][7]
+
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4688,
+            "Channel": "Security",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "NewProcessName": r"C:\Windows\System32\wbem\wmic.exe",
+                "CommandLine": "wmic computersystem get totalphysicalmemory",
+                "SubjectUserName": "LAB\\analyst",
+            },
+        },
+    )
+    assert count == 0
+    assert saved == []
+
+
+def test_t1548_002_uac_bypass_alerts_and_benign_eventvwr_does_not(monkeypatch):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4688,
+            "Channel": "Security",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "NewProcessName": r"C:\Windows\System32\fodhelper.exe",
+                "CommandLine": "fodhelper.exe",
+                "SubjectUserName": "LAB\\analyst",
+            },
+        },
+    )
+    assert count == 1
+    assert saved[0][3] == 5006
+    assert "MITRE=T1548.002" in saved[0][7]
+
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4688,
+            "Channel": "Security",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "NewProcessName": r"C:\Windows\System32\eventvwr.exe",
+                "CommandLine": "eventvwr.exe",
+                "SubjectUserName": "LAB\\analyst",
+            },
+        },
+    )
+    assert count == 0
+    assert saved == []
+
+
+def test_t1134_token_manipulation_alerts_and_benign_tasklist_does_not(monkeypatch):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4688,
+            "Channel": "Security",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "NewProcessName": r"C:\Windows\System32\runas.exe",
+                "CommandLine": 'runas /user:LAB\\administrator "cmd.exe"',
+                "SubjectUserName": "LAB\\analyst",
+            },
+        },
+    )
+    assert count == 1
+    assert saved[0][3] == 5007
+    assert "MITRE=T1134" in saved[0][7]
+
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4688,
+            "Channel": "Security",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "NewProcessName": r"C:\Program Files\Common Files\tasklist.exe",
+                "CommandLine": "tasklist.exe /v",
+                "SubjectUserName": "LAB\\analyst",
+            },
+        },
+    )
+    assert count == 0
+    assert saved == []
+
+
+def test_t1059_003_windows_command_shell_alerts_and_benign_powershell_does_not(
+    monkeypatch,
+):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4688,
+            "Channel": "Security",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "NewProcessName": r"C:\Windows\System32\cmd.exe",
+                "CommandLine": "cmd.exe /c dir",
+                "SubjectUserName": "LAB\\analyst",
+            },
+        },
+    )
+    assert count == 1
+    assert saved[0][3] == 5301
+    assert "MITRE=T1059.003" in saved[0][7]
+
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4688,
+            "Channel": "Security",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "NewProcessName": r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+                "CommandLine": "powershell.exe -NoProfile -File C:\Lab\report.ps1",
+                "SubjectUserName": "LAB\\analyst",
+            },
+        },
+    )
+    assert count == 0
+    assert saved == []
+
+
+def test_t1204_002_malicious_file_from_temp_alerts_and_benign_program_files_does_not(
+    monkeypatch,
+):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4688,
+            "Channel": "Security",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "NewProcessName": r"C:\Users\demo\AppData\Local\Temp\update.exe",
+                "CommandLine": "update.exe",
+                "SubjectUserName": "LAB\\demo",
+            },
+        },
+    )
+    assert count == 1
+    assert saved[0][3] == 5302
+    assert "MITRE=T1204.002" in saved[0][7]
+
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4688,
+            "Channel": "Security",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "NewProcessName": r"C:\Program Files\Microsoft\Update\update.exe",
+                "CommandLine": "update.exe /silent",
+                "SubjectUserName": "SYSTEM",
+            },
+        },
+    )
     assert count == 0
     assert saved == []

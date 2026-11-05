@@ -7,14 +7,16 @@ const COMMANDS = [
   { label: "Dashboard", to: "/" },
   { label: "Threat Map", to: "/threat-map" },
   { label: "Alerts", to: "/alerts" },
-  { label: "Detection Agents", to: "/detection-agents" },
+  { label: "Detection Center", to: "/attacker-detection" },
   { label: "Cases", to: "/cases" },
   { label: "Search (SIEM)", to: "/search" },
   { label: "MITRE ATT&CK", to: "/mitre" },
+  { label: "Reconnaissance Detection", to: "/reconnaissance" },
   { label: "Threat Intel (IOCs)", to: "/threat-intel" },
   { label: "Assets (EDR)", to: "/assets" },
   { label: "SOAR Playbooks", to: "/playbooks" },
-  { label: "Integrations", to: "/integrations" },
+  { label: "Workflow Builder", to: "/workflow-builder" },
+  { label: "SOAR Operations", to: "/soar" },
   { label: "NIST CSF 2.0", to: "/nist-csf" },
   { label: "Settings", to: "/settings" }
 ];

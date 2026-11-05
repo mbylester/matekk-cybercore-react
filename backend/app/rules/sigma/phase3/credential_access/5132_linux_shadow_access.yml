@@ -1,0 +1,43 @@
+title: Audit record references the Linux shadow file
+id: 93f3f2f4-edde-5075-9b97-e3bf27a7b9f9
+rule_id: 5132
+description: Surfaces Linux audit records referencing /etc/shadow for credential-access review.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1003.008/
+falsepositives:
+  - Package management, account maintenance, and approved security auditing.
+tags:
+  - attack.t1003.008
+level: high
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection:
+    log|contains: /etc/shadow
+  condition: selection
+mitre:
+  id: T1003.008
+  name: /etc/passwd and /etc/shadow
+required_fields:
+  - log
+severity_rationale:
+  - Access to password hashes is sensitive but legitimate account-management processes also read 
+    this file.
+benign_explanations:
+  - Package management, account maintenance, and approved security auditing.
+tuning:
+  - Confirm successful read syscall, process, user, and file permissions in full audit data.
+known_evasions:
+  - Reads are invisible unless suitable audit rules are deployed; alternate credential stores are 
+    not covered.
+test_events:
+  positive: phase3.5132.positive
+  negative: phase3.5132.negative
+confidence_rationale: 'Low confidence: audit record references the linux shadow file is a weak standalone
+  indicator and intent requires host, identity, or sequence context.'

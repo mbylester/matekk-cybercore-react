@@ -1,8 +1,12 @@
 # Tools and Implementation Roadmap
 
-This is the consolidated implementation plan for MATEKK CYBERCORE. It combines
-the proposed 12-step tool list with the current repository roadmap, notes
-completed work, and avoids adding infrastructure before the project needs it.
+This document records implementation history and technology-specific planning
+for MATEKK CYBERCORE. For the current approval-gated product sequence, use the
+[Unified Security Platform Roadmap](./UNIFIED_SECURITY_PLATFORM_ROADMAP.md).
+Detection evidence and open gaps are tracked in the
+[Detection Capability Gap Register](./detection/DETECTION_GAP_REGISTER.md).
+Avoid treating earlier recommendations in this historical plan as the current
+execution order.
 
 ## Current starting point
 
@@ -99,14 +103,14 @@ remain optional until there is a concrete need.
 
 ### 3. Add analyst identity and authorization
 
-**Status: Not started**
+**Status: Initial local OIDC sign-in and analyst/admin API role checks implemented; audit and production hardening remain**
 
 **Tools**
 
 - OAuth2/OIDC.
-- Keycloak if the project needs a self-hosted identity provider, SSO, or
-  multiple applications; otherwise start with a well-maintained application
-  authentication library and secure server-side sessions.
+- Keycloak is available as an optional localhost-only Compose service with a
+  development realm/client; see `docs/KEYCLOAK_LOCAL_SETUP.md`. It is not yet
+  connected to the React app or FastAPI.
 - Role-based access control in FastAPI.
 - PostgreSQL audit records for security-sensitive actions.
 
@@ -115,11 +119,14 @@ remain optional until there is a concrete need.
 - Keep analyst sign-in separate from machine/agent ingestion credentials.
 - Define roles before exposing write actions such as closing alerts, changing
   cases, or isolating assets.
-- Audit who performed sensitive changes and when.
+- Audit who performed sensitive changes and when; identity-attributed audit
+  history is still outstanding.
 - Do not store provider secrets or API keys in frontend code.
 - Enable authentication and role checks on dashboard and detection read/write
   routes before making the service available to untrusted users. The existing
   `SIEM_KEY` remains a separate machine-ingestion credential.
+- Never treat the local Keycloak service or its development settings as
+  production-ready identity infrastructure.
 
 ### 4. Collect and ingest security events
 
@@ -316,8 +323,9 @@ remain optional until there is a concrete need.
 ### Step 1 and Step 2 implementation notes (2026-10-27)
 
 - Step 1's frontend-facing FastAPI routes and response shapes remain in place;
-  search explicitly remains a stub for the later search/investigation phase.
-  The frontend search client now reports non-success HTTP responses instead of
+  at that date, search remained a stub for the later search/investigation
+  phase. Step 7 below now records the PostgreSQL-backed implementation.
+  The frontend search client reports non-success HTTP responses instead of
   silently trying to parse them as successful results.
 - Step 2 now stores mutable dashboard state in PostgreSQL's
   `application_state` JSON document. This keeps the current API shapes and
@@ -416,7 +424,7 @@ remain optional until there is a concrete need.
 
 ### 8. Manage alerts and cases
 
-**Status: Partially complete**
+**Status: Partially complete; cases, alert links, evidence references, status history, and identity-attributed audit events persist**
 
 **Tools**
 
@@ -426,18 +434,25 @@ remain optional until there is a concrete need.
 
 **Work and exit criteria**
 
-- A basic dashboard case workflow exists, but it uses in-memory mock data.
-  Detection alerts are stored separately in PostgreSQL and are not yet
-  integrated into the dashboard case workflow.
-- Link alerts to cases and store status history, ownership, notes, and evidence
-  references.
-- Add audit history and authorization to analyst actions.
+- The internal FastAPI/PostgreSQL workflow stores cases, notes, and evidence
+  URL references. Alerts can be linked to one case and are shown in case
+  details.
+- Case and alert status transitions are recorded as history. Case creation,
+  owner changes, notes, alert links, and evidence additions are recorded in the
+  audit log with the authenticated Keycloak subject and username.
+- Fine-grained authorization beyond the shared `analyst`/`admin` role check
+  remains outstanding. Existing records are not backfilled with historical
+  status transitions or actors.
 - Choose either an internal case system or an external system of record; avoid
   silently maintaining conflicting copies.
+- The internal case system remains the selected source of truth for this
+  prototype. Keycloak protects analyst APIs with `analyst`/`admin` roles;
+  per-case authorization, retention policy, and immutable external audit
+  shipping remain future hardening work.
 
 ### 9. Integrate response and threat intelligence
 
-**Status: Not started; dashboard integrations are simulated**
+**Status: Partially implemented; explicit AbuseIPDB lookups and confirmed Shuffle webhook actions are available when configured**
 
 **Tools**
 
@@ -453,13 +468,25 @@ remain optional until there is a concrete need.
 
 **Work and exit criteria**
 
+- AbuseIPDB credentials are server-side. An analyst must explicitly request
+  enrichment; only globally routable IP addresses are accepted, and
+  internal/private indicators are never sent. Successful results retain source,
+  confidence, lookup time, expiration, provider evidence, and requesting
+  identity in PostgreSQL.
+- Shuffle accepts confirmed IP-block and managed-agent host-isolation requests
+  only when its HTTPS production webhook is configured. Each request requires analyst
+  authorization, a reason, typed `EXECUTE` confirmation, an enrolled/observed
+  target, and identity-attributed audit records. A successful webhook response
+  means accepted for processing, not that containment completed; analysts must
+  verify the Shuffle execution and resulting control state.
+- The previous local block/isolation toggles now return HTTP 410 rather than
+  claiming simulated state as a real containment result.
+- Shuffle actions, AbuseIPDB response/error handling, privacy gates, and
+  persistence need continued integration testing with approved provider
+  credentials and a non-production workflow. Other providers and direct EDR or
+  firewall connectors are not configured.
 - Keep provider credentials on the server in environment-specific secret
-  storage.
-- Record source, confidence, lookup time, expiration, and evidence for each
-  enriched indicator.
-- Avoid submitting internal/private indicators externally without approval.
-- Require authorization, confirmation where appropriate, audit logging, and
-  clear error handling for containment actions.
+  storage. Do not send internal/private indicators externally.
 
 ### 10. Store evidence and attachments
 
@@ -525,19 +552,11 @@ remain optional until there is a concrete need.
 
 ## Keep the initial stack small
 
-Recommended next priorities:
-
-1. Complete Step 2 by moving dashboard/case data to PostgreSQL and validating
-   restart persistence.
-2. Complete Step 3 analyst authentication, role authorization, and audit
-   logging before any network-accessible deployment.
-3. Harden Step 4 ingestion, document its contract, and add a collector only
-   when there is a real event source to connect.
-4. Normalize event data and expand tested detections with accurate ATT&CK
-   mappings.
-5. Add OpenSearch, Redis Streams, Kafka, Keycloak, MinIO, Celery, and the
-   observability stack only when a concrete feature or measured operational
-   need justifies them.
+Current execution order is maintained in the
+[Unified Security Platform Roadmap](./UNIFIED_SECURITY_PLATFORM_ROADMAP.md).
+This document contains historical status notes that may predate later
+implementation; verify current code and tests before using an individual
+status statement as deployment evidence.
 
 Docker Compose is already present, but its sample credentials and disabled
 OpenSearch security are for local development only and must not be exposed as

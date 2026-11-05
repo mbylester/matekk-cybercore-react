@@ -1,0 +1,25 @@
+title: PowerShell script retrieves remote content and dynamically executes it
+id: 00000000-0000-4000-8000-000000004102
+rule_id: 4102
+description: Detects a PowerShell script block that combines remote retrieval with dynamic execution.
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references: []
+falsepositives: [Approved deployment scripts that download and execute signed internal content.]
+tags: [attack.t1059.001]
+level: high
+severity_override: 8
+logsource: {product: windows, service: powershell, category: ps_script}
+detection:
+  download:
+    ScriptBlockText|re: '(?i)\b(?:Invoke-WebRequest|Invoke-RestMethod|Start-BitsTransfer|DownloadString|DownloadFile)\b|System\.Net\.WebClient'
+  execute:
+    ScriptBlockText|re: '(?i)\b(?:Invoke-Expression|IEX)\b|\[scriptblock\]\s*::\s*Create'
+  condition: download and execute
+mitre: {id: T1059.001, name: PowerShell}
+required_fields: [EventID, Channel, ScriptBlockText]
+severity_rationale: Combining remote content retrieval with dynamic execution reduces review opportunities but may be legitimate automation.
+benign_explanations: [Approved deployment and software installation scripts.]
+tuning: [Review script signer, URL, parent process, user, and approved management tooling.]

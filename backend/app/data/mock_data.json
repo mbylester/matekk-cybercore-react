@@ -256,24 +256,10 @@
       "kind": "core"
     },
     {
-      "id": "n4",
-      "x": 78,
-      "y": 22,
-      "label": "Splunk",
-      "kind": "safe"
-    },
-    {
       "id": "n5",
       "x": 82,
       "y": 50,
       "label": "SOAR",
-      "kind": "safe"
-    },
-    {
-      "id": "n6",
-      "x": 78,
-      "y": 78,
-      "label": "IRIS",
       "kind": "safe"
     },
     {
@@ -295,15 +281,7 @@
     ],
     [
       "n3",
-      "n4"
-    ],
-    [
-      "n3",
       "n5"
-    ],
-    [
-      "n3",
-      "n6"
     ],
     [
       "n3",
@@ -311,11 +289,6 @@
     ]
   ],
   "feedLines": [
-    {
-      "tag": "splunk",
-      "text": "4625 EventCode x3 burst from 185.234.219.47 -> jsmith",
-      "level": ""
-    },
     {
       "tag": "soar",
       "text": "Playbook 'Credential Compromise Response' triggered",
@@ -327,11 +300,6 @@
       "level": "warn"
     },
     {
-      "tag": "iris",
-      "text": "Case C-047 updated by Incident Responder",
-      "level": ""
-    },
-    {
       "tag": "net",
       "text": "C2 beacon interval confirmed — 203.0.113.99:443 every ~30s",
       "level": "crit"
@@ -340,11 +308,6 @@
       "tag": "soar",
       "text": "VirusTotal enrichment complete — 42/71 engines flagged",
       "level": "crit"
-    },
-    {
-      "tag": "splunk",
-      "text": "Correlation search 'Attacks Against My Host' — 2,084 events scanned",
-      "level": ""
     },
     {
       "tag": "iam",

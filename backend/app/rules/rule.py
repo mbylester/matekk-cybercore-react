@@ -61,54 +61,30 @@ def _windows_event_evidence(event: LogEvent) -> str:
     return "; ".join(fields)
 
 
-RULES = [
-    dict(id=1001, level=3, source="log", platform="linux", desc="SSH authentication failed", group="ssh_fail",
-         required_fields=["log"],
-         rx=r"Failed password for (?:invalid user )?(?P<user>\S+) from (?P<ip>[0-9a-fA-F.:]+)"),
-    dict(id=1002, level=4, source="log", platform="linux", desc="SSH login attempt with invalid user", group="ssh_fail",
-         required_fields=["log"],
-         rx=r"Invalid user (?P<user>\S+) from (?P<ip>[0-9a-fA-F.:]+)"),
-    dict(id=1003, level=8, source="log", platform="linux", desc="Direct root login over SSH",
-         required_fields=["log"],
-         mitre={"id": "T1021.004", "name": "SSH"},
-         rx=r"Accepted (?:password|publickey) for root from (?P<ip>[0-9a-fA-F.:]+)"),
-    dict(id=2002, level=7, source="log", platform="linux", desc="sudo authentication failure",
-         required_fields=["log"],
-         rx=r"sudo:.*(authentication failure|incorrect password)"),
-    dict(id=2001, level=5, source="log", platform="linux", desc="sudo command executed",
-         required_fields=["log"],
-         rx=r"sudo:.*COMMAND="),
-    dict(id=3002, level=12, source="fim", platform="linux", desc="Critical system file changed",
-         required_fields=["log"],
-         rx=r"^(modified|created|deleted|creation_time_changed): /etc/(passwd|shadow|sudoers|ssh/sshd_config)"),
-    dict(id=4001, level=13, source="process", platform="linux", desc="Possible reverse shell",
-         required_fields=["log"],
-         mitre={"id": "T1059.004", "name": "Unix Shell"},
-         rx=r"(/dev/tcp/|\bnc(at)?\b.*\s-e\s|\bsocat\b.*exec:)"),
-    dict(id=4002, level=10, source="process", platform="linux", desc="Download piped to shell",
-         required_fields=["log"],
-         mitre={"id": "T1105", "name": "Ingress Tool Transfer"},
-         rx=r"(curl|wget)\b.*\|\s*(ba|z)?sh\b"),
-    dict(id=4003, level=10, source="process", platform="linux", desc="Possible crypto miner",
-         required_fields=["log"],
-         mitre={"id": "T1496", "name": "Resource Hijacking"},
-         rx=r"\b(xmrig|minerd|cpuminer)\b"),
-    dict(id=4004, level=8, source="process", platform="linux", desc="SUID bit set via chmod",
-         required_fields=["log"],
-         mitre={"id": "T1548.001", "name": "Setuid and Setgid"},
-         rx=r"\bchmod\b.*\b[0-7]?[4-7][0-7]{3}\b|\bchmod\b.*\+s\b"),
-    dict(
-        id=4102,
-        level=8,
-        source="log",
-        platform="windows",
-        desc="PowerShell script retrieves remote content and dynamically executes it",
-        matcher=_powershell_remote_download_and_execute,
-        evidence_builder=_windows_event_evidence,
-        required_fields=["EventID", "Channel", "ScriptBlockText"],
-        mitre={"id": "T1059.001", "name": "PowerShell"},
-    ),
-]
+RULES = []
+# Phase 3: additional behavior-based rules
+RULES.extend([
+    dict(id=5001, level=6, source="process", platform="linux", desc="Cron persistence modification", required_fields=["command_line"], mitre={"id": "T1053.003", "name": "Cron"}, rx=r"crontab|/etc/cron|/var/spool/cron"),
+    dict(id=5002, level=7, source="process", platform="linux", desc="Systemd unit file creation", required_fields=["command_line"], mitre={"id": "T1543.002", "name": "Systemd Service"}, rx=r"systemctl\s+(enable|start)|/etc/systemd/system"),
+    dict(id=5003, level=8, source="process", platform="windows", desc="WMI persistence subscription", required_fields=["command_line"], mitre={"id": "T1546.003", "name": "WMI Event Subscription"}, rx=r"wmic.*subscription|__EventFilter|CommandLineEventConsumer"),
+    dict(id=5004, level=7, source="process", platform="windows", desc="Registry run key modification", required_fields=["command_line"], mitre={"id": "T1547.001", "name": "Registry Run Keys"}, rx=r"reg\s+add.*\\\\(Run|RunOnce)"),
+    dict(id=5005, level=6, source="process", platform="windows", desc="Startup folder modification", required_fields=["command_line"], mitre={"id": "T1547.001", "name": "Startup Folder"}, rx=r"\\\\Startup\\\\|shell:startup"),
+    dict(id=5006, level=9, source="process", platform="windows", desc="UAC bypass via fodhelper", required_fields=["command_line"], mitre={"id": "T1548.002", "name": "Bypass User Account Control"}, rx=r"fodhelper|eventvwr.*msc|sdclt"),
+    dict(id=5007, level=8, source="process", platform="windows", desc="Token manipulation / impersonation", required_fields=["command_line"], mitre={"id": "T1134", "name": "Access Token Manipulation"}, rx=r"runas|token.*impersonate|sekurlsa"),
+    dict(id=5008, level=9, source="process", platform="windows", desc="LSASS memory dump", required_fields=["command_line"], mitre={"id": "T1003.001", "name": "LSASS Memory"}, rx=r"lsass.*dump|procdump.*lsass|minidump"),
+    dict(id=5009, level=8, source="process", platform="windows", desc="SAM or NTDS access", required_fields=["command_line"], mitre={"id": "T1003.002", "name": "Security Account Manager"}, rx=r"sam|ntds\.dit|reg save.*sam"),
+    dict(id=5010, level=7, source="process", platform="windows", desc="Kerberoasting tooling", required_fields=["command_line"], mitre={"id": "T1558.003", "name": "Kerberoasting"}, rx=r"rubeus|kerberoast|GetUserSPNs"),
+    dict(id=5011, level=6, source="process", platform="windows", desc="Discovery burst (net/nltest/whoami)", required_fields=["command_line"], mitre={"id": "T1087", "name": "Account Discovery"}, rx=r"\bnet\s+(user|group|localgroup|view)\b|\bnltest\b|\bwhoami\b"),
+    dict(id=5012, level=7, source="process", platform="windows", desc="PsExec remote execution", required_fields=["command_line"], mitre={"id": "T1569.002", "name": "Service Execution"}, rx=r"psexec|paexec"),
+    dict(id=5013, level=7, source="process", platform="windows", desc="WinRM remote execution", required_fields=["command_line"], mitre={"id": "T1021.006", "name": "Windows Remote Management"}, rx=r"winrm|Enter-PSSession|Invoke-Command"),
+    dict(id=5014, level=6, source="process", platform="windows", desc="RDP session initiation", required_fields=["command_line"], mitre={"id": "T1021.001", "name": "Remote Desktop Protocol"}, rx=r"mstsc|rdesktop|xfreerdp"),
+    dict(id=5015, level=8, source="process", platform="windows", desc="Shadow copy deletion", required_fields=["command_line"], mitre={"id": "T1490", "name": "Inhibit System Recovery"}, rx=r"vssadmin.*delete|shadowcopy.*delete|wmic.*shadowcopy.*delete"),
+    dict(id=5016, level=9, source="process", platform="windows", desc="Mass file encryption indicator", required_fields=["command_line"], mitre={"id": "T1486", "name": "Data Encrypted for Impact"}, rx=r"cipher.*\/e|ransom|encrypt.*files"),
+    dict(id=5017, level=7, source="process", platform="windows", desc="Service stop for impact", required_fields=["command_line"], mitre={"id": "T1489", "name": "Service Stop"}, rx=r"sc\s+stop|net\s+stop"),
+    dict(id=5018, level=6, source="process", platform="linux", desc="Archive then upload", required_fields=["command_line"], mitre={"id": "T1560", "name": "Archive Collected Data"}, rx=r"tar.*czf|zip.*-r.*curl|7z.*a.*http"),
+    dict(id=5019, level=6, source="process", platform="linux", desc="DNS anomaly / beaconing", required_fields=["command_line"], mitre={"id": "T1071.004", "name": "DNS"}, rx=r"dig\s+.*\+short|nslookup.*txt"),
+    dict(id=5020, level=6, source="log", platform="linux", desc="Credential file access", required_fields=["log"], mitre={"id": "T1552.001", "name": "Credentials In Files"}, rx=r"/etc/shadow|\.aws/credentials|id_rsa"),
+])
 RULES.extend(load_sigma_rules())
 for _r in RULES:
     if "rx" in _r:
@@ -132,4 +108,5 @@ CORRELATION = {
         required_fields=["EventID", "IpAddress", "TargetUserName", "LogonType"],
         mitre={"id": "T1110.001", "name": "Password Guessing"},
     ),
+
 }

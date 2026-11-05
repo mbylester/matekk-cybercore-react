@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Alert as InlineAlert, Grid, Paper, Box, Typography, Button, Stack, CircularProgress } from "@mui/material";
+import { Alert as InlineAlert, Grid, Paper, Box, Typography, Button, Stack, CircularProgress, TextField } from "@mui/material";
 import AgentIcon from "@mui/icons-material/DnsOutlined";
 import DetectionIcon from "@mui/icons-material/NotificationsActiveOutlined";
 import SeverityIcon from "@mui/icons-material/ReportProblemOutlined";
@@ -36,9 +36,9 @@ export default function Dashboard({ onOpenPalette }) {
   const [agents, setAgents] = useState([]);
   const [fastApiConnected, setFastApiConnected] = useState(false);
   const [serviceHealth, setServiceHealth] = useState(null);
-  const [alertTelemetryAvailable, setAlertTelemetryAvailable] = useState(null);
-  const [mitre, setMitre] = useState([]);
   const [coverage, setCoverage] = useState(null);
+  const [operations, setOperations] = useState(null);
+  const [operationsError, setOperationsError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState(null);
   const refreshInFlight = useRef(false);
@@ -51,20 +51,22 @@ export default function Dashboard({ onOpenPalette }) {
     try {
       const results = await Promise.allSettled([
         detectionAgentApi.readiness(), detectionAgentApi.agents(),
-        detectionAgentApi.alerts(), api.cases()
+        detectionAgentApi.alerts(), api.cases(), api.detectionOperations()
       ]);
       results.forEach((result, index) => {
         if (index === 0) {
           setServiceHealth(result.status === "fulfilled" ? result.value : null);
           setFastApiConnected(result.status === "fulfilled" && result.value.ready === true);
-        } else if (index === 2) {
-          setAlertTelemetryAvailable(result.status === "fulfilled");
-          if (result.status === "fulfilled") {
-            setAlerts(result.value.map(toDashboardAlert));
-          }
         } else if (result.status === "fulfilled") {
           const setter = [null, setAgents, setAlerts, setCases][index];
-          setter(result.value);
+          if (index === 4) {
+            setOperations(result.value);
+            setOperationsError("");
+          } else {
+            setter(index === 2 ? result.value.map(toDashboardAlert) : result.value);
+          }
+        } else if (index === 4) {
+          setOperationsError(result.reason instanceof Error ? result.reason.message : "Operational metrics unavailable.");
         }
       });
       setUpdatedAt(new Date());
@@ -168,6 +170,12 @@ export default function Dashboard({ onOpenPalette }) {
         </Grid>
       </Grid>
 
+      <Grid container spacing={2} sx={{ mb: 2.5 }}>
+        <Grid item xs={12}>
+          <OperationsSummary data={operations} error={operationsError} onRefresh={refreshDashboard} />
+        </Grid>
+      </Grid>
+
       {ov && (
         <Grid container spacing={1.5} sx={{ mb: 2.5 }}>
           {[
@@ -176,7 +184,8 @@ export default function Dashboard({ onOpenPalette }) {
             ["Malicious IOCs", ov.mini.iocMatches, colors.crit, "/threat-intel"],
             ["Auto-resolved", `${ov.mini.autoResolvedPct}%`, colors.accent, "/playbooks"],
             ["SLA breaches", ov.mini.slaBreaches, colors.warn, "/cases"],
-            ["Unique attackers", ov.mini.uniqueAttackers, colors.accent2, "/threat-map"]
+            ["Unique attackers", ov.mini.uniqueAttackers, colors.accent2, "/threat-map"],
+            ["Overdue case tasks", ov.caseManagement?.overdueTasks ?? 0, colors.warn, "/cases"]
           ].map(([l, v, c, to]) => (
             <Grid item xs={6} sm={4} md={2} key={l}>
               <Paper onClick={() => navigate(to)} sx={{ p: "12px 14px", borderRadius: "12px", cursor: "pointer", "&:hover": { transform: "translateY(-2px)" }, transition: "transform .15s" }}>
@@ -212,15 +221,6 @@ export default function Dashboard({ onOpenPalette }) {
               <HealthRow label="PostgreSQL" ready={serviceHealth?.database_available} detail={serviceHealth?.database_available ? "Available" : serviceHealth ? "Unavailable" : "Unknown"} />
               {serviceHealth?.queue && <HealthRow label="Redis" ready={serviceHealth.queue.redis_available} detail={serviceHealth.queue.redis_available ? "Available" : "Unavailable"} />}
               {serviceHealth?.queue && <HealthRow label="Queue worker" ready={serviceHealth.queue.worker_alive} detail={serviceHealth.queue.worker_alive ? "Heartbeat seen" : "No recent heartbeat"} />}
-              <HealthRow
-                label="Synthetic detections"
-                ready={serviceHealth?.simulation?.enabled === true ? true : null}
-                detail={serviceHealth?.simulation?.enabled
-                  ? `Every ${Math.round(serviceHealth.simulation.interval_seconds / 60)} min · ${serviceHealth.simulation.attacker_ip} to ${serviceHealth.simulation.target_hostname} (${serviceHealth.simulation.target_ip})`
-                  : serviceHealth?.simulation
-                    ? "Disabled for this database"
-                    : "Unknown"}
-              />
               <Typography sx={{ pt: 0.5, color: fastApiConnected ? colors.ok : colors.warn, fontSize: 12, fontWeight: 700 }}>
                 {fastApiConnected ? "Ready to accept and process events" : serviceHealth ? "Not ready — inspect unavailable dependencies" : "Backend is unreachable"}
               </Typography>
@@ -319,6 +319,40 @@ export default function Dashboard({ onOpenPalette }) {
         </Grid>
       </Grid>
 
+      {ov?.caseManagement && (
+        <Grid container spacing={2} sx={{ mb: 2.5 }}>
+          <Grid item xs={12} md={6}>
+            <Panel title="Cases by Analyst" meta="Open and investigating cases">
+              {ov.caseManagement.casesByAnalyst.length ? ov.caseManagement.casesByAnalyst.map(analyst => (
+                <Box key={analyst.name} onClick={() => navigate("/cases")} sx={{ display: "grid", gridTemplateColumns: "minmax(100px, 150px) 1fr 82px", alignItems: "center", gap: 1.2, mb: 1.1, p: "6px 8px", borderRadius: "8px", cursor: "pointer", "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.07)" } }}>
+                  <Typography sx={{ fontSize: 12.5, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{analyst.name}</Typography>
+                  <Bar value={analyst.total} max={Math.max(...ov.caseManagement.casesByAnalyst.map(item => item.total), 1)} color={colors.accent} />
+                  <Typography sx={{ fontSize: 10.5, color: colors.textFaint, textAlign: "right" }}>{analyst.open} open · {analyst.investigating} active</Typography>
+                </Box>
+              )) : (
+                <Typography sx={{ fontSize: 12, color: colors.textFaint }}>No active cases assigned.</Typography>
+              )}
+            </Panel>
+          </Grid>
+          <Grid item xs={12} md={6}>
+            <Panel title="Case Resolutions" meta="Cases closed per day · last 7 days">
+              <Box sx={{ height: 122, display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", alignItems: "end", gap: 1, pt: 1 }}>
+                {ov.caseManagement.resolutions.map(day => {
+                  const peak = Math.max(...ov.caseManagement.resolutions.map(item => item.count), 1);
+                  return (
+                    <Box key={day.day} title={`${day.day}: ${day.count} cases closed`} sx={{ display: "flex", height: "100%", flexDirection: "column", justifyContent: "end", alignItems: "center", gap: 0.7 }}>
+                      <Typography sx={{ fontSize: 10.5, color: colors.textDim }}>{day.count}</Typography>
+                      <Box sx={{ width: "min(100%, 28px)", height: `${Math.max(day.count ? 12 : 4, (day.count / peak) * 74)}px`, borderRadius: "5px 5px 2px 2px", bgcolor: day.count ? colors.ok : colors.panelBorder, opacity: day.count ? 0.9 : 0.6 }} />
+                      <Typography sx={{ fontSize: 10, color: colors.textFaint }}>{day.label}</Typography>
+                    </Box>
+                  );
+                })}
+              </Box>
+            </Panel>
+          </Grid>
+        </Grid>
+      )}
+
       {ov && (
         <Panel title="Sample alert activity heatmap" meta="Bundled reference data · UTC" sx={{ mb: 2.5 }}>
           <Box sx={{ overflowX: "auto" }}>
@@ -342,17 +376,7 @@ export default function Dashboard({ onOpenPalette }) {
 
       <Paper sx={{ p: "20px 22px", borderRadius: "16px", mb: 2.5, background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
         <PanelHead title="Recent backend detections" meta={`${alerts.length} latest records returned`} />
-        {alerts.length ? (
-          <AlertsTable data={alerts.slice(0, 6)} onRowClick={setSelected} />
-        ) : (
-          <Typography sx={{ py: 3, textAlign: "center", color: colors.textFaint, fontSize: 13 }}>
-            {alertTelemetryAvailable === null
-              ? "Loading detection alerts…"
-              : alertTelemetryAvailable
-                ? "No detections have been reported yet."
-                : "Detection alerts are unavailable. Check the backend connection."}
-          </Typography>
-        )}
+        <AlertsTable data={alerts.slice(0, 6)} onRowClick={setSelected} />
       </Paper>
 
       <Paper sx={{ p: "20px 22px", borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
@@ -387,6 +411,173 @@ function HealthRow({ label, ready, detail }) {
   );
 }
 
+function OperationsSummary({ data, error, onRefresh }) {
+  const [reviewNotes, setReviewNotes] = useState({});
+  const [reviewingId, setReviewingId] = useState(null);
+  const [reviewError, setReviewError] = useState("");
+  if (!data) {
+    return (
+      <InlineAlert severity={error ? "error" : "info"}>
+        {error ? `Detection operations metrics unavailable: ${error}` : "Loading detection operations metrics."}
+      </InlineAlert>
+    );
+  }
+  const sources = data.sources?.sources || [];
+  const unhealthySources = sources.filter(source => source.status !== "healthy");
+  const runtime = data.runtime || {};
+  const evaluation = data.evaluation || {};
+  const severity = data.alerts?.counts_by_severity || {};
+  const coverage = data.coverage?.summary || {};
+  const statusColor = status => status === "healthy" ? colors.ok : status === "stale" ? colors.warn : colors.crit;
+
+  async function markFeedbackReviewed(item) {
+    const note = String(reviewNotes[item.id] || "").trim();
+    if (note.length < 10) {
+      setReviewError("Review notes must be at least 10 characters.");
+      return;
+    }
+    setReviewingId(item.id);
+    setReviewError("");
+    try {
+      await api.reviewDetectionFeedback(item.id, { review_note: note });
+      setReviewNotes(previous => {
+        const next = { ...previous };
+        delete next[item.id];
+        return next;
+      });
+      await onRefresh?.();
+    } catch (reviewFailure) {
+      setReviewError(reviewFailure instanceof Error ? reviewFailure.message : "Could not update the tuning queue.");
+    } finally {
+      setReviewingId(null);
+    }
+  }
+
+  return (
+    <Panel title="Detection operations & quality" meta={`${data.window_days}-day window · generated ${new Date(data.generated_at).toLocaleTimeString()}`}>
+      {error && <InlineAlert severity="warning" sx={{ mb: 1.5 }}>A refresh failed; showing the last successful operations snapshot. {error}</InlineAlert>}
+      <Grid container spacing={1.5} sx={{ mb: 2 }}>
+        <Grid item xs={6} md={2}>
+          <OperationMetric label="Production alerts" value={data.alerts?.total ?? 0}
+            detail={`Critical ${severity.critical ?? 0} · High ${severity.high ?? 0}`} />
+        </Grid>
+        <Grid item xs={6} md={2}>
+          <OperationMetric label="Enabled rules · zero hits" value={`${data.rules?.enabled ?? 0} · ${data.rules?.zero_hit_window?.length ?? 0}`}
+            detail={`Enabled rules only · ${data.rules?.zero_hit_window_days ?? 30}-day window`} />
+        </Grid>
+        <Grid item xs={6} md={2}>
+          <OperationMetric label="Claimed coverage" value={coverage.claimed_covered ?? 0}
+            detail={`Attack validated: ${coverage.attack_validated ?? 0}`} />
+        </Grid>
+        <Grid item xs={6} md={2}>
+          <OperationMetric label="Events / second" value={runtime.events_per_second ?? 0}
+            detail={`p95 evaluation: ${runtime.evaluation_latency_ms?.p95 ?? "—"} ms`} />
+        </Grid>
+        <Grid item xs={6} md={2}>
+          <OperationMetric label="State estimate" value={formatBytes(runtime.state?.shallow_estimate_bytes)}
+            detail="Approximate in-process state" />
+        </Grid>
+        <Grid item xs={6} md={2}>
+          <OperationMetric label="Test MTTD" value={evaluation.mean_time_to_detect_seconds == null
+            ? "—" : `${Number(evaluation.mean_time_to_detect_seconds).toFixed(1)} s`}
+          detail={evaluation.run_name || "No evaluation run"} />
+        </Grid>
+      </Grid>
+      <Grid container spacing={2}>
+        <Grid item xs={12} md={6}>
+          <Typography sx={{ mb: 0.8, fontSize: 11, fontWeight: 800, letterSpacing: ".08em", color: colors.textFaint }}>
+            EXPECTED LOG SOURCES · 24H
+          </Typography>
+          <Stack gap={0.6}>
+            {sources.map(source => (
+              <Box key={source.source_id} sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto auto", gap: 1, alignItems: "center" }}>
+                <Typography sx={{ fontSize: 12 }}>{source.label}</Typography>
+                <Typography sx={{ color: colors.textFaint, fontSize: 11 }}>
+                  {source.events_sampled_24h} sampled · {source.last_seen ? `${Math.floor(source.last_seen_age_seconds / 60)}m ago` : "no sample"}
+                </Typography>
+                <Typography sx={{ color: statusColor(source.status), fontWeight: 800, fontSize: 10, textTransform: "uppercase" }}>
+                  {source.status.replaceAll("_", " ")}
+                </Typography>
+              </Box>
+            ))}
+            {!sources.length && <Typography sx={{ color: colors.textFaint, fontSize: 12 }}>No expected sources are configured.</Typography>}
+            {data.sources?.sample_truncated && <Typography sx={{ color: colors.textFaint, fontSize: 10.5 }}>Source counts and field completeness are sample-based; absent sources are not called silent when the sample is truncated.</Typography>}
+          </Stack>
+          {unhealthySources.length > 0 && (
+            <InlineAlert severity="warning" sx={{ mt: 1.2 }}>
+              {unhealthySources.length} expected source(s) are not currently healthy.
+            </InlineAlert>
+          )}
+        </Grid>
+        <Grid item xs={12} md={6}>
+          <Typography sx={{ mb: 0.8, fontSize: 11, fontWeight: 800, letterSpacing: ".08em", color: colors.textFaint }}>
+            TOP RULE VOLUME / ANALYST FALSE-POSITIVE FEEDBACK
+          </Typography>
+          <Stack gap={0.6}>
+            {(data.rules?.top_noisy || []).slice(0, 5).map(rule => (
+              <Box key={rule.rule_id} sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto auto", gap: 1, alignItems: "center" }}>
+                <Typography sx={{ fontSize: 12 }}>{rule.title} <Box component="span" sx={{ color: colors.textFaint }}>#{rule.rule_id}</Box></Typography>
+                <Typography sx={{ color: colors.textDim, fontSize: 11 }}>{rule.alert_count_window} alerts</Typography>
+                <Typography sx={{ color: rule.pending_false_positive_feedback ? colors.warn : colors.textFaint, fontSize: 11 }}>
+                  {rule.false_positive_feedback_window} FP feedback · {rule.pending_false_positive_feedback} pending
+                </Typography>
+              </Box>
+            ))}
+            {!(data.rules?.top_noisy || []).length && <Typography sx={{ color: colors.textFaint, fontSize: 12 }}>No rule activity in this window.</Typography>}
+            <Typography sx={{ color: colors.textFaint, fontSize: 10.5 }}>
+              {data.feedback?.pending_false_positive_total ?? 0} pending false-positive review(s); feedback never disables a rule automatically.
+            </Typography>
+            {(data.feedback?.tuning_queue || []).slice(0, 3).map(item => (
+              <Box key={item.id} sx={{ mt: 0.8, p: 1, borderRadius: "8px", bgcolor: colors.bgSoft }}>
+                <Typography sx={{ fontSize: 11, fontWeight: 700 }}>
+                  Alert #{item.alert_id} · Rule #{item.rule_id} · {item.actor_username}
+                </Typography>
+                <Typography sx={{ mt: 0.3, fontSize: 11, color: colors.textDim }}>{item.reason}</Typography>
+                <Stack direction={{ xs: "column", sm: "row" }} gap={0.8} sx={{ mt: 0.8 }}>
+                  <TextField
+                    fullWidth
+                    size="small"
+                    placeholder="Review note (min. 10 characters)"
+                    value={reviewNotes[item.id] || ""}
+                    onChange={event => setReviewNotes(previous => ({ ...previous, [item.id]: event.target.value }))}
+                    inputProps={{ maxLength: 2000, "aria-label": `Review note for feedback ${item.id}` }}
+                  />
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    disabled={reviewingId === item.id || String(reviewNotes[item.id] || "").trim().length < 10}
+                    onClick={() => markFeedbackReviewed(item)}
+                  >
+                    {reviewingId === item.id ? <CircularProgress size={16} /> : "Mark reviewed"}
+                  </Button>
+                </Stack>
+              </Box>
+            ))}
+            {reviewError && <Typography role="alert" sx={{ mt: 0.8, color: colors.crit, fontSize: 11 }}>{reviewError}</Typography>}
+          </Stack>
+        </Grid>
+      </Grid>
+    </Panel>
+  );
+}
+
+function OperationMetric({ label, value, detail }) {
+  return (
+    <Paper sx={{ p: 1.2, height: "100%", borderRadius: "10px", bgcolor: colors.bgSoft }}>
+      <Typography sx={{ fontSize: 9.5, color: colors.textFaint, textTransform: "uppercase", letterSpacing: ".06em", fontWeight: 800 }}>{label}</Typography>
+      <Typography sx={{ fontSize: 20, fontWeight: 800, mt: 0.3 }}>{value}</Typography>
+      <Typography sx={{ fontSize: 10.5, color: colors.textDim }}>{detail}</Typography>
+    </Paper>
+  );
+}
+
+function formatBytes(value) {
+  if (!Number.isFinite(value)) return "—";
+  if (value < 1024) return `${value} B`;
+  if (value < 1024 ** 2) return `${(value / 1024).toFixed(1)} KB`;
+  return `${(value / 1024 ** 2).toFixed(1)} MB`;
+}
+
 function OperationsFeed() {
   const { connected } = useLiveConnection();
   const { lines } = useLiveEvents();
@@ -405,18 +596,11 @@ function toDashboardAlert(alert) {
     id: String(alert.id),
     title: alert.description,
     classification: `Rule #${alert.rule_id} · ${alert.agent_id}`,
-    ruleId: alert.rule_id,
-    agentId: alert.agent_id,
     attacker: alert.source_ip || "Unknown",
-    sourceIp: alert.source_ip || "",
     target: alert.hostname || "Unknown",
-    hostname: alert.hostname || "",
     severity,
-    level: alert.level,
     status: alert.status || "new",
-    source: alert.agent_id === "simulated-pc-06"
-      ? "SIMULATION ONLY · Synthetic event"
-      : "FastAPI detection",
+    source: "FastAPI detection",
     time: Number.isNaN(parsedTime.getTime()) ? "" : parsedTime.toISOString(),
     evidence: alert.log
   };

@@ -117,9 +117,7 @@ export const socApi = {
   }),
   testIntegration: id => api.testIntegration(id),
   toggleIntegration: id => api.toggleIntegration(id),
-  isolateAsset: id => api.isolateAsset(id),
   runPlaybook: (id, runId, steps) => api.runPlaybook(id, runId, steps),
-  toggleBlock: value => api.toggleBlock(value),
   createCase: body => api.createCase(body),
   updateCase: (id, changes) => api.updateCase(id, changes),
   getAnalystNames: async () => {

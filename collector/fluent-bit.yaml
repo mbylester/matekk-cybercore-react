@@ -16,15 +16,39 @@ service:
 parsers:
   - name: json
     format: json
+  - name: windows_firewall_w3c
+    format: regex
+    regex: '^(?<date>\S+)\s+(?<time>\S+)\s+(?<action>\S+)\s+(?<protocol>\S+)\s+(?<src_ip>\S+)\s+(?<dst_ip>\S+)\s+(?<src_port>\S+)\s+(?<dst_port>\S+)\s+(?<size>\S+)\s+(?<tcpflags>\S+)\s+(?<tcpsyn>\S+)\s+(?<tcpack>\S+)\s+(?<tcpwin>\S+)\s+(?<icmptype>\S+)\s+(?<icmpcode>\S+)\s+(?<info>\S+)\s+(?<path>\S+)$'
 
 pipeline:
   inputs:
     - name: winlog
       tag: windows.events
-      # Add Security only when needed; it includes high-volume logon and audit events.
+      # Base Windows channels remain separate from the filtered audit channels.
       channels: Setup,Windows PowerShell,Application
       interval_sec: 1
       db: winlog.sqlite
+      storage.type: filesystem
+
+    - name: winlog
+      tag: windows.security
+      channels: Security
+      interval_sec: 1
+      db: security.sqlite
+      storage.type: filesystem
+
+    - name: winlog
+      tag: windows.powershell
+      channels: Microsoft-Windows-PowerShell/Operational
+      interval_sec: 1
+      db: powershell.sqlite
+      storage.type: filesystem
+
+    - name: winlog
+      tag: windows.system
+      channels: System
+      interval_sec: 1
+      db: system.sqlite
       storage.type: filesystem
 
     # Sysmon's Operational channel is collected through the modern Windows
@@ -55,16 +79,45 @@ pipeline:
       read_from_head: true
       storage.type: filesystem
 
+    - name: tail
+      tag: events.firewall
+      path: 'C:\Windows\System32\LogFiles\Firewall\pfirewall.log'
+      windows.path_encoding: utf8
+      refresh_interval: 2
+      parser: windows_firewall_w3c
+      db: firewall.sqlite
+      read_from_head: false
+      storage.type: filesystem
+
   filters:
+    - name: grep
+      match: events.firewall
+      exclude: log ^#
+
+    - name: grep
+      match: windows.security
+      regex:
+        - EventID ^(4624|4625|4648|4672|4688|4698|4720|4722|4732|4768|4769|1102)$
+
+    - name: grep
+      match: windows.powershell
+      regex:
+        - EventID ^4104$
+
+    - name: grep
+      match: windows.system
+      regex:
+        - EventID ^7045$
+
     - name: modify
-      match: windows.events
+      match: windows.*
       Rename:
         - Message message
       Add:
         - source log
 
     - name: record_modifier
-      match: windows.events
+      match: windows.*
       record:
         - platform windows
 
@@ -80,11 +133,17 @@ pipeline:
         - source process
         - platform windows
 
+    - name: record_modifier
+      match: events.firewall
+      record:
+        - source_type firewall
+        - parser_name windows_firewall_w3c
+
   outputs:
     - name: http
       match: "*"
       host: ${SIEM_HOST}
-      port: 8000
+      port: ${SIEM_PORT}
       uri: /api/events/fluent-bit
       format: json
       json_date_key: timestamp

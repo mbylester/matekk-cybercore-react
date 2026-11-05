@@ -23,10 +23,19 @@ class NormalizedEvent(BaseModel):
     )
     log: str = Field(validation_alias=AliasChoices("log", "message"))
     level: str = ""
-    source_type: Literal["log", "fim", "process", "syslog", "firewall", "web_server"] | None = None
+    source_type: Literal[
+        "log", "fim", "process", "syslog", "firewall", "web_server", "dns", "email"
+    ] | None = None
     hostname: str | None = None
     event_id: str | int | None = None
+    channel: str | None = None
+    platform: str | None = None
+    fields: dict[str, Any] = Field(default_factory=dict)
+    synthetic: bool = False
     user: str | None = None
+    target_user_name: str | None = None
+    logon_type: str | None = None
+    ip_address: str | None = None
     src_ip: str | None = None
     dst_ip: str | None = None
     action: str | None = None

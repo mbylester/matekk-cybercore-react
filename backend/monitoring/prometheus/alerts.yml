@@ -1,0 +1,63 @@
+groups:
+  - name: matekk-api
+    rules:
+      - alert: MatekkApiHigh5xxRate
+        expr: |
+          sum(rate(matekk_api_requests_total{status=~"5.."}[5m]))
+          / clamp_min(sum(rate(matekk_api_requests_total[5m])), 0.001) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: API 5xx rate is above 5%
+          runbook: Check API logs, PostgreSQL, Redis, and recent deployments.
+      - alert: MatekkApiHighP95Latency
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(matekk_api_request_duration_seconds_bucket[5m]))) > 0.8
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: API p95 latency is above 800ms
+          runbook: Inspect database/queue latency and trace samples before scaling.
+      - alert: MatekkQueueBacklogHigh
+        expr: matekk_redis_queue_backlog > 1000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Redis event queue backlog exceeds 1000
+          runbook: Check worker heartbeat, errors, Redis capacity, and DLQ growth.
+      - alert: MatekkQueueOldestJobTooOld
+        expr: matekk_redis_queue_oldest_job_age_seconds > 300
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Oldest queued event is over five minutes old
+          runbook: Check worker health and drain/replay backlog under the ingestion runbook.
+      - alert: MatekkBackgroundJobsFailing
+        expr: increase(matekk_background_jobs_total{outcome="failure"}[10m]) >= 5
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: At least five background jobs failed in ten minutes
+          runbook: Inspect worker logs and dead-letter entries; avoid blind retries.
+      - alert: MatekkApiNotReady
+        expr: matekk_api_ready == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: API dependencies are not ready
+          runbook: Check PostgreSQL and, when enabled, Redis worker readiness.
+      - alert: MatekkEvidenceStorageErrors
+        expr: increase(matekk_evidence_storage_errors_total[5m]) > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Evidence object storage reported errors
+          runbook: Check S3/MinIO availability, credentials, bucket policy, and capacity.

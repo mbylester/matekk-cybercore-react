@@ -1,13 +1,16 @@
 import ast
+import json
 from pathlib import Path
 
 from ruamel.yaml import YAML
 
 from app.rules.rule import CORRELATION, RULES
 from app.services.mitre_coverage import (
+    COLLECTED_LINUX_EVENTS,
     COLLECTED_WINDOWS_EVENTS,
     get_mitre_coverage,
 )
+from tools.generate_coverage import build_coverage_artifacts
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -16,18 +19,22 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_coverage_marks_covered_only_when_rule_test_and_telemetry_exist():
     coverage = get_mitre_coverage()
     techniques = {item["id"]: item for item in coverage["techniques"]}
+    assert len(techniques) == len(coverage["techniques"])
 
     covered = techniques["T1003.001"]
     assert covered["has_rule"] is True
     assert covered["has_tests"] is True
     assert covered["has_telemetry"] is True
     assert covered["covered"] is True
+    assert covered["validation_basis"] == "unit_test_references"
+    assert covered["attack_validated"] is False
+    assert coverage["summary"]["attack_validated"] == 0
 
     telemetry_only = techniques["T1059.003"]
-    assert telemetry_only["has_rule"] is False
+    assert telemetry_only["has_rule"] is True
     assert telemetry_only["has_telemetry"] is True
-    assert telemetry_only["covered"] is False
-    assert telemetry_only["coverage_state"] == "telemetry_only"
+    assert telemetry_only["covered"] is True
+    assert telemetry_only["coverage_state"] == "covered"
 
     neither = techniques["T1562.002"]
     assert neither["has_rule"] is False
@@ -45,14 +52,20 @@ def test_coverage_rule_ids_come_from_rule_attack_metadata():
     assert techniques["T1105"]["rule_ids"] == [4002]
     assert techniques["T1496"]["rule_ids"] == [4003]
     assert techniques["T1548.001"]["rule_ids"] == [4004]
-    assert techniques["T1110.001"]["rule_ids"] == [1100, 1201]
+    assert techniques["T1547.001"]["rule_ids"] == [5004, 5005, 5138]
+    assert techniques["T1110.001"]["rule_ids"] == [1001, 1002, 1100, 1201, 5102]
     assert techniques["T1110.001"]["rules"][0]["source"] == "log"
     assert techniques["T1110.001"]["rules"][0]["platform"] == "linux"
-    assert techniques["T1110.001"]["rules"][0]["required_fields"] == ["log", "ip"]
+    assert techniques["T1110.001"]["rules"][0]["required_fields"] == ["log", "src_ip", "user"]
     assert techniques["T1021.004"]["has_tests"] is True
-    assert techniques["T1021.004"]["has_telemetry"] is False
-    assert techniques["T1021.004"]["covered"] is False
+    assert techniques["T1021.004"]["has_telemetry"] is True
+    assert techniques["T1021.004"]["covered"] is True
     assert all("count" not in item for item in coverage["techniques"])
+    assert techniques["T1046"]["rule_ids"] == [5141]
+    assert techniques["T1046"]["has_tests"] is True
+    assert techniques["T1046"]["has_telemetry"] is True
+    assert techniques["T1046"]["covered"] is True
+    assert techniques["T1046"]["attack_validated"] is False
 
     mapped_ids = set()
     for rule in [*RULES, *CORRELATION.values()]:
@@ -60,6 +73,31 @@ def test_coverage_rule_ids_come_from_rule_attack_metadata():
         if mitre:
             mapped_ids.add(mitre["id"])
     assert mapped_ids <= set(techniques)
+
+
+def test_exported_attack_coverage_artifacts_match_live_coverage():
+    matrix, layer = build_coverage_artifacts()
+    exported_matrix = json.loads(
+        (ROOT / "backend" / "attack_coverage.json").read_text(encoding="utf-8")
+    )
+    exported_layer = json.loads(
+        (ROOT / "backend" / "attack_navigator_layer.json").read_text(
+            encoding="utf-8"
+        )
+    )
+
+    assert exported_matrix == matrix
+    assert exported_layer == layer
+    assert exported_matrix["attack_version"] == "16"
+    assert any(
+        rule["id"] == 5141 and rule["mitre"] == "T1046"
+        for rule in exported_matrix["rules"]
+    )
+    nmap_technique = next(
+        item for item in exported_layer["techniques"] if item["techniqueID"] == "T1046"
+    )
+    assert nmap_technique["score"] == 40
+    assert nmap_technique["color"] == "#f1c40f"
 
 
 def test_loaded_rules_expose_identity_severity_source_and_requirements():
@@ -95,8 +133,7 @@ def test_all_coverage_test_references_exist_as_pytest_functions():
         )
 
     for technique in get_mitre_coverage()["techniques"]:
-        if technique["has_rule"]:
-            assert technique["test_cases"], technique["id"]
+        assert technique["has_tests"] is bool(technique["test_cases"]), technique["id"]
         for test_case in technique["test_cases"]:
             assert test_case in test_names, (technique["id"], test_case)
 
@@ -133,3 +170,13 @@ def test_coverage_telemetry_inventory_matches_windows_fluent_bit_profile():
                     )
 
     assert configured == COLLECTED_WINDOWS_EVENTS
+
+
+def test_coverage_telemetry_inventory_matches_linux_fluent_bit_profile():
+    from tools.validate_rules import read_profiles
+
+    linux_profile = read_profiles()["linux"]
+    assert {
+        channel: linux_profile[channel]
+        for channel in COLLECTED_LINUX_EVENTS
+    } == COLLECTED_LINUX_EVENTS

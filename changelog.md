@@ -1,8 +1,28 @@
 # Changelog
 
 Notable project changes are recorded here. This changelog describes the current
-backend and database work; it is not an exhaustive history of every frontend
-change.
+backend, database, and related UI changes; it is not an exhaustive history of
+every frontend change.
+
+## 2026-11-04
+
+### Detection processing and analyst workflow
+
+- Added idempotent database repair migrations for missing detection-rule state
+  tables and the alert confidence column type. The repair preserves existing
+  records; Redis dead-letter entries are not automatically replayed.
+- Disabled broad firewall-drop rule 5023 in `dev`, `test`, and `prod`. Firewall
+  events remain ingested and searchable, and existing alerts are preserved.
+- Documented that firewall rules 5209 and 5210 are threshold-based scan signals
+  (nine distinct destination IPs or five distinct destination ports per source
+  within five minutes), not confirmation of malicious activity.
+- Clarified that Nmap rule 5141 detects process creation on a monitored Windows
+  host, not remote network scans from another device.
+- Improved the Alerts page with source-presence tabs and structured match and
+  correlation evidence, while retaining raw evidence in a collapsed view and
+  raw event search in Search (SIEM).
+- Updated backend and Windows collector guidance for event-versus-alert
+  semantics, database migrations, and dead-letter recovery.
 
 ## 2026-10-23
 

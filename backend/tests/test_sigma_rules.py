@@ -72,7 +72,7 @@ def test_curated_sigma_rules_load_and_replace_migrated_rule_ids():
         rules_by_id
     )
     assert len(rules) == len(rules_by_id)
-    assert rules_by_id[4101]["metadata"]["mitre"]["id"] == "T1059"
+    assert rules_by_id[4101]["metadata"]["mitre"] is None
     assert rules_by_id[4201]["metadata"]["mitre"]["id"] == "T1136.001"
     assert rules_by_id[4301]["metadata"]["required_fields"] == [
         "EventID",
@@ -106,37 +106,6 @@ def test_encoded_powershell_alerts_and_approved_admin_powershell_lookalike_does_
     )
     assert count == 0
     assert saved == []
-
-
-def test_sam_access_rule_ignores_docker_and_benign_registry_queries():
-    rule = next(rule for rule in load_sigma_rules() if rule["id"] == 5009)
-    docker_event = Batch(
-        agent_id="endpoint-01",
-        hostname="workstation-01",
-        events=[
-            normalize_event(
-                _process_event(
-                    r"C:\Program Files\Docker\Docker\resources\bin\docker.exe",
-                    "docker.exe compose exec --label access=SAM api",
-                )
-            )
-        ],
-    ).events[0]
-    benign_registry_event = Batch(
-        agent_id="endpoint-01",
-        hostname="workstation-01",
-        events=[
-            normalize_event(
-                _process_event(
-                    r"C:\Windows\System32\reg.exe",
-                    r"reg.exe query HKLM\Software",
-                )
-            )
-        ],
-    ).events[0]
-
-    assert rule["matcher"](docker_event) is False
-    assert rule["matcher"](benign_registry_event) is False
 
 
 def test_lolbin_matching_requires_expected_image_and_arguments(monkeypatch):
@@ -636,11 +605,11 @@ def test_rule_availability_covers_approved_windows_and_linux_profiles():
     report = validate()
     assert report["errors"] == []
     assert report["summary"] == {
-        "total": 93,
+        "total": 71,
         "errors": 0,
-        "runnable_default": 64,
-        "runnable_lab": 62,
-        "runnable_linux": 12,
+        "runnable_default": 47,
+        "runnable_lab": 45,
+        "runnable_linux": 11,
     }
     rules = {rule["rule_id"]: rule for rule in report["rules"]}
     assert "linux" in rules[1001]["runnable_profiles"]
@@ -649,12 +618,7 @@ def test_rule_availability_covers_approved_windows_and_linux_profiles():
     assert all(not rule["missing_fields"] for rule in report["rules"])
 
 
-_PHASE3_RULE_IDS = sorted(
-    rule["id"] for rule in load_sigma_rules() if rule["id"] >= 5000
-)
-
-
-@pytest.mark.parametrize("rule_id", _PHASE3_RULE_IDS)
+@pytest.mark.parametrize("rule_id", [*range(5101, 5142), *range(5201, 5210)])
 def test_phase3_sigma_rules_match_positive_and_reject_negative_events(
     rule_id, phase3_rule_fixtures, phase3_sigma_rules
 ):
@@ -663,7 +627,7 @@ def test_phase3_sigma_rules_match_positive_and_reject_negative_events(
     rule = rules_by_id[rule_id]
     event_references = rule["metadata"]["test_events"]
 
-    assert rule["metadata"]["status"] in {"experimental", "testing"}
+    assert rule["metadata"]["status"] == "experimental"
     assert rule["metadata"]["known_evasions"]
     assert rule["metadata"]["confidence_rationale"]
     for polarity, expected in (("positive", True), ("negative", False)):

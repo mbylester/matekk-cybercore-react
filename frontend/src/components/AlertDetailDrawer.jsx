@@ -1,28 +1,8 @@
-import { Accordion, AccordionDetails, AccordionSummary, Drawer, Box, Typography, Chip, Stack, Button, IconButton, Divider, CircularProgress, MenuItem, TextField } from "@mui/material";
+import { Drawer, Box, Typography, Chip, Stack, Button, IconButton, Divider, CircularProgress, MenuItem, TextField } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import EntityLink from "./EntityLink.jsx";
 import { colors } from "../theme.js";
 import { severityColor, statusColor } from "../lib/badges.js";
-
-function getCorrelationSummary(evidence = "") {
-  const count = evidence.match(/(?:^|;\s*)Count=(\d+)/i)?.[1];
-  const distinctField = evidence.match(/(?:^|;\s*)DistinctField=([^;]+)/i)?.[1]?.trim();
-  const distinctCount = evidence.match(/(?:^|;\s*)DistinctCount=(\d+)/i)?.[1];
-  const distinctValues = evidence.match(/(?:^|;\s*)DistinctValues=([^;]+)/i)?.[1]
-    ?.split(",")
-    .map(value => value.trim())
-    .filter(Boolean);
-
-  if (!count && !distinctField && !distinctCount) return null;
-  return { count, distinctField, distinctCount, distinctValues: distinctValues || [] };
-}
-
-function displayValue(value) {
-  if (value == null || value === "") return "—";
-  if (typeof value === "object") return JSON.stringify(value);
-  return String(value);
-}
 
 export default function AlertDetailDrawer({
   alert,
@@ -45,12 +25,10 @@ export default function AlertDetailDrawer({
   if (!alert) return null;
 
   const isClosed = alert.status === "closed";
-  const matchedFields = Object.entries(alert.matchedFields || {});
-  const correlation = getCorrelationSummary(alert.evidence);
 
   return (
     <Drawer anchor="right" open={!!alert} onClose={onClose}
-      PaperProps={{ sx: { width: { xs: "100vw", sm: 460 }, bgcolor: colors.bgSoft, color: colors.text, borderLeft: `1px solid ${colors.panelBorder}`, p: { xs: 2.2, sm: 3 }, overflowY: "auto" } }}
+      PaperProps={{ sx: { width: { xs: "100vw", sm: 460 }, bgcolor: colors.bgSoft, borderLeft: `1px solid ${colors.panelBorder}`, p: { xs: 2.2, sm: 3 }, overflowY: "auto" } }}
     >
       <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 2 }}>
         <Box>
@@ -77,93 +55,15 @@ export default function AlertDetailDrawer({
         <Field label="Host" value={alert.hostname ? <EntityLink value={alert.hostname} /> : "Unknown"} />
         <Field label="Detection source" value={alert.source || "Backend rule engine"} />
         <Field label="Event time" value={alert.time ? new Date(alert.time).toLocaleString() : "—"} />
-        {alert.confidence && <Field label="Confidence" value={<Chip size="small" variant="outlined" label={alert.confidence} sx={{ textTransform: "capitalize" }} />} />}
-        {alert.mitreTechnique && <Field label="ATT&CK technique" value={alert.mitreTechnique} />}
       </Box>
 
       <Divider sx={{ borderColor: colors.panelBorder, mb: 2 }} />
       <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 1 }}>
-        Detection evidence
+        Matched event evidence
       </Typography>
-      <Stack spacing={1.2} sx={{ mb: 2.5 }}>
-        {correlation && (
-          <Box sx={{ p: 1.5, borderRadius: "10px", bgcolor: "rgba(var(--accent-rgb),0.07)", border: `1px solid ${colors.panelBorder}` }}>
-            <Stack direction="row" gap={1} flexWrap="wrap" alignItems="center">
-              {correlation.count && <Chip size="small" color="primary" label={`${correlation.count} matching events`} />}
-              {correlation.distinctCount && (
-                <Chip size="small" variant="outlined" label={`${correlation.distinctCount} unique ${correlation.distinctField || "values"}`} />
-              )}
-            </Stack>
-            {correlation.distinctValues.length > 0 && (
-              <Stack direction="row" gap={0.6} flexWrap="wrap" sx={{ mt: 1 }}>
-                {correlation.distinctValues.map(value => (
-                  <Chip key={value} size="small" variant="outlined" label={value} sx={{ fontFamily: "ui-monospace, Consolas, monospace" }} />
-                ))}
-              </Stack>
-            )}
-          </Box>
-        )}
-        {matchedFields.length > 0 ? (
-          <Box sx={{ border: `1px solid ${colors.panelBorder}`, borderRadius: "10px", overflow: "hidden" }}>
-            <Typography sx={{ px: 1.4, py: 1, fontSize: 11, fontWeight: 700, color: colors.textDim, bgcolor: colors.panel }}>
-              MATCHED FIELDS
-            </Typography>
-            <Stack divider={<Divider flexItem sx={{ borderColor: colors.panelBorder }} />}>
-              {matchedFields.map(([key, value]) => (
-                <Stack key={key} direction="row" justifyContent="space-between" gap={1.5} sx={{ px: 1.4, py: 0.9 }}>
-                  <Typography sx={{ fontSize: 12, color: colors.textFaint }}>{key}</Typography>
-                  <Typography sx={{ fontSize: 12, color: colors.text, fontWeight: 600, textAlign: "right", overflowWrap: "anywhere" }}>
-                    {displayValue(value)}
-                  </Typography>
-                </Stack>
-              ))}
-            </Stack>
-          </Box>
-        ) : (
-          <Typography sx={{ fontSize: 12, color: colors.textFaint }}>
-            No structured matched fields were recorded.
-          </Typography>
-        )}
-      </Stack>
-      {Array.isArray(alert.matchedEvents) && alert.matchedEvents.length > 0 && (
-        <Box sx={{ mb: 2 }}>
-          <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 0.6 }}>Matched event context ({alert.matchedEvents.length})</Typography>
-          <Stack spacing={0.6}>
-            {alert.matchedEvents.slice(0, 5).map((ev, i) => (
-              <Stack key={i} direction="row" gap={1} flexWrap="wrap" sx={{ p: 1, borderRadius: "7px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
-                {Object.entries(typeof ev === "object" && ev !== null ? ev : { event: ev }).map(([key, value]) => (
-                  <Typography key={key} sx={{ fontSize: 11, color: colors.textDim }}>
-                    <strong>{key.replaceAll("_", " ")}:</strong> {displayValue(value)}
-                  </Typography>
-                ))}
-              </Stack>
-            ))}
-          </Stack>
-        </Box>
-      )}
-      {alert.evidence && (
-        <Accordion
-          disableGutters
-          elevation={0}
-          sx={{
-            mb: 2.5,
-            bgcolor: colors.panel,
-            color: colors.text,
-            border: `1px solid ${colors.panelBorder}`,
-            borderRadius: "9px !important",
-            "&:before": { display: "none" }
-          }}
-        >
-          <AccordionSummary expandIcon={<ExpandMoreIcon sx={{ color: colors.textDim }} />} sx={{ minHeight: 42, "& .MuiAccordionSummary-content": { my: 1 } }}>
-            <Typography sx={{ fontSize: 12, fontWeight: 650 }}>Raw event evidence</Typography>
-          </AccordionSummary>
-          <AccordionDetails sx={{ pt: 0 }}>
-            <Box component="pre" sx={{ m: 0, p: 1.2, borderRadius: "7px", bgcolor: colors.terminal, border: `1px solid ${colors.panelBorder}`, color: colors.terminalText, fontFamily: "ui-monospace, Consolas, monospace", fontSize: 11, lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxHeight: 320, overflow: "auto" }}>
-              {alert.evidence}
-            </Box>
-          </AccordionDetails>
-        </Accordion>
-      )}
+      <Box component="pre" sx={{ m: 0, mb: 2.5, p: 1.5, borderRadius: "9px", bgcolor: colors.terminal, border: `1px solid ${colors.panelBorder}`, color: colors.text, fontFamily: "ui-monospace, Consolas, monospace", fontSize: 12, lineHeight: 1.55, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+        {alert.evidence || "No event evidence was recorded for this detection."}
+      </Box>
 
       {!readOnly && (
         <>

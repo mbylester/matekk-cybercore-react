@@ -19,9 +19,7 @@ from ...models.detection import Batch as DetectionBatch
 from ...services.mitre_coverage import get_mitre_coverage
 from ...services.correlation_engine import correlation_engine
 from ...services.metrics import record_ingest
-from ...rules.sigma_loader import normalized_field_name
 from .dashboard import router as dashboard_router
-from .attacker_detection import router as attacker_detection_router
 from .soar import router as soar_router
 from .integrations import router as integrations_router
 from .operations import router as operations_router
@@ -36,7 +34,6 @@ from ...queue.redis_stream import (
 
 router = APIRouter(prefix="/api")
 router.include_router(dashboard_router)
-router.include_router(attacker_detection_router)
 router.include_router(soar_router)
 router.include_router(integrations_router)
 router.include_router(operations_router)
@@ -179,7 +176,6 @@ def ingest_fluent_bit(
             for b in batches
             for event in b.events
         )
-        record_ingest(len(events))
         return {"received": len(events), "alerts": alerts}
 
     queue = get_event_queue()
@@ -207,7 +203,6 @@ def ingest_fluent_bit(
     if not message_id:
         raise HTTPException(status_code=503, detail="Redis queue write failed") from last_error
 
-    record_ingest(len(events))
     return {"received": len(events), "queued": True, "message_id": message_id}
 
 
@@ -246,7 +241,10 @@ class DetectionRuleStateRequest(BaseModel):
     def validate_environment(cls, value: str | None):
         if value is None:
             return value
-        return rule_repository.normalize_environment(value)
+        value = value.strip()
+        if not value or len(value) > 64:
+            raise ValueError("environment must contain 1 to 64 characters")
+        return value
 
     @field_validator("tuning")
     @classmethod
@@ -260,24 +258,11 @@ class DetectionRuleStateRequest(BaseModel):
         if unknown:
             raise ValueError(f"unsupported tuning key(s): {', '.join(sorted(unknown))}")
         allowlist = value.get("allowlist", {})
-        if not isinstance(allowlist, dict):
-            raise ValueError("allowlist must map normalized event fields to string lists")
-        normalized_allowlist = {}
-        for field, values in allowlist.items():
-            normalized_field = normalized_field_name(field)
-            if normalized_field is None:
-                raise ValueError(f"allowlist field {field!r} has no normalized mapping")
-            if not isinstance(values, list) or not values or not all(
-                isinstance(item, str) and item.strip() for item in values
-            ):
-                raise ValueError(
-                    "allowlist values must be non-empty lists of non-empty strings"
-                )
-            normalized_allowlist[normalized_field] = [
-                item.strip() for item in values
-            ]
-        if "allowlist" in value:
-            value = {**value, "allowlist": normalized_allowlist}
+        if not isinstance(allowlist, dict) or any(
+            not isinstance(values, list) or not all(isinstance(item, str) for item in values)
+            for values in allowlist.values()
+        ):
+            raise ValueError("allowlist must map event fields to string lists")
         for key, minimum in (("threshold", 2), ("window_seconds", 1)):
             number = value.get(key)
             if number is not None and (
@@ -309,10 +294,7 @@ class DetectionRuleStateRequest(BaseModel):
 
 @router.get("/detection/rules/state", dependencies=[Depends(require_key)])
 def list_detection_rule_state(environment: str | None = None):
-    try:
-        selected = rule_repository.normalize_environment(environment)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    selected = environment or rule_repository.current_environment()
     states = rule_repository.get_states(selected)
     rules = [*RULES, *CORRELATION.values(), *CUSTOM_CORRELATION_RULES, THREAT_INTEL_RULE]
     return [
@@ -347,7 +329,6 @@ def update_detection_rule_state(
     }
     if rule_id not in rules:
         raise HTTPException(status_code=404, detail="rule not found")
-    rule = rules[rule_id]
     custom_rule = next(
         (rule for rule in correlation_engine.rules if rule["id"] == rule_id),
         None,
@@ -379,20 +360,12 @@ def update_detection_rule_state(
                     + ", ".join(sorted(unsupported_tuning))
                 ),
             )
-    else:
-        supported_tuning = {"allowlist"}
-        if rule.get("aggregation") or rule.get("count") is not None:
-            supported_tuning.update({"threshold", "window_seconds"})
-        unsupported_tuning = set(body.tuning) - supported_tuning
-        if unsupported_tuning:
-            raise HTTPException(
-                status_code=422,
-                detail=(
-                    "unsupported tuning key(s) for this rule: "
-                    + ", ".join(sorted(unsupported_tuning))
-                ),
-            )
-    environment = rule_repository.normalize_environment(body.environment)
+    elif "min_confidence" in body.tuning:
+        raise HTTPException(
+            status_code=422,
+            detail="min_confidence tuning is only supported by the threat-intelligence rule",
+        )
+    environment = body.environment or rule_repository.current_environment()
     saved = rule_repository.set_state(
         rule_id, environment, body.enabled, body.tuning, body.reason, actor
     )
@@ -402,34 +375,6 @@ def update_detection_rule_state(
     ):
         correlation_engine.reset_sequences()
     return saved
-
-
-@router.get("/detection/rules/{rule_id}/history")
-def list_detection_rule_state_history(
-    rule_id: int,
-    environment: str | None = None,
-    limit: int = Query(default=100, ge=1, le=500),
-    offset: int = Query(default=0, ge=0, le=10_000),
-    _actor: dict = Depends(require_admin),
-):
-    known_rule_ids = {
-        int(rule["id"])
-        for rule in [
-            *RULES,
-            *CORRELATION.values(),
-            *CUSTOM_CORRELATION_RULES,
-            THREAT_INTEL_RULE,
-        ]
-    }
-    if rule_id not in known_rule_ids:
-        raise HTTPException(status_code=404, detail="rule not found")
-    try:
-        selected = rule_repository.normalize_environment(environment)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return database.get_detection_rule_state_history(
-        rule_id, selected, limit=limit, offset=offset
-    )
 
 
 @router.get("/detection/suppressions", dependencies=[Depends(require_key)])

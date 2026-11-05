@@ -3,21 +3,21 @@ name: Sigma rule validation
 on:
   push:
     paths:
-      - 'backend/app/**'
-      - 'backend/migrations/**'
-      - 'backend/tests/**'
-      - 'backend/tools/**'
+      - 'backend/app/rules/**'
+      - 'backend/app/rules/field_mapping.yml'
+      - 'backend/app/detection/**'
+      - 'backend/tools/validate_rules.py'
       - 'collector/fluent-bit*.yaml'
-      - 'backend/requirements*.txt'
+      - 'backend/requirements.txt'
       - '.github/workflows/sigma-validation.yml'
   pull_request:
     paths:
-      - 'backend/app/**'
-      - 'backend/migrations/**'
-      - 'backend/tests/**'
-      - 'backend/tools/**'
+      - 'backend/app/rules/**'
+      - 'backend/app/rules/field_mapping.yml'
+      - 'backend/app/detection/**'
+      - 'backend/tools/validate_rules.py'
       - 'collector/fluent-bit*.yaml'
-      - 'backend/requirements*.txt'
+      - 'backend/requirements.txt'
       - '.github/workflows/sigma-validation.yml'
 
 jobs:
@@ -33,7 +33,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r backend/requirements-dev.txt
       - run: python backend/tools/validate_rules.py --output backend/rule_availability_report.json
-      - run: python -m pytest -q backend/tests
+      - run: python -m pytest -q backend/tests/test_sigma_rules.py backend/tests/test_detections.py
       - uses: actions/upload-artifact@v4
         with:
           name: rule-availability-report

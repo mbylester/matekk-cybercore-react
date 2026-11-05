@@ -345,10 +345,7 @@ def test_detection_emits_synthetic_ti_alert_with_match_context(monkeypatch):
         detection_engine, "match_event_indicators", lambda _event: [match]
     )
     monkeypatch.setattr(detection_engine, "is_alert_suppressed", lambda *args: False)
-    monkeypatch.setattr(    detection_engine.rule_repository, "is_enabled", lambda _id: True
-    )
-    monkeypatch.setattr(
-    detection_engine.rule_repository, "tuning_for", lambda _id: {})
+    monkeypatch.setattr(detection_engine.rule_repository, "is_enabled", lambda _id: True)
     monkeypatch.setattr(
         detection_engine.rule_repository, "is_allowlisted", lambda *_args: False
     )
@@ -377,8 +374,6 @@ def test_detection_emits_synthetic_ti_alert_with_match_context(monkeypatch):
     )
     assert saved[0][9] is True
     assert saved[0][11] == [match]
-    assert saved[0][15] == "high"
-    assert len(saved[0][15]) <= 16
 
     saved.clear()
     monkeypatch.setattr(

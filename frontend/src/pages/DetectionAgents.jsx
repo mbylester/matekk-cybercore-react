@@ -5,7 +5,6 @@ import Layout from "../components/Layout.jsx";
 import Panel from "../components/Panel.jsx";
 import { detectionAgentApi } from "../api/client.js";
 import { colors } from "../theme.js";
-import DetectionCenterTabs from "../components/DetectionCenterTabs.jsx";
 
 function severity(level) {
   if (level >= 12) return { label: "critical", color: "error" };
@@ -19,7 +18,7 @@ function formatTime(timestamp) {
   return Number.isNaN(date.getTime()) ? "Unknown" : date.toLocaleString();
 }
 
-export default function DetectionAgents({ onOpenPalette, activeTab = "agents", onTabChange }) {
+export default function DetectionAgents({ onOpenPalette }) {
   const [agents, setAgents] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [connected, setConnected] = useState(false);
@@ -54,15 +53,12 @@ export default function DetectionAgents({ onOpenPalette, activeTab = "agents", o
 
   return (
     <Layout
-      title="Detection Center"
+      title="Detection Agents"
       subtitle="FastAPI endpoint agents and rule-based detections · refreshes every 5 seconds"
       connected={connected}
       onOpenPalette={onOpenPalette}
       topRight={<Button size="small" onClick={load} startIcon={<RefreshIcon />} disabled={loading}>Refresh</Button>}
     >
-      <Box sx={{ mb: 2 }}>
-        <DetectionCenterTabs value={activeTab} onChange={onTabChange} />
-      </Box>
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
       <Stack gap={2}>

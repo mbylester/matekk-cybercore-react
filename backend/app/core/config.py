@@ -22,19 +22,10 @@ load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 API_KEY = os.getenv("SIEM_KEY") or os.getenv("API_KEY")
 EVENT_READ_KEY = os.getenv("EVENT_READ_KEY", "")
 DATABASE_URL = os.getenv("DATABASE_URL")
-DETECTION_ENVIRONMENTS = frozenset({"dev", "test", "prod"})
-DETECTION_ENVIRONMENT = os.getenv("DETECTION_ENVIRONMENT", "dev").strip().casefold()
-if DETECTION_ENVIRONMENT not in DETECTION_ENVIRONMENTS:
-    raise ValueError(
-        "DETECTION_ENVIRONMENT must be one of: dev, test, prod"
-    )
 OIDC_ISSUER_URL = os.getenv("OIDC_ISSUER_URL", "").rstrip("/")
 OIDC_AUDIENCE = os.getenv("OIDC_AUDIENCE", "")
-OIDC_JWKS_URL = os.getenv("OIDC_JWKS_URL", "").strip().rstrip("/")
+OIDC_JWKS_URL = os.getenv("OIDC_JWKS_URL", "").rstrip("/")
 ABUSEIPDB_API_KEY = os.getenv("ABUSEIPDB_API_KEY", "")
-ALERT_CREATED_WORKFLOWS_ENABLED = os.getenv(
-    "ALERT_CREATED_WORKFLOWS_ENABLED", "false"
-).strip().lower() in {"1", "true", "yes", "on"}
 SHUFFLE_WEBHOOK_URL = os.getenv("SHUFFLE_WEBHOOK_URL", "")
 SHUFFLE_WEBHOOK_TOKEN = os.getenv("SHUFFLE_WEBHOOK_TOKEN", "")
 SHUFFLE_API_URL = os.getenv("SHUFFLE_API_URL", "")

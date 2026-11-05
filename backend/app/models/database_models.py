@@ -105,10 +105,6 @@ class DetectionAlert(Base):
     )
     risk_scores: Mapped[Optional[dict]] = mapped_column(JSON, default=dict)
     threat_intel_matches: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
-    mitre_technique: Mapped[Optional[str]] = mapped_column(String(16))
-    matched_fields: Mapped[Optional[dict]] = mapped_column(JSON)
-    matched_events: Mapped[Optional[list]] = mapped_column(JSON)
-    confidence: Mapped[Optional[str]] = mapped_column(String(16))
 
     agent: Mapped["Agent"] = relationship(back_populates="alerts")
     case: Mapped[Optional["Case"]] = relationship(back_populates="alerts")
@@ -208,51 +204,6 @@ class ApplicationState(Base):
     payload: Mapped[dict] = mapped_column(JSON)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
-    )
-
-
-class DetectionRuleState(Base):
-    __tablename__ = "detection_rule_states"
-    __table_args__ = (
-        CheckConstraint("rule_id > 0", name="ck_detection_rule_state_rule_id"),
-        CheckConstraint("length(environment) > 0", name="ck_detection_rule_state_environment"),
-        Index("ix_detection_rule_states_environment", "environment"),
-    )
-
-    rule_id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    environment: Mapped[str] = mapped_column(String(64), primary_key=True)
-    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False)
-    tuning: Mapped[dict] = mapped_column(JSON, nullable=False)
-    reason: Mapped[str] = mapped_column(Text, nullable=False)
-    updated_by_sub: Mapped[str] = mapped_column(String(255), nullable=False)
-    updated_by_username: Mapped[str] = mapped_column(String(256), nullable=False)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
-    )
-
-
-class DetectionRuleStateHistory(Base):
-    __tablename__ = "detection_rule_state_history"
-    __table_args__ = (
-        CheckConstraint("rule_id > 0", name="ck_detection_rule_state_history_rule_id"),
-        Index(
-            "ix_detection_rule_state_history_rule_environment",
-            "rule_id",
-            "environment",
-            "changed_at",
-        ),
-    )
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    rule_id: Mapped[int] = mapped_column(Integer, nullable=False)
-    environment: Mapped[str] = mapped_column(String(64), nullable=False)
-    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False)
-    tuning: Mapped[dict] = mapped_column(JSON, nullable=False)
-    reason: Mapped[str] = mapped_column(Text, nullable=False)
-    changed_by_sub: Mapped[str] = mapped_column(String(255), nullable=False)
-    changed_by_username: Mapped[str] = mapped_column(String(256), nullable=False)
-    changed_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
     )
 
 

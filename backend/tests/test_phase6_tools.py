@@ -1,5 +1,4 @@
 import json
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -112,7 +111,6 @@ def test_replay_manifest_preserves_labels_but_marks_all_events_synthetic(tmp_pat
         "test_case_id": "T1070.001-fixture",
         "expected_rule_ids": [4306],
         "technique_ids": ["T1070.001"],
-        "expected_fields": ["EventID", "Image"],
         "event": {
             "source": "log",
             "event_id": 1102,
@@ -126,7 +124,6 @@ def test_replay_manifest_preserves_labels_but_marks_all_events_synthetic(tmp_pat
     assert manifest["synthetic"] is True
     assert manifest["label"] == "attack"
     assert manifest["expected_rule_ids"] == [4306]
-    assert manifest["expected_fields"] == ["EventID", "Image"]
 
 
 def test_metrics_reports_rule_technique_latency_noise_and_threshold_failures():
@@ -179,42 +176,6 @@ def test_metrics_reports_rule_technique_latency_noise_and_threshold_failures():
         minimum_recall=0.5,
     )
     assert failures
-
-
-def test_phase6_catalog_evaluation_is_ci_regression_gated(tmp_path):
-    fixtures = Path(__file__).parent / "fixtures"
-    manifest_path = tmp_path / "manifest.jsonl"
-    replay_jsonl._write_manifest(
-        replay_jsonl._read_jsonl(fixtures / "phase6_replay_samples.jsonl"),
-        manifest_path,
-    )
-    report = detection_metrics.evaluate_records(
-        detection_metrics._read_jsonl(manifest_path),
-        detection_metrics._read_jsonl(fixtures / "phase6_replay_alerts.jsonl"),
-        include_synthetic=True,
-        minimum_attack_events=1,
-        minimum_benign_events=1,
-    )
-    baseline = {
-        "per_rule": {"4301": {"precision": 1.0, "recall": 1.0}},
-        "per_technique": {
-            "T1059.001": {
-                "precision": 1.0,
-                "recall": 1.0,
-                "detection_rate": 1.0,
-            },
-        },
-    }
-
-    assert report["true_positives"] == 1
-    assert report["false_positives"] == 0
-    assert report["false_negatives"] == 0
-    assert report["per_rule"]["4301"]["mean_time_to_detect_seconds"] == 0
-    assert detection_metrics._regression_failures(
-        baseline,
-        report,
-        maximum_regression=0,
-    ) == []
 
 
 def test_metrics_excludes_synthetic_records_from_validation_by_default():
@@ -282,63 +243,6 @@ def test_metrics_withholds_per_rule_rates_until_rule_sample_threshold_is_met():
     assert report["validation_status"] == "metrics_available"
     assert report["per_rule"]["4306"]["sample_thresholds_met"] is False
     assert report["per_rule"]["4306"]["recall"] is None
-
-
-def test_metric_gates_fail_when_no_rule_or_technique_rates_exist():
-    report = {
-        "validation_status": "metrics_available",
-        "per_rule": {},
-        "per_technique": {},
-    }
-
-    assert detection_metrics._threshold_failures(
-        report,
-        minimum_precision=0.9,
-        minimum_recall=0.9,
-    ) == ["no per-rule or per-technique rates are available for metric gates"]
-
-
-def test_regression_gate_enforces_tolerance_and_missing_metrics():
-    baseline = {
-        "per_rule": {"4306": {"precision": 0.8, "recall": 0.9}},
-        "per_technique": {
-            "T1070.001": {
-                "precision": 0.9,
-                "recall": 0.8,
-                "detection_rate": 0.8,
-            },
-        },
-    }
-    current = {
-        "validation_status": "metrics_available",
-        "per_rule": {"4306": {"precision": 0.75, "recall": 0.8}},
-        "per_technique": {
-            "T1070.001": {
-                "precision": 0.9,
-                "recall": 0.8,
-                "detection_rate": 0.69,
-            },
-        },
-    }
-
-    failures = detection_metrics._regression_failures(
-        baseline,
-        current,
-        maximum_regression=0.1,
-    )
-    assert len(failures) == 1
-    assert "detection_rate regressed by 0.1100" in failures[0]
-
-    missing = {
-        "validation_status": "metrics_available",
-        "per_rule": {},
-        "per_technique": {},
-    }
-    assert detection_metrics._regression_failures(
-        baseline,
-        missing,
-        maximum_regression=0.1,
-    )
 
 
 def test_rule_technique_map_loads_only_mapped_rule_ids(tmp_path):

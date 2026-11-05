@@ -33,8 +33,6 @@ class NormalizedEvent(BaseModel):
     fields: dict[str, Any] = Field(default_factory=dict)
     synthetic: bool = False
     user: str | None = None
-    target_user_name: str | None = None
-    logon_type: str | None = None
     ip_address: str | None = None
     src_ip: str | None = None
     dst_ip: str | None = None

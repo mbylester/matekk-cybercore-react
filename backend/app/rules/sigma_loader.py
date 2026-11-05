@@ -82,7 +82,6 @@ _CATEGORIES = {
     "audit": "log",
     "web_access": "log",
     "email": "log",
-    "firewall": "firewall",
 }
 _VALUE_OPERATORS = {"equals", "contains", "startswith", "endswith", "re"}
 _CONDITION_TOKEN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|[()]")

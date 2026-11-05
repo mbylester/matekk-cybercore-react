@@ -108,5 +108,4 @@ CORRELATION = {
         required_fields=["EventID", "IpAddress", "TargetUserName", "LogonType"],
         mitre={"id": "T1110.001", "name": "Password Guessing"},
     ),
-
 }

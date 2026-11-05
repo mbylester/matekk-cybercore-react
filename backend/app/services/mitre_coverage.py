@@ -1,32 +1,13 @@
-"""MITRE ATT&CK v14 coverage derived from rule metadata, tests, and telemetry.
-
-The authoritative technique universe is loaded from the MITRE ATT&CK v14
-Enterprise STIX bundle (``backend/app/data/attack_v14_techniques.json``).
-Coverage is computed dynamically: a technique is *claimed* when at least one
-loaded rule maps to it, and *validated* when it additionally has named test
-references and configured collector telemetry.  Claimed coverage without
-validation is reported separately so operators do not overstate detection
-quality.
-"""
-from __future__ import annotations
-
-import ast
-import json
-from dataclasses import dataclass, field
-from functools import lru_cache
-from pathlib import Path
+"""MITRE coverage derived from rule metadata, tests, and the lab collector profile."""
 from typing import Any
 
 from ..rules.rule import CORRELATION, RULES
-from ..rules.sigma_loader import load_sigma_rules
+from .correlation_engine import correlation_engine
 
-ATTACK_VERSION = "14"
-ATTACK_RELEASE = "14.1"
-ATTACK_DATA_PATH = Path(__file__).resolve().parents[2] / "app" / "data" / "attack_v14_techniques.json"
 
 COLLECTED_WINDOWS_EVENTS = {
     "microsoft-windows-sysmon/operational": {
-        "*"
+        "1", "3", "7", "8", "10", "11", "12", "13", "14", "22"
     },
     "security": {
         "4624", "4625", "4648", "4672", "4688", "4698", "4720", "4722",
@@ -40,15 +21,11 @@ COLLECTED_LINUX_EVENTS = {
     "linux-auditd": {"*"},
 }
 
-# Static per-technique metadata: test references and telemetry alternatives.
-# Techniques not present here have no named tests or documented telemetry and
-# are therefore not validated coverage.
 _TECHNIQUES = (
     {
         "id": "T1204.002",
         "name": "Malicious File",
-        "tactic": "execution",
-        "test_cases": ["test_t1204_002_malicious_file_from_temp_alerts_and_benign_program_files_does_not"],
+        "test_cases": [],
         "telemetry_alternatives": [
             {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
             {"channel": "Security", "event_ids": ["4688"]},
@@ -57,7 +34,6 @@ _TECHNIQUES = (
     {
         "id": "T1059.001",
         "name": "PowerShell",
-        "tactic": "execution",
         "test_cases": [
             "test_encoded_powershell_alerts_and_approved_admin_powershell_lookalike_does_not",
             "test_powershell_remote_download_and_dynamic_execution_alerts",
@@ -74,7 +50,6 @@ _TECHNIQUES = (
     {
         "id": "T1218",
         "name": "System Binary Proxy Execution",
-        "tactic": "defense-evasion",
         "test_cases": ["test_lolbin_matching_requires_expected_image_and_arguments"],
         "telemetry_alternatives": [
             {"channel": "Security", "event_ids": ["4688"]}
@@ -83,7 +58,6 @@ _TECHNIQUES = (
     {
         "id": "T1003.001",
         "name": "LSASS Memory",
-        "tactic": "credential-access",
         "test_cases": [
             "test_lsass_process_access_requires_target_and_selected_access_mask"
         ],
@@ -97,7 +71,6 @@ _TECHNIQUES = (
     {
         "id": "T1136.001",
         "name": "Create Account",
-        "tactic": "persistence",
         "test_cases": [
             "test_windows_account_creation_alerts_with_subject_and_target",
             "test_windows_account_creation_requires_event_4720_and_target",
@@ -109,7 +82,6 @@ _TECHNIQUES = (
     {
         "id": "T1098.007",
         "name": "Additional Local or Domain Groups",
-        "tactic": "privilege-escalation",
         "test_cases": [
             "test_local_administrators_membership_addition_alerts",
             "test_non_admin_group_membership_change_is_not_flagged",
@@ -121,7 +93,6 @@ _TECHNIQUES = (
     {
         "id": "T1543.003",
         "name": "Windows Service",
-        "tactic": "persistence",
         "test_cases": [
             "test_persistence_and_log_clear_events_alert_with_structured_evidence",
             "test_account_persistence_and_audit_rules_reject_other_event_ids",
@@ -131,7 +102,6 @@ _TECHNIQUES = (
     {
         "id": "T1053.005",
         "name": "Scheduled Task",
-        "tactic": "persistence",
         "test_cases": [
             "test_persistence_and_log_clear_events_alert_with_structured_evidence",
             "test_account_persistence_and_audit_rules_reject_other_event_ids",
@@ -141,7 +111,6 @@ _TECHNIQUES = (
     {
         "id": "T1070.001",
         "name": "Clear Windows Event Logs",
-        "tactic": "defense-evasion",
         "test_cases": [
             "test_persistence_and_log_clear_events_alert_with_structured_evidence",
             "test_account_persistence_and_audit_rules_reject_other_event_ids",
@@ -151,7 +120,6 @@ _TECHNIQUES = (
     {
         "id": "T1110.001",
         "name": "Password Guessing",
-        "tactic": "credential-access",
         "test_cases": [
             "test_ssh_bruteforce_requires_five_failures_within_sixty_seconds",
             "test_ssh_failures_outside_sixty_seconds_do_not_complete_correlation",
@@ -167,8 +135,7 @@ _TECHNIQUES = (
     {
         "id": "T1059.003",
         "name": "Windows Command Shell",
-        "tactic": "execution",
-        "test_cases": ["test_t1059_003_windows_command_shell_alerts_and_benign_powershell_does_not"],
+        "test_cases": [],
         "telemetry_alternatives": [
             {"channel": "Security", "event_ids": ["4688"]},
             {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
@@ -177,7 +144,6 @@ _TECHNIQUES = (
     {
         "id": "T1562.002",
         "name": "Disable Windows Event Logging",
-        "tactic": "defense-evasion",
         "test_cases": [],
         "telemetry_alternatives": [
             {"channel": "Security", "event_ids": ["4719"]}
@@ -186,643 +152,267 @@ _TECHNIQUES = (
     {
         "id": "T1021.004",
         "name": "SSH",
-        "tactic": "lateral-movement",
         "test_cases": ["test_builtin_linux_patterns_match_and_nonmatches"],
-        "telemetry_alternatives": [{"channel": "linux-auth", "event_ids": ["*"]}],
+        "telemetry_alternatives": [],
     },
     {
         "id": "T1059.004",
         "name": "Unix Shell",
-        "tactic": "execution",
         "test_cases": ["test_builtin_linux_patterns_match_and_nonmatches"],
-        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
+        "telemetry_alternatives": [],
     },
     {
         "id": "T1105",
         "name": "Ingress Tool Transfer",
-        "tactic": "command-and-control",
         "test_cases": ["test_builtin_linux_patterns_match_and_nonmatches"],
-        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
+        "telemetry_alternatives": [],
     },
     {
         "id": "T1496",
         "name": "Resource Hijacking",
-        "tactic": "impact",
         "test_cases": ["test_builtin_linux_patterns_match_and_nonmatches"],
-        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
+        "telemetry_alternatives": [],
     },
     {
         "id": "T1548.003",
         "name": "Sudo and Sudo Caching",
-        "tactic": "privilege-escalation",
         "test_cases": ["test_builtin_linux_patterns_match_and_nonmatches"],
         "telemetry_alternatives": [{"channel": "linux-auth", "event_ids": ["*"]}],
     },
     {
         "id": "T1548.001",
         "name": "Setuid and Setgid",
-        "tactic": "privilege-escalation",
         "test_cases": ["test_builtin_linux_patterns_match_and_nonmatches"],
-        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
-    },
-    {
-        "id": "T1053.003",
-        "name": "Cron",
-        "tactic": "persistence",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
-    },
-    {
-        "id": "T1543.002",
-        "name": "Systemd Service",
-        "tactic": "persistence",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
-    },
-    {
-        "id": "T1546.003",
-        "name": "WMI Event Subscription",
-        "tactic": "persistence",
-        "test_cases": ["test_t1546_003_wmi_event_subscription_alerts_and_benign_wmic_does_not"],
-        "telemetry_alternatives": [
-            {"channel": "Security", "event_ids": ["4688"]},
-            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
-        ],
-    },
-    {
-        "id": "T1547.001",
-        "name": "Registry Run Keys / Startup Folder",
-        "tactic": "persistence",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [
-            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13"]},
-        ],
-    },
-    {
-        "id": "T1548.002",
-        "name": "Bypass User Account Control",
-        "tactic": "privilege-escalation",
-        "test_cases": ["test_t1548_002_uac_bypass_alerts_and_benign_eventvwr_does_not"],
-        "telemetry_alternatives": [
-            {"channel": "Security", "event_ids": ["4688"]},
-            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
-        ],
-    },
-    {
-        "id": "T1134",
-        "name": "Access Token Manipulation",
-        "tactic": "privilege-escalation",
-        "test_cases": ["test_t1134_token_manipulation_alerts_and_benign_tasklist_does_not"],
-        "telemetry_alternatives": [
-            {"channel": "Security", "event_ids": ["4688"]},
-            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
-        ],
-    },
-    {
-        "id": "T1003.002",
-        "name": "Security Account Manager",
-        "tactic": "credential-access",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [
-            {"channel": "Security", "event_ids": ["4688"]},
-            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
-        ],
-    },
-    {
-        "id": "T1558.003",
-        "name": "Kerberoasting",
-        "tactic": "credential-access",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4769"]}],
-    },
-    {
-        "id": "T1087",
-        "name": "Account Discovery",
-        "tactic": "discovery",
-        "test_cases": ["test_t1087_account_discovery_alerts_and_benign_net_use_does_not"],
-        "telemetry_alternatives": [
-            {"channel": "Security", "event_ids": ["4688"]},
-            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
-        ],
-    },
-    {
-        "id": "T1569.002",
-        "name": "Service Execution",
-        "tactic": "execution",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [
-            {"channel": "Security", "event_ids": ["4688"]},
-            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
-        ],
-    },
-    {
-        "id": "T1021.006",
-        "name": "Windows Remote Management",
-        "tactic": "lateral-movement",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [
-            {"channel": "Security", "event_ids": ["4688"]},
-            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
-        ],
-    },
-    {
-        "id": "T1021.001",
-        "name": "Remote Desktop Protocol",
-        "tactic": "lateral-movement",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4624"]}],
-    },
-    {
-        "id": "T1490",
-        "name": "Inhibit System Recovery",
-        "tactic": "impact",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [
-            {"channel": "Security", "event_ids": ["4688"]},
-            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
-        ],
-    },
-    {
-        "id": "T1486",
-        "name": "Data Encrypted for Impact",
-        "tactic": "impact",
-        "test_cases": ["test_t1486_data_encrypted_for_impact_alerts_and_benign_cipher_does_not"],
-        "telemetry_alternatives": [
-            {"channel": "Security", "event_ids": ["4688"]},
-            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
-        ],
-    },
-    {
-        "id": "T1489",
-        "name": "Service Stop",
-        "tactic": "impact",
-        "test_cases": ["test_t1489_service_stop_alerts_and_benign_net_start_does_not"],
-        "telemetry_alternatives": [
-            {"channel": "Security", "event_ids": ["4688"]},
-            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
-        ],
-    },
-    {
-        "id": "T1560",
-        "name": "Archive Collected Data",
-        "tactic": "collection",
-        "test_cases": [],
         "telemetry_alternatives": [],
     },
-    {
-        "id": "T1071.004",
-        "name": "DNS",
-        "tactic": "command-and-control",
-        "test_cases": [],
-        "telemetry_alternatives": [],
-    },
-    {
-        "id": "T1552.001",
-        "name": "Credentials In Files",
-        "tactic": "credential-access",
-        "test_cases": [],
-        "telemetry_alternatives": [],
-    },
-    {
-        "id": "T1003.003",
-        "name": "NTDS",
-        "tactic": "credential-access",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
-    },
-    {
-        "id": "T1003.008",
-        "name": "/etc/passwd and /etc/shadow",
-        "tactic": "credential-access",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
-    },
-    {
-        "id": "T1018",
-        "name": "Remote System Discovery",
-        "tactic": "discovery",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
-    },
-    {
-        "id": "T1046",
-        "name": "Network Service Discovery",
-        "tactic": "discovery",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [
-            {"channel": "Security", "event_ids": ["4688"]},
-            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
-        ],
-    },
-    {
-        "id": "T1047",
-        "name": "Windows Management Instrumentation",
-        "tactic": "discovery",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
-    },
-    {
-        "id": "T1059",
-        "name": "Command and Scripting Interpreter",
-        "tactic": "execution",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
-    },
-    {
-        "id": "T1059.007",
-        "name": "JavaScript",
-        "tactic": "execution",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
-    },
-    {
-        "id": "T1069.002",
-        "name": "Domain Groups",
-        "tactic": "discovery",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
-    },
-    {
-        "id": "T1078",
-        "name": "Valid Accounts",
-        "tactic": "initial-access",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4624", "4648", "4672"]}],
-    },
-    {
-        "id": "T1098",
-        "name": "Account Manipulation",
-        "tactic": "privilege-escalation",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4722"]}],
-    },
-    {
-        "id": "T1127.001",
-        "name": "MSBuild",
-        "tactic": "defense-evasion",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
-    },
-    {
-        "id": "T1197",
-        "name": "BITS Jobs",
-        "tactic": "exfiltration",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
-    },
-    {
-        "id": "T1218.004",
-        "name": "InstallUtil",
-        "tactic": "defense-evasion",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
-    },
-    {
-        "id": "T1218.005",
-        "name": "Mshta",
-        "tactic": "defense-evasion",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
-    },
-    {
-        "id": "T1218.007",
-        "name": "Msiexec",
-        "tactic": "defense-evasion",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
-    },
-    {
-        "id": "T1218.010",
-        "name": "Regsvr32",
-        "tactic": "defense-evasion",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
-    },
-    {
-        "id": "T1218.011",
-        "name": "Rundll32",
-        "tactic": "defense-evasion",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
-    },
-    {
-        "id": "T1552.004",
-        "name": "Private Keys",
-        "tactic": "credential-access",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
-    },
-    {
-        "id": "T1555.004",
-        "name": "Windows Credential Manager",
-        "tactic": "credential-access",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
-    },
-    {
-        "id": "T1558.004",
-        "name": "AS-REP Roasting",
-        "tactic": "credential-access",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4768"]}],
-    },
-    {
-        "id": "T1562.001",
-        "name": "Disable or Modify Tools",
-        "tactic": "defense-evasion",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [
-            {
-                "channel": "Microsoft-Windows-PowerShell/Operational",
-                "event_ids": ["4104"],
-            },
-            {"channel": "Security", "event_ids": ["4688"]},
-        ],
-    },
-    {
-        "id": "T1562.012",
-        "name": "Disable or Modify Linux Audit System",
-        "tactic": "defense-evasion",
-        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
-    },
+    {"id": "T1053.003", "name": "Cron", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}]},
+    {"id": "T1543.002", "name": "Systemd Service", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}]},
+    {"id": "T1546.003", "name": "WMI Event Subscription", "test_cases": [], "telemetry_alternatives": [
+        {"channel": "Security", "event_ids": ["4688"]},
+        {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+    ]},
+    {"id": "T1547.001", "name": "Registry Run Keys / Startup Folder", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [
+        {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13"]},
+    ]},
+    {"id": "T1548.002", "name": "Bypass User Account Control", "test_cases": [], "telemetry_alternatives": [
+        {"channel": "Security", "event_ids": ["4688"]},
+        {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+    ]},
+    {"id": "T1134", "name": "Access Token Manipulation", "test_cases": [], "telemetry_alternatives": [
+        {"channel": "Security", "event_ids": ["4688"]},
+        {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+    ]},
+    {"id": "T1003.002", "name": "Security Account Manager", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [
+        {"channel": "Security", "event_ids": ["4688"]},
+        {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+    ]},
+    {"id": "T1558.003", "name": "Kerberoasting", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [
+        {"channel": "Security", "event_ids": ["4769"]},
+    ]},
+    {"id": "T1087", "name": "Account Discovery", "test_cases": [], "telemetry_alternatives": [
+        {"channel": "Security", "event_ids": ["4688"]},
+        {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+    ]},
+    {"id": "T1569.002", "name": "Service Execution", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [
+        {"channel": "Security", "event_ids": ["4688"]},
+        {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+    ]},
+    {"id": "T1021.006", "name": "Windows Remote Management", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [
+        {"channel": "Security", "event_ids": ["4688"]},
+        {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+    ]},
+    {"id": "T1021.001", "name": "Remote Desktop Protocol", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [
+        {"channel": "Security", "event_ids": ["4624"]},
+    ]},
+    {"id": "T1490", "name": "Inhibit System Recovery", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [
+        {"channel": "Security", "event_ids": ["4688"]},
+        {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+    ]},
+    {"id": "T1486", "name": "Data Encrypted for Impact", "test_cases": [], "telemetry_alternatives": [
+        {"channel": "Security", "event_ids": ["4688"]},
+        {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+    ]},
+    {"id": "T1489", "name": "Service Stop", "test_cases": [], "telemetry_alternatives": [
+        {"channel": "Security", "event_ids": ["4688"]},
+        {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+    ]},
+    {"id": "T1560", "name": "Archive Collected Data", "test_cases": [], "telemetry_alternatives": []},
+    {"id": "T1071.004", "name": "DNS", "test_cases": [], "telemetry_alternatives": []},
+    {"id": "T1552.001", "name": "Credentials In Files", "test_cases": [], "telemetry_alternatives": []},
+    {"id": "T1003.003", "name": "NTDS", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}]},
+    {"id": "T1003.008", "name": "/etc/passwd and /etc/shadow", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}]},
+    {"id": "T1018", "name": "Remote System Discovery", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}]},
+    {"id": "T1046", "name": "Network Service Discovery", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [
+        {"channel": "Security", "event_ids": ["4688"]},
+        {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+    ]},
+    {"id": "T1047", "name": "Windows Management Instrumentation", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}]},
+    {"id": "T1059", "name": "Command and Scripting Interpreter", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}]},
+    {"id": "T1059.007", "name": "JavaScript", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}]},
+    {"id": "T1069.002", "name": "Domain Groups", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}]},
+    {"id": "T1078", "name": "Valid Accounts", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4624", "4648", "4672"]}]},
+    {"id": "T1098", "name": "Account Manipulation", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4722"]}]},
+    {"id": "T1127.001", "name": "MSBuild", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}]},
+    {"id": "T1197", "name": "BITS Jobs", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}]},
+    {"id": "T1218.004", "name": "InstallUtil", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}]},
+    {"id": "T1218.005", "name": "Mshta", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}]},
+    {"id": "T1218.007", "name": "Msiexec", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}]},
+    {"id": "T1218.010", "name": "Regsvr32", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}]},
+    {"id": "T1218.011", "name": "Rundll32", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}]},
+    {"id": "T1552.004", "name": "Private Keys", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}]},
+    {"id": "T1555.004", "name": "Windows Credential Manager", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}]},
+    {"id": "T1558.004", "name": "AS-REP Roasting", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4768"]}]},
+    {"id": "T1562.001", "name": "Disable or Modify Tools", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [
+        {"channel": "Microsoft-Windows-PowerShell/Operational", "event_ids": ["4104"]},
+        {"channel": "Security", "event_ids": ["4688"]},
+    ]},
+    {"id": "T1562.012", "name": "Disable or Modify Linux Audit System", "test_cases": [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+    ], "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}]},
 )
 
-_TECHNIQUES_BY_ID: dict[str, dict[str, Any]] = {item["id"]: item for item in _TECHNIQUES}
 
-
-@dataclass
-class TechniqueCoverage:
-    id: str
-    name: str
-    tactic: str
-    tactics: list[str]
-    subtechnique: bool
-    parent: str | None
-    platforms: list[str]
-    rules: list[dict[str, Any]] = field(default_factory=list)
-    rule_ids: list[int] = field(default_factory=list)
-    test_cases: list[str] = field(default_factory=list)
-    telemetry_alternatives: list[dict[str, Any]] = field(default_factory=list)
-    telemetry: list[dict[str, Any]] = field(default_factory=list)
-    source_configured: bool = False
-    claimed: bool = False
-    validated: bool = False
-    coverage_state: str = "neither"
-
-    @property
-    def has_rule(self) -> bool:
-        return bool(self.rule_ids)
-
-    @property
-    def has_tests(self) -> bool:
-        return bool(self.test_cases)
-
-    @property
-    def has_telemetry(self) -> bool:
-        return (
-            any(item["configured"] for item in self.telemetry)
-            if self.telemetry_alternatives
-            else self.source_configured
-        )
-
-
-def _rule_details(rule: dict[str, Any]) -> dict[str, Any]:
-    metadata = rule.get("metadata", {}) or {}
-    required_fields = rule.get("required_fields")
-    if not required_fields and isinstance(metadata, dict):
-        required_fields = metadata.get("required_fields", [])
-    logsource = (
-        metadata.get("logsource") or rule.get("logsource")
-        if isinstance(metadata, dict)
-        else rule.get("logsource")
-    )
-    if logsource is None and rule.get("source") in {"log", "fim", "process"}:
-        logsource = {
-            "product": rule.get("platform"),
-            "service": rule.get("source"),
-            "category": "normalized_event",
-        }
-    return {
-        "id": rule["id"],
-        "title": rule.get("desc") or rule.get("description") or rule.get("title"),
-        "description": rule.get("desc") or rule.get("description") or rule.get("title"),
-        "severity": rule.get("level"),
-        "level": rule.get("level"),
-        "source": rule.get("source"),
-        "platform": rule.get("platform"),
-        "required_fields": required_fields or [],
-        "logsource": logsource,
-        "source_rule_ids": rule.get("source_rule_ids", []),
-        "status": metadata.get("status") if isinstance(metadata, dict) else None,
-        "confidence": metadata.get("confidence") if isinstance(metadata, dict) else None,
-    }
-
-
-def _rule_mitre_ids(rule: dict[str, Any]) -> list[str]:
-    metadata = rule.get("metadata", {}) or {}
-    mitre = rule.get("mitre")
-    if mitre is None and isinstance(metadata, dict):
-        mitre = metadata.get("mitre")
-    if isinstance(mitre, dict):
-        tid = mitre.get("id")
-        return [tid] if isinstance(tid, str) else []
-    if isinstance(mitre, list):
-        return [v for v in mitre if isinstance(v, str)]
-    return []
-
-
-def _collected_channel(channel: str) -> set[str]:
+def _configured_channel(channel: str) -> set[str]:
     normalized = channel.casefold()
     return COLLECTED_WINDOWS_EVENTS.get(
         normalized, COLLECTED_LINUX_EVENTS.get(normalized, set())
     )
 
 
-def _rule_source_configured(rule: dict[str, Any]) -> bool:
-    source = rule.get("source")
-    platform = str(rule.get("platform") or "").casefold()
-    if source == "log":
-        if platform == "linux":
-            return bool(COLLECTED_LINUX_EVENTS)
-        if platform == "windows":
-            return bool(COLLECTED_WINDOWS_EVENTS)
-        return False
-    return source in {"process", "fim"} and platform == "windows"
+def _rule_details(rule: dict[str, Any]) -> dict[str, Any]:
+    metadata = rule.get("metadata", {})
+    required_fields = rule.get("required_fields")
+    if not required_fields and isinstance(metadata, dict):
+        required_fields = metadata.get("required_fields", [])
+    return {
+        "id": rule["id"],
+        "description": rule.get("desc") or rule.get("description") or rule.get("title"),
+        "severity": rule["level"],
+        "source": rule.get("source"),
+        "platform": rule.get("platform"),
+        "required_fields": required_fields or [],
+    }
 
 
-@lru_cache(maxsize=1)
-def _available_test_names() -> frozenset[str]:
-    tests_path = Path(__file__).resolve().parents[2] / "tests"
-    names = set()
-    for path in tests_path.glob("test_*.py"):
-        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-        names.update(
-            node.name
-            for node in ast.walk(tree)
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-        )
-    return frozenset(names)
+def _rule_mitre_ids(rule: dict[str, Any]) -> list[str]:
+    metadata = rule.get("metadata", {})
+    mitre = rule.get("mitre")
+    if mitre is None and isinstance(metadata, dict):
+        mitre = metadata.get("mitre")
+    if isinstance(mitre, dict):
+        technique_id = mitre.get("id")
+        return [technique_id] if isinstance(technique_id, str) else []
+    if isinstance(mitre, list):
+        return [value for value in mitre if isinstance(value, str)]
+    return []
 
 
-def _load_attack_reference() -> dict[str, dict[str, Any]]:
-    """Load the authoritative ATT&CK v14 Enterprise technique reference."""
-    if not ATTACK_DATA_PATH.is_file():
-        return {}
-    data = json.loads(ATTACK_DATA_PATH.read_text(encoding="utf-8"))
-    ref: dict[str, dict[str, Any]] = {}
-    for item in data.get("techniques", []):
-        ref[item["id"]] = item
-    return ref
-
-
-def _collect_all_rules() -> list[dict[str, Any]]:
-    # RULES already includes compiled Sigma rules (see rules/rule.py), so we
-    # must not load them again or every Sigma rule would be counted twice.
-    rules = [*RULES, *CORRELATION.values()]
-    source_rules = {rule["id"]: rule for rule in rules}
-
-    # Custom sequence/first-seen correlation rules from the engine.
-    try:
-        from .correlation_engine import correlation_engine  # type: ignore
-    except ModuleNotFoundError as exc:  # pragma: no cover
-        if exc.name != f"{__package__}.correlation_engine":
-            raise
-    else:
-        for rule in correlation_engine.rules:
-            source_rule_ids = (
-                rule.get("stages", [])
-                if rule.get("type") == "sequence"
-                else rule.get("source_rule_ids", [])
-            )
-            required_fields = [rule["field"]] if rule.get("type") == "first_seen" else []
-            for source_rule_id in source_rule_ids:
-                source_rule = source_rules.get(source_rule_id, {})
-                source_fields = source_rule.get("required_fields") or (
-                    source_rule.get("metadata") or {}
-                ).get("required_fields", [])
-                required_fields.extend(source_fields)
-            rules.append(
-                {
-                    "id": rule["id"],
-                    "desc": rule.get("title") or rule.get("description"),
-                    "level": rule.get("level"),
-                    "source": "correlation",
-                    "platform": None,
-                    "mitre": rule.get("mitre"),
-                    "metadata": {"mitre": rule.get("mitre")},
-                    "required_fields": sorted(set(required_fields)),
-                    "source_rule_ids": source_rule_ids,
-                }
-            )
-
-    unique_rules: dict[int, dict[str, Any]] = {}
-    for rule in rules:
-        rule_id = rule["id"]
-        existing = unique_rules.get(rule_id)
-        if existing is None:
-            unique_rules[rule_id] = dict(rule)
-            continue
-        for key, value in rule.items():
-            if existing.get(key) in (None, "", [], {}):
-                existing[key] = value
-    return [unique_rules[rule_id] for rule_id in sorted(unique_rules)]
-
-
-def _gap_reason(t: TechniqueCoverage) -> str:
-    if not t.has_rule and not t.telemetry_alternatives:
-        return "No rule; technique-specific telemetry feasibility not assessed"
-    if not t.has_rule and not t.has_telemetry:
-        return "Configured telemetry alternatives are unavailable"
-    if not t.has_rule:
-        return "Telemetry configured but no detection rule"
-    if not t.has_tests:
-        return "Rule exists but no test references"
-    return "Rule and tests exist but telemetry not configured"
-
-
-def _gap_rank(gap: dict[str, Any]) -> tuple[int, int, str, str]:
-    priority_order = {"P0": 0, "P1": 1, "P2": 2, "P3": 3}
-    impact_order = {"high": 0, "medium": 1, "low": 2, "unknown": 3}
-    return (
-        priority_order.get(gap["priority"], 9),
-        impact_order.get(gap["impact"], 9),
-        gap["tactic"],
-        gap["id"],
-    )
-
-
-def compute_coverage(
-    attack_reference: dict[str, dict[str, Any]] | None = None,
+def get_mitre_coverage(
+    verified_techniques: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Return per-technique coverage over the authoritative ATT&CK v14 universe."""
-    attack_reference = attack_reference or _load_attack_reference()
-    rules = _collect_all_rules()
-    attack_ids = set(attack_reference)
-
+    verified = verified_techniques or {}
     rules_by_technique: dict[str, list[dict[str, Any]]] = {}
-    rule_inventory = []
-    for rule in rules:
-        details = _rule_details(rule)
-        technique_ids = _rule_mitre_ids(rule)
-        valid_ids = [technique_id for technique_id in technique_ids if technique_id in attack_ids]
-        invalid_ids = [technique_id for technique_id in technique_ids if technique_id not in attack_ids]
-        details["mitre_ids"] = technique_ids
-        details["valid_mitre_ids"] = valid_ids
-        details["invalid_mitre_ids"] = invalid_ids
-        details["mapping_status"] = (
-            "mapped" if valid_ids else "invalid_v14" if invalid_ids else "unmapped"
-        )
-        rule_inventory.append(details)
-        for technique_id in valid_ids:
+    custom_rules = [
+        {
+            "id": rule["id"],
+            "title": rule["title"],
+            "description": rule["description"],
+            "source": "correlation",
+            "platform": None,
+            "level": rule["level"],
+            "mitre": rule["mitre"],
+            "required_fields": (
+                [rule["field"]] if rule["type"] == "first_seen" else []
+            ),
+        }
+        for rule in correlation_engine.rules
+    ]
+    for rule in [*RULES, *CORRELATION.values(), *custom_rules]:
+        for technique_id in _rule_mitre_ids(rule):
             rules_by_technique.setdefault(technique_id, []).append(_rule_details(rule))
 
-    techniques: list[TechniqueCoverage] = []
-    for tech_id, ref in attack_reference.items():
-        rules_for = sorted(
-            rules_by_technique.get(tech_id, []), key=lambda r: str(r["id"])
-        )
-        rule_ids = [r["id"] for r in rules_for]
-
-        meta = _TECHNIQUES_BY_ID.get(tech_id, {})
-        available_tests = _available_test_names()
-        test_cases = [
-            test_case
-            for test_case in meta.get("test_cases", [])
-            if test_case in available_tests
-        ]
-        telemetry_alternatives = list(meta.get("telemetry_alternatives", []))
+    techniques = []
+    for item in _TECHNIQUES:
+        rules = sorted(rules_by_technique.get(item["id"], []), key=lambda rule: rule["id"])
+        rule_ids = [rule["id"] for rule in rules]
         telemetry = []
-        for source in telemetry_alternatives:
-            configured_ids = _collected_channel(source["channel"])
-            required_ids = {str(eid) for eid in source["event_ids"]}
+        for source in item["telemetry_alternatives"]:
+            configured_ids = _configured_channel(source["channel"])
+            required_ids = {str(event_id) for event_id in source["event_ids"]}
             telemetry.append(
                 {
                     "channel": source["channel"],
                     "event_ids": source["event_ids"],
-                    "configured": (
-                        "*" in configured_ids or required_ids <= configured_ids
-                    ),
+                    "configured": required_ids <= configured_ids,
                 }
             )
-
         has_rule = bool(rule_ids)
-        has_tests = bool(test_cases)
-        source_configured = any(_rule_source_configured(rule) for rule in rules_for)
-        has_telemetry = (
-            any(item["configured"] for item in telemetry)
-            if telemetry_alternatives
-            else source_configured
-        )
-        claimed = has_rule
-        validated = has_rule and has_tests and has_telemetry
-        tactics = list(ref.get("tactics") or ([ref["tactic"]] if ref.get("tactic") else []))
-        primary_tactic = ref.get("tactic") or (tactics[0] if tactics else "")
-
-        if validated:
+        has_telemetry = any(source["configured"] for source in telemetry)
+        has_tests = has_rule and bool(item["test_cases"])
+        covered = has_rule and has_tests and has_telemetry
+        validation_evidence = verified.get(item["id"])
+        if covered:
             state = "covered"
-        elif not has_rule and not telemetry_alternatives:
-            state = "telemetry_unassessed"
         elif not has_rule and not has_telemetry:
             state = "neither"
         elif has_telemetry and not has_rule:
@@ -831,228 +421,48 @@ def compute_coverage(
             state = "rule_without_test"
         else:
             state = "partial"
-
-        techniques.append(
-            TechniqueCoverage(
-                id=tech_id,
-                name=ref.get("name", ""),
-                tactic=primary_tactic,
-                tactics=tactics,
-                subtechnique=bool(ref.get("subtechnique", False)),
-                parent=ref.get("parent"),
-                platforms=list(ref.get("platforms", [])),
-                rules=rules_for,
-                rule_ids=rule_ids,
-                test_cases=test_cases,
-                telemetry_alternatives=telemetry_alternatives,
-                telemetry=telemetry,
-                source_configured=source_configured,
-                claimed=claimed,
-                validated=validated,
-                coverage_state=state,
-            )
-        )
-
-    techniques.sort(key=lambda t: (t.tactic or "", t.id))
-
-    # Expose computed properties in the serialized dict so callers can read
-    # has_rule / has_tests / has_telemetry without re-deriving them.
-    technique_dicts = []
-    for t in techniques:
-        d = t.__dict__
-        d["has_rule"] = t.has_rule
-        d["has_tests"] = t.has_tests
-        d["has_telemetry"] = t.has_telemetry
-        technique_dicts.append(d)
-
-    summary = {
-        "total_techniques": len(techniques),
-        "total_rules": len(rule_inventory),
-        "mapped_rules": sum(bool(rule["valid_mitre_ids"]) for rule in rule_inventory),
-        "unmapped_rules": sum(rule["mapping_status"] == "unmapped" for rule in rule_inventory),
-        "invalid_mappings": [
-            {"rule_id": rule["id"], "technique_id": technique_id}
-            for rule in rule_inventory
-            for technique_id in rule["invalid_mitre_ids"]
-        ],
-        "covered": sum(1 for t in techniques if t.validated),
-        "telemetry_only": sum(1 for t in techniques if t.coverage_state == "telemetry_only"),
-        "neither": sum(1 for t in techniques if t.coverage_state == "neither"),
-        "claimed_covered": sum(1 for t in techniques if t.claimed),
-        "test_referenced_covered": sum(1 for t in techniques if t.validated),
-        "validated_covered": sum(1 for t in techniques if t.validated),
-        "attack_validated": 0,
-        "independently_validated_covered": 0,
-        "by_state": {
-            state: sum(1 for t in techniques if t.coverage_state == state)
-            for state in (
-                "neither",
-                "telemetry_only",
-                "rule_without_test",
-                "partial",
-                "covered",
-                "telemetry_unassessed",
-            )
-        },
-        "by_tactic": {},
-    }
-    for tactic in sorted({tactic for t in techniques for tactic in t.tactics}):
-        tactic_techs = [t for t in techniques if tactic in t.tactics]
-        summary["by_tactic"][tactic] = {
-            "total": len(tactic_techs),
-            "claimed_covered": sum(1 for t in tactic_techs if t.claimed),
-            "validated_covered": sum(1 for t in tactic_techs if t.validated),
-        }
-
-    high_impact_tactics = {
-        "credential-access",
-        "exfiltration",
-        "impact",
-        "initial-access",
-        "lateral-movement",
-        "persistence",
-        "privilege-escalation",
-    }
-    medium_impact_tactics = {
-        "command-and-control",
-        "defense-evasion",
-        "execution",
-    }
-    gaps = []
-    for t in techniques:
-        if t.validated:
-            continue
-        impact = (
-            "high"
-            if high_impact_tactics.intersection(t.tactics)
-            else "medium"
-            if medium_impact_tactics.intersection(t.tactics)
-            else "low"
-            if t.tactics
-            else "unknown"
-        )
-        priority = (
-            "P0"
-            if t.coverage_state == "rule_without_test"
-            else "P1"
-            if t.has_telemetry and impact == "high"
-            else "P2"
-            if impact == "high"
-            else "P3"
-        )
-        gaps.append(
-            {
-            "id": t.id,
-            "name": t.name,
-            "tactic": t.tactic,
-            "tactics": t.tactics,
-            "subtechnique": t.subtechnique,
-            "parent": t.parent,
-            "state": t.coverage_state,
-            "reason": _gap_reason(t),
-            "platforms": t.platforms,
-            "priority": priority,
-            "impact": impact,
-            "source_readiness": (
-                "configured"
-                if t.has_telemetry
-                else "missing"
-                if t.telemetry_alternatives
-                else "not_assessed"
-            ),
-            "prevalence_proxy": (
-                "configured telemetry exists; event prevalence not measured"
-                if t.has_telemetry
-                else "not measured"
-            ),
-            }
-        )
-    gaps.sort(key=lambda g: _gap_rank(g))
-
-    return {
-        "attack_version": ATTACK_VERSION,
-        "attack_release": ATTACK_RELEASE,
-        "domain": "enterprise-attack",
-        "source": str(ATTACK_DATA_PATH),
-        "techniques": technique_dicts,
-        "rule_inventory": rule_inventory,
-        "summary": summary,
-        "gaps": gaps,
-        "gap_count": len(gaps),
-        "note": (
-            "Coverage requires a loaded rule, named tests, and at least one "
-            "configured telemetry alternative. Claimed coverage (a valid ATT&CK "
-            "mapping exists) is reported separately from test-backed coverage "
-            "(rule + named test references + configured telemetry). Test "
-            "references are not run-result evidence; independent attack "
-            "validation remains zero until evaluation evidence is recorded. "
-            "Prevalence is not measured because no representative production "
-            "event dataset was provided."
-        ),
-    }
-
-
-def get_mitre_coverage(
-    verified_techniques: dict[str, dict[str, Any]] | None = None,
-) -> dict[str, Any]:
-    """Backwards-compatible coverage report.
-
-    The return shape matches the historical contract consumed by the API,
-    dashboard, and tests: every technique entry carries ``id``, ``name``,
-    ``tactic``, ``subtechnique``, ``test_cases``, ``telemetry_alternatives``,
-    ``rules``, ``rule_ids``, ``has_rule``, ``has_tests``, ``has_telemetry``,
-    ``covered``, ``claimed_covered``, ``validation_basis``,
-    ``validation_evidence``, ``attack_validated``, ``coverage_state`` and
-    ``telemetry``.
-    """
-    coverage = compute_coverage()
-    verified = verified_techniques or {}
-    techniques = []
-    for item in coverage["techniques"]:
-        validation_evidence = verified.get(item["id"])
-        covered = item["validated"]
         techniques.append(
             {
                 **item,
+                "rules": rules,
+                "rule_ids": rule_ids,
+                "has_rule": has_rule,
+                "has_tests": has_tests,
+                "has_telemetry": has_telemetry,
                 "covered": covered,
-                "claimed_covered": item["claimed"],
+                "claimed_covered": covered,
                 "validation_basis": (
                     "reviewed_evaluation_run"
                     if validation_evidence is not None
-                    else "unit_test_references" if item["has_tests"] else "none"
+                    else "unit_test_references" if has_tests else "none"
                 ),
                 "validation_evidence": validation_evidence,
                 "attack_validated": validation_evidence is not None,
+                "coverage_state": state,
+                "telemetry": telemetry,
             }
         )
-    independently_validated = sum(
-        1 for technique in techniques if technique["attack_validated"]
-    )
-    coverage["summary"]["attack_validated"] = independently_validated
-    coverage["summary"]["independently_validated_covered"] = independently_validated
     return {
         "profile": (
-            "collector/fluent-bit.yaml and "
+            "collector/fluent-bit-windows-lab.yaml and "
             "collector/fluent-bit-linux.yaml"
         ),
-        "attack_version": coverage["attack_version"],
-        "attack_release": coverage["attack_release"],
         "techniques": techniques,
-        "rule_inventory": coverage["rule_inventory"],
-        "summary": coverage["summary"],
-        "gaps": coverage["gaps"],
-        "gap_count": coverage["gap_count"],
-        "note": coverage["note"],
+        "summary": {
+            "total": len(techniques),
+            "covered": sum(item["covered"] for item in techniques),
+            "telemetry_only": sum(item["coverage_state"] == "telemetry_only" for item in techniques),
+            "neither": sum(item["coverage_state"] == "neither" for item in techniques),
+            "claimed_covered": sum(item["claimed_covered"] for item in techniques),
+            "attack_validated": sum(item["attack_validated"] for item in techniques),
+        },
+        "note": (
+            "Coverage requires a loaded rule, named tests, and at least one "
+            "configured telemetry alternative. It does not prove that every "
+            "mapped rule is collected or measure detection quality or "
+            "real-world effectiveness. Test references are not run-result "
+            "evidence; fixture coverage is not attack "
+            "validation. ATT&CK validation is limited to techniques in a "
+            "reviewer-approved evaluation run that met sample and metric thresholds."
+        ),
     }
-
-
-__all__ = [
-    "ATTACK_VERSION",
-    "ATTACK_RELEASE",
-    "ATTACK_DATA_PATH",
-    "COLLECTED_LINUX_EVENTS",
-    "COLLECTED_WINDOWS_EVENTS",
-    "TechniqueCoverage",
-    "compute_coverage",
-    "get_mitre_coverage",
-]

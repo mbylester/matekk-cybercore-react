@@ -92,7 +92,6 @@ def test_workflow_rejects_backward_branch_to_prevent_loops():
 
 def test_alert_created_trigger_is_queued_atomically_and_synthetic_stays_dry_run(monkeypatch):
     engine = _setup_safety_database(monkeypatch, global_dry_run=False)
-    monkeypatch.setattr(database, "ALERT_CREATED_WORKFLOWS_ENABLED", True)
     workflow = database.create_soar_workflow("Alert trigger test", None,
         {"trigger": {"type": "alert_created"}, "steps": [
             {"id": "notify", "type": "notify", "params": {"text": "Alert $trigger.alert_id"}}
@@ -117,40 +116,6 @@ def test_alert_created_trigger_is_queued_atomically_and_synthetic_stays_dry_run(
     with database.SessionLocal() as session:
         execution = session.get(SoarExecution, execution_id)
         assert execution.status == "dry_run"
-    engine.dispose()
-
-
-def test_alert_created_workflows_are_disabled_by_default_for_alert_only_ingestion(monkeypatch):
-    engine = _setup_safety_database(monkeypatch, global_dry_run=False)
-    monkeypatch.setattr(database, "ALERT_CREATED_WORKFLOWS_ENABLED", False)
-    workflow = database.create_soar_workflow(
-        "Alert-only test",
-        None,
-        {
-            "trigger": {"type": "alert_created"},
-            "steps": [{"id": "notify", "type": "notify", "params": {"text": "Alert"}}],
-        },
-        enabled=True,
-        mode="native",
-        dry_run_default=False,
-    )
-
-    database.save_alert(
-        "test-agent",
-        "test-host",
-        1_800_000_000,
-        44,
-        8,
-        "Live event alert",
-        "198.51.100.7",
-        "safe test event",
-        synthetic=False,
-    )
-
-    with database.SessionLocal() as session:
-        executions = session.query(SoarExecution).filter_by(workflow_id=workflow["id"]).all()
-        assert executions == []
-        assert session.query(DetectionAlert).filter_by(rule_id=44).count() == 1
     engine.dispose()
 
 

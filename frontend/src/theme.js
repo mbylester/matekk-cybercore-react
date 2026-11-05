@@ -6,18 +6,16 @@ import { createTheme } from "@mui/material/styles";
 export const palettes = {
   dark: {
     bg: "#050A14", bgSoft: "#070E1B", panel: "#0C1626", panel2: "rgba(12,22,38,0.55)", border: "#17304A",
-    text: "#E6F1FF", textDim: "#8FA8C4", textFaint: "#7790AB",
+    text: "#E6F1FF", textDim: "#8FA8C4", textFaint: "#5C7692",
     accent: "#22D3EE", accentRgb: "34,211,238", accent2: "#FF9F6E", onAccent: "#03121A",
     ok: "#34D399", warn: "#FBBF24", crit: "#FB5B7D", terminal: "#030712", grid: "rgba(34,211,238,0.045)",
-    terminalText: "#E6F1FF", terminalTextDim: "#B8C7D9", terminalAccent: "#65DDF0",
     shadow: "0 10px 40px -22px rgba(34,211,238,0.55)"
   },
   light: {
     bg: "#EEF3F9", bgSoft: "#F8FAFD", panel: "#FFFFFF", panel2: "rgba(244,248,252,0.9)", border: "#D3DEEB",
-    text: "#0B1B2E", textDim: "#34495E", textFaint: "#50657A",
+    text: "#0B1B2E", textDim: "#44607C", textFaint: "#6F86A0",
     accent: "#087F8C", accentRgb: "8,127,140", accent2: "#C65335", onAccent: "#FFFFFF",
-    ok: "#059669", warn: "#D97706", crit: "#E11D48", terminal: "#FFFFFF", grid: "rgba(8,145,178,0.07)",
-    terminalText: "#000000", terminalTextDim: "#263746", terminalAccent: "#006B75",
+    ok: "#059669", warn: "#D97706", crit: "#E11D48", terminal: "#0F1B2D", grid: "rgba(8,145,178,0.07)",
     shadow: "0 10px 30px -20px rgba(15,60,100,0.35)"
   }
 };
@@ -29,8 +27,7 @@ export const colors = {
   bg: v("bg"), bgSoft: v("bgSoft"), panel: v("panel"), panel2: v("panel2"), panelBorder: v("border"),
   text: v("text"), textDim: v("textDim"), textFaint: v("textFaint"),
   accent: v("accent"), accent2: v("accent2"), onAccent: v("onAccent"),
-  ok: v("ok"), warn: v("warn"), crit: v("crit"), terminal: v("terminal"),
-  terminalText: v("terminalText"), terminalTextDim: v("terminalTextDim"), terminalAccent: v("terminalAccent")
+  ok: v("ok"), warn: v("warn"), crit: v("crit"), terminal: v("terminal")
 };
 
 // alpha helper that works with CSS-variable colors:  tint(colors.crit, 15)

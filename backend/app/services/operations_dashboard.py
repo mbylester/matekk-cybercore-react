@@ -231,12 +231,7 @@ def get_operations_dashboard(*, window_days: int = 30) -> dict[str, Any]:
         item for item in enabled_rules if item["alert_count_window"] == 0
     ]
     noisy_rules = sorted(
-        (
-            item
-            for item in rule_metrics
-            if item["false_positive_feedback_window"] > 0
-            or item["alert_count_window"] > 0
-        ),
+        rule_metrics,
         key=lambda item: (
             item["false_positive_feedback_window"],
             item["alert_count_window"],
@@ -244,6 +239,14 @@ def get_operations_dashboard(*, window_days: int = 30) -> dict[str, Any]:
         reverse=True,
     )[:10]
     coverage = get_mitre_coverage(operations_repository.get_verified_techniques())
+    for technique in coverage["techniques"]:
+        technique["claimed_covered"] = technique["covered"]
+    coverage["summary"]["attack_validated"] = sum(
+        item["attack_validated"] for item in coverage["techniques"]
+    )
+    coverage["summary"]["claimed_covered"] = sum(
+        item["claimed_covered"] for item in coverage["techniques"]
+    )
     return {
         "generated_at": now.isoformat(),
         "window_days": window_days,

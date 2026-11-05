@@ -117,10 +117,6 @@ def _frontend_alert(alert: dict[str, Any]) -> dict[str, Any]:
         "source": "Detection Agent",
         "synthetic": bool(alert.get("synthetic", False)),
         "event_id": alert.get("event_id"),
-        "mitre_technique": alert.get("mitre_technique"),
-        "matched_fields": alert.get("matched_fields", {}),
-        "matched_events": alert.get("matched_events", []),
-        "confidence": alert.get("confidence"),
         "caseId": alert.get("case_id"),
         "time": alert["ts"],
         "evidence": alert["log"],
@@ -338,16 +334,7 @@ def get_csf():
 @router.get("/network")
 def get_network():
     state = database.get_application_state()
-    nodes = [
-        node for node in state["networkNodes"]
-        if node["label"].casefold() not in {"splunk", "iris"}
-    ]
-    node_ids = {node["id"] for node in nodes}
-    links = [
-        link for link in state["networkLinks"]
-        if all(node_id in node_ids for node_id in link)
-    ]
-    return {"nodes": nodes, "links": links}
+    return {"nodes": state["networkNodes"], "links": state["networkLinks"]}
 
 
 @router.post("/search")

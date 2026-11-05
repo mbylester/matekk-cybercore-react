@@ -3,7 +3,7 @@ import { Box } from "@mui/material";
 import EntityLink from "./EntityLink.jsx";
 import { colors } from "../theme.js";
 
-const tagColor = (level) => level === "crit" ? colors.crit : level === "warn" ? colors.warn : colors.terminalAccent;
+const tagColor = (level) => level === "crit" ? colors.crit : level === "warn" ? colors.warn : colors.accent;
 
 function LiveFeed({ lines, height = 168 }) {
   const boxRef = useRef(null);
@@ -18,13 +18,13 @@ function LiveFeed({ lines, height = 168 }) {
       sx={{
         bgcolor: colors.terminal, border: `1px solid ${colors.panelBorder}`, borderRadius: "12px",
         p: "14px 16px", fontFamily: "'SFMono-Regular', Consolas, monospace", fontSize: 12,
-        lineHeight: 1.9, height, overflowY: "auto", color: colors.terminalTextDim
+        lineHeight: 1.9, height, overflowY: "auto"
       }}
     >
-      {lines.length === 0 && <Box sx={{ color: colors.terminalTextDim }}>Waiting for live events…</Box>}
+      {lines.length === 0 && <Box sx={{ color: colors.textFaint }}>Waiting for live events…</Box>}
       {lines.map((l, i) => (
-        <Box key={i} sx={{ color: colors.terminalTextDim, whiteSpace: "pre-wrap" }}>
-          <Box component="span" sx={{ color: tagColor(l.level) }}>[{l.tag}]</Box> {l.text.split(/(\b\d{1,3}(?:\.\d{1,3}){3}\b)/).map((p, k) => (k % 2 ? <EntityLink key={k} value={p} color={colors.terminalAccent} /> : p))}
+        <Box key={i} sx={{ color: colors.textDim, whiteSpace: "pre-wrap" }}>
+          <Box component="span" sx={{ color: tagColor(l.level) }}>[{l.tag}]</Box> {l.text.split(/(\b\d{1,3}(?:\.\d{1,3}){3}\b)/).map((p, k) => (k % 2 ? <EntityLink key={k} value={p} /> : p))}
         </Box>
       ))}
     </Box>

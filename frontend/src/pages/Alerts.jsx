@@ -4,13 +4,14 @@ import {
   Alert as InlineAlert,
   Box,
   Button,
-  Chip,
   CircularProgress,
   FormControlLabel,
   MenuItem,
   Paper,
   Stack,
   Switch,
+  Tab,
+  Tabs,
   TextField,
   Typography
 } from "@mui/material";
@@ -24,6 +25,18 @@ import { api, detectionAgentApi } from "../api/client.js";
 import { useLiveConnection } from "../context/LiveContext.jsx";
 import { useToast } from "../context/Toast.jsx";
 import { colors } from "../theme.js";
+
+const SEVERITIES = ["all", "critical", "high", "medium", "low"];
+const STATUSES = ["all", "new", "acknowledged", "investigating", "closed"];
+
+function QueueMetric({ label, value, color }) {
+  return (
+    <Paper sx={{ p: 1.6, borderRadius: "12px", background: colors.panel }}>
+      <Typography sx={{ fontSize: 11, color: colors.textFaint, fontWeight: 700 }}>{label}</Typography>
+      <Typography sx={{ mt: 0.4, fontSize: 24, color, fontWeight: 800 }}>{value}</Typography>
+    </Paper>
+  );
+}
 
 function toAlert(detection) {
   const severity = detection.level >= 12
@@ -39,14 +52,19 @@ function toAlert(detection) {
     title: detection.description,
     classification: `Rule #${detection.rule_id}`,
     ruleId: detection.rule_id,
+    level: detection.level,
     agentId: detection.agent_id,
-    attacker: detection.source_ip || "Unknown",
-    sourceIp: detection.source_ip || "",
+    attacker: detection.source_ip || "Unknown source",
+    sourceIp: detection.source_ip,
+    hasSourceIp: Boolean(String(detection.source_ip || "").trim()),
     target: detection.hostname,
     hostname: detection.hostname,
     severity,
-    level: detection.level,
     status: detection.status,
+    confidence: detection.confidence,
+    mitreTechnique: detection.mitre_technique,
+    matchedFields: detection.matched_fields,
+    matchedEvents: detection.matched_events,
     caseId: detection.case_id || null,
     synthetic: Boolean(detection.synthetic),
     source: "Backend detection rules",
@@ -55,14 +73,10 @@ function toAlert(detection) {
   };
 }
 
-const STATUSES = ["all", "new", "acknowledged", "investigating", "closed"];
-const SEVERITIES = ["all", "critical", "high", "medium", "low"];
-
 export default function Alerts({ onOpenPalette }) {
   const [alerts, setAlerts] = useState([]);
   const [selected, setSelected] = useState(null);
   const [params, setParams] = useSearchParams();
-  const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [savingStatus, setSavingStatus] = useState(false);
   const [savingCase, setSavingCase] = useState(false);
@@ -75,8 +89,13 @@ export default function Alerts({ onOpenPalette }) {
   const [savingFeedback, setSavingFeedback] = useState(false);
   const [error, setError] = useState("");
   const [updatingError, setUpdatingError] = useState("");
+  const [query, setQuery] = useState("");
   const severityFilter = params.get("severity") || "all";
   const statusFilter = params.get("status") || "all";
+  const requestedSourceFilter = params.get("source");
+  const sourceFilter = ["unknown", "identified"].includes(requestedSourceFilter)
+    ? requestedSourceFilter
+    : "all";
   const includeSynthetic = params.get("synthetic") === "true";
   const { connected } = useLiveConnection();
   const toast = useToast();
@@ -144,7 +163,7 @@ export default function Alerts({ onOpenPalette }) {
 
   useEffect(() => {
     const id = params.get("id");
-    if (id && alerts.length) setSelected(alerts.find(alert => alert.id === id) || null);
+    if (id && alerts.length) setSelected(alerts.find(x => x.id === id) || null);
   }, [params, alerts]);
 
   const shown = useMemo(() => {
@@ -154,18 +173,23 @@ export default function Alerts({ onOpenPalette }) {
         || (severityFilter === "critical" && ["critical", "high"].includes(alert.severity))
         || alert.severity === severityFilter;
       const matchesStatus = statusFilter === "all" || alert.status === statusFilter;
+      const matchesSource = sourceFilter === "all"
+        || (sourceFilter === "unknown" && !alert.hasSourceIp)
+        || (sourceFilter === "identified" && alert.hasSourceIp);
       const matchesQuery = !normalizedQuery || [
         alert.title, alert.classification, alert.sourceIp, alert.hostname, alert.agentId, alert.evidence
       ].some(value => String(value || "").toLowerCase().includes(normalizedQuery));
-      return matchesSeverity && matchesStatus && matchesQuery;
+      return matchesSeverity && matchesStatus && matchesSource && matchesQuery;
     });
-  }, [alerts, query, severityFilter, statusFilter]);
+  }, [alerts, query, severityFilter, sourceFilter, statusFilter]);
 
   const counts = useMemo(() => ({
     open: alerts.filter(alert => alert.status !== "closed").length,
     critical: alerts.filter(alert => alert.severity === "critical" && alert.status !== "closed").length,
     investigating: alerts.filter(alert => alert.status === "investigating").length,
-    closed: alerts.filter(alert => alert.status === "closed").length
+    closed: alerts.filter(alert => alert.status === "closed").length,
+    unknownSource: alerts.filter(alert => !alert.hasSourceIp).length,
+    identifiedSource: alerts.filter(alert => alert.hasSourceIp).length
   }), [alerts]);
 
   function setFilter(key, value) {
@@ -246,16 +270,12 @@ export default function Alerts({ onOpenPalette }) {
     const csv = [cols.join(","), ...shown.map(alert => cols.map(column => esc(alert[column])).join(","))].join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
-    link.href = url;
-    link.download = `alerts-${statusFilter}-${severityFilter}-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+    link.href = url; link.download = `alerts-${sourceFilter}-${severityFilter}-${new Date().toISOString().slice(0, 10)}.csv`; link.click();
     URL.revokeObjectURL(url);
   }
 
   return (
-    <Layout title="Alert triage" subtitle="Review the latest 100 detections, investigate evidence, and record analyst disposition"
+    <Layout title="Alerts" subtitle="Detection alerts reported by connected agents"
       connected={connected} onOpenPalette={onOpenPalette}
       topRight={(
         <Stack direction="row" gap={0.8} alignItems="center">
@@ -275,6 +295,20 @@ export default function Alerts({ onOpenPalette }) {
       </Box>
 
       <Paper sx={{ p: { xs: 1.5, sm: 2.2 }, borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
+        <InlineAlert severity="info" sx={{ mb: 1.5 }}>
+          This list contains rule-matched detection alerts, not every collected log. "Unknown source" means the event did not provide a source IP; it does not by itself mean the activity is malicious. Raw events remain available in Search (SIEM).
+        </InlineAlert>
+        <Tabs
+          value={sourceFilter}
+          onChange={(_, value) => setFilter("source", value)}
+          variant="scrollable"
+          allowScrollButtonsMobile
+          sx={{ mb: 1.5, borderBottom: `1px solid ${colors.panelBorder}` }}
+        >
+          <Tab value="all" label={`All alerts (${alerts.length})`} />
+          <Tab value="unknown" label={`Unknown source (${counts.unknownSource})`} />
+          <Tab value="identified" label={`Identified source (${counts.identifiedSource})`} />
+        </Tabs>
         <Stack direction={{ xs: "column", lg: "row" }} gap={1} alignItems={{ lg: "center" }} justifyContent="space-between" sx={{ mb: 1.5 }}>
           <Stack direction="row" gap={1} flexWrap="wrap">
             <TextField select size="small" label="Severity" value={severityFilter} onChange={event => setFilter("severity", event.target.value)} sx={{ minWidth: 145 }}>
@@ -340,14 +374,5 @@ export default function Alerts({ onOpenPalette }) {
         onStatusChange={updateStatus}
       />
     </Layout>
-  );
-}
-
-function QueueMetric({ label, value, color }) {
-  return (
-    <Paper sx={{ p: "13px 16px", borderRadius: "12px", minWidth: 0 }}>
-      <Typography sx={{ fontSize: 10.5, color: colors.textFaint, textTransform: "uppercase", letterSpacing: ".07em", fontWeight: 700 }}>{label}</Typography>
-      <Typography sx={{ mt: 0.35, fontSize: 24, lineHeight: 1.15, fontWeight: 800, color }}>{value}</Typography>
-    </Paper>
   );
 }

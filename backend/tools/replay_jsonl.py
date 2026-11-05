@@ -172,7 +172,13 @@ def _write_manifest(records: list[dict[str, Any]], output: Path) -> None:
                 "label": row["label"],
                 "synthetic": True,
             }
-            for field in ("test_case_id", "expected_rule_ids", "technique_ids", "attempted_techniques"):
+            for field in (
+                "test_case_id",
+                "expected_rule_ids",
+                "technique_ids",
+                "attempted_techniques",
+                "expected_fields",
+            ):
                 if field in row:
                     payload[field] = row[field]
             file.write(json.dumps(payload, separators=(",", ":")) + "\n")

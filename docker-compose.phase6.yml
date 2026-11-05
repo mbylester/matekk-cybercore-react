@@ -1,0 +1,46 @@
+services:
+  phase6-postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: matekk_phase6
+      POSTGRES_PASSWORD: ${PHASE6_DB_PASSWORD:?Set a disposable alphanumeric PHASE6_DB_PASSWORD}
+      POSTGRES_DB: cybercore_phase6
+    volumes:
+      - phase6_pgdata:/var/lib/postgresql/data
+    networks:
+      - phase6_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U matekk_phase6 -d cybercore_phase6"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  phase6-api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://matekk_phase6:${PHASE6_DB_PASSWORD:?Set a disposable alphanumeric PHASE6_DB_PASSWORD}@phase6-postgres:5432/cybercore_phase6
+      SIEM_KEY: ${CYBERCORE_REPLAY_API_KEY:?Set a disposable CYBERCORE_REPLAY_API_KEY}
+      CYBERCORE_REPLAY_API_KEY: ${CYBERCORE_REPLAY_API_KEY:?Set a disposable CYBERCORE_REPLAY_API_KEY}
+      DETECTION_ENVIRONMENT: test
+      REDIS_EVENT_QUEUE_ENABLED: "false"
+      EVENT_RETENTION_DAYS: "1"
+    volumes:
+      - ./backend/tests/fixtures/phase6_replay_samples.jsonl:/lab/phase6_replay_samples.jsonl:ro
+    command:
+      - sh
+      - -c
+      - alembic -c alembic.ini upgrade heads && uvicorn app.main:app --host 0.0.0.0 --port 8000
+    networks:
+      - phase6_internal
+    depends_on:
+      phase6-postgres:
+        condition: service_healthy
+
+networks:
+  phase6_internal:
+    internal: true
+
+volumes:
+  phase6_pgdata:

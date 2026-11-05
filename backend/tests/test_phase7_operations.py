@@ -1,4 +1,48 @@
+from datetime import datetime, timezone
+
+from app.services.operations_dashboard import _source_health
 from app.services.operational_metrics import record_detection, runtime_snapshot
+
+
+def test_source_health_marks_truncated_absence_unverified_and_counts_missing_fields(
+    monkeypatch,
+):
+    monkeypatch.setenv("DETECTION_EXPECTED_SOURCES", "windows-security,linux-auth")
+    now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    sample = [
+        {
+            "received_at": now,
+            "source_type": "log",
+            "event": {
+                "hostname": "host-1",
+                "event_time": now.isoformat(),
+                "channel": "Security",
+            },
+        }
+    ]
+
+    complete_sample = _source_health(
+        sample,
+        1,
+        now=now,
+        stale_after_minutes=15,
+    )
+    sources = {item["source_id"]: item for item in complete_sample["sources"]}
+    assert sources["windows-security"]["status"] == "healthy"
+    assert sources["windows-security"]["missing_field_counts_sampled"]["event_id"] == 1
+    assert sources["linux-auth"]["status"] == "silent"
+
+    truncated_sample = _source_health(
+        sample,
+        10_001,
+        now=now,
+        stale_after_minutes=15,
+    )
+    truncated_sources = {
+        item["source_id"]: item for item in truncated_sample["sources"]
+    }
+    assert truncated_sample["sample_truncated"] is True
+    assert truncated_sources["linux-auth"]["status"] == "unverified_sample_limit"
 
 
 def test_runtime_metrics_exclude_synthetic_events():

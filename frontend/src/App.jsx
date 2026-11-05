@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import { LiveProvider } from "./context/LiveContext.jsx";
 import CommandPalette from "./components/CommandPalette.jsx";
 import { ConsoleSettingsProvider } from "./context/ConsoleSettings.jsx";
@@ -46,6 +46,7 @@ export default function App() {
         <Route path="/threat-map" element={<ThreatMap onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/alerts" element={<Alerts onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/detection-agents" element={<DetectionAgents onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/attacker-detection" element={<DetectionAgents onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/cases" element={<Cases onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/search" element={<Search onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/nist-csf" element={<NistCsf onOpenPalette={() => setPaletteOpen(true)} />} />
@@ -59,6 +60,7 @@ export default function App() {
         <Route path="/workflow-builder" element={<WorkflowBuilder onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/settings" element={<Settings onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/operations" element={<Operations onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </Suspense>
       </ConsoleSettingsProvider>

@@ -13,12 +13,11 @@ const Mitre = lazy(() => import("./pages/Mitre.jsx"));
 const ThreatIntel = lazy(() => import("./pages/ThreatIntel.jsx"));
 const Assets = lazy(() => import("./pages/Assets.jsx"));
 const Playbooks = lazy(() => import("./pages/Playbooks.jsx"));
-const Integrations = lazy(() => import("./pages/Integrations.jsx"));
 const Soar = lazy(() => import("./pages/Soar.jsx"));
 const WorkflowBuilder = lazy(() => import("./pages/WorkflowBuilder.jsx"));
 const NistCsf = lazy(() => import("./pages/NistCsf.jsx"));
 const Settings = lazy(() => import("./pages/Settings.jsx"));
-const DetectionAgents = lazy(() => import("./pages/DetectionAgents.jsx"));
+const DetectionCenter = lazy(() => import("./pages/DetectionCenter.jsx"));
 const Operations = lazy(() => import("./pages/Operations.jsx"));
 const Reconnaissance = lazy(() => import("./pages/Reconnaissance.jsx"));
 
@@ -45,8 +44,8 @@ export default function App() {
         <Route path="/" element={<Dashboard onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/threat-map" element={<ThreatMap onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/alerts" element={<Alerts onOpenPalette={() => setPaletteOpen(true)} />} />
-        <Route path="/detection-agents" element={<DetectionAgents onOpenPalette={() => setPaletteOpen(true)} />} />
-        <Route path="/attacker-detection" element={<DetectionAgents onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/attacker-detection" element={<DetectionCenter onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/detection-agents" element={<Navigate to="/attacker-detection?view=agents" replace />} />
         <Route path="/cases" element={<Cases onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/search" element={<Search onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/nist-csf" element={<NistCsf onOpenPalette={() => setPaletteOpen(true)} />} />
@@ -55,7 +54,7 @@ export default function App() {
         <Route path="/threat-intel" element={<ThreatIntel onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/assets" element={<Assets onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/playbooks" element={<Playbooks onOpenPalette={() => setPaletteOpen(true)} />} />
-        <Route path="/integrations" element={<Integrations onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/integrations" element={<Navigate to="/" replace />} />
         <Route path="/soar" element={<Soar onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/workflow-builder" element={<WorkflowBuilder onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/settings" element={<Settings onOpenPalette={() => setPaletteOpen(true)} />} />

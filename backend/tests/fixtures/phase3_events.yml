@@ -858,3 +858,93 @@ events:
     destination_port: 0
     direction: SEND
     Message: Firewall connection with no destination port.
+  phase3.5009.positive:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Security
+    EventID: '4688'
+    EventData:
+      CommandLine: reg save HKLM\SAM C:\Temp\sam.hiv
+  phase3.5009.negative:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Security
+    EventID: '4688'
+    EventData:
+      CommandLine: reg query HKLM\Software
+  phase3.5301.positive:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Security
+    EventID: '4688'
+    EventData:
+      NewProcessName: C:\Windows\System32\cmd.exe
+      CommandLine: cmd.exe /c dir
+      SubjectUserName: LAB\analyst
+  phase3.5301.negative:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Security
+    EventID: '4688'
+    EventData:
+      NewProcessName: C:\Windows\System32\powershell.exe
+      CommandLine: powershell.exe -NoProfile
+      SubjectUserName: LAB\analyst
+  phase3.5302.positive:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Security
+    EventID: '4688'
+    EventData:
+      NewProcessName: C:\Users\alice\AppData\Local\Temp\payload.exe
+      CommandLine: C:\Users\alice\AppData\Local\Temp\payload.exe
+      SubjectUserName: LAB\analyst
+  phase3.5302.negative:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Security
+    EventID: '4688'
+    EventData:
+      NewProcessName: C:\Program Files\App\app.exe
+      CommandLine: C:\Program Files\App\app.exe
+      SubjectUserName: LAB\analyst
+  phase3.5022.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    src_ip: 203.0.113.77
+    dst_port: 80
+    EventData:
+      src_ip: 203.0.113.77
+      dst_port: '80'
+  phase3.5022.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    source_type: log
+    platform: linux
+    EventID: '1'
+    EventData:
+      CommandLine: ls -la /home/alice
+  phase3.5023.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    src_ip: 203.0.113.77
+    dst_port: 80
+    action: drop
+    EventData:
+      src_ip: 203.0.113.77
+      dst_port: '80'
+      action: drop
+  phase3.5023.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    source_type: log
+    platform: linux
+    EventID: '1'
+    EventData:
+      CommandLine: ls -la /home/alice

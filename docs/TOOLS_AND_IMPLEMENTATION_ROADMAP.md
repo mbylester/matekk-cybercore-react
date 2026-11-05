@@ -1,8 +1,12 @@
 # Tools and Implementation Roadmap
 
-This is the consolidated implementation plan for MATEKK CYBERCORE. It combines
-the proposed 12-step tool list with the current repository roadmap, notes
-completed work, and avoids adding infrastructure before the project needs it.
+This document records implementation history and technology-specific planning
+for MATEKK CYBERCORE. For the current approval-gated product sequence, use the
+[Unified Security Platform Roadmap](./UNIFIED_SECURITY_PLATFORM_ROADMAP.md).
+Detection evidence and open gaps are tracked in the
+[Detection Capability Gap Register](./detection/DETECTION_GAP_REGISTER.md).
+Avoid treating earlier recommendations in this historical plan as the current
+execution order.
 
 ## Current starting point
 
@@ -548,19 +552,11 @@ remain optional until there is a concrete need.
 
 ## Keep the initial stack small
 
-Recommended next priorities:
-
-1. Complete Step 2 by moving dashboard/case data to PostgreSQL and validating
-   restart persistence.
-2. Complete Step 3 analyst authentication, role authorization, and audit
-   logging before any network-accessible deployment.
-3. Harden Step 4 ingestion, document its contract, and add a collector only
-   when there is a real event source to connect.
-4. Normalize event data and expand tested detections with accurate ATT&CK
-   mappings.
-5. Add OpenSearch, Redis Streams, Kafka, Keycloak, MinIO, Celery, and the
-   observability stack only when a concrete feature or measured operational
-   need justifies them.
+Current execution order is maintained in the
+[Unified Security Platform Roadmap](./UNIFIED_SECURITY_PLATFORM_ROADMAP.md).
+This document contains historical status notes that may predate later
+implementation; verify current code and tests before using an individual
+status statement as deployment evidence.
 
 Docker Compose is already present, but its sample credentials and disabled
 OpenSearch security are for local development only and must not be exposed as

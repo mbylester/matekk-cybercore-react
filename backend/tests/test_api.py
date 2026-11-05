@@ -277,10 +277,12 @@ def test_fluent_bit_ingestion_enqueues_normalized_events(monkeypatch):
             return "1700000000001-0"
 
     queue = QueueStub()
+    ingested_counts = []
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
     monkeypatch.setattr(routes, "REDIS_EVENT_QUEUE_ENABLED", True)
     monkeypatch.setattr(routes, "get_event_queue", lambda: queue)
     monkeypatch.setattr(routes, "ping_redis", lambda _client: True)
+    monkeypatch.setattr(routes, "record_ingest", ingested_counts.append)
 
     response = client.post(
         "/api/events/fluent-bit",
@@ -299,6 +301,7 @@ def test_fluent_bit_ingestion_enqueues_normalized_events(monkeypatch):
     assert queued_payload["events"][0]["log"] == "queued fluent event"
     assert queued_fields["agent_id"] == "fluent-agent"
     assert queued_fields["hostname"] == "fluent-host"
+    assert ingested_counts == [1]
 
 
 def test_fluent_bit_ingestion_trims_processed_history_before_capacity_check(monkeypatch):
@@ -352,8 +355,10 @@ def test_fluent_bit_ingestion_normalizes_all_event_types(monkeypatch):
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
     touched = []
     saved = []
+    ingested_counts = []
     monkeypatch.setattr(routes.database, "touch_agent", lambda *args: touched.append(args))
     monkeypatch.setattr(detection_engine, "save_alert", lambda *args: saved.append(args))
+    monkeypatch.setattr(routes, "record_ingest", ingested_counts.append)
 
     response = client.post(
         "/api/events/fluent-bit",
@@ -365,7 +370,6 @@ def test_fluent_bit_ingestion_normalizes_all_event_types(monkeypatch):
         json=[
             {
                 "timestamp": 1_800_000_000,
-                "platform": "linux",
                 "message": "Failed password for demo from 192.0.2.89",
                 "level": "warning",
             },
@@ -391,6 +395,7 @@ def test_fluent_bit_ingestion_normalizes_all_event_types(monkeypatch):
     assert response.status_code == 200
     assert response.json()["received"] == 3
     assert touched == [("fluent-agent", "fluent-host")]
+    assert ingested_counts == [3]
     pass
 
 

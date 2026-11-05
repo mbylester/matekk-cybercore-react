@@ -28,7 +28,7 @@ async function patch(path, body) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body)
   });
-  if (!res.ok) throw new Error(`PATCH ${path} failed: ${res.status}`);
+  if (!res.ok) throw new Error(`PATCH ${path} failed: ${await postErrorMessage(res)}`);
   return res.json();
 }
 
@@ -151,7 +151,33 @@ export const api = {
   }),
   stats: () => get("/stats"),
   alerts: () => get("/alerts"),
+  runAttackerDetection: (includeSynthetic = false) => post(
+    `/detection-agent/run?include_synthetic=${includeSynthetic}`
+  ),
+  attackerHistory: (includeSynthetic = false) => get(
+    `/detection-agent/history?include_synthetic=${includeSynthetic}`
+  ),
+  updateAttackerMitigation: (sourceIp, stepId, status) => patch(
+    `/detection-agent/mitigations/${encodeURIComponent(sourceIp)}`,
+    { stepId, status }
+  ),
+  requestAttackerApproval: (sourceIp, body) => post(`/detection-agent/approvals/${encodeURIComponent(sourceIp)}`, body),
+  reviewAttackerApproval: (sourceIp, approvalId, body) => patch(
+    `/detection-agent/approvals/${encodeURIComponent(sourceIp)}/${encodeURIComponent(approvalId)}`,
+    body
+  ),
   cases: () => get("/cases"),
+  case: (id) => get(`/cases/${id}`),
+  updateCase: (id, data) => patch(`/cases/${id}`, data),
+  addCaseNote: (id, data) => post(`/cases/${id}/notes`, data),
+  createCaseTask: (id, data) => post(`/cases/${id}/tasks`, data),
+  updateCaseTask: (id, taskId, data) => patch(`/cases/${id}/tasks/${taskId}`, data),
+  deleteCaseTask: (id, taskId) => del(`/cases/${id}/tasks/${taskId}`),
+  uploadCaseAttachment: (id, file) => upload(`/cases/${id}/attachments`, file),
+  deleteCaseAttachment: (id, attachmentId) => del(`/cases/${id}/attachments/${attachmentId}`),
+  caseAttachmentUrl: (id, attachmentId) => `${BASE}/cases/${id}/attachments/${attachmentId}`,
+  linkAlertToCase: (id, alertId) => post(`/cases/${id}/alerts/${encodeURIComponent(alertId)}`),
+  unlinkAlertFromCase: (id, alertId) => del(`/cases/${id}/alerts/${encodeURIComponent(alertId)}`),
   volume: () => get("/volume"),
   csf: () => get("/csf"),
   network: () => get("/network"),

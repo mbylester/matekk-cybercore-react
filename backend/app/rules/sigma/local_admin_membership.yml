@@ -24,8 +24,8 @@ detection:
     MemberName|re: '.+'
   condition: selection
 mitre:
-  id: T1098.007
-  name: Additional Local or Domain Groups
+  id: T1098
+  name: Account Manipulation
 required_fields:
   - EventID
   - SubjectUserName

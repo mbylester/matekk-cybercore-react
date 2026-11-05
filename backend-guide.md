@@ -284,9 +284,8 @@ checksums and its health-check endpoint, retries transient output errors
 without a retry limit, and exposes local health, metrics, and storage endpoints
 on `127.0.0.1:2020`. Set `MATEKK_ROOT` to the repository root before starting
 Fluent Bit; the FIM and process tail inputs use it to build absolute Windows
-paths using native Windows separators and enable UTF-8 path handling. The tail
-inputs refresh their file globs every two seconds so newly created JSONL files
-are detected promptly. The output
+paths using native Windows separators. The tail inputs refresh their file globs
+every two seconds so newly created JSONL files are detected promptly. The output
 queue is capped at 1 GiB. At capacity, Fluent Bit discards the oldest queued
 chunks to make room; this bounded queue is outage protection, not an unlimited
 durable queue. Rejected chunks are kept under the storage directory for

@@ -132,7 +132,7 @@ investigation establishes that conclusion.
 | `Start-FluentBit.ps1` sets the repository root and hostname. | File paths and agent identity work consistently when the script is launched from a different folder. |
 | The launcher reads `SIEM_KEY` from the local `backend\.env` when available, or asks for it securely on collector-only machines. | Fluent Bit receives the secret without putting it into the command text or PowerShell history. |
 | `SIEM_HOST` selects the backend machine. | It defaults to `127.0.0.1` for a one-computer setup and can be set to a backend DNS name or IP for remote collectors. |
-| JSONL tail inputs use an absolute repository path, UTF-8 path handling, and a two-second refresh. | New JSONL files in the project data folder are found reliably on Windows. |
+| JSONL tail inputs use an absolute repository path and a two-second refresh. | New JSONL files in the project data folder are found reliably on Windows. |
 | Filesystem buffering and retry settings are enabled. | Fluent Bit can keep and retry records during a temporary backend outage, within the configured 1 GiB queue limit. This is not a guarantee against every kind of data loss or duplication. |
 | Runtime SQLite files and generated JSONL files are ignored by Git. | Machine-specific read offsets, local queue data, and probe data should not be treated as application source. Existing SQLite files already tracked by Git may still appear modified until they are removed from the repository history/index. |
 | Setup and troubleshooting instructions were expanded. | A new Windows machine needs the right software, matching key, Sysmon rules, collector configuration, and network access. |

@@ -40,7 +40,6 @@ pipeline:
     - name: tail
       tag: events.fim
       path: '${MATEKK_ROOT}\collector\data\fim-*.jsonl'
-      windows.path_encoding: utf8
       refresh_interval: 2
       parser: json
       db: fim.sqlite
@@ -50,7 +49,6 @@ pipeline:
     - name: tail
       tag: events.process
       path: '${MATEKK_ROOT}\collector\data\process-*.jsonl'
-      windows.path_encoding: utf8
       refresh_interval: 2
       parser: json
       db: process.sqlite

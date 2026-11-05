@@ -1,0 +1,45 @@
+title: MSBuild invoked on a user-writable project
+id: 81edad2c-52ba-538e-afc6-1ba886d401fd
+rule_id: 5117
+description: Detects MSBuild launched against a project under a user-writable temporary path.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1127.001/
+falsepositives:
+  - Developer builds and CI agents.
+tags:
+  - attack.t1127.001
+level: medium
+logsource:
+  product: windows
+  service: security
+  category: process_creation
+detection:
+  selection:
+    EventID: '4688'
+    Image|endswith: msbuild.exe
+    CommandLine|contains: \AppData\Local\Temp\
+  condition: selection
+mitre:
+  id: T1127.001
+  name: MSBuild
+required_fields:
+  - CommandLine
+  - EventID
+  - Image
+severity_rationale:
+  - Build utilities running projects from temporary paths are unusual outside developer workflows.
+benign_explanations:
+  - Developer builds and CI agents.
+tuning:
+  - Baseline developer hosts; verify project path, parent, signer, and build job.
+known_evasions:
+  - Other writable paths, renamed binaries, and project invocation methods are not covered.
+test_events:
+  positive: phase3.5117.positive
+  negative: phase3.5117.negative
+confidence_rationale: 'Low confidence: msbuild invoked on a user-writable project is a weak standalone
+  indicator and intent requires host, identity, or sequence context.'

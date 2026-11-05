@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "status": "planned_not_attack_validated",
+  "safety": {
+    "execution": "manual_in_isolated_lab_only",
+    "atomic_red_team": "Operator must select and review the exact current Atomic test before execution; no test commands or execution automation are included.",
+    "synthetic_replay": "Replay tool forces synthetic=true and accepts loopback API URLs only.",
+    "destructive_soar": "Synthetic events must remain dry-run and cannot authorize destructive actions."
+  },
+  "cases": [
+    {
+      "technique_id": "T1070.001",
+      "title": "Clear Windows event logs",
+      "atomic_red_team_technique_reference": "T1070.001",
+      "atomic_test_guid": null,
+      "expected_sources": ["Windows Security"],
+      "expected_event_ids": ["1102"],
+      "expected_rule_ids": [4306],
+      "required_fields": ["event_id", "hostname", "event_time"],
+      "positive_and_negative_fixture": "fixtures/replay_examples.jsonl",
+      "validation_status": "fixture_only",
+      "attack_validated": false
+    },
+    {
+      "technique_id": "T1053.005",
+      "title": "Scheduled task creation",
+      "atomic_red_team_technique_reference": "T1053.005",
+      "atomic_test_guid": null,
+      "expected_sources": ["Windows Security"],
+      "expected_event_ids": ["4698"],
+      "expected_rule_ids": [4305],
+      "required_fields": ["event_id", "hostname", "TaskName"],
+      "validation_status": "planned",
+      "attack_validated": false
+    },
+    {
+      "technique_id": "T1543.003",
+      "title": "Windows service installation",
+      "atomic_red_team_technique_reference": "T1543.003",
+      "atomic_test_guid": null,
+      "expected_sources": ["Windows System"],
+      "expected_event_ids": ["7045"],
+      "expected_rule_ids": [4304],
+      "required_fields": ["event_id", "hostname", "ServiceName"],
+      "validation_status": "planned",
+      "attack_validated": false
+    },
+    {
+      "technique_id": "T1136.001",
+      "title": "Local account creation",
+      "atomic_red_team_technique_reference": "T1136.001",
+      "atomic_test_guid": null,
+      "expected_sources": ["Windows Security"],
+      "expected_event_ids": ["4720"],
+      "expected_rule_ids": [4201],
+      "required_fields": ["event_id", "hostname", "TargetUserName"],
+      "validation_status": "planned",
+      "attack_validated": false
+    },
+    {
+      "technique_id": "T1098.007",
+      "title": "Add member to local Administrators group",
+      "atomic_red_team_technique_reference": "T1098.007",
+      "atomic_test_guid": null,
+      "expected_sources": ["Windows Security"],
+      "expected_event_ids": ["4732"],
+      "expected_rule_ids": [4202],
+      "required_fields": ["event_id", "hostname", "TargetSid", "MemberName"],
+      "validation_status": "planned",
+      "attack_validated": false
+    },
+    {
+      "technique_id": "T1003.001",
+      "title": "LSASS memory access behavior",
+      "atomic_red_team_technique_reference": "T1003.001",
+      "atomic_test_guid": null,
+      "expected_sources": ["Sysmon"],
+      "expected_event_ids": ["10"],
+      "expected_rule_ids": [4303],
+      "required_fields": ["event_id", "TargetImage", "GrantedAccess", "SourceImage"],
+      "validation_status": "planned",
+      "attack_validated": false
+    },
+    {
+      "technique_id": "T1059.001",
+      "title": "PowerShell execution behavior",
+      "atomic_red_team_technique_reference": "T1059.001",
+      "atomic_test_guid": null,
+      "expected_sources": ["Windows Security or Sysmon process creation", "PowerShell Operational"],
+      "expected_event_ids": ["4688", "1", "4104"],
+      "expected_rule_ids": [4301, 4102],
+      "required_fields": ["hostname", "event_time", "process or script-block fields"],
+      "validation_status": "planned",
+      "attack_validated": false
+    },
+    {
+      "technique_id": "T1218",
+      "title": "Signed binary proxy execution",
+      "atomic_red_team_technique_reference": "T1218",
+      "atomic_test_guid": null,
+      "expected_sources": ["Windows Security or Sysmon process creation"],
+      "expected_event_ids": ["4688", "1"],
+      "expected_rule_ids": [4302],
+      "required_fields": ["hostname", "Image", "CommandLine"],
+      "validation_status": "planned",
+      "attack_validated": false
+    },
+    {
+      "technique_id": "T1110.001",
+      "title": "Password guessing and authentication failures",
+      "atomic_red_team_technique_reference": "T1110.001",
+      "atomic_test_guid": null,
+      "expected_sources": ["Linux auth/syslog or Windows Security"],
+      "expected_event_ids": ["4625", "sshd authentication failure"],
+      "expected_rule_ids": [1001, 1002, 1100, 1201],
+      "required_fields": ["hostname", "event_time", "user", "source IP or logon fields"],
+      "validation_status": "planned",
+      "attack_validated": false
+    }
+  ]
+}

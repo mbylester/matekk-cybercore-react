@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import { Box, Stack, Typography, Chip, Avatar, Button, IconButton, Tooltip } from "@mui/material";
 import LightModeIcon from "@mui/icons-material/LightModeOutlined";
 import DarkModeIcon from "@mui/icons-material/DarkModeOutlined";
+import LogoutIcon from "@mui/icons-material/LogoutOutlined";
 import NotificationBell from "./NotificationBell.jsx";
 import { useThemeMode } from "../context/ThemeMode.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
 import SearchIcon from "@mui/icons-material/SearchOutlined";
 import MenuIcon from "@mui/icons-material/MenuRounded";
 import { colors } from "../theme.js";
@@ -27,6 +29,7 @@ function UtcClock() {
 
 export default function Topbar({ title, subtitle, connected, onOpenPalette, onMenuOpen, right }) {
   const { mode, toggle } = useThemeMode();
+  const { username, signOut } = useAuth();
   return (
     <Stack
       direction="row" alignItems="center" justifyContent="space-between"
@@ -62,7 +65,7 @@ export default function Topbar({ title, subtitle, connected, onOpenPalette, onMe
             animation: connected ? "livePulse 1.8s infinite" : "none",
             "@keyframes livePulse": { "0%,100%": { boxShadow: "0 0 0 0 rgba(52,211,153,0.5)" }, "70%": { boxShadow: "0 0 0 6px rgba(52,211,153,0)" } }
           }} />}
-          label={connected ? "LIVE" : "OFFLINE"}
+          label={connected ? "CONNECTED" : "DISCONNECTED"}
         />
         <UtcClock />
         <NotificationBell />
@@ -72,7 +75,16 @@ export default function Topbar({ title, subtitle, connected, onOpenPalette, onMe
             {mode === "dark" ? <LightModeIcon fontSize="small" /> : <DarkModeIcon fontSize="small" />}
           </IconButton>
         </Tooltip>
-        <Avatar sx={{ display: { xs: "none", sm: "flex" }, width: 32, height: 32, fontSize: 12, fontWeight: 700, bgcolor: colors.accent, color: colors.onAccent }}>L</Avatar>
+        <Tooltip title={`Signed in as ${username}`}>
+          <Avatar sx={{ display: { xs: "none", sm: "flex" }, width: 32, height: 32, fontSize: 12, fontWeight: 700, bgcolor: colors.accent, color: colors.onAccent }}>
+            {username.slice(0, 1).toUpperCase()}
+          </Avatar>
+        </Tooltip>
+        <Tooltip title="Sign out">
+          <IconButton aria-label="Sign out" onClick={signOut} size="small" sx={{ color: colors.textDim, border: `1px solid ${colors.panelBorder}` }}>
+            <LogoutIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
       </Stack>
     </Stack>
   );

@@ -1,11 +1,11 @@
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import { Box } from "@mui/material";
 import EntityLink from "./EntityLink.jsx";
 import { colors } from "../theme.js";
 
 const tagColor = (level) => level === "crit" ? colors.crit : level === "warn" ? colors.warn : colors.accent;
 
-export default function LiveFeed({ lines, height = 168 }) {
+function LiveFeed({ lines, height = 168 }) {
   const boxRef = useRef(null);
 
   useEffect(() => {
@@ -30,3 +30,5 @@ export default function LiveFeed({ lines, height = 168 }) {
     </Box>
   );
 }
+
+export default memo(LiveFeed);

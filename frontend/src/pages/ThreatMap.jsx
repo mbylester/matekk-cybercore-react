@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Grid, Box, Typography, Tabs, Tab, Stack, TextField, MenuItem, Chip, Button } from "@mui/material";
 import Layout from "../components/Layout.jsx";
+import DataSourceNotice from "../components/DataSourceNotice.jsx";
 import NetworkMap from "../components/NetworkMap.jsx";
 import LiveFeed from "../components/LiveFeed.jsx";
 import GeoMap from "../components/GeoMap.jsx";
@@ -9,7 +10,7 @@ import StatCard from "../components/StatCard.jsx";
 import { Bar, Pill } from "../components/DataGrid.jsx";
 import { useEntity } from "../context/Entity.jsx";
 import { api } from "../api/client.js";
-import { useLive } from "../context/LiveContext.jsx";
+import { useLiveConnection, useLiveEvents } from "../context/LiveContext.jsx";
 import { colors } from "../theme.js";
 import PublicIcon from "@mui/icons-material/PublicOutlined";
 import FlagIcon from "@mui/icons-material/OutlinedFlag";
@@ -33,7 +34,8 @@ export default function ThreatMap({ onOpenPalette }) {
   const [query, setQuery] = useState("");
   const [selectedOrigin, setSelectedOrigin] = useState(null);
   const [selectedNode, setSelectedNode] = useState(null);
-  const { connected, lines } = useLive();
+  const { connected } = useLiveConnection();
+  const { lines } = useLiveEvents();
   const { open } = useEntity();
 
   useEffect(() => { api.network().then(setNetwork).catch(() => {}); api.geo().then(setGeo).catch(() => {}); }, []);
@@ -53,7 +55,10 @@ export default function ThreatMap({ onOpenPalette }) {
     .filter(Boolean);
 
   return (
-    <Layout title="Threat Map" subtitle="Global attack origins and internal network topology" connected={connected} onOpenPalette={onOpenPalette}>
+    <Layout title="Threat Map" subtitle="Sample threat geography and reference network topology" connected={connected} onOpenPalette={onOpenPalette}>
+      <DataSourceNotice>
+        The attack origins, counts, network links, and response descriptions on this page are bundled demonstration data. They are not live threat-intelligence or firewall telemetry.
+      </DataSourceNotice>
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} sm={4}><StatCard label="Attacks (24h)" value={total.toLocaleString()} hint="simulated geo-IP telemetry" icon={<PublicIcon sx={{ fontSize: 16 }} />} tone={colors.crit} /></Grid>
         <Grid item xs={12} sm={4}><StatCard label="Origin countries" value={geo.origins.length} hint="click a pin to investigate" icon={<FlagIcon sx={{ fontSize: 16 }} />} tone={colors.warn} /></Grid>
@@ -67,7 +72,7 @@ export default function ThreatMap({ onOpenPalette }) {
       {tab === 0 && (
         <Grid container spacing={2} sx={{ mb: 2.5 }}>
           <Grid item xs={12} lg={8}>
-            <Panel title="Live Attack Origins" meta="Arcs show attacks heading to Manila HQ · pins are clickable">
+            <Panel title="Sample attack origins" meta="Reference map · pins are clickable">
               <Stack direction={{ xs: "column", sm: "row" }} gap={1.2} sx={{ mb: 1.5 }} alignItems={{ sm: "center" }} justifyContent="space-between">
                 <Stack direction="row" gap={0.7} flexWrap="wrap">
                   {["all", "critical", "medium", "low"].map(f => (

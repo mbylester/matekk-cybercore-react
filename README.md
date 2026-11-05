@@ -10,6 +10,7 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 
 - [Features](#features)
 - [Tech stack](#tech-stack)
+- [Documentation](#documentation)
 - [Getting started](#getting-started)
 - [Project structure](#project-structure)
 - [API reference](#api-reference)
@@ -21,19 +22,31 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 
 ---
 
+## Documentation
+
+- [Windows Sysmon and Fluent Bit Setup](docs/WINDOWS_SYSMON_FLUENT_BIT_SETUP.md): beginner walkthrough for the Windows collector, what changed, local setup, multi-computer setup, and verification.
+- [Backend guide](backend-guide.md): setup, migrations, API usage, and current
+  limitations, including [Windows Fluent Bit installation and setup](backend-guide.md#install-and-run-the-fluent-bit-collector-windows).
+- [Operations guide](backend/docs/operations.md): evidence storage, monitoring, alerts, retention, and local verification.
+- [Ingestion contract and JSONL producers](backend-guide.md#fim-and-process-jsonl-inputs): supported event fields, local producer scripts, and recovery limits.
+- [Changelog](changelog.md): notable backend and database changes.
+
+---
+
 ## Features
 
 | Area | Page | What it does |
 |---|---|---|
 | Overview | **Dashboard** | KPI cards (open cases, assigned alerts, MTTD, MTTR), 7-day alert volume, severity donut, threat-level gauge, live operations feed, analyst workload and SLA, top ATT&CK techniques, recent alerts and open cases |
 | Overview | **Threat Map** | Global attack map with animated arcs, top origins, attack types, plus a network topology tab and defense-stack coverage |
-| Investigation | **Alerts** | Virtualized, sortable table. Click a row to open a detail drawer with Acknowledge, Close and Escalate actions that update every open tab in real time |
-| Investigation | **Cases** | Sortable case table with a detail drawer |
-| Investigation | **Search (SIEM)** | SPL-style query box wired to `POST /api/search` (stub) |
+| Investigation | **Alerts** | Sortable, filterable alerts persisted from detection-agent events in Supabase; includes evidence and CSV export |
+| Investigation | **Detection Agents** | Supabase-backed agent status and rule-based detection alerts |
+| Investigation | **Cases** | PostgreSQL-backed cases with status/owner history, linked alerts, notes, evidence references, and Keycloak-attributed audit history |
+| Investigation | **Search (SIEM)** | Time-bounded literal-text and structured-filter search over retained PostgreSQL events and detection alerts |
 | Intelligence | **MITRE ATT&CK** | Heatmap of 12 tactics and their techniques, shaded by detection count |
 | Intelligence | **Threat Intel** | IOC watchlist (IP, domain, hash, URL) with reputation score, verdict, source, tags, type filter and text search |
-| Intelligence | **Assets (EDR)** | Endpoint inventory with risk scores and one-click **Isolate / Restore** host response |
-| System | **Integrations** | Connector health, latency, last sync, test and enable/disable |
+| Intelligence | **Assets & Endpoints** | Reference inventory with an explicitly confirmed shuffle isolation request when configured |
+| System | **Integrations** | Live server configuration status for AbuseIPDB and shuffle |
 | Automation | **SOAR Playbooks** | Playbook cards with trigger, steps, run count, success rate and average time. Run on demand or toggle on and off |
 | Framework | **NIST CSF 2.0** | Function coverage cards and tool mapping |
 
@@ -41,12 +54,12 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 
 - **Global Threat Map:** a dot-matrix world map with animated attack arcs heading to the Manila HQ. Pins are clickable and open Entity 360. Filter by severity, and see top origins and attack types. The geo-IP data is simulated. The previous network topology view is now a second tab.
 - **Richer dashboard:** a security posture banner, KPI trend sparklines with week-over-week deltas, six quick-stat tiles, a mini attack map, kill chain progress, top attackers, most targeted assets, alerts by source, and a 7-day by hour alert heatmap. Everything is clickable.
-- **Integrations page:** health cards for Splunk, DFIR-IRIS, Shuffle, CrowdStrike, Wazuh, VirusTotal, AbuseIPDB and OTX, with test connection and enable/disable.
+- **Integrations page:** reports whether the server-side AbuseIPDB and shuffle settings are configured. Other provider cards and connector health checks are not live integrations.
 - **Alerts CSV export** of the currently filtered list.
 
 **Interactive features (v0.5)**
 
-- **Entity 360 drawer:** click any IP, host, domain or hash (in Alerts, Threat Intel, Assets, alert details, or the live feed) to see its risk score, threat intel verdict, asset details and related alerts. From there you can **Block** at the firewall, **Isolate** a host, **Hunt in SIEM** or **Create a case**.
+- **Entity 360 drawer:** click any IP, host, domain or hash to see its risk score, threat intel verdict, asset details and related alerts. Public-IP AbuseIPDB lookups require an explicit click. Configured shuffle workflows can receive a confirmed block/isolation request; analysts must verify execution in shuffle and the target control.
 - **Clickable dashboard:** KPI cards open their pages, severity donut slices filter the Alerts page, and analyst and technique rows jump to Cases and MITRE.
 - **Alert filters:** severity and unacknowledged chips on the Alerts page. Filters and selected alerts are stored in the URL, so they can be linked.
 - **MITRE technique dialog:** click a technique for its detection count, a suggested hunt query, and a link to the official MITRE page.
@@ -70,48 +83,121 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 | Charts | Recharts |
 | Tables | TanStack Table, TanStack Virtual (virtualized Alerts table) |
 | Live data | Server-Sent Events (`/api/stream`) |
-| Backend | Node.js, Express |
-| Data (current) | In-memory mock data in `backend/data/mock.js` |
-| Infra stubs | `docker-compose.yml` for PostgreSQL, Redis, OpenSearch and MinIO (not wired in yet) |
+| Backend | Python FastAPI, including dashboard API and detection-event ingestion |
+| Data (current) | Agents, alerts, cases, retained events, and dashboard application state use PostgreSQL. Dashboard charts and reference content are still seeded demo data |
+| Infrastructure | PostgreSQL stores metadata; Redis Streams can buffer ingestion; SeaweedFS/S3 stores private evidence objects; Prometheus, Grafana, Loki, and Alloy are opt-in monitoring services |
+
+### Reconnaissance detection (ATT&CK TA0043)
+
+Open **Intelligence → Reconnaissance** (or `/reconnaissance`) for the live-updating TA0043 dashboard. Its simulator generates clearly labeled synthetic telemetry in the browser; it does not connect to or represent a real feed. The bounded event buffer retains at most 5,000 events. The dashboard covers all 12 TA0043 techniques and their listed sub-techniques. Visibility badges distinguish victim-side observations from partial enrichment and third-party OSINT; techniques marked **NOT OBSERVABLE** show exposure guidance instead of a detection count.
+
+- **Add a technique:** add its ATT&CK ID, name, visibility, description, sub-techniques, sources, and mitigations to `frontend/src/pages/Reconnaissance.jsx`'s `TECHNIQUES` array. Add detection logic only for telemetry the victim can actually observe; annotate every rule with its ATT&CK technique ID and include the relevant normalized evidence events.
+- **Tune a threshold:** change `INITIAL_THRESHOLDS` defaults or adjust the visible threshold controls on the page. Threshold values apply to the sliding detection window, configurable in minutes.
+- **Connect Windows Firewall telemetry:** enable Windows Defender Firewall and dropped-packet/successful-connection logging for the active network profile in `wf.msc` → Windows Defender Firewall Properties → **Private Profile** or **Public Profile** → **Logging** → **Customize…**. Enabling a firewall profile applies its inbound/outbound policy, so review existing allow rules before turning it on. The default log path is `C:\Windows\System32\LogFiles\Firewall\pfirewall.log`. Restart `collector\Start-FluentBit.ps1`; its config tails and parses that W3C file and forwards firewall events to the backend. In the dashboard select **Live Windows Firewall** to poll the authenticated `/api/recon/telemetry` endpoint. Firewall scan rules 5209 and 5210 count inbound (`RECEIVE`) traffic only and ignore loopback sources, so outbound activity from this PC should not be reported as a remote scan. Five or more distinct inbound destination ports from one source within five minutes trigger rule 5210 and create a non-synthetic detection that appears in **Alerts**. Previously stored alerts remain in the alert history. Keep the simulator mode for clearly labeled synthetic demonstrations.
+- **Connect another real feed:** adapt the source to the same event shape (`timestamp`, `source_ip`, `dest_ip`, `dest_port`, `log_source`, and other normalized fields) and deliver it through the backend's authenticated ingestion endpoint. Do not mix simulated and real events without labeling their provenance.
+- **Connect external intelligence:** replace `createExternalIntelAdapterStub()` with an authenticated backend-mediated feed. Call its observation callback with `{ id, provider, observed_at, technique_id, subject?, summary, reference_url?, confidence? }`; `technique_id` must be a TA0043 technique/sub-technique marked `NOT OBSERVABLE`, and `reference_url` must use HTTP(S). Call the status callback with `connected` when the provider is actually connected and the error callback when feed data cannot be processed. The dashboard validates and bounds these provider-supplied observations separately from victim telemetry. Do not put provider credentials in the browser or turn these records into victim-side detections; a provider observation is not proof an adversary searched that source.
+
+The backend Sigma pack in `backend/app/rules/sigma/reconnaissance/` contains experimental rules 5201–5210 for scanner/probe requests, web 404 bursts, DNS query bursts, credential-themed email links, sensitive website paths, host software endpoints, employee-directory pages, organization-information pages, distinct firewall destinations, and distinct destination ports. These use the backend's `generic` logsource with `source_type` values `web_server`, `firewall`, `dns`, or `email`; configure those normalized sources before expecting matches. Except for firewall IP/port sweeps, correlation rules count events, not distinct values: the web 404, DNS, and website-path rules are companion signals, not substitutes for the dashboard's distinct-path and distinct-query-name rules. Partial identity, host, and organization detections are indirect page-request signals. The five NOT OBSERVABLE techniques expose review checklists instead of detection counts; public AI and third-party OSINT activity is not victim-side telemetry.
 
 ## Getting started
 
 ### Prerequisites
 
+- **Python 3.10 or newer**
 - **Node.js 18 or newer** (check with `node -v`)
 - Two terminals: one for the backend, one for the frontend
+- A configured PostgreSQL database for the persisted detection data
 
 ### 1. Start the backend
 
-```bash
-cd backend
-npm install
-npm run dev
+Create a virtual environment and install dependencies:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 ```
 
-You should see `MATEKK CYBERCORE API listening on http://localhost:4000`. To verify, open `http://localhost:4000/api/alerts` in a browser and check that JSON is returned.
+Create `backend\.env` with your PostgreSQL `DATABASE_URL`, a private `SIEM_KEY`,
+a separate private `EVENT_READ_KEY`, and `EVENT_RETENTION_DAYS=30`, then apply
+migrations. Follow the [Backend Guide](backend-guide.md) for database setup.
+Start FastAPI:
+
+```powershell
+.\.venv\Scripts\python.exe -m alembic -c backend\alembic.ini upgrade head
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload --port 8000
+```
+
+You should see Uvicorn start on port 8000. `/health` checks that the API process
+is responding and reports database/queue dependency status. `/ready` is the
+readiness check and returns HTTP 503 until PostgreSQL and any enabled Redis
+queue worker are ready. Open the interactive API docs at
+`http://localhost:8000/docs` for the full endpoint list.
 
 ### 2. Start the frontend
 
-In a **new terminal**:
+In a **new PowerShell terminal**:
 
-```bash
+```powershell
 cd frontend
 npm install
 npm run dev
 ```
 
-Open **http://localhost:5173**. Vite proxies `/api/*` to the backend (see `frontend/vite.config.js`), so no CORS setup is needed.
+Open **http://localhost:5173**. Vite proxies `/api/*` to FastAPI (see `frontend/vite.config.js`), so no CORS setup is needed.
+
+Agent event batches are accepted at `POST /api/events` with the `X-API-Key` header matching `SIEM_KEY`. Fluent Bit can send Windows Event Log and JSONL records to `POST /api/events/fluent-bit`. Normalized events and OCSF 1.9.0 records are retained for the configured period and can be read from the authenticated `GET /api/events/normalized` endpoint. See the [Backend Guide](backend-guide.md#install-and-run-the-fluent-bit-collector-windows) for installation, configuration, and a delivery test. The browser never receives this ingestion key.
+
+Evidence file bytes are stored in the private SeaweedFS/S3 bucket; PostgreSQL contains
+only metadata and hashes. For a containerized local stack, copy
+`backend\.env.example` to `backend\.env`, set the database/OIDC values, and run:
+
+```powershell
+docker compose --profile identity up --build -d
+```
+
+This starts the API, PostgreSQL, Redis, and SeaweedFS, creates the private evidence
+bucket, runs migrations, and starts local Keycloak for OIDC login. The ignored
+repository-root `.env` selects the API port and Vite proxy target; on this
+workstation it maps the API to port 8001. PostgreSQL uses host port 5433.
+Upload/list/download/delete endpoints are scoped to
+the case owner or an explicitly granted analyst; admins can grant case access.
+In the frontend, open **Cases**, select a case, then use **Uploaded Evidence** to
+upload, download, soft-delete, or (as an admin) manage legal hold and case access.
+See the [Operations guide](backend/docs/operations.md) for retention, API usage,
+and SeaweedFS verification.
+
+To opt into local dashboards, logs, alerts, and traces, run:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.monitoring.yml --profile monitoring up --build -d
+```
+
+Grafana is at `http://localhost:3000` (local development credentials documented
+in the Operations guide); Prometheus is at `http://localhost:9090`. Optional
+OpenTelemetry tracing is disabled by default; set `OTEL_ENABLED=true` in
+`backend\.env` when running the monitoring profile. Sentry is also optional and
+requires the observability dependency extra and a DSN.
+The frontend's **Operations** page links to Grafana, Prometheus, Loki/Explore,
+Tempo/Explore, and the local SeaweedFS endpoint.
 
 > **Windows PowerShell note:** older versions of PowerShell do not support `&&`. Run each command on its own line, as shown above.
 
-### 3. Optional: infrastructure stubs
+### 3. Optional: local infrastructure
 
 ```bash
 docker compose up -d
 ```
 
-This starts PostgreSQL, Redis, OpenSearch and MinIO with development-only credentials. The app does not use them yet, and the credentials in `docker-compose.yml` must be changed before any real deployment.
+This starts PostgreSQL, Redis, OpenSearch and SeaweedFS with development-only
+credentials. The backend uses the PostgreSQL database selected by `DATABASE_URL`;
+Redis Streams are used when `REDIS_EVENT_QUEUE_ENABLED=true`. OpenSearch remains
+unwired. The Compose Redis service has no authentication or data
+volume and is for local development only. Do not expose it to an untrusted
+network or reuse the sample credentials in a deployment.
+
+To start the optional local Keycloak identity provider, follow
+[Keycloak local setup](docs/KEYCLOAK_LOCAL_SETUP.md). It is isolated behind the
+`identity` Compose profile and does not authenticate or authorize the app yet.
 
 ### Production build
 
@@ -127,8 +213,8 @@ The output is written to `frontend/dist`.
 ```
 matekk-cybercore-react/
 ├── backend/
-│   ├── server.js            # Express API + SSE stream
-│   └── data/mock.js         # Mock data (alerts, cases, MITRE, IOCs, assets, playbooks, analysts)
+│   ├── app/                 # FastAPI routes, detection, DB repositories, and demo seed data
+│   └── tests/               # API and detection tests
 ├── frontend/
 │   ├── public/logo.svg
 │   └── src/
@@ -138,40 +224,45 @@ matekk-cybercore-react/
 │       ├── components/          # Layout, Sidebar, Topbar, tables, charts, panels
 │       └── pages/               # Dashboard, Alerts, Cases, Search, ThreatMap,
 │                                # Mitre, ThreatIntel, Assets, Playbooks, Integrations, NistCsf
-├── docker-compose.yml       # PostgreSQL, Redis, OpenSearch, MinIO (stubs)
+├── docker-compose.yml       # Local PostgreSQL/Redis, optional Keycloak, OpenSearch and SeaweedFS
 └── README.md
 ```
 
 ## API reference
 
-All routes are served from `http://localhost:4000` and proxied at `/api` by the Vite dev server.
+Dashboard routes are served from FastAPI at `http://localhost:8000` and proxied at `/api` by the Vite dev server. Detection-agent data is available from `/api/detection/*`; trusted agents submit batches to `/api/events`.
 
 | Method | Route | Description |
 |---|---|---|
-| GET | `/api/stats` | Dashboard KPIs |
-| GET | `/api/alerts` | All alerts |
-| PATCH | `/api/alerts/:id` | Update alert status (broadcasts `alert-update` over SSE) |
+| GET | `/api/stats` | Dashboard KPIs (database case counts; remaining demo metrics) |
+| GET | `/api/alerts` | Detection-agent alerts stored in PostgreSQL |
+| PATCH | `/api/alerts/:id` | Persist alert status and broadcast `alert-update` over SSE |
 | GET | `/api/cases` | All cases |
+| PATCH | `/api/cases/:id` | Persist case status, owner, or note |
 | GET | `/api/volume` | 7-day alert volume |
 | GET | `/api/csf` | NIST CSF 2.0 coverage |
 | GET | `/api/network` | Network topology nodes and links |
-| POST | `/api/search` | SIEM search (stub) |
+| POST | `/api/search` | Time-bounded search over retained PostgreSQL events and alerts (literal text, filters, pagination; not SPL) |
 | GET | `/api/mitre` | ATT&CK tactics, techniques and detection counts |
 | GET | `/api/iocs` | Threat intel indicators |
 | GET | `/api/assets` | Endpoint inventory |
-| POST | `/api/assets/:id/isolate` | Toggle host isolation (broadcasts to the live feed) |
+| POST | `/api/assets/:id/isolate` | Retired simulation endpoint (HTTP 410); use the confirmed shuffle request instead |
 | GET | `/api/playbooks` | SOAR playbooks |
 | POST | `/api/playbooks/:id/run` | Run a playbook (simulated, broadcasts to the live feed) |
 | GET | `/api/analysts` | Analyst workload and SLA |
 | GET | `/api/geo` | Simulated attack origins and the target location |
 | GET | `/api/overview` | Dashboard details: posture, trends, quick stats, top attackers and targets, kill chain, heatmap |
-| GET | `/api/integrations` | Connector status |
-| POST | `/api/integrations/:id/test` | Test a connector (simulated latency) |
-| POST | `/api/integrations/:id/toggle` | Enable or disable a connector |
+| GET | `/api/integrations/status` | Report server-side AbuseIPDB and shuffle configuration |
+| POST | `/api/threat-intel/abuseipdb` | Explicitly look up/cache a public IP; private/non-public IPs are rejected |
+| POST | `/api/response-actions` | Submit an analyst-confirmed IP-block or registered-host isolation request to shuffle |
 | GET | `/api/entity/:value` | Entity 360: IOC match, asset match, related alerts, risk score, blocked state |
-| POST | `/api/block/:value` | Toggle a firewall block for an IP, domain, URL or hash (simulated) |
+| POST | `/api/block/:value` | Retired simulation endpoint (HTTP 410) |
 | POST | `/api/cases` | Create a case (`title`, `severity`) |
 | GET | `/api/stream` | SSE stream (`feed` and `alert-update` events) |
+| GET | `/api/detection/agents` | Agents registered through event ingestion |
+| GET | `/api/detection/alerts` | Rule-generated detection alerts |
+| POST | `/api/events` | Ingest an authenticated event batch (`X-API-Key`) |
+| POST | `/api/events/fluent-bit` | Ingest Fluent Bit event records (`X-API-Key`, `agent-id`, `hostname`) |
 
 ## Theming
 
@@ -185,7 +276,11 @@ To re-skin the app, edit the two palette objects.
 
 ## Project status
 
-The frontend is complete against the original spec. The storage layer is still mocked.
+The frontend uses the migrated FastAPI routes. Alerts, agents, and cases use
+Supabase PostgreSQL; dashboard analytics and other prototype fixtures remain
+mock-backed. Apply pending Alembic migrations before starting the updated
+backend. Analyst authentication and role-based authorization are not
+implemented, so do not expose the prototype to untrusted networks.
 
 | Spec item | Status | Notes |
 |---|---|---|
@@ -193,20 +288,19 @@ The frontend is complete against the original spec. The storage layer is still m
 | Component library | Done | MUI v5 |
 | Charts | Done | Recharts (ECharts and Superset embeds not used) |
 | Virtualized data tables | Done | TanStack Table + Virtual on Alerts. The Threat Intel and Assets tables are not virtualized |
-| WebSockets or SSE | Done | SSE |
-| OpenSearch / Elastic | Not started | `/api/search` returns a fixed stub |
-| PostgreSQL | Not started | Data is in memory and resets on backend restart |
-| Redis | Not started | A `setInterval` simulates pub/sub |
-| S3 / MinIO | Not started | |
+| API migration | Done | Dashboard and detection API routes use FastAPI; Express server removed |
+| PostgreSQL / SQLAlchemy / Alembic | Partially done | Agents, alerts, cases, retained events, and dashboard state persist. Backup/restore and failover drills remain unverified; demo metrics remain mock-backed |
+| Analyst authentication / RBAC | Initial local integration | React uses Keycloak OIDC/PKCE; FastAPI validates RS256 issuer/audience/expiry and requires analyst/admin roles. Evidence access is case-scoped and audited; production SSO and audit hardening remain outstanding |
+| Event ingestion | Local development flow verified | A historical Sysmon Event ID 11 probe reached a catch-all rule and created an alert; that benign-file rule has been removed because it was noisy. A five-minute 30,000-record collector run and outage retry recovery were observed. These probes do not establish detection quality, extended production capacity, network deployment security, or exactly-once delivery |
+| WebSockets or SSE | Partial | SSE works, but its feed is simulated/in-process |
+| PostgreSQL search | Implemented (initial) | `/api/search` queries retained events and alerts; bounded literal-text search and pagination. Not production-scale validated |
+| OpenSearch / Elastic | Optional / not wired | PostgreSQL remains authoritative; no OpenSearch index is populated or queried |
+| Redis Streams | Partially done | Optional event-ingestion queue, consumer worker, retries, and dead-letter handling are implemented. Test suite passes; production outage/recovery and durability limits remain to be validated |
+| S3-compatible evidence storage | Implemented (initial) | SeaweedFS is the local dev adapter; managed S3 deployment remains to be validated |
 
 ## Roadmap
 
-1. **Persistence:** replace `backend/data/mock.js` with PostgreSQL (via `pg`, Prisma or Drizzle). SQLite is a good stepping stone if Docker is not available.
-2. **Search:** index alerts and cases in OpenSearch and implement `POST /api/search` against it.
-3. **Live feed:** replace the `setInterval` in `server.js` with a Redis `SUBSCRIBE` on a `threat-feed` channel, fed by Splunk or SOAR webhooks.
-4. **Authentication:** add sessions or JWT and role-based access before exposing the app on a network.
-5. **Attachments and exports:** add `/api/cases/:id/attachments` with signed upload URLs backed by MinIO or S3.
-6. **More SOC features:** case timelines and notes, CSV export, notifications, real threat intel enrichment (VirusTotal, AbuseIPDB), and automated tests.
+See the consolidated [Tools and Implementation Roadmap](./docs/TOOLS_AND_IMPLEMENTATION_ROADMAP.md) for step-by-step scope, tool choices, completion status, and exit criteria.
 
 ## Troubleshooting
 
@@ -214,9 +308,11 @@ The frontend is complete against the original spec. The storage layer is still m
 |---|---|
 | `node` is not recognized | Install the Node.js LTS release, then fully close and reopen VS Code |
 | `&&` is not a valid separator | Use Windows PowerShell 5.1 syntax: run each command on its own line |
-| `running scripts is disabled` | Run `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` once |
+| `running scripts is disabled` | Run the collector launcher with `powershell -ExecutionPolicy Bypass -File .\collector\Start-FluentBit.ps1`; this bypass applies only to that process |
 | `ERR_CONNECTION_REFUSED` on `localhost:5173` | The frontend is not running. Start it with `npm run dev` in `frontend` |
-| Pages load but show no data or `OFFLINE` | The backend is not running. Start it in `backend` and restart it after updating |
+| Pages load but show no data or `OFFLINE` | The backend is not running. Start Uvicorn from the repository root on port 8000 |
+| Fluent Bit returns `401` | Confirm its `SIEM_KEY` matches `backend\.env`, then restart the backend and Fluent Bit |
+| Fluent Bit does not show `HTTP status=200` | Check API liveness at `/health`, dependency readiness at `/ready`, the configured host/port and route, and the backend terminal; see the [Fluent Bit troubleshooting guide](backend-guide.md#troubleshooting-and-delivery-limits) |
 | `EADDRINUSE` (port in use) | Another copy is still running. Close the old terminal |
 | `ENOSPC` during `npm install` | Free disk space on the system drive |
 

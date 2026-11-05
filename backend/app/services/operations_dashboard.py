@@ -1,0 +1,278 @@
+"""Build an operational dashboard from production-only detection activity."""
+from datetime import datetime, timedelta, timezone
+import os
+from typing import Any
+
+from ..repositories import operations_repository, rule_repository
+from ..rules.rule import CORRELATION, RULES
+from .correlation_engine import correlation_engine
+from .detection_engine import THREAT_INTEL_RULE, get_runtime_metrics
+from .mitre_coverage import get_mitre_coverage
+
+_DEFAULT_EXPECTED_SOURCES = (
+    "windows-events",
+    "windows-security",
+    "windows-sysmon",
+    "windows-powershell",
+    "windows-system",
+    "linux-auth",
+    "linux-auditd",
+)
+_SOURCE_DEFINITIONS = {
+    "windows-events": {
+        "label": "Windows Setup/PowerShell/Application",
+        "channels": {"setup", "windows powershell", "application"},
+        "required_fields": ("hostname", "event_time", "event_id", "channel"),
+    },
+    "windows-security": {
+        "label": "Windows Security",
+        "channels": {"security"},
+        "required_fields": ("hostname", "event_time", "event_id", "channel"),
+    },
+    "windows-sysmon": {
+        "label": "Windows Sysmon",
+        "channels": {"microsoft-windows-sysmon/operational", "sysmon"},
+        "required_fields": ("hostname", "event_time", "event_id", "channel"),
+    },
+    "windows-powershell": {
+        "label": "Windows PowerShell Operational",
+        "channels": {"microsoft-windows-powershell/operational"},
+        "required_fields": ("hostname", "event_time", "event_id", "channel"),
+    },
+    "windows-system": {
+        "label": "Windows System",
+        "channels": {"system"},
+        "required_fields": ("hostname", "event_time", "event_id", "channel"),
+    },
+    "linux-auth": {
+        "label": "Linux auth/syslog",
+        "channels": {"linux-auth", "auth", "authpriv"},
+        "source_types": {"syslog"},
+        "required_fields": ("hostname", "event_time", "log"),
+    },
+    "linux-auditd": {
+        "label": "Linux auditd",
+        "channels": {"linux-auditd", "auditd"},
+        "source_types": {"auditd"},
+        "required_fields": ("hostname", "event_time", "log"),
+    },
+}
+
+
+def _expected_sources() -> list[str]:
+    configured = os.getenv("DETECTION_EXPECTED_SOURCES")
+    values = (
+        [item.strip() for item in configured.split(",") if item.strip()]
+        if configured is not None
+        else list(_DEFAULT_EXPECTED_SOURCES)
+    )
+    unknown = sorted(set(values) - set(_SOURCE_DEFINITIONS))
+    if unknown:
+        raise ValueError(
+            "DETECTION_EXPECTED_SOURCES contains unsupported source IDs: "
+            + ", ".join(unknown)
+        )
+    return list(dict.fromkeys(values))
+
+
+def _event_value(event: dict[str, Any], name: str) -> Any:
+    if name == "channel":
+        return event.get("channel") or (event.get("fields") or {}).get("Channel")
+    if name == "event_id":
+        return event.get("event_id") or (event.get("fields") or {}).get("EventID")
+    return event.get(name)
+
+
+def _matches_source(event: dict[str, Any], definition: dict[str, Any]) -> bool:
+    channel = str(_event_value(event, "channel") or "").casefold()
+    source_type = str(event.get("source_type") or "").casefold()
+    channels = definition.get("channels", set())
+    source_types = definition.get("source_types", set())
+    return channel in channels or source_type in source_types
+
+
+def _utc_datetime(value: datetime) -> datetime:
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+
+
+def _source_health(
+    events: list[dict[str, Any]],
+    total_events: int,
+    *,
+    now: datetime,
+    stale_after_minutes: int,
+) -> dict[str, Any]:
+    sampled = total_events > len(events)
+    normalized_events = [
+        {**row, "received_at": _utc_datetime(row["received_at"])}
+        for row in events
+    ]
+    source_rows = []
+    for source_id in _expected_sources():
+        definition = _SOURCE_DEFINITIONS[source_id]
+        matched = [
+            row for row in normalized_events
+            if _matches_source(row["event"], definition)
+        ]
+        latest = max(
+            (row["received_at"] for row in matched),
+            default=None,
+        )
+        recent_cutoff = now - timedelta(hours=1)
+        events_last_hour = sum(
+            row["received_at"] >= recent_cutoff for row in matched
+        )
+        missing_counts = {
+            field: sum(
+                _event_value(row["event"], field) in (None, "")
+                for row in matched
+            )
+            for field in definition["required_fields"]
+        }
+        age_seconds = (
+            max(0, int((now - latest).total_seconds()))
+            if latest is not None
+            else None
+        )
+        if latest is None:
+            status = "unverified_sample_limit" if sampled else "silent"
+        elif age_seconds > stale_after_minutes * 60:
+            status = "stale"
+        else:
+            status = "healthy"
+        source_rows.append({
+            "source_id": source_id,
+            "label": definition["label"],
+            "status": status,
+            "events_sampled_24h": len(matched),
+            "events_last_hour_sampled": events_last_hour,
+            "last_seen": latest.isoformat() if latest is not None else None,
+            "last_seen_age_seconds": age_seconds,
+            "stale_after_minutes": stale_after_minutes,
+            "required_fields": list(definition["required_fields"]),
+            "missing_field_counts_sampled": missing_counts,
+            "field_completeness_sampled": {
+                field: (
+                    round(1 - count / len(matched), 4) if matched else None
+                )
+                for field, count in missing_counts.items()
+            },
+        })
+    return {
+        "lookback_hours": 24,
+        "sample_limit": 10_000,
+        "sampled_events": len(events),
+        "total_events": total_events,
+        "sample_truncated": sampled,
+        "stale_after_minutes": stale_after_minutes,
+        "sources": source_rows,
+        "note": (
+            "Counts and field completeness are based on a bounded sample. "
+            "A source absent from a truncated sample is unverified, not declared silent."
+        ),
+    }
+
+
+def _rule_inventory() -> list[dict[str, Any]]:
+    inventory = {}
+    custom_rules = [
+        {
+            "id": rule["id"],
+            "desc": rule["title"],
+            "source": "correlation",
+            "level": rule["level"],
+            "metadata": {"status": "experimental"},
+        }
+        for rule in correlation_engine.rules
+    ]
+    for rule in [*RULES, *CORRELATION.values(), *custom_rules, THREAT_INTEL_RULE]:
+        metadata = rule.get("metadata") or {}
+        inventory[int(rule["id"])] = {
+            "rule_id": int(rule["id"]),
+            "title": rule.get("desc") or str(rule["id"]),
+            "severity": int(rule.get("level", 3)),
+            "source": rule.get("source"),
+            "status": metadata.get("status", "stable"),
+        }
+    return list(inventory.values())
+
+
+def get_operations_dashboard(*, window_days: int = 30) -> dict[str, Any]:
+    now = datetime.now(timezone.utc)
+    cutoff = now - timedelta(days=window_days)
+    stale_after_minutes = int(os.getenv("DETECTION_SOURCE_STALE_MINUTES", "15"))
+    if not 1 <= stale_after_minutes <= 1440:
+        raise ValueError("DETECTION_SOURCE_STALE_MINUTES must be in 1..1440")
+
+    activity = operations_repository.get_alert_activity(cutoff)
+    feedback = operations_repository.get_feedback_snapshot(since=cutoff)
+    ingested, total_ingested = operations_repository.get_source_health_events(
+        now - timedelta(hours=24)
+    )
+    inventory = _rule_inventory()
+    states = rule_repository.get_states()
+    rule_metrics = []
+    for rule in inventory:
+        saved = states.get(str(rule["rule_id"]), {})
+        count = activity["counts_by_rule"].get(rule["rule_id"], 0)
+        rule_metrics.append({
+            **rule,
+            "enabled": saved.get("enabled", True),
+            "alert_count_window": count,
+            "pending_false_positive_feedback": feedback[
+                "pending_false_positive_counts_by_rule"
+            ].get(rule["rule_id"], 0),
+            "false_positive_feedback_window": feedback[
+                "false_positive_counts_by_rule"
+            ].get(rule["rule_id"], 0),
+        })
+    enabled_rules = [item for item in rule_metrics if item["enabled"]]
+    zero_hit_rules = [
+        item for item in enabled_rules if item["alert_count_window"] == 0
+    ]
+    noisy_rules = sorted(
+        rule_metrics,
+        key=lambda item: (
+            item["false_positive_feedback_window"],
+            item["alert_count_window"],
+        ),
+        reverse=True,
+    )[:10]
+    coverage = get_mitre_coverage(operations_repository.get_verified_techniques())
+    for technique in coverage["techniques"]:
+        technique["claimed_covered"] = technique["covered"]
+    coverage["summary"]["attack_validated"] = sum(
+        item["attack_validated"] for item in coverage["techniques"]
+    )
+    coverage["summary"]["claimed_covered"] = sum(
+        item["claimed_covered"] for item in coverage["techniques"]
+    )
+    return {
+        "generated_at": now.isoformat(),
+        "window_days": window_days,
+        "alerts": {
+            "total": activity["total"],
+            "counts_by_severity": activity["counts_by_severity"],
+        },
+        "rules": {
+            "total": len(rule_metrics),
+            "enabled": len(enabled_rules),
+            "zero_hit_window": zero_hit_rules,
+            "zero_hit_window_days": window_days,
+            "top_noisy": noisy_rules,
+            "noise_ranking_basis": (
+                "analyst false-positive feedback first, then alert volume; "
+                "feedback is not used to auto-disable rules"
+            ),
+        },
+        "sources": _source_health(
+            ingested,
+            total_ingested,
+            now=now,
+            stale_after_minutes=stale_after_minutes,
+        ),
+        "evaluation": operations_repository.get_evaluation_activity(),
+        "feedback": feedback,
+        "runtime": get_runtime_metrics(),
+        "coverage": coverage,
+    }

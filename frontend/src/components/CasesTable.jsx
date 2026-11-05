@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { useReactTable, getCoreRowModel, getSortedRowModel, flexRender, createColumnHelper } from "@tanstack/react-table";
 import { Box, Chip } from "@mui/material";
 import { colors } from "../theme.js";
@@ -15,7 +15,7 @@ const columns = [
   col.accessor("opened", { header: "Opened" })
 ];
 
-export default function CasesTable({ data, onRowClick }) {
+function CasesTable({ data, onRowClick }) {
   const table = useReactTable({ data, columns: useMemo(() => columns, []), getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel() });
 
   return (
@@ -25,7 +25,7 @@ export default function CasesTable({ data, onRowClick }) {
           <Box component="tr" key={hg.id}>
             {hg.headers.map(h => (
               <Box component="th" key={h.id} onClick={h.column.getToggleSortingHandler()}
-                sx={{ textAlign: "left", fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em", color: colors.textFaint, fontWeight: 700, p: "8px 10px", borderBottom: `1px solid ${colors.panelBorder}`, cursor: "pointer" }}>
+                sx={{ textAlign: "left", fontSize: 11, letterSpacing: "0.03em", color: colors.textFaint, fontWeight: 700, p: "8px 10px", borderBottom: `1px solid ${colors.panelBorder}`, cursor: "pointer" }}>
                 {flexRender(h.column.columnDef.header, h.getContext())}
                 {{ asc: " ▲", desc: " ▼" }[h.column.getIsSorted()] ?? ""}
               </Box>
@@ -48,3 +48,5 @@ export default function CasesTable({ data, onRowClick }) {
     </Box>
   );
 }
+
+export default memo(CasesTable);

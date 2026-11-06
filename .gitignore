@@ -7,6 +7,7 @@ __pycache__/
 *.py[cod]
 .env
 .env.keycloak
+/backend/monitoring/prometheus/metrics-token.local
 .DS_Store
 # local application data
 backend/data/*.db*

@@ -135,6 +135,7 @@ export const api = {
   mitre: () => get("/mitre"),
   detectionCoverage: () => get("/detection/coverage"),
   detectionOperations: () => get("/detection/operations"),
+  reconTelemetry: (afterId = null, limit = 500) => get(`/recon/telemetry?limit=${limit}${afterId === null ? "" : `&after_id=${afterId}`}`),
   detectionFeedback: alertId => get(`/detection/alerts/${alertId}/feedback`),
   submitDetectionFeedback: (alertId, body) => post(`/detection/alerts/${alertId}/feedback`, body),
   reviewDetectionFeedback: (id, body) => put(`/detection/feedback/${id}/review`, body),

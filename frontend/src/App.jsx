@@ -19,6 +19,7 @@ const NistCsf = lazy(() => import("./pages/NistCsf.jsx"));
 const Settings = lazy(() => import("./pages/Settings.jsx"));
 const DetectionCenter = lazy(() => import("./pages/DetectionCenter.jsx"));
 const Operations = lazy(() => import("./pages/Operations.jsx"));
+const Reconnaissance = lazy(() => import("./pages/Reconnaissance.jsx"));
 
 export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -49,6 +50,7 @@ export default function App() {
         <Route path="/search" element={<Search onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/nist-csf" element={<NistCsf onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/mitre" element={<Mitre onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/reconnaissance" element={<Reconnaissance onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/threat-intel" element={<ThreatIntel onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/assets" element={<Assets onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/playbooks" element={<Playbooks onOpenPalette={() => setPaletteOpen(true)} />} />
@@ -57,6 +59,7 @@ export default function App() {
         <Route path="/workflow-builder" element={<WorkflowBuilder onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/settings" element={<Settings onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/operations" element={<Operations onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </Suspense>
       </ConsoleSettingsProvider>

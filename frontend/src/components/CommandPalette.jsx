@@ -11,6 +11,7 @@ const COMMANDS = [
   { label: "Cases", to: "/cases" },
   { label: "Search (SIEM)", to: "/search" },
   { label: "MITRE ATT&CK", to: "/mitre" },
+  { label: "Reconnaissance Detection", to: "/reconnaissance" },
   { label: "Threat Intel (IOCs)", to: "/threat-intel" },
   { label: "Assets (EDR)", to: "/assets" },
   { label: "SOAR Playbooks", to: "/playbooks" },

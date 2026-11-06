@@ -10,6 +10,8 @@ import {
   Paper,
   Stack,
   Switch,
+  Tab,
+  Tabs,
   TextField,
   Typography
 } from "@mui/material";
@@ -52,12 +54,17 @@ function toAlert(detection) {
     ruleId: detection.rule_id,
     level: detection.level,
     agentId: detection.agent_id,
-    attacker: detection.source_ip || "Unknown",
+    attacker: detection.source_ip || "Unknown source",
     sourceIp: detection.source_ip,
+    hasSourceIp: Boolean(String(detection.source_ip || "").trim()),
     target: detection.hostname,
     hostname: detection.hostname,
     severity,
     status: detection.status,
+    confidence: detection.confidence,
+    mitreTechnique: detection.mitre_technique,
+    matchedFields: detection.matched_fields,
+    matchedEvents: detection.matched_events,
     caseId: detection.case_id || null,
     synthetic: Boolean(detection.synthetic),
     source: "Backend detection rules",
@@ -85,6 +92,10 @@ export default function Alerts({ onOpenPalette }) {
   const [query, setQuery] = useState("");
   const severityFilter = params.get("severity") || "all";
   const statusFilter = params.get("status") || "all";
+  const requestedSourceFilter = params.get("source");
+  const sourceFilter = ["unknown", "identified"].includes(requestedSourceFilter)
+    ? requestedSourceFilter
+    : "all";
   const includeSynthetic = params.get("synthetic") === "true";
   const { connected } = useLiveConnection();
   const toast = useToast();
@@ -162,18 +173,23 @@ export default function Alerts({ onOpenPalette }) {
         || (severityFilter === "critical" && ["critical", "high"].includes(alert.severity))
         || alert.severity === severityFilter;
       const matchesStatus = statusFilter === "all" || alert.status === statusFilter;
+      const matchesSource = sourceFilter === "all"
+        || (sourceFilter === "unknown" && !alert.hasSourceIp)
+        || (sourceFilter === "identified" && alert.hasSourceIp);
       const matchesQuery = !normalizedQuery || [
         alert.title, alert.classification, alert.sourceIp, alert.hostname, alert.agentId, alert.evidence
       ].some(value => String(value || "").toLowerCase().includes(normalizedQuery));
-      return matchesSeverity && matchesStatus && matchesQuery;
+      return matchesSeverity && matchesStatus && matchesSource && matchesQuery;
     });
-  }, [alerts, query, severityFilter, statusFilter]);
+  }, [alerts, query, severityFilter, sourceFilter, statusFilter]);
 
   const counts = useMemo(() => ({
     open: alerts.filter(alert => alert.status !== "closed").length,
     critical: alerts.filter(alert => alert.severity === "critical" && alert.status !== "closed").length,
     investigating: alerts.filter(alert => alert.status === "investigating").length,
-    closed: alerts.filter(alert => alert.status === "closed").length
+    closed: alerts.filter(alert => alert.status === "closed").length,
+    unknownSource: alerts.filter(alert => !alert.hasSourceIp).length,
+    identifiedSource: alerts.filter(alert => alert.hasSourceIp).length
   }), [alerts]);
 
   function setFilter(key, value) {
@@ -254,7 +270,7 @@ export default function Alerts({ onOpenPalette }) {
     const csv = [cols.join(","), ...shown.map(alert => cols.map(column => esc(alert[column])).join(","))].join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
-    link.href = url; link.download = `alerts-${severityFilter}-${new Date().toISOString().slice(0, 10)}.csv`; link.click();
+    link.href = url; link.download = `alerts-${sourceFilter}-${severityFilter}-${new Date().toISOString().slice(0, 10)}.csv`; link.click();
     URL.revokeObjectURL(url);
   }
 
@@ -279,6 +295,20 @@ export default function Alerts({ onOpenPalette }) {
       </Box>
 
       <Paper sx={{ p: { xs: 1.5, sm: 2.2 }, borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
+        <InlineAlert severity="info" sx={{ mb: 1.5 }}>
+          This list contains rule-matched detection alerts, not every collected log. "Unknown source" means the event did not provide a source IP; it does not by itself mean the activity is malicious. Raw events remain available in Search (SIEM).
+        </InlineAlert>
+        <Tabs
+          value={sourceFilter}
+          onChange={(_, value) => setFilter("source", value)}
+          variant="scrollable"
+          allowScrollButtonsMobile
+          sx={{ mb: 1.5, borderBottom: `1px solid ${colors.panelBorder}` }}
+        >
+          <Tab value="all" label={`All alerts (${alerts.length})`} />
+          <Tab value="unknown" label={`Unknown source (${counts.unknownSource})`} />
+          <Tab value="identified" label={`Identified source (${counts.identifiedSource})`} />
+        </Tabs>
         <Stack direction={{ xs: "column", lg: "row" }} gap={1} alignItems={{ lg: "center" }} justifyContent="space-between" sx={{ mb: 1.5 }}>
           <Stack direction="row" gap={1} flexWrap="wrap">
             <TextField select size="small" label="Severity" value={severityFilter} onChange={event => setFilter("severity", event.target.value)} sx={{ minWidth: 145 }}>

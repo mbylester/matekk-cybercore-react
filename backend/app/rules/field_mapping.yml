@@ -27,8 +27,31 @@ transformations:
       ScriptBlockText: script_block_text
       ScriptBlockId: script_block_id
       IpAddress: src_ip
+      SourceAddress: src_ip
+      source_ip: src_ip
+      source_ip_address: src_ip
+      source ip: src_ip
+      source ip address: src_ip
+      source-ip: src_ip
+      source-ip-address: src_ip
+      src-ip: src_ip
+      client_ip: src_ip
+      client ip: src_ip
+      client-ip: src_ip
+      client_addr: src_ip
+      client address: src_ip
+      client-address: src_ip
+      ClientAddress: src_ip
+      remote_ip: src_ip
+      remote ip: src_ip
+      remote-ip: src_ip
+      remote_addr: src_ip
+      remote address: src_ip
+      remote-address: src_ip
+      RemoteAddress: src_ip
       DestinationIp: dst_ip
       DestinationPort: dst_port
+      Direction: direction
       TargetFilename: file_path
       ProcessId: process_id
       ParentProcessId: parent_process_id
@@ -49,5 +72,15 @@ transformations:
       ServicePrincipalName: service_principal_name
       SourceIp: src_ip
       SourceNetworkAddress: src_ip
+      ClientIp: src_ip
+      RemoteIp: src_ip
       Hashes: hashes
       log: log
+      URL: url
+      URLPath: url_path
+      UserAgent: user_agent
+      HTTPStatus: http_status
+      DNSQuery: dns_query
+      EmailURL: email_url
+      EmailSubject: email_subject
+      EmailBody: email_body

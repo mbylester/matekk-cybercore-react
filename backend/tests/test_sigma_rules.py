@@ -19,17 +19,21 @@ def clear_correlation_state():
     detection_engine._hits.clear()
     detection_engine._windows_logon_failures.clear()
     detection_engine._sigma_hits.clear()
+    detection_engine._sigma_distinct_hits.clear()
     detection_engine._hit_watermarks.clear()
     detection_engine._windows_logon_watermarks.clear()
     detection_engine._sigma_watermarks.clear()
+    detection_engine._sigma_distinct_watermarks.clear()
     detection_engine.correlation_engine.reset()
     yield
     detection_engine._hits.clear()
     detection_engine._windows_logon_failures.clear()
     detection_engine._sigma_hits.clear()
+    detection_engine._sigma_distinct_hits.clear()
     detection_engine._hit_watermarks.clear()
     detection_engine._windows_logon_watermarks.clear()
     detection_engine._sigma_watermarks.clear()
+    detection_engine._sigma_distinct_watermarks.clear()
     detection_engine.correlation_engine.reset()
 
 
@@ -68,7 +72,7 @@ def test_curated_sigma_rules_load_and_replace_migrated_rule_ids():
         rules_by_id
     )
     assert len(rules) == len(rules_by_id)
-    assert rules_by_id[4101]["metadata"]["mitre"] is None
+    assert rules_by_id[4101]["metadata"]["mitre"]["id"] == "T1059"
     assert rules_by_id[4201]["metadata"]["mitre"]["id"] == "T1136.001"
     assert rules_by_id[4301]["metadata"]["required_fields"] == [
         "EventID",
@@ -102,6 +106,37 @@ def test_encoded_powershell_alerts_and_approved_admin_powershell_lookalike_does_
     )
     assert count == 0
     assert saved == []
+
+
+def test_sam_access_rule_ignores_docker_and_benign_registry_queries():
+    rule = next(rule for rule in load_sigma_rules() if rule["id"] == 5009)
+    docker_event = Batch(
+        agent_id="endpoint-01",
+        hostname="workstation-01",
+        events=[
+            normalize_event(
+                _process_event(
+                    r"C:\Program Files\Docker\Docker\resources\bin\docker.exe",
+                    "docker.exe compose exec --label access=SAM api",
+                )
+            )
+        ],
+    ).events[0]
+    benign_registry_event = Batch(
+        agent_id="endpoint-01",
+        hostname="workstation-01",
+        events=[
+            normalize_event(
+                _process_event(
+                    r"C:\Windows\System32\reg.exe",
+                    r"reg.exe query HKLM\Software",
+                )
+            )
+        ],
+    ).events[0]
+
+    assert rule["matcher"](docker_event) is False
+    assert rule["matcher"](benign_registry_event) is False
 
 
 def test_lolbin_matching_requires_expected_image_and_arguments(monkeypatch):
@@ -357,6 +392,186 @@ def test_sigma_count_correlation_uses_field_host_and_time_window(monkeypatch):
     assert "Count=2" in second_alerts[0][7]
 
 
+def test_recon_404_sigma_rule_correlates_synthetic_web_events(monkeypatch):
+    for index in range(8):
+        count, saved = _analyze(
+            monkeypatch,
+            {
+                "source_type": "web_server",
+                "platform": "generic",
+                "source_ip": "198.51.100.24",
+                "url": f"/missing-{index}",
+                "status_code": 404,
+                "timestamp": 1_800_000_000 + index,
+                "Message": f"GET /missing-{index}",
+            },
+            hostname="public-web-01",
+        )
+        assert count == 0
+        assert saved == []
+
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "source_type": "web_server",
+            "platform": "generic",
+            "source_ip": "198.51.100.24",
+            "url": "/missing-8",
+            "status_code": 404,
+            "timestamp": 1_800_000_008,
+            "Message": "GET /missing-8",
+        },
+        hostname="public-web-01",
+    )
+    assert count == 1
+    assert saved[0][3] == 5202
+    assert "CorrelationValue=198.51.100.24" in saved[0][7]
+    assert "Count=9" in saved[0][7]
+
+
+@pytest.mark.parametrize(
+    ("rule_id", "url", "threshold"),
+    [
+        (5206, "/server-info", 4),
+        (5207, "/employees", 5),
+        (5208, "/locations", 5),
+    ],
+)
+def test_recon_partial_information_rules_correlate_web_events(
+    monkeypatch, rule_id, url, threshold
+):
+    for index in range(threshold):
+        count, saved = _analyze(
+            monkeypatch,
+            {
+                "source_type": "web_server",
+                "platform": "generic",
+                "source_ip": "198.51.100.50",
+                "url": url,
+                "status_code": 200,
+                "timestamp": 1_800_000_100 + index,
+                "Message": f"GET {url}",
+            },
+            hostname="public-web-02",
+        )
+
+    assert count == 1
+    assert saved[0][3] == rule_id
+    assert f"Count={threshold}" in saved[0][7]
+
+
+def test_recon_ip_block_rule_counts_distinct_destinations(monkeypatch):
+    destinations = [f"203.0.113.{index}" for index in range(1, 9)]
+    destinations += [destinations[0], "203.0.113.9"]
+    for index, destination in enumerate(destinations):
+        count, saved = _analyze(
+            monkeypatch,
+            {
+                "source_type": "firewall",
+                "platform": "generic",
+                "source_ip": "198.51.100.24",
+                "destination_ip": destination,
+                "destination_port": 443,
+                "direction": "RECEIVE",
+                "timestamp": 1_800_000_200 + index,
+                "Message": f"Firewall connection to {destination}:443",
+            },
+            hostname="edge-firewall-01",
+        )
+
+    assert count == 1
+    assert saved[0][3] == 5209
+    assert "DistinctField=DestinationIp" in saved[0][7]
+    assert "DistinctCount=9" in saved[0][7]
+
+
+def test_recon_ip_block_rule_ignores_outbound_connections(monkeypatch):
+    for index in range(9):
+        count, saved = _analyze(
+            monkeypatch,
+            {
+                "source_type": "firewall",
+                "platform": "generic",
+                "source_ip": "192.0.2.91",
+                "destination_ip": f"203.0.113.{index + 1}",
+                "destination_port": 443,
+                "direction": "SEND",
+                "timestamp": 1_800_000_250 + index,
+                "Message": "Outbound firewall connection.",
+            },
+            hostname="windows-host-01",
+        )
+
+    assert count == 0
+    assert saved == []
+
+
+def test_recon_port_sweep_rule_counts_distinct_destination_ports(monkeypatch):
+    ports = [22, 23, 25, 53, 80]
+    for index, port in enumerate(ports):
+        count, saved = _analyze(
+            monkeypatch,
+            {
+                "source_type": "firewall",
+                "platform": "generic",
+                "source_ip": "192.0.2.91",
+                "destination_ip": "192.0.2.10",
+                "destination_port": port,
+                "direction": "RECEIVE",
+                "timestamp": 1_800_000_300 + index,
+                "Message": f"Firewall connection to 192.0.2.10:{port}",
+            },
+            hostname="windows-host-01",
+        )
+
+    assert count == 1
+    assert saved[0][3] == 5210
+    assert "DistinctField=DestinationPort" in saved[0][7]
+    assert "DistinctCount=5" in saved[0][7]
+
+
+def test_recon_port_sweep_rule_ignores_loopback_source(monkeypatch):
+    for index, port in enumerate([22, 23, 25, 53, 80]):
+        count, saved = _analyze(
+            monkeypatch,
+            {
+                "source_type": "firewall",
+                "platform": "generic",
+                "source_ip": "127.0.0.1",
+                "destination_ip": "127.0.0.1",
+                "destination_port": port,
+                "direction": "RECEIVE",
+                "timestamp": 1_800_000_350 + index,
+                "Message": "Loopback firewall connection.",
+            },
+            hostname="windows-host-01",
+        )
+
+    assert count == 0
+    assert saved == []
+
+
+def test_recon_port_sweep_rule_ignores_outbound_connections(monkeypatch):
+    for index, port in enumerate([22, 23, 25, 53, 80]):
+        count, saved = _analyze(
+            monkeypatch,
+            {
+                "source_type": "firewall",
+                "platform": "generic",
+                "source_ip": "192.0.2.91",
+                "destination_ip": "192.0.2.10",
+                "destination_port": port,
+                "direction": "SEND",
+                "timestamp": 1_800_000_400 + index,
+                "Message": f"Firewall outbound connection to 192.0.2.10:{port}",
+            },
+            hostname="windows-host-01",
+        )
+
+    assert count == 0
+    assert saved == []
+
+
 def test_sigma_subset_rejects_unsupported_condition_syntax():
     definition = {
         "title": "Unsupported condition",
@@ -414,17 +629,18 @@ def test_rule_availability_covers_approved_windows_and_linux_profiles():
         "microsoft-windows-powershell/operational"
     ]
     assert "7045" in profiles["default"]["system"]
+    assert "*" in profiles["default"]["firewall"]
     assert "*" in profiles["linux"]["linux-auth"]
     assert "*" in profiles["linux"]["linux-auditd"]
 
     report = validate()
     assert report["errors"] == []
     assert report["summary"] == {
-        "total": 60,
+        "total": 93,
         "errors": 0,
-        "runnable_default": 44,
-        "runnable_lab": 44,
-        "runnable_linux": 11,
+        "runnable_default": 64,
+        "runnable_lab": 62,
+        "runnable_linux": 12,
     }
     rules = {rule["rule_id"]: rule for rule in report["rules"]}
     assert "linux" in rules[1001]["runnable_profiles"]
@@ -433,7 +649,12 @@ def test_rule_availability_covers_approved_windows_and_linux_profiles():
     assert all(not rule["missing_fields"] for rule in report["rules"])
 
 
-@pytest.mark.parametrize("rule_id", range(5101, 5141))
+_PHASE3_RULE_IDS = sorted(
+    rule["id"] for rule in load_sigma_rules() if rule["id"] >= 5000
+)
+
+
+@pytest.mark.parametrize("rule_id", _PHASE3_RULE_IDS)
 def test_phase3_sigma_rules_match_positive_and_reject_negative_events(
     rule_id, phase3_rule_fixtures, phase3_sigma_rules
 ):
@@ -442,7 +663,7 @@ def test_phase3_sigma_rules_match_positive_and_reject_negative_events(
     rule = rules_by_id[rule_id]
     event_references = rule["metadata"]["test_events"]
 
-    assert rule["metadata"]["status"] == "experimental"
+    assert rule["metadata"]["status"] in {"experimental", "testing"}
     assert rule["metadata"]["known_evasions"]
     assert rule["metadata"]["confidence_rationale"]
     for polarity, expected in (("positive", True), ("negative", False)):

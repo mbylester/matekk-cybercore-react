@@ -8,6 +8,7 @@ import CaseIcon from "@mui/icons-material/FolderOpenOutlined";
 import SearchIcon from "@mui/icons-material/SearchOutlined";
 import CsfIcon from "@mui/icons-material/ShieldOutlined";
 import MitreIcon from "@mui/icons-material/GridViewOutlined";
+import ReconIcon from "@mui/icons-material/RadarOutlined";
 import IntelIcon from "@mui/icons-material/BugReportOutlined";
 import AssetIcon from "@mui/icons-material/DevicesOutlined";
 import ExtIcon from "@mui/icons-material/ExtensionOutlined";
@@ -29,6 +30,7 @@ const NAV = [
   ]},
   { group: "Intelligence", items: [
     { to: "/mitre", label: "MITRE ATT&CK", icon: MitreIcon },
+    { to: "/reconnaissance", label: "Reconnaissance", icon: ReconIcon },
     { to: "/threat-intel", label: "Threat Intel", icon: IntelIcon },
     { to: "/assets", label: "Assets (EDR)", icon: AssetIcon }
   ]},

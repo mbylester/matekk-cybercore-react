@@ -25,11 +25,17 @@ _windows_logon_failures: OrderedDict[
     tuple[str, str, str, str, bool], list[float]
 ] = OrderedDict()
 _sigma_hits: OrderedDict[tuple[int, str, str, bool], list[float]] = OrderedDict()
+_sigma_distinct_hits: OrderedDict[
+    tuple[int, str, str, bool], list[tuple[float, str]]
+] = OrderedDict()
 _hit_watermarks: OrderedDict[tuple[str, str, str, bool], float] = OrderedDict()
 _windows_logon_watermarks: OrderedDict[
     tuple[str, str, str, str, bool], float
 ] = OrderedDict()
 _sigma_watermarks: OrderedDict[tuple[int, str, str, bool], float] = OrderedDict()
+_sigma_distinct_watermarks: OrderedDict[
+    tuple[int, str, str, bool], float
+] = OrderedDict()
 THREAT_INTEL_RULE = {
     "id": 9301,
     "desc": "Local threat-intelligence indicator match",
@@ -39,9 +45,19 @@ THREAT_INTEL_RULE = {
         "description": "Matches structured event indicators against unexpired local feeds",
         "mitre": [],
         "status": "stable",
-        "confidence": "Uses the source indicator confidence; no ATT&CK behavior is inferred",
+        "confidence": "medium",
+        "confidence_rationale": "Uses source indicator confidence; no ATT&CK behavior is inferred",
         "default_min_confidence": 50,
     },
+}
+_RULES_BY_ID = {
+    int(rule["id"]): rule
+    for rule in [
+        *RULES,
+        *CORRELATION.values(),
+        *correlation_engine.rules,
+        THREAT_INTEL_RULE,
+    ]
 }
 validate_correlation_sources(
     correlation_engine.rules,
@@ -50,12 +66,9 @@ validate_correlation_sources(
 
 
 def is_alert_suppressed(hostname: Any, rule_id: Any, ip: Any, ts: Any, user_name: Any = None) -> bool:
-    try:
-        from ..repositories import database
+    from ..repositories import database
 
-        return database.is_alert_suppressed(int(rule_id), str(hostname), str(user_name or ""))
-    except Exception:  # noqa: BLE001
-        return False
+    return database.is_alert_suppressed(int(rule_id), str(hostname), str(user_name or ""))
 
 
 def _event_time_utc(timestamp: float) -> str:
@@ -141,6 +154,54 @@ def _take_window_state(
         return recent
 
 
+def _distinct_window_state(
+    state: OrderedDict,
+    key: tuple,
+    timestamp: float,
+    window_seconds: int,
+    watermarks: OrderedDict,
+    distinct_value: str,
+    threshold: int,
+) -> list[tuple[float, str]] | None:
+    with _CORRELATION_STATE_LOCK:
+        hits = state.get(key)
+        if hits is None:
+            if len(state) >= _MAX_CORRELATION_KEYS:
+                evicted, _ = state.popitem(last=False)
+                watermarks.pop(evicted, None)
+            hits = []
+            state[key] = hits
+        else:
+            state.move_to_end(key)
+            if key in watermarks:
+                watermarks.move_to_end(key)
+
+        watermark = watermarks.get(key)
+        if watermark is None:
+            watermark = hits[-1][0] if hits else timestamp
+        if timestamp < watermark - _MAX_CORRELATION_LATENESS_SECONDS:
+            return None
+
+        insort(hits, (timestamp, distinct_value))
+        watermark = max(watermark, timestamp)
+        watermarks[key] = watermark
+        watermarks.move_to_end(key)
+        retention_cutoff = watermark - window_seconds - _MAX_CORRELATION_LATENESS_SECONDS
+        first_retained = bisect_left(hits, (retention_cutoff, ""))
+        if first_retained:
+            del hits[:first_retained]
+        if len(hits) > _MAX_CORRELATION_HITS_PER_KEY:
+            del hits[: len(hits) - _MAX_CORRELATION_HITS_PER_KEY]
+
+        lower_bound = bisect_left(hits, (timestamp - window_seconds, ""))
+        upper_bound = bisect_right(hits, (timestamp, "\U0010ffff"))
+        recent = hits[lower_bound:upper_bound]
+        if len({value for _, value in recent}) < threshold:
+            return None
+        del hits[lower_bound:upper_bound]
+        return recent
+
+
 def _field(event: Event, *names: str) -> str | None:
     for name in names:
         value = event_field_value(event, name)
@@ -149,12 +210,47 @@ def _field(event: Event, *names: str) -> str | None:
     return None
 
 
+def _source_ip(event: Event) -> str | None:
+    return _field(
+        event,
+        "src_ip",
+        "source_ip",
+        "source-ip",
+        "src-ip",
+        "ip_address",
+        "IpAddress",
+        "SourceNetworkAddress",
+        "SourceIp",
+        "SourceAddress",
+        "ClientIp",
+        "ClientAddress",
+        "client_addr",
+        "RemoteIp",
+        "RemoteAddress",
+        "remote_addr",
+    )
+
+
 def _rule_evidence(rule: dict[str, Any], event: Event) -> str:
     metadata = rule.get("metadata", {})
     mitre = rule.get("mitre") or metadata.get("mitre") or {}
     technique = mitre.get("id", "unmapped") if isinstance(mitre, dict) else "unmapped"
     names = list(rule.get("required_fields", []))
-    names.extend(("EventID", "Channel", "Image", "ParentImage", "CommandLine", "User", "TargetUserName", "IpAddress"))
+    names.extend(
+        (
+            "EventID",
+            "Channel",
+            "Image",
+            "ParentImage",
+            "CommandLine",
+            "User",
+            "TargetUserName",
+            "IpAddress",
+            "SourceIp",
+            "SourceAddress",
+            "DestinationIp",
+        )
+    )
     matched = []
     seen = set()
     for name in names:
@@ -183,7 +279,9 @@ def _emit_alert(
     *,
     alert_sink: Callable[..., None],
     threat_intel_matches: list[dict[str, Any]] | None = None,
+    alert_confidence: str | None = None,
 ) -> int:
+    ip = ip or _source_ip(ev)
     event_id = str(ev.event_id) if ev.event_id is not None else ""
     synthetic = bool(getattr(ev, "synthetic", False))
     user_name = getattr(ev, "user", None)
@@ -202,8 +300,45 @@ def _emit_alert(
             for item in matches[:5]
         )
         evidence = f"{evidence}; ThreatIntelMatches={summarized}"
+    if ip:
+        evidence_fields = evidence.split("; Message=", 1)[0]
+        source_ip_pattern = re.compile(
+            r"(?:^|; )(?:SourceIP|IpAddress|SourceIp|SourceAddress|"
+            r"SourceNetworkAddress|src_ip|source_ip|ip_address)="
+            + re.escape(ip)
+            + r"(?:;|$)",
+            re.IGNORECASE,
+        )
+        if not source_ip_pattern.search(evidence_fields):
+            evidence = f"{evidence}; SourceIP={ip}"
     if is_alert_suppressed(batch.hostname, rule_id, ip, ev.ts, user_name):
         return 0
+    rule = _RULES_BY_ID.get(int(rule_id), {})
+    metadata = rule.get("metadata") or {}
+    mitre = metadata.get("mitre") or rule.get("mitre")
+    mitre_technique = (
+        mitre.get("id")
+        if isinstance(mitre, dict)
+        else mitre
+        if isinstance(mitre, str)
+        else None
+    )
+    required_fields = metadata.get("required_fields") or rule.get(
+        "required_fields", []
+    )
+    matched_fields = {
+        str(field): value
+        for field in required_fields
+        if (value := event_field_value(ev, str(field))) is not None
+    }
+    matched_events = [
+        {
+            "event_id": str(ev.event_id) if ev.event_id is not None else None,
+            "event_time": _event_time_utc(ev.ts),
+            "hostname": batch.hostname,
+            "source": ev.source,
+        }
+    ]
     alert_sink(
         batch.agent_id,
         batch.hostname,
@@ -217,6 +352,10 @@ def _emit_alert(
         synthetic,
         user_name,
         matches,
+        mitre_technique,
+        matched_fields,
+        matched_events,
+        alert_confidence or metadata.get("confidence"),
     )
     return 1
 
@@ -237,7 +376,7 @@ def _correlate_windows_logon(
     if event_id not in {"4624", "4625"}:
         return 0
 
-    ip = _field(ev, "IpAddress", "SourceNetworkAddress", "SourceIp")
+    ip = _source_ip(ev)
     username = _field(ev, "TargetUserName", "user")
     logon_type = _field(ev, "LogonType")
     if not ip or not username or not logon_type:
@@ -323,22 +462,37 @@ def _correlate_sigma_rule(
     tuning = rule_repository.tuning_for(rule["id"])
     window = int(tuning.get("window_seconds", aggregation["window"]))
     threshold = int(tuning.get("threshold", aggregation["count"]))
-    _window_state(
-        _sigma_hits,
-        key,
-        timestamp,
-        window,
-        _sigma_watermarks,
-        append=True,
-    )
-    hits = _take_window_state(
-        _sigma_hits,
-        key,
-        timestamp,
-        window,
-        _sigma_watermarks,
-        threshold,
-    )
+    distinct_field = aggregation.get("distinct_field")
+    if distinct_field:
+        distinct_value = event_field_value(ev, distinct_field)
+        if distinct_value in (None, ""):
+            return 0
+        hits = _distinct_window_state(
+            _sigma_distinct_hits,
+            key,
+            timestamp,
+            window,
+            _sigma_distinct_watermarks,
+            str(distinct_value),
+            threshold,
+        )
+    else:
+        _window_state(
+            _sigma_hits,
+            key,
+            timestamp,
+            window,
+            _sigma_watermarks,
+            append=True,
+        )
+        hits = _take_window_state(
+            _sigma_hits,
+            key,
+            timestamp,
+            window,
+            _sigma_watermarks,
+            threshold,
+        )
     if not hits:
         return 0
 
@@ -346,13 +500,19 @@ def _correlate_sigma_rule(
         f"{rule['evidence_builder'](ev)}; CorrelationField={field}; "
         f"CorrelationValue={value}; Count={len(hits)}"
     )
+    if distinct_field:
+        distinct_values = sorted({item for _, item in hits})
+        evidence += (
+            f"; DistinctField={distinct_field}; DistinctCount={len(distinct_values)}; "
+            f"DistinctValues={','.join(distinct_values)}"
+        )
     emitted = _emit_alert(
         batch,
         ev,
         rule["id"],
         rule["level"],
         rule["desc"],
-        _field(ev, "IpAddress", "SourceNetworkAddress", "SourceIp"),
+        _source_ip(ev),
         evidence,
         alert_sink=alert_sink,
     )
@@ -450,7 +610,7 @@ def _emit_correlation_signals(
             signal.rule_id,
             signal.level,
             signal.title,
-            _field(ev, "IpAddress", "SourceNetworkAddress", "SourceIp", "src_ip", "ip"),
+            _source_ip(ev),
             f"{signal.title}; {signal.evidence}; MITRE={','.join(signal.mitre)}",
             alert_sink=alert_sink,
         )
@@ -482,12 +642,7 @@ def _analyze_event(
         ):
             raise ValueError("Threat-intelligence min_confidence tuning is invalid")
         if confidence >= minimum_confidence:
-            source_ip = _field(ev, "IpAddress", "SourceNetworkAddress", "SourceIp", "src_ip")
-            if source_ip is None:
-                source_ip = next(
-                    (match["value"] for match in threat_intel_matches if match["type"] == "ip"),
-                    None,
-                )
+            source_ip = _source_ip(ev)
             level = 10 if confidence >= 80 else 6 if confidence >= 50 else 3
             intel_fired += _emit_alert(
                 batch,
@@ -499,6 +654,13 @@ def _analyze_event(
                 "Local indicator match; ATT&CK=not-applicable",
                 alert_sink=save,
                 threat_intel_matches=threat_intel_matches,
+                alert_confidence=(
+                    "high"
+                    if confidence >= 80
+                    else "medium"
+                    if confidence >= 50
+                    else "low"
+                ),
             )
     window_fired = _correlate_windows_logon(batch, ev, alert_sink=save)
     if window_fired:
@@ -534,11 +696,11 @@ def _analyze_event(
             fired += _emit_correlation_signals(
                 batch, ev, rule["id"], alert_sink=save
             )
-            break
+            continue
 
         evidence_builder = rule.get("evidence_builder")
         evidence = evidence_builder(ev) if evidence_builder else _rule_evidence(rule, ev)
-        ip = _field(ev, "IpAddress", "SourceNetworkAddress", "SourceIp", "src_ip", "ip")
+        ip = _source_ip(ev)
         if ip is None and regex_match is not None:
             ip = regex_match.groupdict().get("ip")
         if ip is None and rule.get("group_regex") is not None:
@@ -587,6 +749,7 @@ def get_runtime_metrics() -> dict[str, Any]:
             (_hits, _hit_watermarks),
             (_windows_logon_failures, _windows_logon_watermarks),
             (_sigma_hits, _sigma_watermarks),
+            (_sigma_distinct_hits, _sigma_distinct_watermarks),
         )
         key_count = sum(len(state) for state, _ in state_entries)
         hit_count = sum(

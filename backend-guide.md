@@ -84,6 +84,15 @@ python -m alembic -c backend\alembic.ini upgrade heads
 python -m alembic -c backend\alembic.ini current
 ```
 
+Migration `d7a4c91f8e20` recreates missing detection-rule state tables even if
+an older database already recorded the lifecycle revision.
+Migration `e8b5d2a7c913` aligns the PostgreSQL alert-confidence column with the
+runtime string values. Migration `f1a6c8d93042` disables broad firewall-drop
+rule 5023 in `dev`, `test`, and `prod`; raw firewall events continue to be
+ingested and searchable. These migrations preserve existing alerts and
+events. They do not replay Redis dead-letter batches; inspect those
+separately after resolving a processing failure.
+
 The initial migration is `30e912bf5eb7_initial_schema.py`. Later migrations add
 persistent alert status, the `ingested_events` table, the
 `application_state` table, and case workflow history/evidence support. Apply
@@ -151,6 +160,22 @@ are ordered newest first, with pages of up to 50 records. Event retention uses
 `source_type` filter applies to event records, so alerts are excluded when it
 is set.
 
+The Alerts page lists rule-matched detections rather than all collected logs.
+Source tabs separate alerts with an IP from those without one; an “unknown
+source” label means no source IP was recorded and does not identify an
+attacker. The alert detail view presents structured matched fields and
+correlation context, with the original evidence available in an expandable
+section. Search (SIEM) remains the place to inspect retained raw events.
+
+The firewall scan correlations use inbound events normalized with
+`Direction=RECEIVE`: rule 5209 requires nine distinct destination IPs from one
+source within five minutes, and rule 5210 requires five distinct destination
+ports. These thresholds indicate scan-like activity, not a confirmed attack;
+they require target-side firewall logs to be collected and forwarded. Rule
+5141 detects `nmap.exe` process creation on a monitored Windows endpoint from
+Sysmon Event ID 1 or Security Event ID 4688. It does not detect a phone's
+remote scan merely because that scan targets the endpoint.
+
 Example request for the previous 24 hours:
 
 ```powershell
@@ -192,7 +217,14 @@ Use the consumer group's `lag` and `pending` values to assess outstanding work.
 
 The Compose Redis service is a local development instance without
 authentication or a persistent data volume. Do not expose it publicly or rely
-on it for production durability. Install development/test dependencies with:
+on it for production durability.
+
+Failed event batches can be retried and eventually moved to the event
+dead-letter stream. A schema fix or API restart does not automatically replay
+dead-letter entries. Preserve the stream, inspect the recorded failure reason,
+and only replay events through an approved, deduplicated recovery process.
+
+Install development/test dependencies with:
 
 ```powershell
 python -m pip install -r backend\requirements-dev.txt
@@ -410,6 +442,75 @@ the expected fields. Event ID 2 reports a creation-timestamp change, not
 general file-content modification. Sysmon coverage depends on the installed
 Sysmon configuration; this mapping does not make Sysmon a comprehensive file
 integrity monitor.
+
+The normalized event envelope includes `event_time`, `source_type`,
+`hostname`, `event_id`, `user`, `src_ip`, `dst_ip`, and `action` when available,
+plus `parser_name`, `parser_version`, and the original JSON record in
+`raw_event`. ISO timestamps without an explicit timezone are interpreted as
+UTC. The parser metadata identifies this normalizer as version `1.1.0`.
+
+### Additional log parsers
+
+The Fluent Bit ingestion endpoint also accepts records tagged with one of
+these `source` values. They are represented internally as generic `log` events
+so the existing detection pipeline still processes them; `source_type` records
+which parser handled each event:
+
+| Input `source` | Supported input | Fields extracted |
+| --- | --- | --- |
+| `syslog` (also `rfc3164`, `rfc5424`) | RFC 5424, RFC 3164, or structured JSON | Timestamp, hostname, application, process ID, message ID, facility, severity, message |
+| `firewall` (also `fw`, `windows_firewall`) | Structured JSON/key-value records; Windows W3C records with `field_names` and `values` arrays; the Fluent Bit Windows collector also parses the standard `pfirewall.log` row format | Action, source/destination IP and port, protocol, direction, rule, timestamp |
+| `web_server` (also `web-server`, `apache`, `nginx`, `http_access`) | Apache/Nginx combined access lines, IIS W3C rows with `field_names` and `values`, or structured JSON | Client IP, user, method, URI, protocol, status, bytes, referer, user agent, timestamp |
+
+These parsers retain the complete input in `raw_event` and set a source-specific
+`parser_name` plus normalizer `parser_version`. Generic syslog maps to the OCSF
+Base Event (`0`) because syslog is a transport format and its message may
+describe many different event classes. Firewall events map to Network Activity
+(`4001`), and web-server access events map to HTTP Activity (`4002`). These are
+source-level mappings; vendor-specific formats outside the listed shapes need
+a source adapter or preprocessing before ingestion.
+
+### OCSF output and retained events
+
+The backend uses OCSF schema version `1.9.0`. After normalizing each request,
+it retains the normalized record and OCSF event in PostgreSQL's
+`ingested_events` table. Process events with a PID, supported action, and user
+context map to Process Activity (`1007`); supported FIM events with a file path,
+action, and user context map to File System Activity (`1001`). Events missing
+required actor context, or without a supported action, map to OCSF Base Event
+(`0`) rather than inventing an actor. The device type defaults to desktop
+(`OCSF_DEVICE_TYPE_ID=2`); set it to the matching OCSF endpoint type for your
+environment (`1` server, `2` desktop, `3` laptop, `4` tablet, `5` mobile; see
+the [OCSF endpoint type definitions](https://github.com/ocsf/ocsf-schema/blob/v1.9.0/objects/endpoint.json)).
+File type defaults to Regular File (`1`) when source telemetry does not
+identify a folder or special file. Events that include the observed device
+declare the OCSF `host` profile in metadata. The original input remains inside
+`normalized_event.raw_event`; OCSF records retain it in `raw_data` for generic
+events or in `unmapped.raw_event` for mapped process/file events.
+
+The read endpoint is `GET /api/events/normalized`; it accepts `limit` (1–500,
+default 100) and an optional `agent_id` filter. Send `EVENT_READ_KEY` in the
+`X-Event-Read-Key` header. The database migration enables PostgreSQL row-level
+security on the retained-event table without granting direct client policies;
+the backend database connection must use an authorized server-side role. Apply
+the migrations before starting the updated API. `EVENT_RETENTION_DAYS` defaults to
+30 and must be at least 1. A background task removes records based on their
+database receipt time at startup and every 24 hours. This table retains event
+payloads, which can contain sensitive information; restrict database access
+and choose a retention period that meets your operational and legal needs.
+
+The local Pydantic checks enforce required base fields, supported class IDs,
+activity IDs, type UID calculations, and key nested-object requirements. For a
+full check against the official released schema, download the OCSF Toolkit and
+compiled OCSF 1.9.0 schema, write an event returned by
+`GET /api/events/normalized` to a JSON file, then run:
+
+```powershell
+ocsf-toolkit --schema .\ocsf-schema-v1.9.0.json --event .\event.json --validate --report-output -
+```
+
+The official toolkit validates an event against a compiled schema; local model
+checks alone do not certify full schema conformance.
 
 The normalizer is unit/API-tested with representative Sysmon-shaped records.
 An earlier 10-minute check on 2026-10-22 found Event ID 1 process events but

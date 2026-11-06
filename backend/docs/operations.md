@@ -2,14 +2,19 @@
 
 ## Local startup
 
-1. Copy `backend\.env.example` to `backend\.env`; set a reachable PostgreSQL URL,
-   OIDC issuer/audience, and local API keys. Do not copy production credentials
-   into this file or commit it.
-2. Run `docker compose up --build -d` from the repository root. The Compose
+1. Copy `backend\.env.example` to `backend\.env` if you do not already have a
+   local file. Keep existing secrets; fill only required settings and do not
+   copy production credentials into this file or commit it. The ignored
+   repository-root `.env` selects the API host port and Vite proxy target.
+2. Run `docker compose --profile identity up --build -d` from the repository root
+   to start the API and local Keycloak together. The Compose
    stack starts the API, PostgreSQL, Redis, and SeaweedFS; the one-shot init service
    creates the private `matekk-evidence` bucket and the migration service applies
-   Alembic heads.
-3. Check `http://localhost:8001/health` and `http://localhost:8001/ready`.
+   Alembic heads. Keycloak runs under the `identity` profile. The API validates
+   the public issuer from `OIDC_ISSUER_URL` while using Docker's internal Keycloak
+   service URL for JWKS retrieval.
+3. Check the API URL selected by `API_PORT` (8001 on this workstation):
+   `http://localhost:8001/health` and `http://localhost:8001/ready`.
    `/health` remains a liveness response and reports dependency states;
    `/ready` returns 503 when PostgreSQL or an enabled Redis worker is not ready.
    OpenSearch is intentionally not part of readiness until its search backend
@@ -20,9 +25,13 @@ Start the React console with `npm run dev` from `frontend`; it is available at
 repository-root `.env` (default `http://127.0.0.1:8000`). In this workstation's
 local `.env`, the API target and host port are both set to 8001.
 
-The ignored repository-root `.env` sets `API_PORT=8001` for this workstation
-because port 8000 is already in use. Compose reads this file automatically. The
-API host port defaults to 8000 if `API_PORT` is not set.
+Compose maps PostgreSQL to host port 5433 to avoid colliding with an existing
+local PostgreSQL service; the API container connects to the Compose PostgreSQL
+service by its internal hostname. For a host-run backend, `DATABASE_URL` in
+`backend\.env` targets `127.0.0.1:5433`. The ignored repository-root `.env`
+sets `API_PORT=8001` and `FASTAPI_TARGET=http://127.0.0.1:8001` on this
+workstation; Compose reads it automatically, and the same target configures
+Vite's API proxy. Without these values the API host port defaults to 8000.
 
 The local SeaweedFS S3 API is bound to loopback at port 8333. The mounted
 development credential is scoped to the evidence bucket and is not suitable for
@@ -114,11 +123,27 @@ docker compose -f docker-compose.yml -f docker-compose.monitoring.yml --profile 
 ```
 
 The local metrics scrape token is `local-dev-metrics-token`; replace it in
-`docker-compose.yml` and `backend/monitoring/prometheus/prometheus.yml` before a
-shared deployment. `/metrics` accepts that bearer token for non-loopback callers
-and is hidden from unauthenticated non-loopback clients. Keep the path private
-at any ingress. The endpoint exposes only bounded method/route/status labels;
-it never labels by case or user.
+the repository-root `.env` for a local override. Before starting monitoring,
+sync it to the ignored Prometheus token file without printing the value:
+
+```powershell
+$metricsToken = "local-dev-metrics-token"
+foreach ($line in Get-Content .env) {
+    if ($line -match '^METRICS_TOKEN=(.*)$') {
+        $metricsToken = $matches[1].Trim('"')
+        break
+    }
+}
+Set-Content -Path "backend/monitoring/prometheus/metrics-token.local" `
+    -Value $metricsToken -NoNewline -Encoding ascii
+```
+
+Prometheus reads the token from that file without storing it in tracked
+configuration.
+`/metrics` accepts that bearer token for non-loopback callers and is hidden
+from unauthenticated non-loopback clients. Keep the path private at any ingress.
+The endpoint exposes only bounded method/route/status labels; it never labels
+by case or user.
 
 - Grafana: `http://localhost:3000`; local admin password defaults to
   `local-dev-grafana-password` (override `GRAFANA_ADMIN_PASSWORD`).

@@ -414,6 +414,11 @@ def main() -> None:
         type=Path,
         help="Optional previous report JSON for descriptive regression deltas",
     )
+    parser.add_argument(
+        "--max-regression",
+        type=float,
+        help="Fail when measured per-rule/per-technique rates regress by more than this fraction (requires --baseline)",
+    )
     parser.add_argument("--min-precision", type=float)
     parser.add_argument("--min-recall", type=float)
     parser.add_argument("--tolerance-seconds", type=float, default=300)
@@ -435,6 +440,8 @@ def main() -> None:
         help="Include records marked synthetic (normally excluded)",
     )
     args = parser.parse_args()
+    if args.max_regression is not None and args.baseline is None:
+        parser.error("--max-regression requires --baseline")
     result = evaluate_records(
         _read_jsonl(args.events),
         _read_jsonl(args.alerts),
@@ -447,12 +454,22 @@ def main() -> None:
     if args.baseline:
         with args.baseline.open(encoding="utf-8") as file:
             baseline = json.load(file)
+        if not isinstance(baseline, dict):
+            raise ValueError("baseline report must be a JSON object")
         result["regression"] = _compare_reports(baseline, result)
     failures = _threshold_failures(
         result,
         minimum_precision=args.min_precision,
         minimum_recall=args.min_recall,
     )
+    if args.max_regression is not None:
+        failures.extend(
+            _regression_failures(
+                baseline,
+                result,
+                maximum_regression=args.max_regression,
+            )
+        )
     result["threshold_failures"] = failures
     print(json.dumps(result, indent=2, sort_keys=True))
     if failures:
@@ -477,6 +494,51 @@ def _compare_reports(baseline: dict[str, Any], current: dict[str, Any]) -> dict[
     return {"compared_keys": len(deltas), "deltas": deltas}
 
 
+def _regression_failures(
+    baseline: dict[str, Any],
+    current: dict[str, Any],
+    *,
+    maximum_regression: float,
+) -> list[str]:
+    if not 0 <= maximum_regression <= 1:
+        raise ValueError("--max-regression must be between 0 and 1")
+    if current.get("validation_status") != "metrics_available":
+        return ["current report does not meet minimum sample thresholds"]
+
+    failures = []
+    comparisons = 0
+    for section in ("per_rule", "per_technique"):
+        previous_metrics = baseline.get(section, {})
+        current_metrics = current.get(section, {})
+        if not isinstance(previous_metrics, dict) or not isinstance(current_metrics, dict):
+            continue
+        for key, previous in previous_metrics.items():
+            if not isinstance(previous, dict):
+                continue
+            latest = current_metrics.get(key)
+            for metric in ("precision", "recall", "detection_rate"):
+                previous_value = previous.get(metric)
+                if not isinstance(previous_value, (int, float)) or isinstance(
+                    previous_value, bool
+                ):
+                    continue
+                comparisons += 1
+                latest_value = latest.get(metric) if isinstance(latest, dict) else None
+                if not isinstance(latest_value, (int, float)) or isinstance(
+                    latest_value, bool
+                ):
+                    failures.append(f"{section}:{key} has no measurable {metric}")
+                elif previous_value - latest_value > maximum_regression:
+                    failures.append(
+                        f"{section}:{key} {metric} regressed by "
+                        f"{previous_value - latest_value:.4f} > "
+                        f"{maximum_regression:.4f}"
+                    )
+    if comparisons == 0:
+        failures.append("baseline contains no measurable per-rule or per-technique rates")
+    return failures
+
+
 def _threshold_failures(
     report: dict[str, Any],
     *,
@@ -491,6 +553,12 @@ def _threshold_failures(
         minimum_precision is not None or minimum_recall is not None
     ):
         return ["sample thresholds not met; refusing to pass metric gates"]
+    if (
+        (minimum_precision is not None or minimum_recall is not None)
+        and not report.get("per_rule")
+        and not report.get("per_technique")
+    ):
+        return ["no per-rule or per-technique rates are available for metric gates"]
     for section in ("per_rule", "per_technique"):
         for key, metrics in report.get(section, {}).items():
             for name, threshold in (

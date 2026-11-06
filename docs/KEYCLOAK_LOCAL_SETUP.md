@@ -42,6 +42,27 @@ SOAR safety and response-action views, `analyst` for analyst operations,
 `approver` for approval decisions, and `admin` for safety controls, protected
 asset changes, and identity administration. Admins also pass approver checks.
 
+## Recover the Admin Console
+
+The master-realm console administrator is separate from users in the
+`cybercore` application realm. If the console rejects the admin password after
+Keycloak has already initialized, changing the bootstrap environment does not
+reset the password in the persistent `keycloakdata` volume. Recover access
+without deleting that volume:
+
+```powershell
+docker compose stop keycloak
+docker compose run --rm --no-deps keycloak bootstrap-admin user --no-prompt `
+    --username cybercore-recovery --password:env KC_BOOTSTRAP_ADMIN_PASSWORD
+docker compose --profile identity up -d keycloak
+```
+
+Sign in to the Admin Console with username `cybercore-recovery` and the
+password in `.env.keycloak`. In the `master` realm, reset the existing `admin`
+user's password to that value and make it non-temporary. Then delete the
+`cybercore-recovery` user. This does not create or reset a `cybercore` app
+account. Keep `.env.keycloak` private and do not remove the Keycloak volume.
+
 The React app uses the authorization-code flow with PKCE S256 and redirects to
 Keycloak for sign-in. Its default configuration targets `localhost:8081`; it
 can be overridden with `VITE_KEYCLOAK_URL`, `VITE_KEYCLOAK_REALM`, and
@@ -78,9 +99,10 @@ because 5173 is occupied, use `http://localhost:5174` or
   active `cybercore-web` client in Admin Console → realm `cybercore` → Clients
   → `cybercore-web` → **Valid redirect URIs** and **Web origins**. The checked-in
   realm file only seeds a new Keycloak volume.
-- The realm import also does not add roles to an already initialized realm. For
-  an existing `cybercore` realm, create the `viewer` and `approver` realm roles
-  in Admin Console → **Realm roles**, then assign them to the intended users.
+- The realm import also does not add roles to an already initialized realm.
+  Compare the active realm with `keycloak/realms/cybercore-realm.json` and add
+  any missing `viewer`, `analyst`, `approver`, or `admin` roles in Admin
+  Console → **Realm roles**. Assign roles to the intended users separately.
 - Analyst authentication, role checks, and identity-attributed SOAR audit
   history are wired for this prototype. Production hardening remains
   outstanding.

@@ -1,8 +1,12 @@
 # Tools and Implementation Roadmap
 
-This is the consolidated implementation plan for MATEKK CYBERCORE. It combines
-the proposed 12-step tool list with the current repository roadmap, notes
-completed work, and avoids adding infrastructure before the project needs it.
+This document records implementation history and technology-specific planning
+for MATEKK CYBERCORE. For the current approval-gated product sequence, use the
+[Unified Security Platform Roadmap](./UNIFIED_SECURITY_PLATFORM_ROADMAP.md).
+Detection evidence and open gaps are tracked in the
+[Detection Capability Gap Register](./detection/DETECTION_GAP_REGISTER.md).
+Avoid treating earlier recommendations in this historical plan as the current
+execution order.
 
 ## Current starting point
 
@@ -448,11 +452,11 @@ remain optional until there is a concrete need.
 
 ### 9. Integrate response and threat intelligence
 
-**Status: Partially implemented; explicit AbuseIPDB lookups and confirmed shuffle webhook actions are available when configured**
+**Status: Partially implemented; explicit AbuseIPDB lookups and confirmed Shuffle webhook actions are available when configured**
 
 **Tools**
 
-- shuffle for orchestrating response workflows, if automation is needed.
+- Shuffle for orchestrating response workflows, if automation is needed.
 - Celery with Redis for Python background jobs and retries; avoid adding it if
   synchronous work is sufficient.
 - Provider/vendor APIs for approved EDR, firewall, SIEM, and threat-intel
@@ -469,15 +473,15 @@ remain optional until there is a concrete need.
   internal/private indicators are never sent. Successful results retain source,
   confidence, lookup time, expiration, provider evidence, and requesting
   identity in PostgreSQL.
-- shuffle accepts confirmed IP-block and managed-agent host-isolation requests
+- Shuffle accepts confirmed IP-block and managed-agent host-isolation requests
   only when its HTTPS production webhook is configured. Each request requires analyst
   authorization, a reason, typed `EXECUTE` confirmation, an enrolled/observed
   target, and identity-attributed audit records. A successful webhook response
   means accepted for processing, not that containment completed; analysts must
-  verify the shuffle execution and resulting control state.
+  verify the Shuffle execution and resulting control state.
 - The previous local block/isolation toggles now return HTTP 410 rather than
   claiming simulated state as a real containment result.
-- shuffle actions, AbuseIPDB response/error handling, privacy gates, and
+- Shuffle actions, AbuseIPDB response/error handling, privacy gates, and
   persistence need continued integration testing with approved provider
   credentials and a non-production workflow. Other providers and direct EDR or
   firewall connectors are not configured.
@@ -548,19 +552,11 @@ remain optional until there is a concrete need.
 
 ## Keep the initial stack small
 
-Recommended next priorities:
-
-1. Complete Step 2 by moving dashboard/case data to PostgreSQL and validating
-   restart persistence.
-2. Complete Step 3 analyst authentication, role authorization, and audit
-   logging before any network-accessible deployment.
-3. Harden Step 4 ingestion, document its contract, and add a collector only
-   when there is a real event source to connect.
-4. Normalize event data and expand tested detections with accurate ATT&CK
-   mappings.
-5. Add OpenSearch, Redis Streams, Kafka, Keycloak, MinIO, Celery, and the
-   observability stack only when a concrete feature or measured operational
-   need justifies them.
+Current execution order is maintained in the
+[Unified Security Platform Roadmap](./UNIFIED_SECURITY_PLATFORM_ROADMAP.md).
+This document contains historical status notes that may predate later
+implementation; verify current code and tests before using an individual
+status statement as deployment evidence.
 
 Docker Compose is already present, but its sample credentials and disabled
 OpenSearch security are for local development only and must not be exposed as

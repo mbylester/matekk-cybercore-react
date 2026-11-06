@@ -22,6 +22,11 @@ _COMMON_ACCESS = re.compile(
     r'(?P<status>\d{3})\s+(?P<bytes>\S+)'
     r'(?:\s+"(?P<referer>[^"]*)"\s+"(?P<user_agent>[^"]*)")?$'
 )
+_WINDOWS_FIREWALL_FIELDS = (
+    "date", "time", "action", "protocol", "src_ip", "dst_ip", "src_port",
+    "dst_port", "size", "tcpflags", "tcpsyn", "tcpack", "tcpwin",
+    "icmptype", "icmpcode", "info", "path",
+)
 _KEY_VALUE = re.compile(
     r'(?P<key>[A-Za-z][\w.-]*)=(?:"(?P<quoted>[^"]*)"|(?P<value>[^\s,]+))'
 )
@@ -157,7 +162,20 @@ def _windows_firewall_time(date: Any, time: Any) -> float | None:
 def parse_firewall_record(record: dict[str, Any], message: str) -> dict[str, Any]:
     """Parse common firewall JSON/key-value records and Windows W3C rows."""
     fields = _record_fields(record)
-    w3c = bool(record.get("field_names") or record.get("fields_header"))
+    w3c = bool(
+        record.get("field_names")
+        or record.get("fields_header")
+        or record.get("parser_name") == "windows_firewall_w3c"
+    )
+    if w3c and not _pick(fields, "src_ip", "source_ip", "src-ip", "action"):
+        columns = message.split()
+        if len(columns) >= len(_WINDOWS_FIREWALL_FIELDS):
+            fields.update(
+                {
+                    _normalized_key(name): value
+                    for name, value in zip(_WINDOWS_FIREWALL_FIELDS, columns)
+                }
+            )
     if message and not any(_pick(fields, key) for key in ("src_ip", "source_ip", "src-ip", "action")):
         tokens = {match.group("key"): match.group("quoted") or match.group("value")
                   for match in _KEY_VALUE.finditer(message)}
@@ -189,7 +207,8 @@ def parse_firewall_record(record: dict[str, Any], message: str) -> dict[str, Any
         ),
         "protocol": _pick(fields, "protocol", "proto"),
         "action": action,
-        "direction": _pick(fields, "direction"),
+        "direction": _pick(fields, "direction", "path"),
+        "path": _pick(fields, "path"),
         "rule_name": _pick(fields, "rule", "rule_name", "policy"),
         "level": _pick(fields, "level") or level,
         "parser_name": parser_name,

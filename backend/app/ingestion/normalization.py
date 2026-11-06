@@ -49,6 +49,27 @@ def _canonicalize_event_fields(fields: dict[str, Any]) -> dict[str, Any]:
         "ipaddress": "IpAddress",
         "source network address": "IpAddress",
         "sourceip": "SourceIp",
+        "source ip": "SourceIp",
+        "source-ip": "SourceIp",
+        "src-ip": "SourceIp",
+        "sourceaddress": "SourceIp",
+        "source address": "SourceIp",
+        "sourceipaddress": "SourceIp",
+        "source-ip-address": "SourceIp",
+        "clientip": "SourceIp",
+        "client ip": "SourceIp",
+        "client-ip": "SourceIp",
+        "client_addr": "SourceIp",
+        "clientaddress": "SourceIp",
+        "client address": "SourceIp",
+        "client-address": "SourceIp",
+        "remoteip": "SourceIp",
+        "remote ip": "SourceIp",
+        "remote-ip": "SourceIp",
+        "remote_addr": "SourceIp",
+        "remoteaddress": "SourceIp",
+        "remote address": "SourceIp",
+        "remote-address": "SourceIp",
         "targetusername": "TargetUserName",
         "target sid": "TargetSid",
         "targetgroupsid": "TargetGroupSID",
@@ -67,6 +88,14 @@ def _platform(rec: dict[str, Any], channel: Any) -> str | None:
     value = rec.get("platform")
     if isinstance(value, str) and value.strip():
         return value.strip().casefold()
+    source_type = str(
+        _first_value(rec.get("source_type"), rec.get("source")) or ""
+    ).casefold()
+    if source_type in {
+        "web_server", "web-server", "apache", "nginx", "http_access",
+        "dns", "email", "firewall", "fw", "windows_firewall",
+    }:
+        return "generic"
     if rec.get("class_uid") == 3002:
         return "windows"
     if isinstance(channel, str) and (
@@ -164,9 +193,27 @@ def _normalized_record(
         "logon_type": str(logon_type) if logon_type is not None else None,
         "ip_address": _first_value(
             rec.get("ip_address"),
+            rec.get("source_ip"),
+            rec.get("source_ip_address"),
+            rec.get("source-ip"),
+            rec.get("source-ip-address"),
+            rec.get("src-ip"),
+            rec.get("source_address"),
+            rec.get("client_ip"),
+            rec.get("client_addr"),
+            rec.get("client-address"),
+            rec.get("remote_ip"),
+            rec.get("remote_addr"),
+            rec.get("remote-address"),
             src_endpoint.get("ip"),
             fields.get("IpAddress"),
+            fields.get("SourceNetworkAddress"),
             fields.get("SourceIp"),
+            fields.get("SourceAddress"),
+            fields.get("ClientIp"),
+            fields.get("ClientAddress"),
+            fields.get("RemoteIp"),
+            fields.get("RemoteAddress"),
         ),
         "target_user_name": _first_value(
             rec.get("target_user_name"),
@@ -174,9 +221,29 @@ def _normalized_record(
             user,
         ),
         "src_ip": _first_value(
-            fields.get("SourceIp"), fields.get("SourceAddress"),
-            rec.get("src_ip"), rec.get("source_ip"), rec.get("SourceIp"),
-            src_endpoint.get("ip"), fields.get("IpAddress"),
+            fields.get("SourceIp"),
+            fields.get("SourceAddress"),
+            fields.get("ClientIp"),
+            fields.get("ClientAddress"),
+            fields.get("RemoteIp"),
+            fields.get("RemoteAddress"),
+            rec.get("src_ip"),
+            rec.get("source_ip"),
+            rec.get("SourceIp"),
+            rec.get("source_ip_address"),
+            rec.get("source-ip"),
+            rec.get("source-ip-address"),
+            rec.get("src-ip"),
+            rec.get("source_address"),
+            rec.get("client_ip"),
+            rec.get("client_addr"),
+            rec.get("client-address"),
+            rec.get("remote_ip"),
+            rec.get("remote_addr"),
+            rec.get("remote-address"),
+            src_endpoint.get("ip"),
+            fields.get("IpAddress"),
+            fields.get("SourceNetworkAddress"),
         ),
         "dst_ip": _first_value(
             fields.get("DestinationIp"), fields.get("DestinationAddress"),
@@ -351,9 +418,15 @@ def normalize_event(
 
     # Everything else is retained as a generic event-log record.
     generic_source = "process" if event_id_text == "4688" else source or "log"
+    generic_source_type = rec.get("source_type")
+    if source in (None, "log") and generic_source_type in {"dns", "email"}:
+        generic_source_type = str(generic_source_type)
+    else:
+        generic_source_type = None
     return _normalized_record(
         rec,
         source=generic_source,
+        source_type=generic_source_type,
         parser_name="windows_eventlog" if event_id is not None else "fluentbit_generic",
         hostname=hostname,
         event_id=event_id,

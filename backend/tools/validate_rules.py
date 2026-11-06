@@ -28,6 +28,10 @@ SERVICES = {
     "auditd": "linux-auditd",
     "process": "linux-process",
     "fim": "linux-fim",
+    "firewall": "firewall",
+    "webserver": "web_server",
+    "dns": "dns",
+    "email": "email",
 }
 
 
@@ -46,6 +50,7 @@ def read_profiles() -> dict[str, dict[str, set[str]]]:
         data = yaml.load((ROOT / rel).resolve())
         channels: dict[str, set[str]] = {}
         tag_channels: dict[str, list[str]] = {}
+        generic_sources: set[str] = set()
         for item in data.get("pipeline", {}).get("inputs", []):
             input_tag = item.get("tag")
             input_channels = [
@@ -69,6 +74,8 @@ def read_profiles() -> dict[str, dict[str, set[str]]]:
                     channel = value.strip().casefold()
                     tag_channels[input_tag].append(channel)
                     channels.setdefault(channel, set())
+                elif key.casefold() == "source_type" and value.strip():
+                    generic_sources.add(value.strip().casefold())
 
         event_ids: dict[str, set[str]] = {key: set() for key in channels}
         filters = data.get("pipeline", {}).get("filters", [])
@@ -85,6 +92,8 @@ def read_profiles() -> dict[str, dict[str, set[str]]]:
                 else:
                     # No EventID grep filter means the input accepts any ID.
                     event_ids.setdefault(channel, set()).add("*")
+        for source_type in generic_sources:
+            event_ids.setdefault(source_type, set()).add("*")
         profiles[name] = event_ids
     return profiles
 
@@ -114,6 +123,25 @@ def validate() -> dict[str, Any]:
     profiles = read_profiles()
     results = []
     failures = []
+    attack_reference_path = ROOT / "app/data/attack_v14_techniques.json"
+    try:
+        attack_reference = json.loads(
+            attack_reference_path.read_text(encoding="utf-8")
+        )
+        if (
+            attack_reference.get("version") != "14"
+            or attack_reference.get("release") != "14.1"
+        ):
+            raise ValueError("ATT&CK reference must be Enterprise v14.1")
+        attack_ids = {
+            str(technique["id"])
+            for technique in attack_reference.get("techniques", [])
+            if isinstance(technique, dict) and technique.get("id")
+        }
+    except (OSError, ValueError, TypeError) as exc:
+        attack_ids = set()
+        failures.append(f"{attack_reference_path}: invalid ATT&CK v14 reference: {exc}")
+
     manifest_path = ROOT / "tests/rule_fixture_manifest.yml"
     try:
         from ruamel.yaml import YAML
@@ -151,6 +179,10 @@ def validate() -> dict[str, Any]:
         mitre = raw.get("mitre")
         if isinstance(mitre, dict) and f"attack.{str(mitre.get('id', '')).casefold()}" not in raw.get("tags", []):
             failures.append(f"{path}: ATT&CK tags must include attack.{str(mitre.get('id', '')).casefold()}")
+        if isinstance(mitre, dict) and mitre.get("id") not in attack_ids:
+            failures.append(
+                f"{path}: ATT&CK technique {mitre.get('id')!r} is not in Enterprise v14.1"
+            )
         try:
             compile_sigma_rule(raw, path)
             validate_with_pysigma(path)
@@ -158,10 +190,58 @@ def validate() -> dict[str, Any]:
             failures.append(str(exc))
             continue
         rule_id = int(raw["rule_id"])
-        if rule_id >= 5101:
-            for field in ("known_evasions", "confidence_rationale", "test_events"):
+        if rule_id >= 5001:
+            if not isinstance(mitre, dict) or mitre.get("id") not in attack_ids:
+                failures.append(
+                    f"{path}: Phase 3 rules need a valid Enterprise v14.1 technique mapping"
+                )
+            for field in (
+                "description",
+                "detection",
+                "required_fields",
+                "severity_rationale",
+                "benign_explanations",
+                "tuning",
+                "known_evasions",
+                "confidence_rationale",
+                "test_events",
+            ):
                 if field not in raw:
                     failures.append(f"{path}: missing Phase 3 metadata {field}")
+            if not isinstance(raw.get("description"), str) or not raw["description"].strip():
+                failures.append(f"{path}: Phase 3 description must be a non-empty string")
+            if not isinstance(raw.get("detection"), dict) or not raw["detection"]:
+                failures.append(f"{path}: Phase 3 rules need non-empty detection logic")
+            required_fields = raw.get("required_fields")
+            if not isinstance(required_fields, list) or not required_fields or not all(
+                isinstance(field, str) and field.strip() for field in required_fields
+            ):
+                failures.append(f"{path}: Phase 3 rules need required event fields")
+            for field in (
+                "severity_rationale",
+                "confidence_rationale",
+            ):
+                value = raw.get(field)
+                valid_string = isinstance(value, str) and value.strip()
+                valid_list = isinstance(value, list) and value and all(
+                    isinstance(item, str) and item.strip() for item in value
+                )
+                if not (valid_string or valid_list):
+                    failures.append(f"{path}: {field} must contain non-empty reasoning")
+            for field in (
+                "benign_explanations",
+                "tuning",
+                "known_evasions",
+            ):
+                value = raw.get(field)
+                if not isinstance(value, list) or not value or not all(
+                    isinstance(item, str) and item.strip() for item in value
+                ):
+                    failures.append(f"{path}: {field} must contain non-empty strings")
+            if raw.get("confidence") not in {"low", "medium", "high"}:
+                failures.append(
+                    f"{path}: confidence must be low, medium, or high"
+                )
             references = raw.get("references")
             if not isinstance(references, list) or not references:
                 failures.append(f"{path}: Phase 3 rules need at least one reference")
@@ -178,6 +258,13 @@ def validate() -> dict[str, Any]:
                     if not isinstance(reference, str) or reference not in event_fixtures:
                         failures.append(
                             f"{path}: {kind} event fixture {reference!r} is missing"
+                        )
+                    elif (
+                        not isinstance(event_fixtures[reference], dict)
+                        or event_fixtures[reference].get("synthetic") is not True
+                    ):
+                        failures.append(
+                            f"{path}: {kind} event fixture {reference!r} must be synthetic"
                         )
         fixture = fixtures.get(rule_id, fixtures.get(str(rule_id), {}))
         if not isinstance(fixture, dict) or not fixture.get("positive") or not fixture.get("negative"):

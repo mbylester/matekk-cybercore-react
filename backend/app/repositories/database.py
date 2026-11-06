@@ -1,6 +1,7 @@
 """Database access for detection alerts, agents, and cases."""
 from datetime import datetime, timedelta, timezone
 from copy import deepcopy
+from functools import lru_cache
 from pathlib import Path
 import json
 import hashlib
@@ -24,11 +25,19 @@ from sqlalchemy import (
 )
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload, sessionmaker
+from sqlalchemy.dialects.postgresql import insert as postgresql_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
-from ..core.config import DATABASE_URL, EVENT_RETENTION_DAYS
+from ..core.config import (
+    ALERT_CREATED_WORKFLOWS_ENABLED,
+    DATABASE_URL,
+    DETECTION_ENVIRONMENTS,
+    EVENT_RETENTION_DAYS,
+)
 from ..models.database_models import (
     Agent, ApplicationState, AuditLog, Case, CaseEvidence, CaseNote,
-    DetectionAlert, DetectionIncident, EntityRiskState, IngestedEvent,
+    DetectionAlert, DetectionIncident, DetectionRuleState,
+    DetectionRuleStateHistory, EntityRiskState, IngestedEvent,
     ProcessedQueueMessage, SoarExecution, SoarWorkflow, ThreatIntelFeedState,
     ThreatIntelIndicator, ThreatIntelLookup,
 )
@@ -57,6 +66,9 @@ _MAX_ENTITY_RISK_STATES = 100_000
 _INCIDENT_WINDOW_SECONDS = 10 * 60
 _MAX_INCIDENT_TIMELINE_ENTRIES = 200
 _MAX_INCIDENT_FINGERPRINTS = 2_000
+_ATTACK_V14_DATA_PATH = (
+    Path(__file__).resolve().parents[1] / "data" / "attack_v14_techniques.json"
+)
 _ATTACKER_DETECTION_STATE_KEY = "attacker-detection"
 _ATTACKER_DETECTION_DEFAULT = {
     "mitigations": {},
@@ -288,10 +300,29 @@ def _serialize_alert(alert: DetectionAlert) -> dict:
             (int(match.get("confidence", 0)) for match in intel_matches),
             default=None,
         ),
+        "mitre_technique": alert.mitre_technique,
+        "matched_fields": alert.matched_fields or {},
+        "matched_events": alert.matched_events or [],
+        "confidence": alert.confidence,
     }
 
 
 def _serialize_incident(incident: DetectionIncident) -> dict:
+    timeline = incident.event_timeline or []
+    techniques = _attack_v14_techniques()
+    mitre_chain = []
+    for entry in timeline:
+        for technique_id in entry.get("mitre_techniques", []):
+            technique = techniques.get(technique_id, {})
+            mitre_chain.append(
+                {
+                    "alert_id": entry.get("alert_id"),
+                    "timestamp": entry.get("timestamp"),
+                    "technique_id": technique_id,
+                    "technique_name": technique.get("name"),
+                    "tactics": technique.get("tactics", []),
+                }
+            )
     return {
         "id": incident.id,
         "title": incident.title,
@@ -304,10 +335,49 @@ def _serialize_incident(incident: DetectionIncident) -> dict:
         "last_seen": _as_utc(incident.last_seen).isoformat(),
         "synthetic": bool(incident.synthetic),
         "alert_count": incident.alert_count,
+        "alerts": [
+            {
+                "id": entry.get("alert_id"),
+                "rule_id": entry.get("rule_id"),
+                "title": entry.get("title"),
+                "timestamp": entry.get("timestamp"),
+            }
+            for entry in timeline
+        ],
         "entities": incident.entities or {},
         "mitre_techniques": incident.mitre_techniques or [],
-        "timeline": incident.event_timeline or [],
+        "mitre_chain": mitre_chain,
+        "timeline": timeline,
         "case_id": f"C-{incident.case_id:03d}" if incident.case_id else None,
+    }
+
+
+@lru_cache(maxsize=1)
+def _attack_v14_techniques() -> dict[str, dict[str, Any]]:
+    try:
+        data = json.loads(_ATTACK_V14_DATA_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise RuntimeError(
+            f"could not load ATT&CK v14 technique metadata: {_ATTACK_V14_DATA_PATH}"
+        ) from exc
+    if (
+        not isinstance(data, dict)
+        or data.get("version") != "14"
+        or data.get("release") != "14.1"
+        or not isinstance(data.get("techniques"), list)
+    ):
+        raise RuntimeError(
+            f"invalid ATT&CK v14.1 technique metadata: {_ATTACK_V14_DATA_PATH}"
+        )
+    return {
+        item["id"]: {
+            "name": item.get("name"),
+            "tactics": item.get("tactics", []),
+        }
+        for item in data["techniques"]
+        if isinstance(item, dict)
+        and isinstance(item.get("id"), str)
+        and isinstance(item.get("tactics", []), list)
     }
 
 
@@ -447,6 +517,8 @@ def _incident_timeline_entry(alert: DetectionAlert, fingerprint: str) -> dict[st
         technique_values.update(
             value for value in match.split(",") if value.startswith("T")
         )
+    if alert.mitre_technique:
+        technique_values.add(alert.mitre_technique)
     return {
         "fingerprint": fingerprint,
         "alert_id": alert.id,
@@ -458,6 +530,9 @@ def _incident_timeline_entry(alert: DetectionAlert, fingerprint: str) -> dict[st
         "source_ip": alert.source_ip,
         "user": alert.user_name,
         "mitre_techniques": sorted(technique_values),
+        "matched_fields": alert.matched_fields or {},
+        "matched_events": alert.matched_events or [],
+        "confidence": alert.confidence,
         "evidence": evidence,
     }
 
@@ -657,6 +732,10 @@ def save_alert(
     synthetic: bool = False,
     user_name: Optional[str] = None,
     threat_intel_matches: Optional[list[dict]] = None,
+    mitre_technique: Optional[str] = None,
+    matched_fields: Optional[dict[str, Any]] = None,
+    matched_events: Optional[list[dict[str, Any]]] = None,
+    confidence: Optional[str] = None,
 ) -> None:
     if event_id and f"EventID={event_id}" not in log:
         log = f"{log}; EventID={event_id}"
@@ -676,6 +755,10 @@ def save_alert(
                 synthetic=synthetic,
                 user_name=user_name,
                 threat_intel_matches=threat_intel_matches,
+                mitre_technique=mitre_technique,
+                matched_fields=matched_fields,
+                matched_events=matched_events,
+                confidence=confidence,
             )
         session.add(alert)
         session.flush()
@@ -686,6 +769,8 @@ def save_alert(
 
 def _enqueue_alert_created_workflows(session, alerts: list[DetectionAlert]) -> None:
     """Atomically queue enabled alert-triggered workflows with their alert."""
+    if not ALERT_CREATED_WORKFLOWS_ENABLED:
+        return
     workflows = session.scalars(select(SoarWorkflow).where(SoarWorkflow.enabled.is_(True))).all()
     for alert in alerts:
         for workflow in workflows:
@@ -705,7 +790,11 @@ def _enqueue_alert_created_workflows(session, alerts: list[DetectionAlert]) -> N
                 "source_ip": alert.source_ip, "level": alert.level, "description": alert.description,
                 "synthetic": bool(alert.synthetic),
                 "threat_intel_matches": intel_matches,
-                "threat_intel_confidence": intel_confidence}
+                "threat_intel_confidence": intel_confidence,
+                "mitre_technique": alert.mitre_technique,
+                "matched_fields": alert.matched_fields or {},
+                "matched_events": alert.matched_events or [],
+                "confidence": alert.confidence}
             context = {
                 "trigger_type": "alert_created",
                 "trigger": {"type": "alert_created", "alert_id": alert.id, "alert": alert_payload,
@@ -791,6 +880,10 @@ def persist_queue_message(
                     synthetic=bool(alert.get("synthetic", False)),
                     log=str(alert.get("log") or "")[:1000],
                     threat_intel_matches=alert.get("threat_intel_matches"),
+                    mitre_technique=alert.get("mitre_technique"),
+                    matched_fields=alert.get("matched_fields"),
+                    matched_events=alert.get("matched_events"),
+                    confidence=alert.get("confidence"),
                 )
                 for alert in alerts
             ]
@@ -866,12 +959,20 @@ def cleanup_entity_risk_states(
 def get_ingested_events(
     limit: int = 100,
     agent_id: Optional[str] = None,
+    source_type: Optional[str] = None,
+    after_id: Optional[int] = None,
 ) -> list[dict]:
     """Return newest retained normalized events for the authenticated API."""
     stmt = select(IngestedEvent)
     if agent_id:
         stmt = stmt.where(IngestedEvent.agent_id == agent_id)
-    stmt = stmt.order_by(IngestedEvent.id.desc()).limit(max(1, min(limit, 500)))
+    if source_type:
+        stmt = stmt.where(IngestedEvent.source_type == source_type)
+    if after_id is not None:
+        stmt = stmt.where(IngestedEvent.id > after_id).order_by(IngestedEvent.id.asc())
+    else:
+        stmt = stmt.order_by(IngestedEvent.id.desc())
+    stmt = stmt.limit(max(1, min(limit, 500)))
 
     with SessionLocal() as session:
         rows = session.scalars(stmt).all()
@@ -1865,7 +1966,7 @@ def record_response_action(
                 "target": target,
                 "reason": reason,
                 "outcome": outcome,
-                "provider": "n8n",
+                "provider": "Shuffle",
                 "providerStatus": provider_status,
             },
         )
@@ -2338,8 +2439,67 @@ def is_alert_suppressed(rule_id, hostname, user_name):
 
 
 def get_detection_rule_states(environment: str) -> dict[str, dict[str, Any]]:
-    state = get_application_state()
-    return dict(state.get("detection_rule_states", {}).get(environment, {}))
+    if environment not in DETECTION_ENVIRONMENTS:
+        raise ValueError("environment must be dev, test, or prod")
+    with SessionLocal() as session:
+        rows = session.scalars(
+            select(DetectionRuleState).where(
+                DetectionRuleState.environment == environment
+            )
+        ).all()
+    return {
+        str(row.rule_id): {
+            "rule_id": row.rule_id,
+            "environment": row.environment,
+            "enabled": row.enabled,
+            "tuning": row.tuning or {},
+            "reason": row.reason,
+            "updated_by_sub": row.updated_by_sub,
+            "updated_by_username": row.updated_by_username,
+            "updated_at": row.updated_at.isoformat(),
+        }
+        for row in rows
+    }
+
+
+def get_detection_rule_state_history(
+    rule_id: int,
+    environment: str,
+    limit: int = 100,
+    offset: int = 0,
+) -> list[dict[str, Any]]:
+    if environment not in DETECTION_ENVIRONMENTS:
+        raise ValueError("environment must be dev, test, or prod")
+    if not 1 <= limit <= 500 or not 0 <= offset <= 10_000:
+        raise ValueError("history pagination is outside the supported bounds")
+    with SessionLocal() as session:
+        rows = session.scalars(
+            select(DetectionRuleStateHistory)
+            .where(
+                DetectionRuleStateHistory.rule_id == int(rule_id),
+                DetectionRuleStateHistory.environment == environment,
+            )
+            .order_by(
+                DetectionRuleStateHistory.changed_at.desc(),
+                DetectionRuleStateHistory.id.desc(),
+            )
+            .offset(offset)
+            .limit(limit)
+        ).all()
+    return [
+        {
+            "id": row.id,
+            "rule_id": row.rule_id,
+            "environment": row.environment,
+            "enabled": row.enabled,
+            "tuning": row.tuning or {},
+            "reason": row.reason,
+            "changed_by_sub": row.changed_by_sub,
+            "changed_by_username": row.changed_by_username,
+            "changed_at": row.changed_at.isoformat(),
+        }
+        for row in rows
+    ]
 
 
 def set_detection_rule_state(
@@ -2350,54 +2510,98 @@ def set_detection_rule_state(
     reason: str,
     actor: dict[str, Any],
 ) -> dict[str, Any]:
-    key = str(int(rule_id))
-    changed_at = datetime.now(timezone.utc).isoformat()
-    record = {"rule_id": int(rule_id), "environment": environment,
-              "enabled": bool(enabled), "tuning": dict(tuning),
-              "reason": reason,
-              "updated_by_sub": str(actor["sub"]),
-              "updated_by_username": str(
-                  actor.get("preferred_username") or actor.get("name") or actor["sub"]
-              ),
-              "updated_at": changed_at}
-    def update(state):
-        environments = state.setdefault("detection_rule_states", {})
-        env_state = environments.setdefault(environment, {})
-        env_state[key] = record
-        history = state.setdefault("detection_rule_state_history", [])
-        history.append(dict(record))
-        del history[:-1000]
-        return dict(record)
+    if environment not in DETECTION_ENVIRONMENTS:
+        raise ValueError("environment must be dev, test, or prod")
+    rule_id = int(rule_id)
+    if rule_id < 1:
+        raise ValueError("rule_id must be positive")
+    changed_at = datetime.now(timezone.utc)
+    actor_sub = str(actor["sub"])
+    actor_username = str(
+        actor.get("preferred_username") or actor.get("name") or actor_sub
+    )
+    saved = {
+        "rule_id": rule_id,
+        "environment": environment,
+        "enabled": bool(enabled),
+        "tuning": dict(tuning),
+        "reason": reason,
+        "updated_by_sub": actor_sub,
+        "updated_by_username": actor_username,
+        "updated_at": changed_at.isoformat(),
+    }
+    row_values = {
+        **saved,
+        "updated_at": changed_at,
+    }
 
     with SessionLocal() as session:
-        row = session.scalar(
-            select(ApplicationState)
-            .where(ApplicationState.state_key == _DASHBOARD_STATE_KEY)
-            .with_for_update()
-        )
-        if row is None:
-            row = ApplicationState(
-                state_key=_DASHBOARD_STATE_KEY,
-                payload=_seed_application_state(),
+        dialect = session.get_bind().dialect.name
+        if dialect == "postgresql":
+            statement = postgresql_insert(DetectionRuleState).values(**row_values)
+            statement = statement.on_conflict_do_update(
+                index_elements=["rule_id", "environment"],
+                set_={
+                    "enabled": statement.excluded.enabled,
+                    "tuning": statement.excluded.tuning,
+                    "reason": statement.excluded.reason,
+                    "updated_by_sub": statement.excluded.updated_by_sub,
+                    "updated_by_username": statement.excluded.updated_by_username,
+                    "updated_at": statement.excluded.updated_at,
+                },
             )
-            session.add(row)
-            try:
-                session.flush()
-            except IntegrityError:
-                session.rollback()
-                row = session.scalar(
-                    select(ApplicationState)
-                    .where(ApplicationState.state_key == _DASHBOARD_STATE_KEY)
-                    .with_for_update()
-                )
-                if row is None:
-                    raise
-        state = _decode_application_state(row.payload)
-        saved = update(state)
-        row.payload = _encode_application_state(state)
+            session.execute(statement)
+        elif dialect == "sqlite":
+            statement = sqlite_insert(DetectionRuleState).values(**row_values)
+            statement = statement.on_conflict_do_update(
+                index_elements=["rule_id", "environment"],
+                set_={
+                    "enabled": statement.excluded.enabled,
+                    "tuning": statement.excluded.tuning,
+                    "reason": statement.excluded.reason,
+                    "updated_by_sub": statement.excluded.updated_by_sub,
+                    "updated_by_username": statement.excluded.updated_by_username,
+                    "updated_at": statement.excluded.updated_at,
+                },
+            )
+            session.execute(statement)
+        else:
+            row = session.get(
+                DetectionRuleState,
+                {"rule_id": rule_id, "environment": environment},
+            )
+            if row is None:
+                session.add(DetectionRuleState(**row_values))
+            else:
+                for key in (
+                    "enabled",
+                    "tuning",
+                    "reason",
+                    "updated_by_sub",
+                    "updated_by_username",
+                    "updated_at",
+                ):
+                    setattr(row, key, row_values[key])
+
+        session.add(
+            DetectionRuleStateHistory(
+                rule_id=rule_id,
+                environment=environment,
+                enabled=bool(enabled),
+                tuning=dict(tuning),
+                reason=reason,
+                changed_by_sub=actor_sub,
+                changed_by_username=actor_username,
+                changed_at=changed_at,
+            )
+        )
         _record_audit(
-            session, "detection_rule", f"{environment}:{key}", "rule.state.updated",
-            actor, saved,
+            session,
+            "detection_rule",
+            f"{environment}:{rule_id}",
+            "rule.state.updated",
+            actor,
+            saved,
         )
         session.commit()
     return saved

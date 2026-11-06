@@ -49,11 +49,13 @@ production-grade identity controls and availability.
 ## What the current detections mean
 
 The default Fluent Bit config collects `Setup`, `Windows PowerShell`,
-`Application`, and Sysmon `Operational`; it does not collect the Windows
-`Security` channel. The isolated lab profile additionally filters and collects
-Sysmon IDs 1, 3, 7, 8, 10, 11, 12, 13, 14, and 22; Security IDs 4624, 4625,
-4648, 4672, 4688, 4698, 4720, 4722, 4732, 4768, 4769, and 1102; PowerShell
-Operational ID 4104; and System ID 7045. Check the Windows audit policies,
+`Application`, selected events from the Windows `Security` channel, `System`,
+PowerShell Operational, and Sysmon `Operational`. Security, System, and
+PowerShell Operational inputs are filtered to configured event IDs. The
+isolated lab profile additionally filters and collects Sysmon IDs 1, 3, 7, 8,
+10, 11, 12, 13, 14, and 22; Security IDs 4624, 4625, 4648, 4672, 4688, 4698,
+4720, 4722, 4732, 4768, 4769, and 1102; PowerShell Operational ID 4104; and
+System ID 7045. Check the Windows audit policies,
 PowerShell logging policy, collector permissions, and installed Sysmon
 configuration; collection cannot recover events the endpoint did not record.
 
@@ -70,6 +72,10 @@ normalization time for the event-time fallback.
 | Detection | Required data and logic | Benign explanations and tuning | Severity and evidence |
 | --- | --- | --- | --- |
 | Office application launches a script-capable child (rule 4101) | Sysmon Event ID 1 with `Image` and `ParentImage`; fires when Word, Excel, PowerPoint, Outlook, OneNote, or Access directly starts `cmd.exe`, `cscript.exe`, `mshta.exe`, PowerShell, or `wscript.exe`. | Office add-ins, approved macros, document conversion, and enterprise automation can do this. Validate publisher/signature, approved parent paths, user, command line, and expected software workflows before tuning. The current rule has no organization-specific allowlist. | Medium heuristic (level 6), not a confirmed attack. The alert evidence includes parent and child images, command lines, user, PIDs, and process GUIDs when available. |
+| Nmap execution (rule 5141) | Windows Security process-creation events (4688) or Sysmon Process Create events (1) with `Image` ending in `nmap.exe`; matches every Nmap scan mode without depending on command-line flags. | Approved inventory, vulnerability management, and troubleshooting scans are expected false positives. Review user, parent process, host, target, and change window. Renamed binaries and other scanners are not covered. | Low heuristic (level 3); Nmap execution alone does not establish that a scan was unauthorized. |
+| Inbound firewall scan correlation (rules 5209 and 5210) | Normalized inbound firewall events with `Direction=RECEIVE`, source IP, destination IP, and destination port. Rule 5209 requires nine distinct destination IPs per source in five minutes; rule 5210 requires five distinct destination ports. | Approved inventory, monitoring, and troubleshooting can match. A threshold match is a scan-like signal, not proof of an attack. Rules depend on target-side/network firewall visibility and successfully forwarded logs. | Medium heuristic; source and matched-field/correlation context are shown when available. |
+| Firewall drop (rule 5023) | Historically matched every firewall `DROP` event. | Individual dropped packets include routine local-network and background noise and do not establish an attack. | Disabled in dev, test, and prod. Firewall events continue to be ingested and retained for Search (SIEM); existing alerts are not deleted. |
+| SAM or NTDS access (rule 5009) | Security Event ID 4688 with `reg.exe` saving the `HKLM\SAM`/`HKEY_LOCAL_MACHINE\SAM` hive, or an explicit `ntds.dit` command-line reference. | Authorized registry export, backup, or forensic work may be expected; validate the executable and approved change context. Generic process arguments containing “sam” are not sufficient. | High-severity heuristic; process creation is an indicator, not proof that credential data was successfully extracted. |
 | Linux SSH, sudo, critical-file, and command-line patterns (rules 1001-1003, 2001-2002, 3002, 4001-4004) | Explicit `platform: linux` plus the corresponding log/FIM/process message. | A text pattern alone can be misleading; validate source and event context. Windows collector records are labeled `windows` and do not match these rules. | Existing rule levels; alert evidence is the original event message and any extracted source IP. |
 
 Routine Sysmon file activity no longer creates an alert. The previous
@@ -79,7 +85,13 @@ The collector's optional process snapshot is sampled every 30 seconds and has
 no parent process, so it is inventory data, not a reliable process-start
 stream, and cannot satisfy rule 4101.
 
-The backend persists alerts in PostgreSQL. The React Alerts page loads
+The backend persists alerts in PostgreSQL. The Alerts page shows rule-matched
+detections, not every collected event. Its source tabs distinguish records
+with a source IP from those without one; “unknown source” means only that the
+event lacked a source IP, not that an attacker has been identified. Alert
+details prioritize structured matched fields and correlation context, with
+raw event evidence available in a collapsed section. Raw collected events
+remain searchable in **Search (SIEM)**. The page loads
 `GET /api/alerts`, which formats those persisted detection alerts for the UI;
 `GET /api/detection/alerts` returns the backend detection representation.
 Dashboard mock/fallback data may appear when the API is unavailable. Neither
@@ -121,6 +133,7 @@ investigation establishes that conclusion.
 | SIEM key | A shared secret in the HTTP request header. The backend rejects ingestion requests that do not use the configured key. |
 | Event vs alert | An event is collected data. An alert is created only when an event matches a backend detection rule. A successful HTTP response may report zero alerts. |
 | Offset database | A local SQLite file that remembers how far a Fluent Bit input has read. It is not the event database. Keep it with its collector between restarts. |
+| Alert-triggered automation | Disabled by default. Set `ALERT_CREATED_WORKFLOWS_ENABLED=true` only when alert-triggered workflows are explicitly approved; otherwise alerts are stored and surfaced without automatically starting those workflows. |
 
 ## Changes in this project and why
 
@@ -131,7 +144,7 @@ investigation establishes that conclusion.
 | The temporary `stdout` debug output was removed. | Raw event records no longer flood the collector terminal. Fluent Bit still prints errors and HTTP delivery status. |
 | `Start-FluentBit.ps1` sets the repository root and hostname. | File paths and agent identity work consistently when the script is launched from a different folder. |
 | The launcher reads `SIEM_KEY` from the local `backend\.env` when available, or asks for it securely on collector-only machines. | Fluent Bit receives the secret without putting it into the command text or PowerShell history. |
-| `SIEM_HOST` selects the backend machine. | It defaults to `127.0.0.1` for a one-computer setup and can be set to a backend DNS name or IP for remote collectors. |
+| `SIEM_HOST` and `SIEM_PORT` select the backend address. | They default to `127.0.0.1:8000` and can be set for a different API port or remote backend. |
 | JSONL tail inputs use an absolute repository path, UTF-8 path handling, and a two-second refresh. | New JSONL files in the project data folder are found reliably on Windows. |
 | Filesystem buffering and retry settings are enabled. | Fluent Bit can keep and retry records during a temporary backend outage, within the configured 1 GiB queue limit. This is not a guarantee against every kind of data loss or duplication. |
 | Runtime SQLite files and generated JSONL files are ignored by Git. | Machine-specific read offsets, local queue data, and probe data should not be treated as application source. Existing SQLite files already tracked by Git may still appear modified until they are removed from the repository history/index. |
@@ -320,10 +333,15 @@ C:\Users\<you>\AppData\Local\Matekk\fluent-bit-<version>\<package>\bin\fluent-bi
 
 In a third **Administrator PowerShell** terminal, start the collector. Event
 log channel permissions can prevent a regular user process from reading
-Sysmon's Operational channel. The collector stays in the foreground:
+Sysmon's Operational or the Security channel. For this workstation, the API is
+published on port `8001`; the launcher defaults to `8000` on other setups. The
+collector stays in the foreground:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File 'C:\path\to\matekk-cybercore-react\collector\Start-FluentBit.ps1'
+Set-Location 'C:\Users\MGKKPC07\Downloads\REPO\matekk-cybercore-react'
+$env:SIEM_PORT = '8001'
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+.\collector\Start-FluentBit.ps1
 ```
 
 When run from the backend checkout, the launcher reads the same `SIEM_KEY`
@@ -331,6 +349,79 @@ from `backend\.env`. On a collector-only computer without that file, it asks
 for the key through a secure prompt. Leave the Fluent Bit terminal open. If
 the script is blocked, `-ExecutionPolicy Bypass` applies only to that launched
 PowerShell process; it does not change the computer's policy.
+
+### Verify Nmap process collection and detection
+
+Rule 5141 detects the launch of `nmap.exe` on the monitored Windows endpoint;
+it does not inspect scan packets. Running Nmap only on a phone will not produce
+this endpoint process event on Windows. The rule does not require firewall
+logging. For target-side scan visibility, use firewall/network telemetry and
+the inbound correlation rules 5209/5210 described above; a scan threshold is
+not proof of malicious intent. Rule 5023's per-drop alerts are disabled, while
+raw firewall records continue to be retained.
+
+Either Windows Security Event ID 4688 or Sysmon Event ID 1 can supply the
+process-start event. To enable Security process-creation auditing, run this
+once in **Administrator
+PowerShell**; it does not enable command-line capture:
+
+```powershell
+auditpol /set /subcategory:"Process Creation" /success:enable /failure:enable
+auditpol /get /subcategory:"Process Creation"
+```
+
+Confirm the API is ready, then start Fluent Bit using the command above and
+leave it running:
+
+```powershell
+Invoke-RestMethod 'http://localhost:8001/ready'
+```
+
+In another PowerShell window, run this lightweight scan against this computer
+only:
+
+```powershell
+& 'C:\Program Files (x86)\Nmap\nmap.exe' -n -F -T2 127.0.0.1
+```
+
+Verify Windows recorded the Nmap process launch in Security:
+
+```powershell
+Get-WinEvent -FilterHashtable @{
+    LogName = 'Security'
+    Id = 4688
+    StartTime = (Get-Date).AddMinutes(-5)
+} -MaxEvents 50 | Where-Object Message -Match 'nmap\.exe' |
+    Select-Object TimeCreated, Id, Message
+```
+
+Or, if using Sysmon, check its process-create event:
+
+```powershell
+Get-WinEvent -FilterHashtable @{
+    LogName = 'Microsoft-Windows-Sysmon/Operational'
+    Id = 1
+    StartTime = (Get-Date).AddMinutes(-5)
+} -MaxEvents 50 | Where-Object Message -Match 'nmap\.exe' |
+    Select-Object TimeCreated, Id, Message
+```
+
+Both `Get-WinEvent` checks may require **Administrator PowerShell**. If neither
+returns an event, check that process auditing is enabled or that Sysmon is
+running and configured to record process creation. In the Fluent Bit window,
+look for successful HTTP delivery; its loopback health and metrics endpoints
+can also be checked locally:
+
+```powershell
+Invoke-RestMethod 'http://127.0.0.1:2020/api/v1/health'
+(Invoke-RestMethod 'http://127.0.0.1:2020/api/v1/metrics').output.'http.0' |
+    Format-List
+```
+
+The event must be recorded, read by Fluent Bit, and accepted by the API before
+rule 5141 can alert. A successful scan by itself does not prove event delivery.
+The low-severity alert may take a few seconds to appear in the application.
+No inbound firewall rule is needed for this localhost-only test.
 
 ### 4. Verify a benign file-create event
 
@@ -403,12 +494,13 @@ authentication and authorization.
 
    ```powershell
    $env:SIEM_HOST = 'siem-server.example.lan'
+   $env:SIEM_PORT = '8000'
    powershell -ExecutionPolicy Bypass -File '.\collector\Start-FluentBit.ps1'
    ```
 
-   The port remains `8000`, and Fluent Bit posts to
-   `/api/events/fluent-bit`. When the backend is on the same computer, leave
-   `SIEM_HOST` unset; it defaults to `127.0.0.1`.
+   Fluent Bit posts to `/api/events/fluent-bit`. When the backend is on the same
+   computer, leave `SIEM_HOST` unset; it defaults to `127.0.0.1`. Set
+   `SIEM_PORT` when the API is published on a non-default port.
 5. Enter the backend's `SIEM_KEY` at the secure prompt. Do not place the key in
    the YAML file, source control, a screenshot, or a command copied into chat.
 6. Repeat the benign probe test. The event should be collected without an
@@ -452,7 +544,7 @@ above to verify a particular event. See the official
 | --- | --- | --- |
 | `winevtlog` is an unknown input | The Fluent Bit build may not include the plugin, or the configuration was not saved. | Install the official Windows build and check startup output for configuration errors. |
 | No Sysmon Event ID 11 appears | The file path may not match the active Sysmon rule, or Sysmon may not be installed/running. | Check `Get-Service Sysmon64`, the Operational channel, and the active `FileCreate` rules. |
-| `http_do=-1` or connection refused | Fluent Bit cannot connect to the backend. | Check API liveness at `/health`, dependency readiness at `/ready`, port 8000, `SIEM_HOST`, routing, and firewall rules. |
+| `http_do=-1` or connection refused | Fluent Bit cannot connect to the backend. | Check API liveness at `/health`, dependency readiness at `/ready`, `SIEM_HOST`, `SIEM_PORT`, routing, and firewall rules. |
 | HTTP `422 Unprocessable Content` | The request body failed API validation; oversized Fluent Bit chunks previously exceeded the API's 500-record batch limit. | The API now accepts up to 5,000 records per request and processes them in slices of 500. If 422 continues, inspect the response detail for the invalid record field. |
 | HTTP `401` | The collector key does not match the backend key. | Restart the backend after changing `backend\.env`; enter the matching key in Fluent Bit. |
 | HTTP `200`, `alerts: 0` | The batch was accepted, but none of its records matched a rule. | This is normal for benign or generic events. Check the specific alert list for the probe. |

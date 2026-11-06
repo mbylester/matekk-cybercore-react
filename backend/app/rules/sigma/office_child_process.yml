@@ -6,10 +6,12 @@ status: testing
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: medium
-references: []
+references:
+  - https://attack.mitre.org/techniques/T1059/
 falsepositives:
   - Authorized administration or software maintenance matching the behavior.
-tags: []
+tags:
+  - attack.t1059
 
 level: medium
 logsource:
@@ -37,6 +39,9 @@ detection:
       - '\wscript.exe'
     CommandLine|re: '.+'
   condition: office_parent and script_child
+mitre:
+  id: T1059
+  name: Command and Scripting Interpreter
 required_fields:
   - EventID
   - ParentImage

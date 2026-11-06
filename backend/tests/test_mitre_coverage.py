@@ -1,5 +1,6 @@
 import ast
 import json
+import re
 from pathlib import Path
 
 from ruamel.yaml import YAML
@@ -10,7 +11,10 @@ from app.services.mitre_coverage import (
     COLLECTED_WINDOWS_EVENTS,
     get_mitre_coverage,
 )
-from tools.generate_coverage import build_coverage_artifacts
+from tools.generate_coverage import (
+    build_coverage_artifacts,
+    build_gap_csv,
+)
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -37,10 +41,12 @@ def test_coverage_marks_covered_only_when_rule_test_and_telemetry_exist():
     assert telemetry_only["coverage_state"] == "covered"
 
     neither = techniques["T1562.002"]
-    assert neither["has_rule"] is False
-    assert neither["has_telemetry"] is False
-    assert neither["covered"] is False
-    assert neither["coverage_state"] == "neither"
+    assert neither["has_rule"] is True
+    assert neither["has_tests"] is True
+    assert neither["has_telemetry"] is True
+    assert neither["covered"] is True
+    assert neither["coverage_state"] == "covered"
+    assert coverage["profile_name"] == "windows"
 
 
 def test_coverage_rule_ids_come_from_rule_attack_metadata():
@@ -58,14 +64,15 @@ def test_coverage_rule_ids_come_from_rule_attack_metadata():
     assert techniques["T1110.001"]["rules"][0]["platform"] == "linux"
     assert techniques["T1110.001"]["rules"][0]["required_fields"] == ["log", "src_ip", "user"]
     assert techniques["T1021.004"]["has_tests"] is True
-    assert techniques["T1021.004"]["has_telemetry"] is True
-    assert techniques["T1021.004"]["covered"] is True
+    assert techniques["T1021.004"]["has_telemetry"] is False
+    assert techniques["T1021.004"]["covered"] is False
     assert all("count" not in item for item in coverage["techniques"])
-    assert techniques["T1046"]["rule_ids"] == [5141]
+    assert techniques["T1046"]["rule_ids"] == [5023, 5141]
     assert techniques["T1046"]["has_tests"] is True
     assert techniques["T1046"]["has_telemetry"] is True
     assert techniques["T1046"]["covered"] is True
     assert techniques["T1046"]["attack_validated"] is False
+    assert techniques["T1046"]["covered"] is True
 
     mapped_ids = set()
     for rule in [*RULES, *CORRELATION.values()]:
@@ -73,6 +80,97 @@ def test_coverage_rule_ids_come_from_rule_attack_metadata():
         if mitre:
             mapped_ids.add(mitre["id"])
     assert mapped_ids <= set(techniques)
+
+
+def test_coverage_uses_only_the_selected_profile_and_required_source_fields():
+    linux = get_mitre_coverage(profile_name="linux")
+    techniques = {item["id"]: item for item in linux["techniques"]}
+
+    assert linux["profile_name"] == "linux"
+    assert linux["profile"] == "collector/fluent-bit-linux.yaml"
+    assert techniques["T1021.004"]["has_telemetry"] is True
+    assert techniques["T1021.004"]["covered"] is True
+    assert techniques["T1110.001"]["has_telemetry"] is True
+    assert techniques["T1110.001"]["covered"] is True
+    assert techniques["T1059.004"]["has_telemetry"] is False
+    assert techniques["T1059.004"]["covered"] is False
+    assert techniques["T1105"]["has_telemetry"] is False
+    assert any(
+        "EXECVE fields are not parsed" in item["field_contract"]
+        for item in techniques["T1059.004"]["telemetry"]
+    )
+
+
+def test_phase5_supported_credential_and_persistence_rules_are_fully_covered():
+    coverage = get_mitre_coverage(profile_name="windows")
+    techniques = {item["id"]: item for item in coverage["techniques"]}
+
+    for technique_id, rule_id in (
+        ("T1552.006", 5157),
+        ("T1555.003", 5158),
+        ("T1555.005", 5159),
+        ("T1556.001", 5160),
+        ("T1556.008", 5161),
+        ("T1037.001", 5162),
+        ("T1037.003", 5163),
+        ("T1053.002", 5164),
+        ("T1547.004", 5165),
+        ("T1547.009", 5166),
+        ("T1547.014", 5167),
+        ("T1546.010", 5168),
+        ("T1546.015", 5169),
+        ("T1562.002", 5170),
+        ("T1070.004", 5171),
+        ("T1021.002", 5172),
+        ("T1218.003", 5173),
+    ):
+        technique = techniques[technique_id]
+        assert technique["status"] == "fully_covered"
+        assert technique["rule_ids"] == [rule_id]
+        assert technique["has_tests"] is True
+        assert technique["has_telemetry"] is True
+
+
+def test_coverage_profile_can_be_selected_from_the_api_environment(monkeypatch):
+    monkeypatch.setenv("MATEKK_TELEMETRY_PROFILE", "linux")
+    coverage = get_mitre_coverage()
+    assert coverage["profile_name"] == "linux"
+    assert coverage["profile"] == "collector/fluent-bit-linux.yaml"
+
+
+def test_out_of_scope_techniques_are_separate_and_excluded_from_coverage():
+    coverage = get_mitre_coverage()
+    techniques = {item["id"]: item for item in coverage["techniques"]}
+
+    resource_development = techniques["T1583"]
+    assert resource_development["status"] == "not_applicable"
+    assert resource_development["out_of_scope_reason"]
+    assert resource_development["covered"] is False
+    assert resource_development["claimed_covered"] is False
+    assert coverage["summary"]["by_status"]["not_applicable"] == coverage["summary"]["out_of_scope"]
+    assert coverage["summary"]["out_of_scope"] > 0
+    assert coverage["summary"]["by_tactic"]["resource-development"]["in_scope_total"] == 0
+    assert coverage["summary"]["by_tactic"]["resource-development"]["fully_covered_percentage"] is None
+
+    layer = next(
+        entry
+        for entry in build_coverage_artifacts()[1]["techniques"]
+        if entry["techniqueID"] == "T1583"
+    )
+    assert layer["enabled"] is False
+    assert "not applicable:" in layer["comment"]
+
+
+def test_after_state_gap_csv_includes_uncovered_and_out_of_scope_reasons():
+    coverage = get_mitre_coverage()
+    csv_text = build_gap_csv(coverage)
+
+    assert csv_text.startswith(
+        "technique_id,name,tactic,has_rule,has_test,has_telemetry,status,"
+        "data_source_needed,platform"
+    )
+    assert "T1583" in csv_text
+    assert "outside the monitored Windows/Linux lab profiles" in csv_text
 
 
 def test_exported_attack_coverage_artifacts_match_live_coverage():
@@ -141,35 +239,84 @@ def test_all_coverage_test_references_exist_as_pytest_functions():
 def test_coverage_telemetry_inventory_matches_windows_fluent_bit_profile():
     yaml = YAML(typ="safe")
     profile = yaml.load(
-        (ROOT / "collector" / "fluent-bit-windows-lab.yaml").read_text(
+        (ROOT / "collector" / "fluent-bit.yaml").read_text(
             encoding="utf-8"
         )
     )
-    tags_to_channel = {
-        item["tag"]: item["channels"].casefold()
-        for item in profile["pipeline"]["inputs"]
-        if item["tag"].startswith("windows.")
-    }
     configured = {channel: set() for channel in COLLECTED_WINDOWS_EVENTS}
+    filters_by_tag = {}
     for filter_config in profile["pipeline"]["filters"]:
-        tag = filter_config.get("match")
-        if tag not in tags_to_channel or "regex" not in filter_config:
+        if filter_config.get("name") != "grep":
             continue
-        channel = tags_to_channel[tag]
-        for expression in filter_config["regex"]:
-            event_filter = expression if isinstance(expression, str) else " ".join(expression)
-            if event_filter.startswith("EventID "):
-                import re
+        filters_by_tag.setdefault(filter_config.get("match"), []).append(
+            filter_config.get("regex", [])
+        )
 
-                match = re.search(r"\(([^)]+)\)", event_filter)
-                if match:
-                    configured[channel].update(match.group(1).split("|"))
-                else:
-                    configured[channel].update(
-                        re.findall(r"\d+", event_filter.split(" ", 1)[1])
-                    )
+    def event_filter_text(expression):
+        return expression if isinstance(expression, str) else " ".join(expression)
+
+    for input_config in profile["pipeline"]["inputs"]:
+        tag = input_config.get("tag")
+        channels = {
+            channel.strip().casefold()
+            for channel in str(input_config.get("channels", "")).split(",")
+            if channel.strip()
+        }
+        event_filters = [
+            event_filter_text(expression)
+            for regex_group in filters_by_tag.get(tag, [])
+            for expression in regex_group
+            if event_filter_text(expression).startswith("EventID ")
+        ]
+        allowed_ids = set()
+        for event_filter in event_filters:
+            match = re.search(r"\(([^)]+)\)", event_filter)
+            allowed_ids.update(
+                match.group(1).split("|")
+                if match
+                else re.findall(r"\d+", event_filter.split(" ", 1)[1])
+            )
+        if not event_filters:
+            allowed_ids = {"*"}
+
+        for channel in channels.intersection(configured):
+            if "*" in configured[channel] or "*" in allowed_ids:
+                configured[channel] = {"*"}
+            else:
+                configured[channel].update(allowed_ids)
 
     assert configured == COLLECTED_WINDOWS_EVENTS
+    assert COLLECTED_WINDOWS_EVENTS["microsoft-windows-wmi-activity/operational"] == {
+        "5857",
+        "5858",
+        "5859",
+        "5860",
+        "5861",
+    }
+    assert COLLECTED_WINDOWS_EVENTS["microsoft-windows-taskscheduler/operational"] == {
+        "106",
+        "140",
+        "141",
+        "200",
+        "201",
+    }
+    assert COLLECTED_WINDOWS_EVENTS["microsoft-windows-windows defender/operational"] == {
+        "1116",
+        "1117",
+        "1118",
+        "1119",
+        "5001",
+        "5007",
+    }
+    assert {
+        "4657",
+        "4663",
+        "4697",
+        "4702",
+        "4719",
+        "5140",
+        "5145",
+    } <= COLLECTED_WINDOWS_EVENTS["security"]
 
 
 def test_coverage_telemetry_inventory_matches_linux_fluent_bit_profile():
@@ -180,3 +327,10 @@ def test_coverage_telemetry_inventory_matches_linux_fluent_bit_profile():
         channel: linux_profile[channel]
         for channel in COLLECTED_LINUX_EVENTS
     } == COLLECTED_LINUX_EVENTS
+    assert {
+        "linux-auth",
+        "linux-auditd",
+        "linux-journal",
+        "linux-cron",
+        "linux-syslog",
+    } <= set(linux_profile)

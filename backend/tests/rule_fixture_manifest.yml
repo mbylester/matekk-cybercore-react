@@ -61,64 +61,37 @@ rules:
   4306:
     positive: test_persistence_and_log_clear_events_alert_with_structured_evidence
     negative: test_account_persistence_and_audit_rules_reject_other_event_ids
-  5001:
-    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-  5002:
-    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-  5003:
-    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-  5004:
-    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-  5005:
-    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-  5006:
-    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-  5007:
-    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-  5008:
-    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
   5009:
     positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
     negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-  5010:
+  5165:
     positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
     negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-  5011:
+  5166:
     positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
     negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-  5012:
+  5167:
     positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
     negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-  5013:
+  5168:
     positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
     negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-  5014:
+  5169:
     positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
     negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-  5015:
+  5170:
     positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
     negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-  5016:
+  5171:
     positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
     negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-  5017:
+  5172:
     positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
     negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-  5018:
+  5173:
     positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
     negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-  5019:
-    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-  5020:
+  5023:
     positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
     negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
   5101:
@@ -244,6 +217,75 @@ rules:
   5141:
     positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
     negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5142:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5143:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5144:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5145:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5146:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5147:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5148:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5149:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5150:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5151:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5152:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5153:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5154:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5155:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5156:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5157:
+    positive: test_t1552_006_gpp_credential_search_matches_and_benign_search_does_not
+    negative: test_t1552_006_gpp_credential_search_matches_and_benign_search_does_not
+  5158:
+    positive: test_t1555_003_browser_credential_database_access_matches_and_benign_sqlite_does_not
+    negative: test_t1555_003_browser_credential_database_access_matches_and_benign_sqlite_does_not
+  5159:
+    positive: test_t1555_005_password_vault_archiving_matches_and_benign_archive_does_not
+    negative: test_t1555_005_password_vault_archiving_matches_and_benign_archive_does_not
+  5160:
+    positive: test_t1556_001_authentication_package_registry_change_matches_and_unrelated_change_does_not
+    negative: test_t1556_001_authentication_package_registry_change_matches_and_unrelated_change_does_not
+  5161:
+    positive: test_t1556_008_network_provider_registry_change_matches_and_unrelated_change_does_not
+    negative: test_t1556_008_network_provider_registry_change_matches_and_unrelated_change_does_not
+  5162:
+    positive: test_t1037_001_logon_script_registry_change_matches_and_unrelated_change_does_not
+    negative: test_t1037_001_logon_script_registry_change_matches_and_unrelated_change_does_not
+  5163:
+    positive: test_t1037_003_sysvol_logon_script_creation_matches_and_non_script_file_does_not
+    negative: test_t1037_003_sysvol_logon_script_creation_matches_and_non_script_file_does_not
+  5164:
+    positive: test_t1053_002_at_job_creation_matches_and_benign_execution_does_not
+    negative: test_t1053_002_at_job_creation_matches_and_benign_execution_does_not
   5201:
     positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
     negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events

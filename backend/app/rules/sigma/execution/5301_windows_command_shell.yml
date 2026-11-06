@@ -6,9 +6,11 @@ status: testing
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: low
-references: []
+references:
+  - https://attack.mitre.org/techniques/T1059.003/
 falsepositives: [Administrative scripting.]
-tags: []
+tags:
+  - attack.t1059.003
 level: medium
 severity_override: 5
 logsource:
@@ -24,6 +26,9 @@ required_fields: [EventID, process_name]
 severity_rationale: Command shell execution may indicate scripting.
 benign_explanations: [Administrative commands.]
 tuning: [Baseline approved scripts.]
+known_evasions:
+  - Renamed command interpreters and command-line collection gaps are not detected.
+confidence_rationale: Low confidence because command-shell execution is common in administration and alone is not malicious.
 mitre: {id: T1059.003, name: Windows Command Shell}
 test_events:
   positive: phase3.5301.positive

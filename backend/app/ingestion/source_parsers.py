@@ -30,6 +30,17 @@ _WINDOWS_FIREWALL_FIELDS = (
 _KEY_VALUE = re.compile(
     r'(?P<key>[A-Za-z][\w.-]*)=(?:"(?P<quoted>[^"]*)"|(?P<value>[^\s,]+))'
 )
+_SSH_AUTH = re.compile(
+    r"\b(?:Failed|Accepted)\s+\S+.*?\sfor\s+"
+    r"(?:invalid user\s+)?(?P<user>[^\s]+)\s+from\s+"
+    r"(?P<src_ip>[0-9A-Fa-f:.]+)\s+port\b",
+    re.IGNORECASE,
+)
+_SSH_INVALID_USER = re.compile(
+    r"\bInvalid user\s+(?P<user>[^\s]+)\s+from\s+"
+    r"(?P<src_ip>[0-9A-Fa-f:.]+)(?:\s|$)",
+    re.IGNORECASE,
+)
 
 _SYSLOG_LEVELS = {
     0: "critical",
@@ -60,6 +71,13 @@ def _syslog_time(value: str, *, rfc3164: bool) -> float | None:
         return None
 
 
+def _ssh_auth_fields(message: str) -> dict[str, str]:
+    match = _SSH_AUTH.search(message) or _SSH_INVALID_USER.search(message)
+    if not match:
+        return {}
+    return {"user": match.group("user"), "src_ip": match.group("src_ip")}
+
+
 def parse_syslog_record(record: dict[str, Any], message: str) -> dict[str, Any]:
     """Parse RFC 5424, RFC 3164, or a structured syslog JSON record."""
     match = _RFC5424.match(message)
@@ -86,6 +104,7 @@ def parse_syslog_record(record: dict[str, Any], message: str) -> dict[str, Any]:
             "level": _SYSLOG_LEVELS[severity_id],
             "parser_name": parser_name,
         }
+        result.update(_ssh_auth_fields(message))
         return {key: value for key, value in result.items() if value is not None}
 
     structured = record.get("fields") if isinstance(record.get("fields"), dict) else record
@@ -112,6 +131,7 @@ def parse_syslog_record(record: dict[str, Any], message: str) -> dict[str, Any]:
         "event_time": structured.get("timestamp") or structured.get("time"),
         "parser_name": "syslog_json",
     }
+    result.update(_ssh_auth_fields(message))
     return {key: value for key, value in result.items() if value not in (None, "")}
 
 

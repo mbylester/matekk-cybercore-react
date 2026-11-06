@@ -1,0 +1,42 @@
+title: Kerberos golden ticket command observed
+id: 18c0199e-b01d-59a6-b385-653d3fb49ab6
+rule_id: 5153
+description: Detects a Mimikatz Kerberos golden-ticket command in process creation telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1558.001/
+falsepositives:
+  - Authorized adversary emulation and credential-security research.
+tags:
+  - attack.t1558.001
+level: critical
+logsource:
+  product: windows
+  service: sysmon
+  category: process_creation
+detection:
+  selection:
+    EventID: '1'
+    CommandLine|contains: kerberos::golden
+  condition: selection
+mitre:
+  id: T1558.001
+  name: Golden Ticket
+required_fields:
+  - EventID
+  - CommandLine
+severity_rationale:
+  - Golden-ticket creation commands indicate attempted Kerberos ticket forgery.
+benign_explanations:
+  - Authorized emulation may use the same command syntax.
+tuning:
+  - Preserve the full command line and review user, parent process, host role, and lab authorization.
+known_evasions:
+  - Renamed tools, alternate tooling, and commands not captured in process telemetry are not detected.
+test_events:
+  positive: phase3.5153.positive
+  negative: phase3.5153.negative
+confidence_rationale: Medium confidence because the command is specific but can be used in authorized testing.

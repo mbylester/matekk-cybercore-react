@@ -6,9 +6,11 @@ status: testing
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: low
-references: []
+references:
+  - https://attack.mitre.org/techniques/T1204/002/
 falsepositives: [Installer temporary files.]
-tags: []
+tags:
+  - attack.t1204.002
 level: medium
 severity_override: 5
 logsource:
@@ -24,6 +26,9 @@ required_fields: [EventID, process_name]
 severity_rationale: Execution from temp may indicate malware.
 benign_explanations: [Installers.]
 tuning: [Baseline approved installers.]
+known_evasions:
+  - Executables launched outside temporary directories and incomplete process telemetry are not detected.
+confidence_rationale: Low confidence because installer activity commonly uses temporary paths and path alone does not establish intent.
 mitre: {id: T1204.002, name: Malicious File}
 test_events:
   positive: phase3.5302.positive

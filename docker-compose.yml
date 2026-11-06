@@ -136,7 +136,14 @@ services:
       EVIDENCE_S3_SECRET_KEY: matekkcybercore
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
       METRICS_TOKEN: "${METRICS_TOKEN:-local-dev-metrics-token}"
+      MATEKK_TELEMETRY_PROFILE: "${MATEKK_TELEMETRY_PROFILE:-windows}"
+      TELEMETRY_PROFILE_ROOT: /collector
     ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
+    volumes:
+      - ./collector/telemetry-to-technique.yml:/collector/telemetry-to-technique.yml:ro
+      - ./collector/fluent-bit.yaml:/collector/fluent-bit.yaml:ro
+      - ./collector/fluent-bit-windows-lab.yaml:/collector/fluent-bit-windows-lab.yaml:ro
+      - ./collector/fluent-bit-linux.yaml:/collector/fluent-bit-linux.yaml:ro
     depends_on:
       postgres:
         condition: service_healthy

@@ -26,6 +26,9 @@ SERVICES = {
     "system": "System",
     "auth": "linux-auth",
     "auditd": "linux-auditd",
+    "journal": "linux-journal",
+    "cron": "linux-cron",
+    "syslog": "linux-syslog",
     "process": "linux-process",
     "fim": "linux-fim",
     "firewall": "firewall",
@@ -41,13 +44,24 @@ def read_profiles() -> dict[str, dict[str, set[str]]]:
     except ImportError as exc:  # pragma: no cover
         raise RuntimeError("ruamel.yaml is required") from exc
     yaml = YAML(typ="safe")
+    mapping_path = ROOT.parent / "collector" / "telemetry-to-technique.yml"
+    mapping = yaml.load(mapping_path)
+    if not isinstance(mapping, dict) or not isinstance(mapping.get("profiles"), dict):
+        raise ValueError(f"{mapping_path} must define a profiles mapping")
+    profile_aliases = {
+        "default": "windows",
+        "lab": "windows_lab",
+        "linux": "linux",
+    }
     profiles = {}
-    for name, rel in (
-        ("default", "../collector/fluent-bit.yaml"),
-        ("lab", "../collector/fluent-bit-windows-lab.yaml"),
-        ("linux", "../collector/fluent-bit-linux.yaml"),
-    ):
-        data = yaml.load((ROOT / rel).resolve())
+    for name, profile_name in profile_aliases.items():
+        profile = mapping["profiles"].get(profile_name)
+        config_name = profile.get("config") if isinstance(profile, dict) else None
+        if not isinstance(config_name, str) or not config_name:
+            raise ValueError(
+                f"{mapping_path} profile {profile_name!r} has no collector config"
+            )
+        data = yaml.load(ROOT.parent / "collector" / config_name)
         channels: dict[str, set[str]] = {}
         tag_channels: dict[str, list[str]] = {}
         generic_sources: set[str] = set()
@@ -58,7 +72,9 @@ def read_profiles() -> dict[str, dict[str, set[str]]]:
                 for part in str(item.get("channels", "")).split(",")
                 if part.strip()
             ]
-            tag_channels[input_tag] = [channel.casefold() for channel in input_channels]
+            tag_channels.setdefault(input_tag, []).extend(
+                channel.casefold() for channel in input_channels
+            )
             for channel in input_channels:
                 channels.setdefault(channel.casefold(), set())
 

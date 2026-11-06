@@ -68,7 +68,11 @@ def test_curated_sigma_rules_load_and_replace_migrated_rule_ids():
     rules = load_sigma_rules()
     rules_by_id = {rule["id"]: rule for rule in rules}
 
-    assert {4101, 4201, 4202, 4301, 4302, 4303, 4304, 4305, 4306} <= set(
+    assert {
+        4101, 4201, 4202, 4301, 4302, 4303, 4304, 4305, 4306,
+        5157, 5158, 5159, 5160, 5161, 5162, 5163, 5164, 5165, 5166,
+        5167, 5168, 5169, 5170, 5171, 5172, 5173,
+    } <= set(
         rules_by_id
     )
     assert len(rules) == len(rules_by_id)
@@ -80,6 +84,192 @@ def test_curated_sigma_rules_load_and_replace_migrated_rule_ids():
         "CommandLine",
         "User",
     ]
+
+
+def _phase5_rule_matches(rule_id, record):
+    rule = next(rule for rule in load_sigma_rules() if rule["id"] == rule_id)
+    event = Batch(
+        agent_id="phase5-fixture",
+        hostname="phase5-lab",
+        events=[normalize_event(record)],
+    ).events[0]
+    return rule["matcher"](event)
+
+
+def test_t1552_006_gpp_credential_search_matches_and_benign_search_does_not():
+    assert _phase5_rule_matches(
+        5157,
+        _process_event(
+            r"C:\Windows\System32\findstr.exe",
+            r'findstr.exe /s /i cpassword \\domain\SYSVOL\domain\Policies\Groups.xml',
+        ),
+    )
+    assert not _phase5_rule_matches(
+        5157,
+        _process_event(
+            r"C:\Windows\System32\findstr.exe",
+            r"findstr.exe /s /i printer \\domain\SYSVOL\domain\Policies",
+        ),
+    )
+
+
+def test_t1555_003_browser_credential_database_access_matches_and_benign_sqlite_does_not():
+    assert _phase5_rule_matches(
+        5158,
+        _process_event(
+            r"C:\Tools\sqlite3.exe",
+            r'sqlite3.exe "C:\Users\analyst\AppData\Local\Google\Chrome\User Data\Default\Login Data" ".dump"',
+        ),
+    )
+    assert not _phase5_rule_matches(
+        5158,
+        _process_event(
+            r"C:\Tools\sqlite3.exe",
+            r'sqlite3.exe "C:\Lab\inventory.db" "select count(*)"',
+        ),
+    )
+
+
+def test_t1555_005_password_vault_archiving_matches_and_benign_archive_does_not():
+    assert _phase5_rule_matches(
+        5159,
+        _process_event(
+            r"C:\Program Files\7-Zip\7z.exe",
+            r'7z.exe a C:\Temp\vault.7z "C:\Users\analyst\Documents\Finance.kdbx"',
+        ),
+    )
+    assert not _phase5_rule_matches(
+        5159,
+        _process_event(
+            r"C:\Program Files\7-Zip\7z.exe",
+            r"7z.exe a C:\Temp\logs.7z C:\Lab\logs\*.txt",
+        ),
+    )
+
+
+def test_t1556_001_authentication_package_registry_change_matches_and_unrelated_change_does_not():
+    assert _phase5_rule_matches(
+        5160,
+        {
+            "EventID": 13,
+            "Channel": "Microsoft-Windows-Sysmon/Operational",
+            "EventData": {
+                "TargetObject": r"HKLM\System\CurrentControlSet\Control\Lsa\Authentication Packages",
+                "Details": "custom-auth-package.dll",
+            },
+            "Message": "Synthetic registry value set.",
+        },
+    )
+    assert not _phase5_rule_matches(
+        5160,
+        {
+            "EventID": 13,
+            "Channel": "Microsoft-Windows-Sysmon/Operational",
+            "EventData": {
+                "TargetObject": r"HKLM\Software\Vendor\Product\InstallPath",
+                "Details": r"C:\Program Files\Vendor",
+            },
+            "Message": "Synthetic benign registry value set.",
+        },
+    )
+
+
+def test_t1556_008_network_provider_registry_change_matches_and_unrelated_change_does_not():
+    assert _phase5_rule_matches(
+        5161,
+        {
+            "EventID": 13,
+            "Channel": "Microsoft-Windows-Sysmon/Operational",
+            "EventData": {
+                "TargetObject": r"HKLM\System\CurrentControlSet\Control\NetworkProvider\Order",
+                "Details": "LanmanWorkstation,CustomProvider",
+            },
+            "Message": "Synthetic network provider order change.",
+        },
+    )
+    assert not _phase5_rule_matches(
+        5161,
+        {
+            "EventID": 13,
+            "Channel": "Microsoft-Windows-Sysmon/Operational",
+            "EventData": {
+                "TargetObject": r"HKLM\Software\Vendor\Product\InstallPath",
+                "Details": r"C:\Program Files\Vendor",
+            },
+            "Message": "Synthetic benign registry value set.",
+        },
+    )
+
+
+def test_t1037_001_logon_script_registry_change_matches_and_unrelated_change_does_not():
+    assert _phase5_rule_matches(
+        5162,
+        {
+            "EventID": 13,
+            "Channel": "Microsoft-Windows-Sysmon/Operational",
+            "EventData": {
+                "TargetObject": r"HKCU\Environment\UserInitMprLogonScript",
+                "Details": r"C:\Users\analyst\Scripts\logon.cmd",
+            },
+            "Message": "Synthetic per-user logon script registry change.",
+        },
+    )
+    assert not _phase5_rule_matches(
+        5162,
+        {
+            "EventID": 13,
+            "Channel": "Microsoft-Windows-Sysmon/Operational",
+            "EventData": {
+                "TargetObject": r"HKCU\Environment\TEMP",
+                "Details": r"C:\Temp",
+            },
+            "Message": "Synthetic benign environment registry change.",
+        },
+    )
+
+
+def test_t1037_003_sysvol_logon_script_creation_matches_and_non_script_file_does_not():
+    assert _phase5_rule_matches(
+        5163,
+        {
+            "EventID": 11,
+            "Channel": "Microsoft-Windows-Sysmon/Operational",
+            "EventData": {
+                "TargetFilename": r"C:\Windows\SYSVOL\domain\scripts\logon.cmd",
+                "Image": r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+            },
+            "Message": "Synthetic script creation in SYSVOL.",
+        },
+    )
+    assert not _phase5_rule_matches(
+        5163,
+        {
+            "EventID": 11,
+            "Channel": "Microsoft-Windows-Sysmon/Operational",
+            "EventData": {
+                "TargetFilename": r"C:\Windows\SYSVOL\domain\scripts\readme.txt",
+                "Image": r"C:\Windows\System32\notepad.exe",
+            },
+            "Message": "Synthetic non-script file creation in SYSVOL.",
+        },
+    )
+
+
+def test_t1053_002_at_job_creation_matches_and_benign_execution_does_not():
+    assert _phase5_rule_matches(
+        5164,
+        _process_event(
+            r"C:\Windows\System32\at.exe",
+            "at.exe 23:00 /every:M cmd.exe /c approved-maintenance.cmd",
+        ),
+    )
+    assert not _phase5_rule_matches(
+        5164,
+        _process_event(
+            r"C:\Windows\System32\at.exe",
+            "at.exe",
+        ),
+    )
 
 
 def test_encoded_powershell_alerts_and_approved_admin_powershell_lookalike_does_not(
@@ -636,10 +826,10 @@ def test_rule_availability_covers_approved_windows_and_linux_profiles():
     report = validate()
     assert report["errors"] == []
     assert report["summary"] == {
-        "total": 93,
+        "total": 107,
         "errors": 0,
-        "runnable_default": 64,
-        "runnable_lab": 62,
+        "runnable_default": 82,
+        "runnable_lab": 78,
         "runnable_linux": 12,
     }
     rules = {rule["rule_id"]: rule for rule in report["rules"]}
@@ -649,12 +839,18 @@ def test_rule_availability_covers_approved_windows_and_linux_profiles():
     assert all(not rule["missing_fields"] for rule in report["rules"])
 
 
-_PHASE3_RULE_IDS = sorted(
-    rule["id"] for rule in load_sigma_rules() if rule["id"] >= 5000
+_PHASE3_RULES = sorted(
+    (rule for rule in load_sigma_rules() if rule["id"] >= 5000),
+    key=lambda rule: rule["id"],
 )
+_PHASE3_RULE_IDS = [rule["id"] for rule in _PHASE3_RULES]
+_PHASE3_RULE_TEST_IDS = [
+    f"{rule['id']}-{rule['metadata']['title'].lower().replace(' ', '-')}"
+    for rule in _PHASE3_RULES
+]
 
 
-@pytest.mark.parametrize("rule_id", _PHASE3_RULE_IDS)
+@pytest.mark.parametrize("rule_id", _PHASE3_RULE_IDS, ids=_PHASE3_RULE_TEST_IDS)
 def test_phase3_sigma_rules_match_positive_and_reject_negative_events(
     rule_id, phase3_rule_fixtures, phase3_sigma_rules
 ):
@@ -676,6 +872,43 @@ def test_phase3_sigma_rules_match_positive_and_reject_negative_events(
         ).events[0]
         assert event.synthetic is True
         assert rule["matcher"](event) is expected
+
+
+def test_windows_password_spray_requires_five_distinct_accounts(monkeypatch):
+    for _ in range(5):
+        _, saved = _analyze(
+            monkeypatch,
+            {
+                "EventID": 4625,
+                "Channel": "Security",
+                "timestamp": 1_800_000_000,
+                "EventData": {
+                    "LogonType": "3",
+                    "IpAddress": "203.0.113.80",
+                    "TargetUserName": "same-user",
+                },
+                "Message": "Synthetic failed network logon.",
+            },
+        )
+        assert all(alert[3] != 5148 for alert in saved)
+
+    for index in range(5):
+        _, saved = _analyze(
+            monkeypatch,
+            {
+                "EventID": 4625,
+                "Channel": "Security",
+                "timestamp": 1_800_000_010 + index,
+                "EventData": {
+                    "LogonType": "3",
+                    "IpAddress": "203.0.113.81",
+                    "TargetUserName": f"account-{index}",
+                },
+                "Message": "Synthetic failed network logon.",
+            },
+        )
+        spray_alerts = [alert for alert in saved if alert[3] == 5148]
+        assert bool(spray_alerts) is (index == 4)
 
 
 @pytest.fixture(scope="module")

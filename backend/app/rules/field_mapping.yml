@@ -51,8 +51,10 @@ transformations:
       RemoteAddress: src_ip
       DestinationIp: dst_ip
       DestinationPort: dst_port
+      dst_port: dst_port
       Direction: direction
       TargetFilename: file_path
+      ShareName: share_name
       ProcessId: process_id
       ParentProcessId: parent_process_id
       ProcessGuid: process_guid

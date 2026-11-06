@@ -33,6 +33,7 @@ from ..core.config import (
     DATABASE_URL,
     DETECTION_ENVIRONMENTS,
     EVENT_RETENTION_DAYS,
+    SIMULATED_ATTACKS_ENABLED,
     USING_DEFAULT_DATABASE,
 )
 from ..models.database_models import (
@@ -55,7 +56,9 @@ engine = create_engine(
     pool_pre_ping=True,
     pool_recycle=1800,
 )
-if USING_DEFAULT_DATABASE:
+if USING_DEFAULT_DATABASE or (
+    SIMULATED_ATTACKS_ENABLED and engine.dialect.name == "sqlite"
+):
     Base.metadata.create_all(engine)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
@@ -235,6 +238,7 @@ def _serialize_case(case: Case) -> dict:
     return {
         "id": f"C-{case.id:03d}",
         "title": case.title,
+        "summary": case.log or "",
         "owner": case.owner,
         "status": case.status,
         "severity": _severity(case.level),
@@ -1146,11 +1150,11 @@ def get_alerts(
     status: Optional[str] = None,
     since: Optional[datetime] = None,
     until: Optional[datetime] = None,
+    include_synthetic: bool = False,
 ) -> list[dict]:
-    stmt = select(DetectionAlert).where(
-        DetectionAlert.level >= min_level,
-        DetectionAlert.synthetic.is_(synthetic),
-    )
+    stmt = select(DetectionAlert).where(DetectionAlert.level >= min_level)
+    if not include_synthetic:
+        stmt = stmt.where(DetectionAlert.synthetic.is_(synthetic))
 
     if agent_id:
         stmt = stmt.where(DetectionAlert.agent_id == agent_id)
@@ -1424,14 +1428,22 @@ def case_exists(case_id: str) -> bool:
         return session.get(Case, number) is not None
 
 
-def create_case(title: str, severity: str, actor: dict[str, Any]) -> dict:
+def create_case(
+    title: str,
+    severity: str,
+    actor: dict[str, Any],
+    *,
+    summary: Optional[str] = None,
+    owner: Optional[str] = None,
+) -> dict:
     with SessionLocal() as session:
         case = Case(
             title=title,
             status="open",
             level=SEVERITY_LEVELS[severity],
-            owner="Tier 1 Analyst",
+            owner=owner or "Tier 1 Analyst",
             owner_sub=str(actor["sub"]),
+            log=summary,
         )
         session.add(case)
         session.flush()
@@ -1462,6 +1474,9 @@ def update_case(
     status: Optional[str] = None,
     owner: Optional[str] = None,
     note: Optional[str] = None,
+    title: Optional[str] = None,
+    severity: Optional[str] = None,
+    summary: Optional[str] = None,
 ) -> Optional[dict]:
     number = _case_number(case_id)
     if number is None:
@@ -1472,6 +1487,44 @@ def update_case(
         if case is None:
             return None
 
+        if title is not None and title.strip():
+            next_title = title.strip()
+            if next_title != case.title:
+                previous_title = case.title
+                case.title = next_title
+                _record_audit(
+                    session,
+                    "case",
+                    f"C-{case.id:03d}",
+                    "title_changed",
+                    actor,
+                    {"from": previous_title, "to": next_title},
+                )
+        if severity is not None:
+            next_level = SEVERITY_LEVELS[severity]
+            if next_level != case.level:
+                previous_severity = _severity(case.level)
+                case.level = next_level
+                _record_audit(
+                    session,
+                    "case",
+                    f"C-{case.id:03d}",
+                    "severity_changed",
+                    actor,
+                    {"from": previous_severity, "to": severity},
+                )
+        if summary is not None:
+            next_summary = summary.strip() or None
+            if next_summary != case.log:
+                case.log = next_summary
+                _record_audit(
+                    session,
+                    "case",
+                    f"C-{case.id:03d}",
+                    "summary_changed",
+                    actor,
+                    {},
+                )
         if status is not None and status != case.status:
             previous_status = case.status
             case.status = status

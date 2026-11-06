@@ -53,6 +53,8 @@ class CreateCaseRequest(BaseModel):
 
     title: str | None = Field(default=None, max_length=128)
     severity: Literal["low", "medium", "high", "critical"] = "medium"
+    summary: str | None = Field(default=None, max_length=10000)
+    owner: str | None = Field(default=None, max_length=64)
 
 
 class UpdateAlertRequest(BaseModel):
@@ -67,6 +69,9 @@ class UpdateCaseRequest(BaseModel):
     status: str | None = None
     owner: str | None = Field(default=None, max_length=64)
     note: str | None = Field(default=None, max_length=10000)
+    title: str | None = Field(default=None, max_length=128)
+    severity: Literal["low", "medium", "high", "critical"] | None = None
+    summary: str | None = Field(default=None, max_length=10000)
 
 
 class LinkAlertRequest(BaseModel):
@@ -253,7 +258,13 @@ async def create_case(
     title = (body.title or "").strip()
     if not title:
         raise HTTPException(status_code=400, detail="title required")
-    case = database.create_case(title, body.severity, actor)
+    case = database.create_case(
+        title,
+        body.severity,
+        actor,
+        summary=body.summary,
+        owner=body.owner.strip() if body.owner else None,
+    )
     await broadcast("feed", {
         "tag": "iris", "level": "", "text": f"Case {case['id']} created: {title}", "ts": _now_iso()
     })
@@ -274,6 +285,9 @@ async def update_case(
         status=body.status,
         owner=body.owner,
         note=body.note,
+        title=body.title,
+        severity=body.severity,
+        summary=body.summary,
     )
     if case is None:
         raise HTTPException(status_code=404, detail="not found")

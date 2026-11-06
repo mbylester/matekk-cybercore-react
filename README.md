@@ -169,10 +169,13 @@ only metadata and hashes. For a containerized local stack, copy
 docker compose --profile identity up --build -d
 ```
 
-This starts the API, PostgreSQL, Redis, and SeaweedFS, creates the private evidence
-bucket, runs migrations, and starts local Keycloak for OIDC login. The ignored
-repository-root `.env` selects the API port and Vite proxy target; on this
-workstation it maps the API to port 8001. PostgreSQL uses host port 5433.
+This builds and starts the web frontend, API, PostgreSQL, Redis, and SeaweedFS,
+creates the private evidence bucket, runs migrations, and starts local Keycloak
+for OIDC login. Open **http://localhost:5173** to use the app. The frontend
+container serves the optimized React build and forwards `/api` requests to the
+API container, so the browser does not need to reach the API container directly.
+The API is also available on port 8001 on this workstation; PostgreSQL uses host
+port 5433.
 Upload/list/download/delete endpoints are scoped to
 the case owner or an explicitly granted analyst; admins can grant case access.
 In the frontend, open **Cases**, select a case, then use **Uploaded Evidence** to

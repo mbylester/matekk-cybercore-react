@@ -56,8 +56,8 @@ _simulation_setting = os.getenv(
 if _simulation_setting not in {"1", "true", "yes", "on", "0", "false", "no", "off"}:
     raise ValueError("SIMULATED_ATTACKS_ENABLED must be a boolean value")
 SIMULATED_ATTACKS_ENABLED = _simulation_setting in {"1", "true", "yes", "on"}
-if SIMULATED_ATTACKS_ENABLED and not USING_DEFAULT_DATABASE:
-    raise ValueError("Synthetic attack simulation is restricted to the default local database")
+if SIMULATED_ATTACKS_ENABLED and not DATABASE_URL.startswith("sqlite:"):
+    raise ValueError("Synthetic attack simulation is restricted to SQLite databases")
 OCSF_DEVICE_TYPE_ID = _env_int("OCSF_DEVICE_TYPE_ID", 2)
 
 if OCSF_DEVICE_TYPE_ID not in range(1, 16):

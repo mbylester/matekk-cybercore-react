@@ -215,7 +215,7 @@ export const detectionAgentApi = {
   alerts: (filters = {}) => {
     const query = new URLSearchParams();
     const alertFilters = typeof filters === "boolean"
-      ? { synthetic: filters }
+      ? { include_synthetic: filters }
       : filters;
     Object.entries(alertFilters).forEach(([key, value]) => {
       if (value !== undefined && value !== null && value !== "") {

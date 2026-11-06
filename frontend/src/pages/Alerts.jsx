@@ -120,6 +120,27 @@ export default function Alerts({ onOpenPalette }) {
   }, [load]);
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("synthetic")) return undefined;
+    let active = true;
+    detectionAgentApi.health()
+      .then(health => {
+        if (!active || !health.simulation?.enabled) return;
+        setParams(current => {
+          if (current.has("synthetic")) return current;
+          const next = new URLSearchParams(current);
+          next.set("synthetic", "true");
+          return next;
+        }, { replace: true });
+      })
+      .catch(err => {
+        if (active) {
+          setError(err instanceof Error ? err.message : "Could not check simulation status.");
+        }
+      });
+    return () => { active = false; };
+  }, [setParams]);
+
+  useEffect(() => {
     api.cases()
       .then(setCaseOptions)
       .catch(err => setUpdatingError(err instanceof Error ? err.message : "Could not load cases."));

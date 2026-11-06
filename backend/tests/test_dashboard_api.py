@@ -111,6 +111,17 @@ def test_synthetic_alert_is_separate_from_operational_dashboard(supabase_test_da
             DetectionAlert(
                 agent_id="lab-agent",
                 hostname="lab-host",
+                rule_id=1001,
+                level=6,
+                description="Operational detection",
+                source_ip="192.0.2.10",
+                log="Operational event",
+            )
+        )
+        session.add(
+            DetectionAlert(
+                agent_id="lab-agent",
+                hostname="lab-host",
                 rule_id=4101,
                 level=6,
                 description="Synthetic lab detection",
@@ -122,12 +133,17 @@ def test_synthetic_alert_is_separate_from_operational_dashboard(supabase_test_da
         )
         session.commit()
 
-    assert client.get("/api/detection/alerts").json() == []
+    operational = client.get("/api/detection/alerts").json()
+    assert len(operational) == 1
+    assert operational[0]["synthetic"] is False
     synthetic = client.get("/api/detection/alerts?synthetic=true").json()
     assert len(synthetic) == 1
     assert synthetic[0]["synthetic"] is True
     assert synthetic[0]["event_id"] == "1"
-    assert client.get("/api/alerts").json() == []
+    all_alerts = client.get("/api/detection/alerts?include_synthetic=true").json()
+    assert len(all_alerts) == 2
+    assert {alert["synthetic"] for alert in all_alerts} == {False, True}
+    assert len(client.get("/api/alerts").json()) == 1
 
 
 def test_incident_and_entity_risk_routes_exclude_synthetic_by_default(
@@ -822,17 +838,37 @@ def test_alert_and_case_mutations_are_persisted(supabase_test_database):
     assert missing_alert.status_code == 404
     assert missing_alert.json() == {"error": "not found"}
 
-    created = client.post("/api/cases", json={"title": "Test case", "severity": "high"})
+    created = client.post(
+        "/api/cases",
+        json={
+            "title": "Test case",
+            "severity": "high",
+            "summary": "Investigate the suspicious login",
+            "owner": "Threat Hunter",
+        },
+    )
     assert created.status_code == 201
     assert created.json()["id"] == "C-001"
+    assert created.json()["summary"] == "Investigate the suspicious login"
+    assert created.json()["owner"] == "Threat Hunter"
     assert client.get("/api/cases").json()[0]["id"] == "C-001"
 
     updated = client.patch(
         "/api/cases/C-001",
-        json={"status": "investigating", "owner": " Analyst ", "note": "Review event"},
+        json={
+            "status": "investigating",
+            "owner": " Analyst ",
+            "note": "Review event",
+            "title": " Updated test case ",
+            "severity": "critical",
+            "summary": "Updated case summary",
+        },
     )
     assert updated.status_code == 200
     assert updated.json()["owner"] == "Analyst"
+    assert updated.json()["title"] == "Updated test case"
+    assert updated.json()["severity"] == "critical"
+    assert updated.json()["summary"] == "Updated case summary"
     assert updated.json()["notes"][0]["text"] == "Review event"
     assert updated.json()["notes"][0]["author"] == "test-analyst"
     linked_alert = client.patch(

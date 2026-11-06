@@ -482,6 +482,7 @@ def list_alerts(
     until: Optional[datetime] = None,
     limit: int = Query(default=100, ge=1, le=1000),
     synthetic: bool = False,
+    include_synthetic: bool = False,
 ):
     if max_level is not None and min_level > max_level:
         raise HTTPException(
@@ -506,6 +507,7 @@ def list_alerts(
         status=status,
         since=since,
         until=until,
+        include_synthetic=include_synthetic,
     )
 
 

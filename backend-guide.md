@@ -119,10 +119,54 @@ The React development server proxies `/api` requests to FastAPI. Dashboard
 routes are generally under `/api`; detection routes are under
 `/api/detection`.
 
+### Run the isolated synthetic attack demo
+
+The simulator generates clearly labeled synthetic events and alerts; it does
+not send traffic to a source or target. Keep its data separate from the
+Compose PostgreSQL database by running the API with a dedicated SQLite file.
+From the repository root, use one terminal for the API:
+
+```powershell
+$simulationDb = Join-Path (Get-Location) "backend\simulation-demo.sqlite"
+$env:DATABASE_URL = "sqlite:///$($simulationDb -replace '\\','/')"
+$env:SIMULATED_ATTACKS_ENABLED = "true"
+$env:REDIS_EVENT_QUEUE_ENABLED = "false"
+python -m uvicorn app.main:app --app-dir backend --port 8001
+```
+
+In a second terminal, start the frontend pointed at that API:
+
+```powershell
+$env:FASTAPI_TARGET = "http://127.0.0.1:8001"
+npm --prefix frontend run dev -- --host 127.0.0.1 --port 5174
+```
+
+Open `http://localhost:5174` and sign in through the local Keycloak service.
+The simulator starts automatically and emits a synthetic detection cycle
+every five minutes. Its first cycle runs shortly after the API starts. The
+Alerts page hides synthetic alerts by default; enable **Include synthetic test
+alerts** to view the generated detections. One rotating scenario simulates an
+unattributed credential-file access event with no source IP, so its alert is
+displayed as an unknown source. The five attributable scenarios use distinct
+TEST-NET documentation source addresses and label PC-06 (`172.16.20.3`) as
+their simulated target; no network traffic is sent to any of these addresses.
+The SQLite file is ignored by Git and is independent of the Compose PostgreSQL
+database. Stop both development servers with `Ctrl+C`.
+
 ### Analyst login and API authorization
 
-Start the local Keycloak service and create a Keycloak user with the `analyst`
-or `admin` realm role. Configure these values in `backend\.env`:
+For local development, copy the Keycloak bootstrap template, replace its
+placeholder password, and start the identity service from the repository root:
+
+```powershell
+Copy-Item .env.keycloak.example .env.keycloak
+notepad .env.keycloak
+docker compose --profile identity up -d keycloak
+```
+
+Sign in to the Keycloak admin console at `http://localhost:8081` with the
+bootstrap credentials, then create a user in the `cybercore` realm and grant
+the `analyst` or `admin` realm role. Configure these values in `backend\.env`:
 
 ```dotenv
 OIDC_ISSUER_URL=http://localhost:8081/realms/cybercore

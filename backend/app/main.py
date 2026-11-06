@@ -32,6 +32,7 @@ from .queue.redis_stream import (
 from .repositories import database
 from .services.simulator import (
     SIMULATED_ATTACKER_IP,
+    SIMULATED_ATTACKER_IPS,
     SIMULATED_TARGET_IP,
     SIMULATION_HOSTNAME,
     SIMULATION_INTERVAL_SECONDS,
@@ -103,7 +104,7 @@ async def _simulated_attack_loop():
                 result["events"],
                 result["alerts"],
                 result["scenario"],
-                SIMULATED_ATTACKER_IP,
+                result["attacker"],
                 result["target"],
             )
         except Exception:
@@ -315,6 +316,7 @@ def health():
             "interval_seconds": SIMULATION_INTERVAL_SECONDS,
             "mode": "synthetic events only",
             "attacker_ip": SIMULATED_ATTACKER_IP,
+            "attacker_ips": SIMULATED_ATTACKER_IPS,
             "target_hostname": SIMULATION_HOSTNAME,
             "target_ip": SIMULATED_TARGET_IP,
         },

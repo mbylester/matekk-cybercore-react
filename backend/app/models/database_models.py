@@ -1,4 +1,4 @@
-from datetime import datetime
+﻿from datetime import datetime
 from typing import Optional
 
 from sqlalchemy import (
@@ -14,7 +14,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
-    func,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -29,7 +29,7 @@ class Agent(Base):
     agent_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     hostname: Mapped[str] = mapped_column(String(128))
     last_seen: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+        DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"), onupdate=text("CURRENT_TIMESTAMP")
     )
     alerts: Mapped[list["DetectionAlert"]] = relationship(back_populates="agent")
 
@@ -79,7 +79,7 @@ class EntityRiskState(Base):
     risk_score: Mapped[float] = mapped_column(Float)
     last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+        DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"), onupdate=text("CURRENT_TIMESTAMP")
     )
 
 
@@ -87,7 +87,7 @@ class DetectionAlert(Base):
     __tablename__ = "alerts"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"))
     agent_id: Mapped[str] = mapped_column(String(64), ForeignKey("agents.agent_id"))
     hostname: Mapped[str] = mapped_column(String(128))
     rule_id: Mapped[int] = mapped_column(Integer)
@@ -128,7 +128,7 @@ class IngestedEvent(Base):
     normalized_event: Mapped[dict] = mapped_column(JSON)
     ocsf_event: Mapped[Optional[dict]] = mapped_column(JSON)
     received_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), index=True
+        DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"), index=True
     )
 
 
@@ -164,10 +164,10 @@ class DetectionFeedback(Base):
     reviewed_by_username: Mapped[Optional[str]] = mapped_column(String(256))
     reviewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
+        DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"), nullable=False
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(),
+        DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"), onupdate=text("CURRENT_TIMESTAMP"),
         nullable=False,
     )
 
@@ -195,7 +195,7 @@ class DetectionEvaluationRun(Base):
     verified_by_username: Mapped[Optional[str]] = mapped_column(String(256))
     verified_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
+        DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"), nullable=False
     )
 
 
@@ -207,7 +207,7 @@ class ApplicationState(Base):
     state_key: Mapped[str] = mapped_column(String(64), primary_key=True)
     payload: Mapped[dict] = mapped_column(JSON)
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+        DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"), onupdate=text("CURRENT_TIMESTAMP"), nullable=False
     )
 
 
@@ -265,7 +265,7 @@ class Case(Base):
     level: Mapped[int] = mapped_column(Integer)
     owner: Mapped[str] = mapped_column(String(64))
     owner_sub: Mapped[Optional[str]] = mapped_column(String(255), nullable=True, index=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"))
     log: Mapped[Optional[str]] = mapped_column(Text)
     notes: Mapped[list["CaseNote"]] = relationship(back_populates="case")
     alerts: Mapped[list["DetectionAlert"]] = relationship(back_populates="case")
@@ -286,7 +286,7 @@ class CaseAccessGrant(Base):
     principal_sub: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     granted_by_sub: Mapped[str] = mapped_column(String(255), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
+        DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"), nullable=False
     )
     case: Mapped["Case"] = relationship(back_populates="access_grants")
 
@@ -309,7 +309,7 @@ class EvidenceFile(Base):
     storage_key: Mapped[str] = mapped_column(String(512), nullable=False, unique=True)
     bucket: Mapped[str] = mapped_column(String(255), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
+        DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"), nullable=False
     )
     retention_expires_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False
@@ -329,7 +329,7 @@ class CaseNote(Base):
     case_id: Mapped[int] = mapped_column(Integer, ForeignKey("cases.id"))
     author: Mapped[str] = mapped_column(String(64))
     content: Mapped[str] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"))
     case: Mapped["Case"] = relationship(back_populates="notes")
 
 
@@ -344,7 +344,7 @@ class CaseEvidence(Base):
     created_by_sub: Mapped[str] = mapped_column(String(255))
     created_by_username: Mapped[str] = mapped_column(String(256))
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
+        DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP")
     )
 
     case: Mapped["Case"] = relationship(back_populates="evidence")
@@ -368,7 +368,7 @@ class AssetVulnerability(Base):
     cve_id: Mapped[str] = mapped_column(String(32))
     description: Mapped[str] = mapped_column(Text)
     severity: Mapped[int] = mapped_column(Integer)
-    discovered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    discovered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"))
 
     asset: Mapped["Asset"] = relationship(back_populates="vulnerabilities")
 
@@ -380,7 +380,7 @@ class ProcessedQueueMessage(Base):
 
     message_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     processed_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
+        DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP")
     )
 
 
@@ -429,9 +429,9 @@ class SoarWorkflow(Base):
     updated_by_sub: Mapped[Optional[str]] = mapped_column(String(255))
     updated_by_username: Mapped[Optional[str]] = mapped_column(String(256))
     archived_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"))
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+        DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"), onupdate=text("CURRENT_TIMESTAMP")
     )
 
 
@@ -480,10 +480,10 @@ class SoarExecution(Base):
     output: Mapped[Optional[dict]] = mapped_column(JSON)
     error: Mapped[Optional[str]] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(32), default="pending")
-    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"))
     finished_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+        DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"), onupdate=text("CURRENT_TIMESTAMP")
     )
     result: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
 
@@ -494,7 +494,7 @@ class AuditLog(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     action: Mapped[str] = mapped_column(String(128))
     user: Mapped[str] = mapped_column(String(64))
-    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"))
     details: Mapped[Optional[str]] = mapped_column(Text)
     entity_type: Mapped[Optional[str]] = mapped_column(String(32), index=True)
     entity_id: Mapped[Optional[str]] = mapped_column(String(64), index=True)
@@ -513,7 +513,7 @@ class ThreatIntelLookup(Base):
     source: Mapped[str] = mapped_column(String(32))
     confidence: Mapped[int] = mapped_column(Integer)
     looked_up_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
+        DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP")
     )
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     evidence: Mapped[dict] = mapped_column(JSON)
@@ -550,7 +550,7 @@ class ThreatIntelIndicator(Base):
     tags: Mapped[list] = mapped_column(JSON, default=list)
     context: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+        DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"), onupdate=text("CURRENT_TIMESTAMP")
     )
 
 
@@ -566,3 +566,4 @@ class ThreatIntelFeedState(Base):
     )
     indicator_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     last_error: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
+

@@ -1,5 +1,10 @@
 import Keycloak from "keycloak-js";
 
+const demoAuthEnabled = () => {
+  const mode = (import.meta.env.VITE_AUTH_MODE || import.meta.env.VITE_DEMO_AUTH || "demo").toString().trim().toLowerCase();
+  return ["demo", "local", "true", "1", "yes"].includes(mode);
+};
+
 const keycloak = new Keycloak({
   url: import.meta.env.VITE_KEYCLOAK_URL || "http://localhost:8081",
   realm: import.meta.env.VITE_KEYCLOAK_REALM || "cybercore",
@@ -9,6 +14,10 @@ const keycloak = new Keycloak({
 let initialization;
 
 export function initializeKeycloak() {
+  if (demoAuthEnabled()) {
+    return Promise.resolve(true);
+  }
+
   if (!initialization) {
     initialization = keycloak.init({
       onLoad: "login-required",
@@ -20,6 +29,9 @@ export function initializeKeycloak() {
 }
 
 export async function getAccessToken() {
+  if (demoAuthEnabled()) {
+    return "demo-token";
+  }
   if (!keycloak.authenticated) {
     throw new Error("You are not signed in.");
   }
@@ -31,6 +43,12 @@ export async function getAccessToken() {
 }
 
 export function getIdentity() {
+  if (demoAuthEnabled()) {
+    return {
+      username: "demo-analyst",
+      roles: ["analyst", "admin"]
+    };
+  }
   const claims = keycloak.tokenParsed || {};
   const roles = claims.realm_access?.roles;
   return {
@@ -40,5 +58,8 @@ export function getIdentity() {
 }
 
 export function signOut() {
+  if (demoAuthEnabled()) {
+    return Promise.resolve();
+  }
   return keycloak.logout({ redirectUri: window.location.origin });
 }

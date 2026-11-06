@@ -17,11 +17,19 @@ def _env_int(name: str, default: int) -> int:
     return value
 
 
-load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+def _env_bool(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    return str(raw).strip().lower() in {"1", "true", "yes", "on"}
+
+
+BACKEND_ROOT = Path(__file__).resolve().parents[2]
+load_dotenv(BACKEND_ROOT / ".env")
 
 API_KEY = os.getenv("SIEM_KEY") or os.getenv("API_KEY")
 EVENT_READ_KEY = os.getenv("EVENT_READ_KEY", "")
-DATABASE_URL = os.getenv("DATABASE_URL")
+DATABASE_URL = os.getenv("DATABASE_URL") or "sqlite:///backend/data/cybercore.db"
 DETECTION_ENVIRONMENTS = frozenset({"dev", "test", "prod"})
 DETECTION_ENVIRONMENT = os.getenv("DETECTION_ENVIRONMENT", "dev").strip().casefold()
 if DETECTION_ENVIRONMENT not in DETECTION_ENVIRONMENTS:
@@ -31,6 +39,7 @@ if DETECTION_ENVIRONMENT not in DETECTION_ENVIRONMENTS:
 OIDC_ISSUER_URL = os.getenv("OIDC_ISSUER_URL", "").rstrip("/")
 OIDC_AUDIENCE = os.getenv("OIDC_AUDIENCE", "")
 OIDC_JWKS_URL = os.getenv("OIDC_JWKS_URL", "").strip().rstrip("/")
+DEMO_AUTH = _env_bool("DEMO_AUTH", not (OIDC_ISSUER_URL and OIDC_AUDIENCE))
 ABUSEIPDB_API_KEY = os.getenv("ABUSEIPDB_API_KEY", "")
 ALERT_CREATED_WORKFLOWS_ENABLED = os.getenv(
     "ALERT_CREATED_WORKFLOWS_ENABLED", "false"

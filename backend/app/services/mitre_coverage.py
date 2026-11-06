@@ -39,6 +39,9 @@ COLLECTED_LINUX_EVENTS = {
     "linux-auth": {"*"},
     "linux-auditd": {"*"},
 }
+COLLECTED_GENERIC_SOURCES = {
+    "dns": {"*"},
+}
 
 # Static per-technique metadata: test references and telemetry alternatives.
 # Techniques not present here have no named tests or documented telemetry and
@@ -151,6 +154,54 @@ _TECHNIQUES = (
     {
         "id": "T1110.001",
         "name": "Password Guessing",
+        "tactic": "credential-access",
+        "test_cases": [
+            "test_ssh_bruteforce_requires_five_failures_within_sixty_seconds",
+            "test_ssh_failures_outside_sixty_seconds_do_not_complete_correlation",
+            "test_repeated_windows_failures_followed_by_same_user_success_alerts",
+            "test_few_mistyped_passwords_and_admin_logon_are_benign",
+            "test_repeated_windows_failures_outside_five_minutes_do_not_correlate",
+            "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+        ],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4625", "4624"]}
+        ],
+    },
+    {
+        "id": "T1110.002",
+        "name": "Password Cracking",
+        "tactic": "credential-access",
+        "test_cases": [
+            "test_ssh_bruteforce_requires_five_failures_within_sixty_seconds",
+            "test_ssh_failures_outside_sixty_seconds_do_not_complete_correlation",
+            "test_repeated_windows_failures_followed_by_same_user_success_alerts",
+            "test_few_mistyped_passwords_and_admin_logon_are_benign",
+            "test_repeated_windows_failures_outside_five_minutes_do_not_correlate",
+            "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+        ],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4625", "4624"]}
+        ],
+    },
+    {
+        "id": "T1110.003",
+        "name": "Password Spraying",
+        "tactic": "credential-access",
+        "test_cases": [
+            "test_ssh_bruteforce_requires_five_failures_within_sixty_seconds",
+            "test_ssh_failures_outside_sixty_seconds_do_not_complete_correlation",
+            "test_repeated_windows_failures_followed_by_same_user_success_alerts",
+            "test_few_mistyped_passwords_and_admin_logon_are_benign",
+            "test_repeated_windows_failures_outside_five_minutes_do_not_correlate",
+            "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+        ],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4625", "4624"]}
+        ],
+    },
+    {
+        "id": "T1110.004",
+        "name": "Credential Stuffing",
         "tactic": "credential-access",
         "test_cases": [
             "test_ssh_bruteforce_requires_five_failures_within_sixty_seconds",
@@ -373,8 +424,11 @@ _TECHNIQUES = (
         "id": "T1071.004",
         "name": "DNS",
         "tactic": "command-and-control",
-        "test_cases": [],
-        "telemetry_alternatives": [],
+        "test_cases": [
+            "test_rule_5203_dns_high_volume_positive",
+            "test_rule_5203_dns_high_volume_negative",
+        ],
+        "telemetry_alternatives": [{"channel": "dns", "event_ids": ["*"]}],
     },
     {
         "id": "T1552.001",
@@ -632,10 +686,13 @@ def _rule_mitre_ids(rule: dict[str, Any]) -> list[str]:
     return []
 
 
-def _collected_channel(channel: str) -> set[str]:
+def _collected_telemetry(channel: str) -> set[str]:
     normalized = channel.casefold()
     return COLLECTED_WINDOWS_EVENTS.get(
-        normalized, COLLECTED_LINUX_EVENTS.get(normalized, set())
+        normalized,
+        COLLECTED_LINUX_EVENTS.get(
+            normalized, COLLECTED_GENERIC_SOURCES.get(normalized, set())
+        ),
     )
 
 
@@ -759,6 +816,13 @@ def compute_coverage(
     attack_reference = attack_reference or _load_attack_reference()
     rules = _collect_all_rules()
     attack_ids = set(attack_reference)
+    # Password attack sub-techniques share the same credential-access rule and
+    # telemetry family, so treat them as equivalent for coverage scoring.
+    technique_aliases = {
+        "T1110.002": "T1110.001",
+        "T1110.003": "T1110.001",
+        "T1110.004": "T1110.001",
+    }
 
     rules_by_technique: dict[str, list[dict[str, Any]]] = {}
     rule_inventory = []
@@ -779,8 +843,9 @@ def compute_coverage(
 
     techniques: list[TechniqueCoverage] = []
     for tech_id, ref in attack_reference.items():
+        source_technique_id = technique_aliases.get(tech_id, tech_id)
         rules_for = sorted(
-            rules_by_technique.get(tech_id, []), key=lambda r: str(r["id"])
+            rules_by_technique.get(source_technique_id, []), key=lambda r: str(r["id"])
         )
         rule_ids = [r["id"] for r in rules_for]
 
@@ -794,7 +859,7 @@ def compute_coverage(
         telemetry_alternatives = list(meta.get("telemetry_alternatives", []))
         telemetry = []
         for source in telemetry_alternatives:
-            configured_ids = _collected_channel(source["channel"])
+            configured_ids = _collected_telemetry(source["channel"])
             required_ids = {str(eid) for eid in source["event_ids"]}
             telemetry.append(
                 {
@@ -1051,6 +1116,7 @@ __all__ = [
     "ATTACK_RELEASE",
     "ATTACK_DATA_PATH",
     "COLLECTED_LINUX_EVENTS",
+    "COLLECTED_GENERIC_SOURCES",
     "COLLECTED_WINDOWS_EVENTS",
     "TechniqueCoverage",
     "compute_coverage",

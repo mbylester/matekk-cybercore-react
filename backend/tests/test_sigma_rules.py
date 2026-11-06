@@ -429,6 +429,61 @@ def test_recon_404_sigma_rule_correlates_synthetic_web_events(monkeypatch):
     assert "Count=9" in saved[0][7]
 
 
+def test_rule_5203_dns_high_volume_positive(monkeypatch):
+    alerts = []
+    for index in range(13):
+        count, saved = _analyze(
+            monkeypatch,
+            {
+                "source_type": "dns",
+                "platform": "generic",
+                "timestamp": 1_800_100_000 + index,
+                "EventData": {
+                    "SourceIp": "198.51.100.24",
+                    "DNSQuery": f"host-{index}.example.org",
+                },
+                "Message": f"DNS query host-{index}.example.org",
+            },
+            hostname="dns-test-01",
+        )
+        alerts.extend(saved)
+        if index < 11:
+            assert count == 0
+            assert saved == []
+        elif index == 11:
+            assert count == 1
+            assert saved[0][3] == 5203
+            assert "CorrelationValue=198.51.100.24" in saved[0][7]
+            assert "Count=12" in saved[0][7]
+        else:
+            assert count == 0
+            assert saved == []
+    assert len(alerts) == 1
+
+
+def test_rule_5203_dns_high_volume_negative(monkeypatch):
+    alerts = []
+    for index in range(11):
+        count, saved = _analyze(
+            monkeypatch,
+            {
+                "source_type": "dns",
+                "platform": "generic",
+                "timestamp": 1_800_200_000 + index,
+                "EventData": {
+                    "SourceIp": "198.51.100.24",
+                    "DNSQuery": f"host-{index}.example.org",
+                },
+                "Message": f"DNS query host-{index}.example.org",
+            },
+            hostname="dns-test-01",
+        )
+        alerts.extend(saved)
+        assert count == 0
+        assert saved == []
+    assert alerts == []
+
+
 @pytest.mark.parametrize(
     ("rule_id", "url", "threshold"),
     [

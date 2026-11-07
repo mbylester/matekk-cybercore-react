@@ -215,7 +215,7 @@ The frontend is complete against the original spec. The storage layer is still m
 | `node` is not recognized | Install the Node.js LTS release, then fully close and reopen VS Code |
 | `&&` is not a valid separator | Use Windows PowerShell 5.1 syntax: run each command on its own line |
 | `running scripts is disabled` | Run `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` once |
-| `ERR_CONNECTION_REFUSED` on `localhost:5173` | The frontend is not running. Start it with `npm run dev` in `frontend` |
+| `ERR_CONNECTION_REFUSED` on `localhost:5173` | Start the frontend with `npm run dev` in `frontend` (or `npm run dev -- --host 0.0.0.0` in remote/preview environments). The Vite config now binds to `0.0.0.0` so the page is reachable from the browser preview |
 | Pages load but show no data or `OFFLINE` | The backend is not running. Start it in `backend` and restart it after updating |
 | `EADDRINUSE` (port in use) | Another copy is still running. Close the old terminal |
 | `ENOSPC` during `npm install` | Free disk space on the system drive |

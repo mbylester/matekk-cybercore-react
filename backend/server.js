@@ -246,6 +246,7 @@ app.post("/api/integrations/:id/toggle", (req, res) => {
   res.json(i);
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, "0.0.0.0", () => {
   console.log(`MATEKK CYBERCORE API listening on http://localhost:${PORT}`);
+  console.log(`MATEKK CYBERCORE API listening on http://0.0.0.0:${PORT}`);
 });

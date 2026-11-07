@@ -9,10 +9,11 @@ import HistoryIcon from "@mui/icons-material/HistoryRounded";
 import { useToast } from "../context/Toast.jsx";
 import PlayIcon from "@mui/icons-material/PlayArrowRounded";
 import Layout from "../components/Layout.jsx";
+import DataSourceNotice from "../components/DataSourceNotice.jsx";
 import Panel from "../components/Panel.jsx";
 import { Bar } from "../components/DataGrid.jsx";
 import { api } from "../api/client.js";
-import { useLive } from "../context/LiveContext.jsx";
+import { useLiveConnection } from "../context/LiveContext.jsx";
 import { colors, tint } from "../theme.js";
 import StatCard from "../components/StatCard.jsx";
 
@@ -63,7 +64,7 @@ export default function Playbooks({ onOpenPalette }) {
   const [filter, setFilter] = useState("all");
   const [toggling, setToggling] = useState(null);
   const toast = useToast();
-  const { connected } = useLive();
+  const { connected } = useLiveConnection();
   useEffect(() => { api.playbooks().then(setPbs).catch(() => {}); }, []);
 
   const filtered = useMemo(() => pbs.filter(playbook => {
@@ -94,7 +95,10 @@ export default function Playbooks({ onOpenPalette }) {
   }
 
   return (
-    <Layout title="SOAR Playbooks" subtitle="Automated response workflows — run history, success rate and step breakdown" connected={connected} onOpenPalette={onOpenPalette}>
+    <Layout title="Playbook simulations" subtitle="Reference response workflows · no automated actions are sent to external systems" connected={connected} onOpenPalette={onOpenPalette}>
+      <DataSourceNotice>
+        Playbook steps and run history are demonstrations. Running a playbook only advances the local simulation; it will not isolate hosts, block indicators, or call an external service.
+      </DataSourceNotice>
       <Grid container spacing={1.5} sx={{ mb: 2.5 }}>
         <Grid item xs={12} sm={4}><StatCard label="Playbooks" value={pbs.length} hint="available workflows" icon={<PlaybooksIcon sx={{ fontSize: 16 }} />} tone={colors.accent} /></Grid>
         <Grid item xs={12} sm={4}><StatCard label="Enabled" value={pbs.filter(p => p.enabled).length} hint="accepting triggers" icon={<BoltIcon sx={{ fontSize: 16 }} />} tone={colors.ok} /></Grid>
@@ -140,7 +144,7 @@ export default function Playbooks({ onOpenPalette }) {
               <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mt: 1.8 }}>
                 <Typography sx={{ fontSize: 11.5, color: colors.textFaint }}>Last run: {new Date(p.lastRun).toLocaleString()}</Typography>
                 <Button size="small" variant="contained" startIcon={<PlayIcon />} disabled={!p.enabled} onClick={() => setActive(p)}>
-                  Run now
+                  Run simulation
                 </Button>
               </Stack>
             </Panel>

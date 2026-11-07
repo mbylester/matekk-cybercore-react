@@ -9,18 +9,26 @@ locally. It also documents what is and is not yet connected to Supabase.
 - Accepts batches of `log`, `fim`, and `process` events at `POST /api/events`.
 - Requires the `X-API-Key` header for event ingestion. The key is configured as
   `SIEM_KEY`; it is not intended for browser-side use.
-- Runs the configured pattern rules and SSH-failure correlation against
-  ingested events.
-- Stores detection agents, generated detection alerts, and case management
-  records in PostgreSQL through SQLAlchemy.
+- Runs the curated Sigma rules, existing frequency rules, and bounded
+  host-scoped sequence/first-seen correlations against ingested events.
+- Stores detection agents, alerts, correlated incidents, decaying entity-risk
+  state, and case-management records in PostgreSQL through SQLAlchemy.
+- Stores dashboard application state in PostgreSQL, including asset status,
+  integration toggles, playbook toggles/run counters, blocklist changes, and
+  the initial demo/reference dataset.
+- Retains normalized events and OCSF records for a configurable number of days.
 - Provides health endpoints and interactive OpenAPI documentation.
-- Provides dashboard analytics and prototype endpoints whose data is still
-  mock/in-memory state.
+- Exposes analyst incident timelines and risk scores; synthetic incident data
+  remains excluded unless explicitly requested.
+- Provides dashboard endpoints. Their mutable state is persisted, while some
+  metrics and reference content remain seeded sample data and external-service
+  actions remain simulated.
 
-There is currently no analyst login, OAuth2/OIDC integration, role-based
-authorization, or wired audit logging. Do not expose the prototype to an
-untrusted network. The API-key check is for machine ingestion, not analyst
-authentication.
+The prototype uses Keycloak OIDC for analyst sign-in and requires analyst or
+admin roles on dashboard and detection APIs. It does not yet provide
+identity-attributed audit logging or fine-grained permissions. Do not expose
+the development configuration to an untrusted network. The API key remains
+separate and is used only for machine event ingestion.
 
 ## Requirements and environment
 
@@ -72,15 +80,26 @@ Review the generated migration before applying it. Then apply pending
 migrations and verify the current revision:
 
 ```powershell
-python -m alembic -c backend\alembic.ini upgrade head
+python -m alembic -c backend\alembic.ini upgrade heads
 python -m alembic -c backend\alembic.ini current
 ```
 
-The initial migration is `30e912bf5eb7_initial_schema.py`. The case and alert
-pages use the `cases`, `case_notes`, `agents`, and `alerts` tables. Apply
-`alembic upgrade head` to add the persisted detection-alert status column.
-Migrations update the schema; they do not move data from SQLite or mock
-fixtures.
+Migration `d7a4c91f8e20` recreates missing detection-rule state tables even if
+an older database already recorded the lifecycle revision.
+Migration `e8b5d2a7c913` aligns the PostgreSQL alert-confidence column with the
+runtime string values. Migration `f1a6c8d93042` disables broad firewall-drop
+rule 5023 in `dev`, `test`, and `prod`; raw firewall events continue to be
+ingested and searchable. These migrations preserve existing alerts and
+events. They do not replay Redis dead-letter batches; inspect those
+separately after resolving a processing failure.
+
+The initial migration is `30e912bf5eb7_initial_schema.py`. Later migrations add
+persistent alert status, the `ingested_events` table, the
+`application_state` table, and case workflow history/evidence support. Apply
+`alembic upgrade heads` to bring every branch up to date. Migrations update the
+schema; the dashboard's bundled demo data is seeded into `application_state`
+on first use. Migrations do not import or recover prior in-memory changes or
+data from local SQLite files.
 
 ## Run the API
 
@@ -90,7 +109,7 @@ From the repository root, start FastAPI:
 python -m uvicorn app.main:app --app-dir backend --reload --port 8000
 ```
 
-Check health and API documentation:
+Check API liveness, dependency readiness, and API documentation:
 
 - Health: `http://localhost:8000/health`
 - Interactive Swagger UI: `http://localhost:8000/docs`
@@ -99,6 +118,124 @@ Check health and API documentation:
 The React development server proxies `/api` requests to FastAPI. Dashboard
 routes are generally under `/api`; detection routes are under
 `/api/detection`.
+
+### Analyst login and API authorization
+
+Start the local Keycloak service and create a Keycloak user with the `analyst`
+or `admin` realm role. Configure these values in `backend\.env`:
+
+```dotenv
+OIDC_ISSUER_URL=http://localhost:8081/realms/cybercore
+OIDC_AUDIENCE=cybercore-api
+```
+
+The frontend defaults to the `cybercore-web` public client at
+`http://localhost:8081` and uses Authorization Code + PKCE S256. Open the app
+at `http://localhost:5173`, sign in through Keycloak, and restart FastAPI after
+changing the backend environment. Optional frontend overrides are
+`VITE_KEYCLOAK_URL`, `VITE_KEYCLOAK_REALM`, and `VITE_KEYCLOAK_CLIENT_ID`.
+
+FastAPI verifies RS256 signature via the realm JWKS and validates expiry,
+issuer, and `cybercore-api` audience. Dashboard and detection API routes
+require `analyst` or `admin` in `realm_access.roles`; missing credentials
+return 401 and missing roles return 403. The browser sends the access token as
+an `Authorization: Bearer` header, including for the live event stream.
+Health/readiness remain public. Event ingestion remains protected by `SIEM_KEY`
+and retained normalized event reads by `EVENT_READ_KEY`; do not put those
+machine/read keys in browser code.
+
+### Search retained events and alerts
+
+The Search page and `POST /api/search` query PostgreSQL directly. PostgreSQL is
+the authoritative store; the route does not query OpenSearch. Enter plain
+literal text such as an IP address, hostname, or phrase in **Text contains**.
+The box does not execute SPL, SQL, or OpenSearch syntax. For example, search
+for `192.0.2.102`, not `index=* "192.0.2.102" | stats count by src_ip`.
+
+The UI defaults to the preceding 24 hours. You can filter by time range,
+record type (`all`, `events`, or `alerts`), hostname, agent ID, source type,
+and event ID. Time ranges must be positive and no longer than 90 days. Results
+are ordered newest first, with pages of up to 50 records. Event retention uses
+`EVENT_RETENTION_DAYS`; alert retention is not currently automated. A
+`source_type` filter applies to event records, so alerts are excluded when it
+is set.
+
+The Alerts page lists rule-matched detections rather than all collected logs.
+Source tabs separate alerts with an IP from those without one; an “unknown
+source” label means no source IP was recorded and does not identify an
+attacker. The alert detail view presents structured matched fields and
+correlation context, with the original evidence available in an expandable
+section. Search (SIEM) remains the place to inspect retained raw events.
+
+The firewall scan correlations use inbound events normalized with
+`Direction=RECEIVE`: rule 5209 requires nine distinct destination IPs from one
+source within five minutes, and rule 5210 requires five distinct destination
+ports. These thresholds indicate scan-like activity, not a confirmed attack;
+they require target-side firewall logs to be collected and forwarded. Rule
+5141 detects `nmap.exe` process creation on a monitored Windows endpoint from
+Sysmon Event ID 1 or Security Event ID 4688. It does not detect a phone's
+remote scan merely because that scan targets the endpoint.
+
+Example request for the previous 24 hours:
+
+```powershell
+$body = @{
+    query = "192.0.2.102"
+    record_type = "all"
+    limit = 50
+    offset = 0
+} | ConvertTo-Json
+
+Invoke-RestMethod -Uri "http://localhost:8000/api/search" `
+    -Method Post -ContentType "application/json" -Body $body
+```
+
+The response includes `total`, `limit`, `offset`, `next_offset`, the applied
+time bounds, elapsed time, and matching `results`. An empty query returns
+records matching the selected time and filters. Use `next_offset` for the
+next page; leave it unset/null when there are no more results.
+
+### Optional Redis Streams queue
+
+The backend includes the Redis client in `requirements.txt`. Set
+`REDIS_EVENT_QUEUE_ENABLED=true` in `backend\.env` to send accepted event
+batches to Redis Streams for background processing. With the queue disabled,
+the API processes events directly. Start the local Compose Redis service with
+`docker compose up -d redis`, or point `REDIS_URL` at a reachable Redis server:
+
+```dotenv
+REDIS_EVENT_QUEUE_ENABLED=true
+REDIS_URL=redis://localhost:6379/0
+```
+
+Restart FastAPI after changing these settings. When queueing is enabled, an
+HTTP success from an ingestion route means the event batch was accepted into
+the queue; check `/ready` and the retained-event endpoint to confirm that the
+worker and database completed processing. The `events_queue_length` value in
+health is the stream's total retained entries, not the number still waiting.
+Use the consumer group's `lag` and `pending` values to assess outstanding work.
+
+The Compose Redis service is a local development instance without
+authentication or a persistent data volume. Do not expose it publicly or rely
+on it for production durability.
+
+Failed event batches can be retried and eventually moved to the event
+dead-letter stream. A schema fix or API restart does not automatically replay
+dead-letter entries. Preserve the stream, inspect the recorded failure reason,
+and only replay events through an approved, deduplicated recovery process.
+
+Install development/test dependencies with:
+
+```powershell
+python -m pip install -r backend\requirements-dev.txt
+```
+
+The test requirements pin `fakeredis` so Redis queue tests run without a live
+Redis server. Run the backend suite from the `backend` directory with:
+
+```powershell
+..\.venv\Scripts\python.exe -m pytest -q
+```
 
 ## Ingest a test event
 
@@ -147,9 +284,10 @@ authorization are implemented.
 Fluent Bit collects records and forwards them to FastAPI; detection and alert
 persistence happen in the backend. The checked-in configuration is
 `collector\fluent-bit.yaml`. It uses `winlog` for the Windows `Application`,
-`Setup`, and `Windows PowerShell` channels, and `winevtlog` for
-`Microsoft-Windows-Sysmon/Operational`. It can also tail FIM and process
-JSONL files. By default, it sends records to
+`Setup`, `Windows PowerShell`, `Security`, `System`, and PowerShell Operational
+channels, and `winevtlog` for `Microsoft-Windows-Sysmon/Operational`. Security,
+System, and PowerShell Operational are filtered to the event IDs required by
+the current rules. It can also tail FIM and process JSONL files. By default, it sends records to
 `http://127.0.0.1:8000/api/events/fluent-bit` on the same computer.
 
 For a beginner-friendly walkthrough, including multi-computer setup, see
@@ -157,18 +295,16 @@ For a beginner-friendly walkthrough, including multi-computer setup, see
 
 ### Install
 
-Download the Windows 64-bit ZIP or installer from the official
+Download the current Windows 64-bit installer or ZIP archive from the official
 [Fluent Bit Windows installation page](https://docs.fluentbit.io/manual/installation/downloads/windows).
-The checked-in launcher auto-detects the standard installer location or a
-portable ZIP extracted under `%LOCALAPPDATA%\Matekk\fluent-bit-*`. For another
-location, set `FLUENT_BIT_PATH` to the full path of `fluent-bit.exe`.
+For the ZIP package, extract it and note the location of `bin\fluent-bit.exe`.
+The examples below use the standard installer location:
 
 ```text
-C:\Users\<you>\AppData\Local\Matekk\fluent-bit-<version>\<package>\bin\fluent-bit.exe
+C:\Program Files\fluent-bit\bin\fluent-bit.exe
 ```
 
-For the portable package, verify its SHA-256 against the value published on
-the official downloads page before extracting it.
+If you chose a different location, substitute that path in the commands.
 
 ### Configure the ingestion key and start the backend
 
@@ -190,9 +326,7 @@ Invoke-RestMethod http://127.0.0.1:8000/health
 ```
 
 The collector must send the same `SIEM_KEY` that the backend uses. In a
-separate **Administrator PowerShell** window, start the checked-in launcher
-from any directory. Elevation may be required to read the Windows event-log
-channels, especially Sysmon Operational:
+separate PowerShell window, start the checked-in launcher from any directory.
 It defaults to backend host `127.0.0.1`; set `SIEM_HOST` first if the backend is
 on another computer:
 
@@ -211,21 +345,21 @@ Set-Location "C:\path\to\matekk-cybercore-react"
 $env:MATEKK_ROOT = (Get-Location).Path
 $env:HOSTNAME = $env:COMPUTERNAME
 $env:SIEM_HOST = "127.0.0.1"
-$env:FLUENT_BIT_PATH = "$env:LOCALAPPDATA\Matekk\fluent-bit-<version>\<package>\bin\fluent-bit.exe"
 $secureKey = Read-Host "Enter the same SIEM_KEY as the backend" -AsSecureString
 $env:SIEM_KEY = [System.Net.NetworkCredential]::new("", $secureKey).Password
-& $env:FLUENT_BIT_PATH -c "$PWD\collector\fluent-bit.yaml"
+& "C:\Program Files\fluent-bit\bin\fluent-bit.exe" -c "$PWD\collector\fluent-bit.yaml"
 ```
 
 Keep Fluent Bit in the foreground while testing. It sends to
 `SIEM_HOST:8000`, so the backend must be reachable on port 8000 from the
-collector machine. The current configuration reads `Setup`, `Windows
-PowerShell`, and `Application` through `winlog`, and Sysmon's Operational
-channel through `winevtlog`.
+collector machine. The current configuration reads the base channels and selected Security,
+System, and PowerShell Operational event IDs through `winlog`, and Sysmon's
+Operational channel through `winevtlog`.
 Windows channel permissions may require an elevated Fluent Bit process; if
-the Sysmon channel cannot be read, run the collector as Administrator and
-check its startup output. `Security` is deliberately not enabled by default
-because it needs elevated access and can produce substantial volume.
+the Sysmon or Security channels cannot be read, run the collector with the
+required Windows Event Log permissions and check its startup output. The
+Security input is restricted to the configured event IDs; review event volume
+and host policy before expanding that filter.
 
 The collector now uses filesystem buffering under `collector\storage`, enables
 checksums and its health-check endpoint, retries transient output errors
@@ -267,10 +401,26 @@ response such as `{"received":1,"alerts":0}` confirms that the backend accepted
 the event batch. A harmless event normally raises no alert; accepted records
 are not all expected to appear on the Alerts page.
 
-To add more Windows channels, edit the `channels` list in
-`collector\fluent-bit.yaml`, then restart Fluent Bit. Add `Security` only when
-needed and run with the privileges required to read it; it can generate
-substantially more events.
+To add more Windows channels or event IDs, update the relevant input and filter
+in `collector\fluent-bit.yaml`, then restart Fluent Bit. Review event volume
+and permissions before broadening the Security filter.
+
+## Install and run the Fluent Bit collector (Linux)
+
+The Linux profile is `collector/fluent-bit-linux.yaml`. It tails
+`/var/log/auth.log` and `/var/log/secure` when present, plus
+`/var/log/audit/audit.log`. The auth/syslog lines are parsed by the backend;
+auditd records are retained as raw log messages. The profile does not collect
+Linux process telemetry or file-integrity events.
+
+Run Fluent Bit on a Linux host with the required environment variables set
+through the host's secret/service manager: `SIEM_HOST`, `SIEM_KEY`, and
+`HOSTNAME`. Its service account must be able to read the selected log files and
+write under `/var/lib/fluent-bit`. Keep the API key out of command history and
+the configuration file. Confirm backend reachability and Fluent Bit's
+`HTTP status=200` before relying on the source. Linux collection remains
+unvalidated until host permissions, auditd configuration, event delivery, and
+positive/benign rule tests are verified.
 
 ### Sysmon event normalization
 
@@ -292,6 +442,75 @@ the expected fields. Event ID 2 reports a creation-timestamp change, not
 general file-content modification. Sysmon coverage depends on the installed
 Sysmon configuration; this mapping does not make Sysmon a comprehensive file
 integrity monitor.
+
+The normalized event envelope includes `event_time`, `source_type`,
+`hostname`, `event_id`, `user`, `src_ip`, `dst_ip`, and `action` when available,
+plus `parser_name`, `parser_version`, and the original JSON record in
+`raw_event`. ISO timestamps without an explicit timezone are interpreted as
+UTC. The parser metadata identifies this normalizer as version `1.1.0`.
+
+### Additional log parsers
+
+The Fluent Bit ingestion endpoint also accepts records tagged with one of
+these `source` values. They are represented internally as generic `log` events
+so the existing detection pipeline still processes them; `source_type` records
+which parser handled each event:
+
+| Input `source` | Supported input | Fields extracted |
+| --- | --- | --- |
+| `syslog` (also `rfc3164`, `rfc5424`) | RFC 5424, RFC 3164, or structured JSON | Timestamp, hostname, application, process ID, message ID, facility, severity, message |
+| `firewall` (also `fw`, `windows_firewall`) | Structured JSON/key-value records; Windows W3C records with `field_names` and `values` arrays; the Fluent Bit Windows collector also parses the standard `pfirewall.log` row format | Action, source/destination IP and port, protocol, direction, rule, timestamp |
+| `web_server` (also `web-server`, `apache`, `nginx`, `http_access`) | Apache/Nginx combined access lines, IIS W3C rows with `field_names` and `values`, or structured JSON | Client IP, user, method, URI, protocol, status, bytes, referer, user agent, timestamp |
+
+These parsers retain the complete input in `raw_event` and set a source-specific
+`parser_name` plus normalizer `parser_version`. Generic syslog maps to the OCSF
+Base Event (`0`) because syslog is a transport format and its message may
+describe many different event classes. Firewall events map to Network Activity
+(`4001`), and web-server access events map to HTTP Activity (`4002`). These are
+source-level mappings; vendor-specific formats outside the listed shapes need
+a source adapter or preprocessing before ingestion.
+
+### OCSF output and retained events
+
+The backend uses OCSF schema version `1.9.0`. After normalizing each request,
+it retains the normalized record and OCSF event in PostgreSQL's
+`ingested_events` table. Process events with a PID, supported action, and user
+context map to Process Activity (`1007`); supported FIM events with a file path,
+action, and user context map to File System Activity (`1001`). Events missing
+required actor context, or without a supported action, map to OCSF Base Event
+(`0`) rather than inventing an actor. The device type defaults to desktop
+(`OCSF_DEVICE_TYPE_ID=2`); set it to the matching OCSF endpoint type for your
+environment (`1` server, `2` desktop, `3` laptop, `4` tablet, `5` mobile; see
+the [OCSF endpoint type definitions](https://github.com/ocsf/ocsf-schema/blob/v1.9.0/objects/endpoint.json)).
+File type defaults to Regular File (`1`) when source telemetry does not
+identify a folder or special file. Events that include the observed device
+declare the OCSF `host` profile in metadata. The original input remains inside
+`normalized_event.raw_event`; OCSF records retain it in `raw_data` for generic
+events or in `unmapped.raw_event` for mapped process/file events.
+
+The read endpoint is `GET /api/events/normalized`; it accepts `limit` (1–500,
+default 100) and an optional `agent_id` filter. Send `EVENT_READ_KEY` in the
+`X-Event-Read-Key` header. The database migration enables PostgreSQL row-level
+security on the retained-event table without granting direct client policies;
+the backend database connection must use an authorized server-side role. Apply
+the migrations before starting the updated API. `EVENT_RETENTION_DAYS` defaults to
+30 and must be at least 1. A background task removes records based on their
+database receipt time at startup and every 24 hours. This table retains event
+payloads, which can contain sensitive information; restrict database access
+and choose a retention period that meets your operational and legal needs.
+
+The local Pydantic checks enforce required base fields, supported class IDs,
+activity IDs, type UID calculations, and key nested-object requirements. For a
+full check against the official released schema, download the OCSF Toolkit and
+compiled OCSF 1.9.0 schema, write an event returned by
+`GET /api/events/normalized` to a JSON file, then run:
+
+```powershell
+ocsf-toolkit --schema .\ocsf-schema-v1.9.0.json --event .\event.json --validate --report-output -
+```
+
+The official toolkit validates an event against a compiled schema; local model
+checks alone do not certify full schema conformance.
 
 The normalizer is unit/API-tested with representative Sysmon-shaped records.
 An earlier 10-minute check on 2026-10-22 found Event ID 1 process events but
@@ -418,10 +637,6 @@ test, since Fluent Bit tracks read offsets in its SQLite state databases.
   other Windows records remain generic logs.
 - Connection refused or timeout means the backend is not reachable at the
   configured host and port.
-- If Alembic or the backend reports that it cannot resolve the database host,
-  confirm the exact `DATABASE_URL` hostname in the database provider settings
-  and verify DNS/network access from this computer. Do not start collection
-  until the backend can connect to the database.
 - `cannot increase buffer` or failed HTTP flush messages mean a response or
   request failed to flush. Check the backend terminal at the matching time for
   the actual error, and do not assume the event was delivered unless Fluent
@@ -500,18 +715,71 @@ disk failure, and lost responses can still cause loss or duplicates.
 | `GET` | `/api/health` | API health alias | None |
 | `POST` | `/api/events` | Submit an agent event batch | `X-API-Key` |
 | `POST` | `/api/events/fluent-bit` | Ingest Fluent Bit JSON event records | `X-API-Key`, `agent-id`, `hostname` |
-| `GET` | `/api/detection/agents` | List known agents | None currently |
-| `GET` | `/api/detection/alerts` | List detection alerts | None currently |
-| `GET` | `/api/stats` | Dashboard statistics (mock data) | None |
-| `GET` | `/api/alerts` | Detection alerts from PostgreSQL | None currently |
-| `PATCH` | `/api/alerts/{id}` | Persist an alert status change | None currently |
-| `GET` | `/api/cases` | Cases from PostgreSQL | None currently |
-| `POST` | `/api/cases` | Create a persistent case | None currently |
-| `PATCH` | `/api/cases/{id}` | Persist case status, owner, or note changes | None currently |
-| `GET` | `/api/stream` | Server-Sent Events dashboard feed | None |
+| `GET` | `/api/events/normalized` | Read retained normalized and mapped OCSF events | `X-Event-Read-Key` |
+| `GET` | `/api/detection/agents` | List known agents | Analyst/admin Bearer token |
+| `GET` | `/api/detection/alerts` | List detection alerts | Analyst/admin Bearer token |
+| `GET` | `/api/stats` | Dashboard statistics (case counts are database-backed; remaining demo metrics are sample data) | Analyst/admin Bearer token |
+| `GET` | `/api/alerts` | Detection alerts from PostgreSQL | Analyst/admin Bearer token |
+| `PATCH` | `/api/alerts/{id}` | Persist alert status and record history | Analyst/admin Bearer token |
+| `PATCH` | `/api/alerts/{id}/case` | Link or unlink an alert to a case | Analyst/admin Bearer token |
+| `GET` | `/api/alerts/{id}/history` | Read alert status and audit history | Analyst/admin Bearer token |
+| `GET` | `/api/cases` | Cases from PostgreSQL | Analyst/admin Bearer token |
+| `POST` | `/api/cases` | Create a persistent case | Analyst/admin Bearer token |
+| `PATCH` | `/api/cases/{id}` | Persist case status, owner, or note changes | Analyst/admin Bearer token |
+| `GET` | `/api/cases/{id}/history` | Read case history and audit events | Analyst/admin Bearer token |
+| `POST` | `/api/cases/{id}/evidence` | Add an HTTP(S) evidence reference | Analyst/admin Bearer token |
+| `GET` | `/api/audit` | Read the latest identity-attributed workflow audit events | Analyst/admin Bearer token |
+| `GET` | `/api/integrations/status` | Report server-side AbuseIPDB and shuffle configuration state | Analyst/admin Bearer token |
+| `POST` | `/api/threat-intel/abuseipdb` | Explicitly look up and cache a public IP; private/non-public IPs are rejected | Analyst/admin Bearer token |
+| `POST` | `/api/response-actions` | Submit a typed-confirmed IP-block or enrolled-host isolation request to shuffle | Analyst/admin Bearer token |
+| `GET` | `/api/stream` | Server-Sent Events dashboard feed | Analyst/admin Bearer token |
+
+Correlation windows, sequence stages, process-local state caps, worker-sharing
+limitations, risk decay, incident deduplication, and synthetic-event behavior
+are described in [`backend/docs/phase4_correlation.md`](backend/docs/phase4_correlation.md).
 
 Dashboard endpoints and other routes are listed in the project's README and
-in the interactive API docs at `/docs`.
+in the interactive API docs at `/docs`. Dashboard state retains the existing
+frontend response contracts. Search and playbook execution remain prototypes;
+AbuseIPDB lookups and confirmed shuffle response requests use the configured
+server integrations described below. Old block/isolation simulation routes
+return HTTP 410.
+
+### Test the case workflow
+
+1. Sign in to the frontend with a Keycloak account that has the `analyst` or
+   `admin` realm role.
+2. In **Cases**, create a case. In **Alerts**, open an alert and select that
+   case under **Linked case**. Confirm the alert appears in the case details.
+3. Change the alert status, then change the case status or owner and add a
+   note. Add an HTTP(S) evidence URL reference to the case.
+4. Check the alert and case **Status & audit history** sections. Entries should
+   show the Keycloak username; notes and evidence references should show their
+   creator.
+5. Refresh the app or restart the backend and confirm the case, linked alert,
+   evidence, and history remain. `/api/audit` returns the latest global events
+   for an authenticated analyst/admin.
+
+History is recorded from the migration onward; existing cases and alerts are
+not backfilled with historical status changes or actor identities.
+
+### Threat intelligence and SOAR
+
+AbuseIPDB lookup remains analyst-initiated and only sends globally routable IPs
+to the provider. Private, reserved, loopback, and documentation ranges are
+rejected before external lookup.
+
+For SOAR configuration and the Shuffle webhook/API modes, use the [Shuffle
+integration guide](docs/soar/SHUFFLE_INTEGRATION.md). The SOAR UI defaults to
+dry-run. Real response actions require server-side target checks and an
+independent approver; use native mode for destructive actions. A provider 2xx
+means `accepted`, not `completed`.
+
+Deployment guidance is in [SOAR deployment notes](docs/soar/DEPLOYMENT.md), and
+residual risks are documented in the [SOAR threat model](docs/soar/THREAT_MODEL.md).
+
+The old `/api/block/{value}` and `/api/assets/{id}/isolate` simulation routes
+return HTTP 410 and do not change app state.
 
 ## Persistence and security notes
 
@@ -524,9 +792,10 @@ in the interactive API docs at `/docs`.
 - Do not expose `DATABASE_URL` or `SIEM_KEY` to the frontend, logs, screenshots,
   or source control.
 - The frontend must not use a Supabase service-role key.
-- Before deployment, implement analyst authentication, role checks, and
-  security-sensitive audit logging; add narrowly scoped policies as appropriate
-  for any Supabase Data API access.
+- Analyst API actions record the authenticated Keycloak subject and username
+  for case creation/changes, alert status changes, case links, notes, and
+  evidence references. Per-case authorization, audit retention/tamper
+  protection, and external audit shipping still need production design.
 
 ## Tests
 

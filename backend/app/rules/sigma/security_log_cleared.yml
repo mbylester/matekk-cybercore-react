@@ -1,0 +1,34 @@
+title: Windows Security audit log cleared
+id: 00000000-0000-4000-8000-000000004306
+rule_id: 4306
+description: Detects clearing of the Windows Security audit log.
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references: []
+falsepositives:
+  - Authorized administration or software maintenance matching the behavior.
+tags:
+  - attack.t1070.001
+
+level: high
+logsource:
+  product: windows
+  service: security
+  category: system_clear
+detection:
+  selection:
+    EventID: '1102'
+  condition: selection
+mitre:
+  id: T1070.001
+  name: Clear Windows Event Logs
+required_fields:
+  - EventID
+  - SubjectUserName
+severity_rationale: "High: intentional clearing removes audit history and can impair investigation, though authorized maintenance must be considered."
+benign_explanations:
+  - An authorized administrator may clear logs during approved maintenance or incident response.
+tuning:
+  - Preserve the event immediately in remote storage and validate the initiating account and maintenance record.

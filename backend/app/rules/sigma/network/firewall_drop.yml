@@ -1,0 +1,34 @@
+title: Firewall dropped connection
+id: 00000000-0000-4000-8000-000000005023
+rule_id: 5023
+description: Detects dropped firewall connections.
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1046/
+falsepositives: [Blocked scans, unauthorized access attempts, normal firewall noise.]
+tags:
+  - attack.t1046
+level: low
+severity_override: 3
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection:
+    action: drop
+  condition: selection
+required_fields: [src_ip, dst_port, action]
+severity_rationale: Dropped inbound connections may indicate scanning or unauthorized access.
+benign_explanations: [Blocked background internet noise.]
+tuning: [Filter trusted scanners and known benign sources.]
+known_evasions:
+  - Allowed connections and firewall events not forwarded to the collector are not detected.
+confidence_rationale: Low confidence because dropped firewall traffic is common and does not establish successful service discovery.
+mitre: {id: T1046, name: Network Service Discovery}
+test_events:
+  positive: phase3.5023.positive
+  negative: phase3.5023.negative

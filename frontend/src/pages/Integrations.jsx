@@ -1,71 +1,77 @@
 import { useEffect, useState } from "react";
-import { Grid, Box, Typography, Button, Switch, Stack, CircularProgress } from "@mui/material";
+import { Alert, Grid, Stack, Typography } from "@mui/material";
 import HubIcon from "@mui/icons-material/HubOutlined";
-import CheckIcon from "@mui/icons-material/CheckCircleOutline";
-import SpeedIcon from "@mui/icons-material/SpeedOutlined";
 import Layout from "../components/Layout.jsx";
-import StatCard from "../components/StatCard.jsx";
 import Panel from "../components/Panel.jsx";
-import { Pill } from "../components/DataGrid.jsx";
-import { useToast } from "../context/Toast.jsx";
-import { socApi } from "../services/socApi.js";
-import { useLive } from "../context/LiveContext.jsx";
+import { api } from "../api/client.js";
+import { useLiveConnection } from "../context/LiveContext.jsx";
 import { colors } from "../theme.js";
 
-const stColor = s => (s === "connected" ? colors.ok : s === "degraded" ? colors.warn : colors.crit);
-
 export default function Integrations({ onOpenPalette }) {
-  const [items, setItems] = useState([]);
-  const [busy, setBusy] = useState(null);
-  const { connected } = useLive();
-  const toast = useToast();
-  useEffect(() => { socApi.getIntegrations().then(result => setItems(result.data)); }, []);
-  const put = u => setItems(prev => prev.map(x => (x.id === u.id ? u : x)));
+  const [status, setStatus] = useState(null);
+  const [error, setError] = useState("");
+  const { connected } = useLiveConnection();
 
-  async function test(i) {
-    setBusy(i.id);
-    try { const u = await socApi.testIntegration(i.id); put(u); toast(`${u.name}: ${u.status} (${u.latencyMs} ms)`, { severity: u.status === "connected" ? "success" : "warning" }); }
-    catch { toast(`${i.name} is disabled. Enable it first.`, { severity: "error" }); }
-    finally { setBusy(null); }
-  }
-  async function toggle(i) { put(await socApi.toggleIntegration(i.id)); }
+  useEffect(() => {
+    api.integrationStatus()
+      .then(setStatus)
+      .catch(loadError => setError(loadError instanceof Error ? loadError.message : "Could not load integration status."));
+  }, []);
 
-  const live = items.filter(i => i.enabled && i.latencyMs);
-  const avg = live.length ? Math.round(live.reduce((s, i) => s + i.latencyMs, 0) / live.length) : 0;
+  const providers = [
+    {
+      name: "AbuseIPDB",
+      category: "Threat intelligence",
+      configured: status?.threatIntel?.configured,
+      description: "Explicit lookups of public IPs only. Requests include the selected IP and are cached for 24 hours.",
+      setup: "Set ABUSEIPDB_API_KEY in backend/.env. No indicator is submitted automatically."
+    },
+    {
+      name: "shuffle",
+      category: "Response orchestration",
+      configured: status?.response?.configured,
+      description: "Confirmed IP-block and managed-host isolation requests are sent to a configured shuffle webhook.",
+      setup: status?.response?.configurationError || "Webhook is configured. Each action requires analyst authorization, a reason, and typing EXECUTE."
+    }
+  ];
 
   return (
-    <Layout title="Integrations" subtitle="Connector health for the SIEM, SOAR, EDR, case management and threat intel stack" connected={connected} onOpenPalette={onOpenPalette}>
-      <Grid container spacing={2} sx={{ mb: 2.5 }}>
-        <Grid item xs={12} sm={4}><StatCard label="Connected" value={`${items.filter(i => i.status === "connected").length}/${items.length}`} hint="healthy connectors" icon={<CheckIcon sx={{ fontSize: 16 }} />} tone={colors.ok} /></Grid>
-        <Grid item xs={12} sm={4}><StatCard label="Avg latency" value={`${avg} ms`} hint="enabled connectors" icon={<SpeedIcon sx={{ fontSize: 16 }} />} tone={colors.accent} /></Grid>
-        <Grid item xs={12} sm={4}><StatCard label="Events / day" value={items.reduce((s, i) => s + i.eventsPerDay, 0).toLocaleString()} hint="across all sources" icon={<HubIcon sx={{ fontSize: 16 }} />} tone={colors.accent2} /></Grid>
-      </Grid>
+    <Layout title="Integrations" subtitle="Server-side threat intelligence and confirmed response actions" connected={connected} onOpenPalette={onOpenPalette}>
+      <Alert severity="info" sx={{ mb: 2 }}>
+        Provider credentials stay on the backend. Public-IP lookups are user initiated; private and non-public IPs are rejected. shuffle accepts workflow requests, but its execution and target state must be verified in shuffle and the managed control.
+      </Alert>
+      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
       <Grid container spacing={2}>
-        {items.map(i => (
-          <Grid item xs={12} md={6} key={i.id}>
-            <Panel sx={{ opacity: i.enabled ? 1 : 0.65 }}>
-              <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 1.6 }}>
-                <Box>
-                  <Typography sx={{ fontSize: 11, color: colors.accent, fontWeight: 800, letterSpacing: "0.03em" }}>{i.category}</Typography>
-                  <Typography sx={{ fontSize: 16, fontWeight: 700 }}>{i.name}</Typography>
-                  <Typography sx={{ fontSize: 11.5, color: colors.textFaint }}>Version {i.version}</Typography>
-                </Box>
-                <Stack alignItems="flex-end" gap={0.6}>
-                  <Pill label={i.status} color={stColor(i.status)} />
-                  <Switch size="small" checked={i.enabled} onChange={() => toggle(i)} />
-                </Stack>
+        {providers.map(provider => (
+          <Grid item xs={12} md={6} key={provider.name}>
+            <Panel>
+              <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={2}>
+                <div>
+                  <Typography sx={{ fontSize: 10.5, color: colors.accent, fontWeight: 800, letterSpacing: "0.08em" }}>
+                    {provider.category.toUpperCase()}
+                  </Typography>
+                  <Typography sx={{ mt: 0.4, fontSize: 17, fontWeight: 700 }}>{provider.name}</Typography>
+                </div>
+                <Typography role="status" sx={{ color: provider.configured ? colors.ok : colors.warn, fontSize: 12, fontWeight: 700 }}>
+                  {provider.configured ? "CONFIGURED" : status ? "NOT CONFIGURED" : "CHECKING"}
+                </Typography>
               </Stack>
-              <Grid container spacing={2} alignItems="center">
-                <Grid item xs={4}><Typography sx={{ fontSize: 11, color: colors.textFaint }}>Latency</Typography><Typography sx={{ fontWeight: 800, fontSize: 18 }}>{i.latencyMs ? `${i.latencyMs} ms` : "—"}</Typography></Grid>
-                <Grid item xs={4}><Typography sx={{ fontSize: 11, color: colors.textFaint }}>Events per day</Typography><Typography sx={{ fontWeight: 800, fontSize: 18 }}>{i.eventsPerDay.toLocaleString()}</Typography></Grid>
-                <Grid item xs={4}><Typography sx={{ fontSize: 11, color: colors.textFaint }}>Last sync</Typography><Typography sx={{ fontWeight: 700, fontSize: 12.5 }}>{new Date(i.lastSync).toLocaleTimeString()}</Typography></Grid>
-              </Grid>
-              <Stack direction="row" justifyContent="flex-end" sx={{ mt: 1.6 }}>
-                <Button size="small" variant="outlined" disabled={busy === i.id} onClick={() => test(i)} startIcon={busy === i.id ? <CircularProgress size={14} /> : null}>Test connection</Button>
-              </Stack>
+              <Typography sx={{ mt: 1.5, fontSize: 13, color: colors.textDim }}>{provider.description}</Typography>
+              <Typography sx={{ mt: 1, fontSize: 12, color: colors.textFaint }}>{provider.setup}</Typography>
             </Panel>
           </Grid>
         ))}
+        <Grid item xs={12}>
+          <Panel>
+            <Stack direction="row" gap={1} alignItems="center">
+              <HubIcon sx={{ color: colors.accent }} />
+              <Typography sx={{ fontSize: 14, fontWeight: 700 }}>Other connectors</Typography>
+            </Stack>
+            <Typography sx={{ mt: 0.8, fontSize: 12, color: colors.textFaint }}>
+              Other connector cards and reference metrics have not been enabled as live integrations.
+            </Typography>
+          </Panel>
+        </Grid>
       </Grid>
     </Layout>
   );

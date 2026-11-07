@@ -1,21 +1,25 @@
-import { useEffect, useState } from "react";
-import { Routes, Route } from "react-router-dom";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Routes, Route, Navigate } from "react-router-dom";
 import { LiveProvider } from "./context/LiveContext.jsx";
 import CommandPalette from "./components/CommandPalette.jsx";
-import Dashboard from "./pages/Dashboard.jsx";
-import Alerts from "./pages/Alerts.jsx";
-import Cases from "./pages/Cases.jsx";
-import Search from "./pages/Search.jsx";
-import ThreatMap from "./pages/ThreatMap.jsx";
-import Mitre from "./pages/Mitre.jsx";
-import ThreatIntel from "./pages/ThreatIntel.jsx";
-import Assets from "./pages/Assets.jsx";
-import Playbooks from "./pages/Playbooks.jsx";
-import Integrations from "./pages/Integrations.jsx";
-import NistCsf from "./pages/NistCsf.jsx";
-import Settings from "./pages/Settings.jsx";
-import DetectionAgents from "./pages/DetectionAgents.jsx";
 import { ConsoleSettingsProvider } from "./context/ConsoleSettings.jsx";
+
+const Dashboard = lazy(() => import("./pages/Dashboard.jsx"));
+const Alerts = lazy(() => import("./pages/Alerts.jsx"));
+const Cases = lazy(() => import("./pages/Cases.jsx"));
+const Search = lazy(() => import("./pages/Search.jsx"));
+const ThreatMap = lazy(() => import("./pages/ThreatMap.jsx"));
+const Mitre = lazy(() => import("./pages/Mitre.jsx"));
+const ThreatIntel = lazy(() => import("./pages/ThreatIntel.jsx"));
+const Assets = lazy(() => import("./pages/Assets.jsx"));
+const Playbooks = lazy(() => import("./pages/Playbooks.jsx"));
+const Soar = lazy(() => import("./pages/Soar.jsx"));
+const WorkflowBuilder = lazy(() => import("./pages/WorkflowBuilder.jsx"));
+const NistCsf = lazy(() => import("./pages/NistCsf.jsx"));
+const Settings = lazy(() => import("./pages/Settings.jsx"));
+const DetectionCenter = lazy(() => import("./pages/DetectionCenter.jsx"));
+const Operations = lazy(() => import("./pages/Operations.jsx"));
+const Reconnaissance = lazy(() => import("./pages/Reconnaissance.jsx"));
 
 export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -35,21 +39,29 @@ export default function App() {
     <LiveProvider>
       <ConsoleSettingsProvider>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <Suspense fallback={<div role="status" style={{ padding: 24, color: "#8FA8C4" }}>Loading SOC console…</div>}>
       <Routes>
         <Route path="/" element={<Dashboard onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/threat-map" element={<ThreatMap onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/alerts" element={<Alerts onOpenPalette={() => setPaletteOpen(true)} />} />
-        <Route path="/detection-agents" element={<DetectionAgents onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/attacker-detection" element={<DetectionCenter onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/detection-agents" element={<Navigate to="/attacker-detection?view=agents" replace />} />
         <Route path="/cases" element={<Cases onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/search" element={<Search onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/nist-csf" element={<NistCsf onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/mitre" element={<Mitre onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/reconnaissance" element={<Reconnaissance onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/threat-intel" element={<ThreatIntel onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/assets" element={<Assets onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/playbooks" element={<Playbooks onOpenPalette={() => setPaletteOpen(true)} />} />
-        <Route path="/integrations" element={<Integrations onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/integrations" element={<Navigate to="/" replace />} />
+        <Route path="/soar" element={<Soar onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/workflow-builder" element={<WorkflowBuilder onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/settings" element={<Settings onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/operations" element={<Operations onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
       </ConsoleSettingsProvider>
     </LiveProvider>
   );

@@ -95,11 +95,11 @@ export const socApi = {
   getOverview: () => read(api.overview, () => demoOverview),
   getSearch: async query => {
     try {
-      return { data: await api.search(query), source: "demo", error: null };
+      return { data: await api.search(query), source: "postgresql", error: null };
     } catch (error) {
       return {
         data: { query, tookMs: 0, results: [] },
-        source: "demo",
+        source: "unavailable",
         error: error instanceof Error ? error.message : String(error)
       };
     }
@@ -117,9 +117,7 @@ export const socApi = {
   }),
   testIntegration: id => api.testIntegration(id),
   toggleIntegration: id => api.toggleIntegration(id),
-  isolateAsset: id => api.isolateAsset(id),
   runPlaybook: (id, runId, steps) => api.runPlaybook(id, runId, steps),
-  toggleBlock: value => api.toggleBlock(value),
   createCase: body => api.createCase(body),
   updateCase: (id, changes) => api.updateCase(id, changes),
   getAnalystNames: async () => {

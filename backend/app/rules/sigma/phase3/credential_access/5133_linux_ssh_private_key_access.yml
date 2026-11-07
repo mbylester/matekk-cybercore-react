@@ -1,0 +1,42 @@
+title: Audit record references an SSH private key
+id: ec55bc74-b0a6-5e86-923d-ecac4491634e
+rule_id: 5133
+description: Surfaces Linux audit records referencing a common SSH private-key filename.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1552.004/
+falsepositives:
+  - Interactive SSH and approved backup or key-management tools.
+tags:
+  - attack.t1552.004
+level: high
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection:
+    log|contains: .ssh/id_rsa
+  condition: selection
+mitre:
+  id: T1552.004
+  name: Private Keys
+required_fields:
+  - log
+severity_rationale:
+  - Private-key access can expose credentials, but normal SSH clients read keys routinely.
+benign_explanations:
+  - Interactive SSH and approved backup or key-management tools.
+tuning:
+  - Correlate process, user, remote connection, and file owner; avoid alerting on expected ssh 
+    clients.
+known_evasions:
+  - Other key names, formats, and unmonitored home directories are not covered.
+test_events:
+  positive: phase3.5133.positive
+  negative: phase3.5133.negative
+confidence_rationale: 'Low confidence: audit record references an ssh private key is a weak standalone
+  indicator and intent requires host, identity, or sequence context.'

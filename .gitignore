@@ -2,11 +2,20 @@ node_modules/
 dist/
 .venv/
 .pytest_cache/
+soar-pytest-cache/
 __pycache__/
 *.py[cod]
 .env
+.env.keycloak
+/backend/monitoring/prometheus/metrics-token.local
 .DS_Store
+# local application data
+backend/data/*.db*
+backend/data/attacker-history.json
+backend/uploads/
+
 collector/storage/
+/storage/
 collector/data/*.jsonl
 *.sqlite
 *.sqlite-shm

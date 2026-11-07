@@ -1,36 +1,316 @@
 import re
 import time
+from datetime import datetime, timezone
+from typing import Any
 
-SYSMON_FIELD_PATTERN = re.compile(r"^(\w+):\s*(.*)$", re.MULTILINE)
+from .source_parsers import (
+    parse_firewall_record,
+    parse_syslog_record,
+    parse_web_access_record,
+)
+
+SYSMON_FIELD_PATTERN = re.compile(r"^([^:\r\n]+):[ \t]*(.*)$", re.MULTILINE)
+NORMALIZER_VERSION = "1.1.0"
+STRUCTURED_EVENT_METADATA = {
+    "source", "source_type", "event_time", "ts", "timestamp", "time",
+    "log", "message", "hostname", "host", "event_id", "EventID",
+    "user", "User", "src_ip", "source_ip", "SourceIp", "dst_ip",
+    "destination_ip", "DestinationIp", "action", "fields", "parser_name",
+    "parser_version", "raw_event",
+}
 
 
-def parse_sysmon_message(message: str) -> dict:
-    """Parse Sysmon's 'Key: Value' block into a dict."""
+def parse_sysmon_message(message: str) -> dict[str, str]:
+    """Parse Sysmon's ``Key: Value`` message block into fields."""
     if not message:
         return {}
-    return {k: v.strip() for k, v in SYSMON_FIELD_PATTERN.findall(message)}
+    return {key: value.strip() for key, value in SYSMON_FIELD_PATTERN.findall(message)}
 
 
-def normalize_event(rec: dict) -> dict:
-    """Turn a raw winlog/tail record into a dict matching one of
-    LogEvent / FimEvent / ProcessEvent, keyed by 'source'."""
-    event_id = str(rec.get("EventID") or rec.get("event_id") or "")
-    message = rec.get("Message") or rec.get("message") or ""
-    ts = rec.get("timestamp") or rec.get("time") or time.time()
+def _first_value(*values: Any) -> Any:
+    return next((value for value in values if value not in (None, "")), None)
 
-    # Sysmon Event ID 1: Process Create
-    if event_id == "1":
-        fields = parse_sysmon_message(message)
-        pid = fields.get("ProcessId")
+
+def _event_data_fields(value: Any) -> dict[str, Any]:
+    if isinstance(value, dict):
+        return dict(value)
+    if isinstance(value, list):
         return {
-            "source": "process",
-            "ts": ts,
-            "process_name": fields.get("Image"),
-            "command_line": fields.get("CommandLine") or fields.get("Image"),
-            "pid": int(pid) if pid and pid.isdigit() else None,
-            "user": fields.get("User"),
-            "action": "create",
+            str(item["Name"]): item["Value"]
+            for item in value
+            if isinstance(item, dict) and item.get("Name") is not None
         }
+    return {}
+
+
+def _canonicalize_event_fields(fields: dict[str, Any]) -> dict[str, Any]:
+    aliases = {
+        "logon type": "LogonType",
+        "ipaddress": "IpAddress",
+        "source network address": "IpAddress",
+        "sourceip": "SourceIp",
+        "source ip": "SourceIp",
+        "source-ip": "SourceIp",
+        "src-ip": "SourceIp",
+        "sourceaddress": "SourceIp",
+        "source address": "SourceIp",
+        "sourceipaddress": "SourceIp",
+        "source-ip-address": "SourceIp",
+        "clientip": "SourceIp",
+        "client ip": "SourceIp",
+        "client-ip": "SourceIp",
+        "client_addr": "SourceIp",
+        "clientaddress": "SourceIp",
+        "client address": "SourceIp",
+        "client-address": "SourceIp",
+        "remoteip": "SourceIp",
+        "remote ip": "SourceIp",
+        "remote-ip": "SourceIp",
+        "remote_addr": "SourceIp",
+        "remoteaddress": "SourceIp",
+        "remote address": "SourceIp",
+        "remote-address": "SourceIp",
+        "targetusername": "TargetUserName",
+        "target sid": "TargetSid",
+        "targetgroupsid": "TargetGroupSID",
+        "newprocessname": "Image",
+        "parentprocessname": "ParentImage",
+    }
+    canonical = dict(fields)
+    for key, value in fields.items():
+        target = aliases.get(key.casefold())
+        if target and target not in canonical:
+            canonical[target] = value
+    return canonical
+
+
+def _platform(rec: dict[str, Any], channel: Any) -> str | None:
+    value = rec.get("platform")
+    if isinstance(value, str) and value.strip():
+        return value.strip().casefold()
+    source_type = str(
+        _first_value(rec.get("source_type"), rec.get("source")) or ""
+    ).casefold()
+    if source_type in {
+        "web_server", "web-server", "apache", "nginx", "http_access",
+        "dns", "email", "firewall", "fw", "windows_firewall",
+    }:
+        return "generic"
+    if rec.get("class_uid") == 3002:
+        return "windows"
+    if isinstance(channel, str) and (
+        channel.casefold() in {"security", "system"}
+        or channel.casefold().startswith("microsoft-windows-")
+    ):
+        return "windows"
+    return None
+
+
+def _normalize_timestamp(value: Any) -> float:
+    if value is None:
+        return time.time()
+    if isinstance(value, str):
+        try:
+            return float(value)
+        except ValueError:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=timezone.utc)
+            return parsed.timestamp()
+    return float(value)
+
+
+def _normalized_record(
+    rec: dict[str, Any],
+    *,
+    source: str,
+    parser_name: str,
+    hostname: str | None,
+    event_id: str | int | None,
+    message: str,
+    raw_payload: dict[str, Any],
+    source_type: str | None = None,
+    event_time_override: Any = None,
+    fields: dict[str, Any] | None = None,
+    **event_fields: Any,
+) -> dict[str, Any]:
+    """Build the shared normalized envelope while preserving the raw input."""
+    fields = _canonicalize_event_fields(fields or {})
+    channel = _first_value(
+        rec.get("Channel"), rec.get("channel"), fields.get("Channel")
+    )
+    fields.setdefault("EventID", str(event_id) if event_id is not None else "")
+    if channel:
+        fields.setdefault("Channel", channel)
+    system = rec.get("System")
+    time_created = system.get("TimeCreated") if isinstance(system, dict) else None
+    system_time = (
+        time_created.get("SystemTime") if isinstance(time_created, dict) else None
+    )
+    timestamp = _normalize_timestamp(
+        _first_value(
+            event_time_override,
+            rec.get("event_time"),
+            rec.get("ts"),
+            rec.get("timestamp"),
+            rec.get("time"),
+            system_time,
+        )
+    )
+    event_time = (
+        datetime.fromtimestamp(timestamp, timezone.utc)
+        .isoformat(timespec="microseconds")
+        .replace("+00:00", "Z")
+    )
+    platform = _platform(rec, channel)
+    user = rec.get("user")
+    if isinstance(user, dict):
+        user = user.get("name")
+    src_endpoint = rec.get("src_endpoint")
+    if not isinstance(src_endpoint, dict):
+        src_endpoint = {}
+    logon_type = _first_value(rec.get("logon_type"), fields.get("LogonType"))
+
+    normalized = {
+        "source": source,
+        "source_type": source_type or source,
+        "event_time": event_time if platform == "windows" else timestamp,
+        "ts": timestamp,
+        "ingest_time": datetime.now(timezone.utc)
+        .isoformat(timespec="microseconds")
+        .replace("+00:00", "Z"),
+        "log": message,
+        "level": str(
+            _first_value(rec.get("level"), rec.get("Level"), fields.get("Level")) or ""
+        ),
+        "hostname": _first_value(hostname, rec.get("hostname"), rec.get("host")),
+        "event_id": str(event_id) if event_id is not None else None,
+        "channel": channel,
+        "platform": platform,
+        "synthetic": bool(rec.get("synthetic", False)),
+        "fields": fields,
+        "user": _first_value(fields.get("User"), user, rec.get("User")),
+        "logon_type": str(logon_type) if logon_type is not None else None,
+        "ip_address": _first_value(
+            rec.get("ip_address"),
+            rec.get("source_ip"),
+            rec.get("source_ip_address"),
+            rec.get("source-ip"),
+            rec.get("source-ip-address"),
+            rec.get("src-ip"),
+            rec.get("source_address"),
+            rec.get("client_ip"),
+            rec.get("client_addr"),
+            rec.get("client-address"),
+            rec.get("remote_ip"),
+            rec.get("remote_addr"),
+            rec.get("remote-address"),
+            src_endpoint.get("ip"),
+            fields.get("IpAddress"),
+            fields.get("SourceNetworkAddress"),
+            fields.get("SourceIp"),
+            fields.get("SourceAddress"),
+            fields.get("ClientIp"),
+            fields.get("ClientAddress"),
+            fields.get("RemoteIp"),
+            fields.get("RemoteAddress"),
+        ),
+        "target_user_name": _first_value(
+            rec.get("target_user_name"),
+            fields.get("TargetUserName"),
+            user,
+        ),
+        "src_ip": _first_value(
+            fields.get("SourceIp"),
+            fields.get("SourceAddress"),
+            fields.get("ClientIp"),
+            fields.get("ClientAddress"),
+            fields.get("RemoteIp"),
+            fields.get("RemoteAddress"),
+            rec.get("src_ip"),
+            rec.get("source_ip"),
+            rec.get("SourceIp"),
+            rec.get("source_ip_address"),
+            rec.get("source-ip"),
+            rec.get("source-ip-address"),
+            rec.get("src-ip"),
+            rec.get("source_address"),
+            rec.get("client_ip"),
+            rec.get("client_addr"),
+            rec.get("client-address"),
+            rec.get("remote_ip"),
+            rec.get("remote_addr"),
+            rec.get("remote-address"),
+            src_endpoint.get("ip"),
+            fields.get("IpAddress"),
+            fields.get("SourceNetworkAddress"),
+        ),
+        "dst_ip": _first_value(
+            fields.get("DestinationIp"), fields.get("DestinationAddress"),
+            rec.get("dst_ip"), rec.get("destination_ip"), rec.get("DestinationIp"),
+        ),
+        "action": _first_value(event_fields.get("action"), rec.get("action")),
+        "parser_name": parser_name,
+        "parser_version": NORMALIZER_VERSION,
+        "raw_event": dict(raw_payload),
+    }
+    normalized.update(event_fields)
+    return normalized
+
+
+def normalize_event(
+    rec: dict[str, Any],
+    hostname: str | None = None,
+    raw_event: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Convert a Fluent Bit record into the app's normalized event contract.
+
+    ``hostname`` is supplied by the trusted HTTP header. The original record is
+    retained in ``raw_event`` so future parsers or investigations can inspect
+    fields that this version does not normalize.
+    """
+    raw_payload = raw_event if raw_event is not None else rec
+    event_id = _first_value(rec.get("EventID"), rec.get("event_id"))
+    if event_id is not None:
+        event_id = str(event_id)
+
+    message = str(_first_value(rec.get("Message"), rec.get("message"), rec.get("log")) or "")
+    parsed_fields = parse_sysmon_message(message)
+    event_data = _event_data_fields(
+        _first_value(rec.get("EventData"), rec.get("event_data"))
+    )
+    fields = _canonicalize_event_fields({**parsed_fields, **event_data})
+    channel = _first_value(rec.get("Channel"), rec.get("channel"))
+    if event_id is not None:
+        fields["EventID"] = event_id
+    if channel:
+        fields["Channel"] = channel
+    if "EventData" in rec:
+        fields["EventData"] = rec["EventData"]
+    event_id_text = str(event_id) if event_id is not None else ""
+
+    # Sysmon Event ID 1: Process Create.
+    if event_id_text == "1":
+        process_id = fields.get("ProcessId")
+        image = fields.get("Image")
+        command_line = fields.get("CommandLine") or image
+        return _normalized_record(
+            rec,
+            source="process",
+            parser_name="sysmon",
+            hostname=hostname,
+            event_id=event_id,
+            message=message or str(rec),
+            raw_payload=raw_payload,
+            fields=fields,
+            process_name=image,
+            command_line=command_line,
+            pid=int(process_id) if process_id and process_id.isdigit() else None,
+            parent_process_name=fields.get("ParentImage"),
+            parent_process_id=fields.get("ParentProcessId"),
+            user=fields.get("User"),
+            action="create",
+        )
 
     # Sysmon Event IDs 2, 11, 23, and 26 report file metadata/create/delete activity.
     change_types = {
@@ -39,29 +319,126 @@ def normalize_event(rec: dict) -> dict:
         "23": "deleted",
         "26": "deleted",
     }
-    if event_id in change_types:
-        fields = parse_sysmon_message(message)
+    if event_id_text in change_types:
         file_path = fields.get("TargetFilename")
         if file_path:
-            return {
-                "source": "fim",
-                "ts": ts,
-                "file_path": file_path,
-                "change_type": change_types[event_id],
-                "user": fields.get("User"),
-            }
+            change_type = change_types[event_id_text]
+            return _normalized_record(
+                rec,
+                source="fim",
+                parser_name="sysmon",
+                hostname=hostname,
+                event_id=event_id,
+                message=f"{change_type}: {file_path}",
+                raw_payload=raw_payload,
+                fields=fields,
+                file_path=file_path,
+                change_type=change_type,
+                action=change_type,
+            )
 
-    # Preserve structured events already labeled by the FIM/process file inputs.
+    # Preserve structured records from the optional FIM/process JSONL inputs.
+    input_source = str(_first_value(rec.get("source_type"), rec.get("source")) or "").lower()
+
+    if input_source in {"syslog", "rfc3164", "rfc5424"}:
+        parsed = parse_syslog_record(rec, message)
+        return _normalized_record(
+            rec,
+            source="log",
+            source_type="syslog",
+            parser_name=parsed.pop("parser_name"),
+            hostname=_first_value(hostname, parsed.pop("hostname", None)),
+            event_id=_first_value(event_id, parsed.pop("syslog_message_id", None)),
+            message=str(parsed.pop("message", message)),
+            event_time_override=parsed.pop("event_time", None),
+            raw_payload=raw_payload,
+            fields=parsed,
+            **parsed,
+        )
+
+    if input_source in {"firewall", "fw", "windows_firewall"}:
+        parsed = parse_firewall_record(rec, message)
+        return _normalized_record(
+            rec,
+            source="log",
+            source_type="firewall",
+            parser_name=parsed.pop("parser_name"),
+            hostname=_first_value(hostname, parsed.pop("hostname", None)),
+            event_id=event_id,
+            message=str(parsed.pop("message", message)),
+            event_time_override=parsed.pop("event_time", None),
+            raw_payload=raw_payload,
+            fields=parsed,
+            **parsed,
+        )
+
+    if input_source in {"web_server", "web-server", "apache", "nginx", "http_access"}:
+        parsed = parse_web_access_record(rec, message)
+        return _normalized_record(
+            rec,
+            source="log",
+            source_type="web_server",
+            parser_name=parsed.pop("parser_name"),
+            hostname=_first_value(hostname, parsed.pop("hostname", None)),
+            event_id=event_id,
+            message=str(parsed.pop("message", message)),
+            event_time_override=parsed.pop("event_time", None),
+            raw_payload=raw_payload,
+            fields=parsed,
+            **parsed,
+        )
+
     source = rec.get("source")
     if source in {"fim", "process"}:
-        return {
-            **rec,
-            "ts": ts,
-        }
+        structured_message = _first_value(
+            rec.get("log"), rec.get("message"), rec.get("command_line"),
+            rec.get("command"), rec.get("process_name"),
+        )
+        if not structured_message and source == "fim":
+            change_type = rec.get("change_type")
+            file_path = rec.get("file_path")
+            if change_type and file_path:
+                structured_message = f"{change_type}: {file_path}"
 
-    # Everything else: PowerShell, Setup, Application channels, etc.
-    return {
-        "source": source or "log",
-        "ts": ts,
-        "log": message or str(rec),
-    }
+        return _normalized_record(
+            rec,
+            source=source,
+            parser_name=f"fluentbit_{source}_jsonl",
+            hostname=hostname,
+            event_id=event_id,
+            message=str(structured_message or ""),
+            raw_payload=raw_payload,
+            fields=rec,
+            **{
+                key: value
+                for key, value in rec.items()
+                if key not in STRUCTURED_EVENT_METADATA
+            },
+        )
+
+    # Everything else is retained as a generic event-log record.
+    generic_source = "process" if event_id_text == "4688" else source or "log"
+    generic_source_type = rec.get("source_type")
+    if source in (None, "log") and generic_source_type in {"dns", "email"}:
+        generic_source_type = str(generic_source_type)
+    else:
+        generic_source_type = None
+    return _normalized_record(
+        rec,
+        source=generic_source,
+        source_type=generic_source_type,
+        parser_name="windows_eventlog" if event_id is not None else "fluentbit_generic",
+        hostname=hostname,
+        event_id=event_id,
+        message=message or str(rec),
+        raw_payload=raw_payload,
+        fields=fields,
+        process_name=_first_value(fields.get("Image"), fields.get("NewProcessName")),
+        parent_process_name=_first_value(
+            fields.get("ParentImage"), fields.get("ParentProcessName")
+        ),
+        command_line=fields.get("CommandLine"),
+        user=_first_value(fields.get("User"), fields.get("SubjectUserName")),
+        script_block_text=fields.get("ScriptBlockText"),
+        script_block_id=fields.get("ScriptBlockId"),
+    )

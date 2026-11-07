@@ -28,6 +28,7 @@ for ($batchNumber = 0; $batchNumber -lt $Batches; $batchNumber++) {
         for ($index = 0; $index -lt $BatchSize; $index++) {
             @{
                 source = "log"
+                synthetic = $true
                 timestamp = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
                 message = "ingestion load probe $runId batch=$batchNumber record=$index"
                 level = "info"

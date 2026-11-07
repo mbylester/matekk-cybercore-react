@@ -1,0 +1,48 @@
+title: Repeated organization location and relationship page requests
+id: 52080000-0000-4000-8000-000000000008
+rule_id: 5208
+description: Correlates requests for public location and business relationship pages as a partial organization-information gathering signal.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1591/001/
+  - https://attack.mitre.org/techniques/T1591/002/
+falsepositives:
+  - Search engine crawlers, customers, vendors, and normal website navigation.
+tags:
+  - attack.t1591.001
+  - attack.t1591.002
+level: low
+logsource:
+  product: generic
+  service: webserver
+  category: web_access
+detection:
+  selection:
+    URL|re: '(?i)(/locations|/offices|/partners|/suppliers|/leadership|/about)(/|$|\?)'
+  condition: selection
+correlation:
+  field: SourceIp
+  count: 5
+  timeframe: 5m
+mitre:
+  id: T1591.001
+  name: "Gather Victim Org Information: Physical Locations"
+required_fields:
+  - SourceIp
+  - URL
+severity_rationale:
+  - Repeated requests to organization pages may indicate research but do not establish malicious intent.
+benign_explanations:
+  - Customers, vendors, job applicants, and search engine crawlers.
+tuning:
+  - Correlation counts matching requests, not unique page categories; baseline routine external traffic.
+  - Requires normalized web access events with source_type web_server and fields SourceIp and URL.
+known_evasions:
+  - Organization information acquired from public search engines, social networks, or other third parties is not visible here.
+confidence_rationale: Low confidence because public-page requests are indirect organization research signals.
+test_events:
+  positive: recon.5208.positive
+  negative: recon.5208.negative

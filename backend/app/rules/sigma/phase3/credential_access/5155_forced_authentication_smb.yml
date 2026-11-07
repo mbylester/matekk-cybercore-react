@@ -1,0 +1,47 @@
+title: Suspicious process initiates outbound SMB
+id: 5b9e59fc-c77b-5a2a-a58a-6c8c0bdb4ee4
+rule_id: 5155
+description: Surfaces selected script-host and proxy processes initiating Sysmon network connections to SMB.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1187/
+falsepositives:
+  - Administrative scripts and legitimate SMB client activity.
+tags:
+  - attack.t1187
+level: medium
+logsource:
+  product: windows
+  service: sysmon
+  category: network_connection
+detection:
+  selection:
+    EventID: '3'
+    DestinationPort: '445'
+    Image|endswith:
+      - rundll32.exe
+      - regsvr32.exe
+      - powershell.exe
+  condition: selection
+mitre:
+  id: T1187
+  name: Forced Authentication
+required_fields:
+  - EventID
+  - DestinationPort
+  - Image
+severity_rationale:
+  - Unexpected SMB connections from script and proxy processes can be consistent with forced-authentication activity.
+benign_explanations:
+  - Administrative scripts may access SMB resources.
+tuning:
+  - Correlate source process, destination host, user, and preceding file or RPC activity.
+known_evasions:
+  - This is a heuristic network signal, not proof of coercion; other processes and protocols are not covered.
+test_events:
+  positive: phase3.5155.positive
+  negative: phase3.5155.negative
+confidence_rationale: Low confidence because SMB connections from these processes can be legitimate and do not alone prove coercion.

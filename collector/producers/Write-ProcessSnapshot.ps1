@@ -14,6 +14,7 @@ while ($true) {
     Get-CimInstance Win32_Process | ForEach-Object {
         $event = @{
             ts = $capturedAt
+            platform = "windows"
             process_name = $_.Name
             command_line = $_.CommandLine
             pid = [int]$_.ProcessId

@@ -1,10 +1,108 @@
 {
-  "generated_at": "2026-11-06",
+  "generated_at": "2026-11-07",
   "attack_version": "16",
   "domain": "enterprise-attack",
   "description": "Rule mappings from the live rule catalog. Coverage state also requires referenced tests and configured collector telemetry.",
   "rules": [
     {
+      "id": 1001,
+      "name": "SSH authentication failed",
+      "mitre": "T1110.001",
+      "source": "linux log",
+      "fields": [
+        "log",
+        "src_ip",
+        "user"
+      ]
+    },
+    {
+      "id": 1001,
+      "name": "SSH authentication failed",
+      "mitre": "T1110.002",
+      "source": "linux log",
+      "fields": [
+        "log",
+        "src_ip",
+        "user"
+      ]
+    },
+    {
+      "id": 1001,
+      "name": "SSH authentication failed",
+      "mitre": "T1110.003",
+      "source": "linux log",
+      "fields": [
+        "log",
+        "src_ip",
+        "user"
+      ]
+    },
+    {
+      "id": 1001,
+      "name": "SSH authentication failed",
+      "mitre": "T1110.004",
+      "source": "linux log",
+      "fields": [
+        "log",
+        "src_ip",
+        "user"
+      ]
+    },
+    {
+      "id": 1002,
+      "name": "SSH login attempt with invalid user",
+      "mitre": "T1110.001",
+      "source": "linux log",
+      "fields": [
+        "log",
+        "src_ip",
+        "user"
+      ]
+    },
+    {
+      "id": 1002,
+      "name": "SSH login attempt with invalid user",
+      "mitre": "T1110.002",
+      "source": "linux log",
+      "fields": [
+        "log",
+        "src_ip",
+        "user"
+      ]
+    },
+    {
+      "id": 1002,
+      "name": "SSH login attempt with invalid user",
+      "mitre": "T1110.003",
+      "source": "linux log",
+      "fields": [
+        "log",
+        "src_ip",
+        "user"
+      ]
+    },
+    {
+      "id": 1002,
+      "name": "SSH login attempt with invalid user",
+      "mitre": "T1110.004",
+      "source": "linux log",
+      "fields": [
+        "log",
+        "src_ip",
+        "user"
+      ]
+    },
+    {
+      "id": 1003,
+      "name": "Direct root login over SSH",
+      "mitre": "T1021.004",
+      "source": "linux log",
+      "fields": [
+        "log",
+        "src_ip"
+      ]
+    },
+    {
       "id": 1100,
       "name": "SSH brute force: repeated failures from same source",
       "mitre": "T1110.001",
@@ -18,6 +116,26 @@
       "id": 1100,
       "name": "SSH brute force: repeated failures from same source",
       "mitre": "T1110.002",
+      "source": "linux log",
+      "fields": [
+        "log",
+        "ip"
+      ]
+    },
+    {
+      "id": 1100,
+      "name": "SSH brute force: repeated failures from same source",
+      "mitre": "T1110.003",
+      "source": "linux log",
+      "fields": [
+        "log",
+        "ip"
+      ]
+    },
+    {
+      "id": 1100,
+      "name": "SSH brute force: repeated failures from same source",
+      "mitre": "T1110.004",
       "source": "linux log",
       "fields": [
         "log",
@@ -46,6 +164,183 @@
         "IpAddress",
         "TargetUserName",
         "LogonType"
+      ]
+    },
+    {
+      "id": 1201,
+      "name": "Repeated Windows logon failures followed by success",
+      "mitre": "T1110.003",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "IpAddress",
+        "TargetUserName",
+        "LogonType"
+      ]
+    },
+    {
+      "id": 1201,
+      "name": "Repeated Windows logon failures followed by success",
+      "mitre": "T1110.004",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "IpAddress",
+        "TargetUserName",
+        "LogonType"
+      ]
+    },
+    {
+      "id": 2002,
+      "name": "sudo authentication failure",
+      "mitre": "T1548.003",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 4001,
+      "name": "Possible reverse shell",
+      "mitre": "T1059.004",
+      "source": "linux process",
+      "fields": [
+        "process_name",
+        "command_line"
+      ]
+    },
+    {
+      "id": 4002,
+      "name": "Download piped to shell",
+      "mitre": "T1105",
+      "source": "linux process",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 4003,
+      "name": "Possible crypto miner",
+      "mitre": "T1496",
+      "source": "linux process",
+      "fields": [
+        "process_name",
+        "command_line"
+      ]
+    },
+    {
+      "id": 4004,
+      "name": "SUID bit set via chmod",
+      "mitre": "T1548.001",
+      "source": "linux process",
+      "fields": [
+        "command_line"
+      ]
+    },
+    {
+      "id": 4102,
+      "name": "PowerShell script retrieves remote content and dynamically executes it",
+      "mitre": "T1059.001",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "Channel",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 4201,
+      "name": "Windows account created",
+      "mitre": "T1136.001",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "SubjectUserName",
+        "TargetUserName"
+      ]
+    },
+    {
+      "id": 4202,
+      "name": "Member added to the local Administrators group",
+      "mitre": "T1098",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "SubjectUserName",
+        "TargetSid",
+        "MemberName"
+      ]
+    },
+    {
+      "id": 4301,
+      "name": "Encoded or hidden PowerShell process",
+      "mitre": "T1059.001",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine",
+        "User"
+      ]
+    },
+    {
+      "id": 4302,
+      "name": "LOLBin process uses download or script execution arguments",
+      "mitre": "T1218",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine",
+        "User"
+      ]
+    },
+    {
+      "id": 4303,
+      "name": "Process accesses LSASS with high-privilege rights",
+      "mitre": "T1003.001",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "SourceImage",
+        "TargetImage",
+        "GrantedAccess",
+        "CallTrace",
+        "User"
+      ]
+    },
+    {
+      "id": 4304,
+      "name": "Windows service installed",
+      "mitre": "T1543.003",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ServiceName",
+        "ImagePath",
+        "AccountName"
+      ]
+    },
+    {
+      "id": 4305,
+      "name": "Scheduled task created",
+      "mitre": "T1053.005",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "SubjectUserName",
+        "TaskName",
+        "TaskContent"
+      ]
+    },
+    {
+      "id": 4306,
+      "name": "Windows Security audit log cleared",
+      "mitre": "T1070.001",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "SubjectUserName"
       ]
     },
     {
@@ -229,18 +524,746 @@
       ]
     },
     {
+      "id": 5023,
+      "name": "Firewall dropped connection",
+      "mitre": "T1046",
+      "source": "generic log",
+      "fields": [
+        "src_ip",
+        "dst_port",
+        "action"
+      ]
+    },
+    {
+      "id": 5101,
+      "name": "Built-in Administrator account logs in over RDP",
+      "mitre": "T1021.001",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "LogonType",
+        "TargetUserName"
+      ]
+    },
+    {
+      "id": 5102,
+      "name": "Remote interactive logon targets an unknown account",
+      "mitre": "T1110.001",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "LogonType",
+        "SubStatus"
+      ]
+    },
+    {
+      "id": 5102,
+      "name": "Remote interactive logon targets an unknown account",
+      "mitre": "T1110.002",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "LogonType",
+        "SubStatus"
+      ]
+    },
+    {
+      "id": 5102,
+      "name": "Remote interactive logon targets an unknown account",
+      "mitre": "T1110.003",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "LogonType",
+        "SubStatus"
+      ]
+    },
+    {
+      "id": 5102,
+      "name": "Remote interactive logon targets an unknown account",
+      "mitre": "T1110.004",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "LogonType",
+        "SubStatus"
+      ]
+    },
+    {
+      "id": 5103,
+      "name": "Process supplied alternate credentials",
+      "mitre": "T1078",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ProcessName"
+      ]
+    },
+    {
+      "id": 5104,
+      "name": "New-credentials network logon",
+      "mitre": "T1078",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "LogonType"
+      ]
+    },
+    {
+      "id": 5105,
+      "name": "Special privileges assigned at logon",
+      "mitre": "T1078",
+      "source": "windows log",
+      "fields": [
+        "EventID"
+      ]
+    },
+    {
+      "id": 5106,
+      "name": "Windows account enabled",
+      "mitre": "T1098",
+      "source": "windows log",
+      "fields": [
+        "EventID"
+      ]
+    },
+    {
+      "id": 5107,
+      "name": "Kerberos service ticket uses RC4",
+      "mitre": "T1558.003",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TicketEncryptionType"
+      ]
+    },
+    {
+      "id": 5108,
+      "name": "Kerberos account without pre-authentication",
+      "mitre": "T1558.004",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "PreAuthType"
+      ]
+    },
+    {
+      "id": 5109,
+      "name": "WMI process execution utility",
+      "mitre": "T1047",
+      "source": "windows process",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5110,
+      "name": "MSHTA launches remote or script content",
+      "mitre": "T1218.005",
+      "source": "windows process",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5111,
+      "name": "Regsvr32 references a scriptlet handler",
+      "mitre": "T1218.010",
+      "source": "windows process",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5112,
+      "name": "Rundll32 uses a script or URL handler",
+      "mitre": "T1218.011",
+      "source": "windows process",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5113,
+      "name": "Windows Installer references remote package",
+      "mitre": "T1218.007",
+      "source": "windows process",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5114,
+      "name": "Script host references remote content",
+      "mitre": "T1059.007",
+      "source": "windows process",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5115,
+      "name": "InstallUtil runs an uninstall action",
+      "mitre": "T1218.004",
+      "source": "windows process",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5116,
+      "name": "BITSAdmin creates a remote transfer",
+      "mitre": "T1197",
+      "source": "windows process",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5117,
+      "name": "MSBuild invoked on a user-writable project",
+      "mitre": "T1127.001",
+      "source": "windows process",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5118,
+      "name": "Office process launches a script interpreter",
+      "mitre": "T1059",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "ParentImage"
+      ]
+    },
+    {
+      "id": 5119,
+      "name": "Scheduled task contains script execution",
+      "mitre": "T1053.005",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TaskContent"
+      ]
+    },
+    {
+      "id": 5120,
+      "name": "Scheduled task action uses a user-writable path",
+      "mitre": "T1053.005",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TaskContent"
+      ]
+    },
+    {
+      "id": 5121,
+      "name": "New service image uses a user-writable path",
+      "mitre": "T1543.003",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ImagePath"
+      ]
+    },
+    {
+      "id": 5122,
+      "name": "Audit record references a cron configuration path",
+      "mitre": "T1053.003",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5123,
+      "name": "Audit record references a systemd unit path",
+      "mitre": "T1543.002",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5124,
+      "name": "Linux sudo starts an interactive root shell",
+      "mitre": "T1548.003",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5125,
+      "name": "PowerShell changes real-time protection settings",
+      "mitre": "T1562.001",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5126,
+      "name": "PowerShell references an endpoint-protection exclusion",
+      "mitre": "T1562.001",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5127,
+      "name": "PowerShell changes script-block logging policy",
+      "mitre": "T1562.001",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5128,
+      "name": "Audit record shows audit service disabled",
+      "mitre": "T1562.012",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5129,
+      "name": "Registry utility saves the SAM hive",
+      "mitre": "T1003.002",
+      "source": "windows process",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5130,
+      "name": "Directory services utility uses IFM mode",
+      "mitre": "T1003.003",
+      "source": "windows process",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5131,
+      "name": "Windows Credential Manager enumeration",
+      "mitre": "T1555.004",
+      "source": "windows process",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5132,
+      "name": "Audit record references the Linux shadow file",
+      "mitre": "T1003.008",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5133,
+      "name": "Audit record references an SSH private key",
+      "mitre": "T1552.004",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5134,
+      "name": "PsExec utility launched",
+      "mitre": "T1569.002",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5135,
+      "name": "Windows Remote Management provider process",
+      "mitre": "T1021.006",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5136,
+      "name": "Nltest queries domain controller discovery",
+      "mitre": "T1018",
+      "source": "windows process",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5137,
+      "name": "Net command enumerates domain administrators",
+      "mitre": "T1069.002",
+      "source": "windows process",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5138,
+      "name": "Sysmon reports a Run key value change",
+      "mitre": "T1547.001",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5139,
+      "name": "Taskkill targets an endpoint security process",
+      "mitre": "T1562.001",
+      "source": "windows process",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5140,
+      "name": "Vssadmin requests shadow-copy deletion",
+      "mitre": "T1490",
+      "source": "windows process",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5141,
+      "name": "Nmap network scanner execution",
+      "mitre": "T1046",
+      "source": "windows process",
+      "fields": [
+        "Image"
+      ]
+    },
+    {
+      "id": 5201,
+      "name": "Scanner user agent or sensitive web path",
+      "mitre": "T1595.002",
+      "source": "generic log",
+      "fields": [
+        "SourceIp"
+      ]
+    },
+    {
+      "id": 5202,
+      "name": "Repeated web not-found responses from one source",
+      "mitre": "T1595.003",
+      "source": "generic log",
+      "fields": [
+        "SourceIp",
+        "HTTPStatus"
+      ]
+    },
+    {
+      "id": 5203,
+      "name": "High-volume DNS queries from one source",
+      "mitre": "T1071.004",
+      "source": "generic log",
+      "fields": [
+        "SourceIp",
+        "DNSQuery"
+      ]
+    },
+    {
+      "id": 5204,
+      "name": "Inbound email with credential-harvesting URL indicators",
+      "mitre": "T1598.003",
+      "source": "generic log",
+      "fields": [
+        "EmailURL"
+      ]
+    },
+    {
+      "id": 5205,
+      "name": "Repeated sensitive-path requests from one web client",
+      "mitre": "T1594",
+      "source": "generic log",
+      "fields": [
+        "SourceIp",
+        "URL"
+      ]
+    },
+    {
+      "id": 5206,
+      "name": "Repeated host software information endpoint requests",
+      "mitre": "T1592.002",
+      "source": "generic log",
+      "fields": [
+        "SourceIp",
+        "URL"
+      ]
+    },
+    {
+      "id": 5207,
+      "name": "Repeated employee directory and contact page requests",
+      "mitre": "T1589.003",
+      "source": "generic log",
+      "fields": [
+        "SourceIp",
+        "URL"
+      ]
+    },
+    {
+      "id": 5208,
+      "name": "Repeated organization location and relationship page requests",
+      "mitre": "T1591.001",
+      "source": "generic log",
+      "fields": [
+        "SourceIp",
+        "URL"
+      ]
+    },
+    {
+      "id": 5209,
+      "name": "Inbound firewall source scans multiple destination IP addresses",
+      "mitre": "T1595.001",
+      "source": "generic log",
+      "fields": [
+        "SourceIp",
+        "DestinationIp",
+        "DestinationPort",
+        "Direction"
+      ]
+    },
+    {
+      "id": 5210,
+      "name": "Firewall source scans multiple destination ports on one host",
+      "mitre": "T1595.001",
+      "source": "generic log",
+      "fields": [
+        "SourceIp",
+        "DestinationIp",
+        "DestinationPort",
+        "Direction"
+      ]
+    },
+    {
+      "id": 5301,
+      "name": "Windows command shell execution",
+      "mitre": "T1059.003",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "process_name"
+      ]
+    },
+    {
+      "id": 5302,
+      "name": "Malicious file execution from temp",
+      "mitre": "T1204.002",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "process_name"
+      ]
+    },
+    {
+      "id": 5501,
+      "name": "Repeated Reads of User Documents by One Process",
+      "mitre": "T1005",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ObjectType",
+        "ObjectName",
+        "AccessMask",
+        "ProcessName"
+      ]
+    },
+    {
+      "id": 5502,
+      "name": "Repeated Reads from a Non-System Volume",
+      "mitre": "T1025",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ObjectName",
+        "AccessMask",
+        "ProcessName"
+      ]
+    },
+    {
+      "id": 5503,
+      "name": "High-Volume Network Share File Checks",
+      "mitre": "T1039",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ShareName",
+        "RelativeTargetName",
+        "SubjectUserName"
+      ]
+    },
+    {
+      "id": 5504,
+      "name": "Input Capture Parent Technique Roll-Up",
+      "mitre": "T1056",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5505,
+      "name": "Script References to Keyboard Hooking APIs",
+      "mitre": "T1056.001",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5506,
+      "name": "Script Reads GUI Input and Persists or Sends It",
+      "mitre": "T1056.002",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5507,
+      "name": "Script Collects Credential Fields and Posts Them to a Web Endpoint",
+      "mitre": "T1056.003",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5508,
+      "name": "Script Combines Credential APIs with Hooking Primitives",
+      "mitre": "T1056.004",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5509,
+      "name": "Data Staged Parent Technique Roll-Up",
+      "mitre": "T1074",
+      "source": "windows fim",
+      "fields": [
+        "EventID",
+        "TargetFilename",
+        "ProcessGuid"
+      ]
+    },
+    {
+      "id": 5510,
+      "name": "Repeated Archive or Data Writes to Local Staging Paths",
+      "mitre": "T1074.001",
+      "source": "windows fim",
+      "fields": [
+        "EventID",
+        "TargetFilename",
+        "ProcessGuid",
+        "Image"
+      ]
+    },
+    {
       "id": 9201,
       "name": "Office execution followed by download and scheduled task",
       "mitre": "T1053.005",
       "source": "correlation",
-      "fields": []
+      "fields": [
+        "Channel",
+        "CommandLine",
+        "EventID",
+        "Image",
+        "ParentCommandLine",
+        "ParentImage",
+        "ParentProcessGuid",
+        "ParentProcessId",
+        "ProcessGuid",
+        "ProcessId",
+        "ScriptBlockText",
+        "SubjectUserName",
+        "TaskContent",
+        "TaskName",
+        "User"
+      ]
     },
     {
       "id": 9201,
       "name": "Office execution followed by download and scheduled task",
       "mitre": "T1059.001",
       "source": "correlation",
-      "fields": []
+      "fields": [
+        "Channel",
+        "CommandLine",
+        "EventID",
+        "Image",
+        "ParentCommandLine",
+        "ParentImage",
+        "ParentProcessGuid",
+        "ParentProcessId",
+        "ProcessGuid",
+        "ProcessId",
+        "ScriptBlockText",
+        "SubjectUserName",
+        "TaskContent",
+        "TaskName",
+        "User"
+      ]
     },
     {
       "id": 9202,
@@ -248,63 +1271,66 @@
       "mitre": "T1218",
       "source": "correlation",
       "fields": [
-        "Image"
+        "CommandLine",
+        "EventID",
+        "Image",
+        "User"
       ]
     }
   ],
   "summary": {
-    "total_rules": 24,
-    "unique_techniques": 24,
+    "total_rules": 108,
+    "unique_techniques": 77,
     "total_techniques": 625,
-    "mapped_rules": 24,
-    "unmapped_rules": 0,
+    "mapped_rules": 105,
+    "unmapped_rules": 3,
     "invalid_mappings": [],
-    "covered": 22,
-    "telemetry_only": 33,
+    "covered": 57,
+    "telemetry_only": 0,
     "neither": 1,
-    "claimed_covered": 24,
-    "test_referenced_covered": 22,
-    "validated_covered": 22,
+    "claimed_covered": 77,
+    "test_referenced_covered": 57,
+    "validated_covered": 57,
     "attack_validated": 0,
     "independently_validated_covered": 0,
     "by_state": {
       "neither": 1,
-      "telemetry_only": 33,
-      "rule_without_test": 2,
-      "partial": 0,
-      "covered": 22,
-      "telemetry_unassessed": 567
+      "telemetry_only": 0,
+      "rule_without_test": 10,
+      "partial": 10,
+      "covered": 57,
+      "telemetry_unassessed": 547
     },
     "by_tactic": {
       "collection": {
         "total": 37,
-        "claimed_covered": 1,
+        "claimed_covered": 11,
         "validated_covered": 0
       },
       "command-and-control": {
         "total": 40,
-        "claimed_covered": 1,
-        "validated_covered": 1
+        "claimed_covered": 2,
+        "validated_covered": 2
       },
       "credential-access": {
         "total": 64,
-        "claimed_covered": 6,
-        "validated_covered": 5
+        "claimed_covered": 18,
+        "validated_covered": 12
       },
       "defense-evasion": {
         "total": 191,
-        "claimed_covered": 3,
-        "validated_covered": 3
+        "claimed_covered": 16,
+        "validated_covered": 16
       },
       "discovery": {
         "total": 46,
-        "claimed_covered": 1,
-        "validated_covered": 1
+        "claimed_covered": 4,
+        "validated_covered": 4
       },
       "execution": {
         "total": 36,
-        "claimed_covered": 4,
-        "validated_covered": 4
+        "claimed_covered": 10,
+        "validated_covered": 10
       },
       "exfiltration": {
         "total": 19,
@@ -313,32 +1339,32 @@
       },
       "impact": {
         "total": 27,
-        "claimed_covered": 3,
-        "validated_covered": 3
+        "claimed_covered": 4,
+        "validated_covered": 4
       },
       "initial-access": {
         "total": 21,
-        "claimed_covered": 0,
-        "validated_covered": 0
+        "claimed_covered": 1,
+        "validated_covered": 1
       },
       "lateral-movement": {
         "total": 23,
-        "claimed_covered": 2,
-        "validated_covered": 2
+        "claimed_covered": 3,
+        "validated_covered": 3
       },
       "persistence": {
         "total": 115,
-        "claimed_covered": 5,
-        "validated_covered": 5
+        "claimed_covered": 10,
+        "validated_covered": 10
       },
       "privilege-escalation": {
         "total": 104,
-        "claimed_covered": 7,
-        "validated_covered": 7
+        "claimed_covered": 12,
+        "validated_covered": 12
       },
       "reconnaissance": {
         "total": 44,
-        "claimed_covered": 0,
+        "claimed_covered": 8,
         "validated_covered": 0
       },
       "resource-development": {

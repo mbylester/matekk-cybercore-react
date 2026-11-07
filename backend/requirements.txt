@@ -12,4 +12,5 @@ httpx
 requests
 pyyaml
 pySigma>=0.11,<1.0
+manuf>=1.1.5,<2.0
 packaging>=24.1,<25.0

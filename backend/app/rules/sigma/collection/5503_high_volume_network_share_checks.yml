@@ -1,0 +1,51 @@
+title: High-Volume Network Share File Checks
+id: 5de5ac08-6513-4f13-8a3c-a654b3535503
+rule_id: 5503
+description: Correlates repeated detailed share access checks by one account; it is an SMB collection lead, not proof of file content reads.
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1039/
+  - https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-5145
+tags:
+  - attack.t1039
+level: medium
+logsource:
+  product: windows
+  service: security
+  category: audit
+detection:
+  selection:
+    EventID: '5145'
+    ShareName|re: '.+'
+    RelativeTargetName|re: '.+'
+    SubjectUserName|re: '.+'
+  condition: selection
+correlation:
+  field: SubjectUserName
+  count: 80
+  timeframe: 5m
+mitre:
+  id: T1039
+  name: Data from Network Shared Drive
+required_fields:
+  - EventID
+  - ShareName
+  - RelativeTargetName
+  - SubjectUserName
+severity_rationale:
+  - A burst of detailed share checks can indicate file-share discovery or collection; event 5145 alone does not identify a process or prove data transfer.
+benign_explanations:
+  - Backup, indexing, antivirus, file synchronization, document management, and RMM tools may enumerate shares.
+falsepositives:
+  - High-volume file servers and approved backup or synchronization jobs.
+tuning:
+  - Enable Audit Detailed File Share success; baseline per account, source address, server role, and share. Join event 5145 with endpoint process telemetry where available.
+known_evasions:
+  - Slow access, alternate file protocols, local caching, or use of a different account can evade the threshold.
+test_events:
+  positive: collection.5503.positive
+  negative: collection.5503.negative
+confidence_rationale: Low confidence because 5145 is account/share-level authorization telemetry and is not process-granular.

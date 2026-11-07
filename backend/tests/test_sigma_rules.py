@@ -737,8 +737,11 @@ def test_phase3_sigma_rules_match_positive_and_reject_negative_events(
 def phase3_rule_fixtures():
     from ruamel.yaml import YAML
 
-    fixture_path = Path(__file__).parent / "fixtures" / "phase3_events.yml"
-    return YAML(typ="safe").load(fixture_path)["events"]
+    fixture_dir = Path(__file__).parent / "fixtures"
+    yaml = YAML(typ="safe")
+    phase3 = yaml.load(fixture_dir / "phase3_events.yml")["events"]
+    collection = yaml.load(fixture_dir / "collection_events.yml")["events"]
+    return {**phase3, **collection}
 
 
 @pytest.fixture(scope="module")

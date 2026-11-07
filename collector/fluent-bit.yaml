@@ -81,6 +81,16 @@ pipeline:
       read_from_head: true
       storage.type: filesystem
 
+    - name: tail
+      tag: events.network_inventory
+      path: '${MATEKK_ROOT}\collector\data\network-neighbors.jsonl'
+      windows.path_encoding: utf8
+      refresh_interval: 30
+      parser: json
+      db: network-inventory.sqlite
+      read_from_head: true
+      storage.type: filesystem
+
     # Configure Suricata EVE JSON output at this path to collect DNS events.
     - name: tail
       tag: events.suricata_dns
@@ -110,7 +120,7 @@ pipeline:
     - name: grep
       match: windows.security
       regex:
-        - EventID ^(4624|4625|4648|4672|4688|4698|4720|4722|4732|4768|4769|1102)$
+        - EventID ^(4624|4625|4648|4672|4688|4698|4720|4722|4732|4768|4769|1102|4663|5145|6416)$
 
     - name: grep
       match: windows.powershell

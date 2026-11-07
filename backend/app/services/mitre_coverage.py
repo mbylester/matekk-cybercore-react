@@ -12,12 +12,13 @@ from __future__ import annotations
 
 import ast
 import json
+import re
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from ..rules.rule import CORRELATION, RULES
+from ..rules.rule import CORRELATION, PARENT_ROLLUPS, RULES
 from ..rules.sigma_loader import load_sigma_rules
 
 ATTACK_VERSION = "14"
@@ -26,11 +27,11 @@ ATTACK_DATA_PATH = Path(__file__).resolve().parents[2] / "app" / "data" / "attac
 
 COLLECTED_WINDOWS_EVENTS = {
     "microsoft-windows-sysmon/operational": {
-        "*"
+        "1", "3", "7", "8", "10", "11", "12", "13", "14", "22",
     },
     "security": {
         "4624", "4625", "4648", "4672", "4688", "4698", "4720", "4722",
-        "4732", "4768", "4769", "1102",
+        "4732", "4768", "4769", "1102", "4663", "5145", "6416",
     },
     "microsoft-windows-powershell/operational": {"4104"},
     "system": {"7045"},
@@ -600,6 +601,96 @@ _TECHNIQUES = (
         "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
         "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
     },
+    {
+        "id": "T1005",
+        "name": "Data from Local System",
+        "tactic": "collection",
+        "test_cases": ["test_collection_rule_matchers_accept_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4663"]}],
+        "telemetry_status": "partial",
+        "telemetry_gaps": ["No Security 4663 events observed; Audit File System success and scoped SACLs are not verified."],
+    },
+    {
+        "id": "T1025",
+        "name": "Data from Removable Media",
+        "tactic": "collection",
+        "test_cases": ["test_collection_rule_matchers_accept_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4663", "6416"]}],
+        "telemetry_status": "partial",
+        "telemetry_gaps": ["No 4663 or 6416 events observed; a drive-letter read does not prove removable media without device-to-volume correlation."],
+    },
+    {
+        "id": "T1039",
+        "name": "Data from Network Shared Drive",
+        "tactic": "collection",
+        "test_cases": ["test_collection_rule_matchers_accept_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["5145"]}],
+        "telemetry_status": "partial",
+        "telemetry_gaps": ["No Security 5145 events observed; detailed-share audit policy is unverified and event 5145 is not process-granular."],
+    },
+    {
+        "id": "T1056",
+        "name": "Input Capture",
+        "tactic": "credential-access",
+        "test_cases": ["test_collection_rule_matchers_accept_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Microsoft-Windows-PowerShell/Operational", "event_ids": ["4104"]}],
+        "telemetry_status": "partial",
+        "telemetry_gaps": ["No Event 4104 records observed; native input/API behavior requires EDR or API-call telemetry."],
+    },
+    {
+        "id": "T1056.001",
+        "name": "Keylogging",
+        "tactic": "credential-access",
+        "test_cases": ["test_collection_rule_matchers_accept_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Microsoft-Windows-PowerShell/Operational", "event_ids": ["4104"]}],
+        "telemetry_status": "partial",
+        "telemetry_gaps": ["Event 4104 is filtered but not observed; compiled keyloggers require EDR API or behavior telemetry."],
+    },
+    {
+        "id": "T1056.002",
+        "name": "GUI Input Capture",
+        "tactic": "credential-access",
+        "test_cases": ["test_collection_rule_matchers_accept_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Microsoft-Windows-PowerShell/Operational", "event_ids": ["4104"]}],
+        "telemetry_status": "partial",
+        "telemetry_gaps": ["Event 4104 is filtered but not observed; native UI automation and screenshot behavior are not visible."],
+    },
+    {
+        "id": "T1056.003",
+        "name": "Web Portal Capture",
+        "tactic": "credential-access",
+        "test_cases": ["test_collection_rule_matchers_accept_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Microsoft-Windows-PowerShell/Operational", "event_ids": ["4104"]}],
+        "telemetry_status": "no",
+        "telemetry_gaps": ["No script-block events observed; browser DOM/form capture and TLS-protected submitted content are not collected."],
+    },
+    {
+        "id": "T1056.004",
+        "name": "Credential API Hooking",
+        "tactic": "credential-access",
+        "test_cases": ["test_collection_rule_matchers_accept_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [],
+        "telemetry_status": "no",
+        "telemetry_gaps": ["No EDR API-call, memory, or hook telemetry is configured; the Sigma rule only catches API names exposed in PowerShell source."],
+    },
+    {
+        "id": "T1074",
+        "name": "Data Staged",
+        "tactic": "collection",
+        "test_cases": ["test_collection_rule_matchers_accept_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["11"]}],
+        "telemetry_status": "partial",
+        "telemetry_gaps": ["Sysmon 11 is observed, but file reads and read-then-stage sequences are not currently correlated."],
+    },
+    {
+        "id": "T1074.001",
+        "name": "Local Data Staging",
+        "tactic": "collection",
+        "test_cases": ["test_collection_rule_matchers_accept_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["11"]}],
+        "telemetry_status": "partial",
+        "telemetry_gaps": ["Sysmon 11 is observed, but it records file creation only; prior collection/read behavior is not visible."],
+    },
 )
 
 _TECHNIQUES_BY_ID: dict[str, dict[str, Any]] = {item["id"]: item for item in _TECHNIQUES}
@@ -623,6 +714,8 @@ class TechniqueCoverage:
     claimed: bool = False
     validated: bool = False
     coverage_state: str = "neither"
+    telemetry_status: str = "no"
+    telemetry_gaps: list[str] = field(default_factory=list)
 
     @property
     def has_rule(self) -> bool:
@@ -678,12 +771,18 @@ def _rule_mitre_ids(rule: dict[str, Any]) -> list[str]:
     mitre = rule.get("mitre")
     if mitre is None and isinstance(metadata, dict):
         mitre = metadata.get("mitre")
+    ids = []
     if isinstance(mitre, dict):
         tid = mitre.get("id")
-        return [tid] if isinstance(tid, str) else []
-    if isinstance(mitre, list):
-        return [v for v in mitre if isinstance(v, str)]
-    return []
+        ids.extend([tid] if isinstance(tid, str) else [])
+    elif isinstance(mitre, list):
+        ids.extend(v for v in mitre if isinstance(v, str))
+    for tag in rule.get("tags", []):
+        if isinstance(tag, str) and tag.casefold().startswith("attack.t"):
+            technique_id = tag[len("attack."):].upper()
+            if re.fullmatch(r"T\d{4}(?:\.\d{3})?", technique_id):
+                ids.append(technique_id)
+    return list(dict.fromkeys(ids))
 
 
 def _collected_telemetry(channel: str) -> set[str]:
@@ -730,13 +829,36 @@ def _load_attack_reference() -> dict[str, dict[str, Any]]:
     ref: dict[str, dict[str, Any]] = {}
     for item in data.get("techniques", []):
         ref[item["id"]] = item
+    ref.setdefault(
+        "T1074",
+        {
+            "id": "T1074",
+            "name": "Data Staged",
+            "tactic": "collection",
+            "tactics": ["collection"],
+            "platforms": ["ESXi", "IaaS", "Linux", "Windows", "macOS"],
+            "subtechnique": False,
+        },
+    )
+    ref.setdefault(
+        "T1074.001",
+        {
+            "id": "T1074.001",
+            "name": "Local Data Staging",
+            "tactic": "collection",
+            "tactics": ["collection"],
+            "platforms": ["ESXi", "Linux", "Windows", "macOS"],
+            "subtechnique": True,
+            "parent": "T1074",
+        },
+    )
     return ref
 
 
 def _collect_all_rules() -> list[dict[str, Any]]:
     # RULES already includes compiled Sigma rules (see rules/rule.py), so we
     # must not load them again or every Sigma rule would be counted twice.
-    rules = [*RULES, *CORRELATION.values()]
+    rules = [*RULES, *PARENT_ROLLUPS, *CORRELATION.values()]
     source_rules = {rule["id"]: rule for rule in rules}
 
     # Custom sequence/first-seen correlation rules from the engine.
@@ -879,8 +1001,17 @@ def compute_coverage(
             if telemetry_alternatives
             else source_configured
         )
+        telemetry_status = meta.get(
+            "telemetry_status", "yes" if has_telemetry else "no"
+        )
+        telemetry_gaps = list(meta.get("telemetry_gaps", []))
         claimed = has_rule
-        validated = has_rule and has_tests and has_telemetry
+        validated = (
+            has_rule
+            and has_tests
+            and has_telemetry
+            and telemetry_status == "yes"
+        )
         tactics = list(ref.get("tactics") or ([ref["tactic"]] if ref.get("tactic") else []))
         primary_tactic = ref.get("tactic") or (tactics[0] if tactics else "")
 
@@ -894,6 +1025,8 @@ def compute_coverage(
             state = "telemetry_only"
         elif has_rule and not has_tests:
             state = "rule_without_test"
+        elif has_rule and has_tests and telemetry_status != "yes":
+            state = "partial"
         else:
             state = "partial"
 
@@ -915,6 +1048,8 @@ def compute_coverage(
                 claimed=claimed,
                 validated=validated,
                 coverage_state=state,
+                telemetry_status=telemetry_status,
+                telemetry_gaps=telemetry_gaps,
             )
         )
 

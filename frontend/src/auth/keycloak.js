@@ -1,7 +1,9 @@
 import Keycloak from "keycloak-js";
 
+const defaultKeycloakUrl = "http://localhost:8081";
+
 const keycloak = new Keycloak({
-  url: import.meta.env.VITE_KEYCLOAK_URL || "http://localhost:8081",
+  url: import.meta.env.VITE_KEYCLOAK_URL || defaultKeycloakUrl,
   realm: import.meta.env.VITE_KEYCLOAK_REALM || "cybercore",
   clientId: import.meta.env.VITE_KEYCLOAK_CLIENT_ID || "cybercore-web"
 });

@@ -141,6 +141,7 @@ export const api = {
   reviewDetectionFeedback: (id, body) => put(`/detection/feedback/${id}/review`, body),
   iocs: () => get("/iocs"),
   assets: () => get("/assets"),
+  networkInventory: () => get("/network-inventory", { cache: "no-store" }),
   playbooks: () => get("/playbooks"),
   togglePlaybook: (id) => post(`/playbooks/${id}/toggle`),
   analysts: () => get("/analysts"),

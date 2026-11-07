@@ -101,6 +101,30 @@ def test_rule_5203_dns_coverage_uses_named_tests_and_configured_source():
     assert techniques["T1590.002"]["coverage_state"] == "telemetry_unassessed"
 
 
+def test_collection_techniques_have_rules_and_explicit_telemetry_gaps():
+    coverage = get_mitre_coverage()
+    techniques = {item["id"]: item for item in coverage["techniques"]}
+    expected_rules = {
+        "T1005": [5501],
+        "T1025": [5502],
+        "T1039": [5503],
+        "T1056": [5504],
+        "T1056.001": [5505],
+        "T1056.002": [5506],
+        "T1056.003": [5507],
+        "T1056.004": [5508],
+        "T1074": [5509],
+        "T1074.001": [5510],
+    }
+    for technique_id, rule_ids in expected_rules.items():
+        assert techniques[technique_id]["rule_ids"] == rule_ids
+        assert techniques[technique_id]["has_tests"] is True
+        assert techniques[technique_id]["coverage_state"] == "partial"
+        assert techniques[technique_id]["telemetry_gaps"]
+    assert techniques["T1056.004"]["telemetry_status"] == "no"
+    assert techniques["T1074.001"]["parent"] == "T1074"
+
+
 def test_exported_attack_coverage_artifacts_match_live_coverage():
     matrix, layer = build_coverage_artifacts()
     exported_matrix = json.loads(

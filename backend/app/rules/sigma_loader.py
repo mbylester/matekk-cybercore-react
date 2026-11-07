@@ -46,6 +46,7 @@ _SUPPORTED_TOP_LEVEL = {
     "severity_override",
     "known_evasions",
     "test_events",
+    "rollup_children",
 }
 _LEVELS = {"informational": 1, "low": 3, "medium": 6, "high": 10, "critical": 13}
 _SERVICES = {
@@ -448,6 +449,12 @@ def compile_sigma_rule(data: dict[str, Any], path: Path) -> dict[str, Any]:
         raise SigmaRuleError(
             f"{path}: test_events must reference positive and negative fixture IDs"
         )
+    rollup_children = data.get("rollup_children", [])
+    if not isinstance(rollup_children, list) or not all(
+        isinstance(rule_id, int) and not isinstance(rule_id, bool) and rule_id > 0
+        for rule_id in rollup_children
+    ):
+        raise SigmaRuleError(f"{path}: rollup_children must be a positive integer list")
     for key in ("references", "falsepositives", "tags"):
         value = data.get(key, [])
         if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
@@ -532,6 +539,7 @@ def compile_sigma_rule(data: dict[str, Any], path: Path) -> dict[str, Any]:
             "tuning": _as_string_list(data["tuning"], path, "tuning"),
             "known_evasions": known_evasions,
             "test_events": test_events,
+            "rollup_children": rollup_children,
         },
         "aggregation": aggregation,
         "group": data.get("group"),

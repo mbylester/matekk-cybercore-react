@@ -53,6 +53,11 @@ transformations:
       DestinationPort: dst_port
       Direction: direction
       TargetFilename: file_path
+      ObjectName: object_name
+      ObjectType: object_type
+      AccessMask: access_mask
+      ShareName: share_name
+      RelativeTargetName: relative_target_name
       ProcessId: process_id
       ParentProcessId: parent_process_id
       ProcessGuid: process_guid

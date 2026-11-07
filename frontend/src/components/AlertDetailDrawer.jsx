@@ -1,59 +1,168 @@
-import { Drawer, Box, Typography, Chip, Stack, Button, IconButton, Divider } from "@mui/material";
+import { Drawer, Box, Typography, Chip, Stack, Button, IconButton, Divider, CircularProgress, MenuItem, TextField } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import EntityLink from "./EntityLink.jsx";
 import { colors } from "../theme.js";
 import { severityColor, statusColor } from "../lib/badges.js";
 
-export default function AlertDetailDrawer({ alert, onClose, onStatusChange }) {
+export default function AlertDetailDrawer({
+  alert,
+  onClose,
+  onStatusChange,
+  onCaseChange,
+  caseOptions = [],
+  history = [],
+  historyError = "",
+  feedback = null,
+  feedbackReason = "",
+  feedbackError = "",
+  saving = false,
+  savingCase = false,
+  savingFeedback = false,
+  onFeedbackReasonChange,
+  onFeedback,
+  readOnly = false
+}) {
   if (!alert) return null;
+
+  const isClosed = alert.status === "closed";
 
   return (
     <Drawer anchor="right" open={!!alert} onClose={onClose}
-      PaperProps={{ sx: { width: { xs: "100vw", sm: 440 }, bgcolor: colors.bgSoft, borderLeft: `1px solid ${colors.panelBorder}`, p: "26px" } }}
+      PaperProps={{ sx: { width: { xs: "100vw", sm: 460 }, bgcolor: colors.bgSoft, borderLeft: `1px solid ${colors.panelBorder}`, p: { xs: 2.2, sm: 3 }, overflowY: "auto" } }}
     >
       <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 2 }}>
         <Box>
           <Typography sx={{ fontSize: 11, letterSpacing: "0.1em", color: colors.textFaint, fontWeight: 700, mb: 0.5 }}>
-            ALERT #{alert.id}
+            DETECTION #{alert.id}
           </Typography>
-          <Typography sx={{ fontSize: 17, fontWeight: 700, lineHeight: 1.3 }}>{alert.title}</Typography>
+          <Typography sx={{ fontSize: 19, fontWeight: 750, lineHeight: 1.3 }}>{alert.title}</Typography>
         </Box>
-        <IconButton size="small" onClick={onClose} sx={{ color: colors.textDim, bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
+        <IconButton aria-label="Close alert details" size="small" onClick={onClose} sx={{ color: colors.textDim, bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
           <CloseIcon fontSize="small" />
         </IconButton>
       </Stack>
 
       <Stack direction="row" gap={1} sx={{ mb: 2.5 }}>
-        <Chip size="small" label={alert.severity} color={severityColor(alert.severity)} sx={{ fontWeight: 700, textTransform: "capitalize" }} />
+        <Chip size="small" label={`${alert.severity} · ${alert.level ?? "—"}`} color={severityColor(alert.severity)} sx={{ fontWeight: 700, textTransform: "capitalize" }} />
         <Chip size="small" label={alert.status} color={statusColor(alert.status)} sx={{ fontWeight: 700, textTransform: "capitalize" }} />
+        {alert.synthetic && <Chip size="small" color="info" label="Synthetic test" />}
       </Stack>
 
-      <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1.8, mb: 2.8 }}>
-        <Field label="Classification" value={alert.classification} />
-        <Field label="Attacker" value={<EntityLink value={alert.attacker} />} />
-        <Field label="Target" value={<EntityLink value={alert.target} />} />
-        <Field label="Source" value={alert.source} />
-        <Field label="Time" value={new Date(alert.time).toLocaleString()} />
+      <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2, mb: 2.5 }}>
+        <Field label="Detection rule" value={alert.ruleId ? `#${alert.ruleId}` : alert.classification} />
+        <Field label="Agent ID" value={alert.agentId || "—"} />
+        <Field label="Source IP" value={alert.sourceIp ? <EntityLink value={alert.sourceIp} /> : "Not identified"} />
+        <Field label="Host" value={alert.hostname ? <EntityLink value={alert.hostname} /> : "Unknown"} />
+        <Field label="Detection source" value={alert.source || "Backend rule engine"} />
+        <Field label="Event time" value={alert.time ? new Date(alert.time).toLocaleString() : "—"} />
       </Box>
 
-      <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.07em", color: colors.textFaint, fontWeight: 700, mb: 1.2 }}>
-        Timeline
-      </Typography>
-      <Stack gap={1.4} sx={{ borderLeft: `2px solid ${colors.panelBorder}`, pl: 1.8, mb: 2.8 }}>
-        {["Alert ingested from Splunk", "Auto-enriched via SOAR playbook", `Current status: ${alert.status}`].map((t, i) => (
-          <Typography key={i} sx={{ fontSize: 12.5, color: colors.textDim, position: "relative" }}>
-            <Box component="span" sx={{ position: "absolute", left: -23, top: 5, width: 8, height: 8, borderRadius: "50%", bgcolor: colors.accent }} />
-            {t}
-          </Typography>
-        ))}
-      </Stack>
-
       <Divider sx={{ borderColor: colors.panelBorder, mb: 2 }} />
+      <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 1 }}>
+        Matched event evidence
+      </Typography>
+      <Box component="pre" sx={{ m: 0, mb: 2.5, p: 1.5, borderRadius: "9px", bgcolor: colors.terminal, border: `1px solid ${colors.panelBorder}`, color: colors.text, fontFamily: "ui-monospace, Consolas, monospace", fontSize: 12, lineHeight: 1.55, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+        {alert.evidence || "No event evidence was recorded for this detection."}
+      </Box>
 
-      <Stack gap={1}>
-        <Button variant="contained" onClick={() => onStatusChange(alert.id, "investigating")}>Acknowledge</Button>
-        <Button variant="outlined" sx={{ borderColor: colors.panelBorder, color: colors.textDim }} onClick={() => onStatusChange(alert.id, "closed")}>Close Alert</Button>
-        <Button variant="outlined" color="error" onClick={() => { onClose(); }}>Escalate to Case</Button>
+      {!readOnly && (
+        <>
+          <Divider sx={{ borderColor: colors.panelBorder, mb: 2 }} />
+          <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 1 }}>
+            Linked case
+          </Typography>
+          <TextField
+            select
+            fullWidth
+            size="small"
+            label="Case"
+            value={alert.caseId || ""}
+            disabled={savingCase}
+            onChange={event => onCaseChange?.(alert.id, event.target.value || null)}
+            sx={{ mb: 2 }}
+          >
+            <MenuItem value="">No case</MenuItem>
+            {caseOptions.map(item => (
+              <MenuItem key={item.id} value={item.id}>{item.id} · {item.title}</MenuItem>
+            ))}
+          </TextField>
+          {savingCase && <CircularProgress size={17} sx={{ mb: 2 }} />}
+          <Divider sx={{ borderColor: colors.panelBorder, mb: 2 }} />
+          <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 1 }}>
+            Analyst disposition
+          </Typography>
+          <Stack gap={1}>
+            {alert.status === "new" && <Button variant="outlined" disabled={saving} onClick={() => onStatusChange(alert.id, "acknowledged")}>Acknowledge</Button>}
+            {!isClosed && <Button variant="contained" disabled={saving || alert.status === "investigating"} onClick={() => onStatusChange(alert.id, "investigating")}>{saving ? <CircularProgress size={17} /> : "Mark investigating"}</Button>}
+            {!isClosed && <Button variant="outlined" color="inherit" disabled={saving} onClick={() => onStatusChange(alert.id, "closed")}>Close alert</Button>}
+            {isClosed && <Typography sx={{ color: colors.textFaint, fontSize: 12 }}>This alert is closed. Reopening is not available from this screen.</Typography>}
+          </Stack>
+          <Divider sx={{ borderColor: colors.panelBorder, my: 2 }} />
+          <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 1 }}>
+            Rule feedback · tuning queue
+          </Typography>
+          {alert.synthetic ? (
+            <Typography sx={{ color: colors.textFaint, fontSize: 12 }}>
+              Synthetic/test alerts are excluded from analyst feedback and production metrics.
+            </Typography>
+          ) : (
+            <>
+              {feedback && (
+                <Typography sx={{ color: colors.textDim, fontSize: 11.5, mb: 1 }}>
+                  Current disposition: {feedback.verdict.replaceAll("_", " ")} · {feedback.review_status}
+                  {feedback.actor_username ? ` · submitted by ${feedback.actor_username}` : ""}
+                </Typography>
+              )}
+              <TextField
+                fullWidth
+                multiline
+                minRows={2}
+                maxRows={5}
+                size="small"
+                label="Reason (required)"
+                value={feedbackReason}
+                onChange={event => onFeedbackReasonChange?.(event.target.value)}
+                inputProps={{ maxLength: 2000 }}
+                helperText={`${feedbackReason.trim().length}/2000 characters · explain why the rule was or was not correct`}
+                sx={{ mb: 1.2 }}
+              />
+              {feedbackError && <Typography role="alert" sx={{ color: colors.crit, fontSize: 12, mb: 1 }}>{feedbackError}</Typography>}
+              <Stack direction={{ xs: "column", sm: "row" }} gap={1}>
+                <Button
+                  fullWidth
+                  variant="outlined"
+                  disabled={savingFeedback || feedbackReason.trim().length < 10}
+                  onClick={() => onFeedback?.("false_positive")}
+                >
+                  {savingFeedback ? <CircularProgress size={17} /> : "Mark false positive"}
+                </Button>
+                <Button
+                  fullWidth
+                  variant="outlined"
+                  disabled={savingFeedback || feedbackReason.trim().length < 10}
+                  onClick={() => onFeedback?.("true_positive")}
+                >
+                  {savingFeedback ? <CircularProgress size={17} /> : "Mark true positive"}
+                </Button>
+              </Stack>
+            </>
+          )}
+        </>
+      )}
+      <Divider sx={{ borderColor: colors.panelBorder, my: 2 }} />
+      <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 1 }}>
+        Status & audit history
+      </Typography>
+      {historyError && <Typography role="alert" sx={{ fontSize: 12, color: colors.crit, mb: 1 }}>{historyError}</Typography>}
+      <Stack gap={0.8}>
+        {history.map(item => (
+          <Box key={item.id} sx={{ p: 1, borderRadius: "6px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
+            <Typography sx={{ fontSize: 12, fontWeight: 600 }}>{item.action.replaceAll("_", " ")}</Typography>
+            {item.action === "status_changed" && <Typography sx={{ fontSize: 11.5 }}>{item.details.from} → {item.details.to}</Typography>}
+            <Typography sx={{ fontSize: 10.5, color: colors.textFaint, mt: 0.4 }}>{item.actorUsername} · {new Date(item.createdAt).toLocaleString()}</Typography>
+          </Box>
+        ))}
+        {!history.length && !historyError && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>No history yet.</Typography>}
       </Stack>
     </Drawer>
   );
@@ -61,11 +170,11 @@ export default function AlertDetailDrawer({ alert, onClose, onStatusChange }) {
 
 function Field({ label, value }) {
   return (
-    <Box>
+    <Box sx={{ minWidth: 0 }}>
       <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.07em", color: colors.textFaint, fontWeight: 700, mb: 0.4 }}>
         {label}
       </Typography>
-      <Typography sx={{ fontSize: 13 }}>{value}</Typography>
+      <Typography component="div" sx={{ fontSize: 13, color: colors.text, overflowWrap: "anywhere" }}>{value}</Typography>
     </Box>
   );
 }

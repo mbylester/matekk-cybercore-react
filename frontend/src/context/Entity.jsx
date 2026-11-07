@@ -1,12 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Drawer, Box, Typography, Chip, Stack, Button, IconButton, Divider, CircularProgress } from "@mui/material";
+import { Alert as MuiAlert, Dialog, DialogActions, DialogContent, DialogTitle, Drawer, Box, Typography, Chip, Stack, Button, IconButton, Divider, CircularProgress, TextField } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import CopyIcon from "@mui/icons-material/ContentCopy";
 import BlockIcon from "@mui/icons-material/GppBadOutlined";
 import HostIcon from "@mui/icons-material/LockOutlined";
 import CaseIcon from "@mui/icons-material/CreateNewFolderOutlined";
 import SearchIcon from "@mui/icons-material/ManageSearchOutlined";
+import { socApi } from "../services/socApi.js";
 import { api } from "../api/client.js";
 import { useToast } from "./Toast.jsx";
 import { Pill, Bar, riskColor } from "../components/DataGrid.jsx";
@@ -20,7 +21,7 @@ const mono = { fontFamily: "ui-monospace, Consolas, monospace" };
 
 const Sec = ({ title, children }) => (
   <Box sx={{ mb: 2.6 }}>
-    <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.07em", color: colors.textFaint, fontWeight: 700, mb: 1.1 }}>{title}</Typography>
+    <Typography sx={{ fontSize: 11, letterSpacing: "0.03em", color: colors.textFaint, fontWeight: 700, mb: 1.1 }}>{title}</Typography>
     {children}
   </Box>
 );
@@ -32,35 +33,101 @@ export function EntityProvider({ children }) {
   const [value, setValue] = useState(null);
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [confirmAction, setConfirmAction] = useState(null);
+  const [actionError, setActionError] = useState("");
+  const [integrationStatus, setIntegrationStatus] = useState(null);
+  const [responseActions, setResponseActions] = useState([]);
+  const [intelResult, setIntelResult] = useState(null);
+  const [intelBusy, setIntelBusy] = useState(false);
+  const [intelError, setIntelError] = useState("");
+  const [responseReason, setResponseReason] = useState("");
+  const [confirmationText, setConfirmationText] = useState("");
   const navigate = useNavigate();
   const toast = useToast();
   const open = useCallback(v => setValue(v), []);
   const close = () => { setValue(null); setData(null); };
+  const openResponseConfirmation = action => {
+    setResponseReason("");
+    setConfirmationText("");
+    setActionError("");
+    setConfirmAction(action);
+  };
+  const closeResponseConfirmation = () => {
+    if (busy) return;
+    setConfirmAction(null);
+    setResponseReason("");
+    setConfirmationText("");
+  };
 
   useEffect(() => {
     if (!value) return;
     setData(null);
-    api.entity(value).then(setData).catch(() => toast("Could not load entity details", { severity: "error" }));
+    setIntelResult(null);
+    setIntelError("");
+    setIntegrationStatus(null);
+    setResponseActions([]);
+    socApi.getEntity(value).then(result => setData(result.data)).catch(() => toast("Could not load entity details", { severity: "error" }));
+    api.integrationStatus()
+      .then(setIntegrationStatus)
+      .catch(error => setActionError(error instanceof Error ? error.message : "Could not load integration status."));
+    api.soarResponseActions(value, 10)
+      .then(setResponseActions)
+      .catch(() => setResponseActions([]));
   }, [value]);
 
   const type = entityType(value || "");
   const maxSev = data?.alerts?.some(a => a.severity === "critical") ? "critical" : data?.alerts?.some(a => a.severity === "medium") ? "medium" : "low";
 
-  async function block() {
+  async function enrichPublicIp() {
     setBusy(true);
-    try { const r = await api.toggleBlock(value); setData(d => ({ ...d, blocked: r.blocked })); toast(r.blocked ? `Blocked ${value} at the firewall` : `Unblocked ${value}`, { severity: r.blocked ? "warning" : "info" }); }
-    finally { setBusy(false); }
+    setIntelBusy(true);
+    try {
+      setIntelError("");
+      setIntelResult(await api.lookupAbuseIPDB(value));
+    } catch (error) {
+      setIntelError(error instanceof Error ? error.message : "AbuseIPDB lookup failed.");
+    } finally {
+      setBusy(false);
+      setIntelBusy(false);
+    }
   }
-  async function isolate() {
+
+  async function executeResponseAction() {
+    if (!confirmAction || confirmationText !== "EXECUTE" || responseReason.trim().length < 10) return;
     setBusy(true);
-    try { const a = await api.isolateAsset(data.asset.id); setData(d => ({ ...d, asset: a })); toast(a.status === "isolated" ? `${a.hostname} isolated` : `${a.hostname} restored`, { severity: "warning" }); }
-    finally { setBusy(false); }
+    try {
+      const action = confirmAction === "block" ? "block_ip" : "isolate_host";
+      const target = action === "block_ip" ? value : data.asset?.hostname;
+      const result = await api.executeResponseAction({
+        action,
+        target,
+        reason: responseReason.trim(),
+        confirmation: confirmationText
+      });
+      setActionError("");
+      const message = result.dry_run
+        ? `Request ${result.request_id} recorded as a dry run.`
+        : result.approval_status === "pending"
+          ? `Request ${result.request_id} is waiting for a second approver.`
+          : `Request ${result.request_id} status: ${result.status}.`;
+      toast(message, { severity: result.dry_run ? "info" : "warning" });
+      setResponseActions(await api.soarResponseActions(value, 10));
+      setResponseReason("");
+      setConfirmationText("");
+      setConfirmAction(null);
+    } catch (error) {
+      setActionError(`Response action was not accepted: ${error.message}`);
+    } finally {
+      setBusy(false);
+    }
   }
   async function createCase() {
     setBusy(true);
     try {
-      const c = await api.createCase({ title: `Investigate ${type} ${value}`, severity: maxSev });
-      toast(`Case ${c.id} created`, { action: <Button color="inherit" size="small" onClick={() => { navigate("/cases"); close(); }}>View cases</Button> });
+      const c = await socApi.createCase({ title: `Investigate ${type} ${value}`, severity: maxSev });
+      toast(`Demo case ${c.id} created`, { action: <Button color="inherit" size="small" onClick={() => { navigate(`/cases?case=${encodeURIComponent(c.id)}`); close(); }}>View case</Button> });
+    } catch (error) {
+      setActionError(`Could not create case: ${error.message}`);
     } finally { setBusy(false); }
   }
   const hunt = () => { navigate(`/search?q=${encodeURIComponent(`index=* "${value}" | stats count by sourcetype, src_ip, dest_ip`)}`); close(); };
@@ -71,7 +138,7 @@ export function EntityProvider({ children }) {
       <Drawer anchor="right" open={!!value} onClose={close} PaperProps={{ sx: { width: { xs: "100%", sm: 460 }, p: 3, bgcolor: colors.bgSoft, borderLeft: `1px solid ${colors.panelBorder}` } }}>
         <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 2 }}>
           <Box sx={{ minWidth: 0 }}>
-            <Typography sx={{ fontSize: 10.5, color: colors.accent, fontWeight: 800, letterSpacing: "0.08em" }}>ENTITY 360 · {type.toUpperCase()}</Typography>
+            <Typography sx={{ fontSize: 11, color: colors.accent, fontWeight: 800, letterSpacing: "0.04em" }}>Entity 360 · {type}</Typography>
             <Stack direction="row" alignItems="center" gap={0.5}>
               <Typography sx={{ fontSize: 20, fontWeight: 800, wordBreak: "break-all", ...mono }}>{value}</Typography>
               <IconButton size="small" onClick={() => { navigator.clipboard?.writeText(value); toast("Copied", { severity: "info" }); }}><CopyIcon sx={{ fontSize: 15 }} /></IconButton>
@@ -84,8 +151,8 @@ export function EntityProvider({ children }) {
           <Sec title="Risk score">
             <Bar value={data.risk} color={riskColor(data.risk)} />
             <Stack direction="row" gap={0.8} sx={{ mt: 1 }}>
-              {data.blocked && <Pill label="Blocked at firewall" color={colors.crit} />}
-              {data.asset?.status === "isolated" && <Pill label="Host isolated" color={colors.warn} />}
+              {data.blocked && <Pill label="Reference blocklist" color={colors.crit} />}
+              {data.asset?.status === "isolated" && <Pill label="Sample status: isolated" color={colors.warn} />}
               {!data.ioc && !data.asset && data.alerts.length === 0 && <Pill label="No known activity" color={colors.ok} />}
             </Stack>
           </Sec>
@@ -99,6 +166,44 @@ export function EntityProvider({ children }) {
                 <KV k="Reputation" v={`${data.ioc.score}/100`} />
                 <Stack direction="row" gap={0.5} flexWrap="wrap" sx={{ gridColumn: "1 / -1" }}>{data.ioc.tags.map(t => <Chip key={t} size="small" variant="outlined" label={t} sx={{ height: 20, fontSize: 10.5 }} />)}</Stack>
               </Box>
+            </Sec>
+          )}
+
+          {type === "IP" && (
+            <Sec title="AbuseIPDB public-IP enrichment">
+              <MuiAlert severity="info" sx={{ mb: 1.2 }}>
+                This lookup sends the selected IP address to AbuseIPDB. It is never automatic; private, reserved, and non-public IPs are rejected.
+              </MuiAlert>
+              <Button
+                size="small"
+                variant="outlined"
+                disabled={intelBusy || !integrationStatus?.threatIntel?.configured}
+                onClick={enrichPublicIp}
+                startIcon={intelBusy ? <CircularProgress size={14} /> : null}
+              >
+                {intelBusy ? "Looking up…" : "Look up public IP"}
+              </Button>
+              {!integrationStatus?.threatIntel?.configured && (
+                <Typography sx={{ mt: 0.8, fontSize: 11.5, color: colors.textFaint }}>
+                  Configure ABUSEIPDB_API_KEY on the backend to enable lookups.
+                </Typography>
+              )}
+              {intelError && <MuiAlert severity="error" sx={{ mt: 1 }}>{intelError}</MuiAlert>}
+              {intelResult && (
+                <Box sx={{ mt: 1.2, p: 1.4, borderRadius: "10px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
+                  <Stack direction="row" justifyContent="space-between" gap={1}>
+                    <KV k="Source" v={intelResult.source} />
+                    <KV k="Confidence" v={`${intelResult.confidence}/100`} />
+                  </Stack>
+                  <Typography sx={{ mt: 1, fontSize: 11, color: colors.textFaint }}>
+                    Looked up {new Date(intelResult.lookedUpAt).toLocaleString()} · expires {new Date(intelResult.expiresAt).toLocaleString()}
+                    {intelResult.cached ? " · cached result" : ""}
+                  </Typography>
+                  <Box component="pre" sx={{ mt: 1, mb: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: 11 }}>
+                    {JSON.stringify(intelResult.evidence, null, 2)}
+                  </Box>
+                </Box>
+              )}
             </Sec>
           )}
 
@@ -129,15 +234,67 @@ export function EntityProvider({ children }) {
           </Sec>
 
           <Divider sx={{ my: 2 }} />
-          <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.07em", color: colors.textFaint, fontWeight: 700, mb: 1.2 }}>Response actions</Typography>
+          <MuiAlert severity="info" sx={{ mb: 1.5 }}>
+            Requests are checked by the backend. Real response actions require a second authorized approver; synthetic or dry-run requests are recorded without dispatch. Accepted means queued, not completed.
+          </MuiAlert>
+          {actionError && <MuiAlert severity="error" sx={{ mb: 1.5 }}>{actionError}</MuiAlert>}
+          <Typography sx={{ fontSize: 11, letterSpacing: "0.03em", color: colors.textFaint, fontWeight: 700, mb: 1.2 }}>Response actions</Typography>
           <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1 }}>
-            {type !== "Host" && <Button variant="outlined" color={data.blocked ? "success" : "error"} startIcon={<BlockIcon />} disabled={busy} onClick={block}>{data.blocked ? "Unblock" : "Block"}</Button>}
-            {data.asset && <Button variant="outlined" color={data.asset.status === "isolated" ? "success" : "error"} startIcon={<HostIcon />} disabled={busy || data.asset.status === "offline"} onClick={isolate}>{data.asset.status === "isolated" ? "Restore host" : "Isolate host"}</Button>}
+            {type === "IP" && <Button variant="outlined" color="error" startIcon={<BlockIcon />} disabled={busy || !data.alerts.length} onClick={() => openResponseConfirmation("block")}>Request IP block</Button>}
+            {data.asset && <Button variant="outlined" color="error" startIcon={<HostIcon />} disabled={busy || data.asset.status === "offline"} onClick={() => openResponseConfirmation("isolate")}>Request host isolation</Button>}
             <Button variant="outlined" startIcon={<SearchIcon />} onClick={hunt}>Hunt in SIEM</Button>
             <Button variant="contained" startIcon={<CaseIcon />} disabled={busy} onClick={createCase}>Create case</Button>
           </Box>
+          <Box sx={{ mt: 1.5 }}>
+            {!responseActions.length
+              ? <Typography sx={{ fontSize: 11.5, color: colors.textFaint }}>No SOAR response actions recorded for this entity.</Typography>
+              : <Stack gap={0.7}>{responseActions.map(action => (
+                <Box key={action.request_id} sx={{ p: 1, borderRadius: 1, border: `1px solid ${colors.panelBorder}`, bgcolor: colors.panel }}>
+                  <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
+                    <Typography sx={{ fontSize: 12, fontWeight: 700 }}>{action.action.replaceAll("_", " ")} · {action.target}</Typography>
+                    <Pill label={action.status.replaceAll("_", " ")} color={action.status === "completed" ? colors.ok : action.status === "failed" || action.status === "denied" ? colors.crit : colors.warn} />
+                  </Stack>
+                  <Typography sx={{ mt: 0.4, fontSize: 10.5, color: colors.textFaint, ...mono }}>Request {action.request_id}{action.expires_at ? ` · expires ${new Date(action.expires_at).toLocaleString()}` : ""}</Typography>
+                </Box>
+              ))}</Stack>}
+          </Box>
         </>)}
       </Drawer>
+      <Dialog open={Boolean(confirmAction)} onClose={closeResponseConfirmation} fullWidth maxWidth="xs">
+        <DialogTitle>{confirmAction === "block" ? "Request IP block?" : "Request host isolation?"}</DialogTitle>
+        <DialogContent>
+          <Typography sx={{ fontSize: 13, color: colors.textDim }}>
+            {confirmAction === "block"
+              ? `Request an IP block for ${value}? This can interrupt network access and requires approval.`
+              : `Request isolation for ${data?.asset?.hostname}? This can interrupt network access and requires approval.`}
+          </Typography>
+          <MuiAlert severity="warning" sx={{ mt: 1.5 }}>
+            The backend will validate this target. Include a reason and type EXECUTE to confirm. A second authorized user must approve real actions.
+          </MuiAlert>
+          <Stack gap={1.2} sx={{ mt: 1.5 }}>
+            <TextField
+              multiline
+              minRows={2}
+              label="Reason for response"
+              value={responseReason}
+              onChange={event => setResponseReason(event.target.value)}
+              inputProps={{ "aria-label": "Reason for response action" }}
+            />
+            <TextField
+              label="Type EXECUTE to confirm"
+              value={confirmationText}
+              onChange={event => setConfirmationText(event.target.value)}
+              inputProps={{ "aria-label": "Type EXECUTE to confirm response action" }}
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button disabled={busy} onClick={closeResponseConfirmation}>Cancel</Button>
+          <Button disabled={busy || confirmationText !== "EXECUTE" || responseReason.trim().length < 10} color="error" onClick={() => void executeResponseAction()}>
+            {busy ? "Submitting…" : "Submit request"}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Ctx.Provider>
   );
 }

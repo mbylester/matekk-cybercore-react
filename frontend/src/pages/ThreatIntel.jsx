@@ -4,11 +4,12 @@ import BugIcon from "@mui/icons-material/BugReportOutlined";
 import WarnIcon from "@mui/icons-material/WarningAmberOutlined";
 import FeedIcon from "@mui/icons-material/RssFeedOutlined";
 import Layout from "../components/Layout.jsx";
+import DataSourceNotice from "../components/DataSourceNotice.jsx";
 import StatCard from "../components/StatCard.jsx";
 import Panel from "../components/Panel.jsx";
 import DataGrid, { Pill, Bar, riskColor } from "../components/DataGrid.jsx";
 import { api } from "../api/client.js";
-import { useLive } from "../context/LiveContext.jsx";
+import { useLiveConnection } from "../context/LiveContext.jsx";
 import EntityLink from "../components/EntityLink.jsx";
 import { useEntity } from "../context/Entity.jsx";
 import { colors } from "../theme.js";
@@ -20,7 +21,7 @@ export default function ThreatIntel({ onOpenPalette }) {
   const [iocs, setIocs] = useState([]);
   const [type, setType] = useState("All");
   const [q, setQ] = useState("");
-  const { connected } = useLive();
+  const { connected } = useLiveConnection();
   const { open } = useEntity();
   useEffect(() => { api.iocs().then(setIocs).catch(() => {}); }, []);
 
@@ -40,7 +41,10 @@ export default function ThreatIntel({ onOpenPalette }) {
   ];
 
   return (
-    <Layout title="Threat Intelligence" subtitle="IOC enrichment from VirusTotal, AbuseIPDB, OTX, GreyNoise and URLhaus" connected={connected} onOpenPalette={onOpenPalette}>
+    <Layout title="Threat Intelligence" subtitle="IOC watchlist · external enrichment is not connected" connected={connected} onOpenPalette={onOpenPalette}>
+      <DataSourceNotice>
+        These indicators and reputation values are bundled examples. No VirusTotal, AbuseIPDB, OTX, GreyNoise, or URLhaus lookup is performed.
+      </DataSourceNotice>
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} sm={4}><StatCard label="Indicators tracked" value={iocs.length} hint="active in watchlist" icon={<BugIcon sx={{ fontSize: 16 }} />} tone={colors.accent} /></Grid>
         <Grid item xs={12} sm={4}><StatCard label="Malicious" value={iocs.filter(i => i.verdict === "malicious").length} hint="auto-blocked via SOAR" icon={<WarnIcon sx={{ fontSize: 16 }} />} tone={colors.crit} /></Grid>

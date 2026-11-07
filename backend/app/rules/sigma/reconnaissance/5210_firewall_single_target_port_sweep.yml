@@ -1,0 +1,53 @@
+title: Firewall source scans multiple destination ports on one host
+id: 52100000-0000-4000-8000-000000000010
+rule_id: 5210
+description: Detects one inbound source connecting to five or more distinct destination ports within five minutes.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1595/001/
+falsepositives:
+  - Approved vulnerability scans, service discovery, and endpoint health checks.
+tags:
+  - attack.t1595.001
+level: medium
+logsource:
+  product: generic
+  service: firewall
+  category: network_connection
+detection:
+  selection:
+    DestinationIp|re: '.+'
+    DestinationPort|re: '.+'
+    Direction: RECEIVE
+  remote_source:
+    SourceIp|re: '^(?!127\.)(?!::1$).+'
+  condition: selection and remote_source
+correlation:
+  field: SourceIp
+  distinct_field: DestinationPort
+  count: 5
+  timeframe: 5m
+mitre:
+  id: T1595.001
+  name: Scanning IP Blocks
+required_fields:
+  - SourceIp
+  - DestinationIp
+  - DestinationPort
+  - Direction
+severity_rationale:
+  - A source probing many distinct ports is consistent with network service scanning but does not establish intent.
+benign_explanations:
+  - Approved network discovery, vulnerability scans, service monitoring, and endpoint health checks.
+tuning:
+  - Tune the distinct destination-port threshold and five-minute window to the network baseline and authorized scanner inventory; the default threshold is five ports.
+  - Requires normalized inbound firewall events with a non-loopback source IP, destination IP, and destination port.
+known_evasions:
+  - Scans distributed across source addresses or stretched beyond the time window may not reach the threshold.
+confidence_rationale: Medium confidence because a distinct destination-port sweep is a behavioral scan signal but does not establish authorization or intent.
+test_events:
+  positive: recon.5210.positive
+  negative: recon.5210.negative

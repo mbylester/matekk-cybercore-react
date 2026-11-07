@@ -1,0 +1,46 @@
+title: Repeated host software information endpoint requests
+id: 52060000-0000-4000-8000-000000000006
+rule_id: 5206
+description: Correlates repeated requests for public host software and version endpoints as a partial signal of host information gathering.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1592/002/
+falsepositives:
+  - Authorized monitoring, support diagnostics, and vulnerability management.
+tags:
+  - attack.t1592.002
+level: low
+logsource:
+  product: generic
+  service: webserver
+  category: web_access
+detection:
+  selection:
+    URL|re: '(?i)(server-info|server-status|/version|phpinfo\.php|actuator/env|/api/v[0-9]+/info)'
+  condition: selection
+correlation:
+  field: SourceIp
+  count: 4
+  timeframe: 5m
+mitre:
+  id: T1592.002
+  name: "Gather Victim Host Information: Software"
+required_fields:
+  - SourceIp
+  - URL
+severity_rationale:
+  - Requests to software/version endpoints can reveal host details but do not establish successful collection or adversarial intent.
+benign_explanations:
+  - Approved monitoring, support diagnostics, and vulnerability scans.
+tuning:
+  - Correlation counts matching requests, not unique endpoints; baseline authorized monitoring clients.
+  - Requires normalized web access events with source_type web_server and fields SourceIp and URL.
+known_evasions:
+  - Host information gathered from public documentation or third-party sources is not visible here.
+confidence_rationale: Low confidence because endpoint requests are an indirect signal and may be benign.
+test_events:
+  positive: recon.5206.positive
+  negative: recon.5206.negative

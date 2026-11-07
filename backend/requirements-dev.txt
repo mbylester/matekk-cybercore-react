@@ -1,0 +1,5 @@
+-r requirements.txt
+pytest
+httpx
+httpx2
+fakeredis==2.40.0

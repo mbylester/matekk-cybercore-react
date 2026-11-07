@@ -1,9 +1,10 @@
+import { memo } from "react";
 import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
 import { Box, Stack, Typography } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 import { colors } from "../theme.js";
 
-export default function SeverityDonut({ alerts }) {
+function SeverityDonut({ alerts }) {
   const navigate = useNavigate();
   const go = name => navigate(`/alerts?severity=${name.toLowerCase()}`);
   const crit = alerts.filter(a => a.severity === "critical" || a.severity === "high").length;
@@ -39,10 +40,12 @@ export default function SeverityDonut({ alerts }) {
         {data.map(d => (
           <Stack key={d.name} direction="row" alignItems="center" gap={1.1} onClick={() => go(d.name)} sx={{ cursor: "pointer", "&:hover": { opacity: 0.75 } }}>
             <Box sx={{ width: 9, height: 9, borderRadius: "50%", bgcolor: d.color }} />
-            <Typography sx={{ fontSize: 12.5, color: colors.textDim }}>{d.name} — {d.value}</Typography>
+            <Typography sx={{ fontSize: 12.5, color: colors.textDim }}>{d.name === "Critical" ? "High / Critical" : d.name} — {d.value}</Typography>
           </Stack>
         ))}
       </Stack>
     </Stack>
   );
 }
+
+export default memo(SeverityDonut);

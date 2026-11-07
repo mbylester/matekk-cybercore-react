@@ -1,0 +1,162 @@
+service:
+  flush: 5
+  daemon: off
+  log_level: info
+  http_server: on
+  http_listen: 127.0.0.1
+  http_port: 2020
+  health_check: on
+  storage.metrics: on
+  storage.path: collector/storage
+  storage.sync: normal
+  storage.checksum: on
+  storage.backlog.mem_limit: 20M
+  storage.keep.rejected: on
+
+parsers:
+  - name: json
+    format: json
+  - name: windows_firewall_w3c
+    format: regex
+    regex: '^(?<date>\S+)\s+(?<time>\S+)\s+(?<action>\S+)\s+(?<protocol>\S+)\s+(?<src_ip>\S+)\s+(?<dst_ip>\S+)\s+(?<src_port>\S+)\s+(?<dst_port>\S+)\s+(?<size>\S+)\s+(?<tcpflags>\S+)\s+(?<tcpsyn>\S+)\s+(?<tcpack>\S+)\s+(?<tcpwin>\S+)\s+(?<icmptype>\S+)\s+(?<icmpcode>\S+)\s+(?<info>\S+)\s+(?<path>\S+)$'
+
+pipeline:
+  inputs:
+    - name: winlog
+      tag: windows.events
+      # Base Windows channels remain separate from the filtered audit channels.
+      channels: Setup,Windows PowerShell,Application
+      interval_sec: 1
+      db: winlog.sqlite
+      storage.type: filesystem
+
+    - name: winlog
+      tag: windows.security
+      channels: Security
+      interval_sec: 1
+      db: security.sqlite
+      storage.type: filesystem
+
+    - name: winlog
+      tag: windows.powershell
+      channels: Microsoft-Windows-PowerShell/Operational
+      interval_sec: 1
+      db: powershell.sqlite
+      storage.type: filesystem
+
+    - name: winlog
+      tag: windows.system
+      channels: System
+      interval_sec: 1
+      db: system.sqlite
+      storage.type: filesystem
+
+    # Sysmon's Operational channel is collected through the modern Windows
+    # Event Log API. Keep the legacy winlog input for the other channels.
+    - name: winevtlog
+      tag: windows.events
+      channels: Microsoft-Windows-Sysmon/Operational
+      interval_sec: 1
+      db: sysmon.sqlite
+      read_existing_events: false
+      storage.type: filesystem
+
+    - name: tail
+      tag: events.fim
+      path: '${MATEKK_ROOT}\collector\data\fim-*.jsonl'
+      windows.path_encoding: utf8
+      refresh_interval: 2
+      parser: json
+      db: fim.sqlite
+      read_from_head: true
+      storage.type: filesystem
+
+    - name: tail
+      tag: events.process
+      path: '${MATEKK_ROOT}\collector\data\process-*.jsonl'
+      windows.path_encoding: utf8
+      refresh_interval: 2
+      parser: json
+      db: process.sqlite
+      read_from_head: true
+      storage.type: filesystem
+
+    - name: tail
+      tag: events.firewall
+      path: 'C:\Windows\System32\LogFiles\Firewall\pfirewall.log'
+      windows.path_encoding: utf8
+      refresh_interval: 2
+      parser: windows_firewall_w3c
+      db: firewall.sqlite
+      read_from_head: false
+      storage.type: filesystem
+
+  filters:
+    - name: grep
+      match: events.firewall
+      exclude: log ^#
+
+    - name: grep
+      match: windows.security
+      regex:
+        - EventID ^(4624|4625|4648|4672|4688|4698|4720|4722|4732|4768|4769|1102)$
+
+    - name: grep
+      match: windows.powershell
+      regex:
+        - EventID ^4104$
+
+    - name: grep
+      match: windows.system
+      regex:
+        - EventID ^7045$
+
+    - name: modify
+      match: windows.*
+      Rename:
+        - Message message
+      Add:
+        - source log
+
+    - name: record_modifier
+      match: windows.*
+      record:
+        - platform windows
+
+    - name: record_modifier
+      match: events.fim
+      record:
+        - source fim
+        - platform windows
+
+    - name: record_modifier
+      match: events.process
+      record:
+        - source process
+        - platform windows
+
+    - name: record_modifier
+      match: events.firewall
+      record:
+        - source_type firewall
+        - parser_name windows_firewall_w3c
+
+  outputs:
+    - name: http
+      match: "*"
+      host: ${SIEM_HOST}
+      port: ${SIEM_PORT}
+      uri: /api/events/fluent-bit
+      format: json
+      json_date_key: timestamp
+      json_date_format: double
+      workers: 1
+      # Uvicorn closes idle keep-alive connections after 5 seconds by default.
+      # Retire the client connection sooner to avoid reusing a socket the API closed.
+      net.keepalive_idle_timeout: 2s
+      retry_limit: false
+      storage.total_limit_size: 1G
+      header:
+        - X-API-Key ${SIEM_KEY}
+        - agent-id ${HOSTNAME}
+        - hostname ${HOSTNAME}

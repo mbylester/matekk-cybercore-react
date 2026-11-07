@@ -1,0 +1,20 @@
+version: 1
+rules:
+  - id: 9201
+    type: sequence
+    title: Office execution followed by download and scheduled task
+    description: Correlates Office child execution, PowerShell download/execute, and task creation on one host.
+    stages: [4101, 4102, 4305]
+    within_seconds: 600
+    group_by: hostname
+    level: 13
+    mitre: [T1059.001, T1053.005]
+  - id: 9202
+    type: first_seen
+    title: First rule-matched use of a suspicious Windows utility on host
+    description: Highlights the first selected-rule match for a utility on a host; this is not first-ever process telemetry.
+    source_rule_ids: [4302, 5109, 5110, 5111, 5112, 5113, 5114, 5115, 5116, 5117]
+    field: Image
+    scope: hostname
+    level: 6
+    mitre: [T1218]

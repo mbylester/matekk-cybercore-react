@@ -20,7 +20,7 @@ export default function ThreatGauge({ value = 0 }) {
       </ResponsiveContainer>
       <Box sx={{ position: "absolute", top: "46%", textAlign: "center" }}>
         <Typography sx={{ fontSize: 26, fontWeight: 800, color }}>{value}</Typography>
-        <Typography sx={{ fontSize: 11, color: colors.textFaint, textTransform: "uppercase", letterSpacing: "0.08em" }}>{label}</Typography>
+        <Typography sx={{ fontSize: 11, color: colors.textFaint, letterSpacing: "0.03em" }}>{label}</Typography>
       </Box>
     </Box>
   );

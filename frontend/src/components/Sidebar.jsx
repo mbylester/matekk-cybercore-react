@@ -3,13 +3,16 @@ import { Box, Stack, Typography, Divider } from "@mui/material";
 import DashboardIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import MapIcon from "@mui/icons-material/HubOutlined";
 import AlertIcon from "@mui/icons-material/WarningAmberOutlined";
+import AgentIcon from "@mui/icons-material/MemoryOutlined";
 import CaseIcon from "@mui/icons-material/FolderOpenOutlined";
 import SearchIcon from "@mui/icons-material/SearchOutlined";
 import CsfIcon from "@mui/icons-material/ShieldOutlined";
 import MitreIcon from "@mui/icons-material/GridViewOutlined";
 import IntelIcon from "@mui/icons-material/BugReportOutlined";
 import AssetIcon from "@mui/icons-material/DevicesOutlined";
+import ExtIcon from "@mui/icons-material/ExtensionOutlined";
 import PlaybookIcon from "@mui/icons-material/AccountTreeOutlined";
+import SettingsIcon from "@mui/icons-material/SettingsOutlined";
 import { colors } from "../theme.js";
 
 const NAV = [
@@ -19,6 +22,7 @@ const NAV = [
   ]},
   { group: "Investigation", items: [
     { to: "/alerts", label: "Alerts", icon: AlertIcon },
+    { to: "/detection-agents", label: "Detection Agents", icon: AgentIcon },
     { to: "/cases", label: "Cases", icon: CaseIcon },
     { to: "/search", label: "Search (SIEM)", icon: SearchIcon }
   ]},
@@ -28,10 +32,14 @@ const NAV = [
     { to: "/assets", label: "Assets (EDR)", icon: AssetIcon }
   ]},
   { group: "Automation", items: [
-    { to: "/playbooks", label: "SOAR Playbooks", icon: PlaybookIcon }
+    { to: "/playbooks", label: "SOAR Playbooks", icon: PlaybookIcon },
+    { to: "/integrations", label: "Integrations", icon: ExtIcon }
   ]},
   { group: "Framework", items: [
     { to: "/nist-csf", label: "NIST CSF 2.0", icon: CsfIcon }
+  ]},
+  { group: "Console", items: [
+    { to: "/settings", label: "Settings", icon: SettingsIcon }
   ]}
 ];
 
@@ -105,7 +113,7 @@ export default function Sidebar() {
         <Divider sx={{ borderColor: colors.panelBorder, mb: 1.2 }} />
         <Typography sx={{ fontSize: 11, color: colors.textFaint, lineHeight: 1.6 }}>
           Internship build — Cybersecurity Program<br />
-          v0.4.0 · React + MUI · live API
+          v0.6.0 · React + MUI · live API
         </Typography>
       </Box>
     </Box>

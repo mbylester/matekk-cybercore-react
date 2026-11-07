@@ -1,38 +1,107 @@
-import { useEffect, useState } from "react";
-import { Paper, Chip } from "@mui/material";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Alert, Paper, Chip, Stack, Button, CircularProgress, Typography } from "@mui/material";
+import DownloadIcon from "@mui/icons-material/FileDownloadOutlined";
+import RefreshIcon from "@mui/icons-material/RefreshOutlined";
 import Layout from "../components/Layout.jsx";
 import AlertsTable from "../components/AlertsTable.jsx";
 import AlertDetailDrawer from "../components/AlertDetailDrawer.jsx";
-import { api } from "../api/client.js";
+import { detectionAgentApi } from "../api/client.js";
 import { useLive } from "../context/LiveContext.jsx";
 import { colors } from "../theme.js";
+import { groupDuplicateAlerts } from "../utils/selectors.js";
+
+function toAlert(detection) {
+  const severity = detection.level >= 12
+    ? "critical"
+    : detection.level >= 8
+      ? "high"
+      : detection.level >= 5
+        ? "medium"
+        : "low";
+
+  return {
+    id: String(detection.id),
+    title: detection.description,
+    classification: `Rule #${detection.rule_id} · ${detection.hostname}`,
+    attacker: detection.source_ip || "Unknown",
+    target: detection.hostname,
+    severity,
+    status: detection.status,
+    source: "Detection Agent",
+    time: new Date(detection.ts).toISOString(),
+    evidence: detection.log
+  };
+}
 
 export default function Alerts({ onOpenPalette }) {
   const [alerts, setAlerts] = useState([]);
   const [selected, setSelected] = useState(null);
-  const { connected, lastUpdate } = useLive();
+  const [params, setParams] = useSearchParams();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const sev = params.get("severity") || "all";
+  const { connected } = useLive();
 
-  useEffect(() => { api.alerts().then(setAlerts).catch(() => {}); }, []);
+  const load = useCallback(async (showLoading = true) => {
+    if (showLoading) setLoading(true);
+    setError("");
+    try {
+      const detections = await detectionAgentApi.alerts();
+      setAlerts(detections.map(toAlert));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load detection alerts.");
+    } finally {
+      if (showLoading) setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    if (!lastUpdate) return;
-    setAlerts(prev => prev.map(a => a.id === lastUpdate.alert.id ? lastUpdate.alert : a));
-  }, [lastUpdate]);
+    load();
+    const interval = setInterval(() => load(false), 5000);
+    return () => clearInterval(interval);
+  }, [load]);
 
-  async function handleStatusChange(id, status) {
-    const updated = await api.setAlertStatus(id, status);
-    setAlerts(prev => prev.map(a => a.id === id ? updated : a));
-    setSelected(updated);
+  useEffect(() => {
+    const id = params.get("id");
+    if (id && alerts.length) setSelected(alerts.find(x => x.id === id) || null);
+  }, [params, alerts]);
+
+  const shown = useMemo(() => alerts.filter(a =>
+    sev === "all" || (sev === "critical" ? ["critical", "high"].includes(a.severity) : a.severity === sev)
+  ), [alerts, sev]);
+  const groupedShown = useMemo(() => groupDuplicateAlerts(shown), [shown]);
+
+  function exportCsv() {
+    const cols = ["id", "title", "classification", "attacker", "target", "severity", "status", "source", "time"];
+    const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const csv = [cols.join(","), ...shown.map(a => cols.map(c => esc(a[c])).join(","))].join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    const link = document.createElement("a");
+    link.href = url; link.download = `alerts-${sev}-${new Date().toISOString().slice(0, 10)}.csv`; link.click();
+    URL.revokeObjectURL(url);
   }
 
   return (
-    <Layout title="Alerts" subtitle="All alerts correlated from Splunk, enriched and triaged"
+    <Layout title="Alerts" subtitle="Detection alerts reported by connected agents"
       connected={connected} onOpenPalette={onOpenPalette}
-      topRight={<Chip size="small" label={`${alerts.length} alerts`} sx={{ bgcolor: colors.panel, color: colors.textDim, border: `1px solid ${colors.panelBorder}` }} />}
+      topRight={<Stack direction="row" gap={1} alignItems="center"><Button size="small" onClick={() => load()} startIcon={<RefreshIcon />} disabled={loading}>Refresh</Button><Button size="small" variant="outlined" startIcon={<DownloadIcon />} onClick={exportCsv}>Export CSV</Button><Chip size="small" label={`${shown.length} of ${alerts.length} alerts`} sx={{ bgcolor: colors.panel, color: colors.textDim, border: `1px solid ${colors.panelBorder}` }} /></Stack>}
     >
+      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
       <Paper sx={{ p: "20px 22px", borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
-        <AlertsTable data={alerts} onRowClick={setSelected} />
+        <Stack direction="row" gap={0.8} flexWrap="wrap" sx={{ mb: 2 }}>
+          {["all", "critical", "medium", "low"].map(f => (
+            <Chip key={f} size="small" label={f} onClick={() => setParams(f === "all" ? {} : { severity: f })}
+              color={sev === f ? "primary" : "default"} variant={sev === f ? "filled" : "outlined"} sx={{ textTransform: "capitalize" }} />
+          ))}
+        </Stack>
+        {loading && alerts.length === 0
+          ? <CircularProgress size={22} />
+          : groupedShown.length
+            ? <AlertsTable data={groupedShown} onRowClick={setSelected} />
+            : <Typography sx={{ color: colors.textFaint, fontSize: 13 }}>No detection alerts have been reported yet.</Typography>}
       </Paper>
-      <AlertDetailDrawer alert={selected} onClose={() => setSelected(null)} onStatusChange={handleStatusChange} />
+      <AlertDetailDrawer alert={selected} onClose={() => setSelected(null)} readOnly />
     </Layout>
   );
 }

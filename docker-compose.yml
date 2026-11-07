@@ -1,5 +1,5 @@
 # Infra stubs for the real stack from the spec. The app runs fine without
-# this file (backend/server.js uses in-memory mock data until you wire these
+# this file (the FastAPI app uses mock data until you wire these
 # in) — bring it up when you're ready to actually persist/search/cache data.
 #
 # Usage:  docker compose up -d

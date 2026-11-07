@@ -1,9 +1,10 @@
 import { Drawer, Box, Typography, Chip, Stack, Button, IconButton, Divider } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
+import EntityLink from "./EntityLink.jsx";
 import { colors } from "../theme.js";
 import { severityColor, statusColor } from "../lib/badges.js";
 
-export default function AlertDetailDrawer({ alert, onClose, onStatusChange }) {
+export default function AlertDetailDrawer({ alert, onClose, onStatusChange, readOnly = false }) {
   if (!alert) return null;
 
   return (
@@ -29,17 +30,20 @@ export default function AlertDetailDrawer({ alert, onClose, onStatusChange }) {
 
       <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1.8, mb: 2.8 }}>
         <Field label="Classification" value={alert.classification} />
-        <Field label="Attacker" value={alert.attacker} />
-        <Field label="Target" value={alert.target} />
+        <Field label="Attacker" value={<EntityLink value={alert.attacker} />} />
+        <Field label="Target" value={<EntityLink value={alert.target} />} />
         <Field label="Source" value={alert.source} />
         <Field label="Time" value={new Date(alert.time).toLocaleString()} />
       </Box>
 
       <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.07em", color: colors.textFaint, fontWeight: 700, mb: 1.2 }}>
-        Timeline
+        {readOnly ? "Detection evidence" : "Timeline"}
       </Typography>
       <Stack gap={1.4} sx={{ borderLeft: `2px solid ${colors.panelBorder}`, pl: 1.8, mb: 2.8 }}>
-        {["Alert ingested from Splunk", "Auto-enriched via SOAR playbook", `Current status: ${alert.status}`].map((t, i) => (
+        {(readOnly
+          ? [alert.evidence || "No event evidence was recorded.", `Detection raised by rule ${alert.classification?.split(" · ")[0]?.replace("Rule #", "#") || "—"}`]
+          : ["Alert ingested from Splunk", "Auto-enriched via SOAR playbook", `Current status: ${alert.status}`]
+        ).map((t, i) => (
           <Typography key={i} sx={{ fontSize: 12.5, color: colors.textDim, position: "relative" }}>
             <Box component="span" sx={{ position: "absolute", left: -23, top: 5, width: 8, height: 8, borderRadius: "50%", bgcolor: colors.accent }} />
             {t}
@@ -47,13 +51,13 @@ export default function AlertDetailDrawer({ alert, onClose, onStatusChange }) {
         ))}
       </Stack>
 
-      <Divider sx={{ borderColor: colors.panelBorder, mb: 2 }} />
+      {!readOnly && <Divider sx={{ borderColor: colors.panelBorder, mb: 2 }} />}
 
-      <Stack gap={1}>
+      {!readOnly && <Stack gap={1}>
         <Button variant="contained" onClick={() => onStatusChange(alert.id, "investigating")}>Acknowledge</Button>
         <Button variant="outlined" sx={{ borderColor: colors.panelBorder, color: colors.textDim }} onClick={() => onStatusChange(alert.id, "closed")}>Close Alert</Button>
         <Button variant="outlined" color="error" onClick={() => { onClose(); }}>Escalate to Case</Button>
-      </Stack>
+      </Stack>}
     </Drawer>
   );
 }

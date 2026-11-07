@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Paper, TextField, Button, Stack, Box, Typography, Table, TableHead, TableBody, TableRow, TableCell } from "@mui/material";
 import Layout from "../components/Layout.jsx";
-import { api } from "../api/client.js";
+import { socApi } from "../services/socApi.js";
 import { useLive } from "../context/LiveContext.jsx";
 import { colors } from "../theme.js";
+import DataSourceBadge from "../components/DataSourceBadge.jsx";
 
 const SAVED = [
   { name: "Attacks Against My Host — Categorized", query: "index=* sourcetype=snort_alert_fast dst_ip=172.16.20.3 | eval tool_category=...", last: "11:00:51 AM" },
@@ -15,10 +17,15 @@ export default function Search({ onOpenPalette }) {
   const [query, setQuery] = useState("index=* sourcetype=snort_alert_fast | stats count by src_ip");
   const [result, setResult] = useState(null);
   const { connected } = useLive();
+  const [params] = useSearchParams();
+  useEffect(() => {
+    const q = params.get("q");
+    if (q) { setQuery(q); socApi.getSearch(q).then(response => setResult(response.data)); }
+  }, [params]);
 
   async function run() {
-    const res = await api.search(query);
-    setResult(res);
+    const response = await socApi.getSearch(query);
+    setResult(response.data);
   }
 
   return (
@@ -37,6 +44,7 @@ export default function Search({ onOpenPalette }) {
           <Button variant="contained" onClick={run}>Search</Button>
           <Button variant="outlined" sx={{ borderColor: colors.panelBorder, color: colors.textDim }} onClick={() => setQuery("")}>Clear</Button>
         </Stack>
+        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}><Typography sx={{ fontSize: 11, color: colors.warn, fontWeight: 800 }}>Demo query results</Typography><DataSourceBadge type="demo" /></Stack>
         <Box sx={{
           bgcolor: colors.bgSoft, border: `1px solid ${colors.panelBorder}`, borderRadius: "10px", p: "16px 18px",
           fontFamily: "monospace", fontSize: 12.5, color: colors.accent, whiteSpace: "pre-wrap", lineHeight: 1.8
@@ -54,7 +62,7 @@ export default function Search({ onOpenPalette }) {
           <TableHead>
             <TableRow>
               {["Name", "Query", "Last run"].map(h => (
-                <TableCell key={h} sx={{ fontSize: 11, textTransform: "uppercase", color: colors.textFaint, fontWeight: 700, borderColor: colors.panelBorder }}>{h}</TableCell>
+                <TableCell key={h} sx={{ fontSize: 11, color: colors.textFaint, fontWeight: 700, borderColor: colors.panelBorder }}>{h}</TableCell>
               ))}
             </TableRow>
           </TableHead>

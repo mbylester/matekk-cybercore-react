@@ -18,17 +18,27 @@ async function patch(path, body) {
   return res.json();
 }
 
-async function post(path) {
-  const res = await fetch(`${BASE}${path}`, { method: "POST" });
+async function post(path, body) {
+  const res = await fetch(`${BASE}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
   if (!res.ok) throw new Error(`POST ${path} failed: ${res.status}`);
   return res.json();
 }
 
 export const api = {
+  overview: () => get("/overview"),
+  geo: () => get("/geo"),
+  integrations: () => get("/integrations"),
+  testIntegration: (id) => post(`/integrations/${id}/test`),
+  toggleIntegration: (id) => post(`/integrations/${id}/toggle`),
+  entity: (v) => get(`/entity/${encodeURIComponent(v)}`),
+  toggleBlock: (v) => post(`/block/${encodeURIComponent(v)}`),
+  createCase: (body) => post("/cases", body),
+  updateCase: (id, body) => patch(`/cases/${id}`, body),
   mitre: () => get("/mitre"),
   iocs: () => get("/iocs"),
   assets: () => get("/assets"),
   playbooks: () => get("/playbooks"),
+  togglePlaybook: (id) => post(`/playbooks/${id}/toggle`),
   analysts: () => get("/analysts"),
   isolateAsset: (id) => post(`/assets/${id}/isolate`),
   runPlaybook: (id) => post(`/playbooks/${id}/run`),
@@ -53,8 +63,14 @@ export const api = {
   setAlertStatus: (id, status) => patch(`/alerts/${id}`, { status })
 };
 
+export const detectionAgentApi = {
+  health: () => get("/health"),
+  agents: () => get("/detection/agents"),
+  alerts: () => get("/detection/alerts")
+};
+
 /**
- * Subscribes to the backend's SSE stream (/api/stream) for live threat-feed
+ * Subscribes to the API's SSE stream (/api/stream) for live threat-feed
  * lines and alert-status updates. Falls back to "disconnected" if the
  * backend isn't running — the UI should degrade gracefully, not crash.
  */

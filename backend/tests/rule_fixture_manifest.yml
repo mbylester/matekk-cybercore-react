@@ -251,8 +251,8 @@ rules:
     positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
     negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
   5203:
-    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    positive: test_rule_5203_dns_high_volume_positive
+    negative: test_rule_5203_dns_high_volume_negative
   5204:
     positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
     negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
@@ -280,3 +280,33 @@ rules:
   5302:
     positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
     negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5501:
+    positive: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    negative: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+  5502:
+    positive: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    negative: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+  5503:
+    positive: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    negative: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+  5504:
+    positive: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    negative: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+  5505:
+    positive: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    negative: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+  5506:
+    positive: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    negative: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+  5507:
+    positive: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    negative: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+  5508:
+    positive: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    negative: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+  5509:
+    positive: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    negative: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+  5510:
+    positive: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    negative: test_collection_rule_matchers_accept_positive_and_reject_negative_events

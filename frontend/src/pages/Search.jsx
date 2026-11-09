@@ -38,8 +38,7 @@ function createDefaultFilters() {
     agent_id: "",
     source_type: "",
     event_id: "",
-    record_type: "all",
-    attack_types: "",
+    record_type: "all"
   };
 }
 
@@ -53,7 +52,6 @@ function toRequest(filters, offset) {
     source_type: filters.source_type || null,
     event_id: filters.event_id.trim() || null,
     record_type: filters.record_type,
-    attack_types: filters.attack_types || null,
     limit: PAGE_SIZE,
     offset
   };
@@ -63,14 +61,6 @@ function displayTime(value) {
   if (!value) return "—";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
-}
-
-function formatTactic(tactic) {
-  return tactic
-    .split("-")
-    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ")
-    .replace("Command And Control", "Command and Control");
 }
 
 export default function Search({ onOpenPalette }) {
@@ -106,17 +96,7 @@ export default function Search({ onOpenPalette }) {
   }, [params, executeSearch]);
 
   function updateFilter(key, value) {
-    setFilters(current => {
-      const next = { ...current, [key]: value };
-      if (key === "attack_types" && value) {
-        next.record_type = "alerts";
-        next.source_type = "";
-      }
-      if (key === "record_type" && value === "events") {
-        next.attack_types = "";
-      }
-      return next;
-    });
+    setFilters(current => ({ ...current, [key]: value }));
   }
 
   function clearFilters() {
@@ -175,17 +155,6 @@ export default function Search({ onOpenPalette }) {
               <MenuItem value="events">Events only</MenuItem>
               <MenuItem value="alerts">Alerts only</MenuItem>
             </TextField>
-            <TextField
-              select fullWidth label="Attack types" size="small"
-              value={filters.attack_types} onChange={event => updateFilter("attack_types", event.target.value)}
-              helperText="Filters MITRE-mapped alerts only; raw events are not assigned an attack type."
-            >
-              <MenuItem value="">All attack types</MenuItem>
-              <MenuItem value="recon">Reconnaissance / discovery</MenuItem>
-              <MenuItem value="lateral_movement">Lateral movement</MenuItem>
-              <MenuItem value="privilege_escalation">Privilege escalation</MenuItem>
-              <MenuItem value="exfiltration">Exfiltration</MenuItem>
-            </TextField>
           </Stack>
           <Stack direction={{ xs: "column", md: "row" }} gap={1.5}>
             <TextField
@@ -231,7 +200,7 @@ export default function Search({ onOpenPalette }) {
             <Table size="small">
               <TableHead>
                 <TableRow>
-                  {["Time", "Type", "Host", "Agent", "Event ID", "Source IP", "Attack type", "Details"].map(heading => (
+                  {["Time", "Type", "Host", "Agent", "Event ID", "Source IP", "Details"].map(heading => (
                     <TableCell key={heading} sx={{ fontSize: 11, textTransform: "uppercase", color: colors.textFaint, fontWeight: 700, borderColor: colors.panelBorder }}>
                       {heading}
                     </TableCell>
@@ -249,11 +218,6 @@ export default function Search({ onOpenPalette }) {
                     <TableCell sx={{ fontSize: 12, borderColor: colors.panelBorder }}>{record.agent_id || "—"}</TableCell>
                     <TableCell sx={{ fontSize: 12, borderColor: colors.panelBorder }}>{record.event_id || "—"}</TableCell>
                     <TableCell sx={{ fontSize: 12, borderColor: colors.panelBorder }}>{record.source_ip || "—"}</TableCell>
-                    <TableCell sx={{ fontSize: 12, borderColor: colors.panelBorder }}>
-                      {record.mitre_tactics?.length
-                        ? record.mitre_tactics.map(formatTactic).join(", ")
-                        : "—"}
-                    </TableCell>
                     <TableCell
                       title={record.message || ""}
                       sx={{ maxWidth: 480, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12, borderColor: colors.panelBorder }}
@@ -264,7 +228,7 @@ export default function Search({ onOpenPalette }) {
                 ))}
                 {result.results.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={8} align="center" sx={{ py: 4, color: colors.textFaint, borderColor: colors.panelBorder }}>
+                    <TableCell colSpan={7} align="center" sx={{ py: 4, color: colors.textFaint, borderColor: colors.panelBorder }}>
                       No records matched this search.
                     </TableCell>
                   </TableRow>

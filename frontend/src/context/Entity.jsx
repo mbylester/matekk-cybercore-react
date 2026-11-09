@@ -170,49 +170,41 @@ export function EntityProvider({ children }) {
           )}
 
           {type === "IP" && (
-            data.ipScope === "public" ? (
-              <Sec title="AbuseIPDB public-IP enrichment">
-                <MuiAlert severity="info" sx={{ mb: 1.2 }}>
-                  This lookup sends the selected IP address to AbuseIPDB. It is never automatic.
-                </MuiAlert>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={intelBusy || !integrationStatus?.threatIntel?.configured}
-                  onClick={enrichPublicIp}
-                  startIcon={intelBusy ? <CircularProgress size={14} /> : null}
-                >
-                  {intelBusy ? "Looking up…" : "Look up public IP"}
-                </Button>
-                {!integrationStatus?.threatIntel?.configured && (
-                  <Typography sx={{ mt: 0.8, fontSize: 11.5, color: colors.textFaint }}>
-                    Configure ABUSEIPDB_API_KEY on the backend to enable lookups.
+            <Sec title="AbuseIPDB public-IP enrichment">
+              <MuiAlert severity="info" sx={{ mb: 1.2 }}>
+                This lookup sends the selected IP address to AbuseIPDB. It is never automatic; private, reserved, and non-public IPs are rejected.
+              </MuiAlert>
+              <Button
+                size="small"
+                variant="outlined"
+                disabled={intelBusy || !integrationStatus?.threatIntel?.configured}
+                onClick={enrichPublicIp}
+                startIcon={intelBusy ? <CircularProgress size={14} /> : null}
+              >
+                {intelBusy ? "Looking up…" : "Look up public IP"}
+              </Button>
+              {!integrationStatus?.threatIntel?.configured && (
+                <Typography sx={{ mt: 0.8, fontSize: 11.5, color: colors.textFaint }}>
+                  Configure ABUSEIPDB_API_KEY on the backend to enable lookups.
+                </Typography>
+              )}
+              {intelError && <MuiAlert severity="error" sx={{ mt: 1 }}>{intelError}</MuiAlert>}
+              {intelResult && (
+                <Box sx={{ mt: 1.2, p: 1.4, borderRadius: "10px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
+                  <Stack direction="row" justifyContent="space-between" gap={1}>
+                    <KV k="Source" v={intelResult.source} />
+                    <KV k="Confidence" v={`${intelResult.confidence}/100`} />
+                  </Stack>
+                  <Typography sx={{ mt: 1, fontSize: 11, color: colors.textFaint }}>
+                    Looked up {new Date(intelResult.lookedUpAt).toLocaleString()} · expires {new Date(intelResult.expiresAt).toLocaleString()}
+                    {intelResult.cached ? " · cached result" : ""}
                   </Typography>
-                )}
-                {intelError && <MuiAlert severity="error" sx={{ mt: 1 }}>{intelError}</MuiAlert>}
-                {intelResult && (
-                  <Box sx={{ mt: 1.2, p: 1.4, borderRadius: "10px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
-                    <Stack direction="row" justifyContent="space-between" gap={1}>
-                      <KV k="Source" v={intelResult.source} />
-                      <KV k="Confidence" v={`${intelResult.confidence}/100`} />
-                    </Stack>
-                    <Typography sx={{ mt: 1, fontSize: 11, color: colors.textFaint }}>
-                      Looked up {new Date(intelResult.lookedUpAt).toLocaleString()} · expires {new Date(intelResult.expiresAt).toLocaleString()}
-                      {intelResult.cached ? " · cached result" : ""}
-                    </Typography>
-                    <Box component="pre" sx={{ mt: 1, mb: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: 11 }}>
-                      {JSON.stringify(intelResult.evidence, null, 2)}
-                    </Box>
+                  <Box component="pre" sx={{ mt: 1, mb: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: 11 }}>
+                    {JSON.stringify(intelResult.evidence, null, 2)}
                   </Box>
-                )}
-              </Sec>
-            ) : (
-              <Sec title="Non-public IP · local detection">
-                <MuiAlert severity="info">
-                  This IP is non-public and is not sent to AbuseIPDB. It can still be detected from locally collected events; matching detections appear under Related alerts.
-                </MuiAlert>
-              </Sec>
-            )
+                </Box>
+              )}
+            </Sec>
           )}
 
           {data.asset && (

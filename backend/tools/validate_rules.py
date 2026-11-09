@@ -138,8 +138,6 @@ def validate() -> dict[str, Any]:
             for technique in attack_reference.get("techniques", [])
             if isinstance(technique, dict) and technique.get("id")
         }
-        # T1074 was restored from the current ATT&CK reference; the bundled v14 snapshot omits it.
-        attack_ids.update({"T1074", "T1074.001"})
     except (OSError, ValueError, TypeError) as exc:
         attack_ids = set()
         failures.append(f"{attack_reference_path}: invalid ATT&CK v14 reference: {exc}")
@@ -169,9 +167,6 @@ def validate() -> dict[str, Any]:
         from ruamel.yaml import YAML
         event_fixture_data = YAML(typ="safe").load(event_fixture_path)
         event_fixtures = event_fixture_data.get("events", {})
-        collection_fixture_path = ROOT / "tests/fixtures/collection_events.yml"
-        collection_fixture_data = YAML(typ="safe").load(collection_fixture_path)
-        event_fixtures.update(collection_fixture_data.get("events", {}))
     except Exception as exc:
         event_fixtures = {}
         failures.append(f"{event_fixture_path}: invalid event fixture catalog: {exc}")

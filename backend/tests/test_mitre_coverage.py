@@ -6,7 +6,6 @@ from ruamel.yaml import YAML
 
 from app.rules.rule import CORRELATION, RULES
 from app.services.mitre_coverage import (
-    COLLECTED_GENERIC_SOURCES,
     COLLECTED_LINUX_EVENTS,
     COLLECTED_WINDOWS_EVENTS,
     get_mitre_coverage,
@@ -55,9 +54,6 @@ def test_coverage_rule_ids_come_from_rule_attack_metadata():
     assert techniques["T1548.001"]["rule_ids"] == [4004]
     assert techniques["T1547.001"]["rule_ids"] == [5004, 5005, 5138]
     assert techniques["T1110.001"]["rule_ids"] == [1001, 1002, 1100, 1201, 5102]
-    for technique_id in ("T1110.002", "T1110.003", "T1110.004"):
-        assert techniques[technique_id]["rule_ids"] == techniques["T1110.001"]["rule_ids"]
-        assert techniques[technique_id]["coverage_state"] == "covered"
     assert techniques["T1110.001"]["rules"][0]["source"] == "log"
     assert techniques["T1110.001"]["rules"][0]["platform"] == "linux"
     assert techniques["T1110.001"]["rules"][0]["required_fields"] == ["log", "src_ip", "user"]
@@ -77,52 +73,6 @@ def test_coverage_rule_ids_come_from_rule_attack_metadata():
         if mitre:
             mapped_ids.add(mitre["id"])
     assert mapped_ids <= set(techniques)
-
-
-def test_rule_5203_dns_coverage_uses_named_tests_and_configured_source():
-    coverage = get_mitre_coverage()
-    techniques = {item["id"]: item for item in coverage["techniques"]}
-    dns = techniques["T1071.004"]
-
-    assert 5203 in dns["rule_ids"]
-    assert any(rule["id"] == 5203 for rule in dns["rules"])
-    assert dns["test_cases"] == [
-        "test_rule_5203_dns_high_volume_positive",
-        "test_rule_5203_dns_high_volume_negative",
-    ]
-    assert dns["has_rule"] is True
-    assert dns["has_tests"] is True
-    assert dns["telemetry"] == [
-        {"channel": "dns", "event_ids": ["*"], "configured": True}
-    ]
-    assert dns["has_telemetry"] is True
-    assert dns["coverage_state"] == "covered"
-    assert techniques["T1590.002"]["rule_ids"] == []
-    assert techniques["T1590.002"]["coverage_state"] == "telemetry_unassessed"
-
-
-def test_collection_techniques_have_rules_and_explicit_telemetry_gaps():
-    coverage = get_mitre_coverage()
-    techniques = {item["id"]: item for item in coverage["techniques"]}
-    expected_rules = {
-        "T1005": [5501],
-        "T1025": [5502],
-        "T1039": [5503],
-        "T1056": [5504],
-        "T1056.001": [5505],
-        "T1056.002": [5506],
-        "T1056.003": [5507],
-        "T1056.004": [5508],
-        "T1074": [5509],
-        "T1074.001": [5510],
-    }
-    for technique_id, rule_ids in expected_rules.items():
-        assert techniques[technique_id]["rule_ids"] == rule_ids
-        assert techniques[technique_id]["has_tests"] is True
-        assert techniques[technique_id]["coverage_state"] == "partial"
-        assert techniques[technique_id]["telemetry_gaps"]
-    assert techniques["T1056.004"]["telemetry_status"] == "no"
-    assert techniques["T1074.001"]["parent"] == "T1074"
 
 
 def test_exported_attack_coverage_artifacts_match_live_coverage():
@@ -230,42 +180,3 @@ def test_coverage_telemetry_inventory_matches_linux_fluent_bit_profile():
         channel: linux_profile[channel]
         for channel in COLLECTED_LINUX_EVENTS
     } == COLLECTED_LINUX_EVENTS
-
-
-def test_coverage_dns_telemetry_inventory_matches_fluent_bit_profile():
-    from tools.validate_rules import read_profiles
-
-    default_profile = read_profiles()["default"]
-    assert {
-        source: default_profile[source]
-        for source in COLLECTED_GENERIC_SOURCES
-    } == COLLECTED_GENERIC_SOURCES
-
-    yaml = YAML(typ="safe")
-    profile = yaml.load((ROOT / "collector" / "fluent-bit.yaml").read_text(encoding="utf-8"))
-    inputs = {
-        item["tag"]: item
-        for item in profile["pipeline"]["inputs"]
-        if item.get("tag") == "events.suricata_dns"
-    }
-    assert inputs["events.suricata_dns"]["name"] == "tail"
-    assert inputs["events.suricata_dns"]["parser"] == "json"
-    filters = profile["pipeline"]["filters"]
-    assert any(
-        item.get("name") == "lua"
-        and item.get("match") == "events.suricata_dns"
-        and item.get("script")
-        == "${MATEKK_ROOT}\\collector\\parsers\\suricata_dns.lua"
-        and item.get("call") == "normalize_dns"
-        for item in filters
-    )
-    assert any(
-        item.get("name") == "record_modifier"
-        and item.get("match") == "events.suricata_dns"
-        and "source_type dns" in item.get("record", [])
-        and "platform generic" in item.get("record", [])
-        for item in filters
-    )
-    assert (
-        ROOT / "collector" / "parsers" / "suricata_dns.lua"
-    ).is_file()

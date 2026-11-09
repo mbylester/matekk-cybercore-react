@@ -63,12 +63,6 @@ if USING_DEFAULT_DATABASE or (
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 SEVERITY_LEVELS = {"low": 3, "medium": 6, "high": 10, "critical": 13}
-_SEARCH_ATTACK_TYPE_TACTICS = {
-    "recon": {"reconnaissance", "discovery"},
-    "lateral_movement": {"lateral-movement"},
-    "privilege_escalation": {"privilege-escalation"},
-    "exfiltration": {"exfiltration"},
-}
 _DASHBOARD_STATE_KEY = "dashboard"
 _SEED_PATH = Path(__file__).resolve().parents[1] / "data" / "mock_data.json"
 _STATE_RESULT = TypeVar("_STATE_RESULT")
@@ -1014,7 +1008,6 @@ def search_records(
     source_type: Optional[str] = None,
     event_id: Optional[str] = None,
     record_type: str = "all",
-    attack_types: Optional[str] = None,
     limit: int = 50,
     offset: int = 0,
 ) -> dict:
@@ -1027,26 +1020,15 @@ def search_records(
         raise ValueError("search window must be positive and no longer than 90 days")
     if record_type not in {"all", "events", "alerts"}:
         raise ValueError("record_type must be all, events, or alerts")
-    if attack_types is not None and attack_types not in _SEARCH_ATTACK_TYPE_TACTICS:
-        raise ValueError("unsupported attack type")
     if not 1 <= limit <= 100 or not 0 <= offset <= 10000:
         raise ValueError("search pagination is outside the supported bounds")
-
-    technique_ids = set()
-    if attack_types:
-        attack_tactics = _SEARCH_ATTACK_TYPE_TACTICS[attack_types]
-        technique_ids = {
-            technique_id
-            for technique_id, technique in _attack_v14_techniques().items()
-            if attack_tactics.intersection(technique["tactics"])
-        }
 
     def literal_contains(value: str) -> str:
         escaped = value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         return f"%{escaped}%"
 
     events = None
-    if record_type in {"all", "events"} and attack_types is None:
+    if record_type in {"all", "events"}:
         event_filters = [
             IngestedEvent.event_time >= start_time,
             IngestedEvent.event_time < end_time,
@@ -1080,7 +1062,6 @@ def search_records(
             IngestedEvent.normalized_event["event_id"].as_string().label("event_id"),
             IngestedEvent.normalized_event["log"].as_string().label("message"),
             literal(None, type_=String).label("source_ip"),
-            literal(None, type_=String).label("mitre_technique"),
             IngestedEvent.normalized_event.label("normalized_event"),
             IngestedEvent.ocsf_event.label("ocsf_event"),
         ).where(*event_filters)
@@ -1114,8 +1095,6 @@ def search_records(
                     literal_contains(f"EventID={event_id}"), escape="\\"
                 )
             )
-        if attack_types is not None:
-            alert_filters.append(DetectionAlert.mitre_technique.in_(technique_ids))
 
         alerts = select(
             literal("alert", type_=String).label("record_type"),
@@ -1128,7 +1107,6 @@ def search_records(
             (func.coalesce(DetectionAlert.description, "") + " "
              + func.coalesce(DetectionAlert.log, "")).label("message"),
             DetectionAlert.source_ip.label("source_ip"),
-            DetectionAlert.mitre_technique.label("mitre_technique"),
             literal(None, type_=JSON).label("normalized_event"),
             literal(None, type_=JSON).label("ocsf_event"),
         ).where(*alert_filters)
@@ -1148,11 +1126,6 @@ def search_records(
             .limit(limit)
         ).mappings()
         results = [dict(row) for row in rows]
-
-    techniques = _attack_v14_techniques()
-    for result in results:
-        technique = techniques.get(result.pop("mitre_technique", None), {})
-        result["mitre_tactics"] = technique.get("tactics", [])
 
     return {
         "total": total,

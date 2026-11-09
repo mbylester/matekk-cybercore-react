@@ -1,5 +1,4 @@
 import asyncio
-import ipaddress
 import math
 import random
 from collections import Counter
@@ -29,9 +28,6 @@ class SearchRequest(BaseModel):
     source_type: str | None = Field(default=None, max_length=32)
     event_id: str | None = Field(default=None, max_length=64)
     record_type: Literal["all", "events", "alerts"] = "all"
-    attack_types: Literal[
-        "recon", "lateral_movement", "privilege_escalation", "exfiltration"
-    ] | None = None
     limit: int = Field(default=50, ge=1, le=100)
     offset: int = Field(default=0, ge=0, le=10000)
 
@@ -387,7 +383,6 @@ def search(body: SearchRequest):
         source_type=body.source_type,
         event_id=body.event_id,
         record_type=body.record_type,
-        attack_types=body.attack_types,
         limit=body.limit,
         offset=body.offset,
     )
@@ -493,14 +488,6 @@ def get_entity(value: str):
     keys = {normalized}
     if asset:
         keys.update({asset["ip"].lower(), asset["hostname"].lower()})
-    try:
-        ip_scope = (
-            "public"
-            if ipaddress.ip_address(normalized).is_global
-            else "non_public"
-        )
-    except ValueError:
-        ip_scope = None
     related = [
         _frontend_alert(item)
         for item in database.get_alerts()
@@ -519,7 +506,6 @@ def get_entity(value: str):
         "alerts": related,
         "risk": risk,
         "blocked": normalized in state["blocklist"],
-        "ipScope": ip_scope,
     }
 
 

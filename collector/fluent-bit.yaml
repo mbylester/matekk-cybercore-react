@@ -80,27 +80,6 @@ pipeline:
       storage.type: filesystem
 
     - name: tail
-      tag: events.network_inventory
-      path: '${MATEKK_ROOT}\collector\data\network-neighbors.jsonl'
-      windows.path_encoding: utf8
-      refresh_interval: 30
-      parser: json
-      db: network-inventory.sqlite
-      read_from_head: true
-      storage.type: filesystem
-
-    # Configure Suricata EVE JSON output at this path to collect DNS events.
-    - name: tail
-      tag: events.suricata_dns
-      path: '${MATEKK_ROOT}\collector\data\suricata-eve.json'
-      windows.path_encoding: utf8
-      refresh_interval: 2
-      parser: json
-      db: suricata-dns.sqlite
-      read_from_head: true
-      storage.type: filesystem
-
-    - name: tail
       tag: events.firewall
       path: 'C:\Windows\System32\LogFiles\Firewall\pfirewall.log'
       windows.path_encoding: utf8
@@ -118,7 +97,7 @@ pipeline:
     - name: grep
       match: windows.security
       regex:
-        - EventID ^(4624|4625|4648|4672|4688|4698|4720|4722|4732|4768|4769|1102|4663|5145|6416)$
+        - EventID ^(4624|4625|4648|4672|4688|4698|4720|4722|4732|4768|4769|1102)$
 
     - name: grep
       match: windows.powershell
@@ -153,22 +132,6 @@ pipeline:
       record:
         - source process
         - platform windows
-
-    - name: grep
-      match: events.suricata_dns
-      regex:
-        - event_type ^dns$
-
-    - name: lua
-      match: events.suricata_dns
-      script: '${MATEKK_ROOT}\collector\parsers\suricata_dns.lua'
-      call: normalize_dns
-
-    - name: record_modifier
-      match: events.suricata_dns
-      record:
-        - source_type dns
-        - platform generic
 
     - name: record_modifier
       match: events.firewall

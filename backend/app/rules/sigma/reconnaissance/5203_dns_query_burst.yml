@@ -7,11 +7,11 @@ author: MATEKK CyberCore
 rule_version: '1'
 confidence: low
 references:
-  - https://attack.mitre.org/techniques/T1071/004/
+  - https://attack.mitre.org/techniques/T1590/002/
 falsepositives:
   - DNS resolvers, endpoint health checks, service discovery, and high-volume clients.
 tags:
-  - attack.t1071.004
+  - attack.t1590.002
 level: low
 logsource:
   product: generic
@@ -26,7 +26,7 @@ correlation:
   count: 12
   timeframe: 5m
 mitre:
-  id: T1071.004
+  id: T1590.002
   name: DNS
 required_fields:
   - SourceIp

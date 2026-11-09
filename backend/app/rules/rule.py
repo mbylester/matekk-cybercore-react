@@ -72,12 +72,12 @@ RULES.extend([
     dict(id=5006, level=9, source="process", platform="windows", desc="UAC bypass via fodhelper", required_fields=["command_line"], mitre={"id": "T1548.002", "name": "Bypass User Account Control"}, rx=r"fodhelper|eventvwr.*msc|sdclt"),
     dict(id=5007, level=8, source="process", platform="windows", desc="Token manipulation / impersonation", required_fields=["command_line"], mitre={"id": "T1134", "name": "Access Token Manipulation"}, rx=r"runas|token.*impersonate|sekurlsa"),
     dict(id=5008, level=9, source="process", platform="windows", desc="LSASS memory dump", required_fields=["command_line"], mitre={"id": "T1003.001", "name": "LSASS Memory"}, rx=r"lsass.*dump|procdump.*lsass|minidump"),
-    dict(id=5009, level=8, source="process", platform="windows", desc="SAM or NTDS access", required_fields=["command_line"], mitre={"id": "T1003.002", "name": "Security Account Manager"}, rx=r"\bsam\b|ntds\.dit|reg\s+save.*\bsam\b"),
+    dict(id=5009, level=8, source="process", platform="windows", desc="SAM or NTDS access", required_fields=["command_line"], mitre={"id": "T1003.002", "name": "Security Account Manager"}, rx=r"sam|ntds\.dit|reg save.*sam"),
     dict(id=5010, level=7, source="process", platform="windows", desc="Kerberoasting tooling", required_fields=["command_line"], mitre={"id": "T1558.003", "name": "Kerberoasting"}, rx=r"rubeus|kerberoast|GetUserSPNs"),
     dict(id=5011, level=6, source="process", platform="windows", desc="Discovery burst (net/nltest/whoami)", required_fields=["command_line"], mitre={"id": "T1087", "name": "Account Discovery"}, rx=r"\bnet\s+(user|group|localgroup|view)\b|\bnltest\b|\bwhoami\b"),
     dict(id=5012, level=7, source="process", platform="windows", desc="PsExec remote execution", required_fields=["command_line"], mitre={"id": "T1569.002", "name": "Service Execution"}, rx=r"psexec|paexec"),
     dict(id=5013, level=7, source="process", platform="windows", desc="WinRM remote execution", required_fields=["command_line"], mitre={"id": "T1021.006", "name": "Windows Remote Management"}, rx=r"winrm|Enter-PSSession|Invoke-Command"),
-    dict(id=5014, level=6, source="process", platform="windows", desc="RDP session initiation", required_fields=["command_line"], mitre={"id": "T1021.001", "name": "Remote Desktop Protocol"}, rx=r"\bmstsc(?:\.exe)?\b|\brdesktop\b|\bxfreerdp\b"),
+    dict(id=5014, level=6, source="process", platform="windows", desc="RDP session initiation", required_fields=["command_line"], mitre={"id": "T1021.001", "name": "Remote Desktop Protocol"}, rx=r"mstsc|rdesktop|xfreerdp"),
     dict(id=5015, level=8, source="process", platform="windows", desc="Shadow copy deletion", required_fields=["command_line"], mitre={"id": "T1490", "name": "Inhibit System Recovery"}, rx=r"vssadmin.*delete|shadowcopy.*delete|wmic.*shadowcopy.*delete"),
     dict(id=5016, level=9, source="process", platform="windows", desc="Mass file encryption indicator", required_fields=["command_line"], mitre={"id": "T1486", "name": "Data Encrypted for Impact"}, rx=r"cipher.*\/e|ransom|encrypt.*files"),
     dict(id=5017, level=7, source="process", platform="windows", desc="Service stop for impact", required_fields=["command_line"], mitre={"id": "T1489", "name": "Service Stop"}, rx=r"sc\s+stop|net\s+stop"),
@@ -85,11 +85,7 @@ RULES.extend([
     dict(id=5019, level=6, source="process", platform="linux", desc="DNS anomaly / beaconing", required_fields=["command_line"], mitre={"id": "T1071.004", "name": "DNS"}, rx=r"dig\s+.*\+short|nslookup.*txt"),
     dict(id=5020, level=6, source="log", platform="linux", desc="Credential file access", required_fields=["log"], mitre={"id": "T1552.001", "name": "Credentials In Files"}, rx=r"/etc/shadow|\.aws/credentials|id_rsa"),
 ])
-_SIGMA_RULES = load_sigma_rules()
-PARENT_ROLLUPS = [
-    rule for rule in _SIGMA_RULES if rule["metadata"].get("rollup_children")
-]
-RULES.extend(rule for rule in _SIGMA_RULES if not rule["metadata"].get("rollup_children"))
+RULES.extend(load_sigma_rules())
 for _r in RULES:
     if "rx" in _r:
         _r["_rx"] = re.compile(_r["rx"], re.I)

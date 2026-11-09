@@ -1,6 +1,0 @@
-[2m11:42:37 AM[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/detection/alerts?synthetic=false[39m
-Error: socket hang up
-    at Socket.socketOnEnd (node:_http_client:821:25)
-    at Socket.emit (node:events:526:24)
-    at endReadableNT (node:internal/streams/readable:2147:12)
-    at process.processTicksAndRejections (node:internal/process/task_queues:90:21)

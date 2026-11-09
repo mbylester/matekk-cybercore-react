@@ -1,318 +1,6 @@
 {
   "rules": [
     {
-      "file": "app/rules/sigma/collection/5501_bulk_local_data_reads.yml",
-      "rule_id": 5501,
-      "title": "Repeated Reads of User Documents by One Process",
-      "status": "testing",
-      "fields": [
-        "accessmask",
-        "eventid",
-        "objectname",
-        "objecttype",
-        "processname"
-      ],
-      "mapped_fields": {
-        "accessmask": "access_mask",
-        "eventid": "event_id",
-        "objectname": "object_name",
-        "objecttype": "object_type",
-        "processname": "process_name"
-      },
-      "missing_fields": [],
-      "unknown_fields": [],
-      "event_ids": [
-        "4663"
-      ],
-      "source_available": {
-        "default": true,
-        "lab": true,
-        "linux": false
-      },
-      "runnable_profiles": [
-        "default",
-        "lab"
-      ],
-      "cannot_run_reason": null
-    },
-    {
-      "file": "app/rules/sigma/collection/5502_reads_from_non_system_volume.yml",
-      "rule_id": 5502,
-      "title": "Repeated Reads from a Non-System Volume",
-      "status": "testing",
-      "fields": [
-        "accessmask",
-        "eventid",
-        "objectname",
-        "objecttype",
-        "processname"
-      ],
-      "mapped_fields": {
-        "accessmask": "access_mask",
-        "eventid": "event_id",
-        "objectname": "object_name",
-        "objecttype": "object_type",
-        "processname": "process_name"
-      },
-      "missing_fields": [],
-      "unknown_fields": [],
-      "event_ids": [
-        "4663"
-      ],
-      "source_available": {
-        "default": true,
-        "lab": true,
-        "linux": false
-      },
-      "runnable_profiles": [
-        "default",
-        "lab"
-      ],
-      "cannot_run_reason": null
-    },
-    {
-      "file": "app/rules/sigma/collection/5503_high_volume_network_share_checks.yml",
-      "rule_id": 5503,
-      "title": "High-Volume Network Share File Checks",
-      "status": "testing",
-      "fields": [
-        "eventid",
-        "relativetargetname",
-        "sharename",
-        "subjectusername"
-      ],
-      "mapped_fields": {
-        "eventid": "event_id",
-        "relativetargetname": "relative_target_name",
-        "sharename": "share_name",
-        "subjectusername": "subject_user_name"
-      },
-      "missing_fields": [],
-      "unknown_fields": [],
-      "event_ids": [
-        "5145"
-      ],
-      "source_available": {
-        "default": true,
-        "lab": true,
-        "linux": false
-      },
-      "runnable_profiles": [
-        "default",
-        "lab"
-      ],
-      "cannot_run_reason": null
-    },
-    {
-      "file": "app/rules/sigma/collection/5504_input_capture_parent_rollup.yml",
-      "rule_id": 5504,
-      "title": "Input Capture Parent Technique Roll-Up",
-      "status": "testing",
-      "fields": [
-        "eventid",
-        "scriptblocktext"
-      ],
-      "mapped_fields": {
-        "eventid": "event_id",
-        "scriptblocktext": "script_block_text"
-      },
-      "missing_fields": [],
-      "unknown_fields": [],
-      "event_ids": [
-        "4104"
-      ],
-      "source_available": {
-        "default": true,
-        "lab": true,
-        "linux": false
-      },
-      "runnable_profiles": [
-        "default",
-        "lab"
-      ],
-      "cannot_run_reason": null
-    },
-    {
-      "file": "app/rules/sigma/collection/5505_keylogging_api_script.yml",
-      "rule_id": 5505,
-      "title": "Script References to Keyboard Hooking APIs",
-      "status": "testing",
-      "fields": [
-        "eventid",
-        "scriptblocktext"
-      ],
-      "mapped_fields": {
-        "eventid": "event_id",
-        "scriptblocktext": "script_block_text"
-      },
-      "missing_fields": [],
-      "unknown_fields": [],
-      "event_ids": [
-        "4104"
-      ],
-      "source_available": {
-        "default": true,
-        "lab": true,
-        "linux": false
-      },
-      "runnable_profiles": [
-        "default",
-        "lab"
-      ],
-      "cannot_run_reason": null
-    },
-    {
-      "file": "app/rules/sigma/collection/5506_gui_input_capture_script.yml",
-      "rule_id": 5506,
-      "title": "Script Reads GUI Input and Persists or Sends It",
-      "status": "testing",
-      "fields": [
-        "eventid",
-        "scriptblocktext"
-      ],
-      "mapped_fields": {
-        "eventid": "event_id",
-        "scriptblocktext": "script_block_text"
-      },
-      "missing_fields": [],
-      "unknown_fields": [],
-      "event_ids": [
-        "4104"
-      ],
-      "source_available": {
-        "default": true,
-        "lab": true,
-        "linux": false
-      },
-      "runnable_profiles": [
-        "default",
-        "lab"
-      ],
-      "cannot_run_reason": null
-    },
-    {
-      "file": "app/rules/sigma/collection/5507_web_portal_credential_post.yml",
-      "rule_id": 5507,
-      "title": "Script Collects Credential Fields and Posts Them to a Web Endpoint",
-      "status": "testing",
-      "fields": [
-        "eventid",
-        "scriptblocktext"
-      ],
-      "mapped_fields": {
-        "eventid": "event_id",
-        "scriptblocktext": "script_block_text"
-      },
-      "missing_fields": [],
-      "unknown_fields": [],
-      "event_ids": [
-        "4104"
-      ],
-      "source_available": {
-        "default": true,
-        "lab": true,
-        "linux": false
-      },
-      "runnable_profiles": [
-        "default",
-        "lab"
-      ],
-      "cannot_run_reason": null
-    },
-    {
-      "file": "app/rules/sigma/collection/5508_credential_api_hooking_script.yml",
-      "rule_id": 5508,
-      "title": "Script Combines Credential APIs with Hooking Primitives",
-      "status": "testing",
-      "fields": [
-        "eventid",
-        "scriptblocktext"
-      ],
-      "mapped_fields": {
-        "eventid": "event_id",
-        "scriptblocktext": "script_block_text"
-      },
-      "missing_fields": [],
-      "unknown_fields": [],
-      "event_ids": [
-        "4104"
-      ],
-      "source_available": {
-        "default": true,
-        "lab": true,
-        "linux": false
-      },
-      "runnable_profiles": [
-        "default",
-        "lab"
-      ],
-      "cannot_run_reason": null
-    },
-    {
-      "file": "app/rules/sigma/collection/5509_data_staged_parent_rollup.yml",
-      "rule_id": 5509,
-      "title": "Data Staged Parent Technique Roll-Up",
-      "status": "testing",
-      "fields": [
-        "eventid",
-        "processguid",
-        "targetfilename"
-      ],
-      "mapped_fields": {
-        "eventid": "event_id",
-        "processguid": "process_guid",
-        "targetfilename": "file_path"
-      },
-      "missing_fields": [],
-      "unknown_fields": [],
-      "event_ids": [
-        "11"
-      ],
-      "source_available": {
-        "default": true,
-        "lab": true,
-        "linux": false
-      },
-      "runnable_profiles": [
-        "default",
-        "lab"
-      ],
-      "cannot_run_reason": null
-    },
-    {
-      "file": "app/rules/sigma/collection/5510_local_data_staging.yml",
-      "rule_id": 5510,
-      "title": "Repeated Archive or Data Writes to Local Staging Paths",
-      "status": "testing",
-      "fields": [
-        "eventid",
-        "image",
-        "processguid",
-        "targetfilename"
-      ],
-      "mapped_fields": {
-        "eventid": "event_id",
-        "image": "process_name",
-        "processguid": "process_guid",
-        "targetfilename": "file_path"
-      },
-      "missing_fields": [],
-      "unknown_fields": [],
-      "event_ids": [
-        "11"
-      ],
-      "source_available": {
-        "default": true,
-        "lab": true,
-        "linux": false
-      },
-      "runnable_profiles": [
-        "default",
-        "lab"
-      ],
-      "cannot_run_reason": null
-    },
-    {
       "file": "app/rules/sigma/encoded_powershell.yml",
       "rule_id": 4301,
       "title": "Encoded or hidden PowerShell process",
@@ -328,64 +16,6 @@
         "eventid": "event_id",
         "image": "process_name",
         "user": "user"
-      },
-      "missing_fields": [],
-      "unknown_fields": [],
-      "event_ids": [
-        "4688"
-      ],
-      "source_available": {
-        "default": true,
-        "lab": true,
-        "linux": false
-      },
-      "runnable_profiles": [
-        "default",
-        "lab"
-      ],
-      "cannot_run_reason": null
-    },
-    {
-      "file": "app/rules/sigma/execution/5301_windows_command_shell.yml",
-      "rule_id": 5301,
-      "title": "Windows command shell execution",
-      "status": "testing",
-      "fields": [
-        "eventid",
-        "process_name"
-      ],
-      "mapped_fields": {
-        "eventid": "event_id",
-        "process_name": "process_name"
-      },
-      "missing_fields": [],
-      "unknown_fields": [],
-      "event_ids": [
-        "4688"
-      ],
-      "source_available": {
-        "default": true,
-        "lab": true,
-        "linux": false
-      },
-      "runnable_profiles": [
-        "default",
-        "lab"
-      ],
-      "cannot_run_reason": null
-    },
-    {
-      "file": "app/rules/sigma/execution/5302_malicious_file_from_temp.yml",
-      "rule_id": 5302,
-      "title": "Malicious file execution from temp",
-      "status": "testing",
-      "fields": [
-        "eventid",
-        "process_name"
-      ],
-      "mapped_fields": {
-        "eventid": "event_id",
-        "process_name": "process_name"
       },
       "missing_fields": [],
       "unknown_fields": [],
@@ -763,36 +393,6 @@
       "cannot_run_reason": null
     },
     {
-      "file": "app/rules/sigma/network/firewall_drop.yml",
-      "rule_id": 5023,
-      "title": "Firewall dropped connection",
-      "status": "testing",
-      "fields": [
-        "action",
-        "dst_port",
-        "src_ip"
-      ],
-      "mapped_fields": {
-        "action": "action",
-        "dst_port": null,
-        "src_ip": "src_ip"
-      },
-      "missing_fields": [
-        "dst_port"
-      ],
-      "unknown_fields": [
-        "dst_port"
-      ],
-      "event_ids": [],
-      "source_available": {
-        "default": true,
-        "lab": false,
-        "linux": false
-      },
-      "runnable_profiles": [],
-      "cannot_run_reason": "fields missing normalized mappings: dst_port"
-    },
-    {
       "file": "app/rules/sigma/office_child_process.yml",
       "rule_id": 4101,
       "title": "Office application launched a script-capable child",
@@ -824,35 +424,6 @@
       "missing_fields": [],
       "unknown_fields": [],
       "event_ids": [],
-      "source_available": {
-        "default": true,
-        "lab": true,
-        "linux": false
-      },
-      "runnable_profiles": [
-        "default",
-        "lab"
-      ],
-      "cannot_run_reason": null
-    },
-    {
-      "file": "app/rules/sigma/phase3/5009_sam_access.yml",
-      "rule_id": 5009,
-      "title": "SAM or NTDS access",
-      "status": "testing",
-      "fields": [
-        "commandline",
-        "eventid"
-      ],
-      "mapped_fields": {
-        "commandline": "command_line",
-        "eventid": "event_id"
-      },
-      "missing_fields": [],
-      "unknown_fields": [],
-      "event_ids": [
-        "4688"
-      ],
       "source_available": {
         "default": true,
         "lab": true,
@@ -2120,14 +1691,12 @@
       "unknown_fields": [],
       "event_ids": [],
       "source_available": {
-        "default": true,
+        "default": false,
         "lab": false,
         "linux": false
       },
-      "runnable_profiles": [
-        "default"
-      ],
-      "cannot_run_reason": null
+      "runnable_profiles": [],
+      "cannot_run_reason": "required log source/event ID is not configured in the checked-in collector profiles"
     },
     {
       "file": "app/rules/sigma/reconnaissance/5204_credential_harvest_email_link.yml",
@@ -2250,18 +1819,16 @@
     {
       "file": "app/rules/sigma/reconnaissance/5209_firewall_distinct_destination_sweep.yml",
       "rule_id": 5209,
-      "title": "Inbound firewall source scans multiple destination IP addresses",
+      "title": "Firewall source scans multiple destination IP addresses",
       "status": "experimental",
       "fields": [
         "destinationip",
         "destinationport",
-        "direction",
         "sourceip"
       ],
       "mapped_fields": {
         "destinationip": "dst_ip",
         "destinationport": "dst_port",
-        "direction": "direction",
         "sourceip": "src_ip"
       },
       "missing_fields": [],
@@ -2463,35 +2030,12 @@
       "cannot_run_reason": null
     }
   ],
-  "errors": [
-    "/workspace/backend/app/rules/sigma/execution/5301_windows_command_shell.yml: ATT&CK tags must include attack.t1059.003",
-    "/workspace/backend/app/rules/sigma/execution/5301_windows_command_shell.yml: missing Phase 3 metadata known_evasions",
-    "/workspace/backend/app/rules/sigma/execution/5301_windows_command_shell.yml: missing Phase 3 metadata confidence_rationale",
-    "/workspace/backend/app/rules/sigma/execution/5301_windows_command_shell.yml: confidence_rationale must contain non-empty reasoning",
-    "/workspace/backend/app/rules/sigma/execution/5301_windows_command_shell.yml: known_evasions must contain non-empty strings",
-    "/workspace/backend/app/rules/sigma/execution/5301_windows_command_shell.yml: Phase 3 rules need at least one reference",
-    "/workspace/backend/app/rules/sigma/execution/5302_malicious_file_from_temp.yml: ATT&CK tags must include attack.t1204.002",
-    "/workspace/backend/app/rules/sigma/execution/5302_malicious_file_from_temp.yml: missing Phase 3 metadata known_evasions",
-    "/workspace/backend/app/rules/sigma/execution/5302_malicious_file_from_temp.yml: missing Phase 3 metadata confidence_rationale",
-    "/workspace/backend/app/rules/sigma/execution/5302_malicious_file_from_temp.yml: confidence_rationale must contain non-empty reasoning",
-    "/workspace/backend/app/rules/sigma/execution/5302_malicious_file_from_temp.yml: known_evasions must contain non-empty strings",
-    "/workspace/backend/app/rules/sigma/execution/5302_malicious_file_from_temp.yml: Phase 3 rules need at least one reference",
-    "/workspace/backend/app/rules/sigma/local_admin_membership.yml: ATT&CK tags must include attack.t1098",
-    "/workspace/backend/app/rules/sigma/network/firewall_drop.yml: ATT&CK tags must include attack.t1046",
-    "/workspace/backend/app/rules/sigma/network/firewall_drop.yml: missing Phase 3 metadata known_evasions",
-    "/workspace/backend/app/rules/sigma/network/firewall_drop.yml: missing Phase 3 metadata confidence_rationale",
-    "/workspace/backend/app/rules/sigma/network/firewall_drop.yml: confidence_rationale must contain non-empty reasoning",
-    "/workspace/backend/app/rules/sigma/network/firewall_drop.yml: known_evasions must contain non-empty strings",
-    "/workspace/backend/app/rules/sigma/network/firewall_drop.yml: Phase 3 rules need at least one reference",
-    "/workspace/backend/app/rules/sigma/network/firewall_drop.yml: rule 5023 needs positive and negative fixture references",
-    "/workspace/backend/app/rules/sigma/network/firewall_drop.yml: fields missing normalized mappings: dst_port",
-    "fixture manifest IDs differ from loaded rules; missing=[5023], extra=[5001, 5002, 5003, 5004, 5005, 5006, 5007, 5008, 5010, 5011, 5012, 5013, 5014, 5015, 5016, 5017, 5018, 5019, 5020]"
-  ],
+  "errors": [],
   "summary": {
-    "total": 85,
-    "errors": 22,
-    "runnable_default": 61,
-    "runnable_lab": 58,
+    "total": 71,
+    "errors": 0,
+    "runnable_default": 47,
+    "runnable_lab": 45,
     "runnable_linux": 11
   }
 }

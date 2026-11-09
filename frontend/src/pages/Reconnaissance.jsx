@@ -21,7 +21,7 @@ const TECHNIQUES = [
   { id: "T1595", name: "Active Scanning", visibility: "OBSERVABLE", description: "Adversaries probe victim infrastructure to discover exposed services, vulnerabilities, and web content.", subs: [["T1595.001", "Scanning IP Blocks"], ["T1595.002", "Vulnerability Scanning"], ["T1595.003", "Wordlist Scanning"]], sources: ["Firewall", "Web server", "WAF"], mitigations: ["Rate-limit connection attempts and web requests.", "Use a WAF, IDS/IPS, and network segmentation.", "Expose only necessary services and monitor scan patterns."] },
   { id: "T1592", name: "Gather Victim Host Information", visibility: "PARTIAL", description: "Adversaries collect details about victim hosts, hardware, software, firmware, and client configurations.", subs: [["T1592.001", "Hardware"], ["T1592.002", "Software"], ["T1592.003", "Firmware"], ["T1592.004", "Client Configurations"]], sources: ["Web server", "Endpoint inventory", "Asset management"], mitigations: ["Minimize software and version banners.", "Limit public host metadata and keep asset inventories current.", "Review externally accessible diagnostic and status endpoints."] },
   { id: "T1589", name: "Gather Victim Identity Information", visibility: "PARTIAL", description: "Adversaries gather credentials, email addresses, and employee names to identify and target people in the organization.", subs: [["T1589.001", "Credentials"], ["T1589.002", "Email Addresses"], ["T1589.003", "Employee Names"]], sources: ["Email gateway", "Identity provider", "Web server"], mitigations: ["Use MFA and breached-credential monitoring.", "Reduce unnecessary publication of staff directories and email addresses.", "Apply strong authentication throttling and alert on suspicious failures."] },
-  { id: "T1590", name: "Gather Victim Network Information", visibility: "PARTIAL", description: "Adversaries collect externally available information about victim domains, network topology, IP space, and security appliances.", subs: [["T1590.001", "Domain Properties"], ["T1590.002", "DNS"], ["T1590.003", "Network Trust Dependencies"], ["T1590.004", "Network Topology"], ["T1590.005", "IP Addresses"], ["T1590.006", "Network Security Appliances"]], subTechniqueDetails: { "T1590.002": { visibility: "NOT OBSERVABLE", description: "Pre-attack DNS research uses externally available or passive DNS information about the victim. Internal resolver query volume is not evidence that an adversary performed this research.", sources: ["Public DNS", "Passive DNS", "External exposure review"], reviewChecks: ["Review public DNS records for internal naming conventions and unintended disclosures.", "Assess passive-DNS exposure with an authorized external intelligence provider."], mitigations: ["Restrict zone transfers and remove stale or unnecessary public DNS records.", "Avoid publishing internal hostnames or infrastructure details."] } }, sources: ["Public DNS", "Firewall", "Network management"], mitigations: ["Restrict zone transfers and review public DNS records.", "Avoid publishing internal naming conventions or topology.", "Harden and patch internet-facing network appliances."] },
+  { id: "T1590", name: "Gather Victim Network Information", visibility: "PARTIAL", description: "Adversaries collect information about victim domains, DNS, network topology, IP space, and security appliances.", subs: [["T1590.001", "Domain Properties"], ["T1590.002", "DNS"], ["T1590.003", "Network Trust Dependencies"], ["T1590.004", "Network Topology"], ["T1590.005", "IP Addresses"], ["T1590.006", "Network Security Appliances"]], sources: ["DNS", "Firewall", "Network management"], mitigations: ["Restrict zone transfers and review public DNS records.", "Avoid publishing internal naming conventions or topology.", "Harden and patch internet-facing network appliances."] },
   { id: "T1591", name: "Gather Victim Org Information", visibility: "PARTIAL", description: "Adversaries research an organization's locations, business relationships, tempo, and personnel roles.", subs: [["T1591.001", "Determine Physical Locations"], ["T1591.002", "Business Relationships"], ["T1591.003", "Identify Business Tempo"], ["T1591.004", "Identify Roles"]], sources: ["Web server", "Email gateway", "Identity provider"], mitigations: ["Review public organization and staff information.", "Train employees to verify unusual requests and relationships.", "Use a consistent process for reporting targeted social engineering."] },
   { id: "T1598", name: "Phishing for Information", visibility: "OBSERVABLE", description: "Adversaries send phishing messages to elicit sensitive information, often through credential-harvesting links or attachments.", subs: [["T1598.001", "Spearphishing Service"], ["T1598.002", "Spearphishing Attachment"], ["T1598.003", "Spearphishing Link"], ["T1598.004", "Spearphishing Voice"]], sources: ["Email gateway", "DNS", "Web proxy"], mitigations: ["Filter and detonate suspicious messages and attachments.", "Block known credential-harvesting URLs and report suspected phishing.", "Use phishing-resistant MFA and security-awareness training."] },
   { id: "T1682", name: "Query Public AI Services", visibility: "NOT OBSERVABLE", description: "Adversaries query public AI services to collect information relevant to a victim.", subs: [], sources: [], reviewChecks: ["Review prompts and public AI outputs for exposed organization-specific information.", "Set policy for sensitive information submitted to public AI services."], mitigations: ["Review what sensitive information is publicly available.", "Establish policies for public disclosure of internal data.", "Monitor for exposure of proprietary material in public sources."] },
@@ -32,7 +32,7 @@ const TECHNIQUES = [
   { id: "T1594", name: "Search Victim-Owned Websites", visibility: "OBSERVABLE", description: "Adversaries search victim-owned websites for useful information, often by crawling pages or enumerating paths.", subs: [], sources: ["Web server", "WAF", "CDN"], mitigations: ["Review robots.txt and public page content for sensitive disclosures.", "Rate-limit automated crawling and monitor unusual path enumeration.", "Remove exposed backups, source control directories, and administrative pages."] }
 ];
 
-const INITIAL_THRESHOLDS = { distinctIps: 8, distinctPorts: 4, notFound: 8, crawlPaths: 7, phishingScore: 2, hostInfoPages: 3, identityPages: 3, orgInfoPages: 3 };
+const INITIAL_THRESHOLDS = { distinctIps: 8, distinctPorts: 4, notFound: 8, dnsNames: 6, crawlPaths: 7, phishingScore: 2, hostInfoPages: 3, identityPages: 3, orgInfoPages: 3 };
 const MAX_EVENTS = 5000;
 const MAX_EXTERNAL_OBSERVATIONS = 1000;
 const SCANNER_UA = /nmap|masscan|nessus|acunetix|nikto|sqlmap|zgrab|openvas|burp/i;
@@ -81,6 +81,10 @@ function createSimulatorSource() {
         } else if (cycle % 12 === 3) {
           batch.push(makeEvent(now, source, "webserver", "T1595.002", {
             url_path: "/.env", status_code: 403, user_agent: UA[cycle % UA.length], severity: "high", confidence: 0.91
+          }));
+        } else if (cycle % 12 === 4) {
+          for (let i = 0; i < 3; i++) batch.push(makeEvent(now + i, source, "dns", "T1590.002", {
+            dest_ip: "203.0.113.53", dest_port: 53, url_path: `${["vpn", "mail", "dev", "staging", "portal", "api", "intranet"][((cycle + i) * 2) % 7]}.example.org`, severity: "low", confidence: 0.58
           }));
         } else if (cycle % 12 === 5) {
           for (let i = 0; i < 3; i++) batch.push(makeEvent(now + i, source, "webserver", "T1594", {
@@ -194,14 +198,8 @@ function normalizeExternalIntelObservation(observation) {
   if (typeof provider !== "string" || !provider.trim()) throw new Error("External intelligence observation is missing its provider.");
   if (typeof observed_at !== "string" || !Number.isFinite(Date.parse(observed_at))) throw new Error("External intelligence observation has an invalid observed_at timestamp.");
   if (typeof technique_id !== "string") throw new Error("External intelligence observation is missing its technique_id.");
-  const technique = TECHNIQUES.find(item => {
-    const subTechnique = item.subs.find(([subId]) => subId === technique_id);
-    const visibility = subTechnique
-      ? item.subTechniqueDetails?.[technique_id]?.visibility || item.visibility
-      : item.visibility;
-    return visibility === "NOT OBSERVABLE" &&
-      (item.id === technique_id || Boolean(subTechnique));
-  });
+  const technique = TECHNIQUES.find(item => item.visibility === "NOT OBSERVABLE" &&
+    (item.id === technique_id || item.subs.some(([subId]) => subId === technique_id)));
   if (!technique) throw new Error("External intelligence observations must map to a NOT OBSERVABLE TA0043 technique.");
   if (typeof summary !== "string" || !summary.trim()) throw new Error("External intelligence observation is missing its summary.");
   if (subject !== undefined && typeof subject !== "string") throw new Error("External intelligence observation subject must be text.");
@@ -266,6 +264,10 @@ function detect(events, windowMs, thresholds) {
     // T1595.003: detect a wordlist-style burst of missing paths from a single source.
     const notFound = sourceEvents.filter(event => event.technique_id === "T1595.003" && event.status_code === 404);
     if (notFound.length > thresholds.notFound) add("T1595.003", sourceIp, notFound, "Wordlist 404 burst", 0.84, "medium");
+
+    // T1590.002: treat resolver-visible subdomain enumeration as a partial enrichment signal only.
+    const dnsEvents = sourceEvents.filter(event => event.technique_id === "T1590.002" && event.log_source === "dns");
+    if (new Set(dnsEvents.map(event => event.url_path)).size > thresholds.dnsNames) add("T1590.002", sourceIp, dnsEvents, "DNS subdomain enumeration signal", 0.68, "medium");
 
     // T1598: flag inbound mail with credential-harvest URL or attachment indicators.
     const phishing = sourceEvents.filter(event => event.technique_id.startsWith("T1598") && event.log_source === "email" &&
@@ -479,6 +481,7 @@ export default function Reconnaissance({ onOpenPalette }) {
                 ["distinctIps", "Distinct IPs", INITIAL_THRESHOLDS.distinctIps],
                 ["distinctPorts", "Distinct ports", INITIAL_THRESHOLDS.distinctPorts],
                 ["notFound", "404s", INITIAL_THRESHOLDS.notFound],
+                ["dnsNames", "DNS names", INITIAL_THRESHOLDS.dnsNames],
                 ["crawlPaths", "Crawl paths", INITIAL_THRESHOLDS.crawlPaths],
                 ["phishingScore", "Email indicators", INITIAL_THRESHOLDS.phishingScore],
                 ["hostInfoPages", "Host paths", INITIAL_THRESHOLDS.hostInfoPages],
@@ -518,7 +521,7 @@ export default function Reconnaissance({ onOpenPalette }) {
                         {technique.subs.length} sub-techniques {expanded[technique.id] ? "· collapse" : "· expand"}
                       </Button>}
                       {expandable && expanded[technique.id] && <Stack spacing={.5} sx={{ mt: .8, pt: .8, borderTop: `1px solid ${colors.panelBorder}` }}>
-                        {technique.subs.map(([id, name]) => <Box key={id} onClick={event => { event.stopPropagation(); setSelectedTechnique({ ...technique, ...technique.subTechniqueDetails?.[id], name, selectedSub: id }); }}
+                        {technique.subs.map(([id, name]) => <Box key={id} onClick={event => { event.stopPropagation(); setSelectedTechnique({ ...technique, name, selectedSub: id }); }}
                           sx={{ display: "flex", justifyContent: "space-between", gap: 1, alignItems: "center", cursor: "pointer", "&:hover": { color: colors.accent } }}>
                           <Typography sx={{ fontSize: 10.5, color: colors.textDim }}><Box component="span" sx={{ color: colors.textFaint, fontFamily: "monospace", mr: .7 }}>{id}</Box>{name}</Typography>
                           {technique.visibility !== "NOT OBSERVABLE" && (detectionCountByTechnique.get(id) || 0) > 0 && <Typography sx={{ fontSize: 10, color: colors.accent }}>{detectionCountByTechnique.get(id)}</Typography>}

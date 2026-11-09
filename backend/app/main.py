@@ -8,11 +8,17 @@ from datetime import datetime, timezone
 import logging
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 
 from .api.routes.dashboard import broadcast
 from .api.routes.router import router
-from .core.config import EVENT_RETENTION_DAYS, METRICS_TOKEN, SIMULATED_ATTACKS_ENABLED
+from .core.config import (
+    CORS_ALLOW_ORIGINS,
+    EVENT_RETENTION_DAYS,
+    METRICS_TOKEN,
+    SIMULATED_ATTACKS_ENABLED,
+)
 from .core.observability import (
     configure_json_logging,
     configure_optional_observability,
@@ -258,6 +264,16 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="MATEKK CYBERCORE API", lifespan=lifespan)
+if CORS_ALLOW_ORIGINS:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(CORS_ALLOW_ORIGINS),
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+        expose_headers=["Content-Disposition", "X-Request-ID"],
+        max_age=600,
+    )
 app.include_router(router)
 configure_json_logging()
 configure_optional_observability(app)

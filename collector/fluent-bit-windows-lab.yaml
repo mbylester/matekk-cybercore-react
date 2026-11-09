@@ -53,7 +53,7 @@ pipeline:
     - name: grep
       match: windows.security
       regex:
-        - EventID ^(4624|4625|4648|4672|4688|4698|4720|4722|4732|4768|4769|1102)$
+        - EventID ^(4624|4625|4648|4672|4688|4698|4720|4722|4732|4768|4769|1102|4663|5145|6416)$
 
     - name: grep
       match: windows.powershell

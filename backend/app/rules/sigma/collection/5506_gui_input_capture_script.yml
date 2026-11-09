@@ -1,0 +1,45 @@
+title: Script Reads GUI Input and Persists or Sends It
+id: 5de5ac08-6513-4f13-8a3c-a654b3535506
+rule_id: 5506
+description: Detects script blocks combining GUI text/input access with a file or network output operation.
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1056/002/
+tags:
+  - attack.t1056.002
+  - attack.t1056
+level: high
+logsource:
+  product: windows
+  service: powershell
+  category: ps_script
+detection:
+  selection_api:
+    EventID: '4104'
+    ScriptBlockText|re: '(AutomationElement|AutomationElementIdentifiers|ValuePattern|TextPattern|GetWindowText|GetDlgItemText)'
+  selection_output:
+    ScriptBlockText|re: '(Add-Content|Out-File|WriteAllText|StreamWriter|Invoke-RestMethod|PostAsync|SendAsync)'
+  condition: selection_api and selection_output
+mitre:
+  id: T1056.002
+  name: GUI Input Capture
+required_fields:
+  - EventID
+  - ScriptBlockText
+severity_rationale:
+  - GUI input access combined with persistence or transmission is more specific than either API use or output alone.
+benign_explanations:
+  - Accessibility tools, UI automation, password managers, test harnesses, and approved RMM tools.
+falsepositives:
+  - Accessibility tools, UI automation, password managers, test harnesses, and approved RMM tools.
+tuning:
+  - Baseline signed UI automation and assistive software; require contextual review of parent, signer, user, and destination.
+known_evasions:
+  - Native GUI scraping, screenshots, OCR, browser DOM access, and obfuscated or dynamically generated script blocks may evade this rule.
+test_events:
+  positive: collection.5506.positive
+  negative: collection.5506.negative
+confidence_rationale: Low confidence because PowerShell text is only a subset of GUI capture behavior and does not confirm execution.

@@ -8,6 +8,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     server: {
+      host: "127.0.0.1",
       port: 5173,
       proxy: {
         "/api": process.env.FASTAPI_TARGET || env.FASTAPI_TARGET || "http://127.0.0.1:8000"

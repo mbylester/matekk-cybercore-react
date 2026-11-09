@@ -29,6 +29,21 @@ import { colors } from "../theme.js";
 const SEVERITIES = ["all", "critical", "high", "medium", "low"];
 const STATUSES = ["all", "new", "acknowledged", "investigating", "closed"];
 
+function isValidDateFilter(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function toLocalDateInputValue(value) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 function QueueMetric({ label, value, color }) {
   return (
     <Paper sx={{ p: 1.6, borderRadius: "12px", background: colors.panel }}>
@@ -92,6 +107,10 @@ export default function Alerts({ onOpenPalette }) {
   const [query, setQuery] = useState("");
   const severityFilter = params.get("severity") || "all";
   const statusFilter = params.get("status") || "all";
+  const requestedFromDate = params.get("fromDate") || "";
+  const fromDateFilter = isValidDateFilter(requestedFromDate) ? requestedFromDate : "";
+  const requestedToDate = params.get("toDate") || "";
+  const toDateFilter = isValidDateFilter(requestedToDate) ? requestedToDate : "";
   const requestedSourceFilter = params.get("source");
   const sourceFilter = ["unknown", "identified"].includes(requestedSourceFilter)
     ? requestedSourceFilter
@@ -197,12 +216,17 @@ export default function Alerts({ onOpenPalette }) {
       const matchesSource = sourceFilter === "all"
         || (sourceFilter === "unknown" && !alert.hasSourceIp)
         || (sourceFilter === "identified" && alert.hasSourceIp);
+      const alertDate = fromDateFilter || toDateFilter ? toLocalDateInputValue(alert.time) : "";
+      const matchesDate = (!fromDateFilter && !toDateFilter)
+        || (alertDate !== ""
+          && (!fromDateFilter || alertDate >= fromDateFilter)
+          && (!toDateFilter || alertDate <= toDateFilter));
       const matchesQuery = !normalizedQuery || [
         alert.title, alert.classification, alert.sourceIp, alert.hostname, alert.agentId, alert.evidence
       ].some(value => String(value || "").toLowerCase().includes(normalizedQuery));
-      return matchesSeverity && matchesStatus && matchesSource && matchesQuery;
+      return matchesSeverity && matchesStatus && matchesSource && matchesDate && matchesQuery;
     });
-  }, [alerts, query, severityFilter, sourceFilter, statusFilter]);
+  }, [alerts, fromDateFilter, query, severityFilter, sourceFilter, statusFilter, toDateFilter]);
 
   const counts = useMemo(() => ({
     open: alerts.filter(alert => alert.status !== "closed").length,
@@ -217,6 +241,13 @@ export default function Alerts({ onOpenPalette }) {
     const next = new URLSearchParams(params);
     if (!value || value === "all") next.delete(key);
     else next.set(key, value);
+    setParams(next);
+  }
+
+  function clearDateFilters() {
+    const next = new URLSearchParams(params);
+    next.delete("fromDate");
+    next.delete("toDate");
     setParams(next);
   }
 
@@ -330,26 +361,47 @@ export default function Alerts({ onOpenPalette }) {
           <Tab value="unknown" label={`Unknown source (${counts.unknownSource})`} />
           <Tab value="identified" label={`Identified source (${counts.identifiedSource})`} />
         </Tabs>
-        <Stack direction={{ xs: "column", lg: "row" }} gap={1} alignItems={{ lg: "center" }} justifyContent="space-between" sx={{ mb: 1.5 }}>
-          <Stack direction="row" gap={1} flexWrap="wrap">
-            <TextField select size="small" label="Severity" value={severityFilter} onChange={event => setFilter("severity", event.target.value)} sx={{ minWidth: 145 }}>
-              {SEVERITIES.map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value === "all" ? "All severities" : value === "critical" ? "High + critical" : value}</MenuItem>)}
-            </TextField>
-            <TextField select size="small" label="Status" value={statusFilter} onChange={event => setFilter("status", event.target.value)} sx={{ minWidth: 165 }}>
-              {STATUSES.map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value === "all" ? "All statuses" : value}</MenuItem>)}
-            </TextField>
-            <FormControlLabel
-              control={(
-                <Switch
-                  size="small"
-                  checked={includeSynthetic}
-                  onChange={event => setFilter("synthetic", event.target.checked ? "true" : "")}
-                />
-              )}
-              label="Include synthetic test alerts"
-              sx={{ ml: 0.25, color: colors.textDim, "& .MuiFormControlLabel-label": { fontSize: 12 } }}
-            />
-          </Stack>
+        <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap" sx={{ mb: 1.5 }}>
+          <TextField select size="small" label="Severity" value={severityFilter} onChange={event => setFilter("severity", event.target.value)} sx={{ minWidth: 145 }}>
+            {SEVERITIES.map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value === "all" ? "All severities" : value === "critical" ? "High + critical" : value}</MenuItem>)}
+          </TextField>
+          <TextField select size="small" label="Status" value={statusFilter} onChange={event => setFilter("status", event.target.value)} sx={{ minWidth: 165 }}>
+            {STATUSES.map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value === "all" ? "All statuses" : value}</MenuItem>)}
+          </TextField>
+          <TextField
+            size="small"
+            type="date"
+            label="From date"
+            value={fromDateFilter}
+            onChange={event => setFilter("fromDate", event.target.value)}
+            InputLabelProps={{ shrink: true }}
+            inputProps={{ "aria-label": "Filter alerts from date", max: toDateFilter || undefined }}
+            sx={{ width: 165 }}
+          />
+          <TextField
+            size="small"
+            type="date"
+            label="To date"
+            value={toDateFilter}
+            onChange={event => setFilter("toDate", event.target.value)}
+            InputLabelProps={{ shrink: true }}
+            inputProps={{ "aria-label": "Filter alerts to date", min: fromDateFilter || undefined }}
+            sx={{ width: 165 }}
+          />
+          {(fromDateFilter || toDateFilter) && (
+            <Button size="small" onClick={clearDateFilters}>Clear dates</Button>
+          )}
+          <FormControlLabel
+            control={(
+              <Switch
+                size="small"
+                checked={includeSynthetic}
+                onChange={event => setFilter("synthetic", event.target.checked ? "true" : "")}
+              />
+            )}
+            label="Include synthetic test alerts"
+            sx={{ ml: 0.25, color: colors.textDim, "& .MuiFormControlLabel-label": { fontSize: 12 } }}
+          />
           <TextField
             size="small"
             value={query}

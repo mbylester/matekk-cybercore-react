@@ -10,8 +10,8 @@ async function authorizedFetch(path, options = {}) {
   return fetch(`${BASE}${path}`, { ...options, headers });
 }
 
-async function get(path) {
-  const res = await authorizedFetch(path);
+async function get(path, options = {}) {
+  const res = await authorizedFetch(path, options);
   if (!res.ok) throw new Error(`GET ${path} failed: ${res.status}`);
   return res.json();
 }
@@ -133,7 +133,7 @@ export const api = {
   getAlertHistory: (id) => get(`/alerts/${id}/history`),
   getAuditLog: (limit = 100) => get(`/audit?limit=${limit}`),
   mitre: () => get("/mitre"),
-  detectionCoverage: () => get("/detection/coverage"),
+  detectionCoverage: () => get("/detection/coverage", { cache: "no-store" }),
   detectionOperations: () => get("/detection/operations"),
   reconTelemetry: (afterId = null, limit = 500) => get(`/recon/telemetry?limit=${limit}${afterId === null ? "" : `&after_id=${afterId}`}`),
   detectionFeedback: alertId => get(`/detection/alerts/${alertId}/feedback`),
@@ -141,6 +141,7 @@ export const api = {
   reviewDetectionFeedback: (id, body) => put(`/detection/feedback/${id}/review`, body),
   iocs: () => get("/iocs"),
   assets: () => get("/assets"),
+  networkInventory: () => get("/network-inventory", { cache: "no-store" }),
   playbooks: () => get("/playbooks"),
   togglePlaybook: (id) => post(`/playbooks/${id}/toggle`),
   analysts: () => get("/analysts"),

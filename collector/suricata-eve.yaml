@@ -1,0 +1,12 @@
+# Merge this outputs section into the active Suricata configuration.
+# Start Suricata with the repository root as its working directory so the
+# relative output path matches collector/fluent-bit.yaml.
+outputs:
+  - eve-log:
+      enabled: yes
+      filetype: regular
+      filename: collector/data/suricata-eve.json
+      types:
+        - dns:
+            query: yes
+            answer: yes

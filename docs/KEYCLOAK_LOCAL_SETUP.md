@@ -64,9 +64,11 @@ user's password to that value and make it non-temporary. Then delete the
 account. Keep `.env.keycloak` private and do not remove the Keycloak volume.
 
 The React app uses the authorization-code flow with PKCE S256 and redirects to
-Keycloak for sign-in. Its default configuration targets `localhost:8081`; it
-can be overridden with `VITE_KEYCLOAK_URL`, `VITE_KEYCLOAK_REALM`, and
-`VITE_KEYCLOAK_CLIENT_ID` in the frontend environment.
+Keycloak for sign-in. Its default configuration targets `localhost:8081` so the
+token issuer matches `OIDC_ISSUER_URL`, even when the app is opened at
+`127.0.0.1`. It can be overridden with `VITE_KEYCLOAK_URL`,
+`VITE_KEYCLOAK_REALM`, and `VITE_KEYCLOAK_CLIENT_ID` in the frontend
+environment.
 
 The backend validates RS256 access tokens against the realm's JWKS and checks
 the exact issuer, expiry, and `cybercore-api` audience. Dashboard and detection
@@ -92,6 +94,16 @@ because 5173 is occupied, use `http://localhost:5174` or
 
 - `start-dev`, the local admin credential, and the HTTP endpoints are for
   localhost development only. Do not expose this service to a network.
+- If `http://localhost:8081` returns an empty response but
+  `https://localhost:8081` responds, Keycloak may still be running with an
+  older HTTPS configuration. From the repository root, recreate it using the
+  current localhost-only Compose configuration:
+
+  ```powershell
+  docker compose --profile identity up -d --force-recreate keycloak
+  ```
+
+  This recreates only the container and preserves the `keycloakdata` volume.
 - The realm import is applied when the realm does not already exist. Changes
   made in the Admin Console are persisted in the `keycloakdata` volume; edits
   to the import JSON do not overwrite an existing realm.

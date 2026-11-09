@@ -1,5 +1,6 @@
 """HTTP API endpoints."""
-from datetime import datetime
+from datetime import datetime, timezone
+from functools import lru_cache
 from typing import Literal, Optional
 
 import time
@@ -8,7 +9,7 @@ from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from ...repositories import database, operations_repository, rule_repository
-from ...rules.rule import CORRELATION, RULES
+from ...rules.rule import CORRELATION, PARENT_ROLLUPS, RULES
 from ...services.detection_engine import THREAT_INTEL_RULE, analyze, Batch
 from ...core.security import require_event_read_key, require_key
 from ...core.oidc import require_admin, require_analyst
@@ -285,7 +286,7 @@ def list_detection_rule_state(environment: str | None = None):
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     states = rule_repository.get_states(selected)
-    rules = [*RULES, *CORRELATION.values(), *CUSTOM_CORRELATION_RULES, THREAT_INTEL_RULE]
+    rules = [*RULES, *PARENT_ROLLUPS, *CORRELATION.values(), *CUSTOM_CORRELATION_RULES, THREAT_INTEL_RULE]
     return [
         {
             "rule_id": rule["id"],
@@ -311,6 +312,7 @@ def update_detection_rule_state(
         int(rule["id"]): rule
         for rule in [
             *RULES,
+            *PARENT_ROLLUPS,
             *CORRELATION.values(),
             *CUSTOM_CORRELATION_RULES,
             THREAT_INTEL_RULE,
@@ -387,6 +389,7 @@ def list_detection_rule_state_history(
         int(rule["id"])
         for rule in [
             *RULES,
+            *PARENT_ROLLUPS,
             *CORRELATION.values(),
             *CUSTOM_CORRELATION_RULES,
             THREAT_INTEL_RULE,
@@ -437,6 +440,57 @@ def list_ingested_events(
 ):
     """Read retained normalized and OCSF events for investigation."""
     return database.get_ingested_events(limit=limit, agent_id=agent_id)
+
+
+@router.get("/network-inventory", dependencies=[Depends(require_analyst)])
+def get_network_inventory():
+    """Return the latest passive Windows neighbor-table snapshot, if available."""
+    records = database.get_ingested_events(
+        limit=1,
+        source_type="network_inventory",
+    )
+    if not records:
+        return {
+            "available": False,
+            "snapshot_at": None,
+            "collector_hostname": None,
+            "devices": [],
+        }
+
+    record = records[0]
+    event = record.get("normalized_event") or {}
+    fields = event.get("fields") or {}
+    devices = fields.get("neighbors") or []
+    if not isinstance(devices, list):
+        devices = []
+    devices = [
+        {**device, "vendor": _lookup_mac_vendor(str(device.get("mac") or ""))}
+        for device in devices
+        if isinstance(device, dict)
+    ]
+    snapshot_at = record.get("event_time")
+    return {
+        "available": True,
+        "snapshot_at": snapshot_at.isoformat() if snapshot_at else None,
+        "collector_hostname": record.get("hostname"),
+        "devices": devices,
+    }
+
+
+@lru_cache(maxsize=1)
+def _mac_vendor_parser():
+    from manuf import manuf
+
+    return manuf.MacParser()
+
+
+def _lookup_mac_vendor(mac_address: str) -> str | None:
+    if not mac_address:
+        return None
+    try:
+        return _mac_vendor_parser().get_manuf(mac_address)
+    except (TypeError, ValueError):
+        return None
 
 
 @router.get("/recon/telemetry", dependencies=[Depends(require_analyst)])

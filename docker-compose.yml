@@ -155,7 +155,7 @@ services:
         VITE_KEYCLOAK_REALM: "${VITE_KEYCLOAK_REALM:-cybercore}"
         VITE_KEYCLOAK_CLIENT_ID: "${VITE_KEYCLOAK_CLIENT_ID:-cybercore-web}"
     restart: unless-stopped
-    ports: ["127.0.0.1:5173:80"]
+    ports: ["127.0.0.1:${FRONTEND_PORT:-5173}:80"]
     depends_on:
       api:
         condition: service_started

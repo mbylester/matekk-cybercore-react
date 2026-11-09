@@ -18,34 +18,52 @@ function getDiscoveryUrl() {
   return `${normalizedProviderUrl}/realms/${encodeURIComponent(identityRealm)}/.well-known/openid-configuration`;
 }
 
-export function initializeKeycloak() {
-  if (!initialization) {
-    initialization = (async () => {
-      const discoveryUrl = getDiscoveryUrl();
-      const controller = new AbortController();
-      const timeout = window.setTimeout(() => controller.abort(), 5000);
-      let response;
-      try {
-        response = await fetch(discoveryUrl, { signal: controller.signal });
-      } catch (error) {
-        initialization = null;
-        const reason = error.name === "AbortError"
-          ? "the connection timed out"
-          : "the service could not be reached";
-        throw new Error(
-          `Could not connect to Keycloak at ${identityProviderUrl} (${reason}). ` +
-          "Start the local identity service, then retry sign-in."
-        );
-      } finally {
-        window.clearTimeout(timeout);
-      }
+const KEYCLOAK_INIT_RETRIES = 3;
+const KEYCLOAK_INIT_RETRY_DELAY_MS = 2000;
+
+async function fetchKeycloakDiscovery(discoveryUrl) {
+  let lastNetworkError;
+
+  for (let attempt = 1; attempt <= KEYCLOAK_INIT_RETRIES; attempt += 1) {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 10000);
+    try {
+      const response = await fetch(discoveryUrl, { signal: controller.signal });
       if (!response.ok) {
-        initialization = null;
         throw new Error(
           `Keycloak returned HTTP ${response.status} for realm "${identityRealm}". ` +
           "Check the identity provider and realm configuration."
         );
       }
+      return response;
+    } catch (error) {
+      const isNetworkError = error?.name === "AbortError" || error instanceof TypeError;
+      if (!isNetworkError) {
+        throw error;
+      }
+      lastNetworkError = error;
+      if (attempt < KEYCLOAK_INIT_RETRIES) {
+        await new Promise(resolve => window.setTimeout(resolve, KEYCLOAK_INIT_RETRY_DELAY_MS));
+      }
+    } finally {
+      window.clearTimeout(timeout);
+    }
+  }
+
+  const reason = lastNetworkError?.name === "AbortError"
+    ? "the connection timed out"
+    : "the service could not be reached";
+  throw new Error(
+    `Could not connect to Keycloak at ${identityProviderUrl} (${reason}). ` +
+    "Start the local identity service, then retry sign-in."
+  );
+}
+
+export function initializeKeycloak() {
+  if (!initialization) {
+    initialization = (async () => {
+      const discoveryUrl = getDiscoveryUrl();
+      await fetchKeycloakDiscovery(discoveryUrl);
 
       return keycloak.init({
         onLoad: "login-required",

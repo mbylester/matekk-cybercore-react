@@ -1064,6 +1064,102 @@
       "cannot_run_reason": null
     },
     {
+      "file": "app/rules/sigma/phase3/credential_access/5160_linux_kerberoasting_tool.yml",
+      "rule_id": 5160,
+      "title": "Linux Kerberoasting tool execution",
+      "status": "experimental",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true
+      },
+      "runnable_profiles": [
+        "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/credential_access/5161_linux_asrep_roasting_tool.yml",
+      "rule_id": 5161,
+      "title": "Linux AS-REP roasting tool execution",
+      "status": "experimental",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true
+      },
+      "runnable_profiles": [
+        "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/credential_access/5162_linux_procfs_memory_access.yml",
+      "rule_id": 5162,
+      "title": "Linux process-memory access tooling",
+      "status": "experimental",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true
+      },
+      "runnable_profiles": [
+        "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/credential_access/5164_linux_password_manager_access.yml",
+      "rule_id": 5164,
+      "title": "Linux password manager CLI access",
+      "status": "experimental",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true
+      },
+      "runnable_profiles": [
+        "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
       "file": "app/rules/sigma/phase3/defense_evasion/5125_powershell_disable_defender.yml",
       "rule_id": 5125,
       "title": "PowerShell changes real-time protection settings",
@@ -1175,6 +1271,54 @@
       "cannot_run_reason": null
     },
     {
+      "file": "app/rules/sigma/phase3/defense_evasion/5159_linux_security_service_disabled.yml",
+      "rule_id": 5159,
+      "title": "Linux security service stopped or disabled",
+      "status": "experimental",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true
+      },
+      "runnable_profiles": [
+        "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/defense_evasion/5163_linux_clear_logs.yml",
+      "rule_id": 5163,
+      "title": "Linux system log clearing command",
+      "status": "experimental",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true
+      },
+      "runnable_profiles": [
+        "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
       "file": "app/rules/sigma/phase3/discovery/5136_nltest_domain_controller_discovery.yml",
       "rule_id": 5136,
       "title": "Nltest queries domain controller discovery",
@@ -1258,6 +1402,102 @@
       "runnable_profiles": [
         "default",
         "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/discovery/5145_linux_account_discovery.yml",
+      "rule_id": 5145,
+      "title": "Linux account discovery utility execution",
+      "status": "experimental",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true
+      },
+      "runnable_profiles": [
+        "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/discovery/5146_linux_group_discovery.yml",
+      "rule_id": 5146,
+      "title": "Linux group discovery utility execution",
+      "status": "experimental",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true
+      },
+      "runnable_profiles": [
+        "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/discovery/5147_linux_remote_system_discovery.yml",
+      "rule_id": 5147,
+      "title": "Linux remote system discovery commands",
+      "status": "experimental",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true
+      },
+      "runnable_profiles": [
+        "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/discovery/5148_linux_network_service_discovery.yml",
+      "rule_id": 5148,
+      "title": "Linux network service scanning command",
+      "status": "experimental",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true
+      },
+      "runnable_profiles": [
+        "linux"
       ],
       "cannot_run_reason": null
     },
@@ -1572,6 +1812,126 @@
       "cannot_run_reason": null
     },
     {
+      "file": "app/rules/sigma/phase3/execution/5150_linux_node_script_execution.yml",
+      "rule_id": 5150,
+      "title": "Linux Node.js script execution",
+      "status": "experimental",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true
+      },
+      "runnable_profiles": [
+        "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/execution/5151_linux_temp_execution.yml",
+      "rule_id": 5151,
+      "title": "Linux executable launched from temporary storage",
+      "status": "experimental",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true
+      },
+      "runnable_profiles": [
+        "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/execution/5152_linux_service_execution.yml",
+      "rule_id": 5152,
+      "title": "Linux service started from command line",
+      "status": "experimental",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true
+      },
+      "runnable_profiles": [
+        "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/execution/5156_linux_shell_execution.yml",
+      "rule_id": 5156,
+      "title": "Linux command and scripting interpreter execution",
+      "status": "experimental",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true
+      },
+      "runnable_profiles": [
+        "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/execution/5158_linux_powershell_execution.yml",
+      "rule_id": 5158,
+      "title": "Linux PowerShell execution",
+      "status": "experimental",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true
+      },
+      "runnable_profiles": [
+        "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
       "file": "app/rules/sigma/phase3/impact/5139_taskkill_security_process.yml",
       "rule_id": 5139,
       "title": "Taskkill targets an endpoint security process",
@@ -1630,6 +1990,54 @@
       "runnable_profiles": [
         "default",
         "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/impact/5153_linux_service_stop.yml",
+      "rule_id": 5153,
+      "title": "Linux service stopped from command line",
+      "status": "experimental",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true
+      },
+      "runnable_profiles": [
+        "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/impact/5154_linux_recovery_inhibition.yml",
+      "rule_id": 5154,
+      "title": "Linux recovery data removal command",
+      "status": "experimental",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true
+      },
+      "runnable_profiles": [
+        "linux"
       ],
       "cannot_run_reason": null
     },
@@ -1750,6 +2158,30 @@
       "runnable_profiles": [
         "default",
         "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/initial_access/5157_linux_valid_account_login.yml",
+      "rule_id": 5157,
+      "title": "Successful Linux SSH authentication",
+      "status": "experimental",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true
+      },
+      "runnable_profiles": [
+        "linux"
       ],
       "cannot_run_reason": null
     },
@@ -1999,6 +2431,132 @@
       "runnable_profiles": [
         "default",
         "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/persistence/5142_linux_account_created.yml",
+      "rule_id": 5142,
+      "title": "Linux local account created",
+      "status": "experimental",
+      "fields": [
+        "channel",
+        "log"
+      ],
+      "mapped_fields": {
+        "channel": "channel",
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true
+      },
+      "runnable_profiles": [
+        "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/persistence/5143_linux_group_membership_changed.yml",
+      "rule_id": 5143,
+      "title": "Linux local group membership changed",
+      "status": "experimental",
+      "fields": [
+        "channel",
+        "log"
+      ],
+      "mapped_fields": {
+        "channel": "channel",
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true
+      },
+      "runnable_profiles": [
+        "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/persistence/5144_linux_account_database_changed.yml",
+      "rule_id": 5144,
+      "title": "Linux account database changed",
+      "status": "experimental",
+      "fields": [
+        "channel",
+        "log"
+      ],
+      "mapped_fields": {
+        "channel": "channel",
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true
+      },
+      "runnable_profiles": [
+        "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/persistence/5149_linux_scheduled_task.yml",
+      "rule_id": 5149,
+      "title": "Linux systemd timer enabled",
+      "status": "experimental",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true
+      },
+      "runnable_profiles": [
+        "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/persistence/5155_linux_startup_persistence.yml",
+      "rule_id": 5155,
+      "title": "Linux XDG autostart entry reference",
+      "status": "experimental",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true
+      },
+      "runnable_profiles": [
+        "linux"
       ],
       "cannot_run_reason": null
     },
@@ -2464,34 +3022,34 @@
     }
   ],
   "errors": [
-    "/workspace/backend/app/rules/sigma/execution/5301_windows_command_shell.yml: ATT&CK tags must include attack.t1059.003",
-    "/workspace/backend/app/rules/sigma/execution/5301_windows_command_shell.yml: missing Phase 3 metadata known_evasions",
-    "/workspace/backend/app/rules/sigma/execution/5301_windows_command_shell.yml: missing Phase 3 metadata confidence_rationale",
-    "/workspace/backend/app/rules/sigma/execution/5301_windows_command_shell.yml: confidence_rationale must contain non-empty reasoning",
-    "/workspace/backend/app/rules/sigma/execution/5301_windows_command_shell.yml: known_evasions must contain non-empty strings",
-    "/workspace/backend/app/rules/sigma/execution/5301_windows_command_shell.yml: Phase 3 rules need at least one reference",
-    "/workspace/backend/app/rules/sigma/execution/5302_malicious_file_from_temp.yml: ATT&CK tags must include attack.t1204.002",
-    "/workspace/backend/app/rules/sigma/execution/5302_malicious_file_from_temp.yml: missing Phase 3 metadata known_evasions",
-    "/workspace/backend/app/rules/sigma/execution/5302_malicious_file_from_temp.yml: missing Phase 3 metadata confidence_rationale",
-    "/workspace/backend/app/rules/sigma/execution/5302_malicious_file_from_temp.yml: confidence_rationale must contain non-empty reasoning",
-    "/workspace/backend/app/rules/sigma/execution/5302_malicious_file_from_temp.yml: known_evasions must contain non-empty strings",
-    "/workspace/backend/app/rules/sigma/execution/5302_malicious_file_from_temp.yml: Phase 3 rules need at least one reference",
-    "/workspace/backend/app/rules/sigma/local_admin_membership.yml: ATT&CK tags must include attack.t1098",
-    "/workspace/backend/app/rules/sigma/network/firewall_drop.yml: ATT&CK tags must include attack.t1046",
-    "/workspace/backend/app/rules/sigma/network/firewall_drop.yml: missing Phase 3 metadata known_evasions",
-    "/workspace/backend/app/rules/sigma/network/firewall_drop.yml: missing Phase 3 metadata confidence_rationale",
-    "/workspace/backend/app/rules/sigma/network/firewall_drop.yml: confidence_rationale must contain non-empty reasoning",
-    "/workspace/backend/app/rules/sigma/network/firewall_drop.yml: known_evasions must contain non-empty strings",
-    "/workspace/backend/app/rules/sigma/network/firewall_drop.yml: Phase 3 rules need at least one reference",
-    "/workspace/backend/app/rules/sigma/network/firewall_drop.yml: rule 5023 needs positive and negative fixture references",
-    "/workspace/backend/app/rules/sigma/network/firewall_drop.yml: fields missing normalized mappings: dst_port",
+    "/home/kali/Documents/mgkk/matekk-cybercore-react/backend/app/rules/sigma/execution/5301_windows_command_shell.yml: ATT&CK tags must include attack.t1059.003",
+    "/home/kali/Documents/mgkk/matekk-cybercore-react/backend/app/rules/sigma/execution/5301_windows_command_shell.yml: missing Phase 3 metadata known_evasions",
+    "/home/kali/Documents/mgkk/matekk-cybercore-react/backend/app/rules/sigma/execution/5301_windows_command_shell.yml: missing Phase 3 metadata confidence_rationale",
+    "/home/kali/Documents/mgkk/matekk-cybercore-react/backend/app/rules/sigma/execution/5301_windows_command_shell.yml: confidence_rationale must contain non-empty reasoning",
+    "/home/kali/Documents/mgkk/matekk-cybercore-react/backend/app/rules/sigma/execution/5301_windows_command_shell.yml: known_evasions must contain non-empty strings",
+    "/home/kali/Documents/mgkk/matekk-cybercore-react/backend/app/rules/sigma/execution/5301_windows_command_shell.yml: Phase 3 rules need at least one reference",
+    "/home/kali/Documents/mgkk/matekk-cybercore-react/backend/app/rules/sigma/execution/5302_malicious_file_from_temp.yml: ATT&CK tags must include attack.t1204.002",
+    "/home/kali/Documents/mgkk/matekk-cybercore-react/backend/app/rules/sigma/execution/5302_malicious_file_from_temp.yml: missing Phase 3 metadata known_evasions",
+    "/home/kali/Documents/mgkk/matekk-cybercore-react/backend/app/rules/sigma/execution/5302_malicious_file_from_temp.yml: missing Phase 3 metadata confidence_rationale",
+    "/home/kali/Documents/mgkk/matekk-cybercore-react/backend/app/rules/sigma/execution/5302_malicious_file_from_temp.yml: confidence_rationale must contain non-empty reasoning",
+    "/home/kali/Documents/mgkk/matekk-cybercore-react/backend/app/rules/sigma/execution/5302_malicious_file_from_temp.yml: known_evasions must contain non-empty strings",
+    "/home/kali/Documents/mgkk/matekk-cybercore-react/backend/app/rules/sigma/execution/5302_malicious_file_from_temp.yml: Phase 3 rules need at least one reference",
+    "/home/kali/Documents/mgkk/matekk-cybercore-react/backend/app/rules/sigma/local_admin_membership.yml: ATT&CK tags must include attack.t1098",
+    "/home/kali/Documents/mgkk/matekk-cybercore-react/backend/app/rules/sigma/network/firewall_drop.yml: ATT&CK tags must include attack.t1046",
+    "/home/kali/Documents/mgkk/matekk-cybercore-react/backend/app/rules/sigma/network/firewall_drop.yml: missing Phase 3 metadata known_evasions",
+    "/home/kali/Documents/mgkk/matekk-cybercore-react/backend/app/rules/sigma/network/firewall_drop.yml: missing Phase 3 metadata confidence_rationale",
+    "/home/kali/Documents/mgkk/matekk-cybercore-react/backend/app/rules/sigma/network/firewall_drop.yml: confidence_rationale must contain non-empty reasoning",
+    "/home/kali/Documents/mgkk/matekk-cybercore-react/backend/app/rules/sigma/network/firewall_drop.yml: known_evasions must contain non-empty strings",
+    "/home/kali/Documents/mgkk/matekk-cybercore-react/backend/app/rules/sigma/network/firewall_drop.yml: Phase 3 rules need at least one reference",
+    "/home/kali/Documents/mgkk/matekk-cybercore-react/backend/app/rules/sigma/network/firewall_drop.yml: rule 5023 needs positive and negative fixture references",
+    "/home/kali/Documents/mgkk/matekk-cybercore-react/backend/app/rules/sigma/network/firewall_drop.yml: fields missing normalized mappings: dst_port",
     "fixture manifest IDs differ from loaded rules; missing=[5023], extra=[5001, 5002, 5003, 5004, 5005, 5006, 5007, 5008, 5010, 5011, 5012, 5013, 5014, 5015, 5016, 5017, 5018, 5019, 5020]"
   ],
   "summary": {
-    "total": 85,
+    "total": 108,
     "errors": 22,
     "runnable_default": 61,
     "runnable_lab": 58,
-    "runnable_linux": 11
+    "runnable_linux": 34
   }
 }

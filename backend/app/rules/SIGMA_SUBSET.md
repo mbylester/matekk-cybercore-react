@@ -9,9 +9,10 @@ are not silently skipped.
 ## Supported rule format
 
 - `logsource` supports `product: windows` with configured Windows services, or
-  `product: linux` with `auth`, `process`, or `fim`; each also requires a
-  supported `category`. Linux parsing/runtime support does not imply a Linux
-  collector is configured.
+  `product: linux` with `auth`, `auditd`, `process`, or `fim`; each also
+  requires a supported `category`. The Linux profile forwards auth journal
+  entries and raw auditd records; process rules use auditd `EXECVE` and
+  `SYSCALL` messages when the host process-execution rules are loaded.
 - Each detection selector is a mapping of event field names to scalar values
   or scalar lists. Fields in a selector are ANDed; a scalar list is ORed.
   A list of selector mappings is ORed.

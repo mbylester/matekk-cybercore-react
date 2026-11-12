@@ -11,18 +11,48 @@ const col = createColumnHelper();
 
 function AlertsTable({ data, onRowClick }) {
   const columns = useMemo(() => [
-    col.accessor("id", { header: "ID", cell: i => `#${i.getValue()}` }),
+    col.accessor("time", {
+      header: "Time",
+      cell: i => {
+        const date = new Date(i.getValue());
+        return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
+      }
+    }),
     col.accessor("title", {
       header: "Alert",
       cell: i => (
         <Box>
           <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{i.getValue()}</Typography>
-          <Typography sx={{ fontSize: 11.5, color: colors.textFaint, mt: 0.3 }}>{i.row.original.classification}</Typography>
+          <Typography sx={{ fontSize: 11.5, color: colors.textFaint, mt: 0.3 }}>
+            {[
+              i.row.original.ruleId ? `Rule #${i.row.original.ruleId}` : i.row.original.classification || "Detection rule",
+              i.row.original.occurrenceCount > 1 ? `${i.row.original.occurrenceCount} events in 5m` : null
+            ].filter(Boolean).join(" · ")}
+          </Typography>
         </Box>
       )
     }),
-    col.accessor("attacker", { header: "Attacker", cell: i => <EntityLink value={i.getValue()} /> }),
-    col.accessor("target", { header: "Target", cell: i => <EntityLink value={i.getValue()} /> }),
+    col.accessor(row => row.hostname || row.target, {
+      id: "host",
+      header: "Agent / host",
+      cell: i => (
+        <Box>
+          <EntityLink value={i.getValue() || "—"} />
+          {i.row.original.agentId && (
+            <Typography sx={{ fontSize: 10.5, color: colors.textFaint, mt: 0.25 }}>
+              {i.row.original.agentId}
+            </Typography>
+          )}
+        </Box>
+      )
+    }),
+    col.accessor(row => row.sourceIp || (
+      row.attacker && !/^unknown(?: source)?$/i.test(row.attacker) ? row.attacker : ""
+    ), {
+      id: "sourceIp",
+      header: "Source IP",
+      cell: i => i.getValue() ? <EntityLink value={i.getValue()} /> : "—"
+    }),
     col.accessor("severity", {
       header: "Severity",
       cell: i => <Chip size="small" label={i.getValue()} color={severityColor(i.getValue())} sx={{ fontWeight: 700, textTransform: "capitalize" }} />
@@ -31,8 +61,7 @@ function AlertsTable({ data, onRowClick }) {
       header: "Status",
       cell: i => <Chip size="small" label={i.getValue()} color={statusColor(i.getValue())} sx={{ fontWeight: 700, textTransform: "capitalize" }} />
     }),
-    col.accessor("source", { header: "Source" }),
-    col.accessor("time", { header: "Time", cell: i => new Date(i.getValue()).toLocaleString() })
+    col.accessor("id", { header: "Alert ID", cell: i => `#${i.getValue()}` })
   ], []);
 
   const table = useReactTable({ data, columns, getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel() });
@@ -47,9 +76,8 @@ function AlertsTable({ data, onRowClick }) {
     overscan: 8
   });
 
-  // Shared grid so header and rows always line up: ID, Alert, Attacker, Target, Severity, Status, Source, Time
-  const GRID = "70px minmax(220px,2.2fr) minmax(110px,1fr) minmax(110px,1fr) 100px 120px minmax(90px,0.8fr) minmax(150px,1fr)";
-  const MIN_W = 1000;
+  const GRID = "minmax(150px,1fr) minmax(220px,2fr) minmax(130px,1fr) minmax(120px,1fr) 100px 120px 80px";
+  const MIN_W = 1020;
 
   return (
     <Box ref={parentRef} sx={{ maxHeight: 520, overflow: "auto" }}>

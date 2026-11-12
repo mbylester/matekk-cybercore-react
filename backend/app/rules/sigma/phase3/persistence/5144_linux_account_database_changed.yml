@@ -1,0 +1,45 @@
+title: Linux account database changed
+id: 86e78bc4-4454-497a-9b25-3781d8a489f1
+rule_id: 5144
+description: Detects audit records for changes to local account and credential databases.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1098/
+falsepositives:
+  - Approved account provisioning, password changes, and configuration management.
+tags:
+  - attack.t1098
+level: high
+logsource:
+  product: linux
+  service: auditd
+  category: account_management
+detection:
+  auditd_channel:
+    Channel: linux-auditd
+  account_database:
+    log|contains:
+      - /etc/passwd
+      - /etc/shadow
+  condition: auditd_channel and account_database
+mitre:
+  id: T1098
+  name: Account Manipulation
+required_fields:
+  - Channel
+  - log
+severity_rationale:
+  - Changes to local account databases can alter identity and authentication state and warrant review.
+benign_explanations:
+  - Approved account provisioning, password changes, and configuration management.
+tuning:
+  - Correlate successful operations with actor, executable, affected account, host role, and approved change.
+known_evasions:
+  - Directory-backed identities and account stores outside these local files are not covered.
+test_events:
+  positive: phase3.5144.positive
+  negative: phase3.5144.negative
+confidence_rationale: 'Low confidence: local account database changes are directly auditable but may be routine administrative activity.'

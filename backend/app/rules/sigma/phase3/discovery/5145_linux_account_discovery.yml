@@ -1,0 +1,40 @@
+title: Linux account discovery utility execution
+id: 925c82b4-ccda-4a43-8139-9357cbb0f4be
+rule_id: 5145
+description: Detects Linux commands commonly used to enumerate local accounts.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1087/
+falsepositives:
+  - Administrators and inventory tools routinely query account databases.
+tags:
+  - attack.t1087
+level: medium
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection:
+    log|re: 'type=EXECVE.*a0="(getent|id|who|w|last|users)"(?:.*a1="(passwd|group)")?'
+  condition: selection
+mitre:
+  id: T1087
+  name: Account Discovery
+required_fields:
+  - log
+severity_rationale:
+  - Account enumeration commands are observable, but common administrative use lowers confidence.
+benign_explanations:
+  - Login scripts, administrators, and endpoint inventory software enumerate accounts.
+tuning:
+  - Correlate with user, parent process, host role, and command arguments.
+known_evasions:
+  - Alternative utilities and direct file reads are not covered by this command-focused rule.
+test_events:
+  positive: phase3.5145.positive
+  negative: phase3.5145.negative
+confidence_rationale: 'Low confidence: common commands are directly visible in audit EXECVE records, but routine administration is prevalent.'

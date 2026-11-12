@@ -657,6 +657,52 @@ def test_normalize_firewall_json_and_w3c_records():
     assert key_value["dst_ip"] == "198.51.100.21"
 
 
+def test_normalize_linux_kernel_firewall_logs_for_inbound_scan_detection():
+    event = normalize_event(
+        {
+            "source": "log",
+            "source_type": "firewall",
+            "platform": "generic",
+            "channel": "linux-firewall",
+            "timestamp": "2026-10-24T10:00:00Z",
+            "message": (
+                "CYBERCORE_SCAN IN=eth0 OUT= MAC=aa:bb SRC=192.0.2.10 "
+                "DST=198.51.100.20 LEN=60 PROTO=TCP SPT=51000 DPT=443"
+            ),
+        }
+    )
+
+    assert event["source_type"] == "firewall"
+    assert event["parser_name"] == "linux_firewall_kernel"
+    assert event["src_ip"] == "192.0.2.10"
+    assert event["dst_ip"] == "198.51.100.20"
+    assert event["src_port"] == 51000
+    assert event["dst_port"] == 443
+    assert event["protocol"] == "TCP"
+    assert event["direction"] == "RECEIVE"
+
+
+def test_normalize_linux_ufw_kernel_firewall_log():
+    event = normalize_event(
+        {
+            "source": "log",
+            "source_type": "firewall",
+            "platform": "generic",
+            "channel": "linux-firewall",
+            "message": (
+                "[UFW BLOCK] IN=eth0 OUT= MAC=aa:bb SRC=192.0.2.10 "
+                "DST=198.51.100.20 LEN=60 PROTO=TCP SPT=51000 DPT=443"
+            ),
+        }
+    )
+
+    assert event["parser_name"] == "linux_firewall_kernel"
+    assert event["action"] == "blocked"
+    assert event["direction"] == "RECEIVE"
+    assert event["src_ip"] == "192.0.2.10"
+    assert event["dst_port"] == 443
+
+
 def test_normalize_fluent_bit_windows_firewall_w3c_parser_record():
     event = normalize_event(
         {

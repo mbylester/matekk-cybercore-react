@@ -1,0 +1,40 @@
+title: Linux service started from command line
+id: 43ead376-4c0b-4c11-92eb-e26dca816484
+rule_id: 5152
+description: Detects a command-line request to start a Linux service.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1569/002/
+falsepositives:
+  - Routine service administration and package maintenance.
+tags:
+  - attack.t1569.002
+level: medium
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection:
+    log|re: 'type=EXECVE.*a0="systemctl".*a1="start"'
+  condition: selection
+mitre:
+  id: T1569.002
+  name: Service Execution
+required_fields:
+  - log
+severity_rationale:
+  - Service starts may execute a persistence mechanism, but are common system operations.
+benign_explanations:
+  - Administrators and packages start services during routine maintenance.
+tuning:
+  - Correlate service name, invoking user, and recent unit-file changes.
+known_evasions:
+  - Alternative service managers and direct service process execution are not covered.
+test_events:
+  positive: phase3.5152.positive
+  negative: phase3.5152.negative
+confidence_rationale: 'Low confidence: systemctl start is directly observable but common in normal administration.'

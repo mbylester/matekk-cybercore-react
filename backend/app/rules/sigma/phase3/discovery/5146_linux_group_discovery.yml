@@ -1,0 +1,40 @@
+title: Linux group discovery utility execution
+id: e4e0bb45-f73e-43e9-840c-1cec6eaf33cd
+rule_id: 5146
+description: Detects Linux commands commonly used to enumerate local groups.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1069/002/
+falsepositives:
+  - Administrators and inventory tools routinely query group membership.
+tags:
+  - attack.t1069.002
+level: medium
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection:
+    log|re: 'type=EXECVE.*a0="(getent|groups|id)"(?:.*a1="group")?'
+  condition: selection
+mitre:
+  id: T1069.002
+  name: Domain Groups
+required_fields:
+  - log
+severity_rationale:
+  - Group enumeration can support privilege discovery, but is common system administration.
+benign_explanations:
+  - Administrators and inventory software query local group information.
+tuning:
+  - Correlate with user, parent process, host role, and command arguments.
+known_evasions:
+  - Direct reads of group databases and alternate utilities are not covered.
+test_events:
+  positive: phase3.5146.positive
+  negative: phase3.5146.negative
+confidence_rationale: 'Low confidence: enumeration is observable in audit records, but common administrative use limits specificity.'

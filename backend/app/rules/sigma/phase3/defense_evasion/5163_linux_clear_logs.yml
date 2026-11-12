@@ -1,0 +1,40 @@
+title: Linux system log clearing command
+id: 83c61317-0d8d-4c28-9aef-3946b839f4bd
+rule_id: 5163
+description: Detects common commands that vacuum or remove Linux system logs.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1070/002/
+falsepositives:
+  - Approved log retention and disk-space maintenance.
+tags:
+  - attack.t1070.002
+level: high
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection:
+    log|re: 'type=EXECVE.*(a[0-9]+="journalctl".*a[0-9]+="--vacuum-(time|size|files)"|a[0-9]+="(rm|shred|truncate)".*(/var/log/|/var/log/journal/))'
+  condition: selection
+mitre:
+  id: T1070.002
+  name: Clear Linux or Mac System Logs
+required_fields:
+  - log
+severity_rationale:
+  - Removing system logs can conceal activity and should be investigated.
+benign_explanations:
+  - Log rotation, retention policy, and disk-space maintenance can remove old logs.
+tuning:
+  - Confirm the exact target, invoking user, and approved retention schedule.
+known_evasions:
+  - Direct file APIs, alternate utilities, and remote log-store deletion are not covered.
+test_events:
+  positive: phase3.5163.positive
+  negative: phase3.5163.negative
+confidence_rationale: 'Low confidence: common cleanup commands are visible but can be used by routine retention tasks.'

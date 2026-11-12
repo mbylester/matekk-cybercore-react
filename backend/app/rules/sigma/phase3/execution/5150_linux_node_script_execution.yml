@@ -1,0 +1,40 @@
+title: Linux Node.js script execution
+id: 0dd0070b-2e4f-4f5c-bbde-7c49895b777e
+rule_id: 5150
+description: Detects Node.js execution of a JavaScript file or inline script on Linux.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1059/007/
+falsepositives:
+  - Node.js applications and build tools routinely execute scripts.
+tags:
+  - attack.t1059.007
+level: medium
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection:
+    log|re: 'type=EXECVE.*a0="(node|nodejs)"'
+  condition: selection
+mitre:
+  id: T1059.007
+  name: JavaScript
+required_fields:
+  - log
+severity_rationale:
+  - Script interpreter execution is relevant to investigations but common in development environments.
+benign_explanations:
+  - Node.js applications, package managers, and build systems execute JavaScript.
+tuning:
+  - Correlate script path, user, parent process, and deployment context.
+known_evasions:
+  - Alternate JavaScript runtimes and renamed binaries are not covered.
+test_events:
+  positive: phase3.5150.positive
+  negative: phase3.5150.negative
+confidence_rationale: 'Low confidence: Node.js execution is observable but cannot distinguish malicious scripts from normal application activity.'

@@ -542,6 +542,48 @@ events:
     platform: linux
     channel: linux-auditd
     log: 'type=USER_CMD msg=audit(1800000000.001:100): cmd="system maintenance"'
+  phase3.5142.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=ADD_USER msg=audit(1800000000.001:100): op=adding user acct="lab-user" res=success'
+  phase3.5142.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=USER_AUTH msg=audit(1800000000.001:100): op=PAM:authentication acct="lab-user" res=success'
+  phase3.5143.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=USER_MGMT msg=audit(1800000000.001:100): op=adding user to group acct="lab-user" res=success'
+  phase3.5143.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=USER_AUTH msg=audit(1800000000.001:100): op=PAM:authentication acct="lab-user" res=success'
+  phase3.5144.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=PATH msg=audit(1800000000.001:100): name="/etc/shadow" nametype=CREATE'
+  phase3.5144.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=USER_CMD msg=audit(1800000000.001:100): cmd="system maintenance"'
   phase3.5134.positive:
     synthetic: true
     timestamp: 1800000000
@@ -948,3 +990,283 @@ events:
     EventID: '1'
     EventData:
       CommandLine: ls -la /home/alice
+  phase3.5145.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:1): argc=2 a0="getent" a1="passwd"'
+  phase3.5145.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:1): argc=2 a0="apt" a1="update"'
+  phase3.5146.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:2): argc=2 a0="getent" a1="group"'
+  phase3.5146.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:2): argc=2 a0="apt" a1="update"'
+  phase3.5147.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:3): argc=2 a0="nmap" a1="192.0.2.10"'
+  phase3.5147.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:3): argc=2 a0="curl" a1="https://example.invalid/"'
+  phase3.5148.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:4): argc=2 a0="/usr/bin/nmap" a1="-sV 192.0.2.10"'
+  phase3.5148.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:4): argc=2 a0="curl" a1="https://example.invalid/"'
+  phase3.5149.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:5): argc=3 a0="systemctl" a1="enable" a2="lab.timer"'
+  phase3.5149.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:5): argc=2 a0="systemctl" a1="status"'
+  phase3.5150.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:6): argc=2 a0="node" a1="script.js"'
+  phase3.5150.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:6): argc=2 a0="python3" a1="script.py"'
+  phase3.5151.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=SYSCALL msg=audit(1800000000.001:7): arch=c000003e syscall=59 success=yes exe="/tmp/payload"'
+  phase3.5151.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=SYSCALL msg=audit(1800000000.001:7): arch=c000003e syscall=59 success=yes exe="/usr/bin/ls"'
+  phase3.5152.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:8): argc=3 a0="systemctl" a1="start" a2="lab-agent.service"'
+  phase3.5152.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:8): argc=2 a0="systemctl" a1="status"'
+  phase3.5153.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:9): argc=3 a0="systemctl" a1="stop" a2="auditd.service"'
+  phase3.5153.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:9): argc=2 a0="systemctl" a1="status"'
+  phase3.5154.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:10): argc=2 a0="lvremove" a1="lab-snapshot"'
+  phase3.5154.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:10): argc=2 a0="lvcreate" a1="lab-volume"'
+  phase3.5155.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:11): argc=3 a0="editor" a1="--write" a2="/home/lab/.config/autostart/agent.desktop"'
+  phase3.5155.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:11): argc=2 a0="systemctl" a1="status"'
+  phase3.5156.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:12): argc=2 a0="bash" a1="-c"'
+  phase3.5156.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:12): argc=2 a0="ls" a1="-la"'
+  phase3.5157.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auth
+    log: 'sshd[1234]: Accepted publickey for lab-user from 192.0.2.10 port 22 ssh2'
+  phase3.5157.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auth
+    log: 'sshd[1234]: Failed password for invalid user lab-user from 192.0.2.10 port 22 ssh2'
+  phase3.5158.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:13): argc=2 a0="pwsh" a1="-NoProfile"'
+  phase3.5158.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:13): argc=2 a0="bash" a1="-l"'
+  phase3.5159.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:14): argc=3 a0="systemctl" a1="stop" a2="auditd.service"'
+  phase3.5159.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:14): argc=3 a0="systemctl" a1="restart" a2="cron.service"'
+  phase3.5160.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:15): argc=2 a0="python3" a1="GetUserSPNs.py"'
+  phase3.5160.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:15): argc=2 a0="python3" a1="inventory.py"'
+  phase3.5161.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:16): argc=2 a0="python3" a1="GetNPUsers.py"'
+  phase3.5161.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:16): argc=2 a0="python3" a1="inventory.py"'
+  phase3.5162.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:17): argc=3 a0="gdb" a1="-p" a2="1234"'
+  phase3.5162.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:17): argc=2 a0="gdb" a1="--version"'
+  phase3.5163.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:18): argc=3 a0="journalctl" a1="--vacuum-time" a2="1s"'
+  phase3.5163.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:18): argc=2 a0="journalctl" a1="--disk-usage"'
+  phase3.5164.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:19): argc=2 a0="keepassxc-cli" a1="show"'
+  phase3.5164.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    platform: linux
+    channel: linux-auditd
+    log: 'type=EXECVE msg=audit(1800000000.001:19): argc=2 a0="keepassxc-cli" a1="help"'

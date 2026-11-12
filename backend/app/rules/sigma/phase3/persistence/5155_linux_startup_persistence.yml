@@ -1,0 +1,40 @@
+title: Linux XDG autostart entry reference
+id: f06cf72f-9245-4ddb-ad52-2684d24c40e5
+rule_id: 5155
+description: Detects process arguments that reference Linux XDG autostart locations.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1547/013/
+falsepositives:
+  - Software installation and system administration update startup configuration.
+tags:
+  - attack.t1547.013
+level: medium
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection:
+    log|re: 'type=EXECVE.*a[0-9]+="[^"]*(/\.config/autostart/|/etc/xdg/autostart/)'
+  condition: selection
+mitre:
+  id: T1547.013
+  name: XDG Autostart Entries
+required_fields:
+  - log
+severity_rationale:
+  - XDG autostart entries can run applications at user login.
+benign_explanations:
+  - Desktop software installers and administrators can create autostart entries.
+tuning:
+  - Correlate the referenced path with audit write records and the invoking user.
+known_evasions:
+  - This argument-focused rule misses direct writes and other startup locations.
+test_events:
+  positive: phase3.5155.positive
+  negative: phase3.5155.negative
+confidence_rationale: 'Low confidence: autostart paths are visible in command arguments, but legitimate installation activity is common.'

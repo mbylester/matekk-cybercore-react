@@ -56,6 +56,7 @@ _TECHNIQUES = (
         "telemetry_alternatives": [
             {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
             {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
         ],
     },
     {
@@ -73,6 +74,7 @@ _TECHNIQUES = (
                 "channel": "Microsoft-Windows-PowerShell/Operational",
                 "event_ids": ["4104"],
             },
+            {"channel": "linux-auditd", "event_ids": ["*"]},
         ],
     },
     {
@@ -107,7 +109,8 @@ _TECHNIQUES = (
             "test_windows_account_creation_requires_event_4720_and_target",
         ],
         "telemetry_alternatives": [
-            {"channel": "Security", "event_ids": ["4720"]}
+            {"channel": "Security", "event_ids": ["4720"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
         ],
     },
     {
@@ -143,6 +146,13 @@ _TECHNIQUES = (
         "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4698"]}],
     },
     {
+        "id": "T1053.006",
+        "name": "Systemd Timers",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
+    },
+    {
         "id": "T1070.001",
         "name": "Clear Windows Event Logs",
         "tactic": "defense-evasion",
@@ -165,7 +175,8 @@ _TECHNIQUES = (
             "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
         ],
         "telemetry_alternatives": [
-            {"channel": "Security", "event_ids": ["4625", "4624"]}
+            {"channel": "Security", "event_ids": ["4625", "4624"]},
+            {"channel": "linux-auth", "event_ids": ["*"]},
         ],
     },
     {
@@ -181,7 +192,8 @@ _TECHNIQUES = (
             "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
         ],
         "telemetry_alternatives": [
-            {"channel": "Security", "event_ids": ["4625", "4624"]}
+            {"channel": "Security", "event_ids": ["4625", "4624"]},
+            {"channel": "linux-auth", "event_ids": ["*"]},
         ],
     },
     {
@@ -197,7 +209,8 @@ _TECHNIQUES = (
             "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
         ],
         "telemetry_alternatives": [
-            {"channel": "Security", "event_ids": ["4625", "4624"]}
+            {"channel": "Security", "event_ids": ["4625", "4624"]},
+            {"channel": "linux-auth", "event_ids": ["*"]},
         ],
     },
     {
@@ -213,7 +226,8 @@ _TECHNIQUES = (
             "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
         ],
         "telemetry_alternatives": [
-            {"channel": "Security", "event_ids": ["4625", "4624"]}
+            {"channel": "Security", "event_ids": ["4625", "4624"]},
+            {"channel": "linux-auth", "event_ids": ["*"]},
         ],
     },
     {
@@ -311,6 +325,13 @@ _TECHNIQUES = (
         ],
     },
     {
+        "id": "T1547.013",
+        "name": "XDG Autostart Entries",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
+    },
+    {
         "id": "T1548.002",
         "name": "Bypass User Account Control",
         "tactic": "privilege-escalation",
@@ -345,7 +366,10 @@ _TECHNIQUES = (
         "name": "Kerberoasting",
         "tactic": "credential-access",
         "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4769"]}],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4769"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
     },
     {
         "id": "T1087",
@@ -355,6 +379,7 @@ _TECHNIQUES = (
         "telemetry_alternatives": [
             {"channel": "Security", "event_ids": ["4688"]},
             {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
         ],
     },
     {
@@ -365,6 +390,7 @@ _TECHNIQUES = (
         "telemetry_alternatives": [
             {"channel": "Security", "event_ids": ["4688"]},
             {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
         ],
     },
     {
@@ -392,6 +418,7 @@ _TECHNIQUES = (
         "telemetry_alternatives": [
             {"channel": "Security", "event_ids": ["4688"]},
             {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
         ],
     },
     {
@@ -412,6 +439,7 @@ _TECHNIQUES = (
         "telemetry_alternatives": [
             {"channel": "Security", "event_ids": ["4688"]},
             {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
         ],
     },
     {
@@ -453,11 +481,35 @@ _TECHNIQUES = (
         "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
     },
     {
+        "id": "T1003.007",
+        "name": "Proc Filesystem",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
+    },
+    {
+        "id": "T1070.002",
+        "name": "Clear Linux or Mac System Logs",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
+    },
+    {
+        "id": "T1555.005",
+        "name": "Password Managers",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
+    },
+    {
         "id": "T1018",
         "name": "Remote System Discovery",
         "tactic": "discovery",
         "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
     },
     {
         "id": "T1046",
@@ -467,6 +519,7 @@ _TECHNIQUES = (
         "telemetry_alternatives": [
             {"channel": "Security", "event_ids": ["4688"]},
             {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
         ],
     },
     {
@@ -481,35 +534,50 @@ _TECHNIQUES = (
         "name": "Command and Scripting Interpreter",
         "tactic": "execution",
         "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
     },
     {
         "id": "T1059.007",
         "name": "JavaScript",
         "tactic": "execution",
         "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
     },
     {
         "id": "T1069.002",
         "name": "Domain Groups",
         "tactic": "discovery",
         "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
     },
     {
         "id": "T1078",
         "name": "Valid Accounts",
         "tactic": "initial-access",
         "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4624", "4648", "4672"]}],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4624", "4648", "4672"]},
+            {"channel": "linux-auth", "event_ids": ["*"]},
+        ],
     },
     {
         "id": "T1098",
         "name": "Account Manipulation",
         "tactic": "privilege-escalation",
         "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4722"]}],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4722"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
     },
     {
         "id": "T1127.001",
@@ -579,7 +647,10 @@ _TECHNIQUES = (
         "name": "AS-REP Roasting",
         "tactic": "credential-access",
         "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
-        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4768"]}],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4768"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
     },
     {
         "id": "T1562.001",
@@ -592,6 +663,7 @@ _TECHNIQUES = (
                 "event_ids": ["4104"],
             },
             {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
         ],
     },
     {

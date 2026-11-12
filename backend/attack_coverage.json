@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-07",
+  "generated_at": "2026-11-09",
   "attack_version": "16",
   "domain": "enterprise-attack",
   "description": "Rule mappings from the live rule catalog. Coverage state also requires referenced tests and configured collector telemetry.",
@@ -988,6 +988,216 @@
       ]
     },
     {
+      "id": 5142,
+      "name": "Linux local account created",
+      "mitre": "T1136.001",
+      "source": "linux log",
+      "fields": [
+        "Channel",
+        "log"
+      ]
+    },
+    {
+      "id": 5143,
+      "name": "Linux local group membership changed",
+      "mitre": "T1098",
+      "source": "linux log",
+      "fields": [
+        "Channel",
+        "log"
+      ]
+    },
+    {
+      "id": 5144,
+      "name": "Linux account database changed",
+      "mitre": "T1098",
+      "source": "linux log",
+      "fields": [
+        "Channel",
+        "log"
+      ]
+    },
+    {
+      "id": 5145,
+      "name": "Linux account discovery utility execution",
+      "mitre": "T1087",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5146,
+      "name": "Linux group discovery utility execution",
+      "mitre": "T1069.002",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5147,
+      "name": "Linux remote system discovery commands",
+      "mitre": "T1018",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5148,
+      "name": "Linux network service scanning command",
+      "mitre": "T1046",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5149,
+      "name": "Linux systemd timer enabled",
+      "mitre": "T1053.006",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5150,
+      "name": "Linux Node.js script execution",
+      "mitre": "T1059.007",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5151,
+      "name": "Linux executable launched from temporary storage",
+      "mitre": "T1204.002",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5152,
+      "name": "Linux service started from command line",
+      "mitre": "T1569.002",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5153,
+      "name": "Linux service stopped from command line",
+      "mitre": "T1489",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5154,
+      "name": "Linux recovery data removal command",
+      "mitre": "T1490",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5155,
+      "name": "Linux XDG autostart entry reference",
+      "mitre": "T1547.013",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5156,
+      "name": "Linux command and scripting interpreter execution",
+      "mitre": "T1059",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5157,
+      "name": "Successful Linux SSH authentication",
+      "mitre": "T1078",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5158,
+      "name": "Linux PowerShell execution",
+      "mitre": "T1059.001",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5159,
+      "name": "Linux security service stopped or disabled",
+      "mitre": "T1562.001",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5160,
+      "name": "Linux Kerberoasting tool execution",
+      "mitre": "T1558.003",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5161,
+      "name": "Linux AS-REP roasting tool execution",
+      "mitre": "T1558.004",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5162,
+      "name": "Linux process-memory access tooling",
+      "mitre": "T1003.007",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5163,
+      "name": "Linux system log clearing command",
+      "mitre": "T1070.002",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5164,
+      "name": "Linux password manager CLI access",
+      "mitre": "T1555.005",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
       "id": 5201,
       "name": "Scanner user agent or sensitive web path",
       "mitre": "T1595.002",
@@ -1279,18 +1489,18 @@
     }
   ],
   "summary": {
-    "total_rules": 108,
-    "unique_techniques": 77,
+    "total_rules": 131,
+    "unique_techniques": 82,
     "total_techniques": 625,
-    "mapped_rules": 105,
+    "mapped_rules": 128,
     "unmapped_rules": 3,
     "invalid_mappings": [],
-    "covered": 57,
+    "covered": 62,
     "telemetry_only": 0,
     "neither": 1,
-    "claimed_covered": 77,
-    "test_referenced_covered": 57,
-    "validated_covered": 57,
+    "claimed_covered": 82,
+    "test_referenced_covered": 62,
+    "validated_covered": 62,
     "attack_validated": 0,
     "independently_validated_covered": 0,
     "by_state": {
@@ -1298,8 +1508,8 @@
       "telemetry_only": 0,
       "rule_without_test": 10,
       "partial": 10,
-      "covered": 57,
-      "telemetry_unassessed": 547
+      "covered": 62,
+      "telemetry_unassessed": 542
     },
     "by_tactic": {
       "collection": {
@@ -1314,13 +1524,13 @@
       },
       "credential-access": {
         "total": 64,
-        "claimed_covered": 18,
-        "validated_covered": 12
+        "claimed_covered": 20,
+        "validated_covered": 14
       },
       "defense-evasion": {
         "total": 191,
-        "claimed_covered": 16,
-        "validated_covered": 16
+        "claimed_covered": 17,
+        "validated_covered": 17
       },
       "discovery": {
         "total": 46,
@@ -1329,8 +1539,8 @@
       },
       "execution": {
         "total": 36,
-        "claimed_covered": 10,
-        "validated_covered": 10
+        "claimed_covered": 11,
+        "validated_covered": 11
       },
       "exfiltration": {
         "total": 19,
@@ -1354,13 +1564,13 @@
       },
       "persistence": {
         "total": 115,
-        "claimed_covered": 10,
-        "validated_covered": 10
+        "claimed_covered": 12,
+        "validated_covered": 12
       },
       "privilege-escalation": {
         "total": 104,
-        "claimed_covered": 12,
-        "validated_covered": 12
+        "claimed_covered": 14,
+        "validated_covered": 14
       },
       "reconnaissance": {
         "total": 44,

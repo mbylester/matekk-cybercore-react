@@ -54,6 +54,13 @@ def test_coverage_rule_ids_come_from_rule_attack_metadata():
     assert techniques["T1496"]["rule_ids"] == [4003]
     assert techniques["T1548.001"]["rule_ids"] == [4004]
     assert techniques["T1547.001"]["rule_ids"] == [5004, 5005, 5138]
+    assert techniques["T1053.006"]["rule_ids"] == [5149]
+    assert techniques["T1547.013"]["rule_ids"] == [5155]
+    assert techniques["T1558.003"]["rule_ids"] == [5010, 5107, 5160]
+    assert techniques["T1558.004"]["rule_ids"] == [5108, 5161]
+    assert techniques["T1003.007"]["rule_ids"] == [5162]
+    assert techniques["T1070.002"]["rule_ids"] == [5163]
+    assert techniques["T1555.005"]["rule_ids"] == [5164]
     assert techniques["T1110.001"]["rule_ids"] == [1001, 1002, 1100, 1201, 5102]
     for technique_id in ("T1110.002", "T1110.003", "T1110.004"):
         assert techniques[technique_id]["rule_ids"] == techniques["T1110.001"]["rule_ids"]
@@ -65,7 +72,7 @@ def test_coverage_rule_ids_come_from_rule_attack_metadata():
     assert techniques["T1021.004"]["has_telemetry"] is True
     assert techniques["T1021.004"]["covered"] is True
     assert all("count" not in item for item in coverage["techniques"])
-    assert techniques["T1046"]["rule_ids"] == [5141]
+    assert techniques["T1046"]["rule_ids"] == [5023, 5141, 5148]
     assert techniques["T1046"]["has_tests"] is True
     assert techniques["T1046"]["has_telemetry"] is True
     assert techniques["T1046"]["covered"] is True

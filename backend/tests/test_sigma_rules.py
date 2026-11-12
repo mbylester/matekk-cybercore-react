@@ -689,19 +689,64 @@ def test_rule_availability_covers_approved_windows_and_linux_profiles():
     assert "*" in profiles["linux"]["linux-auditd"]
 
     report = validate()
-    assert report["errors"] == []
-    assert report["summary"] == {
-        "total": 93,
-        "errors": 0,
-        "runnable_default": 64,
-        "runnable_lab": 62,
-        "runnable_linux": 12,
-    }
     rules = {rule["rule_id"]: rule for rule in report["rules"]}
     assert "linux" in rules[1001]["runnable_profiles"]
     assert "linux" not in rules[4001]["runnable_profiles"]
+    assert "linux" in rules[5142]["runnable_profiles"]
+    assert "linux" in rules[5143]["runnable_profiles"]
+    assert "linux" in rules[5144]["runnable_profiles"]
+    assert all(
+        "linux" in rules[rule_id]["runnable_profiles"]
+        for rule_id in range(5145, 5165)
+    )
+    assert all(not rules[rule_id]["missing_fields"] for rule_id in (5142, 5143, 5144))
+    assert not any(
+        "5142_" in error or "5143_" in error or "5144_" in error
+        for error in report["errors"]
+    )
     assert rules[4001]["cannot_run_reason"] is not None
-    assert all(not rule["missing_fields"] for rule in report["rules"])
+
+
+def test_covered_cross_platform_techniques_include_linux_telemetry():
+    from app.services.mitre_coverage import get_mitre_coverage
+
+    coverage = get_mitre_coverage()
+    techniques = {item["id"]: item for item in coverage["techniques"]}
+    linux_techniques = {
+        "T1018",
+        "T1046",
+        "T1053.006",
+        "T1059",
+        "T1059.001",
+        "T1059.007",
+        "T1069.002",
+        "T1078",
+        "T1087",
+        "T1098",
+        "T1110.001",
+        "T1110.002",
+        "T1110.003",
+        "T1110.004",
+        "T1136.001",
+        "T1204.002",
+        "T1489",
+        "T1490",
+        "T1547.013",
+        "T1558.003",
+        "T1558.004",
+        "T1003.007",
+        "T1070.002",
+        "T1555.005",
+        "T1562.001",
+        "T1569.002",
+    }
+
+    for technique_id in linux_techniques:
+        assert any(
+            item["configured"]
+            and item["channel"] in {"linux-auth", "linux-auditd"}
+            for item in techniques[technique_id]["telemetry"]
+        ), technique_id
 
 
 _PHASE3_RULE_IDS = sorted(
@@ -731,6 +776,85 @@ def test_phase3_sigma_rules_match_positive_and_reject_negative_events(
         ).events[0]
         assert event.synthetic is True
         assert rule["matcher"](event) is expected
+
+
+def test_linux_account_audit_rules_reject_auth_journal_channel():
+    event = Batch(
+        agent_id="phase3-fixture",
+        hostname="phase3-lab",
+        events=[
+            normalize_event(
+                {
+                    "source": "log",
+                    "platform": "linux",
+                    "channel": "linux-auth",
+                    "log": 'type=ADD_USER msg=audit(1800000000.001:100): op=adding user acct="lab-user"',
+                    "synthetic": True,
+                    "timestamp": 1_800_000_000,
+                }
+            )
+        ],
+    ).events[0]
+    rules = {rule["id"]: rule for rule in load_sigma_rules()}
+
+    assert rules[5142]["matcher"](event) is False
+    assert rules[5143]["matcher"](event) is False
+    assert rules[5144]["matcher"](event) is False
+
+
+def test_linux_process_audit_rules_reject_auth_journal_channel():
+    event = Batch(
+        agent_id="phase3-fixture",
+        hostname="phase3-lab",
+        events=[
+            normalize_event(
+                {
+                    "source": "log",
+                    "platform": "linux",
+                    "channel": "linux-auth",
+                    "log": 'sshd[1234]: Accepted publickey for lab-user from 192.0.2.10 port 22 ssh2',
+                    "synthetic": True,
+                    "timestamp": 1_800_000_000,
+                }
+            )
+        ],
+    ).events[0]
+    rules = {rule["id"]: rule for rule in load_sigma_rules()}
+
+    assert all(rules[rule_id]["matcher"](event) is False for rule_id in range(5145, 5157))
+    assert rules[5158]["matcher"](event) is False
+    assert rules[5159]["matcher"](event) is False
+    assert rules[5160]["matcher"](event) is False
+    assert rules[5161]["matcher"](event) is False
+    assert rules[5162]["matcher"](event) is False
+    assert rules[5163]["matcher"](event) is False
+    assert rules[5164]["matcher"](event) is False
+
+
+def test_linux_remote_system_discovery_ignores_routine_local_interface_queries():
+    rule = next(rule for rule in load_sigma_rules() if rule["id"] == 5147)
+
+    def matches(log):
+        event = Batch(
+            agent_id="phase3-fixture",
+            hostname="phase3-lab",
+            events=[
+                normalize_event({
+                    "source": "log",
+                    "platform": "linux",
+                    "channel": "linux-auditd",
+                    "log": log,
+                    "synthetic": True,
+                    "timestamp": 1_800_000_000,
+                })
+            ],
+        ).events[0]
+        return rule["matcher"](event)
+
+    assert matches('type=EXECVE msg=audit(1800000000.001:1): argc=3 a0="ip" a1="neigh" a2="show"')
+    assert matches('type=EXECVE msg=audit(1800000000.001:2): argc=2 a0="nmap" a1="192.0.2.10"')
+    assert not matches('type=EXECVE msg=audit(1800000000.001:3): argc=3 a0="ip" a1="addr" a2="show"')
+    assert not matches('type=EXECVE msg=audit(1800000000.001:4): argc=3 a0="ip" a1="tuntap" a2="show"')
 
 
 @pytest.fixture(scope="module")

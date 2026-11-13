@@ -691,11 +691,11 @@ def test_rule_availability_covers_approved_windows_and_linux_profiles():
     report = validate()
     assert report["errors"] == []
     assert report["summary"] == {
-        "total": 154,
+        "total": 241,
         "errors": 0,
-        "runnable_default": 135,
-        "runnable_lab": 74,
-        "runnable_linux": 14,
+        "runnable_default": 207,
+        "runnable_lab": 104,
+        "runnable_linux": 26,
     }
     rules = {rule["rule_id"]: rule for rule in report["rules"]}
     assert "linux" in rules[1001]["runnable_profiles"]
@@ -747,3 +747,95 @@ def phase3_rule_fixtures():
 @pytest.fixture(scope="module")
 def phase3_sigma_rules():
     return {rule["id"]: rule for rule in load_sigma_rules()}
+
+
+def test_command_normalization_catches_evasion_variants_and_preserves_raw(phase3_sigma_rules):
+    import base64
+
+    def _make_event(record: dict):
+        return Batch(
+            agent_id="phase3-fixture",
+            hostname="phase3-lab",
+            events=[normalize_event(record)],
+        ).events[0]
+
+    caret_raw = "bcdedit.exe  /set  test^sign^ing  on"
+    caret_event = _make_event(
+        {
+            "synthetic": True,
+            "timestamp": 1800000000,
+            "Channel": "Security",
+            "EventID": "4688",
+            "EventData": {
+                "Image": r"C:\Windows\System32\bcdedit.exe",
+                "CommandLine": caret_raw,
+            },
+            "Message": "Sanitized synthetic Windows event.",
+        }
+    )
+    assert phase3_sigma_rules[5749]["matcher"](caret_event) is True
+    assert caret_event.command_line == caret_raw
+
+    backtick_raw = r"Unb`lock-Fi`le -Path C:\Users\Public\payload.ps1"
+    backtick_event = _make_event(
+        {
+            "synthetic": True,
+            "timestamp": 1800000000,
+            "Channel": "Microsoft-Windows-PowerShell/Operational",
+            "EventID": "4104",
+            "EventData": {"ScriptBlockText": backtick_raw},
+            "Message": "Sanitized synthetic Windows event.",
+        }
+    )
+    assert phase3_sigma_rules[5752]["matcher"](backtick_event) is True
+    assert backtick_event.fields["ScriptBlockText"] == backtick_raw
+
+    encoded_payload = base64.b64encode(
+        "bcdedit.exe /set testsigning on".encode("utf-16-le")
+    ).decode("ascii")
+    enc_event = _make_event(
+        {
+            "synthetic": True,
+            "timestamp": 1800000000,
+            "Channel": "Security",
+            "EventID": "4688",
+            "EventData": {
+                "Image": r"C:\Windows\System32\bcdedit.exe",
+                "CommandLine": f"powershell.exe -NoP -enc {encoded_payload}",
+            },
+            "Message": "Sanitized synthetic Windows event.",
+        }
+    )
+    assert phase3_sigma_rules[5749]["matcher"](enc_event) is True
+
+    malformed_event = _make_event(
+        {
+            "synthetic": True,
+            "timestamp": 1800000000,
+            "Channel": "Security",
+            "EventID": "4688",
+            "EventData": {
+                "Image": r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+                "CommandLine": "powershell.exe -enc NOT_VALID_BASE64!!!",
+            },
+            "Message": "Sanitized synthetic Windows event.",
+        }
+    )
+    assert phase3_sigma_rules[5752]["matcher"](malformed_event) is False
+
+    renamed_potato_event = _make_event(
+        {
+            "synthetic": True,
+            "timestamp": 1800000000,
+            "Channel": "Microsoft-Windows-Sysmon/Operational",
+            "EventID": "1",
+            "EventData": {
+                "ParentImage": r"C:\Windows\System32\inetsrv\w3wp.exe",
+                "Image": r"C:\Windows\System32\cmd.exe",
+                "CommandLine": "cmd.exe /c whoami",
+                "User": r"NT AUTHORITY\SYSTEM",
+            },
+            "Message": "Sanitized synthetic Windows event.",
+        }
+    )
+    assert phase3_sigma_rules[5756]["matcher"](renamed_potato_event) is True

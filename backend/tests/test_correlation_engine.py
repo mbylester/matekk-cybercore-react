@@ -129,4 +129,29 @@ def test_sequence_uses_tuned_window_override():
 
 def test_checked_in_correlation_rules_validate():
     rules = load_correlation_rules()
-    assert {rule["id"] for rule in rules} == {9201, 9202}
+    assert {rule["id"] for rule in rules} == {
+        9201,
+        9202,
+        9203,
+        9204,
+        9205,
+        9206,
+        9207,
+        9208,
+        9209,
+        9210,
+        9211,
+        9212,
+    }
+    by_id = {rule["id"]: rule for rule in rules}
+    for rid in (9203, 9204, 9205, 9206, 9207, 9208, 9209, 9210, 9211, 9212):
+        assert by_id[rid]["within_seconds"] == 1200
+
+
+def test_tier1_multi_tactic_sequence_9209_fires_within_window():
+    engine = CorrelationEngine(load_correlation_rules())
+    engine.observe_rule(5752, "WKSTN-09", 1000, _event("one"), synthetic=False)
+    signals = engine.observe_rule(5754, "WKSTN-09", 1300, _event("two"), synthetic=False)
+    assert [s.rule_id for s in signals] == [9209]
+    assert "T1553.005" in signals[0].mitre
+    assert "T1127" in signals[0].mitre

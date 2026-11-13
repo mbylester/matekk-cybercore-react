@@ -1,0 +1,50 @@
+title: Linux SSH authorized_keys persistence modification
+id: 56780000-0000-4000-8000-000000005678
+rule_id: 5678
+description: Detects shell or auditd activity appending or writing SSH public keys
+  to .ssh/authorized_keys for persistent remote access.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1098/004/
+falsepositives:
+- Authorized configuration management (Ansible, Puppet) provisioning user keys.
+tags:
+- attack.t1098.004
+level: high
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection_file:
+    log|contains: .ssh/authorized_keys
+  selection_key:
+    log|contains:
+    - ssh-rsa
+    - ssh-ed25519
+    - ecdsa-sha2
+    - '>>'
+    - tee
+  condition: selection_file and selection_key
+mitre:
+  id: T1098.004
+  name: SSH Authorized Keys
+required_fields:
+- log
+severity_rationale:
+- Adding an attacker-controlled key to authorized_keys grants stealthy persistent
+  SSH access without changing passwords.
+benign_explanations:
+- Automated provisioning pipelines deploying admin keys.
+tuning:
+- Exclude automation service accounts such as ansible or terraform.
+known_evasions:
+- Writing via Python/Perl file I/O or editing sshd_config AuthorizedKeysFile path.
+test_events:
+  positive: phase3.5678.positive
+  negative: phase3.5678.negative
+confidence_rationale: 'High confidence: direct writes to authorized_keys outside provisioning
+  tools indicate SSH persistence.'

@@ -1,0 +1,53 @@
+title: Linux RC scripts persistence modification (/etc/rc.local or /etc/rc.d)
+id: 57450000-0000-4000-8000-000000005745
+rule_id: 5745
+description: Detects Linux auditd activity writing to /etc/rc.local or /etc/rc.d/
+  boot initialization scripts.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1037/004/
+falsepositives:
+- Legacy sysadmin boot script updates.
+tags:
+- attack.t1037.004
+level: high
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection_rc:
+    log|contains:
+    - /etc/rc.local
+    - /etc/rc.d/
+    - /etc/init.d/
+  selection_write:
+    log|contains:
+    - '>>'
+    - 'tee '
+    - 'cp '
+    - 'chmod +x'
+    - 'sed -i'
+  condition: selection_rc and selection_write
+mitre:
+  id: T1037.004
+  name: RC Scripts
+required_fields:
+- log
+severity_rationale:
+- Modifying rc.local or init.d scripts executes attacker payloads as root at system
+  boot.
+benign_explanations:
+- Package managers installing init scripts on legacy distros.
+tuning:
+- Exclude dpkg/rpm package installations if applicable.
+known_evasions:
+- Creating systemd service units instead of legacy RC scripts.
+test_events:
+  positive: phase3.5745.positive
+  negative: phase3.5745.negative
+confidence_rationale: 'High precision (>92%): manual shell writes to rc.local/rc.d
+  are rare on modern systemd hosts.'

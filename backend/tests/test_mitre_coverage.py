@@ -37,11 +37,16 @@ def test_coverage_marks_covered_only_when_rule_test_and_telemetry_exist():
     assert telemetry_only["covered"] is True
     assert telemetry_only["coverage_state"] == "covered"
 
-    neither = techniques["T1562.002"]
-    assert neither["has_rule"] is False
-    assert neither["has_telemetry"] is False
-    assert neither["covered"] is False
-    assert neither["coverage_state"] == "neither"
+    newly_covered = techniques["T1562.002"]
+    assert newly_covered["has_rule"] is True
+    assert newly_covered["has_telemetry"] is True
+    assert newly_covered["covered"] is True
+    assert newly_covered["coverage_state"] == "covered"
+
+    unassessed = techniques["T1071"]
+    assert unassessed["has_rule"] is False
+    assert unassessed["covered"] is False
+    assert unassessed["coverage_state"] == "telemetry_unassessed"
 
 
 def test_coverage_rule_ids_come_from_rule_attack_metadata():
@@ -50,7 +55,7 @@ def test_coverage_rule_ids_come_from_rule_attack_metadata():
 
     assert techniques["T1021.004"]["rule_ids"] == [1003]
     assert techniques["T1059.004"]["rule_ids"] == [4001]
-    assert techniques["T1105"]["rule_ids"] == [4002]
+    assert techniques["T1105"]["rule_ids"] == [4002, 5724, 9208]
     assert techniques["T1496"]["rule_ids"] == [4003]
     assert techniques["T1548.001"]["rule_ids"] == [4004]
     assert techniques["T1547.001"]["rule_ids"] == [5004, 5005, 5138]

@@ -1968,6 +1968,883 @@
       ]
     },
     {
+      "id": 5671,
+      "name": "Inhibit system recovery via shadow copy or boot recovery deletion",
+      "mitre": "T1490",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5672,
+      "name": "RDP session hijacking via tscon.exe",
+      "mitre": "T1563.002",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5673,
+      "name": "Active Directory DCSync credential replication execution",
+      "mitre": "T1003.006",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5674,
+      "name": "Windows logon script persistence via UserInitMprLogonScript",
+      "mitre": "T1037.001",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5675,
+      "name": "Compile after delivery via csc.exe or vbc.exe in user-writable path",
+      "mitre": "T1027.004",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5676,
+      "name": "Linux /proc filesystem memory dumping for credential access",
+      "mitre": "T1003.007",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5677,
+      "name": "Network sniffing via packet capture tools",
+      "mitre": "T1040",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5678,
+      "name": "Linux SSH authorized_keys persistence modification",
+      "mitre": "T1098.004",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5679,
+      "name": "Linux ptrace system call or gdb process injection",
+      "mitre": "T1055.008",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5680,
+      "name": "Forced NTLM authentication coercion attempt",
+      "mitre": "T1187",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5681,
+      "name": "Domain or local password policy discovery via net accounts",
+      "mitre": "T1201",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5682,
+      "name": "Disable or clear Windows event logging via wevtutil, auditpol, or sc",
+      "mitre": "T1562.002",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5683,
+      "name": "AppCert DLLs registry persistence modification",
+      "mitre": "T1546.009",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5684,
+      "name": "LSA Security Support Provider (SSP) registry persistence",
+      "mitre": "T1547.005",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5685,
+      "name": "LSA Authentication Package registry persistence",
+      "mitre": "T1547.002",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5686,
+      "name": "Print Port Monitor DLL registry persistence",
+      "mitre": "T1547.010",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5687,
+      "name": "Print Processor DLL registry persistence",
+      "mitre": "T1547.012",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5688,
+      "name": "Windows screensaver registry persistence via SCRNSAVE.EXE",
+      "mitre": "T1546.002",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5689,
+      "name": "Default file association hijacking via assoc or ftype",
+      "mitre": "T1546.001",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5690,
+      "name": "PowerShell profile script creation or modification",
+      "mitre": "T1546.013",
+      "source": "windows fim",
+      "fields": [
+        "EventID",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 5691,
+      "name": "Active Directory domain account creation via net or dsadd",
+      "mitre": "T1136.002",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5692,
+      "name": "Web server process spawning command shell or reconnaissance binary",
+      "mitre": "T1505.003",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "ParentImage",
+        "Image"
+      ]
+    },
+    {
+      "id": 5693,
+      "name": "DCOM lateral movement via mmc.exe or dllhost.exe spawning shell",
+      "mitre": "T1021.003",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "ParentImage",
+        "ParentCommandLine",
+        "Image"
+      ]
+    },
+    {
+      "id": 5694,
+      "name": "Linux Unix shell configuration persistence modification",
+      "mitre": "T1546.004",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5695,
+      "name": "PowerShell Win32 API P/Invoke or AMSI bypass in ScriptBlock",
+      "mitre": "T1059.001",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5696,
+      "name": "Unmanaged PowerShell CLR / Automation DLL loaded by non-PowerShell host",
+      "mitre": "T1059.001",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "Image",
+        "ImageLoaded"
+      ]
+    },
+    {
+      "id": 5697,
+      "name": "Cross-process remote thread injection via Win32 CreateRemoteThread",
+      "mitre": "T1055",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "SourceImage",
+        "TargetImage"
+      ]
+    },
+    {
+      "id": 5698,
+      "name": "High-privilege Win32 OpenProcess handle to sensitive Windows process",
+      "mitre": "T1055",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "SourceImage",
+        "TargetImage",
+        "GrantedAccess"
+      ]
+    },
+    {
+      "id": 5699,
+      "name": "Non-System32 DLL loaded into LSASS (LSASS Driver persistence)",
+      "mitre": "T1547.008",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "Image",
+        "ImageLoaded"
+      ]
+    },
+    {
+      "id": 5700,
+      "name": "Windows Time Provider DLL registry persistence",
+      "mitre": "T1547.003",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5701,
+      "name": "Terminal Services ServiceDll registry persistence",
+      "mitre": "T1505.005",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5702,
+      "name": "LSA Password Filter DLL persistence via Notification Packages",
+      "mitre": "T1556.002",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5703,
+      "name": "COR_PROFILER .NET profiling DLL hijack persistence",
+      "mitre": "T1574.012",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5704,
+      "name": "SIP and Trust Provider Hijacking via Cryptography OID registry",
+      "mitre": "T1553.003",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5705,
+      "name": "Microsoft Office Test registry persistence",
+      "mitre": "T1137.002",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5706,
+      "name": "Outlook Home Page URL registry persistence",
+      "mitre": "T1137.004",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5707,
+      "name": "Process injection via Microsoft Mavinject.exe LOLBin",
+      "mitre": "T1218.013",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5708,
+      "name": "Safe Mode Boot configuration via bcdedit.exe",
+      "mitre": "T1562.009",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5709,
+      "name": "Impair command history logging in PowerShell or Linux shell",
+      "mitre": "T1562.003",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5710,
+      "name": "Linux SSH agent socket hijacking (SSH_AUTH_SOCK)",
+      "mitre": "T1563.001",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5711,
+      "name": "LLMNR/NBT-NS poisoning and SMB relay tooling (Responder / Inveigh / ntlmrelayx)",
+      "mitre": "T1557.001",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5712,
+      "name": "Kerberos AS-REP Roasting tooling execution",
+      "mitre": "T1558.004",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5713,
+      "name": "Suspicious registry modification via reg.exe from untrusted parent or payload path",
+      "mitre": "T1112",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5714,
+      "name": "Suspicious scheduled task creation from untrusted parent or payload path",
+      "mitre": "T1053",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5715,
+      "name": "Remote service lateral movement via script-spawned mstsc or winrs",
+      "mitre": "T1021",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5716,
+      "name": "UAC bypass registry hijack or auto-elevating LOLBin spawning shell",
+      "mitre": "T1548",
+      "source": "windows log",
+      "fields": [
+        "EventID"
+      ]
+    },
+    {
+      "id": 5717,
+      "name": "DLL search order hijacking by System32 binary from user-writable path",
+      "mitre": "T1574.001",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "Image",
+        "ImageLoaded"
+      ]
+    },
+    {
+      "id": 5718,
+      "name": "PowerShell ScriptBlock LSASS memory dump via MiniDumpWriteDump or comsvcs",
+      "mitre": "T1003.001",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5719,
+      "name": "PowerShell ScriptBlock shadow copy deletion (Inhibit System Recovery)",
+      "mitre": "T1490",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5720,
+      "name": "PowerShell ScriptBlock disabling Windows event logging",
+      "mitre": "T1562.002",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5721,
+      "name": "PowerShell ScriptBlock DCSync replication attack",
+      "mitre": "T1003.006",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5722,
+      "name": "PowerShell ScriptBlock DCOM lateral movement via MMC20 or ShellWindows",
+      "mitre": "T1021.003",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5723,
+      "name": "WMI execution via PowerShell Win32_Process or wmiprvse spawning shell",
+      "mitre": "T1047",
+      "source": "windows process",
+      "fields": [
+        "EventID"
+      ]
+    },
+    {
+      "id": 5724,
+      "name": "Ingress tool transfer via PowerShell download or untrusted executable drop",
+      "mitre": "T1105",
+      "source": "windows log",
+      "fields": [
+        "EventID"
+      ]
+    },
+    {
+      "id": 5725,
+      "name": "Windows Service ImagePath registry persistence to user-writable path",
+      "mitre": "T1543.003",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject",
+        "Details"
+      ]
+    },
+    {
+      "id": 5726,
+      "name": "Scheduled Task creation via PowerShell or direct System32 Tasks XML write",
+      "mitre": "T1053.005",
+      "source": "windows log",
+      "fields": [
+        "EventID"
+      ]
+    },
+    {
+      "id": 5727,
+      "name": "Rundll32 execution from user-writable path or script protocol handler",
+      "mitre": "T1218.011",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5728,
+      "name": "VBScript/WSH execution from Office parent or user-writable path",
+      "mitre": "T1059.005",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5729,
+      "name": "JScript or HTML Application (HTA) script execution via WSH/mshta",
+      "mitre": "T1059.007",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5730,
+      "name": "Suspicious cmd.exe spawned by Office, Web Server, SQL, or WMI host",
+      "mitre": "T1059.003",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "ParentImage",
+        "Image"
+      ]
+    },
+    {
+      "id": 5731,
+      "name": "PowerShell v2 downgrade attack execution",
+      "mitre": "T1562.010",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5732,
+      "name": "Active Directory Certificate Services (ADCS) theft/forgery tooling",
+      "mitre": "T1649",
+      "source": "windows process",
+      "fields": [
+        "EventID"
+      ]
+    },
+    {
+      "id": 5733,
+      "name": "Control Panel (.cpl) execution from user-writable directory",
+      "mitre": "T1218.002",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5734,
+      "name": "MMC.exe executing untrusted .msc console from user-writable path",
+      "mitre": "T1218.014",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5735,
+      "name": "Malicious Office template macro drop in Templates or Startup folder",
+      "mitre": "T1137.001",
+      "source": "windows fim",
+      "fields": [
+        "EventID",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 5736,
+      "name": "Microsoft Office Add-in registry or XLL/WLL file persistence",
+      "mitre": "T1137.006",
+      "source": "windows log",
+      "fields": [
+        "EventID"
+      ]
+    },
+    {
+      "id": 5737,
+      "name": "IIS native module or applicationHost.config persistence",
+      "mitre": "T1505.004",
+      "source": "windows process",
+      "fields": [
+        "EventID"
+      ]
+    },
+    {
+      "id": 5738,
+      "name": "Active Directory Network Logon Script attribute modification",
+      "mitre": "T1037.003",
+      "source": "windows log",
+      "fields": [
+        "EventID"
+      ]
+    },
+    {
+      "id": 5739,
+      "name": "Network share connection removal via net use /delete",
+      "mitre": "T1070.005",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5740,
+      "name": "Linux dynamic linker hijacking via LD_PRELOAD or /etc/ld.so.preload",
+      "mitre": "T1574.006",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5741,
+      "name": "Clear or truncate Linux system log files",
+      "mitre": "T1070.002",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5742,
+      "name": "Container escape to host via nsenter, cgroup release_agent, or host mount",
+      "mitre": "T1611",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5743,
+      "name": "Linux Pluggable Authentication Modules (PAM) tampering",
+      "mitre": "T1556.003",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5744,
+      "name": "Linux XDG Autostart .desktop persistence creation",
+      "mitre": "T1547.013",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5745,
+      "name": "Linux RC scripts persistence modification (/etc/rc.local or /etc/rc.d)",
+      "mitre": "T1037.004",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5746,
+      "name": "Linux shell trap signal persistence hook",
+      "mitre": "T1546.005",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5747,
+      "name": "Active Directory SID-History Injection",
+      "mitre": "T1134.005",
+      "source": "windows log",
+      "fields": [
+        "EventID"
+      ]
+    },
+    {
+      "id": 5748,
+      "name": "SQL Server Stored Procedure Command Execution (xp_cmdshell)",
+      "mitre": "T1505.001",
+      "source": "windows process",
+      "fields": [
+        "EventID"
+      ]
+    },
+    {
+      "id": 5749,
+      "name": "Windows Code Signing Policy Modification",
+      "mitre": "T1553.006",
+      "source": "windows process",
+      "fields": [
+        "EventID"
+      ]
+    },
+    {
+      "id": 5750,
+      "name": "Unquoted Service Path Interception",
+      "mitre": "T1574.009",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5751,
+      "name": "Direct Volume Access for Raw Disk or NTFS Bypass",
+      "mitre": "T1006",
+      "source": "windows log",
+      "fields": [
+        "EventID"
+      ]
+    },
+    {
+      "id": 5752,
+      "name": "Mark-of-the-Web (Zone.Identifier) Bypass",
+      "mitre": "T1553.005",
+      "source": "windows log",
+      "fields": [
+        "EventID"
+      ]
+    },
+    {
+      "id": 5753,
+      "name": "Indirect Command Execution via LOLBins",
+      "mitre": "T1202",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5754,
+      "name": "Trusted Developer Utilities Proxy Execution",
+      "mitre": "T1127",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5755,
+      "name": "Windows Service Registry ImagePath or ServiceDll Hijack",
+      "mitre": "T1574.011",
+      "source": "windows log",
+      "fields": [
+        "EventID"
+      ]
+    },
+    {
+      "id": 5756,
+      "name": "Create Process with Token Abuse (Potato / Runas Netonly)",
+      "mitre": "T1134.002",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5757,
+      "name": "Domain Controller LSASS Authentication Package / Skeleton Key",
+      "mitre": "T1556.001",
+      "source": "windows log",
+      "fields": [
+        "EventID"
+      ]
+    },
+    {
       "id": 9201,
       "name": "Office execution followed by download and scheduled task",
       "mitre": "T1053.005",
@@ -2024,36 +2901,248 @@
         "Image",
         "User"
       ]
+    },
+    {
+      "id": 9203,
+      "name": "Suspicious registry modification followed by untrusted scheduled task",
+      "mitre": "T1053",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 9203,
+      "name": "Suspicious registry modification followed by untrusted scheduled task",
+      "mitre": "T1112",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 9204,
+      "name": "UAC elevation bypass followed by event logging tampering",
+      "mitre": "T1548",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 9204,
+      "name": "UAC elevation bypass followed by event logging tampering",
+      "mitre": "T1562.002",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 9205,
+      "name": "PowerShell Win32 API abuse followed by scripted remote lateral movement",
+      "mitre": "T1021",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 9205,
+      "name": "PowerShell Win32 API abuse followed by scripted remote lateral movement",
+      "mitre": "T1059.001",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 9206,
+      "name": "Domain trust discovery followed by WMI execution",
+      "mitre": "T1047",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 9206,
+      "name": "Domain trust discovery followed by WMI execution",
+      "mitre": "T1482",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 9207,
+      "name": "Password policy discovery followed by AS-REP Roasting",
+      "mitre": "T1201",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "EventID"
+      ]
+    },
+    {
+      "id": 9207,
+      "name": "Password policy discovery followed by AS-REP Roasting",
+      "mitre": "T1558.004",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "EventID"
+      ]
+    },
+    {
+      "id": 9208,
+      "name": "Ingress tool transfer followed by suspicious Windows service persistence",
+      "mitre": "T1105",
+      "source": "correlation",
+      "fields": [
+        "Details",
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 9208,
+      "name": "Ingress tool transfer followed by suspicious Windows service persistence",
+      "mitre": "T1543.003",
+      "source": "correlation",
+      "fields": [
+        "Details",
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 9209,
+      "name": "Mark-of-the-Web bypass followed by developer utility proxy execution",
+      "mitre": "T1127",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 9209,
+      "name": "Mark-of-the-Web bypass followed by developer utility proxy execution",
+      "mitre": "T1553.005",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 9210,
+      "name": "Token impersonation escalation followed by SID-History injection",
+      "mitre": "T1134.002",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 9210,
+      "name": "Token impersonation escalation followed by SID-History injection",
+      "mitre": "T1134.005",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 9211,
+      "name": "Code signing policy tampering followed by service registry hijack",
+      "mitre": "T1553.006",
+      "source": "correlation",
+      "fields": [
+        "EventID"
+      ]
+    },
+    {
+      "id": 9211,
+      "name": "Code signing policy tampering followed by service registry hijack",
+      "mitre": "T1574.011",
+      "source": "correlation",
+      "fields": [
+        "EventID"
+      ]
+    },
+    {
+      "id": 9212,
+      "name": "ADCS certificate theft tooling followed by logon script modification",
+      "mitre": "T1037.003",
+      "source": "correlation",
+      "fields": [
+        "EventID"
+      ]
+    },
+    {
+      "id": 9212,
+      "name": "ADCS certificate theft tooling followed by logon script modification",
+      "mitre": "T1649",
+      "source": "correlation",
+      "fields": [
+        "EventID"
+      ]
     }
   ],
   "summary": {
-    "total_rules": 177,
-    "unique_techniques": 147,
+    "total_rules": 274,
+    "unique_techniques": 216,
     "total_techniques": 625,
-    "mapped_rules": 175,
+    "mapped_rules": 272,
     "unmapped_rules": 2,
     "invalid_mappings": [],
-    "covered": 137,
+    "covered": 206,
     "telemetry_only": 0,
-    "neither": 1,
-    "claimed_covered": 147,
-    "test_referenced_covered": 137,
-    "validated_covered": 137,
+    "neither": 0,
+    "claimed_covered": 216,
+    "test_referenced_covered": 206,
+    "validated_covered": 206,
     "attack_validated": 0,
     "independently_validated_covered": 0,
     "by_state": {
-      "neither": 1,
+      "neither": 0,
       "telemetry_only": 0,
       "rule_without_test": 0,
       "partial": 10,
-      "covered": 137,
-      "telemetry_unassessed": 477
+      "covered": 206,
+      "telemetry_unassessed": 409
     },
     "by_tactic": {
       "collection": {
         "total": 37,
-        "claimed_covered": 12,
-        "validated_covered": 2
+        "claimed_covered": 13,
+        "validated_covered": 3
       },
       "command-and-control": {
         "total": 40,
@@ -2062,23 +3151,23 @@
       },
       "credential-access": {
         "total": 64,
-        "claimed_covered": 26,
-        "validated_covered": 21
+        "claimed_covered": 35,
+        "validated_covered": 30
       },
       "defense-evasion": {
         "total": 191,
-        "claimed_covered": 35,
-        "validated_covered": 35
+        "claimed_covered": 65,
+        "validated_covered": 65
       },
       "discovery": {
         "total": 46,
-        "claimed_covered": 15,
-        "validated_covered": 15
+        "claimed_covered": 17,
+        "validated_covered": 17
       },
       "execution": {
         "total": 36,
-        "claimed_covered": 16,
-        "validated_covered": 16
+        "claimed_covered": 17,
+        "validated_covered": 17
       },
       "exfiltration": {
         "total": 19,
@@ -2097,18 +3186,18 @@
       },
       "lateral-movement": {
         "total": 23,
-        "claimed_covered": 7,
-        "validated_covered": 7
+        "claimed_covered": 11,
+        "validated_covered": 11
       },
       "persistence": {
         "total": 115,
-        "claimed_covered": 23,
-        "validated_covered": 23
+        "claimed_covered": 58,
+        "validated_covered": 58
       },
       "privilege-escalation": {
         "total": 104,
-        "claimed_covered": 26,
-        "validated_covered": 26
+        "claimed_covered": 55,
+        "validated_covered": 55
       },
       "reconnaissance": {
         "total": 44,

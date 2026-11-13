@@ -26,6 +26,7 @@ jobs:
     env:
       DATABASE_URL: sqlite:///./ci-detections.db
       SIEM_KEY: ci-test-key
+      PYTHONPATH: backend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

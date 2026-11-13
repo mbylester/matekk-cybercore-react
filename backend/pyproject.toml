@@ -40,3 +40,4 @@ exclude = ["app.tests*"]
 
 [tool.pytest.ini_options]
 cache_dir = "../soar-pytest-cache"
+pythonpath = ["."]

@@ -1,6 +1,349 @@
 {
   "rules": [
     {
+      "file": "app/rules/sigma/collection/5501_bulk_local_data_reads.yml",
+      "rule_id": 5501,
+      "title": "Repeated Reads of User Documents by One Process",
+      "status": "testing",
+      "fields": [
+        "accessmask",
+        "eventid",
+        "objectname",
+        "objecttype",
+        "processname"
+      ],
+      "mapped_fields": {
+        "accessmask": "access_mask",
+        "eventid": "event_id",
+        "objectname": "object_name",
+        "objecttype": "object_type",
+        "processname": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "4663"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/collection/5502_reads_from_non_system_volume.yml",
+      "rule_id": 5502,
+      "title": "Repeated Reads from a Non-System Volume",
+      "status": "testing",
+      "fields": [
+        "accessmask",
+        "eventid",
+        "objectname",
+        "objecttype",
+        "processname"
+      ],
+      "mapped_fields": {
+        "accessmask": "access_mask",
+        "eventid": "event_id",
+        "objectname": "object_name",
+        "objecttype": "object_type",
+        "processname": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "4663"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/collection/5503_high_volume_network_share_checks.yml",
+      "rule_id": 5503,
+      "title": "High-Volume Network Share File Checks",
+      "status": "testing",
+      "fields": [
+        "eventid",
+        "relativetargetname",
+        "sharename",
+        "subjectusername"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "relativetargetname": "relative_target_name",
+        "sharename": "share_name",
+        "subjectusername": "subject_user_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "5145"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/collection/5504_input_capture_parent_rollup.yml",
+      "rule_id": 5504,
+      "title": "Input Capture Parent Technique Roll-Up",
+      "status": "testing",
+      "fields": [
+        "eventid",
+        "scriptblocktext"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "scriptblocktext": "script_block_text"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "4104"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/collection/5505_keylogging_api_script.yml",
+      "rule_id": 5505,
+      "title": "Script References to Keyboard Hooking APIs",
+      "status": "testing",
+      "fields": [
+        "eventid",
+        "scriptblocktext"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "scriptblocktext": "script_block_text"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "4104"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/collection/5506_gui_input_capture_script.yml",
+      "rule_id": 5506,
+      "title": "Script Reads GUI Input and Persists or Sends It",
+      "status": "testing",
+      "fields": [
+        "eventid",
+        "scriptblocktext"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "scriptblocktext": "script_block_text"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "4104"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/collection/5507_web_portal_credential_post.yml",
+      "rule_id": 5507,
+      "title": "Script Collects Credential Fields and Posts Them to a Web Endpoint",
+      "status": "testing",
+      "fields": [
+        "eventid",
+        "scriptblocktext"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "scriptblocktext": "script_block_text"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "4104"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/collection/5508_credential_api_hooking_script.yml",
+      "rule_id": 5508,
+      "title": "Script Combines Credential APIs with Hooking Primitives",
+      "status": "testing",
+      "fields": [
+        "eventid",
+        "scriptblocktext"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "scriptblocktext": "script_block_text"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "4104"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/collection/5509_data_staged_parent_rollup.yml",
+      "rule_id": 5509,
+      "title": "Data Staged Parent Technique Roll-Up",
+      "status": "testing",
+      "fields": [
+        "eventid",
+        "processguid",
+        "targetfilename"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "processguid": "process_guid",
+        "targetfilename": "file_path"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "11"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/collection/5510_local_data_staging.yml",
+      "rule_id": 5510,
+      "title": "Repeated Archive or Data Writes to Local Staging Paths",
+      "status": "testing",
+      "fields": [
+        "eventid",
+        "image",
+        "processguid",
+        "targetfilename"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "image": "process_name",
+        "processguid": "process_guid",
+        "targetfilename": "file_path"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "11"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/collection/5610_archive_via_utility_encrypted.yml",
+      "rule_id": 5610,
+      "title": "Password-protected archive creation via 7-Zip or RAR",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
       "file": "app/rules/sigma/encoded_powershell.yml",
       "rule_id": 4301,
       "title": "Encoded or hidden PowerShell process",
@@ -16,6 +359,64 @@
         "eventid": "event_id",
         "image": "process_name",
         "user": "user"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/execution/5301_windows_command_shell.yml",
+      "rule_id": 5301,
+      "title": "Windows command shell execution",
+      "status": "testing",
+      "fields": [
+        "eventid",
+        "process_name"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "process_name": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/execution/5302_malicious_file_from_temp.yml",
+      "rule_id": 5302,
+      "title": "Malicious file execution from temp",
+      "status": "testing",
+      "fields": [
+        "eventid",
+        "process_name"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "process_name": "process_name"
       },
       "missing_fields": [],
       "unknown_fields": [],
@@ -436,6 +837,97 @@
       "cannot_run_reason": null
     },
     {
+      "file": "app/rules/sigma/phase3/5009_sam_access.yml",
+      "rule_id": 5009,
+      "title": "SAM or NTDS access",
+      "status": "testing",
+      "fields": [
+        "commandline",
+        "eventid"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/command_and_control/5629_internal_proxy_netsh_portproxy.yml",
+      "rule_id": 5629,
+      "title": "Internal TCP port forwarding proxy via netsh portproxy",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/command_and_control/5670_protocol_tunneling_plink_chisel_ssh.yml",
+      "rule_id": 5670,
+      "title": "Reverse C2 protocol tunneling via plink, chisel, or ssh",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
       "file": "app/rules/sigma/phase3/credential_access/5107_kerberos_rc4_ticket.yml",
       "rule_id": 5107,
       "title": "Kerberos service ticket uses RC4",
@@ -635,6 +1127,237 @@
       "cannot_run_reason": null
     },
     {
+      "file": "app/rules/sigma/phase3/credential_access/5613_lsa_secrets_registry_dump.yml",
+      "rule_id": 5613,
+      "title": "LSA Secrets registry hive export via reg.exe",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/credential_access/5614_cached_domain_credentials_dump.yml",
+      "rule_id": 5614,
+      "title": "Cached domain credentials extraction via lsadump cache or Security Cache",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/credential_access/5615_credentials_in_registry_search.yml",
+      "rule_id": 5615,
+      "title": "Registry credential hunting via reg query",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/credential_access/5616_credentials_from_web_browsers_script.yml",
+      "rule_id": 5616,
+      "title": "PowerShell access to Chromium browser Login Data credential store",
+      "status": "experimental",
+      "fields": [
+        "eventid",
+        "scriptblocktext"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "scriptblocktext": "script_block_text"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "4104"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/credential_access/5663_linux_bash_history_credential_search.yml",
+      "rule_id": 5663,
+      "title": "Linux bash_history credential harvesting",
+      "status": "experimental",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true
+      },
+      "runnable_profiles": [
+        "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/credential_access/5664_gpp_cpassword_sysvol_discovery.yml",
+      "rule_id": 5664,
+      "title": "Group Policy Preferences cpassword harvesting from SYSVOL",
+      "status": "experimental",
+      "fields": [
+        "eventid",
+        "scriptblocktext"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "scriptblocktext": "script_block_text"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "4104"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/credential_access/5665_kerberos_golden_ticket_forgery.yml",
+      "rule_id": 5665,
+      "title": "Kerberos Golden Ticket forgery via kerberos::golden krbtgt",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/credential_access/5666_kerberos_silver_ticket_forgery.yml",
+      "rule_id": 5666,
+      "title": "Kerberos Silver Ticket service forgery via kerberos::golden service",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
       "file": "app/rules/sigma/phase3/defense_evasion/5125_powershell_disable_defender.yml",
       "rule_id": 5125,
       "title": "PowerShell changes real-time protection settings",
@@ -746,6 +1469,463 @@
       "cannot_run_reason": null
     },
     {
+      "file": "app/rules/sigma/phase3/defense_evasion/5611_disable_windows_firewall_netsh.yml",
+      "rule_id": 5611,
+      "title": "Windows Firewall disabled via netsh advfirewall",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/defense_evasion/5612_indicator_removal_usn_journal_delete.yml",
+      "rule_id": 5612,
+      "title": "USN change journal deletion via fsutil",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/defense_evasion/5624_deobfuscate_decode_certutil.yml",
+      "rule_id": 5624,
+      "title": "Payload deobfuscation via certutil decode",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/defense_evasion/5625_compiled_html_file_hh_execution.yml",
+      "rule_id": 5625,
+      "title": "Suspicious Compiled HTML Help payload execution via hh.exe",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/defense_evasion/5626_cmstp_silent_inf_execution.yml",
+      "rule_id": 5626,
+      "title": "CMSTP silent INF proxy execution",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/defense_evasion/5627_regsvcs_regasm_proxy_execution.yml",
+      "rule_id": 5627,
+      "title": "Regsvcs or Regasm proxy execution from user-writable directory",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/defense_evasion/5628_xsl_script_processing_wmic.yml",
+      "rule_id": 5628,
+      "title": "XSL script processing via wmic format switch",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/defense_evasion/5655_clear_powershell_command_history.yml",
+      "rule_id": 5655,
+      "title": "PowerShell PSReadLine command history deletion or disabling",
+      "status": "experimental",
+      "fields": [
+        "eventid",
+        "scriptblocktext"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "scriptblocktext": "script_block_text"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "4104"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/defense_evasion/5656_timestomp_powershell_file_timestamps.yml",
+      "rule_id": 5656,
+      "title": "File timestamp manipulation (Timestomping) via PowerShell",
+      "status": "experimental",
+      "fields": [
+        "eventid",
+        "scriptblocktext"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "scriptblocktext": "script_block_text"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "4104"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/defense_evasion/5657_hidden_files_attrib_system_hidden.yml",
+      "rule_id": 5657,
+      "title": "File or directory hidden with both System and Hidden attributes via attrib",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/defense_evasion/5658_hidden_users_specialaccounts_userlist.yml",
+      "rule_id": 5658,
+      "title": "Hidden local user account via Winlogon SpecialAccounts UserList registry key",
+      "status": "experimental",
+      "fields": [
+        "eventid",
+        "targetobject"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "targetobject": "target_object"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "13"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/defense_evasion/5659_hidden_window_wscript_batch_mode.yml",
+      "rule_id": 5659,
+      "title": "Silent hidden script execution via wscript or cscript batch mode",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/defense_evasion/5660_ntfs_alternate_data_stream_powershell.yml",
+      "rule_id": 5660,
+      "title": "NTFS Alternate Data Stream payload write or execution via PowerShell",
+      "status": "experimental",
+      "fields": [
+        "eventid",
+        "scriptblocktext"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "scriptblocktext": "script_block_text"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "4104"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/defense_evasion/5661_odbcconf_regsvr_proxy_execution.yml",
+      "rule_id": 5661,
+      "title": "Odbcconf REGSVR or RSP DLL proxy execution",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/defense_evasion/5662_install_root_certificate_certutil.yml",
+      "rule_id": 5662,
+      "title": "Trusted Root CA certificate installation via certutil",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
       "file": "app/rules/sigma/phase3/discovery/5136_nltest_domain_controller_discovery.yml",
       "rule_id": 5136,
       "title": "Nltest queries domain controller discovery",
@@ -821,6 +2001,345 @@
       "missing_fields": [],
       "unknown_fields": [],
       "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/discovery/5601_system_information_discovery.yml",
+      "rule_id": 5601,
+      "title": "System information discovery via systeminfo",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/discovery/5602_file_and_directory_discovery.yml",
+      "rule_id": 5602,
+      "title": "Recursive sensitive file and directory discovery",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/discovery/5603_network_configuration_discovery.yml",
+      "rule_id": 5603,
+      "title": "System network configuration discovery via ipconfig all",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/discovery/5604_system_owner_user_discovery.yml",
+      "rule_id": 5604,
+      "title": "Logged-on user session discovery via quser",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/discovery/5605_network_connections_discovery.yml",
+      "rule_id": 5605,
+      "title": "Active network connection enumeration via netstat",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/discovery/5606_process_discovery_qprocess.yml",
+      "rule_id": 5606,
+      "title": "Running process discovery via qprocess",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/discovery/5607_local_group_discovery_net1.yml",
+      "rule_id": 5607,
+      "title": "Local privileged group enumeration via net1 localgroup",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/discovery/5608_local_account_discovery_net1.yml",
+      "rule_id": 5608,
+      "title": "Local account enumeration via net1 user",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/discovery/5609_domain_account_discovery_net1.yml",
+      "rule_id": 5609,
+      "title": "Domain account enumeration via net1 user domain",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/discovery/5668_domain_trust_discovery_nltest.yml",
+      "rule_id": 5668,
+      "title": "Active Directory domain trust enumeration via nltest",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/discovery/5669_security_software_discovery_wmi_av.yml",
+      "rule_id": 5669,
+      "title": "Security software discovery via WMI AntiVirusProduct or Get-MpComputerStatus",
+      "status": "experimental",
+      "fields": [
+        "eventid",
+        "scriptblocktext"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "scriptblocktext": "script_block_text"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "4104"
+      ],
       "source_available": {
         "default": true,
         "lab": true,
@@ -1143,6 +2662,305 @@
       "cannot_run_reason": null
     },
     {
+      "file": "app/rules/sigma/phase3/execution/5641_visual_basic_wscript_cscript_temp.yml",
+      "rule_id": 5641,
+      "title": "Visual Basic script execution from user-writable directory",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/execution/5642_scheduled_task_at_execution.yml",
+      "rule_id": 5642,
+      "title": "Legacy at.exe scheduled job creation",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/execution/5643_malicious_link_webdav_execution.yml",
+      "rule_id": 5643,
+      "title": "User execution of remote WebDAV link via rundll32 davclnt",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/execution/5644_python_inline_reverse_shell_execution.yml",
+      "rule_id": 5644,
+      "title": "Python inline socket or subprocess command execution",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/execution/5645_linux_systemd_timer_execution.yml",
+      "rule_id": 5645,
+      "title": "Linux systemd timer unit creation or activation",
+      "status": "experimental",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true
+      },
+      "runnable_profiles": [
+        "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/execution/5646_shared_modules_unc_dll_load.yml",
+      "rule_id": 5646,
+      "title": "Shared module execution from remote UNC share",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/exfiltration/5633_exfiltration_unencrypted_non_c2_curl_ftp.yml",
+      "rule_id": 5633,
+      "title": "Outbound file upload via curl or FTP command-line utility",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/exfiltration/5634_exfiltration_cloud_storage_rclone_azcopy.yml",
+      "rule_id": 5634,
+      "title": "Bulk cloud storage upload via rclone or azcopy",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/exfiltration/5635_exfiltration_over_c2_powershell_post.yml",
+      "rule_id": 5635,
+      "title": "PowerShell HTTP POST file exfiltration via Invoke-RestMethod or UploadFile",
+      "status": "experimental",
+      "fields": [
+        "eventid",
+        "scriptblocktext"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "scriptblocktext": "script_block_text"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "4104"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/exfiltration/5636_automated_exfiltration_scp_pscp.yml",
+      "rule_id": 5636,
+      "title": "Automated non-interactive SSH file exfiltration via pscp or scp",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
       "file": "app/rules/sigma/phase3/impact/5139_taskkill_security_process.yml",
       "rule_id": 5139,
       "title": "Taskkill targets an endpoint security process",
@@ -1201,6 +3019,37 @@
       "runnable_profiles": [
         "default",
         "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/impact/5630_data_destruction_cipher_sdelete.yml",
+      "rule_id": 5630,
+      "title": "Destructive file wiping via Sysinternals SDelete",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
       ],
       "cannot_run_reason": null
     },
@@ -1325,6 +3174,129 @@
       "cannot_run_reason": null
     },
     {
+      "file": "app/rules/sigma/phase3/initial_access/5637_exploit_public_facing_app_webshell_spawn.yml",
+      "rule_id": 5637,
+      "title": "Web server worker process spawned a command shell",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image",
+        "parentimage"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name",
+        "parentimage": "parent_process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/initial_access/5638_spearphishing_attachment_high_risk_extension.yml",
+      "rule_id": 5638,
+      "title": "Inbound email containing high-risk executable or container attachment",
+      "status": "experimental",
+      "fields": [
+        "emailbody"
+      ],
+      "mapped_fields": {
+        "emailbody": "email_body"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/initial_access/5639_spearphishing_link_outlook_payload_launch.yml",
+      "rule_id": 5639,
+      "title": "Email client spawned browser or script host with payload URL",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image",
+        "parentimage"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name",
+        "parentimage": "parent_process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/initial_access/5640_external_remote_services_rdp_logon.yml",
+      "rule_id": 5640,
+      "title": "External RemoteInteractive RDP logon from public IP range",
+      "status": "experimental",
+      "fields": [
+        "eventid",
+        "ipaddress",
+        "logontype",
+        "targetusername"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "ipaddress": "src_ip",
+        "logontype": "logon_type",
+        "targetusername": "target_user_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "4624"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
       "file": "app/rules/sigma/phase3/lateral_movement/5134_psexec_service_execution.yml",
       "rule_id": 5134,
       "title": "PsExec utility launched",
@@ -1379,6 +3351,126 @@
       "runnable_profiles": [
         "default",
         "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/lateral_movement/5617_pass_the_hash_commandline.yml",
+      "rule_id": 5617,
+      "title": "Pass-the-Hash execution via sekurlsa pth or Invoke-TheHash",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/lateral_movement/5618_pass_the_ticket_injection.yml",
+      "rule_id": 5618,
+      "title": "Kerberos Pass-the-Ticket injection via Rubeus or Mimikatz",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/lateral_movement/5619_smb_windows_admin_shares_mount.yml",
+      "rule_id": 5619,
+      "title": "Remote Windows hidden admin share mount via net use",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/lateral_movement/5667_lateral_tool_transfer_admin_share_copy.yml",
+      "rule_id": 5667,
+      "title": "Lateral tool transfer to remote ADMIN$ or C$ share via robocopy or xcopy",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
       ],
       "cannot_run_reason": null
     },
@@ -1574,6 +3666,295 @@
       "cannot_run_reason": null
     },
     {
+      "file": "app/rules/sigma/phase3/persistence/5620_accessibility_features_ifeo_backdoor.yml",
+      "rule_id": 5620,
+      "title": "Accessibility utility IFEO Debugger registry backdoor",
+      "status": "experimental",
+      "fields": [
+        "eventid",
+        "targetobject"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "targetobject": "target_object"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "13"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/persistence/5621_ifeo_debugger_persistence.yml",
+      "rule_id": 5621,
+      "title": "Image File Execution Options Debugger or SilentProcessExit persistence",
+      "status": "experimental",
+      "fields": [
+        "eventid",
+        "targetobject"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "targetobject": "target_object"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "13"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/persistence/5622_winlogon_helper_dll_persistence.yml",
+      "rule_id": 5622,
+      "title": "Winlogon Shell or Userinit registry persistence",
+      "status": "experimental",
+      "fields": [
+        "eventid",
+        "targetobject"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "targetobject": "target_object"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "13"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/persistence/5623_com_hijacking_inprocserver32.yml",
+      "rule_id": 5623,
+      "title": "Per-user COM InprocServer32 registry hijacking",
+      "status": "experimental",
+      "fields": [
+        "eventid",
+        "targetobject"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "targetobject": "target_object"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "13"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/persistence/5647_shortcut_modification_startup_lnk.yml",
+      "rule_id": 5647,
+      "title": "Shortcut (.lnk) creation or modification in Windows Startup folder",
+      "status": "experimental",
+      "fields": [
+        "eventid",
+        "targetfilename"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "targetfilename": "file_path"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "11"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/persistence/5648_active_setup_stubpath_persistence.yml",
+      "rule_id": 5648,
+      "title": "Active Setup StubPath registry persistence",
+      "status": "experimental",
+      "fields": [
+        "eventid",
+        "targetobject"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "targetobject": "target_object"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "13"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/persistence/5649_netsh_helper_dll_persistence.yml",
+      "rule_id": 5649,
+      "title": "Netsh helper DLL registration",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/persistence/5650_appinit_dlls_registry_persistence.yml",
+      "rule_id": 5650,
+      "title": "AppInit_DLLs registry persistence modification",
+      "status": "experimental",
+      "fields": [
+        "eventid",
+        "targetobject"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "targetobject": "target_object"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "13"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/persistence/5651_application_shimming_sdbinst.yml",
+      "rule_id": 5651,
+      "title": "Custom Application Compatibility Shim database installation via sdbinst",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/persistence/5654_linux_kernel_module_insmod_tmp.yml",
+      "rule_id": 5654,
+      "title": "Linux kernel module loaded from temporary or non-standard path",
+      "status": "experimental",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true
+      },
+      "runnable_profiles": [
+        "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
       "file": "app/rules/sigma/phase3/privilege_escalation/5105_special_privileges_logon.yml",
       "rule_id": 5105,
       "title": "Special privileges assigned at logon",
@@ -1625,6 +4006,66 @@
       "cannot_run_reason": null
     },
     {
+      "file": "app/rules/sigma/phase3/privilege_escalation/5652_token_impersonation_theft_potato.yml",
+      "rule_id": 5652,
+      "title": "Token impersonation and Potato privilege escalation utility execution",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/phase3/privilege_escalation/5653_dll_injection_mavinject.yml",
+      "rule_id": 5653,
+      "title": "Dynamic-link library injection via mavinject.exe",
+      "status": "experimental",
+      "fields": [
+        "commandline",
+        "eventid",
+        "image"
+      ],
+      "mapped_fields": {
+        "commandline": "command_line",
+        "eventid": "event_id",
+        "image": "process_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1",
+        "4688"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
       "file": "app/rules/sigma/reconnaissance/5201_scanner_user_agent_or_probe.yml",
       "rule_id": 5201,
       "title": "Scanner user agent or sensitive web path",
@@ -1643,12 +4084,14 @@
       "unknown_fields": [],
       "event_ids": [],
       "source_available": {
-        "default": false,
+        "default": true,
         "lab": false,
         "linux": false
       },
-      "runnable_profiles": [],
-      "cannot_run_reason": "required log source/event ID is not configured in the checked-in collector profiles"
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
     },
     {
       "file": "app/rules/sigma/reconnaissance/5202_web_404_wordlist_burst.yml",
@@ -1667,12 +4110,14 @@
       "unknown_fields": [],
       "event_ids": [],
       "source_available": {
-        "default": false,
+        "default": true,
         "lab": false,
         "linux": false
       },
-      "runnable_profiles": [],
-      "cannot_run_reason": "required log source/event ID is not configured in the checked-in collector profiles"
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
     },
     {
       "file": "app/rules/sigma/reconnaissance/5203_dns_query_burst.yml",
@@ -1691,12 +4136,14 @@
       "unknown_fields": [],
       "event_ids": [],
       "source_available": {
-        "default": false,
+        "default": true,
         "lab": false,
         "linux": false
       },
-      "runnable_profiles": [],
-      "cannot_run_reason": "required log source/event ID is not configured in the checked-in collector profiles"
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
     },
     {
       "file": "app/rules/sigma/reconnaissance/5204_credential_harvest_email_link.yml",
@@ -1713,12 +4160,14 @@
       "unknown_fields": [],
       "event_ids": [],
       "source_available": {
-        "default": false,
+        "default": true,
         "lab": false,
         "linux": false
       },
-      "runnable_profiles": [],
-      "cannot_run_reason": "required log source/event ID is not configured in the checked-in collector profiles"
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
     },
     {
       "file": "app/rules/sigma/reconnaissance/5205_sensitive_web_path_burst.yml",
@@ -1737,12 +4186,14 @@
       "unknown_fields": [],
       "event_ids": [],
       "source_available": {
-        "default": false,
+        "default": true,
         "lab": false,
         "linux": false
       },
-      "runnable_profiles": [],
-      "cannot_run_reason": "required log source/event ID is not configured in the checked-in collector profiles"
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
     },
     {
       "file": "app/rules/sigma/reconnaissance/5206_host_information_endpoint_burst.yml",
@@ -1761,12 +4212,14 @@
       "unknown_fields": [],
       "event_ids": [],
       "source_available": {
-        "default": false,
+        "default": true,
         "lab": false,
         "linux": false
       },
-      "runnable_profiles": [],
-      "cannot_run_reason": "required log source/event ID is not configured in the checked-in collector profiles"
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
     },
     {
       "file": "app/rules/sigma/reconnaissance/5207_employee_directory_requests.yml",
@@ -1785,12 +4238,14 @@
       "unknown_fields": [],
       "event_ids": [],
       "source_available": {
-        "default": false,
+        "default": true,
         "lab": false,
         "linux": false
       },
-      "runnable_profiles": [],
-      "cannot_run_reason": "required log source/event ID is not configured in the checked-in collector profiles"
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
     },
     {
       "file": "app/rules/sigma/reconnaissance/5208_organization_information_requests.yml",
@@ -1809,26 +4264,30 @@
       "unknown_fields": [],
       "event_ids": [],
       "source_available": {
-        "default": false,
+        "default": true,
         "lab": false,
         "linux": false
       },
-      "runnable_profiles": [],
-      "cannot_run_reason": "required log source/event ID is not configured in the checked-in collector profiles"
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
     },
     {
       "file": "app/rules/sigma/reconnaissance/5209_firewall_distinct_destination_sweep.yml",
       "rule_id": 5209,
-      "title": "Firewall source scans multiple destination IP addresses",
+      "title": "Inbound firewall source scans multiple destination IP addresses",
       "status": "experimental",
       "fields": [
         "destinationip",
         "destinationport",
+        "direction",
         "sourceip"
       ],
       "mapped_fields": {
         "destinationip": "dst_ip",
         "destinationport": "dst_port",
+        "direction": "direction",
         "sourceip": "src_ip"
       },
       "missing_fields": [],
@@ -1860,6 +4319,58 @@
         "destinationport": "dst_port",
         "direction": "direction",
         "sourceip": "src_ip"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5631_email_addresses_harvesting_requests.yml",
+      "rule_id": 5631,
+      "title": "Web scraping of contact and mailto directory endpoints",
+      "status": "experimental",
+      "fields": [
+        "sourceip",
+        "url"
+      ],
+      "mapped_fields": {
+        "sourceip": "src_ip",
+        "url": "url"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5632_business_relationships_scraping.yml",
+      "rule_id": 5632,
+      "title": "Web scraping of vendor and partner portal endpoints",
+      "status": "experimental",
+      "fields": [
+        "sourceip",
+        "url"
+      ],
+      "mapped_fields": {
+        "sourceip": "src_ip",
+        "url": "url"
       },
       "missing_fields": [],
       "unknown_fields": [],
@@ -2032,10 +4543,10 @@
   ],
   "errors": [],
   "summary": {
-    "total": 71,
+    "total": 154,
     "errors": 0,
-    "runnable_default": 47,
-    "runnable_lab": 45,
-    "runnable_linux": 11
+    "runnable_default": 135,
+    "runnable_lab": 74,
+    "runnable_linux": 14
   }
 }

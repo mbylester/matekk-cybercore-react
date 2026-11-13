@@ -94,6 +94,7 @@ def _platform(rec: dict[str, Any], channel: Any) -> str | None:
     if source_type in {
         "web_server", "web-server", "apache", "nginx", "http_access",
         "dns", "email", "firewall", "fw", "windows_firewall",
+        "network_inventory",
     }:
         return "generic"
     if rec.get("class_uid") == 3002:
@@ -419,7 +420,9 @@ def normalize_event(
     # Everything else is retained as a generic event-log record.
     generic_source = "process" if event_id_text == "4688" else source or "log"
     generic_source_type = rec.get("source_type")
-    if source in (None, "log") and generic_source_type in {"dns", "email"}:
+    if source in (None, "log") and generic_source_type in {
+        "dns", "email", "network_inventory"
+    }:
         generic_source_type = str(generic_source_type)
     else:
         generic_source_type = None

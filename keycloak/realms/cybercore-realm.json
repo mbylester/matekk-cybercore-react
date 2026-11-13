@@ -22,6 +22,29 @@
       }
     ]
   },
+  "users": [
+    {
+      "username": "admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "SOC",
+      "lastName": "Admin",
+      "email": "admin@cybercore.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "CyberCore2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "admin",
+        "analyst",
+        "approver",
+        "viewer"
+      ]
+    }
+  ],
   "clients": [
     {
       "clientId": "cybercore-web",

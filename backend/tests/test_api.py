@@ -70,7 +70,7 @@ def test_health_requires_redis_worker_when_queue_is_enabled(monkeypatch):
 
 def test_agent_reads_allow_authenticated_analysts(monkeypatch):
     monkeypatch.setattr(routes.database, "get_agents", lambda: [{"agent_id": "a1"}])
-    monkeypatch.setattr(routes.database, "get_alerts", lambda *args: [{"id": 1}])
+    monkeypatch.setattr(routes.database, "get_alerts", lambda *args, **kwargs: [{"id": 1}])
 
     assert client.get("/api/detection/agents").json() == [{"agent_id": "a1"}]
     assert client.get("/api/detection/alerts").json() == [{"id": 1}]

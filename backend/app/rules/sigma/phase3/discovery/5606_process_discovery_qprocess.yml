@@ -1,0 +1,51 @@
+title: Running process discovery via qprocess
+id: 56060000-0000-4000-8000-000000005606
+rule_id: 5606
+description: Detects execution of qprocess.exe to enumerate running processes 
+  across sessions.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1057/
+falsepositives:
+- Administrative process checks on terminal servers.
+tags:
+- attack.t1057
+level: low
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: process_creation
+detection:
+  selection:
+    EventID:
+    - '4688'
+    - '1'
+    Image|endswith: \qprocess.exe
+  condition: selection
+mitre:
+  id: T1057
+  name: Process Discovery
+required_fields:
+- EventID
+- Image
+- CommandLine
+severity_rationale:
+- Adversaries enumerate processes to identify EDR agents, backup services, or 
+  privileged user processes.
+benign_explanations:
+- Terminal server troubleshooting.
+tuning:
+- Baseline administrative hosts and correlate with process termination or 
+  injection attempts.
+known_evasions:
+- CreateToolhelp32Snapshot API, NtQuerySystemInformation, or Get-Process.
+test_events:
+  positive: phase3.5606.positive
+  negative: phase3.5606.negative
+confidence_rationale: 'Medium confidence: qprocess.exe is less common than tasklist
+  in routine user activity.'

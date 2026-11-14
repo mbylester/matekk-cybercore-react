@@ -1,7 +1,7 @@
 import Keycloak from "keycloak-js";
 
 const demoAuthEnabled = () => {
-  const mode = (import.meta.env.VITE_AUTH_MODE || import.meta.env.VITE_DEMO_AUTH || "demo").toString().trim().toLowerCase();
+  const mode = (import.meta.env.VITE_AUTH_MODE || import.meta.env.VITE_DEMO_AUTH || "oidc").toString().trim().toLowerCase();
   return ["demo", "local", "true", "1", "yes"].includes(mode);
 };
 
@@ -12,6 +12,22 @@ const keycloak = new Keycloak({
 });
 
 let initialization;
+
+const getDemoUsername = () => {
+  const value = (import.meta.env.VITE_DEMO_USERNAME || import.meta.env.VITE_DEMO_USER || "demo-user").toString().trim();
+  return value || "demo-user";
+};
+
+const getDemoRoles = () => {
+  const raw = (import.meta.env.VITE_DEMO_ROLES || import.meta.env.VITE_DEMO_AUTH_ROLES || "").toString().trim();
+  if (!raw) {
+    return [];
+  }
+  return raw
+    .split(",")
+    .map(role => role.trim().toLowerCase())
+    .filter(Boolean);
+};
 
 export function initializeKeycloak() {
   if (demoAuthEnabled()) {
@@ -45,8 +61,8 @@ export async function getAccessToken() {
 export function getIdentity() {
   if (demoAuthEnabled()) {
     return {
-      username: "demo-analyst",
-      roles: ["analyst", "admin"]
+      username: getDemoUsername(),
+      roles: getDemoRoles()
     };
   }
   const claims = keycloak.tokenParsed || {};

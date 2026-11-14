@@ -40,6 +40,12 @@ OIDC_ISSUER_URL = os.getenv("OIDC_ISSUER_URL", "").rstrip("/")
 OIDC_AUDIENCE = os.getenv("OIDC_AUDIENCE", "")
 OIDC_JWKS_URL = os.getenv("OIDC_JWKS_URL", "").strip().rstrip("/")
 DEMO_AUTH = _env_bool("DEMO_AUTH", not (OIDC_ISSUER_URL and OIDC_AUDIENCE))
+DEMO_AUTH_USERNAME = os.getenv("DEMO_AUTH_USERNAME", "demo-user").strip() or "demo-user"
+DEMO_AUTH_ROLES = tuple(
+    role.strip().lower()
+    for role in os.getenv("DEMO_AUTH_ROLES", "").split(",")
+    if role.strip()
+)
 ABUSEIPDB_API_KEY = os.getenv("ABUSEIPDB_API_KEY", "")
 ALERT_CREATED_WORKFLOWS_ENABLED = os.getenv(
     "ALERT_CREATED_WORKFLOWS_ENABLED", "false"

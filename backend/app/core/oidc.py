@@ -9,7 +9,14 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import PyJWKClient
 from jwt.exceptions import InvalidTokenError, PyJWKClientError
 
-from .config import DEMO_AUTH, OIDC_AUDIENCE, OIDC_ISSUER_URL, OIDC_JWKS_URL
+from .config import (
+    DEMO_AUTH,
+    DEMO_AUTH_ROLES,
+    DEMO_AUTH_USERNAME,
+    OIDC_AUDIENCE,
+    OIDC_ISSUER_URL,
+    OIDC_JWKS_URL,
+)
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -29,13 +36,13 @@ def _dev_claims() -> dict[str, Any]:
     expires_at = datetime.now(timezone.utc) + timedelta(hours=12)
     return {
         "sub": "local-demo-user",
-        "preferred_username": "demo-analyst",
-        "name": "Demo Analyst",
+        "preferred_username": DEMO_AUTH_USERNAME,
+        "name": DEMO_AUTH_USERNAME.replace("-", " ").title(),
         "iss": "local-dev",
         "aud": OIDC_AUDIENCE or "cybercore-api",
         "exp": int(expires_at.timestamp()),
         "iat": int(datetime.now(timezone.utc).timestamp()),
-        "realm_access": {"roles": ["analyst", "admin"]},
+        "realm_access": {"roles": list(DEMO_AUTH_ROLES)},
     }
 
 

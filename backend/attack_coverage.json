@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-13",
+  "generated_at": "2026-11-14",
   "attack_version": "16",
   "domain": "enterprise-attack",
   "description": "Rule mappings from the live rule catalog. Coverage state also requires referenced tests and configured collector telemetry.",
@@ -16,75 +16,9 @@
       ]
     },
     {
-      "id": 1001,
-      "name": "SSH authentication failed",
-      "mitre": "T1110.002",
-      "source": "linux log",
-      "fields": [
-        "log",
-        "src_ip",
-        "user"
-      ]
-    },
-    {
-      "id": 1001,
-      "name": "SSH authentication failed",
-      "mitre": "T1110.003",
-      "source": "linux log",
-      "fields": [
-        "log",
-        "src_ip",
-        "user"
-      ]
-    },
-    {
-      "id": 1001,
-      "name": "SSH authentication failed",
-      "mitre": "T1110.004",
-      "source": "linux log",
-      "fields": [
-        "log",
-        "src_ip",
-        "user"
-      ]
-    },
-    {
       "id": 1002,
       "name": "SSH login attempt with invalid user",
       "mitre": "T1110.001",
-      "source": "linux log",
-      "fields": [
-        "log",
-        "src_ip",
-        "user"
-      ]
-    },
-    {
-      "id": 1002,
-      "name": "SSH login attempt with invalid user",
-      "mitre": "T1110.002",
-      "source": "linux log",
-      "fields": [
-        "log",
-        "src_ip",
-        "user"
-      ]
-    },
-    {
-      "id": 1002,
-      "name": "SSH login attempt with invalid user",
-      "mitre": "T1110.003",
-      "source": "linux log",
-      "fields": [
-        "log",
-        "src_ip",
-        "user"
-      ]
-    },
-    {
-      "id": 1002,
-      "name": "SSH login attempt with invalid user",
-      "mitre": "T1110.004",
       "source": "linux log",
       "fields": [
         "log",
@@ -113,75 +47,9 @@
       ]
     },
     {
-      "id": 1100,
-      "name": "SSH brute force: repeated failures from same source",
-      "mitre": "T1110.002",
-      "source": "linux log",
-      "fields": [
-        "log",
-        "ip"
-      ]
-    },
-    {
-      "id": 1100,
-      "name": "SSH brute force: repeated failures from same source",
-      "mitre": "T1110.003",
-      "source": "linux log",
-      "fields": [
-        "log",
-        "ip"
-      ]
-    },
-    {
-      "id": 1100,
-      "name": "SSH brute force: repeated failures from same source",
-      "mitre": "T1110.004",
-      "source": "linux log",
-      "fields": [
-        "log",
-        "ip"
-      ]
-    },
-    {
       "id": 1201,
       "name": "Repeated Windows logon failures followed by success",
       "mitre": "T1110.001",
-      "source": "windows log",
-      "fields": [
-        "EventID",
-        "IpAddress",
-        "TargetUserName",
-        "LogonType"
-      ]
-    },
-    {
-      "id": 1201,
-      "name": "Repeated Windows logon failures followed by success",
-      "mitre": "T1110.002",
-      "source": "windows log",
-      "fields": [
-        "EventID",
-        "IpAddress",
-        "TargetUserName",
-        "LogonType"
-      ]
-    },
-    {
-      "id": 1201,
-      "name": "Repeated Windows logon failures followed by success",
-      "mitre": "T1110.003",
-      "source": "windows log",
-      "fields": [
-        "EventID",
-        "IpAddress",
-        "TargetUserName",
-        "LogonType"
-      ]
-    },
-    {
-      "id": 1201,
-      "name": "Repeated Windows logon failures followed by success",
-      "mitre": "T1110.004",
       "source": "windows log",
       "fields": [
         "EventID",
@@ -556,39 +424,6 @@
       "id": 5102,
       "name": "Remote interactive logon targets an unknown account",
       "mitre": "T1110.001",
-      "source": "windows log",
-      "fields": [
-        "EventID",
-        "LogonType",
-        "SubStatus"
-      ]
-    },
-    {
-      "id": 5102,
-      "name": "Remote interactive logon targets an unknown account",
-      "mitre": "T1110.002",
-      "source": "windows log",
-      "fields": [
-        "EventID",
-        "LogonType",
-        "SubStatus"
-      ]
-    },
-    {
-      "id": 5102,
-      "name": "Remote interactive logon targets an unknown account",
-      "mitre": "T1110.003",
-      "source": "windows log",
-      "fields": [
-        "EventID",
-        "LogonType",
-        "SubStatus"
-      ]
-    },
-    {
-      "id": 5102,
-      "name": "Remote interactive logon targets an unknown account",
-      "mitre": "T1110.004",
       "source": "windows log",
       "fields": [
         "EventID",
@@ -992,6 +827,337 @@
       "source": "windows process",
       "fields": [
         "Image"
+      ]
+    },
+    {
+      "id": 5142,
+      "name": "LSA Secrets registry hive export",
+      "mitre": "T1003.004",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5143,
+      "name": "Cached domain credentials hive export",
+      "mitre": "T1003.005",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5144,
+      "name": "Directory replication rights accessed",
+      "mitre": "T1003.006",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "log"
+      ]
+    },
+    {
+      "id": 5145,
+      "name": "Audit record references process memory in procfs",
+      "mitre": "T1003.007",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5146,
+      "name": "Network capture utility started",
+      "mitre": "T1040",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5147,
+      "name": "Password hash cracking utility launched",
+      "mitre": "T1110.002",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5148,
+      "name": "Password failures across distinct Windows accounts",
+      "mitre": "T1110.003",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "IpAddress",
+        "TargetUserName",
+        "LogonType"
+      ]
+    },
+    {
+      "id": 5149,
+      "name": "Credential-named file created in a user-writable location",
+      "mitre": "T1552.001",
+      "source": "windows fim",
+      "fields": [
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 5150,
+      "name": "Registry default password value accessed",
+      "mitre": "T1552.002",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5151,
+      "name": "WDigest credential caching setting modified",
+      "mitre": "T1112",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5152,
+      "name": "Password filter package registry changed",
+      "mitre": "T1556.002",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5153,
+      "name": "Kerberos golden ticket command observed",
+      "mitre": "T1558.001",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5154,
+      "name": "Kerberos service ticket forging command observed",
+      "mitre": "T1558.002",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5155,
+      "name": "Suspicious process initiates outbound SMB",
+      "mitre": "T1187",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "DestinationPort",
+        "Image"
+      ]
+    },
+    {
+      "id": 5156,
+      "name": "Certificate utility exports a private key",
+      "mitre": "T1649",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5157,
+      "name": "Search for Group Policy Preferences embedded credentials",
+      "mitre": "T1552.006",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5158,
+      "name": "Query or copy a browser credential database",
+      "mitre": "T1555.003",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5159,
+      "name": "Archive a password manager vault",
+      "mitre": "T1555.005",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5160,
+      "name": "LSA authentication package registry changed",
+      "mitre": "T1556.001",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5161,
+      "name": "Windows network provider registration changed",
+      "mitre": "T1556.008",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5162,
+      "name": "Windows per-user logon script registry value changed",
+      "mitre": "T1037.001",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5163,
+      "name": "Logon script created in a SYSVOL scripts directory",
+      "mitre": "T1037.003",
+      "source": "windows fim",
+      "fields": [
+        "EventID",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 5164,
+      "name": "Windows at utility used to schedule a job",
+      "mitre": "T1053.002",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5165,
+      "name": "Windows Winlogon Notify key changed",
+      "mitre": "T1547.004",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5166,
+      "name": "Shortcut created in a Windows Startup folder",
+      "mitre": "T1547.009",
+      "source": "windows fim",
+      "fields": [
+        "EventID",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 5167,
+      "name": "Windows Active Setup StubPath changed",
+      "mitre": "T1547.014",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5168,
+      "name": "Windows AppInit DLL registration changed",
+      "mitre": "T1546.010",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5169,
+      "name": "COM server registration changed under Classes",
+      "mitre": "T1546.015",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5170,
+      "name": "Windows audit policy changed",
+      "mitre": "T1562.002",
+      "source": "windows log",
+      "fields": [
+        "EventID"
+      ]
+    },
+    {
+      "id": 5171,
+      "name": "Windows event log file deleted",
+      "mitre": "T1070.004",
+      "source": "windows fim",
+      "fields": [
+        "EventID",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 5172,
+      "name": "Remote access to a Windows administrative share",
+      "mitre": "T1021.002",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ShareName"
+      ]
+    },
+    {
+      "id": 5173,
+      "name": "CMSTP launched with a silent INF",
+      "mitre": "T1218.003",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
       ]
     },
     {
@@ -3116,98 +3282,151 @@
     }
   ],
   "summary": {
-    "total_rules": 274,
-    "unique_techniques": 216,
+    "total_rules": 306,
+    "unique_techniques": 217,
     "total_techniques": 625,
-    "mapped_rules": 272,
+    "mapped_rules": 304,
     "unmapped_rules": 2,
     "invalid_mappings": [],
-    "covered": 206,
+    "covered": 74,
     "telemetry_only": 0,
     "neither": 0,
-    "claimed_covered": 216,
-    "test_referenced_covered": 206,
-    "validated_covered": 206,
+    "claimed_covered": 211,
+    "test_referenced_covered": 74,
+    "validated_covered": 74,
     "attack_validated": 0,
     "independently_validated_covered": 0,
+    "out_of_scope": 80,
     "by_state": {
       "neither": 0,
       "telemetry_only": 0,
-      "rule_without_test": 0,
-      "partial": 10,
-      "covered": 206,
-      "telemetry_unassessed": 409
+      "rule_without_test": 115,
+      "partial": 22,
+      "covered": 74,
+      "telemetry_unassessed": 334,
+      "not_applicable": 80
+    },
+    "by_status": {
+      "fully_covered": 74,
+      "partial": 22,
+      "rule_only": 0,
+      "telemetry_only": 0,
+      "test_missing": 115,
+      "gap": 334,
+      "not_applicable": 80
     },
     "by_tactic": {
       "collection": {
         "total": 37,
+        "out_of_scope": 0,
+        "in_scope_total": 37,
         "claimed_covered": 13,
-        "validated_covered": 3
+        "validated_covered": 0,
+        "fully_covered_percentage": 0.0
       },
       "command-and-control": {
         "total": 40,
+        "out_of_scope": 0,
+        "in_scope_total": 40,
         "claimed_covered": 4,
-        "validated_covered": 4
+        "validated_covered": 1,
+        "fully_covered_percentage": 2.5
       },
       "credential-access": {
         "total": 64,
-        "claimed_covered": 35,
-        "validated_covered": 30
+        "out_of_scope": 0,
+        "in_scope_total": 64,
+        "claimed_covered": 36,
+        "validated_covered": 25,
+        "fully_covered_percentage": 39.1
       },
       "defense-evasion": {
         "total": 191,
-        "claimed_covered": 65,
-        "validated_covered": 65
+        "out_of_scope": 0,
+        "in_scope_total": 191,
+        "claimed_covered": 66,
+        "validated_covered": 20,
+        "fully_covered_percentage": 10.5
       },
       "discovery": {
         "total": 46,
+        "out_of_scope": 0,
+        "in_scope_total": 46,
         "claimed_covered": 17,
-        "validated_covered": 17
+        "validated_covered": 5,
+        "fully_covered_percentage": 10.9
       },
       "execution": {
         "total": 36,
+        "out_of_scope": 0,
+        "in_scope_total": 36,
         "claimed_covered": 17,
-        "validated_covered": 17
+        "validated_covered": 9,
+        "fully_covered_percentage": 25.0
       },
       "exfiltration": {
         "total": 19,
+        "out_of_scope": 0,
+        "in_scope_total": 19,
         "claimed_covered": 4,
-        "validated_covered": 4
+        "validated_covered": 0,
+        "fully_covered_percentage": 0.0
       },
       "impact": {
         "total": 27,
+        "out_of_scope": 0,
+        "in_scope_total": 27,
         "claimed_covered": 5,
-        "validated_covered": 5
+        "validated_covered": 3,
+        "fully_covered_percentage": 11.1
       },
       "initial-access": {
         "total": 21,
+        "out_of_scope": 0,
+        "in_scope_total": 21,
         "claimed_covered": 5,
-        "validated_covered": 5
+        "validated_covered": 1,
+        "fully_covered_percentage": 4.8
       },
       "lateral-movement": {
         "total": 23,
+        "out_of_scope": 0,
+        "in_scope_total": 23,
         "claimed_covered": 11,
-        "validated_covered": 11
+        "validated_covered": 3,
+        "fully_covered_percentage": 13.0
       },
       "persistence": {
         "total": 115,
-        "claimed_covered": 58,
-        "validated_covered": 58
+        "out_of_scope": 0,
+        "in_scope_total": 115,
+        "claimed_covered": 59,
+        "validated_covered": 19,
+        "fully_covered_percentage": 16.5
       },
       "privilege-escalation": {
         "total": 104,
+        "out_of_scope": 0,
+        "in_scope_total": 104,
         "claimed_covered": 55,
-        "validated_covered": 55
+        "validated_covered": 16,
+        "fully_covered_percentage": 15.4
       },
       "reconnaissance": {
         "total": 44,
-        "claimed_covered": 10,
-        "validated_covered": 10
+        "out_of_scope": 35,
+        "in_scope_total": 9,
+        "claimed_covered": 4,
+        "validated_covered": 0,
+        "fully_covered_percentage": 0.0
       },
       "resource-development": {
         "total": 45,
+        "out_of_scope": 45,
+        "in_scope_total": 0,
         "claimed_covered": 0,
-        "validated_covered": 0
+        "validated_covered": 0,
+        "fully_covered_percentage": null
       }
     }
   }

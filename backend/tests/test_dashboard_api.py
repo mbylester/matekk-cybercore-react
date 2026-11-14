@@ -225,6 +225,8 @@ def test_detection_coverage_endpoint_reports_rules_tests_and_collection_state(
     assert coverage["T1059.001"]["rule_ids"] == [4102, 4301, 5695, 5696, 9201, 9205]
     assert coverage["T1059.003"]["coverage_state"] == "covered"
     assert coverage["T1562.002"]["coverage_state"] == "covered"
+    assert 5170 in coverage["T1562.002"]["rule_ids"]
+    assert coverage["T1562.002"]["has_tests"] is True
     assert "count" not in coverage["T1059.001"]
     assert "Test references are not run-result evidence" in response.json()["note"]
 

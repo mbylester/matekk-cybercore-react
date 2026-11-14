@@ -1,7 +1,12 @@
 {
-  "name": "backend",
-  "version": "0.1.0",
+  "name": "matekk-cybercore-backend",
   "private": true,
+  "version": "0.3.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch server.js",
+    "start": "node server.js"
+  },
   "dependencies": {
     "cors": "2.8.6",
     "express": "4.22.3"

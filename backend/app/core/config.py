@@ -18,7 +18,15 @@ def _env_int(name: str, default: int) -> int:
 
 
 backend_dir = Path(__file__).resolve().parents[2]
+BACKEND_ROOT = backend_dir
 load_dotenv(backend_dir / ".env")
+
+
+def _env_bool(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    return str(raw).strip().lower() in {"1", "true", "yes", "on"}
 
 API_KEY = os.getenv("SIEM_KEY") or os.getenv("API_KEY", "")
 EVENT_READ_KEY = os.getenv("EVENT_READ_KEY", "")
@@ -26,7 +34,6 @@ DATABASE_URL = os.getenv("DATABASE_URL")
 USING_DEFAULT_DATABASE = not DATABASE_URL
 if USING_DEFAULT_DATABASE:
     DATABASE_URL = f"sqlite:///{(backend_dir / 'cybercore.sqlite').as_posix()}"
-
 DETECTION_ENVIRONMENTS = frozenset({"dev", "test", "prod"})
 DETECTION_ENVIRONMENT = os.getenv("DETECTION_ENVIRONMENT", "dev").strip().casefold()
 if DETECTION_ENVIRONMENT not in DETECTION_ENVIRONMENTS:
@@ -41,6 +48,13 @@ CORS_ALLOW_ORIGINS = tuple(
     for origin in os.getenv("CORS_ALLOW_ORIGINS", "").split(",")
     if origin.strip()
 )
+DEMO_AUTH = _env_bool("DEMO_AUTH", not (OIDC_ISSUER_URL and OIDC_AUDIENCE))
+DEMO_AUTH_USERNAME = os.getenv("DEMO_AUTH_USERNAME", "demo-user").strip() or "demo-user"
+DEMO_AUTH_ROLES = tuple(
+    role.strip().lower()
+    for role in os.getenv("DEMO_AUTH_ROLES", "").split(",")
+    if role.strip()
+)
 ABUSEIPDB_API_KEY = os.getenv("ABUSEIPDB_API_KEY", "")
 ALERT_CREATED_WORKFLOWS_ENABLED = os.getenv(
     "ALERT_CREATED_WORKFLOWS_ENABLED", "false"
@@ -53,7 +67,7 @@ SHUFFLE_ORG_ID = os.getenv("SHUFFLE_ORG_ID", "")
 SOAR_PUBLIC_API_BASE_URL = os.getenv("SOAR_PUBLIC_API_BASE_URL", "").rstrip("/")
 SOAR_ENCRYPTION_KEY = os.getenv("SOAR_ENCRYPTION_KEY", "")
 SOAR_CALLBACK_SECRET = os.getenv("SOAR_CALLBACK_SECRET", "")
-DB_PATH = os.getenv("DB_PATH", str(backend_dir / "cybercore.sqlite"))
+DB_PATH = os.getenv("DB_PATH", str(BACKEND_ROOT / "cybercore.sqlite"))
 EVENT_RETENTION_DAYS = _env_int("EVENT_RETENTION_DAYS", 30)
 _simulation_setting = os.getenv(
     "SIMULATED_ATTACKS_ENABLED", "true" if USING_DEFAULT_DATABASE else "false"

@@ -64,11 +64,18 @@ user's password to that value and make it non-temporary. Then delete the
 account. Keep `.env.keycloak` private and do not remove the Keycloak volume.
 
 The React app uses the authorization-code flow with PKCE S256 and redirects to
-Keycloak for sign-in. Its default configuration targets `localhost:8081` so the
-token issuer matches `OIDC_ISSUER_URL`, even when the app is opened at
-`127.0.0.1`. It can be overridden with `VITE_KEYCLOAK_URL`,
-`VITE_KEYCLOAK_REALM`, and `VITE_KEYCLOAK_CLIENT_ID` in the frontend
-environment.
+Keycloak for sign-in; there is no default analyst account. Its default
+configuration targets `localhost:8081` so the token issuer matches
+`OIDC_ISSUER_URL`, even when the app is opened at `127.0.0.1`. It can be
+overridden with `VITE_KEYCLOAK_URL`, `VITE_KEYCLOAK_REALM`, and
+`VITE_KEYCLOAK_CLIENT_ID` in the frontend environment. Demo authentication is
+opt-in with
+`VITE_AUTH_MODE=demo` and must only be used with a backend explicitly
+configured for demo authentication in an isolated local environment. The demo
+identity is intentionally neutral by default; set
+`VITE_DEMO_USERNAME=demo-user` and `VITE_DEMO_ROLES=analyst,admin` (or
+matching backend `DEMO_AUTH_USERNAME` and `DEMO_AUTH_ROLES`) only when a local
+prototype needs a privileged default user.
 
 The backend validates RS256 access tokens against the realm's JWKS and checks
 the exact issuer, expiry, and `cybercore-api` audience. Dashboard and detection

@@ -1,4 +1,4 @@
-"""Add analyst feedback and reviewed evaluation runs.
+﻿"""Add analyst feedback and reviewed evaluation runs.
 
 Revision ID: ce5a927d3014
 Revises: a62d80f15c7b
@@ -39,13 +39,13 @@ def upgrade() -> None:
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
-            server_default=sa.func.now(),
+            server_default=sa.text("CURRENT_TIMESTAMP"),
             nullable=False,
         ),
         sa.Column(
             "updated_at",
             sa.DateTime(timezone=True),
-            server_default=sa.func.now(),
+            server_default=sa.text("CURRENT_TIMESTAMP"),
             nullable=False,
         ),
         sa.CheckConstraint(
@@ -91,7 +91,7 @@ def upgrade() -> None:
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
-            server_default=sa.func.now(),
+            server_default=sa.text("CURRENT_TIMESTAMP"),
             nullable=False,
         ),
         sa.PrimaryKeyConstraint("id"),
@@ -114,3 +114,4 @@ def downgrade() -> None:
         table_name="detection_feedback",
     )
     op.drop_table("detection_feedback")
+

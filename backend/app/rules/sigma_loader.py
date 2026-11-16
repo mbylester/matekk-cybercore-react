@@ -58,6 +58,9 @@ _SERVICES = {
     "system": "system",
     "auth": "linux-auth",
     "auditd": "linux-auditd",
+    "journal": "linux-journal",
+    "cron": "linux-cron",
+    "syslog": "linux-syslog",
     "process": "linux-process",
     "fim": "linux-fim",
     "webserver": "web_server",
@@ -66,7 +69,7 @@ _SERVICES = {
     "firewall": "firewall",
 }
 _WINDOWS_SERVICES = {"sysmon", "security", "powershell", "system"}
-_LINUX_SERVICES = {"auth", "auditd", "process", "fim"}
+_LINUX_SERVICES = {"auth", "auditd", "journal", "cron", "syslog", "process", "fim"}
 _GENERIC_SERVICES = {"webserver", "dns", "email", "firewall"}
 _CATEGORIES = {
     "process_creation": "process",
@@ -574,6 +577,7 @@ def compile_sigma_rule(data: dict[str, Any], path: Path) -> dict[str, Any]:
             "version": data.get("rule_version", "1"),
             "license": data.get("license"),
             "references": data.get("references", []),
+            "logsource": logsource,
             "mitre": mitre,
             "required_fields": required_fields,
             "severity_rationale": _as_string_list(

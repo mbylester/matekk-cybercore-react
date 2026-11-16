@@ -2,12 +2,12 @@
 
 ## Pack summary
 
-The current 5000+ pack contains 73 Sigma rules across 56 unique ATT&CK
+The current 5000+ pack contains 70 Sigma rules across 61 unique ATT&CK
 Enterprise v14 techniques:
 
 - `5001`–`5020`: Linux persistence, Windows persistence and privilege escalation,
   credential access, discovery, lateral movement, collection, impact, and DNS.
-- `5101`–`5141`: curated Windows and Linux execution, credential access,
+- `5101`–`5156`: curated Windows and Linux execution, credential access,
   persistence, defense evasion, discovery, and lateral movement detections.
 - `5201`–`5210`: web and firewall reconnaissance, scanning, and correlation.
 - `5301`–`5302`: command shell and user-profile executable detections.
@@ -26,11 +26,11 @@ every pack rule. Catalog validation also checks pySigma parsing, supported
 compiler semantics, mapped fields, fixture manifests, and required rule
 metadata.
 
-Current collector-profile availability for these 73 rules:
+Current collector-profile availability for these 70 rules:
 
 | Profile | Runnable rules |
 | --- | ---: |
-| Default | 54 |
+| Default | 55 |
 | Windows lab | 52 |
 | Linux | 7 |
 
@@ -40,22 +40,35 @@ Linux process rules and web-server reconnaissance rules need corresponding
 collector inputs before they can run in those environments; the checked-in
 Linux profile currently supports only a subset of the Linux and firewall pack.
 
-No rule in this pack has independent attack-simulation or public-dataset
-validation yet. The 56 mapped techniques are claimed coverage; unit fixture
-results are reported separately and do not establish precision, recall,
-false-positive rate, or prevalence. Those metrics require an isolated benign
-emulation/replay harness and representative baseline data.
+The credential-access batch adds rule IDs `5142`–`5156`. Its fixtures use
+synthetic events; the password-spray correlation test additionally verifies
+that five failures across distinct accounts are needed to alert. Rule 5144
+requires Directory Service Access auditing and directory-object SACLs for
+Security event 4662. Rule 5145 is Linux-only; its telemetry is not considered
+configured by the default Windows profile. WDigest registry-command detection
+is mapped to T1112 (Modify Registry), not to the unrelated T1556.001
+sub-technique.
 
-## Validation
+No rule in this pack has independent attack-simulation or public-dataset
+validation yet. The 61 mapped techniques are claimed rule/test/config coverage;
+unit fixture results do not establish precision, recall, false-positive rate,
+or prevalence. Those metrics require an isolated benign emulation/replay
+harness and representative baseline data.
+
+## Phase 4 test workflow
 
 From `backend`, run:
 
 ```powershell
 python tools/validate_rules.py
 python -m pytest -p no:cacheprovider tests/test_sigma_rules.py
+python -m pytest -p no:cacheprovider tests/test_mitre_coverage.py tests/test_telemetry_profiles.py tests/test_detections.py
 ```
 
-The latest catalog validation reports 93 Sigma rules with zero validation
-errors. Phase 3-specific test and telemetry totals are remeasured from the
-catalog; do not treat these snapshot counts as production performance or
-analyst-outcome metrics.
+Every loaded Sigma rule has a positive and a negative fixture registered in
+`tests/rule_fixture_manifest.yml`; each 5000+ rule also references synthetic
+events in `tests/fixtures/phase3_events.yml` and is exercised as a separately
+named parameterized test. Correlation rules have additional sequence tests.
+The catalog validator passes with 90 rules and no errors. Runnable profile
+counts are remeasured from the catalog; do not treat these snapshot counts as
+production performance or analyst-outcome metrics.

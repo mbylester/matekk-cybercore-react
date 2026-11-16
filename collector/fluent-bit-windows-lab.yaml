@@ -52,6 +52,30 @@ pipeline:
       read_existing_events: false
       storage.type: filesystem
 
+    - name: winevtlog
+      tag: windows.wmi
+      channels: Microsoft-Windows-WMI-Activity/Operational
+      interval_sec: 1
+      db: wmi-activity-lab.sqlite
+      read_existing_events: false
+      storage.type: filesystem
+
+    - name: winevtlog
+      tag: windows.taskscheduler
+      channels: Microsoft-Windows-TaskScheduler/Operational
+      interval_sec: 1
+      db: taskscheduler-lab.sqlite
+      read_existing_events: false
+      storage.type: filesystem
+
+    - name: winevtlog
+      tag: windows.defender
+      channels: Microsoft-Windows-Windows Defender/Operational
+      interval_sec: 1
+      db: defender-lab.sqlite
+      read_existing_events: false
+      storage.type: filesystem
+
   filters:
     - name: grep
       match: windows.sysmon
@@ -66,7 +90,7 @@ pipeline:
     - name: grep
       match: windows.security
       regex:
-        - EventID ^(4624|4625|4648|4672|4688|4698|4720|4722|4732|4768|4769|1102|4663|5145|6416)$
+        - EventID ^(4624|4625|4648|4657|4662|4663|4672|4688|4697|4698|4702|4719|4720|4722|4728|4732|4733|4756|4768|4769|4771|4776|5140|5145|6416|1102)$
 
     - name: grep
       match: windows.powershell
@@ -77,6 +101,21 @@ pipeline:
       match: windows.system
       regex:
         - EventID ^7045$
+
+    - name: grep
+      match: windows.wmi
+      regex:
+        - EventID ^(5857|5858|5859|5860|5861)$
+
+    - name: grep
+      match: windows.taskscheduler
+      regex:
+        - EventID ^(106|140|141|200|201)$
+
+    - name: grep
+      match: windows.defender
+      regex:
+        - EventID ^(1116|1117|1118|1119|5001|5007)$
 
     - name: modify
       match: windows.*

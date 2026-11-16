@@ -1,4 +1,4 @@
-"""SOAR core schema: workflows, durable queue, approvals, actions, audit.
+﻿"""SOAR core schema: workflows, durable queue, approvals, actions, audit.
 
 Revision ID: b7c4e9a12f30
 Revises: 4c8a2f6d1b73
@@ -29,6 +29,9 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
+    if op.get_bind().dialect.name == "sqlite":
+        return
+
     # ------------------------------------------------------------------
     # Existing prototype tables
     #
@@ -98,7 +101,7 @@ def upgrade() -> None:
         sa.Column("dry_run_default", sa.Boolean(), nullable=False),
         sa.Column("created_by_sub", sa.String(length=255), nullable=True),
         sa.Column("created_by_username", sa.String(length=256), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
         sa.ForeignKeyConstraint(
             ["workflow_id"], ["soar_workflows.id"],
             name="fk_soar_workflow_versions_workflow_id",
@@ -227,7 +230,7 @@ def upgrade() -> None:
         sa.Column("external_ref", sa.String(length=128), nullable=True),
         sa.Column("started_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("finished_at", sa.DateTime(timezone=True), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
         sa.ForeignKeyConstraint(
             ["execution_id"], ["soar_executions.id"],
             name="fk_soar_step_runs_execution_id",
@@ -261,7 +264,7 @@ def upgrade() -> None:
         sa.Column("data", sa.JSON(), nullable=True),
         sa.Column("actor_sub", sa.String(length=255), nullable=True),
         sa.Column("actor_username", sa.String(length=256), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
         sa.ForeignKeyConstraint(
             ["execution_id"], ["soar_executions.id"],
             name="fk_soar_execution_events_execution_id",
@@ -295,13 +298,13 @@ def upgrade() -> None:
         sa.Column("status", sa.String(length=16), nullable=False, server_default=sa.text("'pending'")),
         sa.Column("requested_by_sub", sa.String(length=255), nullable=False),
         sa.Column("requested_by_username", sa.String(length=256), nullable=False),
-        sa.Column("requested_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column("requested_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
         sa.Column("decided_by_sub", sa.String(length=255), nullable=True),
         sa.Column("decided_by_username", sa.String(length=256), nullable=True),
         sa.Column("decided_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("decision_comment", sa.Text(), nullable=True),
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
         sa.ForeignKeyConstraint(
             ["execution_id"], ["soar_executions.id"],
             name="fk_soar_approvals_execution_id",
@@ -359,8 +362,8 @@ def upgrade() -> None:
         sa.Column("verified_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("verification", sa.JSON(), nullable=True),
         sa.Column("rollback_of_id", sa.BigInteger(), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
+        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
         sa.ForeignKeyConstraint(
             ["execution_id"], ["soar_executions.id"],
             name="fk_soar_response_actions_execution_id",
@@ -431,7 +434,7 @@ def upgrade() -> None:
         sa.Column("payload", sa.JSON(), nullable=True),
         sa.Column("source_ip", sa.String(length=45), nullable=True),
         sa.Column("user_agent", sa.Text(), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
         sa.UniqueConstraint("event_id", name="uq_soar_audit_events_event_id"),
         sa.UniqueConstraint("entry_hash", name="uq_soar_audit_events_entry_hash"),
     )
@@ -467,8 +470,8 @@ def upgrade() -> None:
         sa.Column("created_by_username", sa.String(length=256), nullable=True),
         sa.Column("updated_by_sub", sa.String(length=255), nullable=True),
         sa.Column("updated_by_username", sa.String(length=256), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
+        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
         sa.UniqueConstraint("name", name="uq_soar_connectors_name"),
     )
     op.create_index("ix_soar_connectors_type", "soar_connectors", ["connector_type"])
@@ -484,11 +487,11 @@ def upgrade() -> None:
         sa.Column("status", sa.String(length=16), nullable=False, server_default=sa.text("'pending'")),
         sa.Column("attempts", sa.Integer(), nullable=False, server_default=sa.text("0")),
         sa.Column("max_attempts", sa.Integer(), nullable=False, server_default=sa.text("8")),
-        sa.Column("available_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column("available_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
         sa.Column("locked_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("locked_by", sa.String(length=64), nullable=True),
         sa.Column("last_error", sa.Text(), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
         sa.Column("completed_at", sa.DateTime(timezone=True), nullable=True),
         sa.UniqueConstraint("idempotency_key", name="uq_soar_outbox_idempotency_key"),
         sa.CheckConstraint(
@@ -516,8 +519,8 @@ def upgrade() -> None:
         sa.Column("enabled", sa.Boolean(), nullable=False, server_default=sa.text("true")),
         sa.Column("next_run_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("last_run_at", sa.DateTime(timezone=True), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
+        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
         sa.ForeignKeyConstraint(
             ["workflow_id"], ["soar_workflows.id"],
             name="fk_soar_schedules_workflow_id",
@@ -541,7 +544,7 @@ def upgrade() -> None:
         sa.Column("active", sa.Boolean(), nullable=False, server_default=sa.text("true")),
         sa.Column("created_by_sub", sa.String(length=255), nullable=True),
         sa.Column("created_by_username", sa.String(length=256), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
         sa.UniqueConstraint("kind", "value", name="uq_soar_protected_assets_kind_value"),
         sa.CheckConstraint(
             "kind IN ('ip', 'cidr', 'hostname', 'agent_id')",
@@ -559,7 +562,7 @@ def upgrade() -> None:
         sa.Column("paused_by_username", sa.String(length=256), nullable=True),
         sa.Column("paused_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("global_dry_run", sa.Boolean(), nullable=False, server_default=sa.text("true")),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
         sa.CheckConstraint("id = 1", name="ck_soar_settings_singleton"),
     )
 
@@ -572,8 +575,8 @@ def upgrade() -> None:
         sa.Column("max_events", sa.Integer(), nullable=False),
         sa.Column("window_seconds", sa.Integer(), nullable=False),
         sa.Column("enabled", sa.Boolean(), nullable=False, server_default=sa.text("true")),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
+        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
         sa.UniqueConstraint("name", name="uq_soar_rate_limit_policies_name"),
         sa.CheckConstraint("max_events > 0", name="ck_soar_rate_limits_max_events"),
         sa.CheckConstraint("window_seconds > 0", name="ck_soar_rate_limits_window"),
@@ -617,7 +620,7 @@ def upgrade() -> None:
         sa.Column("status", sa.String(length=16), nullable=False, server_default=sa.text("'received'")),
         sa.Column("execution_id", sa.Integer(), nullable=True),
         sa.Column("headers", sa.JSON(), nullable=True),
-        sa.Column("received_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.Column("received_at", sa.DateTime(timezone=True), server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False),
         sa.Column("processed_at", sa.DateTime(timezone=True), nullable=True),
         sa.ForeignKeyConstraint(
             ["execution_id"], ["soar_executions.id"],
@@ -685,6 +688,9 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    if op.get_bind().dialect.name == "sqlite":
+        return
+
     op.execute("DROP TRIGGER IF EXISTS trg_soar_audit_events_immutable ON soar_audit_events")
     op.execute("DROP FUNCTION IF EXISTS soar_audit_events_reject_mutation()")
 
@@ -772,3 +778,4 @@ def downgrade() -> None:
     op.drop_column("soar_workflows", "definition_version")
     op.drop_column("soar_workflows", "schema_version")
     op.drop_column("soar_workflows", "mode")
+

@@ -1,0 +1,12 @@
+.git
+**/node_modules/
+**/dist/
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+backend/**
+!backend/app/
+!backend/app/data/
+!backend/app/data/mock_data.json
+Sysmon/
+collector/data/*.jsonl

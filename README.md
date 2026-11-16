@@ -149,16 +149,20 @@ Agent event batches are accepted at `POST /api/events` with the `X-API-Key` head
 
 Evidence file bytes are stored in the private SeaweedFS/S3 bucket; PostgreSQL contains
 only metadata and hashes. For a containerized local stack, copy
-`backend\.env.example` to `backend\.env`, set the database/OIDC values, and run:
+`backend\.env.example` to `backend\.env`, replace the placeholder secrets, then
+create the local Keycloak admin credentials as described in
+[Keycloak local setup](docs/KEYCLOAK_LOCAL_SETUP.md#start-it). Start the full
+stack, including the React UI, with:
 
 ```powershell
 docker compose --profile identity up --build -d
 ```
 
-This starts the API, PostgreSQL, Redis, and SeaweedFS, creates the private evidence
-bucket, runs migrations, and starts local Keycloak for OIDC login. The ignored
-repository-root `.env` selects the API port and Vite proxy target; on this
-workstation it maps the API to port 8001. PostgreSQL uses host port 5433.
+Open the app at `http://localhost:5173`. Nginx serves the frontend and proxies
+API and live-stream requests to FastAPI. This starts the API, frontend,
+PostgreSQL, Redis, SeaweedFS, and local Keycloak; it creates the private evidence
+bucket and runs database migrations. PostgreSQL uses host port 5433 and the API
+uses host port 8000 by default.
 Upload/list/download/delete endpoints are scoped to
 the case owner or an explicitly granted analyst; admins can grant case access.
 In the frontend, open **Cases**, select a case, then use **Uploaded Evidence** to

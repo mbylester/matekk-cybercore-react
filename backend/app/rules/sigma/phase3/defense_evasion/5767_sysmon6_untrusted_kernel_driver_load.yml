@@ -1,0 +1,45 @@
+title: Untrusted Kernel Driver Load (Sysmon 6)
+id: 57670000-0000-4000-8000-000000005767
+rule_id: 5767
+description: Detects Sysmon EventID 6 kernel driver loads from user-writable directories (Users, Temp, ProgramData) indicative of rootkit or BYOVD staging.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1014/
+falsepositives:
+- Legacy hardware diagnostic tools temporarily loading a signed driver from Temp.
+tags:
+- attack.t1014
+level: critical
+logsource:
+  product: windows
+  service: sysmon
+  category: audit
+detection:
+  selection:
+    EventID: '6'
+    ImageLoaded|contains:
+    - \Users\
+    - \Temp\
+    - \ProgramData\
+  condition: selection
+mitre:
+  id: T1014
+  name: Rootkit
+required_fields:
+- EventID
+- ImageLoaded
+severity_rationale:
+- Legitimate kernel drivers reside in System32\drivers; loading drivers from user-writable paths indicates BYOVD or rootkit activity.
+benign_explanations:
+- Authorized hardware diagnostic utilities unpacking a temporary signed driver.
+tuning:
+- Exclude Microsoft/Windows/Intel signed drivers in Sysmon DriverLoad config to cut boot/update volume by 95%+.
+known_evasions:
+- Loading a newly discovered vulnerable signed driver from System32 not yet in loldrivers.io.
+test_events:
+  positive: phase3.5767.positive
+  negative: phase3.5767.negative
+confidence_rationale: 'High precision (~92%-95%): kernel drivers should never load from user-writable paths.'

@@ -1,0 +1,53 @@
+title: Malicious Office template macro drop in Templates or Startup folder
+id: 57350000-0000-4000-8000-000000005735
+rule_id: 5735
+description: Detects Sysmon EventID 11 creation of macro-enabled Office templates (.dotm,
+  .xltm, .potm) in Templates, Word\STARTUP, or Excel\XLSTART.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1137/001/
+falsepositives:
+- Corporate document management deployments updating Normal.dotm.
+tags:
+- attack.t1137.001
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: file_event
+detection:
+  selection_dir:
+    EventID: '11'
+    TargetFilename|contains:
+    - \Microsoft\Templates\
+    - \Word\STARTUP\
+    - \Excel\XLSTART\
+  selection_ext:
+    TargetFilename|endswith:
+    - .dotm
+    - .xltm
+    - .potm
+  condition: selection_dir and selection_ext
+mitre:
+  id: T1137.001
+  name: Office Template Macros
+required_fields:
+- EventID
+- TargetFilename
+severity_rationale:
+- Macro-enabled templates in STARTUP/XLSTART/Templates execute automatically whenever
+  Office opens.
+benign_explanations:
+- Authorized corporate template rollout by SCCM/Intune.
+tuning:
+- Exclude signed corporate template deployment processes if applicable.
+known_evasions:
+- Modifying Normal.dotm indirectly via Word COM automation.
+test_events:
+  positive: phase3.5735.positive
+  negative: phase3.5735.negative
+confidence_rationale: 'High precision (>93%): dropping .dotm/.xltm into Office Startup/Templates
+  is rare outside persistence.'

@@ -27,7 +27,7 @@ ATTACK_DATA_PATH = Path(__file__).resolve().parents[2] / "app" / "data" / "attac
 
 COLLECTED_WINDOWS_EVENTS = {
     "microsoft-windows-sysmon/operational": {
-        "1", "3", "7", "8", "10", "11", "12", "13", "14", "22",
+        "1", "3", "6", "7", "8", "10", "11", "12", "13", "14", "22", "25",
     },
     "security": {
         "4624", "4625", "4648", "4672", "4688", "4698", "4720", "4722",
@@ -35,6 +35,7 @@ COLLECTED_WINDOWS_EVENTS = {
     },
     "microsoft-windows-powershell/operational": {"4104"},
     "system": {"7045"},
+    "microsoft-windows-codeintegrity/operational": {"3076", "3077"},
 }
 COLLECTED_LINUX_EVENTS = {
     "linux-auth": {"*"},
@@ -233,9 +234,11 @@ _TECHNIQUES = (
         "id": "T1562.002",
         "name": "Disable Windows Event Logging",
         "tactic": "defense-evasion",
-        "test_cases": [],
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
         "telemetry_alternatives": [
-            {"channel": "Security", "event_ids": ["4719"]}
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+            {"channel": "Security", "event_ids": ["4719"]},
         ],
     },
     {
@@ -1444,6 +1447,1708 @@ _TECHNIQUES = (
         "telemetry_alternatives": [
             {"channel": "Security", "event_ids": ["4688"]},
             {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1563.002",
+        "name": "RDP Hijacking",
+        "tactic": "lateral-movement",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1003.006",
+        "name": "DCSync",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1037.001",
+        "name": "Logon Script (Windows)",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13"]},
+        ],
+    },
+    {
+        "id": "T1027.004",
+        "name": "Compile After Delivery",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1003.007",
+        "name": "Proc Filesystem",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1040",
+        "name": "Network Sniffing",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1098.004",
+        "name": "SSH Authorized Keys",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1055.008",
+        "name": "Ptrace System Calls",
+        "tactic": "privilege-escalation",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1187",
+        "name": "Forced Authentication",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1201",
+        "name": "Password Policy Discovery",
+        "tactic": "discovery",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1546.009",
+        "name": "AppCert DLLs",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13"]},
+        ],
+    },
+    {
+        "id": "T1547.005",
+        "name": "Security Support Provider",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13"]},
+        ],
+    },
+    {
+        "id": "T1547.002",
+        "name": "Authentication Package",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13"]},
+        ],
+    },
+    {
+        "id": "T1547.010",
+        "name": "Port Monitors",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13"]},
+        ],
+    },
+    {
+        "id": "T1547.012",
+        "name": "Print Processors",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13"]},
+        ],
+    },
+    {
+        "id": "T1546.002",
+        "name": "Screensaver",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13"]},
+        ],
+    },
+    {
+        "id": "T1546.001",
+        "name": "Change Default File Association",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1546.013",
+        "name": "PowerShell Profile",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["11"]},
+        ],
+    },
+    {
+        "id": "T1136.002",
+        "name": "Domain Account",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1505.003",
+        "name": "Web Shell",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1021.003",
+        "name": "Distributed Component Object Model",
+        "tactic": "lateral-movement",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1546.004",
+        "name": "Unix Shell Configuration Modification",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1547.008",
+        "name": "LSASS Driver",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["7"]},
+        ],
+    },
+    {
+        "id": "T1547.003",
+        "name": "Time Providers",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13"]},
+        ],
+    },
+    {
+        "id": "T1505.005",
+        "name": "Terminal Services DLL",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13"]},
+        ],
+    },
+    {
+        "id": "T1556.002",
+        "name": "Password Filter DLL",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13"]},
+        ],
+    },
+    {
+        "id": "T1574.012",
+        "name": "COR_PROFILER",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13"]},
+        ],
+    },
+    {
+        "id": "T1553.003",
+        "name": "SIP and Trust Provider Hijacking",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13"]},
+        ],
+    },
+    {
+        "id": "T1137.002",
+        "name": "Office Test",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13"]},
+        ],
+    },
+    {
+        "id": "T1137.004",
+        "name": "Outlook Home Page",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13"]},
+        ],
+    },
+    {
+        "id": "T1218.013",
+        "name": "Mavinject",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1562.009",
+        "name": "Safe Mode Boot",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1562.003",
+        "name": "Impair Command History Logging",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-PowerShell/Operational", "event_ids": ["4104"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1563.001",
+        "name": "SSH Hijacking",
+        "tactic": "lateral-movement",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1557.001",
+        "name": "LLMNR/NBT-NS Poisoning and SMB Relay",
+        "tactic": "collection",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+            {"channel": "Microsoft-Windows-PowerShell/Operational", "event_ids": ["4104"]},
+        ],
+    },
+    {
+        "id": "T1558.004",
+        "name": "AS-REP Roasting",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+            {"channel": "Microsoft-Windows-PowerShell/Operational", "event_ids": ["4104"]},
+        ],
+    },
+    {
+        "id": "T1055",
+        "name": "Process Injection",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["8"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["10"]},
+        ],
+    },
+    {
+        "id": "T1112",
+        "name": "Modify Registry",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1053",
+        "name": "Scheduled Task/Job",
+        "tactic": "execution",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1021",
+        "name": "Remote Services",
+        "tactic": "lateral-movement",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1548",
+        "name": "Abuse Elevation Control Mechanism",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13"]},
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1574.001",
+        "name": "DLL Search Order Hijacking",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["7"]},
+        ],
+    },
+    {
+        "id": "T1562.010",
+        "name": "Downgrade Attack",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1649",
+        "name": "Steal or Forge Authentication Certificates",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+            {"channel": "Microsoft-Windows-PowerShell/Operational", "event_ids": ["4104"]},
+        ],
+    },
+    {
+        "id": "T1218.002",
+        "name": "Control Panel",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1218.014",
+        "name": "MMC",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1137.001",
+        "name": "Office Template Macros",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["11"]},
+        ],
+    },
+    {
+        "id": "T1137.006",
+        "name": "Add-ins",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["11"]},
+        ],
+    },
+    {
+        "id": "T1505.004",
+        "name": "IIS Components",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["11"]},
+        ],
+    },
+    {
+        "id": "T1037.003",
+        "name": "Network Logon Script",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-PowerShell/Operational", "event_ids": ["4104"]},
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1070.005",
+        "name": "Network Share Connection Removal",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1574.006",
+        "name": "Dynamic Linker Hijacking",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1070.002",
+        "name": "Clear Linux or Mac System Logs",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1611",
+        "name": "Escape to Host",
+        "tactic": "privilege-escalation",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1556.003",
+        "name": "Pluggable Authentication Modules",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1547.013",
+        "name": "XDG Autostart Entries",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1037.004",
+        "name": "RC Scripts",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1546.005",
+        "name": "Trap",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1134.005",
+        "name": "SID-History Injection",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4765", "4766"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+            {"channel": "Microsoft-Windows-PowerShell/Operational", "event_ids": ["4104"]},
+        ],
+    },
+    {
+        "id": "T1505.001",
+        "name": "SQL Stored Procedures",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+            {"channel": "Microsoft-Windows-PowerShell/Operational", "event_ids": ["4104"]},
+        ],
+    },
+    {
+        "id": "T1553.006",
+        "name": "Code Signing Policy Modification",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13"]},
+        ],
+    },
+    {
+        "id": "T1574.009",
+        "name": "Path Interception by Unquoted Path",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1006",
+        "name": "Direct Volume Access",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["9"]},
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1553.005",
+        "name": "Mark-of-the-Web Bypass",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-PowerShell/Operational", "event_ids": ["4104"]},
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1202",
+        "name": "Indirect Command Execution",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1127",
+        "name": "Trusted Developer Utilities Proxy Execution",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1574.011",
+        "name": "Services Registry Permissions Weakness",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13"]},
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1134.002",
+        "name": "Create Process with Token",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1556.001",
+        "name": "Domain Controller Authentication",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["7"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["10"]},
+            {"channel": "Security", "event_ids": ["4688"]},
+        ],
+    },
+    {
+        "id": "T1574",
+        "name": "Hijack Execution Flow",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1", "13"]},
+        ],
+    },
+    {
+        "id": "T1037",
+        "name": "Boot or Logon Initialization Scripts",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-PowerShell/Operational", "event_ids": ["4104"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13"]},
+        ],
+    },
+    {
+        "id": "T1136",
+        "name": "Create Account",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688", "4720"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1137",
+        "name": "Office Application Startup",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["11", "13"]},
+        ],
+    },
+    {
+        "id": "T1505",
+        "name": "Server Software Component",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1", "11", "13"]},
+        ],
+    },
+    {
+        "id": "T1543",
+        "name": "Create or Modify System Process",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13"]},
+            {"channel": "System", "event_ids": ["7045"]},
+        ],
+    },
+    {
+        "id": "T1546",
+        "name": "Event Triggered Execution",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["11", "13"]},
+            {"channel": "Security", "event_ids": ["4688"]},
+        ],
+    },
+    {
+        "id": "T1547",
+        "name": "Boot or Logon Autostart Execution",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13"]},
+        ],
+    },
+    {
+        "id": "T1564.010",
+        "name": "Process Argument Spoofing",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["25"]},
+        ],
+    },
+    {
+        "id": "T1014",
+        "name": "Rootkit",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["6"]},
+        ],
+    },
+    {
+        "id": "T1574.013",
+        "name": "KernelCallbackTable",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["10"]},
+        ],
+    },
+    {
+        "id": "T1134.003",
+        "name": "Make and Impersonate Token",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4624", "4648"]},
+        ],
+    },
+    {
+        "id": "T1560.002",
+        "name": "Archive via Library",
+        "tactic": "collection",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["11"]},
+        ],
+    },
+    {
+        "id": "T1563",
+        "name": "Remote Service Session Hijacking",
+        "tactic": "lateral-movement",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1562.006",
+        "name": "Indicator Blocking",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1529",
+        "name": "System Shutdown/Reboot",
+        "tactic": "impact",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1070.009",
+        "name": "Clear Persistence",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1021.005",
+        "name": "VNC",
+        "tactic": "lateral-movement",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1564.006",
+        "name": "Run Virtual Instance",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1564.005",
+        "name": "Hidden File System",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1574.007",
+        "name": "Path Interception by PATH Environment Variable",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13"]},
+        ],
+    },
+    {
+        "id": "T1574.010",
+        "name": "Services File Permissions Weakness",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["11"]},
+        ],
+    },
+    {
+        "id": "T1574.008",
+        "name": "Path Interception by Search Order Hijacking",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["7"]},
+        ],
+    },
+    {
+        "id": "T1491.001",
+        "name": "Internal Defacement",
+        "tactic": "impact",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13", "11"]},
+        ],
+    },
+    {
+        "id": "T1491.002",
+        "name": "External Defacement",
+        "tactic": "impact",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "web_server", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1491",
+        "name": "Defacement",
+        "tactic": "impact",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13"]},
+        ],
+    },
+    {
+        "id": "T1070.008",
+        "name": "Clear Mailbox Data",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "email", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1564.008",
+        "name": "Email Hiding Rules",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "email", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1137.003",
+        "name": "Outlook Forms",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "email", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1137.005",
+        "name": "Outlook Rules",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "email", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1505.002",
+        "name": "Transport Agent",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "email", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1134.004",
+        "name": "Parent PID Spoofing",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1560.003",
+        "name": "Archive via Custom Method",
+        "tactic": "collection",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["11"]},
+        ],
+    },
+    {
+        "id": "T1556.008",
+        "name": "Network Provider DLL",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13"]},
+        ],
+    },
+    {
+        "id": "T1216.001",
+        "name": "PubPrn",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1218.012",
+        "name": "Verclsid",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1484.001",
+        "name": "Group Policy Modification",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1574.002",
+        "name": "DLL Side-Loading",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["7"]},
+        ],
+    },
+    {
+        "id": "T1221",
+        "name": "Template Injection",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["3"]},
+        ],
+    },
+    {
+        "id": "T1003",
+        "name": "OS Credential Dumping",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1110",
+        "name": "Brute Force",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688", "4625"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1558",
+        "name": "Steal or Forge Kerberos Tickets",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1595",
+        "name": "Active Scanning",
+        "tactic": "reconnaissance",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "web_server", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1070",
+        "name": "Indicator Removal",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1562",
+        "name": "Impair Defenses",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1564",
+        "name": "Hide Artifacts",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1552",
+        "name": "Unsecured Credentials",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1553",
+        "name": "Subvert Trust Controls",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1556",
+        "name": "Modify Authentication Process",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1550",
+        "name": "Use Alternate Authentication Material",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1069",
+        "name": "Permission Groups Discovery",
+        "tactic": "discovery",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1204",
+        "name": "User Execution",
+        "tactic": "execution",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1566",
+        "name": "Phishing",
+        "tactic": "initial-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "email", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1555",
+        "name": "Credentials from Password Stores",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1216",
+        "name": "System Script Proxy Execution",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1484",
+        "name": "Domain Policy Modification",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1569",
+        "name": "System Services",
+        "tactic": "execution",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1036.007",
+        "name": "Double File Extension",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1055.012",
+        "name": "Process Hollowing",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["25"]},
+        ],
+    },
+    {
+        "id": "T1567.004",
+        "name": "Exfiltration Over Webhook",
+        "tactic": "exfiltration",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["22"]},
+            {"channel": "Microsoft-Windows-PowerShell/Operational", "event_ids": ["4104"]},
+        ],
+    },
+    {
+        "id": "T1567.003",
+        "name": "Exfiltration to Text Storage Sites",
+        "tactic": "exfiltration",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["22"]},
+            {"channel": "Microsoft-Windows-PowerShell/Operational", "event_ids": ["4104"]},
+        ],
+    },
+    {
+        "id": "T1559.002",
+        "name": "Dynamic Data Exchange",
+        "tactic": "execution",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1484.002",
+        "name": "Domain Trust Modification",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1556.005",
+        "name": "Reversible Encryption",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-PowerShell/Operational", "event_ids": ["4104"]},
+        ],
+    },
+    {
+        "id": "T1036.003",
+        "name": "Rename System Utilities",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1055.004",
+        "name": "Asynchronous Procedure Call",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["10"]},
+        ],
+    },
+    {
+        "id": "T1222.001",
+        "name": "Windows File and Directory Permissions Modification",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1222.002",
+        "name": "Linux and Mac File and Directory Permissions Modification",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1070.007",
+        "name": "Clear Network Connection History and Configurations",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1222",
+        "name": "File and Directory Permissions Modification",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1567",
+        "name": "Exfiltration Over Web Service",
+        "tactic": "exfiltration",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["22"]},
+        ],
+    },
+    {
+        "id": "T1036",
+        "name": "Masquerading",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1559",
+        "name": "Inter-Process Communication",
+        "tactic": "execution",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1036.002",
+        "name": "Right-to-Left Override",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1036.005",
+        "name": "Match Legitimate Name or Location",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1055.013",
+        "name": "Process Doppelgänging",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["25"]},
+        ],
+    },
+    {
+        "id": "T1556.007",
+        "name": "Hybrid Identity",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["10"]},
+        ],
+    },
+    {
+        "id": "T1557.002",
+        "name": "ARP Cache Poisoning",
+        "tactic": "collection",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1114.001",
+        "name": "Local Email Collection",
+        "tactic": "collection",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1036.004",
+        "name": "Masquerade Task or Service",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1055.009",
+        "name": "Proc Memory",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1027.010",
+        "name": "Command Obfuscation",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-PowerShell/Operational", "event_ids": ["4104"]},
+        ],
+    },
+    {
+        "id": "T1036.006",
+        "name": "Space after Filename",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1557",
+        "name": "Adversary-in-the-Middle",
+        "tactic": "collection",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1027",
+        "name": "Obfuscated Files or Information",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-PowerShell/Operational", "event_ids": ["4104"]},
+        ],
+    },
+    {
+        "id": "T1518",
+        "name": "Software Discovery",
+        "tactic": "discovery",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1090",
+        "name": "Proxy",
+        "tactic": "command-and-control",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1071",
+        "name": "Application Layer Protocol",
+        "tactic": "command-and-control",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1048",
+        "name": "Exfiltration Over Alternative Protocol",
+        "tactic": "exfiltration",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1559.001",
+        "name": "Component Object Model",
+        "tactic": "execution",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-PowerShell/Operational", "event_ids": ["4104"]},
+        ],
+    },
+    {
+        "id": "T1219",
+        "name": "Remote Access Software",
+        "tactic": "command-and-control",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1113",
+        "name": "Screen Capture",
+        "tactic": "collection",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-PowerShell/Operational", "event_ids": ["4104"]},
+        ],
+    },
+    {
+        "id": "T1217",
+        "name": "Browser Information Discovery",
+        "tactic": "discovery",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1115",
+        "name": "Clipboard Data",
+        "tactic": "collection",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-PowerShell/Operational", "event_ids": ["4104"]},
+        ],
+    },
+    {
+        "id": "T1615",
+        "name": "Group Policy Discovery",
+        "tactic": "discovery",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1556.006",
+        "name": "Multi-Factor Authentication",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "web_server", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1098",
+        "name": "Account Manipulation",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "web_server", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1114",
+        "name": "Email Collection",
+        "tactic": "collection",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1071.001",
+        "name": "Web Protocols",
+        "tactic": "command-and-control",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "firewall", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1573.001",
+        "name": "Symmetric Cryptography",
+        "tactic": "command-and-control",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "firewall", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1573.002",
+        "name": "Asymmetric Cryptography",
+        "tactic": "command-and-control",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "firewall", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1568.001",
+        "name": "Fast Flux DNS",
+        "tactic": "command-and-control",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "dns", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1568.002",
+        "name": "Domain Generation Algorithms",
+        "tactic": "command-and-control",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "dns", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1571",
+        "name": "Non-Standard Port",
+        "tactic": "command-and-control",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "firewall", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1090.002",
+        "name": "External Proxy",
+        "tactic": "command-and-control",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "firewall", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1090.003",
+        "name": "Multi-hop Proxy",
+        "tactic": "command-and-control",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "firewall", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1557.003",
+        "name": "DHCP Spoofing",
+        "tactic": "collection",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "firewall", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1048.002",
+        "name": "Exfiltration Over Asymmetric Encrypted Non-C2 Protocol",
+        "tactic": "exfiltration",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "firewall", "event_ids": ["*"]},
         ],
     },
 )

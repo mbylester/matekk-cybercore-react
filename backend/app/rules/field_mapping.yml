@@ -89,3 +89,5 @@ transformations:
       EmailURL: email_url
       EmailSubject: email_subject
       EmailBody: email_body
+      ImageLoaded: image_loaded
+      Details: details

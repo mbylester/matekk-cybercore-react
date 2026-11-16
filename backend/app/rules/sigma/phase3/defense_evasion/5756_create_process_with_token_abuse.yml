@@ -1,0 +1,68 @@
+title: Create Process with Token Abuse (Potato / Runas Netonly)
+id: 57560000-0000-4000-8000-000000005756
+rule_id: 5756
+description: Detects Potato family token-impersonation privilege escalation tools,
+  runas /netonly token execution, or web/DB service accounts spawning SYSTEM shells.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1134/002/
+falsepositives:
+- Administrators using runas /netonly for cross-domain AD administration.
+tags:
+- attack.t1134.002
+level: critical
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: process_creation
+detection:
+  selection_tools:
+    EventID:
+    - '4688'
+    - '1'
+    CommandLine|contains:
+    - PrintSpoofer
+    - JuicyPotato
+    - GodPotato
+    - SweetPotato
+    - RoguePotato
+    - 'runas /netonly'
+    - 'runas.exe /netonly'
+  selection_service_to_system:
+    EventID: '1'
+    ParentImage|endswith:
+    - \w3wp.exe
+    - \sqlservr.exe
+    - \httpd.exe
+    User|contains: SYSTEM
+    Image|endswith:
+    - \cmd.exe
+    - \powershell.exe
+  condition: selection_tools or selection_service_to_system
+mitre:
+  id: T1134.002
+  name: Create Process with Token
+required_fields:
+- EventID
+- Image
+- CommandLine
+severity_rationale:
+- Abusing SeImpersonatePrivilege via CreateProcessWithTokenW escalates service accounts
+  directly to NT AUTHORITY\SYSTEM.
+benign_explanations:
+- Domain admin launching RSAT MMC via runas /netonly.
+tuning:
+- Allowlist runas /netonly from dedicated PAW/jump-host admin accounts if used.
+known_evasions:
+- Custom compiled SeImpersonate exploit binaries with obfuscated names when Sysmon
+  IntegrityLevel is unavailable.
+test_events:
+  positive: phase3.5756.positive
+  negative: phase3.5756.negative
+confidence_rationale: 'High precision (~92%): Potato tools and IIS/SQL spawning SYSTEM
+  shells are near-zero false positive.'

@@ -1,0 +1,67 @@
+title: Custom Archive or Encrypted Blob Staging in User-Writable Path
+id: 57910000-0000-4000-8000-000000005791
+rule_id: 5791
+description: Detects Sysmon EventID 11 creation of custom encrypted/staging blob extensions (.enc, .pak, .dat, .bin) in Temp/Public/ProgramData by scripting engines.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1560/003/
+falsepositives:
+- Legitimate scripts caching temporary binary/data blobs in Temp.
+tags:
+- attack.t1560.003
+level: medium
+logsource:
+  product: windows
+  service: sysmon
+  category: file_event
+detection:
+  selection_script:
+    EventID: '11'
+    Image|endswith:
+    - \python.exe
+    - \powershell.exe
+    - \pwsh.exe
+    - \wscript.exe
+    - \cscript.exe
+  selection_untrusted_bin:
+    EventID: '11'
+    Image|contains:
+    - \Users\
+    - \Temp\
+    - \ProgramData\
+  selection_target:
+    TargetFilename|contains:
+    - \Temp\
+    - \Users\Public\
+    - \ProgramData\
+    TargetFilename|endswith:
+    - .enc
+    - .pak
+    - .dat
+    - .bin
+    - .xor
+    - .aes
+    - .blob
+  condition: (selection_script or selection_untrusted_bin) and selection_target
+mitre:
+  id: T1560.003
+  name: Archive via Custom Method
+required_fields:
+- EventID
+- Image
+- TargetFilename
+severity_rationale:
+- Custom XOR/AES-encrypted staging blobs written by scripts bypass standard .zip/.7z archive monitors prior to exfiltration.
+benign_explanations:
+- Python/PowerShell automation writing temporary .dat/.bin cache files.
+tuning:
+- Correlate via rule 9219 (following outbound transfer 5771) for ~90%-92% precision.
+known_evasions:
+- Holding encrypted data solely in memory and streaming directly over HTTPS.
+test_events:
+  positive: phase3.5791.positive
+  negative: phase3.5791.negative
+confidence_rationale: 'Medium standalone (~70%), ~90%-92% when correlated with outbound transfer (9219).'

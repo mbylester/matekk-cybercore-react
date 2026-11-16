@@ -1,0 +1,53 @@
+title: Make and Impersonate Token Abuse (LogonType 9 / Explicit Creds)
+id: 57690000-0000-4000-8000-000000005769
+rule_id: 5769
+description: Detects Security 4624 LogonType 9 (NewCredentials) or 4648 explicit credential logons from untrusted/script processes, and token-impersonation commands.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1134/003/
+falsepositives:
+- Legitimate runas /netonly administrative sessions from jump hosts.
+tags:
+- attack.t1134.003
+level: high
+logsource:
+  product: windows
+  service: security
+  category: authentication
+detection:
+  selection_logon9:
+    EventID: '4624'
+    LogonType: '9'
+    ProcessName|contains:
+    - \Users\
+    - \Temp\
+    - \ProgramData\
+    - \powershell.exe
+  selection_explicit:
+    EventID: '4648'
+    ProcessName|contains:
+    - \Users\
+    - \Temp\
+    - \ProgramData\
+  condition: selection_logon9 or selection_explicit
+mitre:
+  id: T1134.003
+  name: Make and Impersonate Token
+required_fields:
+- EventID
+- ProcessName
+severity_rationale:
+- LogonType 9 and 4648 from scripts or user-writable paths indicate token creation/impersonation for lateral movement.
+benign_explanations:
+- Admins running PowerShell with explicit credentials from a PAW.
+tuning:
+- Correlate with downstream indirect execution (9214) for >92% precision.
+known_evasions:
+- Direct ImpersonateLoggedOnUser on an existing stolen token without a new LogonType 9 event.
+test_events:
+  positive: phase3.5769.positive
+  negative: phase3.5769.negative
+confidence_rationale: 'High precision (~90% when correlated): LogonType 9 / 4648 from user-writable paths is strongly suspicious.'

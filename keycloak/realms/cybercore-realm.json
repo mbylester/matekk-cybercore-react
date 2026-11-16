@@ -2,6 +2,11 @@
   "realm": "cybercore",
   "enabled": true,
   "displayName": "Matekk CyberCore (Local)",
+  "eventsEnabled": true,
+  "eventsExpiration": 86400,
+  "eventsListeners": ["jboss-logging"],
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": true,
   "roles": {
     "realm": [
       {

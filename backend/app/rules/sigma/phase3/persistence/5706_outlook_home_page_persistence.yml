@@ -1,0 +1,48 @@
+title: Outlook Home Page URL registry persistence
+id: 57060000-0000-4000-8000-000000005706
+rule_id: 5706
+description: Detects Sysmon EventID 13 modifications setting Outlook\Today\URL or
+  WebView\URL to execute remote HTML/script payloads inside Outlook.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1137/004/
+falsepositives:
+- Rare legacy corporate intranet Outlook folder home page policies.
+tags:
+- attack.t1137.004
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection_outlook:
+    EventID: '13'
+    TargetObject|contains: \Outlook\
+  selection_url:
+    TargetObject|endswith:
+    - \Today\URL
+    - \WebView\URL
+  condition: selection_outlook and selection_url
+mitre:
+  id: T1137.004
+  name: Outlook Home Page
+required_fields:
+- EventID
+- TargetObject
+severity_rationale:
+- Outlook Home Page persistence executes attacker-controlled web content inside Outlook.
+benign_explanations:
+- Rare legacy enterprise intranet folder home page configurations.
+tuning:
+- Exclude known internal intranet URLs if managed via GPO.
+known_evasions:
+- Using malicious Outlook Rules or COM Add-ins instead.
+test_events:
+  positive: phase3.5706.positive
+  negative: phase3.5706.negative
+confidence_rationale: 'High confidence (>=95% precision): Outlook WebView/Today URL modifications
+  are rare on modern endpoints.'

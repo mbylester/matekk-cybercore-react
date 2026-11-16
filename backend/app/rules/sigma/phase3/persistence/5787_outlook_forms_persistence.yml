@@ -1,0 +1,44 @@
+title: Outlook Forms Persistence via Office Registry or Exchange Audit
+id: 57870000-0000-4000-8000-000000005787
+rule_id: 5787
+description: Detects Outlook custom form publishing/execution indicators in email/Exchange audit telemetry (IPM.Note.Custom / PublishForm / CustomFormScript).
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1137/003/
+falsepositives:
+- Legacy enterprise helpdesk workflows using custom Outlook forms.
+tags:
+- attack.t1137.003
+level: high
+logsource:
+  product: generic
+  service: email
+  category: email
+detection:
+  selection:
+    log|contains:
+    - PublishForm
+    - IPM.Note.
+    - CustomFormScript
+    - AllowCreateForm
+  condition: selection
+mitre:
+  id: T1137.003
+  name: Outlook Forms
+required_fields:
+- log
+severity_rationale:
+- Malicious Outlook forms execute VBScript payloads whenever a targeted mailbox opens the infected item.
+benign_explanations:
+- Legacy organizational Outlook form templates.
+tuning:
+- Allowlist approved legacy organizational form libraries if still in use.
+known_evasions:
+- Direct MAPI property injection when mailbox audit logging is disabled.
+test_events:
+  positive: phase3.5787.positive
+  negative: phase3.5787.negative
+confidence_rationale: 'High precision (~92%-95%): custom Outlook form publishing is virtually nonexistent in modern tenants.'

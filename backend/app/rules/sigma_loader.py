@@ -1,4 +1,6 @@
 """Compile the documented, deliberately limited Sigma YAML subset."""
+import base64
+import binascii
 import re
 from functools import lru_cache
 from io import StringIO
@@ -69,6 +71,8 @@ _GENERIC_SERVICES = {"webserver", "dns", "email", "firewall"}
 _CATEGORIES = {
     "process_creation": "process",
     "process_access": "log",
+    "image_load": "log",
+    "create_remote_thread": "log",
     "network_connection": "log",
     "authentication": "log",
     "account_management": "log",
@@ -166,6 +170,45 @@ def event_field_value(event: Event, field: str) -> Any:
     return getattr(event, normalized_name, None)
 
 
+_COMMAND_NORMALIZE_FIELDS = {
+    "commandline",
+    "command_line",
+    "scriptblocktext",
+    "script_block_text",
+}
+_MAX_COMMAND_DECODE_LEN = 65_536
+_ENC_CMD_RE = re.compile(
+    r"(?:^|\s)-(?:e|ec|en|enc|encodedcommand)\s+([A-Za-z0-9+/=]{8,})",
+    re.IGNORECASE,
+)
+_WHITESPACE_RE = re.compile(r"\s+")
+
+
+def _command_field_variants(field_name: str, value: Any) -> Any:
+    """Return raw plus bounded deobfuscated/decoded command variants without mutating the event."""
+    if not isinstance(value, str) or field_name.casefold() not in _COMMAND_NORMALIZE_FIELDS:
+        return value
+    variants = [value]
+    cleaned: str | None = None
+    if "^" in value or "`" in value or "  " in value:
+        candidate = _WHITESPACE_RE.sub(" ", value.replace("^", "").replace("`", "")).strip()
+        if candidate and candidate != value:
+            cleaned = candidate
+            variants.append(candidate)
+    scan_text = cleaned or value
+    if len(scan_text) <= _MAX_COMMAND_DECODE_LEN:
+        match = _ENC_CMD_RE.search(scan_text)
+        if match:
+            try:
+                raw_bytes = base64.b64decode(match.group(1), validate=True)
+                decoded = raw_bytes.decode("utf-16-le").strip("\x00 ").strip()
+            except (binascii.Error, UnicodeDecodeError, ValueError):
+                decoded = ""
+            if decoded and all(ch.isprintable() or ch in "\r\n\t" for ch in decoded):
+                variants.append(decoded)
+    return variants if len(variants) > 1 else value
+
+
 def _matches_value(actual: Any, expected: Any, operator: str, path: Path) -> bool:
     actual_values = actual if isinstance(actual, list) else [actual]
     expected_values = expected if isinstance(expected, list) else [expected]
@@ -239,7 +282,10 @@ def _compile_selector(
         field_matchers.append(
             lambda event, field_name=field_name, expected=expected, operator=operator:
             _matches_value(
-                event_field_value(event, field_name), expected, operator, path
+                _command_field_variants(field_name, event_field_value(event, field_name)),
+                expected,
+                operator,
+                path,
             )
         )
     return lambda event: all(matcher(event) for matcher in field_matchers)

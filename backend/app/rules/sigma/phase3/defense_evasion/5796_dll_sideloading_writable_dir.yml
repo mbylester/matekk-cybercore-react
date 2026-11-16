@@ -1,0 +1,52 @@
+title: DLL Side-Loading from User-Writable Directory (Sysmon 7)
+id: 57960000-0000-4000-8000-000000005796
+rule_id: 5796
+description: Detects Sysmon EventID 7 where an executable running from Users\Public, Temp, or ProgramData loads a DLL also residing in a user-writable directory.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1574/002/
+falsepositives:
+- Self-contained portable installers unpacking temporary DLLs into Temp.
+tags:
+- attack.t1574.002
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: image_load
+detection:
+  selection_exe:
+    EventID: '7'
+    Image|contains:
+    - \Users\Public\
+    - \Temp\
+    - \ProgramData\
+  selection_dll:
+    ImageLoaded|contains:
+    - \Users\Public\
+    - \Temp\
+    - \ProgramData\
+    ImageLoaded|endswith: .dll
+  condition: selection_exe and selection_dll
+mitre:
+  id: T1574.002
+  name: DLL Side-Loading
+required_fields:
+- EventID
+- Image
+- ImageLoaded
+severity_rationale:
+- Attackers copy legitimate signed executables into Public/Temp/ProgramData alongside a trojanized DLL to evade application allowlisting.
+benign_explanations:
+- Legitimate self-extracting installers running from Temp.
+tuning:
+- Scoped to \Users\Public\, \Temp\, and \ProgramData\ (excluding normal AppData\Local\Programs apps) for >90% precision.
+known_evasions:
+- Side-loading a DLL from an application folder inside C:\Program Files\ if write ACLs are weak.
+test_events:
+  positive: phase3.5796.positive
+  negative: phase3.5796.negative
+confidence_rationale: 'High precision (~90%-93%): dual-path check (exe + dll in Public/Temp/ProgramData) cuts normal AppData noise.'

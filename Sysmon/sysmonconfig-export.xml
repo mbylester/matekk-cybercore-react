@@ -1182,13 +1182,13 @@
 		
 		<!--DATA: EventType, RuleName, UtcTime, ProcessGuid, ProcessId, Image, Type -->
 	
-	<!--
 	<RuleGroup name="" groupRelation="or">
 		<ProcessTampering onmatch="exclude">
 			<Image condition="begin with">C:\Program Files (x86)\Microsoft\Edge\Application\</Image>
+			<Image condition="begin with">C:\Program Files\Google\Chrome\Application\</Image>
+			<Image condition="begin with">C:\Program Files\Mozilla Firefox\</Image>
 		</ProcessTampering>
 	</RuleGroup>
-	-->
 
 	<!--SYSMON EVENT ID 255 : ERROR-->
 		<!--"This event is generated when an error occurred within Sysmon. They can happen if the system is under heavy load

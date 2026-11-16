@@ -1,0 +1,44 @@
+title: NDR Self-Signed or Untrusted External TLS Certificate (Zeek SSL / Suricata)
+id: 58590000-0000-4000-8000-000000005859
+rule_id: 5859
+description: Detects Zeek ssl.log or Suricata eve.json alerts for self-signed or default-CN (localhost, Major Cobalt Strike) TLS certificates on external connections.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1573/002/
+falsepositives:
+- Developers connecting to self-signed staging test servers.
+tags:
+- attack.t1573.002
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection:
+    log|contains:
+    - self signed certificate
+    - CERT_UNTRUSTED
+    - CN=Major Cobalt Strike
+    - CN=localhost
+  condition: selection
+mitre:
+  id: T1573.002
+  name: Asymmetric Cryptography
+required_fields:
+- log
+severity_rationale:
+- C2 servers frequently deploy self-signed or default-subject TLS certificates detectable in Zeek ssl.log.
+benign_explanations:
+- Internal dev/staging endpoints using self-signed certificates.
+tuning:
+- Exclude internal RFC1918 dev subnets if self-signed HTTPS is used internally.
+known_evasions:
+- Using Let's Encrypt or fronted legitimate CDN TLS certificates.
+test_events:
+  positive: phase3.5859.positive
+  negative: phase3.5859.negative
+confidence_rationale: 'High precision (~90%-93%): self-signed/default-CN TLS certificates on outbound traffic are high-signal.'

@@ -1,0 +1,57 @@
+title: Email Collection Parent Technique Roll-Up
+id: 58560000-0000-4000-8000-000000005856
+rule_id: 5856
+description: Parent alert emitted when any enabled T1114 sub-technique rule detects local Outlook .ost/.pst email store harvesting.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1114/
+falsepositives:
+- Authorized user-profile backup scripts archiving .pst files.
+tags:
+- attack.t1114
+level: high
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: process_creation
+detection:
+  selection_tool:
+    EventID:
+    - '4688'
+    - '1'
+    Image|endswith:
+    - \powershell.exe
+    - \pwsh.exe
+    - \robocopy.exe
+    - \xcopy.exe
+  selection_mail:
+    CommandLine|contains:
+    - '.ost'
+    - '.pst'
+  condition: selection_tool and selection_mail
+rollup_children:
+- 5837
+mitre:
+  id: T1114
+  name: Email Collection
+required_fields:
+- EventID
+- Image
+- CommandLine
+severity_rationale:
+- Summarizes confirmed T1114 local email collection detections.
+benign_explanations:
+- Approved user-profile migration or backup scripts.
+tuning:
+- Tune or allowlist at the child rule level (5837).
+known_evasions:
+- Remote M365 Graph API mailbox collection without Exchange audit logs.
+test_events:
+  positive: phase3.5856.positive
+  negative: phase3.5856.negative
+confidence_rationale: 'High precision (~90%-93%): inherits precision directly from T1114.001 (5837).'

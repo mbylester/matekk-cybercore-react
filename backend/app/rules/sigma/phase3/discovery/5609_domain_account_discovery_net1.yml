@@ -1,0 +1,54 @@
+title: Domain account enumeration via net1 user domain
+id: 56090000-0000-4000-8000-000000005609
+rule_id: 5609
+description: Detects execution of net1.exe user /domain to enumerate Active 
+  Directory domain accounts.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1087/002/
+falsepositives:
+- Identity administration and support scripts.
+tags:
+- attack.t1087.002
+level: medium
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: process_creation
+detection:
+  selection_img:
+    EventID:
+    - '4688'
+    - '1'
+    Image|endswith: \net1.exe
+  selection_user:
+    CommandLine|contains: user
+  selection_domain:
+    CommandLine|contains: /domain
+  condition: selection_img and selection_user and selection_domain
+mitre:
+  id: T1087.002
+  name: Domain Account
+required_fields:
+- EventID
+- Image
+- CommandLine
+severity_rationale:
+- Domain account enumeration is a common reconnaissance step prior to password 
+  spraying or Kerberoasting.
+benign_explanations:
+- Helpdesk verifying Active Directory account status.
+tuning:
+- Baseline identity administration workstations.
+known_evasions:
+- LDAP queries, ADSI scripts, or BloodHound/SharpHound collectors.
+test_events:
+  positive: phase3.5609.positive
+  negative: phase3.5609.negative
+confidence_rationale: 'Medium confidence: bulk domain account enumeration from standard
+  endpoints is uncommon.'

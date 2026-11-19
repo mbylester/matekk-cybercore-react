@@ -3,7 +3,7 @@ import { Box, Stack, Typography, Divider } from "@mui/material";
 import DashboardIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import MapIcon from "@mui/icons-material/HubOutlined";
 import AlertIcon from "@mui/icons-material/WarningAmberOutlined";
-import AgentIcon from "@mui/icons-material/MemoryOutlined";
+import DetectionIcon from "@mui/icons-material/RadarOutlined";
 import CaseIcon from "@mui/icons-material/FolderOpenOutlined";
 import SearchIcon from "@mui/icons-material/SearchOutlined";
 import CsfIcon from "@mui/icons-material/ShieldOutlined";
@@ -11,6 +11,7 @@ import MitreIcon from "@mui/icons-material/GridViewOutlined";
 import ReconIcon from "@mui/icons-material/RadarOutlined";
 import IntelIcon from "@mui/icons-material/BugReportOutlined";
 import AssetIcon from "@mui/icons-material/DevicesOutlined";
+import NetworkIcon from "@mui/icons-material/RouterOutlined";
 import ExtIcon from "@mui/icons-material/ExtensionOutlined";
 import PlaybookIcon from "@mui/icons-material/AccountTreeOutlined";
 import SettingsIcon from "@mui/icons-material/SettingsOutlined";
@@ -24,7 +25,7 @@ const NAV = [
   ]},
   { group: "Investigation", items: [
     { to: "/alerts", label: "Alerts", icon: AlertIcon },
-    { to: "/detection-agents", label: "Detection Agents", icon: AgentIcon },
+    { to: "/attacker-detection", label: "Detection Center", icon: DetectionIcon },
     { to: "/cases", label: "Cases", icon: CaseIcon },
     { to: "/search", label: "Search (SIEM)", icon: SearchIcon }
   ]},
@@ -32,13 +33,13 @@ const NAV = [
     { to: "/mitre", label: "MITRE ATT&CK", icon: MitreIcon },
     { to: "/reconnaissance", label: "Reconnaissance", icon: ReconIcon },
     { to: "/threat-intel", label: "Threat Intel", icon: IntelIcon },
-    { to: "/assets", label: "Assets (EDR)", icon: AssetIcon }
+    { to: "/assets", label: "Assets (EDR)", icon: AssetIcon },
+    { to: "/assets#network-inventory", label: "Network Inventory", icon: NetworkIcon }
   ]},
   { group: "Automation", items: [
     { to: "/playbooks", label: "SOAR Playbooks", icon: PlaybookIcon },
     { to: "/soar", label: "SOAR Operations", icon: ExtIcon },
-    { to: "/workflow-builder", label: "Workflow Builder", icon: ExtIcon },
-    { to: "/integrations", label: "Integrations", icon: ExtIcon }
+    { to: "/workflow-builder", label: "Workflow Builder", icon: ExtIcon }
   ]},
   { group: "Framework", items: [
     { to: "/nist-csf", label: "NIST CSF 2.0", icon: CsfIcon }

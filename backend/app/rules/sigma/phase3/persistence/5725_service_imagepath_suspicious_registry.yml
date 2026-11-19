@@ -1,0 +1,55 @@
+title: Windows Service ImagePath registry persistence to user-writable path
+id: 57250000-0000-4000-8000-000000005725
+rule_id: 5725
+description: Detects Sysmon EventID 13 modifications to Services\*\ImagePath pointing
+  to user-writable directories or cmd/PowerShell interpreters.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1543/003/
+falsepositives:
+- Rare third-party updaters registering temporary services in ProgramData.
+tags:
+- attack.t1543.003
+level: critical
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection_reg:
+    EventID: '13'
+    TargetObject|contains: \CurrentControlSet\Services\
+    TargetObject|endswith: \ImagePath
+  selection_susp_val:
+    Details|contains:
+    - \Users\Public\
+    - \AppData\
+    - \Temp\
+    - \ProgramData\
+    - cmd.exe
+    - powershell.exe
+  condition: selection_reg and selection_susp_val
+mitre:
+  id: T1543.003
+  name: Windows Service
+required_fields:
+- EventID
+- TargetObject
+- Details
+severity_rationale:
+- Detects Windows Service creation/hijacking via Win32 CreateService/ChangeServiceConfig
+  APIs even when sc.exe is avoided.
+benign_explanations:
+- Rare vendor installers creating temporary services in Temp.
+tuning:
+- Exclude verified signed vendor service binaries in ProgramData.
+known_evasions:
+- Setting ServiceDll under Parameters instead of ImagePath.
+test_events:
+  positive: phase3.5725.positive
+  negative: phase3.5725.negative
+confidence_rationale: 'High confidence (>=95% precision): legitimate Windows services
+  rarely run from Public/AppData/Temp or invoke cmd/PowerShell.'

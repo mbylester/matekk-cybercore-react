@@ -1,0 +1,46 @@
+title: Windows Network Provider DLL Registry Persistence
+id: 57920000-0000-4000-8000-000000005792
+rule_id: 5792
+description: Detects Sysmon EventID 13 registry modifications to NetworkProvider\Order\ProviderOrder or Services\*\NetworkProvider\ProviderPath to intercept plaintext credentials.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1556/008/
+falsepositives:
+- Authorized enterprise VPN or smartcard network provider installations.
+tags:
+- attack.t1556.008
+level: critical
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection_order:
+    EventID: '13'
+    TargetObject|endswith: \Control\NetworkProvider\Order\ProviderOrder
+  selection_path:
+    EventID: '13'
+    TargetObject|contains: \NetworkProvider\
+    TargetObject|endswith: \ProviderPath
+  condition: selection_order or selection_path
+mitre:
+  id: T1556.008
+  name: Network Provider DLL
+required_fields:
+- EventID
+- TargetObject
+severity_rationale:
+- Registering a rogue Network Provider DLL captures plaintext user credentials during Windows logon (NPPSpy).
+benign_explanations:
+- Approved VPN or SSO client installation adding its network provider.
+tuning:
+- Allowlist approved VPN/SSO installer binaries if they modify NetworkProvider keys.
+known_evasions:
+- Modifying NetworkProvider keys offline via registry hive editing.
+test_events:
+  positive: phase3.5792.positive
+  negative: phase3.5792.negative
+confidence_rationale: 'High precision (~93%-95%): NetworkProvider registry modifications outside VPN/SSO installs are rare.'

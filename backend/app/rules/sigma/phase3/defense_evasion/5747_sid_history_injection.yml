@@ -1,0 +1,62 @@
+title: Active Directory SID-History Injection
+id: 57470000-0000-4000-8000-000000005747
+rule_id: 5747
+description: Detects Windows Security audit events 4765/4766 for SID-History addition
+  or Mimikatz/DSInternals SID-History injection commands.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1134/005/
+falsepositives:
+- Authorized Active Directory domain migration using ADMT.
+tags:
+- attack.t1134.005
+level: critical
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  - powershell
+  category: account_management
+detection:
+  selection_event:
+    EventID:
+    - '4765'
+    - '4766'
+  selection_cli:
+    EventID:
+    - '4688'
+    - '1'
+    CommandLine|contains:
+    - 'sid::patch'
+    - 'sid::add'
+    - Add-ADDBSidHistory
+  selection_ps:
+    EventID: '4104'
+    ScriptBlockText|contains:
+    - Add-ADDBSidHistory
+    - 'sid::patch'
+    - 'sid::add'
+  condition: selection_event or selection_cli or selection_ps
+mitre:
+  id: T1134.005
+  name: SID-History Injection
+required_fields:
+- EventID
+severity_rationale:
+- Injecting privileged SIDs into sIDHistory grants stealthy domain-admin equivalence
+  across Kerberos TGTs.
+benign_explanations:
+- Planned ADMT cross-forest user migration.
+tuning:
+- Allowlist dedicated ADMT migration servers during scheduled migrations.
+known_evasions:
+- Direct ntds.dit offline modification outside online DC auditing.
+test_events:
+  positive: phase3.5747.positive
+  negative: phase3.5747.negative
+confidence_rationale: 'High precision (~95%): Security 4765/4766 and SID-patching tools
+  rarely occur outside ADMT migrations or Golden/SID-History attacks.'

@@ -1,0 +1,50 @@
+title: Software Discovery Parent Technique Roll-Up
+id: 58440000-0000-4000-8000-000000005844
+rule_id: 5844
+description: Parent alert emitted when any enabled T1518 sub-technique rule detects security software or AV/EDR enumeration.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1518/
+falsepositives:
+- Authorized IT inventory or endpoint compliance scripts.
+tags:
+- attack.t1518
+level: medium
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: process_creation
+detection:
+  selection:
+    EventID:
+    - '4688'
+    - '1'
+    CommandLine|contains:
+    - SecurityCenter2
+    - Get-MpComputerStatus
+  condition: selection
+rollup_children:
+- 5669
+mitre:
+  id: T1518
+  name: Software Discovery
+required_fields:
+- EventID
+- CommandLine
+severity_rationale:
+- Summarizes confirmed T1518 security-software discovery detections.
+benign_explanations:
+- Compliance inventory scripts checking Defender status.
+tuning:
+- Tune or allowlist at the child rule level (5669).
+known_evasions:
+- Native WMI/registry reads from custom binaries without CLI invocations.
+test_events:
+  positive: phase3.5844.positive
+  negative: phase3.5844.negative
+confidence_rationale: 'High precision (~88%-92%): inherits precision from tuned T1518.001 child rule.'

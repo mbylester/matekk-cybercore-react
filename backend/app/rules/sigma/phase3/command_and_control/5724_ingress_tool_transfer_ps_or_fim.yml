@@ -1,0 +1,68 @@
+title: Ingress tool transfer via PowerShell download or untrusted executable drop
+id: 57240000-0000-4000-8000-000000005724
+rule_id: 5724
+description: Detects PowerShell EventID 4104 remote payload downloads or Sysmon EventID
+  11 drops of executables/scripts into user-writable directories by transfer utilities.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1105/
+falsepositives:
+- Developer package managers or authorized software updaters downloading into Temp.
+tags:
+- attack.t1105
+level: high
+logsource:
+  product: windows
+  service: powershell
+  category: ps_script
+detection:
+  selection_ps_dl:
+    EventID: '4104'
+    ScriptBlockText|contains:
+    - DownloadFile(
+    - Start-BitsTransfer
+    - Invoke-WebRequest
+  selection_ps_exec:
+    ScriptBlockText|contains:
+    - .exe
+    - .dll
+    - .ps1
+    - \Users\Public\
+    - \AppData\
+    - \ProgramData\
+    - \Windows\Temp\
+  selection_fim:
+    EventID: '11'
+    Image|endswith:
+    - \powershell.exe
+    - \curl.exe
+    - \bitsadmin.exe
+    - \certutil.exe
+    TargetFilename|contains:
+    - \Users\Public\
+    - \AppData\
+    - \ProgramData\
+    - \Windows\Temp\
+  condition: (selection_ps_dl and selection_ps_exec) or selection_fim
+mitre:
+  id: T1105
+  name: Ingress Tool Transfer
+required_fields:
+- EventID
+severity_rationale:
+- Multi-channel ingress detection catches PowerShell downloads and Sysmon file drops
+  even when curl/certutil CLI flags are obfuscated.
+benign_explanations:
+- Legitimate admin scripts downloading signed installers to Temp.
+tuning:
+- Correlate with service persistence (correlation rule 9208).
+known_evasions:
+- Custom C++ WinHTTP/WinINet downloaders writing to non-monitored paths.
+test_events:
+  positive: phase3.5724.positive
+  negative: phase3.5724.negative
+confidence_rationale: 'High precision & recall: pairs PowerShell download primitives
+  with Sysmon EventID 11 file drops.'

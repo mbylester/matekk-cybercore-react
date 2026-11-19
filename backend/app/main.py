@@ -8,17 +8,28 @@ from datetime import datetime, timezone
 import logging
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 
 from .api.routes.dashboard import broadcast
 from .api.routes.router import router
-from .core.config import EVENT_RETENTION_DAYS, METRICS_TOKEN
+from .core.config import (
+    CORS_ALLOW_ORIGINS,
+    EVENT_RETENTION_DAYS,
+    METRICS_TOKEN,
+    SIMULATED_ATTACKS_ENABLED,
+)
 from .core.observability import (
     configure_json_logging,
     configure_optional_observability,
     request_context,
     request_id_context,
     trace_id_context,
+)
+from .core.rate_limit import (
+    AUTH_RATE_LIMIT_ENABLED,
+    auth_rate_limiter,
+    client_identity,
 )
 from .data.mock_store import state
 from .queue.redis_stream import (
@@ -30,6 +41,15 @@ from .queue.redis_stream import (
     run_event_queue_worker,
 )
 from .repositories import database
+from .services.simulator import (
+    SIMULATED_ATTACKER_IP,
+    SIMULATED_ATTACKER_IPS,
+    SIMULATED_TARGET_IP,
+    SIMULATION_HOSTNAME,
+    SIMULATION_INTERVAL_SECONDS,
+    run_simulated_attack_cycle,
+    scenario_count,
+)
 from .repositories.evidence_repository import purge_expired_evidence
 from .services.metrics import (
     API_READY,
@@ -80,6 +100,29 @@ async def _event_retention_loop():
             record_job("retention", "failure")
             logger.exception("Ingested-event retention cleanup failed")
         await asyncio.sleep(24 * 60 * 60)
+
+
+async def _simulated_attack_loop():
+    scenario_index = 0
+    while True:
+        try:
+            result = await asyncio.to_thread(
+                run_simulated_attack_cycle, scenario_index
+            )
+            logger.info(
+                "Synthetic-only detection cycle completed: %s events, %s alerts, "
+                "scenario=%s, attacker=%s, target=%s",
+                result["events"],
+                result["alerts"],
+                result["scenario"],
+                result["attacker"],
+                result["target"],
+            )
+        except Exception:
+            logger.exception("Synthetic detection cycle failed")
+        else:
+            scenario_index = (scenario_index + 1) % scenario_count()
+        await asyncio.sleep(SIMULATION_INTERVAL_SECONDS)
 
 
 async def _evidence_retention_scheduler():
@@ -187,6 +230,8 @@ async def lifespan(_app: FastAPI):
         asyncio.create_task(_soar_worker_loop()),
         asyncio.create_task(_soar_expiry_loop()),
     ]
+    if SIMULATED_ATTACKS_ENABLED:
+        tasks.append(asyncio.create_task(_simulated_attack_loop()))
     worker_stop = threading.Event()
     worker_thread = None
     maintenance_thread = None
@@ -224,9 +269,45 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="MATEKK CYBERCORE API", lifespan=lifespan)
+if CORS_ALLOW_ORIGINS:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(CORS_ALLOW_ORIGINS),
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+        expose_headers=["Content-Disposition", "X-Request-ID"],
+        max_age=600,
+    )
 app.include_router(router)
 configure_json_logging()
 configure_optional_observability(app)
+
+
+@app.middleware("http")
+async def auth_rate_limit(request: Request, call_next):
+    """Reject locked-out clients before auth work runs; count 401s as failures."""
+    if not AUTH_RATE_LIMIT_ENABLED or request.url.path in {"/health", "/api/health", "/ready", "/api/ready"}:
+        return await call_next(request)
+    client = client_identity(request)
+    wait = auth_rate_limiter.retry_after(client)
+    if wait:
+        logger.warning("Auth rate limit lockout active client=%s retry_after=%ss", client, wait)
+        return JSONResponse(
+            status_code=429,
+            content={"error": "Too many failed authentication attempts"},
+            headers={"Retry-After": str(wait)},
+        )
+    response = await call_next(request)
+    if response.status_code == 401:
+        lockout = auth_rate_limiter.record_failure(client)
+        if lockout:
+            logger.warning(
+                "Auth rate limit triggered client=%s lockout=%ss", client, lockout
+            )
+    elif response.status_code < 400:
+        auth_rate_limiter.record_success(client)
+    return response
 
 
 @app.middleware("http")
@@ -277,6 +358,15 @@ def health():
         "ok": True,
         "ready": dependencies_ready,
         "database_available": database_available,
+        "simulation": {
+            "enabled": SIMULATED_ATTACKS_ENABLED,
+            "interval_seconds": SIMULATION_INTERVAL_SECONDS,
+            "mode": "synthetic events only",
+            "attacker_ip": SIMULATED_ATTACKER_IP,
+            "attacker_ips": SIMULATED_ATTACKER_IPS,
+            "target_hostname": SIMULATION_HOSTNAME,
+            "target_ip": SIMULATED_TARGET_IP,
+        },
     }
     if REDIS_EVENT_QUEUE_ENABLED:
         raw_queue = queue_status()

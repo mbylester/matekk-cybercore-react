@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Grid, Box, Typography, Tabs, Tab, Stack, TextField, MenuItem, Chip, Button } from "@mui/material";
+import { Dialog, DialogTitle, DialogContent } from "@mui/material";
 import Layout from "../components/Layout.jsx";
 import DataSourceNotice from "../components/DataSourceNotice.jsx";
 import NetworkMap from "../components/NetworkMap.jsx";
@@ -17,6 +18,7 @@ import FlagIcon from "@mui/icons-material/OutlinedFlag";
 import ShieldIcon from "@mui/icons-material/ShieldOutlined";
 import SearchIcon from "@mui/icons-material/SearchOutlined";
 import EntityIcon from "@mui/icons-material/OpenInNewRounded";
+import CloseIcon from "@mui/icons-material/CloseRounded";
 
 const FEATURES = [
   { title: "Perimeter Monitoring", desc: "Firewall and IDS/IPS telemetry streamed into the SIEM for real-time correlation against known attacker infrastructure.", icon: "◆" },
@@ -30,9 +32,10 @@ export default function ThreatMap({ onOpenPalette }) {
   const [geo, setGeo] = useState({ target: null, origins: [] });
   const [tab, setTab] = useState(0);
   const [sev, setSev] = useState("all");
+  const [selectedOrigin, setSelectedOrigin] = useState(null);
+  const [mapExpanded, setMapExpanded] = useState(false);
   const [type, setType] = useState("all");
   const [query, setQuery] = useState("");
-  const [selectedOrigin, setSelectedOrigin] = useState(null);
   const [selectedNode, setSelectedNode] = useState(null);
   const { connected } = useLiveConnection();
   const { lines } = useLiveEvents();
@@ -88,7 +91,7 @@ export default function ThreatMap({ onOpenPalette }) {
                     InputProps={{ startAdornment: <SearchIcon sx={{ mr: 1, color: colors.textFaint, fontSize: 18 }} /> }} sx={{ width: { xs: "100%", sm: 210 } }} />
                 </Stack>
               </Stack>
-              <GeoMap uid="big" origins={origins} target={geo.target} onSelect={setSelectedOrigin} />
+              <GeoMap uid="big" origins={origins} target={geo.target} onSelect={setSelectedOrigin} selectedId={activeOrigin?.id} controls onExpand={() => setMapExpanded(true)} />
               {activeOrigin && (
                 <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ sm: "center" }} justifyContent="space-between" gap={1} sx={{ mt: 1.4, pt: 1.2, borderTop: `1px solid ${colors.panelBorder}` }}>
                   <Box>
@@ -102,15 +105,18 @@ export default function ThreatMap({ onOpenPalette }) {
           </Grid>
           <Grid item xs={12} lg={4}>
             <Panel title="Top Attack Origins" meta={`${sorted.length} shown`}>
-              {sorted.map(o => (
-                <Box key={o.id} onClick={() => setSelectedOrigin(o)} sx={{ mb: 1, p: "7px 9px", borderRadius: "8px", cursor: "pointer", border: `1px solid ${activeOrigin?.id === o.id ? colors.accent : "transparent"}`, "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.07)" } }}>
-                  <Stack direction="row" justifyContent="space-between" alignItems="center">
-                    <Typography sx={{ fontSize: 13, fontWeight: 700 }}>{o.country}</Typography>
-                    <Pill label={o.type} color={sevColor(o.severity)} />
-                  </Stack>
-                  <Bar value={o.count} max={Math.max(...geo.origins.map(x => x.count))} color={sevColor(o.severity)} />
-                </Box>
-              ))}
+              <Box aria-label="Scrollable attack origins" sx={{ maxHeight: { xs: 280, md: 360 }, overflowY: "auto", pr: 0.5, overscrollBehavior: "contain" }}>
+                {sorted.map(o => (
+                  <Box key={o.id} onClick={() => setSelectedOrigin(o)} sx={{ mb: 1, p: "7px 9px", borderRadius: "8px", cursor: "pointer", border: `1px solid ${activeOrigin?.id === o.id ? colors.accent : "transparent"}`, "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.07)" } }}>
+                    <Stack direction="row" justifyContent="space-between" alignItems="center">
+                      <Typography sx={{ fontSize: 13, fontWeight: 700 }}>{o.country}</Typography>
+                      <Pill label={o.type} color={sevColor(o.severity)} />
+                    </Stack>
+                    <Bar value={o.count} max={Math.max(...geo.origins.map(x => x.count))} color={sevColor(o.severity)} />
+                  </Box>
+                ))}
+                {!sorted.length && <Typography sx={{ py: 2, fontSize: 12, color: colors.textFaint, textAlign: "center" }}>No origins match the filters.</Typography>}
+              </Box>
             </Panel>
           </Grid>
           <Grid item xs={12} md={5}>
@@ -162,6 +168,52 @@ export default function ThreatMap({ onOpenPalette }) {
           ))}
         </Grid>
       </Panel>
+
+      <Dialog fullScreen open={mapExpanded} onClose={() => setMapExpanded(false)}>
+        <DialogTitle sx={{ px: { xs: 1.5, md: 3 }, py: 1.3, borderBottom: `1px solid ${colors.panelBorder}`, bgcolor: colors.bgSoft }}>
+          <Stack direction="row" alignItems="center" justifyContent="space-between" gap={2}>
+            <Box sx={{ minWidth: 0 }}>
+              <Stack direction="row" alignItems="center" gap={1}>
+                <Box sx={{ width: 7, height: 7, borderRadius: "50%", bgcolor: connected ? colors.ok : colors.textFaint, boxShadow: connected ? `0 0 9px ${colors.ok}` : "none" }} />
+                <Typography sx={{ fontSize: 10, letterSpacing: "0.12em", color: colors.accent, fontWeight: 800 }}>GEOINT / GLOBAL OPERATIONS</Typography>
+              </Stack>
+              <Typography noWrap sx={{ fontSize: { xs: 15, md: 18 }, fontWeight: 700, mt: 0.3 }}>Attack origin analysis</Typography>
+            </Box>
+            <Stack direction="row" alignItems="center" gap={1}>
+              <Chip size="small" label={`${origins.length} origins`} variant="outlined" sx={{ display: { xs: "none", sm: "flex" }, borderColor: colors.panelBorder, color: colors.textDim }} />
+              <Button aria-label="Close expanded threat map" size="small" startIcon={<CloseIcon />} onClick={() => setMapExpanded(false)}>Close map</Button>
+            </Stack>
+          </Stack>
+        </DialogTitle>
+        <DialogContent sx={{ px: { xs: 1, md: 2 }, py: 1.5, bgcolor: colors.bg }}>
+          <Grid container spacing={1.5} sx={{ height: { md: "calc(100dvh - 92px)" } }}>
+            <Grid item xs={12} md={9} sx={{ height: { xs: "auto", md: "100%" } }}>
+              <GeoMap uid="expanded" origins={origins} target={geo.target} onSelect={setSelectedOrigin} selectedId={activeOrigin?.id} controls height={{ xs: "55vh", md: "100%" }} />
+            </Grid>
+            <Grid item xs={12} md={3} sx={{ height: { xs: "auto", md: "100%" }, overflowY: "auto" }}>
+              <Panel title="Origin telemetry" meta="Highest event volume first" sx={{ height: "100%" }}>
+                <Stack gap={0.7}>
+                  {sorted.map((origin, index) => (
+                    <Button key={origin.id} onClick={() => setSelectedOrigin(origin)} color="inherit" sx={{ display: "flex", alignItems: "center", justifyContent: "flex-start", gap: 1, p: 1, minWidth: 0, borderRadius: "7px", border: `1px solid ${activeOrigin?.id === origin.id ? colors.accent : colors.panelBorder}`, bgcolor: activeOrigin?.id === origin.id ? "rgba(var(--accent-rgb),0.08)" : "transparent", textAlign: "left", textTransform: "none" }}>
+                      <Typography sx={{ width: 20, flex: "none", fontSize: 10, fontFamily: "ui-monospace, Consolas, monospace", color: colors.textFaint }}>{String(index + 1).padStart(2, "0")}</Typography>
+                      <Box sx={{ minWidth: 0, flex: 1 }}>
+                        <Typography noWrap sx={{ fontSize: 12, fontWeight: 700 }}>{origin.city}, {origin.country}</Typography>
+                        <Typography noWrap sx={{ fontSize: 10.5, color: colors.textFaint }}>{origin.type} · {origin.topIp}</Typography>
+                      </Box>
+                      <Typography sx={{ fontSize: 11, fontWeight: 800, color: sevColor(origin.severity) }}>{origin.count}</Typography>
+                    </Button>
+                  ))}
+                  {!sorted.length && <Typography sx={{ fontSize: 12, color: colors.textFaint, py: 2, textAlign: "center" }}>No origins match the active filters.</Typography>}
+                </Stack>
+                <Box sx={{ mt: 1.5, p: 1, borderTop: `1px solid ${colors.panelBorder}` }}>
+                  <Typography sx={{ fontSize: 9.5, color: colors.warn, fontWeight: 800, letterSpacing: "0.08em" }}>SIMULATED GEO-IP DATA</Typography>
+                  <Typography sx={{ fontSize: 10.5, color: colors.textFaint, mt: 0.4 }}>Origin locations and counts are illustrative, not live geolocation.</Typography>
+                </Box>
+              </Panel>
+            </Grid>
+          </Grid>
+        </DialogContent>
+      </Dialog>
     </Layout>
   );
 }

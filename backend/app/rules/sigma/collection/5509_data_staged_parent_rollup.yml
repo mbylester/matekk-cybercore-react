@@ -1,0 +1,45 @@
+title: Data Staged Parent Technique Roll-Up
+id: 5de5ac08-6513-4f13-8a3c-a654b3535509
+rule_id: 5509
+description: Parent alert emitted when the local data-staging child rule correlates repeated writes into common staging directories.
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1074/
+tags:
+  - attack.t1074
+level: medium
+logsource:
+  product: windows
+  service: sysmon
+  category: file_event
+detection:
+  selection:
+    EventID: '11'
+    TargetFilename|re: '^[A-Za-z]:\\(Windows\\Temp|Users\\Public|ProgramData|Users\\[^\\]+\\AppData\\Local\\Temp)\\'
+  condition: selection
+rollup_children:
+  - 5510
+mitre:
+  id: T1074
+  name: Data Staged
+required_fields:
+  - EventID
+  - TargetFilename
+  - ProcessGuid
+severity_rationale:
+  - The parent alert summarizes repeated local staging-file creation; file creation alone does not establish that the content was collected or exfiltrated.
+benign_explanations:
+  - Installers, updaters, browsers, backup software, developer builds, and approved RMM tools use temporary and public staging directories.
+falsepositives:
+  - Installers, updaters, backup agents, developer tools, and approved RMM tools.
+tuning:
+  - Preserve the child rule and process identity in evidence; baseline signer, process image, host role, and directory before tuning.
+known_evasions:
+  - Alternate staging directories, direct writes to unusual extensions, or bypassing Sysmon file-create collection may evade this rule.
+test_events:
+  positive: collection.5509.positive
+  negative: collection.5509.negative
+confidence_rationale: Low confidence because Sysmon Event 11 records file creation, not the preceding reads or file contents.

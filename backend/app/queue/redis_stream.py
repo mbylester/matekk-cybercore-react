@@ -1599,6 +1599,10 @@ def process_event_batch(
         synthetic: bool,
         user_name: str | None = None,
         threat_intel_matches: list[dict[str, Any]] | None = None,
+        mitre_technique: str | None = None,
+        matched_fields: dict[str, Any] | None = None,
+        matched_events: list[dict[str, Any]] | None = None,
+        confidence: str | None = None,
     ) -> None:
         if event_id and f"EventID={event_id}" not in log:
             log = f"{log}; EventID={event_id}"
@@ -1613,11 +1617,18 @@ def process_event_batch(
                 "level": level,
                 "description": description,
                 "source_ip": source_ip,
+                "event_id": event_id,
+                "synthetic": synthetic,
+                "user_name": user_name,
                 "log": log,
                 "event_id": event_id or None,
                 "synthetic": synthetic,
                 "user_name": user_name,
                 "threat_intel_matches": threat_intel_matches,
+                "mitre_technique": mitre_technique,
+                "matched_fields": matched_fields,
+                "matched_events": matched_events,
+                "confidence": confidence,
             }
         )
 
@@ -1666,6 +1677,10 @@ def process_event_batch(
                 alert["source_ip"], alert["log"], alert["event_id"],
                 alert["synthetic"], alert.get("user_name"),
                 alert.get("threat_intel_matches"),
+                alert.get("mitre_technique"),
+                alert.get("matched_fields"),
+                alert.get("matched_events"),
+                alert.get("confidence"),
             )
 
     return {"received": len(events), "alerts": alerts, "agent_id": agent_id, "hostname": hostname}

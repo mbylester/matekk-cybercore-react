@@ -1,4 +1,5 @@
 import asyncio
+import ipaddress
 import math
 import random
 from collections import Counter
@@ -28,6 +29,9 @@ class SearchRequest(BaseModel):
     source_type: str | None = Field(default=None, max_length=32)
     event_id: str | None = Field(default=None, max_length=64)
     record_type: Literal["all", "events", "alerts"] = "all"
+    attack_types: Literal[
+        "recon", "lateral_movement", "privilege_escalation", "exfiltration"
+    ] | None = None
     limit: int = Field(default=50, ge=1, le=100)
     offset: int = Field(default=0, ge=0, le=10000)
 
@@ -53,6 +57,8 @@ class CreateCaseRequest(BaseModel):
 
     title: str | None = Field(default=None, max_length=128)
     severity: Literal["low", "medium", "high", "critical"] = "medium"
+    summary: str | None = Field(default=None, max_length=10000)
+    owner: str | None = Field(default=None, max_length=64)
 
 
 class UpdateAlertRequest(BaseModel):
@@ -67,6 +73,9 @@ class UpdateCaseRequest(BaseModel):
     status: str | None = None
     owner: str | None = Field(default=None, max_length=64)
     note: str | None = Field(default=None, max_length=10000)
+    title: str | None = Field(default=None, max_length=128)
+    severity: Literal["low", "medium", "high", "critical"] | None = None
+    summary: str | None = Field(default=None, max_length=10000)
 
 
 class LinkAlertRequest(BaseModel):
@@ -117,6 +126,10 @@ def _frontend_alert(alert: dict[str, Any]) -> dict[str, Any]:
         "source": "Detection Agent",
         "synthetic": bool(alert.get("synthetic", False)),
         "event_id": alert.get("event_id"),
+        "mitre_technique": alert.get("mitre_technique"),
+        "matched_fields": alert.get("matched_fields", {}),
+        "matched_events": alert.get("matched_events", []),
+        "confidence": alert.get("confidence"),
         "caseId": alert.get("case_id"),
         "time": alert["ts"],
         "evidence": alert["log"],
@@ -249,7 +262,13 @@ async def create_case(
     title = (body.title or "").strip()
     if not title:
         raise HTTPException(status_code=400, detail="title required")
-    case = database.create_case(title, body.severity, actor)
+    case = database.create_case(
+        title,
+        body.severity,
+        actor,
+        summary=body.summary,
+        owner=body.owner.strip() if body.owner else None,
+    )
     await broadcast("feed", {
         "tag": "iris", "level": "", "text": f"Case {case['id']} created: {title}", "ts": _now_iso()
     })
@@ -270,6 +289,9 @@ async def update_case(
         status=body.status,
         owner=body.owner,
         note=body.note,
+        title=body.title,
+        severity=body.severity,
+        summary=body.summary,
     )
     if case is None:
         raise HTTPException(status_code=404, detail="not found")
@@ -334,7 +356,16 @@ def get_csf():
 @router.get("/network")
 def get_network():
     state = database.get_application_state()
-    return {"nodes": state["networkNodes"], "links": state["networkLinks"]}
+    nodes = [
+        node for node in state["networkNodes"]
+        if node["label"].casefold() not in {"splunk", "iris"}
+    ]
+    node_ids = {node["id"] for node in nodes}
+    links = [
+        link for link in state["networkLinks"]
+        if all(node_id in node_ids for node_id in link)
+    ]
+    return {"nodes": nodes, "links": links}
 
 
 @router.post("/search")
@@ -356,6 +387,7 @@ def search(body: SearchRequest):
         source_type=body.source_type,
         event_id=body.event_id,
         record_type=body.record_type,
+        attack_types=body.attack_types,
         limit=body.limit,
         offset=body.offset,
     )
@@ -461,6 +493,14 @@ def get_entity(value: str):
     keys = {normalized}
     if asset:
         keys.update({asset["ip"].lower(), asset["hostname"].lower()})
+    try:
+        ip_scope = (
+            "public"
+            if ipaddress.ip_address(normalized).is_global
+            else "non_public"
+        )
+    except ValueError:
+        ip_scope = None
     related = [
         _frontend_alert(item)
         for item in database.get_alerts()
@@ -479,6 +519,7 @@ def get_entity(value: str):
         "alerts": related,
         "risk": risk,
         "blocked": normalized in state["blocklist"],
+        "ipScope": ip_scope,
     }
 
 

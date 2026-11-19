@@ -1,0 +1,59 @@
+title: Suspicious Compiled HTML Help payload execution via hh.exe
+id: 56250000-0000-4000-8000-000000005625
+rule_id: 5625
+description: Detects hh.exe opening a Compiled HTML (.chm) file from a remote 
+  URL or user-writable Temp/Public directory.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1218/001/
+falsepositives:
+- Users opening downloaded software help files directly from Temp.
+tags:
+- attack.t1218.001
+level: high
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: process_creation
+detection:
+  selection_img:
+    EventID:
+    - '4688'
+    - '1'
+    Image|endswith: \hh.exe
+  selection_chm:
+    CommandLine|contains: .chm
+  selection_source:
+    CommandLine|contains:
+    - http://
+    - https://
+    - \Temp\
+    - \Users\Public\
+  condition: selection_img and selection_chm and selection_source
+mitre:
+  id: T1218.001
+  name: Compiled HTML File
+required_fields:
+- EventID
+- Image
+- CommandLine
+severity_rationale:
+- Malicious CHM files embed ActiveX/HTML script payloads executed under the 
+  trusted signed Windows binary hh.exe.
+benign_explanations:
+- Legacy application help manual opened from temporary extraction folder.
+tuning:
+- Correlate with child process creation (cmd.exe or powershell.exe spawned by 
+  hh.exe).
+known_evasions:
+- Executing CHM from non-Temp directories.
+test_events:
+  positive: phase3.5625.positive
+  negative: phase3.5625.negative
+confidence_rationale: 'High confidence: hh.exe loading remote or Temp-staged .chm
+  files is a known proxy execution vector.'

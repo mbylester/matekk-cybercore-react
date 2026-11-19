@@ -17,12 +17,15 @@ import { detectionAgentApi } from "../api/client.js";
 import { useLiveConnection } from "../context/LiveContext.jsx";
 import { colors } from "../theme.js";
 
+const MONITORING_HOST =
+  typeof window !== "undefined" ? window.location.hostname : "localhost";
+
 const MONITORING_LINKS = [
-  { name: "Grafana dashboard", description: "API, queue, ingest, search, and evidence panels", href: "http://localhost:3000/d/matekk-operations/matekk-cybercore-operations" },
-  { name: "Prometheus", description: "Scrape targets, live metrics, and alert rules", href: "http://localhost:9090" },
-  { name: "Loki logs", description: "Open Grafana Explore and select the Loki data source", href: "http://localhost:3000/explore" },
-  { name: "Tempo traces", description: "Open Grafana Explore and select the Tempo data source", href: "http://localhost:3000/explore" },
-  { name: "SeaweedFS S3 endpoint", description: "Private evidence object storage on localhost:8333", href: "http://localhost:8333" }
+  { name: "Grafana dashboard", description: "API, queue, ingest, search, and evidence panels", href: `http://${MONITORING_HOST}:3000/d/matekk-operations/matekk-cybercore-operations` },
+  { name: "Prometheus", description: "Scrape targets, live metrics, and alert rules", href: `http://${MONITORING_HOST}:9090` },
+  { name: "Loki logs", description: "Open Grafana Explore and select the Loki data source", href: `http://${MONITORING_HOST}:3000/explore` },
+  { name: "Tempo traces", description: "Open Grafana Explore and select the Tempo data source", href: `http://${MONITORING_HOST}:3000/explore` },
+  { name: "SeaweedFS S3 endpoint", description: `Private evidence object storage on ${MONITORING_HOST}:8333`, href: `http://${MONITORING_HOST}:8333` }
 ];
 
 function ServiceStatus({ label, ready, detail }) {

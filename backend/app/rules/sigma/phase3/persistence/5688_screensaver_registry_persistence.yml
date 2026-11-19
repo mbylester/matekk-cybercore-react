@@ -1,0 +1,45 @@
+title: Windows screensaver registry persistence via SCRNSAVE.EXE
+id: 56880000-0000-4000-8000-000000005688
+rule_id: 5688
+description: Detects Sysmon EventID 13 modifications to Control Panel\Desktop\SCRNSAVE.EXE
+  used to execute an arbitrary binary when the user session becomes idle.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1546/002/
+falsepositives:
+- Group Policy or user changes to corporate screensavers.
+tags:
+- attack.t1546.002
+level: medium
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection_reg:
+    EventID: '13'
+    TargetObject|endswith: \Control Panel\Desktop\SCRNSAVE.EXE
+  condition: selection_reg
+mitre:
+  id: T1546.002
+  name: Screensaver
+required_fields:
+- EventID
+- TargetObject
+severity_rationale:
+- Hijacking SCRNSAVE.EXE provides stealthy user-context persistence triggered by idle
+  timeouts.
+benign_explanations:
+- Corporate desktop policy setting a standard .scr file in System32.
+tuning:
+- Exclude standard System32 screensaver paths if managed via GPO.
+known_evasions:
+- Using Run keys or Scheduled Tasks instead.
+test_events:
+  positive: phase3.5688.positive
+  negative: phase3.5688.negative
+confidence_rationale: 'High confidence: SCRNSAVE.EXE is rarely changed on modern enterprise
+  workstations.'

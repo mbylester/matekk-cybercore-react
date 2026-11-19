@@ -10,8 +10,8 @@ async function authorizedFetch(path, options = {}) {
   return fetch(`${BASE}${path}`, { ...options, headers });
 }
 
-async function get(path) {
-  const res = await authorizedFetch(path);
+async function get(path, options = {}) {
+  const res = await authorizedFetch(path, options);
   if (!res.ok) throw new Error(`GET ${path} failed: ${res.status}`);
   return res.json();
 }
@@ -28,7 +28,7 @@ async function patch(path, body) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body)
   });
-  if (!res.ok) throw new Error(`PATCH ${path} failed: ${res.status}`);
+  if (!res.ok) throw new Error(`PATCH ${path} failed: ${await postErrorMessage(res)}`);
   return res.json();
 }
 
@@ -133,7 +133,7 @@ export const api = {
   getAlertHistory: (id) => get(`/alerts/${id}/history`),
   getAuditLog: (limit = 100) => get(`/audit?limit=${limit}`),
   mitre: () => get("/mitre"),
-  detectionCoverage: () => get("/detection/coverage"),
+  detectionCoverage: () => get("/detection/coverage", { cache: "no-store" }),
   detectionOperations: () => get("/detection/operations"),
   reconTelemetry: (afterId = null, limit = 500) => get(`/recon/telemetry?limit=${limit}${afterId === null ? "" : `&after_id=${afterId}`}`),
   detectionFeedback: alertId => get(`/detection/alerts/${alertId}/feedback`),
@@ -141,6 +141,7 @@ export const api = {
   reviewDetectionFeedback: (id, body) => put(`/detection/feedback/${id}/review`, body),
   iocs: () => get("/iocs"),
   assets: () => get("/assets"),
+  networkInventory: () => get("/network-inventory", { cache: "no-store" }),
   playbooks: () => get("/playbooks"),
   togglePlaybook: (id) => post(`/playbooks/${id}/toggle`),
   analysts: () => get("/analysts"),
@@ -151,7 +152,33 @@ export const api = {
   }),
   stats: () => get("/stats"),
   alerts: () => get("/alerts"),
+  runAttackerDetection: (includeSynthetic = false) => post(
+    `/detection-agent/run?include_synthetic=${includeSynthetic}`
+  ),
+  attackerHistory: (includeSynthetic = false) => get(
+    `/detection-agent/history?include_synthetic=${includeSynthetic}`
+  ),
+  updateAttackerMitigation: (sourceIp, stepId, status) => patch(
+    `/detection-agent/mitigations/${encodeURIComponent(sourceIp)}`,
+    { stepId, status }
+  ),
+  requestAttackerApproval: (sourceIp, body) => post(`/detection-agent/approvals/${encodeURIComponent(sourceIp)}`, body),
+  reviewAttackerApproval: (sourceIp, approvalId, body) => patch(
+    `/detection-agent/approvals/${encodeURIComponent(sourceIp)}/${encodeURIComponent(approvalId)}`,
+    body
+  ),
   cases: () => get("/cases"),
+  case: (id) => get(`/cases/${id}`),
+  updateCase: (id, data) => patch(`/cases/${id}`, data),
+  addCaseNote: (id, data) => post(`/cases/${id}/notes`, data),
+  createCaseTask: (id, data) => post(`/cases/${id}/tasks`, data),
+  updateCaseTask: (id, taskId, data) => patch(`/cases/${id}/tasks/${taskId}`, data),
+  deleteCaseTask: (id, taskId) => del(`/cases/${id}/tasks/${taskId}`),
+  uploadCaseAttachment: (id, file) => upload(`/cases/${id}/attachments`, file),
+  deleteCaseAttachment: (id, attachmentId) => del(`/cases/${id}/attachments/${attachmentId}`),
+  caseAttachmentUrl: (id, attachmentId) => `${BASE}/cases/${id}/attachments/${attachmentId}`,
+  linkAlertToCase: (id, alertId) => post(`/cases/${id}/alerts/${encodeURIComponent(alertId)}`),
+  unlinkAlertFromCase: (id, alertId) => del(`/cases/${id}/alerts/${encodeURIComponent(alertId)}`),
   volume: () => get("/volume"),
   csf: () => get("/csf"),
   network: () => get("/network"),
@@ -186,7 +213,19 @@ export const detectionAgentApi = {
     return { ...payload, httpStatus: response.status };
   },
   agents: () => get("/detection/agents"),
-  alerts: (synthetic = false) => get(`/detection/alerts?synthetic=${synthetic}`)
+  alerts: (filters = {}) => {
+    const query = new URLSearchParams();
+    const alertFilters = typeof filters === "boolean"
+      ? { include_synthetic: filters }
+      : filters;
+    Object.entries(alertFilters).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== "") {
+        query.set(key, String(value));
+      }
+    });
+    const suffix = query.toString();
+    return get(`/detection/alerts${suffix ? `?${suffix}` : ""}`);
+  }
 };
 
 /**

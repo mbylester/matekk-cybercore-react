@@ -51,8 +51,14 @@ transformations:
       RemoteAddress: src_ip
       DestinationIp: dst_ip
       DestinationPort: dst_port
+      dst_port: dst_port
       Direction: direction
       TargetFilename: file_path
+      ObjectName: object_name
+      ObjectType: object_type
+      AccessMask: access_mask
+      RelativeTargetName: relative_target_name
+      ShareName: share_name
       ProcessId: process_id
       ParentProcessId: parent_process_id
       ProcessGuid: process_guid
@@ -84,3 +90,5 @@ transformations:
       EmailURL: email_url
       EmailSubject: email_subject
       EmailBody: email_body
+      ImageLoaded: image_loaded
+      Details: details

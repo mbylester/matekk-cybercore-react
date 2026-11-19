@@ -5,23 +5,14 @@ import { fileURLToPath } from "node:url";
 export default defineConfig(({ mode }) => {
   const envDir = fileURLToPath(new URL("../", import.meta.url));
   const env = loadEnv(mode, envDir, "FASTAPI_TARGET");
-  const apiTarget = process.env.FASTAPI_TARGET || env.FASTAPI_TARGET || "http://127.0.0.1:8000";
-
   return {
     plugins: [react()],
     server: {
-      host: "0.0.0.0",
+      host: "127.0.0.1",
       port: 5173,
       proxy: {
-        "/api": {
-          target: apiTarget,
-          changeOrigin: true
-        }
+        "/api": process.env.FASTAPI_TARGET || env.FASTAPI_TARGET || "http://127.0.0.1:8000"
       }
-    },
-    preview: {
-      host: "0.0.0.0",
-      port: 4173
     }
   };
 });

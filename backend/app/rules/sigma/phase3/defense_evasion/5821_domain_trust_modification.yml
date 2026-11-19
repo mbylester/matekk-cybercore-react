@@ -1,0 +1,55 @@
+title: Active Directory Domain Trust Modification
+id: 58210000-0000-4000-8000-000000005821
+rule_id: 5821
+description: Detects netdom trust, New-ADTrust, or Set-ADTrust commands used to create or modify Active Directory forest/domain trusts.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1484/002/
+falsepositives:
+- Authorized Active Directory forest trust setup during M&A or lab provisioning.
+tags:
+- attack.t1484.002
+level: critical
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: process_creation
+detection:
+  selection_netdom:
+    EventID:
+    - '4688'
+    - '1'
+    Image|endswith: \netdom.exe
+    CommandLine|contains: ' trust '
+  selection_ps_cli:
+    EventID:
+    - '4688'
+    - '1'
+    CommandLine|contains:
+    - New-ADTrust
+    - Set-ADTrust
+    - Set-ADForest
+  condition: selection_netdom or selection_ps_cli
+mitre:
+  id: T1484.002
+  name: Domain Trust Modification
+required_fields:
+- EventID
+- CommandLine
+severity_rationale:
+- Establishing rogue AD domain/forest trusts grants persistent cross-domain access and SID filtering bypasses.
+benign_explanations:
+- Planned AD infrastructure trust changes by Domain Admins.
+tuning:
+- Allowlist dedicated DC/PAW hosts during scheduled trust maintenance.
+known_evasions:
+- Direct LDAP trustedDomain object creation without netdom/PowerShell.
+test_events:
+  positive: phase3.5821.positive
+  negative: phase3.5821.negative
+confidence_rationale: 'High precision (~92%-95%): domain trust modifications are extremely rare on production endpoints.'

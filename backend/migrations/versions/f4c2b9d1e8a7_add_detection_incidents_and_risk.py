@@ -1,4 +1,4 @@
-"""Persist correlation incidents and decaying entity risk.
+﻿"""Persist correlation incidents and decaying entity risk.
 
 Revision ID: f4c2b9d1e8a7
 Revises: d193ab64e8c0
@@ -60,7 +60,7 @@ def upgrade() -> None:
         sa.Column(
             "updated_at",
             sa.DateTime(timezone=True),
-            server_default=sa.func.now(),
+            server_default=sa.text("CURRENT_TIMESTAMP"),
             nullable=False,
         ),
         sa.PrimaryKeyConstraint("id"),
@@ -101,3 +101,4 @@ def downgrade() -> None:
     )
     op.drop_index("ix_detection_incidents_host_last_seen", table_name="detection_incidents")
     op.drop_table("detection_incidents")
+

@@ -1,0 +1,60 @@
+title: JScript or HTML Application (HTA) script execution via WSH/mshta
+id: 57290000-0000-4000-8000-000000005729
+rule_id: 5729
+description: Detects wscript.exe, cscript.exe, or mshta.exe executing .js/.jse scripts
+  or inline ActiveXObject/WScript.Shell/javascript payloads.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1059/007/
+falsepositives:
+- Rare legacy enterprise JScript administrative scripts.
+tags:
+- attack.t1059.007
+level: high
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: process_creation
+detection:
+  selection_img:
+    EventID:
+    - '4688'
+    - '1'
+    Image|endswith:
+    - \wscript.exe
+    - \cscript.exe
+    - \mshta.exe
+  selection_js:
+    CommandLine|contains:
+    - .js
+    - .jse
+    - ActiveXObject
+    - WScript.Shell
+    - 'javascript:'
+  condition: selection_img and selection_js
+mitre:
+  id: T1059.007
+  name: JavaScript
+required_fields:
+- EventID
+- Image
+- CommandLine
+severity_rationale:
+- JScript/HTA initial access and LOLBin execution via wscript/cscript/mshta is a common
+  red-team delivery technique.
+benign_explanations:
+- Legacy internal Windows JScript maintenance tools.
+tuning:
+- Exclude signed internal SYSVOL/NETLOGON scripts if applicable.
+known_evasions:
+- Executing JScript via DotNetToJScript inside regsvr32/rundll32.
+test_events:
+  positive: phase3.5729.positive
+  negative: phase3.5729.negative
+confidence_rationale: 'High precision: wscript/mshta running .js/.jse or ActiveXObject
+  is strongly suspicious on modern workstations.'

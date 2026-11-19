@@ -158,9 +158,10 @@ def test_checked_in_correlation_rules_validate():
         9227,
         9228,
         9229,
+        9230,
     }
     by_id = {rule["id"]: rule for rule in rules}
-    for rid in (9203, 9204, 9205, 9206, 9207, 9208, 9209, 9210, 9211, 9212, 9213, 9214, 9216, 9217, 9218, 9219, 9220, 9221, 9222, 9223, 9224, 9225, 9226, 9227, 9228, 9229):
+    for rid in (9203, 9204, 9205, 9206, 9207, 9208, 9209, 9210, 9211, 9212, 9213, 9214, 9216, 9217, 9218, 9219, 9220, 9221, 9222, 9223, 9224, 9225, 9226, 9227, 9228, 9229, 9230):
         assert by_id[rid]["within_seconds"] == 1200
 
 
@@ -225,3 +226,8 @@ def test_collection_read_then_stage_sequences_9224_9225_9226():
     signals_9229 = engine.observe_rule(5771, "WKSTN-18", 6120, _event("exfil"), synthetic=False)
     assert [s.rule_id for s in signals_9229] == [9229]
     assert signals_9229[0].mitre == ("T1539", "T1041")
+
+    engine.observe_rule(5923, "WKSTN-19", 7000, _event("yara"), synthetic=False)
+    signals_9230 = engine.observe_rule(5771, "WKSTN-19", 7120, _event("exfil"), synthetic=False)
+    assert [s.rule_id for s in signals_9230] == [9230]
+    assert signals_9230[0].mitre == ("T1027.002", "T1041")

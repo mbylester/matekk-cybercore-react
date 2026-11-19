@@ -5,17 +5,17 @@ T1074.002,Remote Data Staging,collection,false,false,false,gap,Unassessed: no te
 T1113,Screen Capture,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1114,Email Collection,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
 T1114.001,Local Email Collection,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
-T1114.002,Remote Email Collection,collection,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Windows
-T1114.003,Email Forwarding Rule,collection,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
+T1114.002,Remote Email Collection,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Windows
+T1114.003,Email Forwarding Rule,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
 T1115,Clipboard Data,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1123,Audio Capture,collection,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1125,Video Capture,collection,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
+T1123,Audio Capture,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
+T1125,Video Capture,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1185,Browser Session Hijacking,collection,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
 T1213,Data from Information Repositories,collection,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
 T1213.001,Confluence,collection,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
-T1213.002,Sharepoint,collection,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Windows
+T1213.002,Sharepoint,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Windows
 T1213.003,Code Repositories,collection,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
-T1530,Data from Cloud Storage,collection,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
+T1530,Data from Cloud Storage,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1557,Adversary-in-the-Middle,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Network; Windows; macOS
 T1557.001,LLMNR/NBT-NS Poisoning and SMB Relay,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
 T1557.002,ARP Cache Poisoning,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
@@ -34,16 +34,16 @@ T1001.003,Protocol Impersonation,command-and-control,false,false,false,gap,Unass
 T1008,Fallback Channels,command-and-control,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1071,Application Layer Protocol,command-and-control,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1071.001,Web Protocols,command-and-control,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1071.002,File Transfer Protocols,command-and-control,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1071.003,Mail Protocols,command-and-control,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
+T1071.002,File Transfer Protocols,command-and-control,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
+T1071.003,Mail Protocols,command-and-control,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1090,Proxy,command-and-control,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Network; Windows; macOS
 T1090.001,Internal Proxy,command-and-control,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1090.002,External Proxy,command-and-control,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1090.003,Multi-hop Proxy,command-and-control,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Network; Windows; macOS
-T1090.004,Domain Fronting,command-and-control,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
+T1090.004,Domain Fronting,command-and-control,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1092,Communication Through Removable Media,command-and-control,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1095,Non-Application Layer Protocol,command-and-control,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Network; Windows; macOS
-T1102,Web Service,command-and-control,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
+T1095,Non-Application Layer Protocol,command-and-control,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Network; Windows; macOS
+T1102,Web Service,command-and-control,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1102.001,Dead Drop Resolver,command-and-control,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1102.002,Bidirectional Communication,command-and-control,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1102.003,One-Way Communication,command-and-control,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
@@ -77,13 +77,13 @@ T1528,Steal Application Access Token,credential-access,false,false,false,gap,Una
 T1552,Unsecured Credentials,credential-access,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Containers; Linux; Network; Windows; macOS
 T1552.003,Bash History,credential-access,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; macOS
 T1552.004,Private Keys,credential-access,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; Network; Windows; macOS
-T1552.005,Cloud Instance Metadata API,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
+T1552.005,Cloud Instance Metadata API,credential-access,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1552.007,Container API,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Containers
 T1552.008,Chat Messages,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1555,Credentials from Password Stores,credential-access,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
 T1555.001,Keychain,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1555.002,Securityd Memory,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; macOS
-T1555.006,Cloud Secrets Management Stores,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
+T1555.006,Cloud Secrets Management Stores,credential-access,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1556,Modify Authentication Process,credential-access,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Network; Windows; macOS
 T1556.003,Pluggable Authentication Modules,credential-access,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; macOS
 T1556.004,Network Device Authentication,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Network
@@ -93,19 +93,19 @@ T1556.007,Hybrid Identity,credential-access,true,false,false,test missing,Unasse
 T1558,Steal or Forge Kerberos Tickets,credential-access,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1606,Forge Web Credentials,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
 T1606.001,Web Cookies,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
-T1606.002,SAML Tokens,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Windows
-T1621,Multi-Factor Authentication Request Generation,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
+T1606.002,SAML Tokens,credential-access,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Windows
+T1621,Multi-Factor Authentication Request Generation,credential-access,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
 T1006,Direct Volume Access,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
 T1014,Rootkit,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1027,Obfuscated Files or Information,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1027.001,Binary Padding,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1027.002,Software Packing,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1027.003,Steganography,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
+T1027.001,Binary Padding,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
+T1027.002,Software Packing,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
+T1027.003,Steganography,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1027.004,Compile After Delivery,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1027.005,Indicator Removal from Tools,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1027.007,Dynamic API Resolution,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
-T1027.008,Stripped Payloads,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1027.009,Embedded Payloads,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
+T1027.008,Stripped Payloads,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
+T1027.009,Embedded Payloads,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1027.010,Command Obfuscation,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1027.012,LNK Icon Smuggling,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
 T1036,Masquerading,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Containers; Linux; Windows; macOS
@@ -138,10 +138,10 @@ T1070.006,Timestomp,defense-evasion,true,false,false,test missing,Unassessed: no
 T1070.007,Clear Network Connection History and Configurations,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Network; Windows; macOS
 T1070.008,Clear Mailbox Data,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
 T1070.009,Clear Persistence,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1078.001,Default Accounts,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Containers; Linux; Windows; macOS
+T1078.001,Default Accounts,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Containers; Linux; Windows; macOS
 T1078.002,Domain Accounts,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1078.003,Local Accounts,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Containers; Linux; Network; Windows; macOS
-T1078.004,Cloud Accounts,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
+T1078.003,Local Accounts,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Containers; Linux; Network; Windows; macOS
+T1078.004,Cloud Accounts,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1127,Trusted Developer Utilities Proxy Execution,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
 T1134.001,Token Impersonation/Theft,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
 T1134.002,Create Process with Token,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
@@ -172,7 +172,7 @@ T1484,Domain Policy Modification,defense-evasion,true,false,false,test missing,U
 T1484.001,Group Policy Modification,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
 T1484.002,Domain Trust Modification,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Windows
 T1497,Virtualization/Sandbox Evasion,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1497.001,System Checks,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
+T1497.001,System Checks,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1497.002,User Activity Based Checks,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1497.003,Time Based Evasion,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1535,Unused/Unsupported Cloud Regions,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
@@ -203,8 +203,8 @@ T1562,Impair Defenses,defense-evasion,true,false,false,test missing,Unassessed: 
 T1562.003,Impair Command History Logging,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Network; Windows; macOS
 T1562.004,Disable or Modify System Firewall,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1562.006,Indicator Blocking,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1562.007,Disable or Modify Cloud Firewall,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
-T1562.008,Disable or Modify Cloud Logs,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
+T1562.007,Disable or Modify Cloud Firewall,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
+T1562.008,Disable or Modify Cloud Logs,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1562.009,Safe Mode Boot,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
 T1562.010,Downgrade Attack,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1562.011,Spoof Security Alerting,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
@@ -225,7 +225,7 @@ T1574,Hijack Execution Flow,defense-evasion,true,false,false,test missing,Unasse
 T1574.001,DLL Search Order Hijacking,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
 T1574.002,DLL Side-Loading,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
 T1574.004,Dylib Hijacking,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
-T1574.005,Executable Installer File Permissions Weakness,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
+T1574.005,Executable Installer File Permissions Weakness,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
 T1574.006,Dynamic Linker Hijacking,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; macOS
 T1574.007,Path Interception by PATH Environment Variable,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1574.008,Path Interception by Search Order Hijacking,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
@@ -250,7 +250,7 @@ T1601.001,Patch System Image,defense-evasion,false,false,false,gap,Unassessed: n
 T1601.002,Downgrade System Image,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Network
 T1610,Deploy Container,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Containers
 T1612,Build Image on Host,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Containers
-T1620,Reflective Code Loading,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
+T1620,Reflective Code Loading,defense-evasion,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1622,Debugger Evasion,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1647,Plist File Modification,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1656,Impersonation,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
@@ -278,7 +278,7 @@ T1538,Cloud Service Dashboard,discovery,false,false,false,gap,Unassessed: no tec
 T1580,Cloud Infrastructure Discovery,discovery,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1613,Container and Resource Discovery,discovery,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Containers
 T1614,System Location Discovery,discovery,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
-T1614.001,System Language Discovery,discovery,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
+T1614.001,System Language Discovery,discovery,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1615,Group Policy Discovery,discovery,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
 T1619,Cloud Storage Object Discovery,discovery,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1053,Scheduled Task/Job,execution,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Containers; Linux; Windows; macOS
@@ -292,9 +292,9 @@ T1059.006,Python,execution,true,false,false,test missing,Unassessed: no techniqu
 T1059.008,Network Device CLI,execution,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Network
 T1059.009,Cloud API,execution,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1072,Software Deployment Tools,execution,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Network; Windows; macOS
-T1106,Native API,execution,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
+T1106,Native API,execution,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1129,Shared Modules,execution,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1203,Exploitation for Client Execution,execution,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
+T1203,Exploitation for Client Execution,execution,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1204,User Execution,execution,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Containers; Cloud; Linux; Windows; macOS
 T1204.001,Malicious Link,execution,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1204.003,Malicious Image,execution,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Containers; Cloud
@@ -319,7 +319,7 @@ T1048.001,Exfiltration Over Symmetric Encrypted Non-C2 Protocol,exfiltration,fal
 T1048.002,Exfiltration Over Asymmetric Encrypted Non-C2 Protocol,exfiltration,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1048.003,Exfiltration Over Unencrypted Non-C2 Protocol,exfiltration,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Network; Windows; macOS
 T1052,Exfiltration Over Physical Medium,exfiltration,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1537,Transfer Data to Cloud Account,exfiltration,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
+T1537,Transfer Data to Cloud Account,exfiltration,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1567,Exfiltration Over Web Service,exfiltration,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
 T1567.002,Exfiltration to Cloud Storage,exfiltration,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1567.003,Exfiltration to Text Storage Sites,exfiltration,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
@@ -328,7 +328,7 @@ T1485,Data Destruction,impact,true,false,false,test missing,Unassessed: no techn
 T1491,Defacement,impact,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
 T1491.001,Internal Defacement,impact,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1491.002,External Defacement,impact,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
-T1495,Firmware Corruption,impact,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Network; Windows; macOS
+T1495,Firmware Corruption,impact,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Network; Windows; macOS
 T1496,Resource Hijacking,impact,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Containers; Cloud; Linux; Windows; macOS
 T1498.001,Direct Network Flood,impact,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
 T1498.002,Reflection Amplification,impact,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
@@ -365,7 +365,7 @@ T1021.004,SSH,lateral-movement,true,true,false,partial,linux-auth EventID *: not
 T1021.005,VNC,lateral-movement,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1021.007,Cloud Services,lateral-movement,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1021.008,Direct Cloud VM Connections,lateral-movement,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
-T1534,Internal Spearphishing,lateral-movement,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
+T1534,Internal Spearphishing,lateral-movement,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
 T1563,Remote Service Session Hijacking,lateral-movement,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1563.001,SSH Hijacking,lateral-movement,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; macOS
 T1563.002,RDP Hijacking,lateral-movement,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
@@ -375,10 +375,10 @@ T1037.002,Login Hook,persistence,false,false,false,gap,Unassessed: no technique-
 T1037.004,RC Scripts,persistence,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; macOS
 T1037.005,Startup Items,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1098.001,Additional Cloud Credentials,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
-T1098.002,Additional Email Delegate Permissions,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Windows
+T1098.002,Additional Email Delegate Permissions,persistence,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Windows
 T1098.003,Additional Cloud Roles,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1098.004,SSH Authorized Keys,persistence,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Network; macOS
-T1098.005,Device Registration,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Windows
+T1098.005,Device Registration,persistence,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Windows
 T1098.006,Additional Container Cluster Roles,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Containers
 T1136,Create Account,persistence,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Containers; Linux; Network; Windows; macOS
 T1136.002,Domain Account,persistence,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
@@ -427,7 +427,7 @@ T1547.012,Print Processors,persistence,true,false,false,test missing,Unassessed:
 T1547.013,XDG Autostart Entries,persistence,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux
 T1547.015,Login Items,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1554,Compromise Client Software Binary,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1068,Exploitation for Privilege Escalation,privilege-escalation,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Containers; Linux; Windows; macOS
+T1068,Exploitation for Privilege Escalation,privilege-escalation,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Containers; Linux; Windows; macOS
 T1611,Escape to Host,privilege-escalation,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Containers; Linux; Windows
 T1589,Gather Victim Identity Information,reconnaissance,false,false,false,not applicable,Passive victim identity research uses external sources and is not observable in this organization's endpoint or configured collector logs.,Out of telemetry scope
 T1589.001,Credentials,reconnaissance,false,false,false,not applicable,Passive victim identity research uses external sources and is not observable in this organization's endpoint or configured collector logs.,Out of telemetry scope

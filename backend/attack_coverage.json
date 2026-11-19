@@ -4412,6 +4412,350 @@
       ]
     },
     {
+      "id": 5896,
+      "name": "Reflective .NET Assembly or PE Loading via PowerShell",
+      "mitre": "T1620",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5897,
+      "name": "Virtualization or Sandbox System Check Enumeration",
+      "mitre": "T1497.001",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5898,
+      "name": "Built-in Default Account Logon or Brute-Force Activity",
+      "mitre": "T1078.001",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetUserName"
+      ]
+    },
+    {
+      "id": 5899,
+      "name": "Remote Network or RDP Logon Using Built-in Local Administrator",
+      "mitre": "T1078.003",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "LogonType",
+        "TargetUserName"
+      ]
+    },
+    {
+      "id": 5900,
+      "name": "System Language or Locale Discovery for Geofencing",
+      "mitre": "T1614.001",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5901,
+      "name": "Msiexec Executing Installer Package from User-Writable Path",
+      "mitre": "T1574.005",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5902,
+      "name": "M365 Exchange Suspicious Inbox Forwarding Rule Created",
+      "mitre": "T1114.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5903,
+      "name": "M365 Remote Email Collection via MailItemsAccessed or EWS/IMAP",
+      "mitre": "T1114.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5904,
+      "name": "M365 SharePoint or OneDrive File Download Collection",
+      "mitre": "T1213.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5905,
+      "name": "M365 Exchange Mailbox Delegate Permission Added",
+      "mitre": "T1098.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5906,
+      "name": "Entra ID Rogue Device Registration or Owner Addition",
+      "mitre": "T1098.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5907,
+      "name": "M365 Internal Spearphishing or SendAs Spoofing Activity",
+      "mitre": "T1534",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5908,
+      "name": "Entra ID Federation Trust Tampering or Forged SAML Token Indicators",
+      "mitre": "T1606.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5909,
+      "name": "C2 or Exfiltration via Public Web Service APIs (Discord / Telegram / Pastebin)",
+      "mitre": "T1102",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5910,
+      "name": "NDR File Transfer Protocol (FTP) C2 or Cleartext Exfiltration",
+      "mitre": "T1071.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5911,
+      "name": "NDR Anomalous Outbound Mail Protocol (SMTP / IMAP / POP3) C2",
+      "mitre": "T1071.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5912,
+      "name": "NDR Non-Application Layer Protocol (ICMP Tunnel / Raw Socket C2)",
+      "mitre": "T1095",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5913,
+      "name": "NDR Domain Fronting via TLS SNI and HTTP Host Mismatch",
+      "mitre": "T1090.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5914,
+      "name": "Entra ID MFA Fatigue or Repeated Push Denial Activity",
+      "mitre": "T1621",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5915,
+      "name": "AWS CloudTrail Logging Disabled or Tampered",
+      "mitre": "T1562.008",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5916,
+      "name": "AWS S3 Bucket Public Access Exposure or Policy Weakening",
+      "mitre": "T1530",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5917,
+      "name": "AWS Root Account or MFA-Less Console Login",
+      "mitre": "T1078.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5918,
+      "name": "AWS Cross-Account EBS Snapshot, AMI, or S3 Replication Sharing",
+      "mitre": "T1537",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5919,
+      "name": "AWS Security Group Opened to World (0.0.0.0/0)",
+      "mitre": "T1562.007",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5920,
+      "name": "AWS Secrets Manager or SSM Parameter Secret Retrieval",
+      "mitre": "T1555.006",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5921,
+      "name": "Cloud Instance Metadata API (IMDS) Credential Access",
+      "mitre": "T1552.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5922,
+      "name": "YARA Binary Padding or Large Overlay Detected",
+      "mitre": "T1027.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5923,
+      "name": "YARA Packed Executable (UPX / MPRESS / PyInstaller) in Staging Path",
+      "mitre": "T1027.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5924,
+      "name": "YARA Steganography Payload Embedded in Image File",
+      "mitre": "T1027.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5925,
+      "name": "YARA Reflective Loader or Stripped PE Payload Detected",
+      "mitre": "T1027.008",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5926,
+      "name": "YARA Embedded Base64 PE Payload in Script or Container File",
+      "mitre": "T1027.009",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5927,
+      "name": "Non-Packaged Process Accessing Windows Microphone ConsentStore",
+      "mitre": "T1123",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5928,
+      "name": "Non-Packaged Process Accessing Windows Webcam ConsentStore",
+      "mitre": "T1125",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5929,
+      "name": "Firmware Flashing or TPM Destruction Tool Execution",
+      "mitre": "T1495",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5930,
+      "name": "ETW or SilkETW Direct Native Win32/NTAPI Invocation",
+      "mitre": "T1106",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5931,
+      "name": "EDR or ETW-TI Local Privilege Escalation Exploitation",
+      "mitre": "T1068",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5932,
+      "name": "EDR or Exploit Guard Client Execution Exploitation",
+      "mitre": "T1203",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
       "id": 9201,
       "name": "Office execution followed by download and scheduled task",
       "mitre": "T1053.005",
@@ -5094,19 +5438,43 @@
         "EventID",
         "Image"
       ]
+    },
+    {
+      "id": 9230,
+      "name": "YARA packed binary dropped followed by outbound C2 transfer",
+      "mitre": "T1027.002",
+      "source": "correlation",
+      "fields": [
+        "DestinationIp",
+        "EventID",
+        "Image",
+        "log"
+      ]
+    },
+    {
+      "id": 9230,
+      "name": "YARA packed binary dropped followed by outbound C2 transfer",
+      "mitre": "T1041",
+      "source": "correlation",
+      "fields": [
+        "DestinationIp",
+        "EventID",
+        "Image",
+        "log"
+      ]
     }
   ],
   "summary": {
-    "total_rules": 460,
-    "unique_techniques": 347,
+    "total_rules": 498,
+    "unique_techniques": 384,
     "total_techniques": 625,
-    "mapped_rules": 458,
+    "mapped_rules": 496,
     "unmapped_rules": 2,
     "invalid_mappings": [],
     "covered": 106,
     "telemetry_only": 0,
     "neither": 0,
-    "claimed_covered": 341,
+    "claimed_covered": 378,
     "test_referenced_covered": 106,
     "validated_covered": 106,
     "attack_validated": 0,
@@ -5115,10 +5483,10 @@
     "by_state": {
       "neither": 0,
       "telemetry_only": 0,
-      "rule_without_test": 221,
+      "rule_without_test": 258,
       "partial": 14,
       "covered": 106,
-      "telemetry_unassessed": 204,
+      "telemetry_unassessed": 167,
       "not_applicable": 80
     },
     "by_status": {
@@ -5126,8 +5494,8 @@
       "partial": 14,
       "rule_only": 0,
       "telemetry_only": 0,
-      "test_missing": 221,
-      "gap": 204,
+      "test_missing": 258,
+      "gap": 167,
       "not_applicable": 80
     },
     "by_tactic": {
@@ -5135,7 +5503,7 @@
         "total": 37,
         "out_of_scope": 0,
         "in_scope_total": 37,
-        "claimed_covered": 23,
+        "claimed_covered": 29,
         "validated_covered": 9,
         "fully_covered_percentage": 24.3
       },
@@ -5143,7 +5511,7 @@
         "total": 40,
         "out_of_scope": 0,
         "in_scope_total": 40,
-        "claimed_covered": 15,
+        "claimed_covered": 20,
         "validated_covered": 1,
         "fully_covered_percentage": 2.5
       },
@@ -5151,7 +5519,7 @@
         "total": 64,
         "out_of_scope": 0,
         "in_scope_total": 64,
-        "claimed_covered": 49,
+        "claimed_covered": 53,
         "validated_covered": 31,
         "fully_covered_percentage": 48.4
       },
@@ -5159,7 +5527,7 @@
         "total": 191,
         "out_of_scope": 0,
         "in_scope_total": 191,
-        "claimed_covered": 118,
+        "claimed_covered": 131,
         "validated_covered": 23,
         "fully_covered_percentage": 12.0
       },
@@ -5167,7 +5535,7 @@
         "total": 46,
         "out_of_scope": 0,
         "in_scope_total": 46,
-        "claimed_covered": 30,
+        "claimed_covered": 32,
         "validated_covered": 14,
         "fully_covered_percentage": 30.4
       },
@@ -5175,7 +5543,7 @@
         "total": 36,
         "out_of_scope": 0,
         "in_scope_total": 36,
-        "claimed_covered": 22,
+        "claimed_covered": 24,
         "validated_covered": 9,
         "fully_covered_percentage": 25.0
       },
@@ -5183,7 +5551,7 @@
         "total": 19,
         "out_of_scope": 0,
         "in_scope_total": 19,
-        "claimed_covered": 11,
+        "claimed_covered": 12,
         "validated_covered": 2,
         "fully_covered_percentage": 10.5
       },
@@ -5191,7 +5559,7 @@
         "total": 27,
         "out_of_scope": 0,
         "in_scope_total": 27,
-        "claimed_covered": 13,
+        "claimed_covered": 14,
         "validated_covered": 7,
         "fully_covered_percentage": 25.9
       },
@@ -5199,7 +5567,7 @@
         "total": 21,
         "out_of_scope": 0,
         "in_scope_total": 21,
-        "claimed_covered": 6,
+        "claimed_covered": 9,
         "validated_covered": 1,
         "fully_covered_percentage": 4.8
       },
@@ -5207,7 +5575,7 @@
         "total": 23,
         "out_of_scope": 0,
         "in_scope_total": 23,
-        "claimed_covered": 16,
+        "claimed_covered": 17,
         "validated_covered": 5,
         "fully_covered_percentage": 21.7
       },
@@ -5215,7 +5583,7 @@
         "total": 115,
         "out_of_scope": 0,
         "in_scope_total": 115,
-        "claimed_covered": 81,
+        "claimed_covered": 87,
         "validated_covered": 21,
         "fully_covered_percentage": 18.3
       },
@@ -5223,7 +5591,7 @@
         "total": 104,
         "out_of_scope": 0,
         "in_scope_total": 104,
-        "claimed_covered": 74,
+        "claimed_covered": 81,
         "validated_covered": 16,
         "fully_covered_percentage": 15.4
       },

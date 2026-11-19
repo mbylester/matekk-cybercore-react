@@ -1,6 +1,6 @@
 version: 1
-description: Existing positive and benign/near-miss regression fixtures for the curated
-  Sigma pack.
+description: Existing positive and benign/near-miss regression fixtures for the 
+  curated Sigma pack.
 rules:
   '1001':
     positive: test_builtin_linux_patterns_match_and_nonmatches
@@ -34,7 +34,8 @@ rules:
     negative: test_builtin_linux_patterns_match_and_nonmatches
   '4101':
     positive: test_office_parent_spawning_script_host_alerts_with_context
-    negative: test_office_updater_and_unusual_word_in_non_office_command_are_benign
+    negative: 
+      test_office_updater_and_unusual_word_in_non_office_command_are_benign
   '4102':
     positive: test_powershell_remote_download_and_dynamic_execution_alerts
     negative: test_powershell_benign_lookalikes_do_not_alert
@@ -45,8 +46,10 @@ rules:
     positive: test_local_administrators_membership_addition_alerts
     negative: test_non_admin_group_membership_change_is_not_flagged
   '4301':
-    positive: test_encoded_powershell_alerts_and_approved_admin_powershell_lookalike_does_not
-    negative: test_encoded_powershell_alerts_and_approved_admin_powershell_lookalike_does_not
+    positive: 
+      test_encoded_powershell_alerts_and_approved_admin_powershell_lookalike_does_not
+    negative: 
+      test_encoded_powershell_alerts_and_approved_admin_powershell_lookalike_does_not
   '4302':
     positive: test_lolbin_matching_requires_expected_image_and_arguments
     negative: test_lolbin_matching_requires_expected_image_and_arguments
@@ -54,13 +57,16 @@ rules:
     positive: test_lsass_process_access_requires_target_and_selected_access_mask
     negative: test_lsass_process_access_requires_target_and_selected_access_mask
   '4304':
-    positive: test_persistence_and_log_clear_events_alert_with_structured_evidence
+    positive: 
+      test_persistence_and_log_clear_events_alert_with_structured_evidence
     negative: test_account_persistence_and_audit_rules_reject_other_event_ids
   '4305':
-    positive: test_persistence_and_log_clear_events_alert_with_structured_evidence
+    positive: 
+      test_persistence_and_log_clear_events_alert_with_structured_evidence
     negative: test_account_persistence_and_audit_rules_reject_other_event_ids
   '4306':
-    positive: test_persistence_and_log_clear_events_alert_with_structured_evidence
+    positive: 
+      test_persistence_and_log_clear_events_alert_with_structured_evidence
     negative: test_account_persistence_and_audit_rules_reject_other_event_ids
   '5009':
     positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
@@ -234,29 +240,45 @@ rules:
     positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
     negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
   '5157':
-    positive: test_t1552_006_gpp_credential_search_matches_and_benign_search_does_not
-    negative: test_t1552_006_gpp_credential_search_matches_and_benign_search_does_not
+    positive: 
+      test_t1552_006_gpp_credential_search_matches_and_benign_search_does_not
+    negative: 
+      test_t1552_006_gpp_credential_search_matches_and_benign_search_does_not
   '5158':
-    positive: test_t1555_003_browser_credential_database_access_matches_and_benign_sqlite_does_not
-    negative: test_t1555_003_browser_credential_database_access_matches_and_benign_sqlite_does_not
+    positive: 
+      test_t1555_003_browser_credential_database_access_matches_and_benign_sqlite_does_not
+    negative: 
+      test_t1555_003_browser_credential_database_access_matches_and_benign_sqlite_does_not
   '5159':
-    positive: test_t1555_005_password_vault_archiving_matches_and_benign_archive_does_not
-    negative: test_t1555_005_password_vault_archiving_matches_and_benign_archive_does_not
+    positive: 
+      test_t1555_005_password_vault_archiving_matches_and_benign_archive_does_not
+    negative: 
+      test_t1555_005_password_vault_archiving_matches_and_benign_archive_does_not
   '5160':
-    positive: test_t1556_001_authentication_package_registry_change_matches_and_unrelated_change_does_not
-    negative: test_t1556_001_authentication_package_registry_change_matches_and_unrelated_change_does_not
+    positive: 
+      test_t1556_001_authentication_package_registry_change_matches_and_unrelated_change_does_not
+    negative: 
+      test_t1556_001_authentication_package_registry_change_matches_and_unrelated_change_does_not
   '5161':
-    positive: test_t1556_008_network_provider_registry_change_matches_and_unrelated_change_does_not
-    negative: test_t1556_008_network_provider_registry_change_matches_and_unrelated_change_does_not
+    positive: 
+      test_t1556_008_network_provider_registry_change_matches_and_unrelated_change_does_not
+    negative: 
+      test_t1556_008_network_provider_registry_change_matches_and_unrelated_change_does_not
   '5162':
-    positive: test_t1037_001_logon_script_registry_change_matches_and_unrelated_change_does_not
-    negative: test_t1037_001_logon_script_registry_change_matches_and_unrelated_change_does_not
+    positive: 
+      test_t1037_001_logon_script_registry_change_matches_and_unrelated_change_does_not
+    negative: 
+      test_t1037_001_logon_script_registry_change_matches_and_unrelated_change_does_not
   '5163':
-    positive: test_t1037_003_sysvol_logon_script_creation_matches_and_non_script_file_does_not
-    negative: test_t1037_003_sysvol_logon_script_creation_matches_and_non_script_file_does_not
+    positive: 
+      test_t1037_003_sysvol_logon_script_creation_matches_and_non_script_file_does_not
+    negative: 
+      test_t1037_003_sysvol_logon_script_creation_matches_and_non_script_file_does_not
   '5164':
-    positive: test_t1053_002_at_job_creation_matches_and_benign_execution_does_not
-    negative: test_t1053_002_at_job_creation_matches_and_benign_execution_does_not
+    positive: 
+      test_t1053_002_at_job_creation_matches_and_benign_execution_does_not
+    negative: 
+      test_t1053_002_at_job_creation_matches_and_benign_execution_does_not
   '5165':
     positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
     negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
@@ -321,35 +343,55 @@ rules:
     positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
     negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
   '5501':
-    positive: test_collection_rule_matchers_accept_positive_and_reject_negative_events
-    negative: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    positive: 
+      test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    negative: 
+      test_collection_rule_matchers_accept_positive_and_reject_negative_events
   '5502':
-    positive: test_collection_rule_matchers_accept_positive_and_reject_negative_events
-    negative: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    positive: 
+      test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    negative: 
+      test_collection_rule_matchers_accept_positive_and_reject_negative_events
   '5503':
-    positive: test_collection_rule_matchers_accept_positive_and_reject_negative_events
-    negative: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    positive: 
+      test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    negative: 
+      test_collection_rule_matchers_accept_positive_and_reject_negative_events
   '5504':
-    positive: test_collection_rule_matchers_accept_positive_and_reject_negative_events
-    negative: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    positive: 
+      test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    negative: 
+      test_collection_rule_matchers_accept_positive_and_reject_negative_events
   '5505':
-    positive: test_collection_rule_matchers_accept_positive_and_reject_negative_events
-    negative: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    positive: 
+      test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    negative: 
+      test_collection_rule_matchers_accept_positive_and_reject_negative_events
   '5506':
-    positive: test_collection_rule_matchers_accept_positive_and_reject_negative_events
-    negative: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    positive: 
+      test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    negative: 
+      test_collection_rule_matchers_accept_positive_and_reject_negative_events
   '5507':
-    positive: test_collection_rule_matchers_accept_positive_and_reject_negative_events
-    negative: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    positive: 
+      test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    negative: 
+      test_collection_rule_matchers_accept_positive_and_reject_negative_events
   '5508':
-    positive: test_collection_rule_matchers_accept_positive_and_reject_negative_events
-    negative: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    positive: 
+      test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    negative: 
+      test_collection_rule_matchers_accept_positive_and_reject_negative_events
   '5509':
-    positive: test_collection_rule_matchers_accept_positive_and_reject_negative_events
-    negative: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    positive: 
+      test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    negative: 
+      test_collection_rule_matchers_accept_positive_and_reject_negative_events
   '5510':
-    positive: test_collection_rule_matchers_accept_positive_and_reject_negative_events
-    negative: test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    positive: 
+      test_collection_rule_matchers_accept_positive_and_reject_negative_events
+    negative: 
+      test_collection_rule_matchers_accept_positive_and_reject_negative_events
   '5601':
     positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
     negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
@@ -1494,5 +1536,116 @@ rules:
     positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
     negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
   5895:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5896:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5897:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5898:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5899:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5900:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5901:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5902:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5903:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5904:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5905:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5906:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5907:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5908:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5909:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5910:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5911:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5912:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5913:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5914:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5915:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5916:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5917:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5918:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5919:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5920:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5921:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5922:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5923:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5924:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5925:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5926:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5927:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5928:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5929:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5930:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5931:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  5932:
     positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
     negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events

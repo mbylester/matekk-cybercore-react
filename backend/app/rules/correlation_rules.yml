@@ -253,3 +253,12 @@ rules:
     group_by: hostname
     level: 14
     mitre: [T1539, T1041]
+  - id: 9230
+    type: sequence
+    title: YARA packed binary dropped followed by outbound C2 transfer
+    description: Correlates YARA packed executable detection in staging path and outbound script/C2 transfer within 20 minutes.
+    stages: [5923, 5771]
+    within_seconds: 1200
+    group_by: hostname
+    level: 14
+    mitre: [T1027.002, T1041]

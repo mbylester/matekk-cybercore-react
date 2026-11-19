@@ -1,0 +1,45 @@
+title: NDR Network Denial of Service / Flood Detection
+id: 58890000-0000-4000-8000-000000005889
+rule_id: 5889
+description: Detects Suricata EVE or Zeek network alerts for SYN floods, UDP floods, or denial-of-service traffic patterns.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1498/
+falsepositives:
+- Load testing or stress testing tools during authorized performance benchmarks.
+tags:
+- attack.t1498
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection:
+    log|contains:
+    - ET DOS
+    - SYN flood
+    - UDP flood
+    - ICMP flood
+    - amplification_attack
+  condition: selection
+mitre:
+  id: T1498
+  name: Network Denial of Service
+required_fields:
+- log
+severity_rationale:
+- Volumetric or protocol-level floods degrade availability of lab and production services.
+benign_explanations:
+- Authorized load/stress testing.
+tuning:
+- Exclude load-testing source IPs during scheduled benchmarks.
+known_evasions:
+- Low-and-slow application-layer exhaustion below Suricata flood thresholds.
+test_events:
+  positive: phase3.5889.positive
+  negative: phase3.5889.negative
+confidence_rationale: 'Medium-high precision: Suricata ET DOS signatures indicate anomalous flood traffic.'

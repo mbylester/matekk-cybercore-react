@@ -1,0 +1,55 @@
+title: Account Deletion or Disablement via Net or PowerShell
+id: 58860000-0000-4000-8000-000000005886
+rule_id: 5886
+description: Detects net user /delete or /active:no, Disable-ADAccount, or Remove-ADUser used to lock out administrators or disrupt account access.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1531/
+falsepositives:
+- Authorized helpdesk offboarding scripts.
+tags:
+- attack.t1531
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: process_creation
+detection:
+  selection_net:
+    EventID: '1'
+    Image|endswith:
+    - \net.exe
+    - \net1.exe
+    CommandLine|contains:
+    - /delete
+    - /active:no
+  selection_ad:
+    EventID: '1'
+    CommandLine|contains:
+    - Disable-ADAccount
+    - Remove-ADUser
+    - Disable-LocalUser
+    - Remove-LocalUser
+  condition: selection_net or selection_ad
+mitre:
+  id: T1531
+  name: Account Access Removal
+required_fields:
+- EventID
+- Image
+- CommandLine
+severity_rationale:
+- Attackers disable or delete user and admin accounts to lock defenders out during ransomware or destructive impact operations.
+benign_explanations:
+- Scheduled employee offboarding automation.
+tuning:
+- Exclude authorized IAM/offboarding service accounts.
+known_evasions:
+- Direct LDAP or SAMR RPC account modification without CLI tools.
+test_events:
+  positive: phase3.5886.positive
+  negative: phase3.5886.negative
+confidence_rationale: 'High precision: account deletion/disablement via CLI outside IAM automation is high-signal.'

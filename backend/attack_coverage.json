@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-16",
+  "generated_at": "2026-11-19",
   "attack_version": "16",
   "domain": "enterprise-attack",
   "description": "Rule mappings from the live rule catalog. Coverage state also requires referenced tests and configured collector telemetry.",
@@ -4109,6 +4109,309 @@
       ]
     },
     {
+      "id": 5867,
+      "name": "Keylogger Hook Injection into Interactive Session Processes",
+      "mitre": "T1056.001",
+      "source": "windows log",
+      "fields": [
+        "EventID"
+      ]
+    },
+    {
+      "id": 5868,
+      "name": "GUI Input Capture or Credential Prompt Spoofing",
+      "mitre": "T1056.002",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5869,
+      "name": "NDR Web Portal Credential Capture / Phishing Exfiltration",
+      "mitre": "T1056.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5870,
+      "name": "Credential API Hooking via Browser or LSASS Injection",
+      "mitre": "T1056.004",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "SourceImage",
+        "TargetImage"
+      ]
+    },
+    {
+      "id": 5871,
+      "name": "Non-Browser Access or Copy of Browser Session Cookies",
+      "mitre": "T1539",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5872,
+      "name": "Unauthorized Process Access to Password Manager Vaults",
+      "mitre": "T1555.005",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5873,
+      "name": "Netsh WLAN Cleartext Wi-Fi Key Discovery",
+      "mitre": "T1016.002",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5874,
+      "name": "External IP and Internet Connectivity Discovery via Lookup Services",
+      "mitre": "T1016.001",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5875,
+      "name": "Sensitive Registry Credential and Persistence Key Enumeration",
+      "mitre": "T1012",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5876,
+      "name": "Malicious Browser Extension Force-Install Registry Persistence",
+      "mitre": "T1176",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "Image",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5877,
+      "name": "NDR Exploitation of Remote Services (SMB / RDP / Netlogon)",
+      "mitre": "T1210",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5878,
+      "name": "Network Share Enumeration via Net or PowerShell",
+      "mitre": "T1135",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5879,
+      "name": "Security and PowerShell Event Log Enumeration",
+      "mitre": "T1654",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5880,
+      "name": "Domain and System Time Discovery via Net Time or W32tm",
+      "mitre": "T1124",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5881,
+      "name": "Loaded Device Driver Enumeration via Driverquery or PowerShell",
+      "mitre": "T1652",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5882,
+      "name": "Peripheral and Drive Discovery via Fsutil or PnP Queries",
+      "mitre": "T1120",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5883,
+      "name": "Power Settings Tampering via Powercfg to Prevent Sleep",
+      "mitre": "T1653",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5884,
+      "name": "Suspicious Data Exfiltration to Public Code Repository APIs",
+      "mitre": "T1567.001",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5885,
+      "name": "Archive or Sensitive File Copy to Removable USB Drive Letter",
+      "mitre": "T1052.001",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5886,
+      "name": "Account Deletion or Disablement via Net or PowerShell",
+      "mitre": "T1531",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5887,
+      "name": "Disk Content Wipe or Secure Deletion Tool Execution",
+      "mitre": "T1561.001",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5888,
+      "name": "Suspicious Shortcut or Payload Dropped on Network Share",
+      "mitre": "T1080",
+      "source": "windows fim",
+      "fields": [
+        "EventID",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 5889,
+      "name": "NDR Network Denial of Service / Flood Detection",
+      "mitre": "T1498",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5890,
+      "name": "Fileless Payload Storage in Registry or WMI via PowerShell",
+      "mitre": "T1027.011",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5891,
+      "name": "System Service Enumeration via Sc.exe or Net Start",
+      "mitre": "T1007",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5892,
+      "name": "Automated Recursive File Collection and Archiving via PowerShell",
+      "mitre": "T1119",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5893,
+      "name": "Disk Structure or Boot Sector Wipe Execution",
+      "mitre": "T1561.002",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5894,
+      "name": "HTML Smuggling Payload Drop from Browser Process",
+      "mitre": "T1027.006",
+      "source": "windows fim",
+      "fields": [
+        "EventID",
+        "Image",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 5895,
+      "name": "Invalid Code Signature Detected on Loaded Image",
+      "mitre": "T1036.001",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "log"
+      ]
+    },
+    {
       "id": 9201,
       "name": "Office execution followed by download and scheduled task",
       "mitre": "T1053.005",
@@ -4625,21 +4928,187 @@
         "EventID",
         "ParentImage"
       ]
+    },
+    {
+      "id": 9224,
+      "name": "Bulk local file read followed by local data staging",
+      "mitre": "T1005",
+      "source": "correlation",
+      "fields": [
+        "AccessMask",
+        "EventID",
+        "Image",
+        "ObjectName",
+        "ObjectType",
+        "ProcessGuid",
+        "ProcessName",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 9224,
+      "name": "Bulk local file read followed by local data staging",
+      "mitre": "T1074.001",
+      "source": "correlation",
+      "fields": [
+        "AccessMask",
+        "EventID",
+        "Image",
+        "ObjectName",
+        "ObjectType",
+        "ProcessGuid",
+        "ProcessName",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 9225,
+      "name": "Removable media access followed by data staging",
+      "mitre": "T1025",
+      "source": "correlation",
+      "fields": [
+        "AccessMask",
+        "EventID",
+        "Image",
+        "ObjectName",
+        "ProcessGuid",
+        "ProcessName",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 9225,
+      "name": "Removable media access followed by data staging",
+      "mitre": "T1074",
+      "source": "correlation",
+      "fields": [
+        "AccessMask",
+        "EventID",
+        "Image",
+        "ObjectName",
+        "ProcessGuid",
+        "ProcessName",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 9226,
+      "name": "Network share access followed by local data staging",
+      "mitre": "T1039",
+      "source": "correlation",
+      "fields": [
+        "EventID",
+        "Image",
+        "ProcessGuid",
+        "RelativeTargetName",
+        "ShareName",
+        "SubjectUserName",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 9226,
+      "name": "Network share access followed by local data staging",
+      "mitre": "T1074.001",
+      "source": "correlation",
+      "fields": [
+        "EventID",
+        "Image",
+        "ProcessGuid",
+        "RelativeTargetName",
+        "ShareName",
+        "SubjectUserName",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 9227,
+      "name": "Keylogger hook injection followed by local data staging",
+      "mitre": "T1056.001",
+      "source": "correlation",
+      "fields": [
+        "EventID",
+        "Image",
+        "ProcessGuid",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 9227,
+      "name": "Keylogger hook injection followed by local data staging",
+      "mitre": "T1074.001",
+      "source": "correlation",
+      "fields": [
+        "EventID",
+        "Image",
+        "ProcessGuid",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 9228,
+      "name": "Credential API hooking followed by outbound script connection",
+      "mitre": "T1041",
+      "source": "correlation",
+      "fields": [
+        "DestinationIp",
+        "EventID",
+        "Image",
+        "SourceImage",
+        "TargetImage"
+      ]
+    },
+    {
+      "id": 9228,
+      "name": "Credential API hooking followed by outbound script connection",
+      "mitre": "T1056.004",
+      "source": "correlation",
+      "fields": [
+        "DestinationIp",
+        "EventID",
+        "Image",
+        "SourceImage",
+        "TargetImage"
+      ]
+    },
+    {
+      "id": 9229,
+      "name": "Browser session cookie theft followed by outbound transfer",
+      "mitre": "T1041",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "DestinationIp",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 9229,
+      "name": "Browser session cookie theft followed by outbound transfer",
+      "mitre": "T1539",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "DestinationIp",
+        "EventID",
+        "Image"
+      ]
     }
   ],
   "summary": {
-    "total_rules": 425,
-    "unique_techniques": 323,
+    "total_rules": 460,
+    "unique_techniques": 347,
     "total_techniques": 625,
-    "mapped_rules": 423,
+    "mapped_rules": 458,
     "unmapped_rules": 2,
     "invalid_mappings": [],
-    "covered": 74,
+    "covered": 106,
     "telemetry_only": 0,
     "neither": 0,
-    "claimed_covered": 317,
-    "test_referenced_covered": 74,
-    "validated_covered": 74,
+    "claimed_covered": 341,
+    "test_referenced_covered": 106,
+    "validated_covered": 106,
     "attack_validated": 0,
     "independently_validated_covered": 0,
     "out_of_scope": 80,
@@ -4647,18 +5116,18 @@
       "neither": 0,
       "telemetry_only": 0,
       "rule_without_test": 221,
-      "partial": 22,
-      "covered": 74,
-      "telemetry_unassessed": 228,
+      "partial": 14,
+      "covered": 106,
+      "telemetry_unassessed": 204,
       "not_applicable": 80
     },
     "by_status": {
-      "fully_covered": 74,
-      "partial": 22,
+      "fully_covered": 106,
+      "partial": 14,
       "rule_only": 0,
       "telemetry_only": 0,
       "test_missing": 221,
-      "gap": 228,
+      "gap": 204,
       "not_applicable": 80
     },
     "by_tactic": {
@@ -4666,9 +5135,9 @@
         "total": 37,
         "out_of_scope": 0,
         "in_scope_total": 37,
-        "claimed_covered": 22,
-        "validated_covered": 0,
-        "fully_covered_percentage": 0.0
+        "claimed_covered": 23,
+        "validated_covered": 9,
+        "fully_covered_percentage": 24.3
       },
       "command-and-control": {
         "total": 40,
@@ -4682,25 +5151,25 @@
         "total": 64,
         "out_of_scope": 0,
         "in_scope_total": 64,
-        "claimed_covered": 48,
-        "validated_covered": 25,
-        "fully_covered_percentage": 39.1
+        "claimed_covered": 49,
+        "validated_covered": 31,
+        "fully_covered_percentage": 48.4
       },
       "defense-evasion": {
         "total": 191,
         "out_of_scope": 0,
         "in_scope_total": 191,
-        "claimed_covered": 115,
-        "validated_covered": 20,
-        "fully_covered_percentage": 10.5
+        "claimed_covered": 118,
+        "validated_covered": 23,
+        "fully_covered_percentage": 12.0
       },
       "discovery": {
         "total": 46,
         "out_of_scope": 0,
         "in_scope_total": 46,
-        "claimed_covered": 21,
-        "validated_covered": 5,
-        "fully_covered_percentage": 10.9
+        "claimed_covered": 30,
+        "validated_covered": 14,
+        "fully_covered_percentage": 30.4
       },
       "execution": {
         "total": 36,
@@ -4714,17 +5183,17 @@
         "total": 19,
         "out_of_scope": 0,
         "in_scope_total": 19,
-        "claimed_covered": 9,
-        "validated_covered": 0,
-        "fully_covered_percentage": 0.0
+        "claimed_covered": 11,
+        "validated_covered": 2,
+        "fully_covered_percentage": 10.5
       },
       "impact": {
         "total": 27,
         "out_of_scope": 0,
         "in_scope_total": 27,
-        "claimed_covered": 9,
-        "validated_covered": 3,
-        "fully_covered_percentage": 11.1
+        "claimed_covered": 13,
+        "validated_covered": 7,
+        "fully_covered_percentage": 25.9
       },
       "initial-access": {
         "total": 21,
@@ -4738,17 +5207,17 @@
         "total": 23,
         "out_of_scope": 0,
         "in_scope_total": 23,
-        "claimed_covered": 14,
-        "validated_covered": 3,
-        "fully_covered_percentage": 13.0
+        "claimed_covered": 16,
+        "validated_covered": 5,
+        "fully_covered_percentage": 21.7
       },
       "persistence": {
         "total": 115,
         "out_of_scope": 0,
         "in_scope_total": 115,
-        "claimed_covered": 79,
-        "validated_covered": 19,
-        "fully_covered_percentage": 16.5
+        "claimed_covered": 81,
+        "validated_covered": 21,
+        "fully_covered_percentage": 18.3
       },
       "privilege-escalation": {
         "total": 104,

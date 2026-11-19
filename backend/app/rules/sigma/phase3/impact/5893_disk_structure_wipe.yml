@@ -1,0 +1,50 @@
+title: Disk Structure or Boot Sector Wipe Execution
+id: 58930000-0000-4000-8000-000000005893
+rule_id: 5893
+description: Detects bootsect, diskpart partition deletion, or raw PhysicalDrive access aimed at wiping MBR/GPT disk structures.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1561/002/
+falsepositives:
+- Authorized OS imaging or disk partitioning during system setup.
+tags:
+- attack.t1561.002
+level: critical
+logsource:
+  product: windows
+  service: sysmon
+  category: process_creation
+detection:
+  selection_bootsect:
+    EventID: '1'
+    Image|endswith: \bootsect.exe
+  selection_raw:
+    EventID: '1'
+    CommandLine|contains: \\.\PhysicalDrive
+  selection_diskpart:
+    EventID: '1'
+    Image|endswith: \diskpart.exe
+    CommandLine|contains: delete partition
+  condition: selection_bootsect or selection_raw or selection_diskpart
+mitre:
+  id: T1561.002
+  name: Disk Structure Wipe
+required_fields:
+- EventID
+- Image
+- CommandLine
+severity_rationale:
+- Overwriting MBR/GPT structures or raw PhysicalDrive sectors renders systems unbootable.
+benign_explanations:
+- OS deployment imaging tasks.
+tuning:
+- Exclude imaging tools during initial VM provisioning.
+known_evasions:
+- Direct kernel driver raw disk I/O without CLI commands.
+test_events:
+  positive: phase3.5893.positive
+  negative: phase3.5893.negative
+confidence_rationale: 'High precision: raw PhysicalDrive CLI access or bootsect execution on active hosts is rare.'

@@ -1,0 +1,47 @@
+title: External IP and Internet Connectivity Discovery via Lookup Services
+id: 58740000-0000-4000-8000-000000005874
+rule_id: 5874
+description: Detects processes querying public IP-lookup endpoints (ifconfig.me, ipinfo.io, icanhazip.com, api.ipify.org, checkip.amazonaws.com) to check external egress and public IP.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1016/001/
+falsepositives:
+- Developer or VPN health-check scripts querying public IP endpoints.
+tags:
+- attack.t1016.001
+level: medium
+logsource:
+  product: windows
+  service: sysmon
+  category: process_creation
+detection:
+  selection_lookup:
+    EventID: '1'
+    CommandLine|contains:
+    - ifconfig.me
+    - ipinfo.io
+    - icanhazip.com
+    - api.ipify.org
+    - checkip.amazonaws.com
+  condition: selection_lookup
+mitre:
+  id: T1016.001
+  name: Internet Connection Discovery
+required_fields:
+- EventID
+- CommandLine
+severity_rationale:
+- Public IP-check services are frequently used by implants and post-exploitation scripts to verify internet egress and NAT IP.
+benign_explanations:
+- DevOps or network diagnostic scripts.
+tuning:
+- Exclude approved network diagnostic scripts in your environment.
+known_evasions:
+- Performing DNS or HTTP checks against custom attacker-owned domains.
+test_events:
+  positive: phase3.5874.positive
+  negative: phase3.5874.negative
+confidence_rationale: 'High precision: targeting dedicated external IP-lookup endpoints avoids false positives from routine ping/nslookup.'

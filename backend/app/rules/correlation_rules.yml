@@ -199,3 +199,57 @@ rules:
     group_by: hostname
     level: 14
     mitre: [T1615, T1484.001]
+  - id: 9224
+    type: sequence
+    title: Bulk local file read followed by local data staging
+    description: Correlates Security 4663 bulk local file reads and Sysmon 11 staging directory file creation within 20 minutes.
+    stages: [5501, 5510]
+    within_seconds: 1200
+    group_by: hostname
+    level: 13
+    mitre: [T1005, T1074.001]
+  - id: 9225
+    type: sequence
+    title: Removable media access followed by data staging
+    description: Correlates removable media access/PnP correlation and staging directory creation within 20 minutes.
+    stages: [5502, 5510]
+    within_seconds: 1200
+    group_by: hostname
+    level: 13
+    mitre: [T1025, T1074]
+  - id: 9226
+    type: sequence
+    title: Network share access followed by local data staging
+    description: Correlates Security 5145 network share file access and Sysmon 11 local staging creation within 20 minutes.
+    stages: [5503, 5510]
+    within_seconds: 1200
+    group_by: hostname
+    level: 13
+    mitre: [T1039, T1074.001]
+  - id: 9227
+    type: sequence
+    title: Keylogger hook injection followed by local data staging
+    description: Correlates Sysmon 7/8 keylogger hook injection and local staging file creation within 20 minutes.
+    stages: [5867, 5510]
+    within_seconds: 1200
+    group_by: hostname
+    level: 14
+    mitre: [T1056.001, T1074.001]
+  - id: 9228
+    type: sequence
+    title: Credential API hooking followed by outbound script connection
+    description: Correlates browser/LSASS credential hook injection and outbound script transfer within 20 minutes.
+    stages: [5870, 5771]
+    within_seconds: 1200
+    group_by: hostname
+    level: 14
+    mitre: [T1056.004, T1041]
+  - id: 9229
+    type: sequence
+    title: Browser session cookie theft followed by outbound transfer
+    description: Correlates non-browser cookie store access and outbound script transfer within 20 minutes.
+    stages: [5871, 5771]
+    within_seconds: 1200
+    group_by: hostname
+    level: 14
+    mitre: [T1539, T1041]

@@ -16,6 +16,7 @@ _NORMALIZED_FIELDS = {
 }
 
 _YAML = YAML(typ="safe")
+_YAML.default_flow_style = False
 _SUPPORTED_TOP_LEVEL = {
     "title",
     "id",

@@ -10,6 +10,7 @@ import {
   DialogContent,
   DialogTitle,
   Grid,
+  MenuItem,
   Stack,
   TextField,
   Tooltip,
@@ -29,11 +30,16 @@ const STATE_COLORS = {
   partial: "warning",
   rule_without_test: "warning",
   telemetry_only: "info",
-  neither: "default"
+  neither: "default",
+  telemetry_unassessed: "default"
 };
 
 function stateLabel(state) {
   return (state || "unknown").replaceAll("_", " ");
+}
+
+function tacticLabel(tactic) {
+  return tactic.split("-").map(word => `${word.charAt(0).toUpperCase()}${word.slice(1)}`).join(" ");
 }
 
 export default function Mitre({ onOpenPalette }) {
@@ -42,6 +48,7 @@ export default function Mitre({ onOpenPalette }) {
   const [tech, setTech] = useState(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
+  const [tacticFilter, setTacticFilter] = useState("all");
   const { connected } = useLiveConnection();
 
   useEffect(() => {
@@ -58,15 +65,35 @@ export default function Mitre({ onOpenPalette }) {
 
   const techniques = coverage?.techniques ?? [];
   const ruleBacked = techniques.filter(item => item.has_rule);
-  const fullyCovered = techniques.filter(item => item.covered);
+  const testAndTelemetryBacked = techniques.filter(item => item.covered);
+  const independentlyValidated = techniques.filter(item => item.attack_validated);
   const collectorReady = ruleBacked.filter(item => item.has_telemetry);
+  const tacticStats = useMemo(() => {
+    const stats = new Map();
+    for (const item of techniques) {
+      const tactics = item.tactics?.length ? item.tactics : item.tactic ? [item.tactic] : [];
+      for (const tactic of tactics) {
+        const current = stats.get(tactic) || { total: 0, ruleBacked: 0 };
+        current.total += 1;
+        if (item.has_rule) current.ruleBacked += 1;
+        stats.set(tactic, current);
+      }
+    }
+    return [...stats.entries()].sort(([left], [right]) => left.localeCompare(right));
+  }, [techniques]);
+
   const visibleTechniques = useMemo(() => techniques.filter(item => {
     const matchesFilter = filter === "all"
       || (filter === "rule-backed" && item.has_rule)
-      || (filter === "covered" && item.covered);
+      || (filter === "covered" && item.covered)
+      || (filter === "attack-validated" && item.attack_validated);
+    const matchesTactic = tacticFilter === "all"
+      || (item.tactics || [item.tactic]).includes(tacticFilter);
     const searchable = [
       item.id,
       item.name,
+      item.tactic,
+      ...(item.tactics || []),
       item.coverage_state,
       ...(item.rule_ids || []),
       ...(item.test_cases || []),
@@ -75,43 +102,46 @@ export default function Mitre({ onOpenPalette }) {
         ...(source.event_ids || [])
       ])
     ].join(" ").toLowerCase();
-    return matchesFilter && searchable.includes(query.trim().toLowerCase());
-  }), [filter, query, techniques]);
+    return matchesFilter && matchesTactic && searchable.includes(query.trim().toLowerCase());
+  }), [filter, query, tacticFilter, techniques]);
 
   return (
     <Layout
-      title="MITRE ATT&CK detection coverage"
-      subtitle="Coverage derived from loaded rules, named tests, and the Windows lab collector profile"
+      title="MITRE ATT&CK technique inventory"
+      subtitle={`Enterprise ATT&CK v${coverage?.attack_release || "14.1"} · tactic-by-tactic detection evidence`}
       connected={connected}
       onOpenPalette={onOpenPalette}
     >
       <DataSourceNotice>
-        These are rule, test, and configured-telemetry checks—not observed attack counts or proof of detection effectiveness.
-        A covered technique has at least one configured telemetry alternative; this does not mean every mapped rule is collected.
-        Linux collection is not configured in the current Windows lab profile.
+        This inventory includes all techniques in the pinned Enterprise ATT&CK release. Rule mappings are claims; “rule + tests + configured telemetry” is catalog evidence, not proof of detection effectiveness.
+        Independent validation is counted only when reviewed evaluation evidence exists. Tactic totals may overlap when a technique is mapped to multiple tactics.
       </DataSourceNotice>
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>Could not load detection coverage: {error}</Alert>}
 
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
-        <Grid item xs={12} sm={4}>
-          <StatCard label="Fully covered" value={coverage ? `${fullyCovered.length}/${techniques.length}` : "—"} hint="rule + test + configured telemetry" tone={colors.ok} />
+        <Grid item xs={12} sm={6} md={3}>
+          <StatCard label="ATT&CK techniques" value={coverage ? techniques.length : "—"} hint={`Complete Enterprise v${coverage?.attack_release || "14.1"} inventory`} tone={colors.accent} />
         </Grid>
-        <Grid item xs={12} sm={4}>
-          <StatCard label="Rule-backed techniques" value={coverage ? ruleBacked.length : "—"} hint="ATT&CK IDs present in loaded rules" tone={colors.accent} />
+        <Grid item xs={12} sm={6} md={3}>
+          <StatCard label="Claimed" value={coverage ? `${ruleBacked.length}/${techniques.length}` : "—"} hint="valid ATT&CK mapping in loaded rules" tone={colors.accent2} />
         </Grid>
-        <Grid item xs={12} sm={4}>
-          <StatCard label="Collector configured" value={coverage ? collectorReady.length : "—"} hint="rule-backed techniques with a configured alternative" tone={colors.accent2} />
+        <Grid item xs={12} sm={6} md={3}>
+          <StatCard label="Rule + tests + telemetry" value={coverage ? `${testAndTelemetryBacked.length}/${techniques.length}` : "—"} hint={`${collectorReady.length} rule-backed techniques have configured telemetry`} tone={colors.ok} />
+        </Grid>
+        <Grid item xs={12} sm={6} md={3}>
+          <StatCard label="Independently validated" value={coverage ? `${independentlyValidated.length}/${techniques.length}` : "—"} hint="reviewed evaluation evidence" tone={colors.textDim} />
         </Grid>
       </Grid>
 
-      <Panel title="Rule-backed coverage" meta={coverage?.profile || "Loading collector profile"}>
+      <Panel title="ATT&CK technique inventory" meta={`${tacticStats.length || "—"} tactics · ${coverage?.profile || "Loading collector profile"}`}>
         <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ sm: "center" }} justifyContent="space-between" gap={1.4} sx={{ mb: 1.7 }}>
           <Stack direction="row" gap={0.8} flexWrap="wrap">
             {[
               ["all", `All (${techniques.length})`],
-              ["rule-backed", `Rule-backed (${ruleBacked.length})`],
-              ["covered", `Fully covered (${fullyCovered.length})`]
+              ["rule-backed", `Claimed (${ruleBacked.length})`],
+              ["covered", `Rule + tests + telemetry (${testAndTelemetryBacked.length})`],
+              ["attack-validated", `Independently validated (${independentlyValidated.length})`]
             ].map(([value, label]) => (
               <Chip
                 key={value}
@@ -123,15 +153,33 @@ export default function Mitre({ onOpenPalette }) {
               />
             ))}
           </Stack>
-          <TextField
-            size="small"
-            value={query}
-            onChange={event => setQuery(event.target.value)}
-            placeholder="Search techniques, rules, or tests"
-            inputProps={{ "aria-label": "Search rule-backed ATT&CK coverage" }}
-            InputProps={{ startAdornment: <SearchIcon sx={{ mr: 1, color: colors.textFaint, fontSize: 18 }} /> }}
-            sx={{ width: { xs: "100%", sm: 340 } }}
-          />
+          <Stack direction={{ xs: "column", sm: "row" }} gap={1} sx={{ width: { xs: "100%", sm: "auto" } }}>
+            <TextField
+              select
+              size="small"
+              value={tacticFilter}
+              onChange={event => setTacticFilter(event.target.value)}
+              label="Tactic"
+              inputProps={{ "aria-label": "Filter by ATT&CK tactic" }}
+              sx={{ minWidth: { xs: "100%", sm: 220 } }}
+            >
+              <MenuItem value="all">All tactics ({tacticStats.length})</MenuItem>
+              {tacticStats.map(([tactic, stats]) => (
+                <MenuItem key={tactic} value={tactic}>
+                  {tacticLabel(tactic)} · {stats.ruleBacked}/{stats.total} claimed
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              size="small"
+              value={query}
+              onChange={event => setQuery(event.target.value)}
+              placeholder="Search techniques, rules, or tests"
+              inputProps={{ "aria-label": "Search ATT&CK technique inventory" }}
+              InputProps={{ startAdornment: <SearchIcon sx={{ mr: 1, color: colors.textFaint, fontSize: 18 }} /> }}
+              sx={{ width: { xs: "100%", sm: 300 } }}
+            />
+          </Stack>
         </Stack>
 
         {coverage && visibleTechniques.length > 0 && (
@@ -164,7 +212,8 @@ export default function Mitre({ onOpenPalette }) {
                 <Box>
                   <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{item.name}</Typography>
                   <Typography sx={{ fontSize: 11, color: colors.textFaint }}>
-                    {item.rule_ids?.length ? `Rules: ${item.rule_ids.join(", ")}` : "No mapped detection rule"}
+                    {(item.tactics || [item.tactic]).filter(Boolean).map(tacticLabel).join(", ")}
+                    {item.rule_ids?.length ? ` · Rules: ${item.rule_ids.join(", ")}` : " · No mapped detection rule"}
                   </Typography>
                 </Box>
                 <Tooltip title="Click for rule tests and required collector events">
@@ -200,8 +249,16 @@ export default function Mitre({ onOpenPalette }) {
               <Typography sx={{ fontSize: 12, fontWeight: 700, mb: 0.6 }}>Coverage state</Typography>
               <Chip size="small" color={STATE_COLORS[tech?.coverage_state] || "default"} label={stateLabel(tech?.coverage_state)} />
               <Typography sx={{ fontSize: 12, color: colors.textDim, mt: 0.8 }}>
-                Coverage requires a mapped rule, a named test, and at least one configured telemetry alternative. It does not establish that every mapped rule is collected.
+                Rule + tests + configured telemetry is catalog evidence; it does not establish that every mapped rule is collected.
               </Typography>
+            </Box>
+            <Box>
+              <Typography sx={{ fontSize: 12, fontWeight: 700, mb: 0.6 }}>Independent validation</Typography>
+              <Chip
+                size="small"
+                color={tech?.attack_validated ? "success" : "default"}
+                label={tech?.attack_validated ? "Reviewed evaluation recorded" : "Not independently validated"}
+              />
             </Box>
             <Box>
               <Typography sx={{ fontSize: 12, fontWeight: 700, mb: 0.6 }}>Mapped rules</Typography>

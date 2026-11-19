@@ -141,7 +141,22 @@ export const api = {
   reviewDetectionFeedback: (id, body) => put(`/detection/feedback/${id}/review`, body),
   iocs: () => get("/iocs"),
   assets: () => get("/assets"),
-  networkInventory: () => get("/network-inventory", { cache: "no-store" }),
+  networkInventory: async () => {
+    try {
+      return await get("/network-inventory", { cache: "no-store" });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (message.includes("404") || message.includes("HTTP 404")) {
+        return {
+          available: false,
+          snapshot_at: null,
+          collector_hostname: null,
+          devices: [],
+        };
+      }
+      throw error;
+    }
+  },
   playbooks: () => get("/playbooks"),
   togglePlaybook: (id) => post(`/playbooks/${id}/toggle`),
   analysts: () => get("/analysts"),

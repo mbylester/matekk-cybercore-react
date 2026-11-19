@@ -196,6 +196,44 @@ upload, download, soft-delete, or (as an admin) manage legal hold and case acces
 See the [Operations guide](backend/docs/operations.md) for retention, API usage,
 and SeaweedFS verification.
 
+### Share the app on a trusted LAN
+
+The optional `docker-compose.lan.yml` publishes only the API and Keycloak on the
+specified host interface; it does not expose PostgreSQL, Redis, or the Docker
+Engine API. On this workstation, the current Wi-Fi address is `172.16.22.2`.
+Verify it has not changed before using these commands:
+
+```powershell
+$env:LAN_BIND_IP = "172.16.22.2"
+docker compose -f docker-compose.yml -f docker-compose.lan.yml --profile identity up --build -d api keycloak
+```
+
+In the frontend terminal, bind Vite to the same address and point browser login
+at Keycloak on this host:
+
+```powershell
+$env:VITE_HOST = "172.16.22.2"
+$env:VITE_KEYCLOAK_URL = "http://172.16.22.2:8081"
+npm run dev -- --host 172.16.22.2
+```
+
+Other devices on that trusted subnet can open `http://172.16.22.2:5173`. In an
+elevated PowerShell window, allow only those app ports from this LAN subnet:
+
+```powershell
+New-NetFirewallRule -DisplayName "CyberCore trusted LAN app" -Direction Inbound -Action Allow -Protocol TCP -LocalAddress 172.16.22.2 -LocalPort 5173,8001,8081 -RemoteAddress 172.16.22.0/24 -Profile Public
+```
+
+Do not create a broad inbound rule or use this on an untrusted Public network.
+The Keycloak `cybercore-web` client must allow the frontend redirect URI and
+web origin `http://172.16.22.2:5173`. Update that client in the running Keycloak
+realm if it was imported before this address was added to
+`keycloak/realms/cybercore-realm.json`.
+
+For remote Docker administration, use Docker's SSH context after installing
+and configuring Windows OpenSSH Server. Do not publish Docker Engine TCP port
+2375; it provides host-level control without authentication.
+
 To opt into local dashboards, logs, alerts, and traces, run:
 
 ```powershell

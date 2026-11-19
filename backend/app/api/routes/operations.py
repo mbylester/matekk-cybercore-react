@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ...core.oidc import require_admin, require_analyst
 from ...repositories import operations_repository
+from ...services.mitre_coverage import compute_coverage
 from ...services.operations_dashboard import get_operations_dashboard
 
 router = APIRouter(prefix="/detection")
@@ -17,6 +18,19 @@ _MAX_REPORT_BYTES = 1_000_000
 
 class FeedbackRequest(BaseModel):
     verdict: Literal["true_positive", "false_positive"]
+    reason: str = Field(min_length=10, max_length=2000)
+
+    @field_validator("reason")
+    @classmethod
+    def normalize_reason(cls, value: str) -> str:
+        normalized = value.strip()
+        if len(normalized) < 10:
+            raise ValueError("reason must be at least 10 characters")
+        return normalized
+
+
+class ManualCoverageOverrideRequest(BaseModel):
+    alert_id: int = Field(gt=0)
     reason: str = Field(min_length=10, max_length=2000)
 
     @field_validator("reason")
@@ -162,6 +176,62 @@ def review_detection_feedback(
     )
     if record is None:
         raise HTTPException(status_code=404, detail="feedback not found")
+    return record
+
+
+def _manual_coverage_technique(technique_id: str) -> dict[str, Any]:
+    if not _TECHNIQUE_ID.fullmatch(technique_id):
+        raise HTTPException(status_code=422, detail="invalid ATT&CK technique ID")
+    coverage = compute_coverage()
+    technique = next(
+        (item for item in coverage["techniques"] if item["id"] == technique_id),
+        None,
+    )
+    if technique is None:
+        raise HTTPException(status_code=404, detail="technique not found")
+    if technique["out_of_scope_reason"]:
+        raise HTTPException(
+            status_code=422,
+            detail="out-of-scope techniques cannot receive a manual coverage override",
+        )
+    if not technique["has_rule"]:
+        raise HTTPException(
+            status_code=422,
+            detail="a mapped detection rule is required before this technique can be covered",
+        )
+    return technique
+
+
+@router.get("/coverage/{technique_id}/eligible-alerts")
+def list_eligible_coverage_alerts(
+    technique_id: str,
+    _actor: dict[str, Any] = Depends(require_admin),
+):
+    technique = _manual_coverage_technique(technique_id)
+    return operations_repository.get_true_positive_alerts_for_rules(
+        technique["rule_ids"]
+    )
+
+
+@router.post("/coverage/{technique_id}/manual-override")
+def mark_technique_manually_covered(
+    technique_id: str,
+    body: ManualCoverageOverrideRequest,
+    actor: dict[str, Any] = Depends(require_admin),
+):
+    technique = _manual_coverage_technique(technique_id)
+    try:
+        record = operations_repository.set_manual_coverage_override(
+            technique_id=technique_id,
+            alert_id=body.alert_id,
+            reason=body.reason,
+            mapped_rule_ids=technique["rule_ids"],
+            actor=actor,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if record is None:
+        raise HTTPException(status_code=404, detail="alert not found")
     return record
 
 

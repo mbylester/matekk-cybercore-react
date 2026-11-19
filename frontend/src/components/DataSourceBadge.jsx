@@ -7,7 +7,7 @@ export default function DataSourceBadge({ type = "demo", compact = false }) {
   const description = live
     ? "Connected live collector data"
     : configured
-      ? "Coverage reflects loaded rules, named tests, and configured collector profile; it does not represent observed events"
+      ? "Coverage reflects configured rule/test/telemetry checks and any explicitly labeled admin alert overrides; it does not represent observed events or independent attack validation"
       : "Simulated sample data; no connected live source";
   return (
     <Tooltip title={description}>

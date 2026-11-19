@@ -11,6 +11,7 @@ from ..models.database_models import (
     DetectionEvaluationRun,
     DetectionFeedback,
     IngestedEvent,
+    MitreCoverageOverride,
 )
 from . import database
 
@@ -106,6 +107,132 @@ def get_feedback_for_alert(alert_id: int) -> dict[str, Any] | None:
             select(DetectionFeedback).where(DetectionFeedback.alert_id == alert_id)
         )
         return _serialize_feedback(record) if record is not None else None
+
+
+def _serialize_coverage_override(record: MitreCoverageOverride) -> dict[str, Any]:
+    return {
+        "technique_id": record.technique_id,
+        "alert_id": record.alert_id,
+        "rule_id": record.rule_id,
+        "reason": record.reason,
+        "actor_username": record.actor_username,
+        "created_at": record.created_at.isoformat(),
+        "updated_at": record.updated_at.isoformat(),
+    }
+
+
+def get_true_positive_alerts_for_rules(
+    rule_ids: list[int], limit: int = 50
+) -> list[dict[str, Any]]:
+    if not rule_ids:
+        return []
+    with database.SessionLocal() as session:
+        rows = session.execute(
+            select(DetectionAlert, DetectionFeedback)
+            .join(DetectionFeedback, DetectionFeedback.alert_id == DetectionAlert.id)
+            .where(
+                DetectionAlert.rule_id.in_(rule_ids),
+                DetectionAlert.synthetic.is_(False),
+                DetectionFeedback.verdict == "true_positive",
+                DetectionFeedback.rule_id == DetectionAlert.rule_id,
+            )
+            .order_by(DetectionAlert.ts.desc(), DetectionAlert.id.desc())
+            .limit(limit)
+        ).all()
+        return [
+            {
+                "id": alert.id,
+                "rule_id": alert.rule_id,
+                "timestamp": alert.ts.isoformat(),
+                "description": alert.description,
+                "hostname": alert.hostname,
+                "feedback_reason": feedback.reason,
+            }
+            for alert, feedback in rows
+        ]
+
+
+def set_manual_coverage_override(
+    technique_id: str,
+    alert_id: int,
+    reason: str,
+    mapped_rule_ids: list[int],
+    actor: dict[str, Any],
+) -> dict[str, Any] | None:
+    username = _actor_name(actor)
+    valid_rule_ids = set(mapped_rule_ids)
+    with database.SessionLocal() as session:
+        alert = session.get(DetectionAlert, alert_id)
+        if alert is None:
+            return None
+        if alert.synthetic:
+            raise ValueError("manual coverage requires a real, non-synthetic alert")
+        if alert.rule_id not in valid_rule_ids:
+            raise ValueError("alert rule does not map to the requested technique")
+        feedback = session.scalar(
+            select(DetectionFeedback).where(DetectionFeedback.alert_id == alert_id)
+        )
+        if (
+            feedback is None
+            or feedback.verdict != "true_positive"
+            or feedback.rule_id != alert.rule_id
+        ):
+            raise ValueError("alert must have matching true-positive feedback")
+
+        record = session.get(MitreCoverageOverride, technique_id)
+        if record is None:
+            record = MitreCoverageOverride(
+                technique_id=technique_id,
+                alert_id=alert.id,
+                rule_id=alert.rule_id,
+                reason=reason,
+                actor_sub=str(actor["sub"]),
+                actor_username=username,
+            )
+            session.add(record)
+        else:
+            record.alert_id = alert.id
+            record.rule_id = alert.rule_id
+            record.reason = reason
+            record.actor_sub = str(actor["sub"])
+            record.actor_username = username
+        session.flush()
+        database._record_audit(
+            session,
+            "mitre_technique",
+            technique_id,
+            "manual_coverage_override_set",
+            actor,
+            {"alert_id": alert.id, "rule_id": alert.rule_id, "reason": reason},
+        )
+        session.commit()
+        session.refresh(record)
+        return _serialize_coverage_override(record)
+
+
+def get_manual_coverage_overrides() -> dict[str, dict[str, Any]]:
+    with database.SessionLocal() as session:
+        rows = session.execute(
+            select(MitreCoverageOverride, DetectionAlert, DetectionFeedback)
+            .join(
+                DetectionAlert,
+                DetectionAlert.id == MitreCoverageOverride.alert_id,
+            )
+            .join(
+                DetectionFeedback,
+                DetectionFeedback.alert_id == MitreCoverageOverride.alert_id,
+            )
+            .where(
+                DetectionAlert.synthetic.is_(False),
+                DetectionFeedback.verdict == "true_positive",
+                DetectionAlert.rule_id == MitreCoverageOverride.rule_id,
+                DetectionFeedback.rule_id == MitreCoverageOverride.rule_id,
+            )
+        ).all()
+        return {
+            record.technique_id: _serialize_coverage_override(record)
+            for record, _alert, _feedback in rows
+        }
 
 
 def review_feedback(

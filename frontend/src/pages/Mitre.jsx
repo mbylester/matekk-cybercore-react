@@ -87,44 +87,6 @@ function coverageStatus(item) {
   return "gap";
 }
 
-function evaluationVerificationIssue(run, techniqueId) {
-  if (!run) return "Select an evaluation run.";
-  if (!["atomic_lab", "public_labeled", "mixed_labeled"].includes(run.dataset_kind)) {
-    return "This run's dataset type cannot validate ATT&CK techniques.";
-  }
-  if (!run.positive_test_ids?.length || !run.negative_test_ids?.length) {
-    return "The run must include positive and benign test identifiers.";
-  }
-
-  const report = run.report;
-  if (report?.validation_status !== "metrics_available") {
-    return "The run does not have enough labeled samples to calculate metrics.";
-  }
-  if (!Number.isInteger(report.labeled_attack_events) || report.labeled_attack_events < 10) {
-    return "At least 10 labeled attack samples are required.";
-  }
-  if (!Number.isInteger(report.labeled_benign_events) || report.labeled_benign_events < 10) {
-    return "At least 10 labeled benign samples are required.";
-  }
-
-  const metrics = report.per_technique?.[techniqueId];
-  if (
-    !metrics
-    || metrics.sample_thresholds_met !== true
-    || !Number.isInteger(metrics.attempted)
-    || metrics.attempted < 10
-  ) {
-    return "The run does not have 10 qualifying attempts for this technique.";
-  }
-  if (!Number.isFinite(metrics.precision) || metrics.precision < 0.9) {
-    return "The technique must meet at least 0.90 precision.";
-  }
-  if (!Number.isFinite(metrics.recall) || metrics.recall < 0.8) {
-    return "The technique must meet at least 0.80 recall.";
-  }
-  return "";
-}
-
 function csvCell(value) {
   return `"${String(value ?? "").replaceAll('"', '""')}"`;
 }
@@ -183,7 +145,7 @@ function buildNavigatorLayer(techniques) {
     name: "MATEKK CyberCore ATT&CK Coverage",
     versions: { attack: "16", navigator: "5.1.0", layer: "4.5" },
     domain: "enterprise-attack",
-    description: "Scores reflect loaded rules, named tests, and configured telemetry; this is not observed attack data. Gray disabled techniques are out of telemetry scope.",
+    description: "Scores reflect configured coverage and audited manual overrides; manual overrides are not independent attack validation. Gray disabled techniques are out of telemetry scope.",
     filters: { platforms: ["Windows", "Linux"] },
     sorting: 0,
     layout: { layout: "side", aggregateFunction: "average", showID: true, showName: true },
@@ -201,7 +163,7 @@ function buildNavigatorLayer(techniques) {
         techniqueID: item.id,
         score,
         color,
-        comment: `Rules: ${(item.rule_ids || []).join(", ") || "none"}; tests: ${item.has_tests ? "present" : "missing"}; configured telemetry: ${item.has_telemetry ? "present" : "missing"}; ${notApplicable ? `not applicable: ${item.out_of_scope_reason}` : item.attack_validated ? "independently validated" : "not independently validated"}`,
+        comment: `Rules: ${(item.rule_ids || []).join(", ") || "none"}; tests: ${item.has_tests ? "present" : "missing"}; configured telemetry: ${item.has_telemetry ? "present" : "missing"}; ${notApplicable ? `not applicable: ${item.out_of_scope_reason}` : item.manual_coverage_override ? `manual override via alert #${item.manual_coverage_override.alert_id}; not independently validated` : item.attack_validated ? "independently validated" : "not independently validated"}`,
         enabled: !notApplicable
       };
     }),
@@ -232,16 +194,14 @@ export default function Mitre({ onOpenPalette }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [refreshing, setRefreshing] = useState(false);
-  const [validationOpen, setValidationOpen] = useState(false);
-  const [evaluationRuns, setEvaluationRuns] = useState([]);
-  const [evaluationRunsLoading, setEvaluationRunsLoading] = useState(false);
-  const [selectedRunId, setSelectedRunId] = useState("");
-  const [evaluationRun, setEvaluationRun] = useState(null);
-  const [evaluationRunLoading, setEvaluationRunLoading] = useState(false);
-  const [verificationReason, setVerificationReason] = useState("");
-  const [validationError, setValidationError] = useState("");
-  const [validationNotice, setValidationNotice] = useState("");
-  const [verifyingEvaluation, setVerifyingEvaluation] = useState(false);
+  const [manualCoverageOpen, setManualCoverageOpen] = useState(false);
+  const [eligibleAlerts, setEligibleAlerts] = useState([]);
+  const [eligibleAlertsLoading, setEligibleAlertsLoading] = useState(false);
+  const [selectedAlertId, setSelectedAlertId] = useState("");
+  const [manualReason, setManualReason] = useState("");
+  const [manualError, setManualError] = useState("");
+  const [manualNotice, setManualNotice] = useState("");
+  const [markingCoverage, setMarkingCoverage] = useState(false);
   const { roles = [] } = useAuth();
   const isAdmin = roles.includes("admin");
   const { connected } = useLiveConnection();
@@ -263,45 +223,41 @@ export default function Mitre({ onOpenPalette }) {
     }
   }
 
-  async function openValidationDialog() {
-    setValidationOpen(true);
-    setValidationError("");
-    setValidationNotice("");
-    setEvaluationRuns([]);
-    setEvaluationRun(null);
-    setSelectedRunId("");
-    setVerificationReason("");
-    setEvaluationRunsLoading(true);
+  async function openManualCoverageDialog() {
+    if (!tech) return;
+    setManualCoverageOpen(true);
+    setManualError("");
+    setEligibleAlerts([]);
+    setSelectedAlertId("");
+    setManualReason("");
+    setEligibleAlertsLoading(true);
     try {
-      const runs = await api.listEvaluationRuns(100);
-      setEvaluationRuns(runs);
-      if (runs.length) setSelectedRunId(String(runs[0].id));
+      const alerts = await api.eligibleCoverageAlerts(tech.id);
+      setEligibleAlerts(alerts);
+      if (alerts.length) setSelectedAlertId(String(alerts[0].id));
     } catch (requestError) {
-      setValidationError(requestError.message);
+      setManualError(requestError.message);
     } finally {
-      setEvaluationRunsLoading(false);
+      setEligibleAlertsLoading(false);
     }
   }
 
-  async function verifyEvaluation() {
-    if (!tech || !evaluationRun) return;
-    setVerifyingEvaluation(true);
-    setValidationError("");
+  async function markCoverageManually() {
+    if (!tech || !selectedAlertId) return;
+    setMarkingCoverage(true);
+    setManualError("");
     try {
-      await api.verifyEvaluationRun(evaluationRun.id, {
-        technique_ids: [tech.id],
-        minimum_precision: 0.9,
-        minimum_recall: 0.8,
-        minimum_samples: 10,
-        reason: verificationReason.trim()
+      const record = await api.markCoverageManually(tech.id, {
+        alert_id: Number(selectedAlertId),
+        reason: manualReason.trim()
       });
-      setValidationNotice(`Attack validation recorded from evaluation run #${evaluationRun.id}.`);
-      setValidationOpen(false);
+      setManualNotice(`Manual full-coverage override recorded using alert #${record.alert_id}.`);
+      setManualCoverageOpen(false);
       await refreshCoverage();
     } catch (requestError) {
-      setValidationError(requestError.message);
+      setManualError(requestError.message);
     } finally {
-      setVerifyingEvaluation(false);
+      setMarkingCoverage(false);
     }
   }
 
@@ -315,31 +271,6 @@ export default function Mitre({ onOpenPalette }) {
     return () => { active = false; };
   }, []);
 
-  useEffect(() => {
-    if (!validationOpen || !selectedRunId) {
-      setEvaluationRun(null);
-      setEvaluationRunLoading(false);
-      return undefined;
-    }
-
-    let active = true;
-    setEvaluationRun(null);
-    setEvaluationRunLoading(true);
-    setValidationError("");
-    api.getEvaluationRun(selectedRunId)
-      .then(result => {
-        if (active) setEvaluationRun(result);
-      })
-      .catch(requestError => {
-        if (active) setValidationError(requestError.message);
-      })
-      .finally(() => {
-        if (active) setEvaluationRunLoading(false);
-      });
-
-    return () => { active = false; };
-  }, [validationOpen, selectedRunId]);
-
   const techniques = useMemo(
     () => normalizeCoverageTechniques(
       (coverage?.techniques ?? []).map(item => ({ ...item, status: coverageStatus(item) }))
@@ -350,7 +281,6 @@ export default function Mitre({ onOpenPalette }) {
   const ruleBacked = inScopeTechniques.filter(item => item.has_rule);
   const fullyCovered = inScopeTechniques.filter(item => item.status === "fully_covered");
   const collectorReady = ruleBacked.filter(item => item.has_telemetry);
-  const evaluationIssue = evaluationVerificationIssue(evaluationRun, tech?.id);
   const staleDnsMapping = techniques.some(item =>
     item.id === "T1590.002" && item.rule_ids?.includes(5203)
   );
@@ -419,8 +349,8 @@ export default function Mitre({ onOpenPalette }) {
       onOpenPalette={onOpenPalette}
     >
       <DataSourceNotice>
-        These are rule, test, and configured-telemetry checks—not observed attack counts or proof of detection effectiveness.
-        A covered technique has at least one configured event source, platform, event ID, and declared fields compatible with a mapped rule. This does not mean every mapped rule is collected or that a collector is deployed and producing events.
+        Coverage includes rule/test/telemetry checks and explicitly labeled admin overrides from true-positive alerts; it is not proof of detection effectiveness.
+        Standard coverage requires a configured event source, platform, event ID, and declared fields compatible with a mapped rule. A manual override does not fix those gaps or prove that a collector is deployed and producing events.
         {coverage?.profile_name === "linux" && " Linux audit records remain raw and are not counted as normalized process-creation telemetry."}
       </DataSourceNotice>
 
@@ -433,7 +363,7 @@ export default function Mitre({ onOpenPalette }) {
 
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard source="configured" label="Fully covered" value={coverage ? `${fullyCovered.length}/${inScopeTechniques.length}` : "—"} hint="rule + test + configured telemetry; N/A excluded" tone={colors.ok} />
+          <StatCard source="configured" label="Fully covered" value={coverage ? `${fullyCovered.length}/${inScopeTechniques.length}` : "—"} hint="configured coverage or manual alert override; N/A excluded" tone={colors.ok} />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
           <StatCard source="configured" label="Rule-backed techniques" value={coverage ? ruleBacked.length : "—"} hint="in-scope ATT&CK IDs present in loaded rules" tone={colors.accent} />
@@ -531,7 +461,7 @@ export default function Mitre({ onOpenPalette }) {
                 type="button"
                 onClick={() => {
                   setTech(item);
-                  setValidationNotice("");
+                  setManualNotice("");
                 }}
                 sx={{
                   width: "100%",
@@ -594,7 +524,15 @@ export default function Mitre({ onOpenPalette }) {
             <Box>
               <Typography sx={{ fontSize: 12, fontWeight: 700, mb: 0.6 }}>Coverage state</Typography>
               <Chip size="small" color={STATUS_COLORS[tech?.status] || "default"} label={stateLabel(tech?.status)} />
-              {validationNotice && <Alert severity="success" sx={{ mt: 1 }}>{validationNotice}</Alert>}
+              {manualNotice && <Alert severity="success" sx={{ mt: 1 }}>{manualNotice}</Alert>}
+              {tech?.manual_coverage_override && (
+                <Alert severity="warning" sx={{ mt: 1 }}>
+                  Manually marked using true-positive alert #{tech.manual_coverage_override.alert_id}
+                  {" "}for rule {tech.manual_coverage_override.rule_id}, by {tech.manual_coverage_override.actor_username}.
+                  {" "}{tech.manual_coverage_override.reason}
+                  {" "}This does not mean the telemetry/test gap is fixed and does not set attack_validated.
+                </Alert>
+              )}
               {tech?.attack_validated && tech?.validation_evidence && (
                 <Alert severity="success" sx={{ mt: 1 }}>
                   Independently validated by {tech.validation_evidence.verified_by || "an admin"}
@@ -605,7 +543,7 @@ export default function Mitre({ onOpenPalette }) {
                 <Typography sx={{ fontSize: 12, color: colors.textDim, mt: 0.8 }}>{tech.out_of_scope_reason}</Typography>
               )}
               <Typography sx={{ fontSize: 12, color: colors.textDim, mt: 0.8 }}>
-                Coverage requires a mapped rule, a named test, and at least one configured telemetry alternative. It does not establish that every mapped rule is collected.
+                Standard coverage requires a mapped rule, a named test, and configured telemetry. An admin can manually mark this technique using a true-positive alert from a mapped rule; that audited override does not set attack_validated.
               </Typography>
             </Box>
             <Box>
@@ -647,9 +585,13 @@ export default function Mitre({ onOpenPalette }) {
           </Stack>
         </DialogContent>
         <DialogActions sx={{ p: 2, pt: 0 }}>
-          {tech?.has_rule && !tech?.out_of_scope_reason && !tech?.attack_validated && (
-            <Button variant="outlined" onClick={openValidationDialog} disabled={!isAdmin}>
-              {isAdmin ? "Verify evaluation" : "Admin verification"}
+          {tech?.has_rule && !tech?.out_of_scope_reason && (
+            <Button
+              variant="outlined"
+              onClick={openManualCoverageDialog}
+              disabled={!isAdmin}
+            >
+              {tech.manual_coverage_override ? "Update manual coverage" : "Mark fully covered"}
             </Button>
           )}
           {tech && <Button component="a" href={`https://attack.mitre.org/techniques/${tech.id}/`} target="_blank" rel="noreferrer">MITRE page</Button>}
@@ -658,60 +600,50 @@ export default function Mitre({ onOpenPalette }) {
       </Dialog>
 
       <Dialog
-        open={validationOpen}
+        open={manualCoverageOpen}
         onClose={() => {
-          if (!verifyingEvaluation) setValidationOpen(false);
+          if (!markingCoverage) setManualCoverageOpen(false);
         }}
         fullWidth
         maxWidth="sm"
       >
-        <DialogTitle>Verify evaluation · {tech?.id}</DialogTitle>
+        <DialogTitle>Mark fully covered · {tech?.id}</DialogTitle>
         <DialogContent>
           <Stack spacing={1.5} sx={{ pt: 1 }}>
-            <Alert severity="info">
-              This records reviewed attack-validation evidence; it does not override missing or incompatible test and telemetry coverage.
-              Verification requires at least 10 labeled attack and 10 benign samples, precision ≥ 0.90, and recall ≥ 0.80.
+            <Alert severity="warning">
+              This creates an audited manual coverage override from a real alert marked true positive for a rule mapped to this technique.
+              It changes the dashboard coverage status, but does not fix missing configuration or set attack_validated.
             </Alert>
-            {validationError && <Alert severity="error">{validationError}</Alert>}
-            {evaluationRunsLoading ? (
+            {manualError && <Alert severity="error">{manualError}</Alert>}
+            {eligibleAlertsLoading ? (
               <Box sx={{ display: "flex", justifyContent: "center", py: 2 }}>
                 <CircularProgress size={24} />
               </Box>
-            ) : evaluationRuns.length ? (
+            ) : eligibleAlerts.length ? (
               <TextField
                 select
-                label="Evaluation run"
-                value={selectedRunId}
-                onChange={event => setSelectedRunId(event.target.value)}
+                label="Confirmed true-positive alert"
+                value={selectedAlertId}
+                onChange={event => setSelectedAlertId(event.target.value)}
                 fullWidth
                 size="small"
               >
-                {evaluationRuns.map(run => (
-                  <MenuItem key={run.id} value={String(run.id)}>
-                    #{run.id} · {run.run_name} · {run.dataset_name}
+                {eligibleAlerts.map(alert => (
+                  <MenuItem key={alert.id} value={String(alert.id)}>
+                    #{alert.id} · Rule {alert.rule_id} · {alert.hostname} · {alert.description}
                   </MenuItem>
                 ))}
               </TextField>
-            ) : !validationError ? (
+            ) : !manualError ? (
               <Alert severity="warning">
-                No evaluation runs are available. Submit an eligible attack evaluation run before verifying this technique.
+                No eligible alerts found. Mark a real alert as True Positive in Alerts first; its rule must map to this technique.
               </Alert>
             ) : null}
-            {evaluationRunLoading && (
-              <Box sx={{ display: "flex", justifyContent: "center", py: 1 }}>
-                <CircularProgress size={20} />
-              </Box>
-            )}
-            {evaluationRun && (
-              <Alert severity={evaluationIssue ? "warning" : "success"}>
-                {evaluationIssue || `Run #${evaluationRun.id} meets the verification thresholds for ${tech?.id}.`}
-              </Alert>
-            )}
             <TextField
-              label="Review reason"
-              value={verificationReason}
-              onChange={event => setVerificationReason(event.target.value)}
-              helperText="Explain what evidence was reviewed (at least 10 characters)."
+              label="Why does this alert demonstrate coverage?"
+              value={manualReason}
+              onChange={event => setManualReason(event.target.value)}
+              helperText="This reason is stored in the audit log (at least 10 characters)."
               inputProps={{ maxLength: 2000 }}
               multiline
               minRows={2}
@@ -721,19 +653,18 @@ export default function Mitre({ onOpenPalette }) {
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setValidationOpen(false)} disabled={verifyingEvaluation}>Cancel</Button>
+          <Button onClick={() => setManualCoverageOpen(false)} disabled={markingCoverage}>Cancel</Button>
           <Button
             variant="contained"
-            onClick={verifyEvaluation}
+            onClick={markCoverageManually}
             disabled={
               !isAdmin
-              || !evaluationRun
-              || Boolean(evaluationIssue)
-              || verificationReason.trim().length < 10
-              || verifyingEvaluation
+              || !selectedAlertId
+              || manualReason.trim().length < 10
+              || markingCoverage
             }
           >
-            {verifyingEvaluation ? "Verifying…" : "Verify evaluation"}
+            {markingCoverage ? "Marking…" : "Mark fully covered"}
           </Button>
         </DialogActions>
       </Dialog>

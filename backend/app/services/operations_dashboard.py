@@ -243,7 +243,10 @@ def get_operations_dashboard(*, window_days: int = 30) -> dict[str, Any]:
         ),
         reverse=True,
     )[:10]
-    coverage = get_mitre_coverage(operations_repository.get_verified_techniques())
+    coverage = get_mitre_coverage(
+        operations_repository.get_verified_techniques(),
+        manual_overrides=operations_repository.get_manual_coverage_overrides(),
+    )
     return {
         "generated_at": now.isoformat(),
         "window_days": window_days,

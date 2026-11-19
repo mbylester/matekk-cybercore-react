@@ -80,3 +80,15 @@ is only a partial signal or when required telemetry is absent. Partial entries
 remain visible as gaps rather than being counted as fully covered. Generic
 sources such as DNS use the collector's configured source types rather than
 Windows Event Log event IDs.
+
+## Manual ATT&CK coverage overrides
+
+An admin may mark a technique fully covered from a non-synthetic alert only
+after it has true-positive feedback and its detection rule maps to that
+technique. The override reason and alert reference are persisted and audited.
+This changes the live coverage API/dashboard status but does not add a test,
+repair telemetry configuration, or set `attack_validated`; that field still
+requires an independently reviewed evaluation run. If the alert is later
+reclassified as a false positive, the override no longer counts as active.
+Repository-generated coverage artifacts remain configuration-based; the live
+dashboard's CSV and Navigator exports reflect active manual overrides.

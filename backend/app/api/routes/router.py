@@ -573,4 +573,7 @@ def list_agents():
 @router.get("/detection/coverage", dependencies=[Depends(require_analyst)])
 def detection_coverage():
     """Report rule-, test-, and collector-backed ATT&CK coverage."""
-    return get_mitre_coverage(operations_repository.get_verified_techniques())
+    return get_mitre_coverage(
+        operations_repository.get_verified_techniques(),
+        manual_overrides=operations_repository.get_manual_coverage_overrides(),
+    )

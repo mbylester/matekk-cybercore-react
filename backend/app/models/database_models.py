@@ -199,6 +199,31 @@ class DetectionEvaluationRun(Base):
     )
 
 
+class MitreCoverageOverride(Base):
+    __tablename__ = "mitre_coverage_overrides"
+    __table_args__ = (
+        Index("ix_mitre_coverage_overrides_alert_id", "alert_id"),
+    )
+
+    technique_id: Mapped[str] = mapped_column(String(16), primary_key=True)
+    alert_id: Mapped[int] = mapped_column(
+        ForeignKey("alerts.id", ondelete="RESTRICT"), nullable=False
+    )
+    rule_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    actor_sub: Mapped[str] = mapped_column(String(255), nullable=False)
+    actor_username: Mapped[str] = mapped_column(String(256), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=text("CURRENT_TIMESTAMP"),
+        onupdate=text("CURRENT_TIMESTAMP"),
+        nullable=False,
+    )
+
+
 class ApplicationState(Base):
     """Persist mutable dashboard state while keeping the existing JSON API."""
 

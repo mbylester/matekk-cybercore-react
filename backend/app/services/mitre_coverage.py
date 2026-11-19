@@ -850,6 +850,7 @@ def _coverage_status(technique: TechniqueCoverage) -> str:
 def get_mitre_coverage(
     verified_techniques: dict[str, dict[str, Any]] | None = None,
     profile_name: str | None = None,
+    manual_overrides: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Backwards-compatible coverage report.
 
@@ -863,24 +864,74 @@ def get_mitre_coverage(
     """
     coverage = compute_coverage(profile_name=profile_name)
     verified = verified_techniques or {}
+    overrides = manual_overrides or {}
+    technique_by_id = {item["id"]: item for item in coverage["techniques"]}
+    active_overrides = {
+        technique_id: override
+        for technique_id, override in overrides.items()
+        if technique_id in technique_by_id
+        and not technique_by_id[technique_id]["out_of_scope_reason"]
+    }
     techniques = []
     for item in coverage["techniques"]:
         validation_evidence = verified.get(item["id"])
-        covered = item["validated"]
+        manual_override = active_overrides.get(item["id"])
+        manual_only = manual_override is not None and not item["validated"]
+        covered = item["validated"] or manual_override is not None
+        status = "fully_covered" if covered else item["status"]
         techniques.append(
             {
                 **item,
+                "status": status,
+                "coverage_state": (
+                    "covered" if manual_only else item["coverage_state"]
+                ),
                 "covered": covered,
                 "claimed_covered": item["claimed"],
                 "validation_basis": (
                     "reviewed_evaluation_run"
                     if validation_evidence is not None
+                    else "manual_alert_override"
+                    if manual_only
                     else "unit_test_references" if item["has_tests"] else "none"
                 ),
                 "validation_evidence": validation_evidence,
                 "attack_validated": validation_evidence is not None,
+                "manual_coverage_override": manual_override,
             }
         )
+    manual_only_ids = {
+        technique["id"]
+        for technique in techniques
+        if technique["manual_coverage_override"] is not None
+        and not technique["validated"]
+    }
+    original_by_id = {item["id"]: item for item in coverage["techniques"]}
+    for technique_id in manual_only_ids:
+        original = original_by_id[technique_id]
+        coverage["summary"]["by_state"][original["coverage_state"]] -= 1
+        coverage["summary"]["by_status"][original["status"]] -= 1
+        for tactic in original["tactics"]:
+            tactic_summary = coverage["summary"]["by_tactic"][tactic]
+            tactic_summary["manual_override_covered"] = (
+                tactic_summary.get("manual_override_covered", 0) + 1
+            )
+            covered_for_tactic = (
+                tactic_summary["validated_covered"]
+                + tactic_summary["manual_override_covered"]
+            )
+            tactic_summary["fully_covered_percentage"] = round(
+                covered_for_tactic * 100 / tactic_summary["in_scope_total"], 1
+            )
+    coverage["summary"]["covered"] += len(manual_only_ids)
+    if active_overrides:
+        coverage["summary"]["manual_coverage_overrides"] = len(active_overrides)
+    coverage["summary"]["by_state"]["covered"] += len(manual_only_ids)
+    coverage["summary"]["by_status"]["fully_covered"] += len(manual_only_ids)
+    coverage["gaps"] = [
+        gap for gap in coverage["gaps"] if gap["id"] not in manual_only_ids
+    ]
+    coverage["gap_count"] = len(coverage["gaps"])
     independently_validated = sum(
         1 for technique in techniques if technique["attack_validated"]
     )

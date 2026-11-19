@@ -14,6 +14,7 @@ from app.core import security
 from app.core import oidc
 from app.models.database_models import (
     Agent,
+    AuditLog,
     Base,
     Case,
     DetectionAlert,
@@ -24,6 +25,7 @@ from app.models.database_models import (
 from app.repositories import database
 from app.main import app
 from app.api.routes.dashboard import _stream_clients, broadcast
+from app.services.mitre_coverage import compute_coverage
 
 client = TestClient(app)
 
@@ -45,7 +47,7 @@ def supabase_test_database(monkeypatch):
     engine.dispose()
 
 
-def seed_detection_alert(alert_id=1159):
+def seed_detection_alert(alert_id=1159, rule_id=1001):
     with database.SessionLocal() as session:
         session.add(Agent(agent_id="test-agent", hostname="host-1"))
         session.add(
@@ -53,7 +55,7 @@ def seed_detection_alert(alert_id=1159):
                 id=alert_id,
                 agent_id="test-agent",
                 hostname="host-1",
-                rule_id=1001,
+                rule_id=rule_id,
                 level=10,
                 description="SSH authentication failed",
                 source_ip="192.0.2.1",
@@ -408,6 +410,121 @@ def test_analyst_feedback_and_reviewed_evaluation_gate(supabase_test_database, m
     )
     assert reviewed.status_code == 200
     assert reviewed.json()["review_status"] == "reviewed"
+
+
+def test_manual_coverage_override_requires_true_positive_mapped_alert(
+    supabase_test_database, monkeypatch
+):
+    coverage = compute_coverage()
+    target = next(
+        technique
+        for technique in coverage["techniques"]
+        if technique["has_rule"]
+        and not technique["validated"]
+        and technique["rule_ids"]
+        and not technique["out_of_scope_reason"]
+    )
+    other_target = next(
+        technique
+        for technique in coverage["techniques"]
+        if technique["has_rule"]
+        and technique["id"] != target["id"]
+        and not set(technique["rule_ids"]).intersection(target["rule_ids"])
+        and not technique["out_of_scope_reason"]
+    )
+    rule_id = target["rule_ids"][0]
+    seed_detection_alert(1159, rule_id=rule_id)
+    with database.SessionLocal() as session:
+        session.add(
+            DetectionAlert(
+                id=1161,
+                agent_id="test-agent",
+                hostname="host-1",
+                rule_id=rule_id,
+                level=10,
+                description="False-positive test alert",
+                log="benign activity",
+            )
+        )
+        session.commit()
+
+    true_positive = client.post(
+        "/api/detection/alerts/1159/feedback",
+        json={"verdict": "true_positive", "reason": "Confirmed attack simulation detected"},
+    )
+    assert true_positive.status_code == 201
+    false_positive = client.post(
+        "/api/detection/alerts/1161/feedback",
+        json={"verdict": "false_positive", "reason": "Expected administrator activity"},
+    )
+    assert false_positive.status_code == 201
+
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        oidc.require_admin,
+        lambda: {
+            "sub": "test-admin",
+            "preferred_username": "test-admin",
+            "realm_access": {"roles": ["admin"]},
+        },
+    )
+    eligible = client.get(
+        f"/api/detection/coverage/{target['id']}/eligible-alerts"
+    )
+    assert eligible.status_code == 200
+    assert [alert["id"] for alert in eligible.json()] == [1159]
+
+    not_mapped = client.post(
+        f"/api/detection/coverage/{other_target['id']}/manual-override",
+        json={
+            "alert_id": 1159,
+            "reason": "Confirmed attack simulation detected",
+        },
+    )
+    assert not_mapped.status_code == 422
+    not_true_positive = client.post(
+        f"/api/detection/coverage/{target['id']}/manual-override",
+        json={
+            "alert_id": 1161,
+            "reason": "Confirmed attack simulation detected",
+        },
+    )
+    assert not_true_positive.status_code == 422
+
+    before = client.get("/api/detection/coverage").json()
+    marked = client.post(
+        f"/api/detection/coverage/{target['id']}/manual-override",
+        json={
+            "alert_id": 1159,
+            "reason": "Confirmed attack simulation detected",
+        },
+    )
+    assert marked.status_code == 200
+    assert marked.json()["alert_id"] == 1159
+
+    result = client.get("/api/detection/coverage").json()
+    marked_technique = next(
+        item for item in result["techniques"] if item["id"] == target["id"]
+    )
+    assert marked_technique["status"] == "fully_covered"
+    assert marked_technique["covered"] is True
+    assert marked_technique["validation_basis"] == "manual_alert_override"
+    assert marked_technique["manual_coverage_override"]["alert_id"] == 1159
+    assert marked_technique["attack_validated"] is False
+    assert result["summary"]["covered"] == before["summary"]["covered"] + 1
+    assert (
+        result["summary"]["by_status"]["fully_covered"]
+        == before["summary"]["by_status"]["fully_covered"] + 1
+    )
+    assert (
+        result["summary"]["by_status"][target["status"]]
+        == before["summary"]["by_status"][target["status"]] - 1
+    )
+    with database.SessionLocal() as session:
+        assert session.query(AuditLog).filter_by(
+            action="manual_coverage_override_set",
+            entity_id=target["id"],
+        ).count() == 1
 
 
 def test_synthetic_fixture_evaluation_cannot_validate_techniques(

@@ -4,11 +4,13 @@ import {
   Box,
   Button,
   Chip,
+  Checkbox,
   CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControlLabel,
   Grid,
   LinearProgress,
   MenuItem,
@@ -198,6 +200,7 @@ export default function Mitre({ onOpenPalette }) {
   const [eligibleAlerts, setEligibleAlerts] = useState([]);
   const [eligibleAlertsLoading, setEligibleAlertsLoading] = useState(false);
   const [selectedAlertId, setSelectedAlertId] = useState("");
+  const [confirmTruePositive, setConfirmTruePositive] = useState(false);
   const [manualReason, setManualReason] = useState("");
   const [manualError, setManualError] = useState("");
   const [manualNotice, setManualNotice] = useState("");
@@ -229,6 +232,7 @@ export default function Mitre({ onOpenPalette }) {
     setManualError("");
     setEligibleAlerts([]);
     setSelectedAlertId("");
+    setConfirmTruePositive(false);
     setManualReason("");
     setEligibleAlertsLoading(true);
     try {
@@ -249,7 +253,8 @@ export default function Mitre({ onOpenPalette }) {
     try {
       const record = await api.markCoverageManually(tech.id, {
         alert_id: Number(selectedAlertId),
-        reason: manualReason.trim()
+        reason: manualReason.trim(),
+        confirm_true_positive: confirmTruePositive
       });
       setManualNotice(`Manual full-coverage override recorded using alert #${record.alert_id}.`);
       setManualCoverageOpen(false);
@@ -281,6 +286,13 @@ export default function Mitre({ onOpenPalette }) {
   const ruleBacked = inScopeTechniques.filter(item => item.has_rule);
   const fullyCovered = inScopeTechniques.filter(item => item.status === "fully_covered");
   const collectorReady = ruleBacked.filter(item => item.has_telemetry);
+  const selectedCoverageAlert = eligibleAlerts.find(
+    alert => String(alert.id) === selectedAlertId
+  );
+  const needsTruePositiveConfirmation = (
+    !selectedCoverageAlert
+    || selectedCoverageAlert.feedback_verdict !== "true_positive"
+  );
   const staleDnsMapping = techniques.some(item =>
     item.id === "T1590.002" && item.rule_ids?.includes(5203)
   );
@@ -622,23 +634,54 @@ export default function Mitre({ onOpenPalette }) {
             ) : eligibleAlerts.length ? (
               <TextField
                 select
-                label="Confirmed true-positive alert"
+                label="Detected alert mapped to this technique"
                 value={selectedAlertId}
-                onChange={event => setSelectedAlertId(event.target.value)}
+                onChange={event => {
+                  setSelectedAlertId(event.target.value);
+                  setConfirmTruePositive(false);
+                }}
                 fullWidth
                 size="small"
               >
                 {eligibleAlerts.map(alert => (
                   <MenuItem key={alert.id} value={String(alert.id)}>
                     #{alert.id} · Rule {alert.rule_id} · {alert.hostname} · {alert.description}
+                    {alert.feedback_verdict === "true_positive" ? " · True Positive" : " · Needs confirmation"}
                   </MenuItem>
                 ))}
               </TextField>
-            ) : !manualError ? (
-              <Alert severity="warning">
-                No eligible alerts found. Mark a real alert as True Positive in Alerts first; its rule must map to this technique.
-              </Alert>
-            ) : null}
+            ) : (
+              <>
+                {!manualError && (
+                  <Alert severity="warning">
+                    No mapped alerts are listed. Enter the alert ID from Alerts; the server will verify that it is real and its rule maps to this technique.
+                  </Alert>
+                )}
+                <TextField
+                  label="Alert ID"
+                  type="number"
+                  value={selectedAlertId}
+                  onChange={event => {
+                    setSelectedAlertId(event.target.value);
+                    setConfirmTruePositive(false);
+                  }}
+                  inputProps={{ min: 1, step: 1 }}
+                  fullWidth
+                  size="small"
+                />
+              </>
+            )}
+            {needsTruePositiveConfirmation && selectedAlertId && (
+              <FormControlLabel
+                control={(
+                  <Checkbox
+                    checked={confirmTruePositive}
+                    onChange={event => setConfirmTruePositive(event.target.checked)}
+                  />
+                )}
+                label="I confirm this real alert is a true positive for the selected technique."
+              />
+            )}
             <TextField
               label="Why does this alert demonstrate coverage?"
               value={manualReason}
@@ -661,6 +704,7 @@ export default function Mitre({ onOpenPalette }) {
               !isAdmin
               || !selectedAlertId
               || manualReason.trim().length < 10
+              || (needsTruePositiveConfirmation && !confirmTruePositive)
               || markingCoverage
             }
           >

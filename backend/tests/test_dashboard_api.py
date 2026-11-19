@@ -18,6 +18,7 @@ from app.models.database_models import (
     Base,
     Case,
     DetectionAlert,
+    DetectionFeedback,
     DetectionIncident,
     EntityRiskState,
     IngestedEvent,
@@ -435,16 +436,27 @@ def test_manual_coverage_override_requires_true_positive_mapped_alert(
     rule_id = target["rule_ids"][0]
     seed_detection_alert(1159, rule_id=rule_id)
     with database.SessionLocal() as session:
-        session.add(
-            DetectionAlert(
-                id=1161,
-                agent_id="test-agent",
-                hostname="host-1",
-                rule_id=rule_id,
-                level=10,
-                description="False-positive test alert",
-                log="benign activity",
-            )
+        session.add_all(
+            [
+                DetectionAlert(
+                    id=1161,
+                    agent_id="test-agent",
+                    hostname="host-1",
+                    rule_id=rule_id,
+                    level=10,
+                    description="False-positive test alert",
+                    log="benign activity",
+                ),
+                DetectionAlert(
+                    id=1162,
+                    agent_id="test-agent",
+                    hostname="host-1",
+                    rule_id=rule_id,
+                    level=10,
+                    description="Unreviewed mapped alert",
+                    log="detected attack activity",
+                ),
+            ]
         )
         session.commit()
 
@@ -472,7 +484,7 @@ def test_manual_coverage_override_requires_true_positive_mapped_alert(
         f"/api/detection/coverage/{target['id']}/eligible-alerts"
     )
     assert eligible.status_code == 200
-    assert [alert["id"] for alert in eligible.json()] == [1159]
+    assert {alert["id"] for alert in eligible.json()} == {1159, 1162}
 
     not_mapped = client.post(
         f"/api/detection/coverage/{other_target['id']}/manual-override",
@@ -491,16 +503,29 @@ def test_manual_coverage_override_requires_true_positive_mapped_alert(
     )
     assert not_true_positive.status_code == 422
 
+    unconfirmed = client.post(
+        f"/api/detection/coverage/{target['id']}/manual-override",
+        json={
+            "alert_id": 1162,
+            "reason": "Confirmed attack simulation detected",
+        },
+    )
+    assert unconfirmed.status_code == 422
+
     before = client.get("/api/detection/coverage").json()
     marked = client.post(
         f"/api/detection/coverage/{target['id']}/manual-override",
         json={
-            "alert_id": 1159,
+            "alert_id": 1162,
             "reason": "Confirmed attack simulation detected",
+            "confirm_true_positive": True,
         },
     )
     assert marked.status_code == 200
-    assert marked.json()["alert_id"] == 1159
+    assert marked.json()["alert_id"] == 1162
+    with database.SessionLocal() as session:
+        feedback = session.query(DetectionFeedback).filter_by(alert_id=1162).one()
+        assert feedback.verdict == "true_positive"
 
     result = client.get("/api/detection/coverage").json()
     marked_technique = next(
@@ -509,7 +534,7 @@ def test_manual_coverage_override_requires_true_positive_mapped_alert(
     assert marked_technique["status"] == "fully_covered"
     assert marked_technique["covered"] is True
     assert marked_technique["validation_basis"] == "manual_alert_override"
-    assert marked_technique["manual_coverage_override"]["alert_id"] == 1159
+    assert marked_technique["manual_coverage_override"]["alert_id"] == 1162
     assert marked_technique["attack_validated"] is False
     assert result["summary"]["covered"] == before["summary"]["covered"] + 1
     assert (
@@ -524,6 +549,10 @@ def test_manual_coverage_override_requires_true_positive_mapped_alert(
         assert session.query(AuditLog).filter_by(
             action="manual_coverage_override_set",
             entity_id=target["id"],
+        ).count() == 1
+        assert session.query(AuditLog).filter_by(
+            action="analyst_feedback_submitted",
+            entity_id="1162",
         ).count() == 1
 
 

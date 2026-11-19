@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 import math
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
 from ..models.database_models import (
     Agent,
@@ -121,20 +121,29 @@ def _serialize_coverage_override(record: MitreCoverageOverride) -> dict[str, Any
     }
 
 
-def get_true_positive_alerts_for_rules(
+def get_coverage_alert_candidates(
     rule_ids: list[int], limit: int = 50
 ) -> list[dict[str, Any]]:
     if not rule_ids:
         return []
     with database.SessionLocal() as session:
         rows = session.execute(
-            select(DetectionAlert, DetectionFeedback)
-            .join(DetectionFeedback, DetectionFeedback.alert_id == DetectionAlert.id)
+            select(DetectionAlert, DetectionFeedback.verdict)
+            .outerjoin(
+                DetectionFeedback,
+                DetectionFeedback.alert_id == DetectionAlert.id,
+            )
             .where(
                 DetectionAlert.rule_id.in_(rule_ids),
                 DetectionAlert.synthetic.is_(False),
-                DetectionFeedback.verdict == "true_positive",
-                DetectionFeedback.rule_id == DetectionAlert.rule_id,
+                or_(
+                    DetectionFeedback.id.is_(None),
+                    DetectionFeedback.verdict == "true_positive",
+                ),
+                or_(
+                    DetectionFeedback.id.is_(None),
+                    DetectionFeedback.rule_id == DetectionAlert.rule_id,
+                ),
             )
             .order_by(DetectionAlert.ts.desc(), DetectionAlert.id.desc())
             .limit(limit)
@@ -146,9 +155,9 @@ def get_true_positive_alerts_for_rules(
                 "timestamp": alert.ts.isoformat(),
                 "description": alert.description,
                 "hostname": alert.hostname,
-                "feedback_reason": feedback.reason,
+                "feedback_verdict": verdict,
             }
-            for alert, feedback in rows
+            for alert, verdict in rows
         ]
 
 
@@ -158,6 +167,7 @@ def set_manual_coverage_override(
     reason: str,
     mapped_rule_ids: list[int],
     actor: dict[str, Any],
+    confirm_true_positive: bool = False,
 ) -> dict[str, Any] | None:
     username = _actor_name(actor)
     valid_rule_ids = set(mapped_rule_ids)
@@ -172,12 +182,41 @@ def set_manual_coverage_override(
         feedback = session.scalar(
             select(DetectionFeedback).where(DetectionFeedback.alert_id == alert_id)
         )
-        if (
-            feedback is None
-            or feedback.verdict != "true_positive"
-            or feedback.rule_id != alert.rule_id
-        ):
-            raise ValueError("alert must have matching true-positive feedback")
+        if feedback is not None and feedback.rule_id != alert.rule_id:
+            raise ValueError("alert feedback does not match the detected rule")
+        if feedback is not None and feedback.verdict == "false_positive":
+            raise ValueError(
+                "alert is marked false positive; update its feedback before covering"
+            )
+        if feedback is None:
+            if not confirm_true_positive:
+                raise ValueError(
+                    "confirm that this unreviewed alert is a true positive"
+                )
+            feedback = DetectionFeedback(
+                alert_id=alert.id,
+                rule_id=alert.rule_id,
+                verdict="true_positive",
+                reason=reason,
+                actor_sub=str(actor["sub"]),
+                actor_username=username,
+            )
+            session.add(feedback)
+            session.flush()
+            database._record_audit(
+                session,
+                "alert",
+                str(alert.id),
+                "analyst_feedback_submitted",
+                actor,
+                {
+                    "feedback_id": feedback.id,
+                    "rule_id": alert.rule_id,
+                    "previous": None,
+                    "verdict": "true_positive",
+                    "reason": reason,
+                },
+            )
 
         record = session.get(MitreCoverageOverride, technique_id)
         if record is None:

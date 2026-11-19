@@ -32,6 +32,7 @@ class FeedbackRequest(BaseModel):
 class ManualCoverageOverrideRequest(BaseModel):
     alert_id: int = Field(gt=0)
     reason: str = Field(min_length=10, max_length=2000)
+    confirm_true_positive: bool = False
 
     @field_validator("reason")
     @classmethod
@@ -208,9 +209,7 @@ def list_eligible_coverage_alerts(
     _actor: dict[str, Any] = Depends(require_admin),
 ):
     technique = _manual_coverage_technique(technique_id)
-    return operations_repository.get_true_positive_alerts_for_rules(
-        technique["rule_ids"]
-    )
+    return operations_repository.get_coverage_alert_candidates(technique["rule_ids"])
 
 
 @router.post("/coverage/{technique_id}/manual-override")
@@ -227,6 +226,7 @@ def mark_technique_manually_covered(
             reason=body.reason,
             mapped_rule_ids=technique["rule_ids"],
             actor=actor,
+            confirm_true_positive=body.confirm_true_positive,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

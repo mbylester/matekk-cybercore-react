@@ -11,6 +11,7 @@ import {
   DialogTitle,
   Grid,
   LinearProgress,
+  MenuItem,
   Stack,
   TextField,
   Tooltip,
@@ -24,6 +25,7 @@ import DataSourceNotice from "../components/DataSourceNotice.jsx";
 import StatCard from "../components/StatCard.jsx";
 import Panel from "../components/Panel.jsx";
 import { api } from "../api/client.js";
+import { useAuth } from "../context/AuthContext.jsx";
 import { useLiveConnection } from "../context/LiveContext.jsx";
 import { colors } from "../theme.js";
 
@@ -83,6 +85,44 @@ function coverageStatus(item) {
   if (item.has_rule && item.has_tests && !item.has_telemetry) return "rule_only";
   if (!item.has_rule && item.has_telemetry) return "telemetry_only";
   return "gap";
+}
+
+function evaluationVerificationIssue(run, techniqueId) {
+  if (!run) return "Select an evaluation run.";
+  if (!["atomic_lab", "public_labeled", "mixed_labeled"].includes(run.dataset_kind)) {
+    return "This run's dataset type cannot validate ATT&CK techniques.";
+  }
+  if (!run.positive_test_ids?.length || !run.negative_test_ids?.length) {
+    return "The run must include positive and benign test identifiers.";
+  }
+
+  const report = run.report;
+  if (report?.validation_status !== "metrics_available") {
+    return "The run does not have enough labeled samples to calculate metrics.";
+  }
+  if (!Number.isInteger(report.labeled_attack_events) || report.labeled_attack_events < 10) {
+    return "At least 10 labeled attack samples are required.";
+  }
+  if (!Number.isInteger(report.labeled_benign_events) || report.labeled_benign_events < 10) {
+    return "At least 10 labeled benign samples are required.";
+  }
+
+  const metrics = report.per_technique?.[techniqueId];
+  if (
+    !metrics
+    || metrics.sample_thresholds_met !== true
+    || !Number.isInteger(metrics.attempted)
+    || metrics.attempted < 10
+  ) {
+    return "The run does not have 10 qualifying attempts for this technique.";
+  }
+  if (!Number.isFinite(metrics.precision) || metrics.precision < 0.9) {
+    return "The technique must meet at least 0.90 precision.";
+  }
+  if (!Number.isFinite(metrics.recall) || metrics.recall < 0.8) {
+    return "The technique must meet at least 0.80 recall.";
+  }
+  return "";
 }
 
 function csvCell(value) {
@@ -192,17 +232,76 @@ export default function Mitre({ onOpenPalette }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [refreshing, setRefreshing] = useState(false);
+  const [validationOpen, setValidationOpen] = useState(false);
+  const [evaluationRuns, setEvaluationRuns] = useState([]);
+  const [evaluationRunsLoading, setEvaluationRunsLoading] = useState(false);
+  const [selectedRunId, setSelectedRunId] = useState("");
+  const [evaluationRun, setEvaluationRun] = useState(null);
+  const [evaluationRunLoading, setEvaluationRunLoading] = useState(false);
+  const [verificationReason, setVerificationReason] = useState("");
+  const [validationError, setValidationError] = useState("");
+  const [validationNotice, setValidationNotice] = useState("");
+  const [verifyingEvaluation, setVerifyingEvaluation] = useState(false);
+  const { roles = [] } = useAuth();
+  const isAdmin = roles.includes("admin");
   const { connected } = useLiveConnection();
 
   async function refreshCoverage() {
     setRefreshing(true);
     setError("");
     try {
-      setCoverage(await api.detectionCoverage());
+      const result = await api.detectionCoverage();
+      setCoverage(result);
+      setTech(current => current
+        ? result.techniques?.find(item => item.id === current.id) || current
+        : current);
+      return result;
     } catch (requestError) {
       setError(requestError.message);
     } finally {
       setRefreshing(false);
+    }
+  }
+
+  async function openValidationDialog() {
+    setValidationOpen(true);
+    setValidationError("");
+    setValidationNotice("");
+    setEvaluationRuns([]);
+    setEvaluationRun(null);
+    setSelectedRunId("");
+    setVerificationReason("");
+    setEvaluationRunsLoading(true);
+    try {
+      const runs = await api.listEvaluationRuns(100);
+      setEvaluationRuns(runs);
+      if (runs.length) setSelectedRunId(String(runs[0].id));
+    } catch (requestError) {
+      setValidationError(requestError.message);
+    } finally {
+      setEvaluationRunsLoading(false);
+    }
+  }
+
+  async function verifyEvaluation() {
+    if (!tech || !evaluationRun) return;
+    setVerifyingEvaluation(true);
+    setValidationError("");
+    try {
+      await api.verifyEvaluationRun(evaluationRun.id, {
+        technique_ids: [tech.id],
+        minimum_precision: 0.9,
+        minimum_recall: 0.8,
+        minimum_samples: 10,
+        reason: verificationReason.trim()
+      });
+      setValidationNotice(`Attack validation recorded from evaluation run #${evaluationRun.id}.`);
+      setValidationOpen(false);
+      await refreshCoverage();
+    } catch (requestError) {
+      setValidationError(requestError.message);
+    } finally {
+      setVerifyingEvaluation(false);
     }
   }
 
@@ -216,6 +315,31 @@ export default function Mitre({ onOpenPalette }) {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    if (!validationOpen || !selectedRunId) {
+      setEvaluationRun(null);
+      setEvaluationRunLoading(false);
+      return undefined;
+    }
+
+    let active = true;
+    setEvaluationRun(null);
+    setEvaluationRunLoading(true);
+    setValidationError("");
+    api.getEvaluationRun(selectedRunId)
+      .then(result => {
+        if (active) setEvaluationRun(result);
+      })
+      .catch(requestError => {
+        if (active) setValidationError(requestError.message);
+      })
+      .finally(() => {
+        if (active) setEvaluationRunLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [validationOpen, selectedRunId]);
+
   const techniques = useMemo(
     () => normalizeCoverageTechniques(
       (coverage?.techniques ?? []).map(item => ({ ...item, status: coverageStatus(item) }))
@@ -226,6 +350,7 @@ export default function Mitre({ onOpenPalette }) {
   const ruleBacked = inScopeTechniques.filter(item => item.has_rule);
   const fullyCovered = inScopeTechniques.filter(item => item.status === "fully_covered");
   const collectorReady = ruleBacked.filter(item => item.has_telemetry);
+  const evaluationIssue = evaluationVerificationIssue(evaluationRun, tech?.id);
   const staleDnsMapping = techniques.some(item =>
     item.id === "T1590.002" && item.rule_ids?.includes(5203)
   );
@@ -404,7 +529,10 @@ export default function Mitre({ onOpenPalette }) {
                 key={item.id}
                 component="button"
                 type="button"
-                onClick={() => setTech(item)}
+                onClick={() => {
+                  setTech(item);
+                  setValidationNotice("");
+                }}
                 sx={{
                   width: "100%",
                   display: "grid",
@@ -466,6 +594,13 @@ export default function Mitre({ onOpenPalette }) {
             <Box>
               <Typography sx={{ fontSize: 12, fontWeight: 700, mb: 0.6 }}>Coverage state</Typography>
               <Chip size="small" color={STATUS_COLORS[tech?.status] || "default"} label={stateLabel(tech?.status)} />
+              {validationNotice && <Alert severity="success" sx={{ mt: 1 }}>{validationNotice}</Alert>}
+              {tech?.attack_validated && tech?.validation_evidence && (
+                <Alert severity="success" sx={{ mt: 1 }}>
+                  Independently validated by {tech.validation_evidence.verified_by || "an admin"}
+                  {tech.validation_evidence.run_id ? ` from evaluation run #${tech.validation_evidence.run_id}` : ""}.
+                </Alert>
+              )}
               {tech?.out_of_scope_reason && (
                 <Typography sx={{ fontSize: 12, color: colors.textDim, mt: 0.8 }}>{tech.out_of_scope_reason}</Typography>
               )}
@@ -512,8 +647,94 @@ export default function Mitre({ onOpenPalette }) {
           </Stack>
         </DialogContent>
         <DialogActions sx={{ p: 2, pt: 0 }}>
+          {tech?.has_rule && !tech?.out_of_scope_reason && !tech?.attack_validated && (
+            <Button variant="outlined" onClick={openValidationDialog} disabled={!isAdmin}>
+              {isAdmin ? "Verify evaluation" : "Admin verification"}
+            </Button>
+          )}
           {tech && <Button component="a" href={`https://attack.mitre.org/techniques/${tech.id}/`} target="_blank" rel="noreferrer">MITRE page</Button>}
           <Button variant="contained" onClick={() => setTech(null)}>Close</Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={validationOpen}
+        onClose={() => {
+          if (!verifyingEvaluation) setValidationOpen(false);
+        }}
+        fullWidth
+        maxWidth="sm"
+      >
+        <DialogTitle>Verify evaluation · {tech?.id}</DialogTitle>
+        <DialogContent>
+          <Stack spacing={1.5} sx={{ pt: 1 }}>
+            <Alert severity="info">
+              This records reviewed attack-validation evidence; it does not override missing or incompatible test and telemetry coverage.
+              Verification requires at least 10 labeled attack and 10 benign samples, precision ≥ 0.90, and recall ≥ 0.80.
+            </Alert>
+            {validationError && <Alert severity="error">{validationError}</Alert>}
+            {evaluationRunsLoading ? (
+              <Box sx={{ display: "flex", justifyContent: "center", py: 2 }}>
+                <CircularProgress size={24} />
+              </Box>
+            ) : evaluationRuns.length ? (
+              <TextField
+                select
+                label="Evaluation run"
+                value={selectedRunId}
+                onChange={event => setSelectedRunId(event.target.value)}
+                fullWidth
+                size="small"
+              >
+                {evaluationRuns.map(run => (
+                  <MenuItem key={run.id} value={String(run.id)}>
+                    #{run.id} · {run.run_name} · {run.dataset_name}
+                  </MenuItem>
+                ))}
+              </TextField>
+            ) : !validationError ? (
+              <Alert severity="warning">
+                No evaluation runs are available. Submit an eligible attack evaluation run before verifying this technique.
+              </Alert>
+            ) : null}
+            {evaluationRunLoading && (
+              <Box sx={{ display: "flex", justifyContent: "center", py: 1 }}>
+                <CircularProgress size={20} />
+              </Box>
+            )}
+            {evaluationRun && (
+              <Alert severity={evaluationIssue ? "warning" : "success"}>
+                {evaluationIssue || `Run #${evaluationRun.id} meets the verification thresholds for ${tech?.id}.`}
+              </Alert>
+            )}
+            <TextField
+              label="Review reason"
+              value={verificationReason}
+              onChange={event => setVerificationReason(event.target.value)}
+              helperText="Explain what evidence was reviewed (at least 10 characters)."
+              inputProps={{ maxLength: 2000 }}
+              multiline
+              minRows={2}
+              fullWidth
+              size="small"
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setValidationOpen(false)} disabled={verifyingEvaluation}>Cancel</Button>
+          <Button
+            variant="contained"
+            onClick={verifyEvaluation}
+            disabled={
+              !isAdmin
+              || !evaluationRun
+              || Boolean(evaluationIssue)
+              || verificationReason.trim().length < 10
+              || verifyingEvaluation
+            }
+          >
+            {verifyingEvaluation ? "Verifying…" : "Verify evaluation"}
+          </Button>
         </DialogActions>
       </Dialog>
     </Layout>

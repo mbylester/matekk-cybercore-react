@@ -258,7 +258,6 @@ T1010,Application Window Discovery,discovery,false,false,false,gap,Unassessed: n
 T1016,System Network Configuration Discovery,discovery,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Network; Windows; macOS
 T1033,System Owner/User Discovery,discovery,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Network; Windows; macOS
 T1049,System Network Connections Discovery,discovery,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Network; Windows; macOS
-T1057,Process Discovery,discovery,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Network; Windows; macOS
 T1069,Permission Groups Discovery,discovery,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Containers; Linux; Windows; macOS
 T1069.001,Local Groups,discovery,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1069.003,Cloud Groups,discovery,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud

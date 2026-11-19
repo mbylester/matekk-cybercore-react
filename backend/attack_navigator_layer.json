@@ -2271,9 +2271,9 @@
     },
     {
       "techniqueID": "T1057",
-      "score": 20,
+      "score": 40,
       "color": "#f1c40f",
-      "comment": "Rules: 5606; tests: missing; configured telemetry: missing; not independently validated",
+      "comment": "Rules: 5606; tests: present; configured telemetry: present; not independently validated",
       "enabled": true
     },
     {

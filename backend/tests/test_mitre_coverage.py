@@ -47,6 +47,15 @@ def test_coverage_marks_covered_only_when_rule_test_and_telemetry_exist():
     assert newly_covered["has_telemetry"] is True
     assert newly_covered["covered"] is True
     assert newly_covered["coverage_state"] == "covered"
+
+    process_discovery = techniques["T1057"]
+    assert process_discovery["rule_ids"] == [5606]
+    assert process_discovery["test_cases"] == [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events"
+    ]
+    assert process_discovery["has_telemetry"] is True
+    assert process_discovery["covered"] is True
+    assert process_discovery["status"] == "fully_covered"
     assert coverage["profile_name"] == "windows"
 
 

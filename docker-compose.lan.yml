@@ -1,0 +1,11 @@
+services:
+  api:
+    environment:
+      OIDC_ISSUER_URL: http://${LAN_BIND_IP:?Set LAN_BIND_IP}:8081/realms/cybercore
+      OIDC_JWKS_URL: http://keycloak:8080/realms/cybercore/protocol/openid-connect/certs
+    ports:
+      - "${LAN_BIND_IP:?Set LAN_BIND_IP}:${API_PORT:-8000}:8000"
+
+  keycloak:
+    ports:
+      - "${LAN_BIND_IP:?Set LAN_BIND_IP}:8081:8080"

@@ -1,0 +1,56 @@
+title: PowerShell PSReadLine command history deletion or disabling
+id: 56550000-0000-4000-8000-000000005655
+rule_id: 5655
+description: Detects PowerShell script blocks deleting ConsoleHost_history.txt, 
+  referencing HistorySavePath, or setting HistorySaveStyle to SaveNothing.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1070/003/
+falsepositives:
+- Administrator clearing accidental password paste from local PSReadLine 
+  history.
+tags:
+- attack.t1070.003
+level: high
+logsource:
+  product: windows
+  service: powershell
+  category: ps_script
+detection:
+  selection_event:
+    EventID: '4104'
+  selection_history:
+    ScriptBlockText|contains:
+    - ConsoleHost_history.txt
+    - HistorySavePath
+    - SaveNothing
+  selection_action:
+    ScriptBlockText|contains:
+    - Remove-Item
+    - Clear-Content
+    - Set-PSReadLineOption
+    - 'del '
+  condition: selection_event and selection_history and selection_action
+mitre:
+  id: T1070.003
+  name: Clear Command History
+required_fields:
+- EventID
+- ScriptBlockText
+severity_rationale:
+- Adversaries delete ConsoleHost_history.txt or set HistorySaveStyle SaveNothing
+  to hide post-exploitation PowerShell commands.
+benign_explanations:
+- User sanitizing local shell history.
+tuning:
+- Correlate with prior suspicious PowerShell 4104 events in the same session.
+known_evasions:
+- Deleting the history file from cmd.exe without invoking PowerShell.
+test_events:
+  positive: phase3.5655.positive
+  negative: phase3.5655.negative
+confidence_rationale: 'High confidence: explicitly targeting PSReadLine HistorySavePath
+  or SaveNothing is a direct anti-forensics action.'

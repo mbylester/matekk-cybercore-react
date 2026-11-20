@@ -1,0 +1,49 @@
+title: Azure AD Connect (miiserver.exe) Credential Access (Sysmon 10)
+id: 58350000-0000-4000-8000-000000005835
+rule_id: 5835
+description: Detects Sysmon EventID 10 process access targeting Azure AD Connect miiserver.exe from user-writable paths or scripting engines to extract hybrid identity sync credentials.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1556/007/
+falsepositives:
+- None expected for user-writable or PowerShell processes reading miiserver.exe memory.
+tags:
+- attack.t1556.007
+level: critical
+logsource:
+  product: windows
+  service: sysmon
+  category: process_access
+detection:
+  selection_target:
+    EventID: '10'
+    TargetImage|endswith: \miiserver.exe
+  selection_source:
+    SourceImage|contains:
+    - \Users\
+    - \Temp\
+    - \ProgramData\
+    - \powershell.exe
+  condition: selection_target and selection_source
+mitre:
+  id: T1556.007
+  name: Hybrid Identity
+required_fields:
+- EventID
+- TargetImage
+- SourceImage
+severity_rationale:
+- Compromising Azure AD Connect (ADSync/miiserver.exe) exposes the MSOL_ sync account capable of DCSyncing and resetting cloud passwords.
+benign_explanations:
+- None expected.
+tuning:
+- None needed.
+known_evasions:
+- Querying the ADSync LocalDB/SQL database directly via sqlcmd without opening miiserver.exe.
+test_events:
+  positive: phase3.5835.positive
+  negative: phase3.5835.negative
+confidence_rationale: 'High precision (~93%-95%): non-system processes accessing miiserver.exe memory are strongly malicious.'

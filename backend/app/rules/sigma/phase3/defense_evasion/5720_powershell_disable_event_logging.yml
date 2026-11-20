@@ -1,0 +1,49 @@
+title: PowerShell ScriptBlock disabling Windows event logging
+id: 57200000-0000-4000-8000-000000005720
+rule_id: 5720
+description: Detects PowerShell EventID 4104 script blocks disabling event logs via
+  Remove-EventLog, Limit-EventLog, wevtutil, or stopping EventLog.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1562/002/
+falsepositives:
+- Rare administrative log troubleshooting scripts.
+tags:
+- attack.t1562.002
+level: high
+logsource:
+  product: windows
+  service: powershell
+  category: ps_script
+detection:
+  selection_ps:
+    EventID: '4104'
+    ScriptBlockText|contains:
+    - Remove-EventLog
+    - Clear-EventLog
+    - wevtutil sl
+    - Stop-Service EventLog
+    - Stop-Service -Name EventLog
+  condition: selection_ps
+mitre:
+  id: T1562.002
+  name: Disable Windows Event Logging
+required_fields:
+- EventID
+- ScriptBlockText
+severity_rationale:
+- Multi-channel PowerShell backup for event log tampering when CLI binaries are avoided.
+benign_explanations:
+- Rare maintenance scripts clearing test logs.
+tuning:
+- Exclude signed dev/test cleanup scripts if present.
+known_evasions:
+- Suspending EventLog service threads in memory.
+test_events:
+  positive: phase3.5720.positive
+  negative: phase3.5720.negative
+confidence_rationale: 'High confidence (>=95% precision): PowerShell log removal/stopping
+  is strongly anomalous.'

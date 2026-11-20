@@ -163,7 +163,20 @@ Agent event batches are accepted at `POST /api/events` with the `X-API-Key` head
 
 Evidence file bytes are stored in the private SeaweedFS/S3 bucket; PostgreSQL contains
 only metadata and hashes. For a containerized local stack, copy
-`backend\.env.example` to `backend\.env`, set the database/OIDC values, and run:
+the Compose and backend environment templates if you do not already have local
+files:
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+if (-not (Test-Path backend\.env)) { Copy-Item backend\.env.example backend\.env }
+```
+
+In `backend\.env`, set private random values for `SIEM_KEY` and
+`EVENT_READ_KEY`, and keep `OIDC_ISSUER_URL=http://localhost:8081/realms/cybercore`.
+Compose supplies the container-only database, Redis, and evidence-storage
+addresses. Before starting the `identity` profile, create the local Keycloak
+admin credentials as described in [Keycloak local setup](docs/KEYCLOAK_LOCAL_SETUP.md).
+Then run:
 
 ```powershell
 docker compose --profile identity up --build -d

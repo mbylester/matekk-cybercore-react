@@ -74,6 +74,7 @@ tests/test_correlation_engine.py
 tests/test_dashboard_api.py
 tests/test_database.py
 tests/test_detection_metrics.py
+tests/test_detection_rule_migration.py
 tests/test_detections.py
 tests/test_evidence.py
 tests/test_evidence_s3_integration.py

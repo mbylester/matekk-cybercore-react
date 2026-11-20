@@ -1,0 +1,58 @@
+title: Outbound file upload via curl or FTP command-line utility
+id: 56330000-0000-4000-8000-000000005633
+rule_id: 5633
+description: Detects curl.exe, ftp.exe, or tftp.exe uploading local files (-T, 
+  --upload-file, -s:) to an external server.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1048/003/
+falsepositives:
+- Authorized legacy EDI or FTP batch upload scripts.
+tags:
+- attack.t1048.003
+level: high
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: process_creation
+detection:
+  selection_img:
+    EventID:
+    - '4688'
+    - '1'
+    Image|endswith:
+    - \curl.exe
+    - \ftp.exe
+    - \tftp.exe
+  selection_upload:
+    CommandLine|contains:
+    - ' -T '
+    - --upload-file
+    - ' -s:'
+  condition: selection_img and selection_upload
+mitre:
+  id: T1048.003
+  name: Exfiltration Over Unencrypted Non-C2 Protocol
+required_fields:
+- EventID
+- Image
+- CommandLine
+severity_rationale:
+- 'Command-line file uploads via curl -T or scripted ftp -s: are commonly used to
+  exfiltrate staged archives.'
+benign_explanations:
+- Scheduled B2B file transfer scripts.
+tuning:
+- Allowlist known EDI service accounts and destination hosts.
+known_evasions:
+- Custom Python/PowerShell sockets or DNS exfiltration.
+test_events:
+  positive: phase3.5633.positive
+  negative: phase3.5633.negative
+confidence_rationale: 'High confidence: curl -T and scripted ftp -s: explicitly upload
+  local files to remote endpoints.'

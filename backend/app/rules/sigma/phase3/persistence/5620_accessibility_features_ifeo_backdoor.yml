@@ -1,0 +1,54 @@
+title: Accessibility utility IFEO Debugger registry backdoor
+id: 56200000-0000-4000-8000-000000005620
+rule_id: 5620
+description: Detects Sysmon registry SetValue events configuring an Image File 
+  Execution Options Debugger on Windows accessibility binaries (sethc.exe, 
+  utilman.exe, osk.exe, magnify.exe, narrator.exe).
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1546/008/
+falsepositives:
+- None expected on production systems.
+tags:
+- attack.t1546.008
+level: critical
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection_ifeo:
+    EventID: '13'
+    TargetObject|contains: \Microsoft\Windows NT\CurrentVersion\Image File 
+      Execution Options\
+  selection_access_bin:
+    TargetObject|contains:
+    - \sethc.exe\Debugger
+    - \utilman.exe\Debugger
+    - \osk.exe\Debugger
+    - \magnify.exe\Debugger
+    - \narrator.exe\Debugger
+  condition: selection_ifeo and selection_access_bin
+mitre:
+  id: T1546.008
+  name: Accessibility Features
+required_fields:
+- EventID
+- TargetObject
+severity_rationale:
+- Hijacking accessibility binaries via IFEO Debugger grants unauthenticated 
+  SYSTEM shell access at the Windows logon screen.
+benign_explanations:
+- Authorized lab testing only.
+tuning:
+- Treat any match as a critical persistence backdoor.
+known_evasions:
+- Direct on-disk replacement of sethc.exe or utilman.exe from WinRE.
+test_events:
+  positive: phase3.5620.positive
+  negative: phase3.5620.negative
+confidence_rationale: 'High confidence: legitimate software never attaches an IFEO
+  Debugger to Windows logon accessibility binaries.'

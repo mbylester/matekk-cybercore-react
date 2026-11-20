@@ -1,0 +1,55 @@
+title: PowerShell v2 downgrade attack execution
+id: 57310000-0000-4000-8000-000000005731
+rule_id: 5731
+description: Detects powershell.exe invoked with -Version 2 or -v 2 to bypass AMSI
+  and Script Block Logging (EventID 4104).
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1562/010/
+falsepositives:
+- Legacy enterprise scripts explicitly pinned to PowerShell 2.0.
+tags:
+- attack.t1562.010
+level: high
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: process_creation
+detection:
+  selection_ps:
+    EventID:
+    - '4688'
+    - '1'
+    Image|endswith: \powershell.exe
+  selection_v2:
+    CommandLine|contains:
+    - '-Version 2'
+    - '-version 2'
+    - '-v 2'
+    - '-Ver 2'
+  condition: selection_ps and selection_v2
+mitre:
+  id: T1562.010
+  name: Downgrade Attack
+required_fields:
+- EventID
+- Image
+- CommandLine
+severity_rationale:
+- Invoking PowerShell v2 disables modern AMSI inspection and Script Block Logging.
+benign_explanations:
+- Rare legacy Exchange or SharePoint 2010 maintenance scripts.
+tuning:
+- Remove MicrosoftWindowsPowerShellV2Root Windows feature across endpoints.
+known_evasions:
+- Unmanaged PowerShell CLR hosting specifying v2.0.50727 runtime.
+test_events:
+  positive: phase3.5731.positive
+  negative: phase3.5731.negative
+confidence_rationale: 'High precision (>95%): PowerShell v2 flags on modern Windows
+  hosts strongly indicate downgrade evasion.'

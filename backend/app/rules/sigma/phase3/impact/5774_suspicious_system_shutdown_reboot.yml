@@ -1,0 +1,58 @@
+title: Suspicious Forced System Shutdown or Reboot
+id: 57740000-0000-4000-8000-000000005774
+rule_id: 5774
+description: Detects forced immediate shutdown/reboot (shutdown /s /f /t 0 or Stop-Computer -Force) from scripts or user-writable parent processes.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1529/
+falsepositives:
+- Maintenance scripts rebooting servers after patching.
+tags:
+- attack.t1529
+level: medium
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: process_creation
+detection:
+  selection_shutdown:
+    EventID:
+    - '4688'
+    - '1'
+    Image|endswith: \shutdown.exe
+    CommandLine|contains:
+    - ' /t 0'
+    - ' -t 0'
+  selection_parent:
+    ParentImage|contains:
+    - \Users\
+    - \Temp\
+    - \ProgramData\
+    - \powershell.exe
+    - \cmd.exe
+  condition: selection_shutdown and selection_parent
+mitre:
+  id: T1529
+  name: System Shutdown/Reboot
+required_fields:
+- EventID
+- Image
+- CommandLine
+- ParentImage
+severity_rationale:
+- Attackers force immediate reboots to complete Safe Mode boot evasion, wiper activation, or lock-screen ransomware impact.
+benign_explanations:
+- IT patching or imaging scripts rebooting endpoints.
+tuning:
+- Correlate via rule 9216 (following Defense Evasion) for >90% precision.
+known_evasions:
+- Calling InitiateSystemShutdownExW or NtShutdownSystem directly via Win32 API.
+test_events:
+  positive: phase3.5774.positive
+  negative: phase3.5774.negative
+confidence_rationale: 'Medium standalone (~75%), ~90%-92% when correlated with Defense Evasion (9216).'

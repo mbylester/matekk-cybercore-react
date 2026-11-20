@@ -1,0 +1,44 @@
+title: Web scraping of contact and mailto directory endpoints
+id: 56310000-0000-4000-8000-000000005631
+rule_id: 5631
+description: Detects web server requests probing contact-email, mailto, or vCard
+  endpoints to harvest employee email addresses.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+- https://attack.mitre.org/techniques/T1589/002/
+falsepositives:
+- Legitimate users downloading vCards or contact directory pages.
+tags:
+- attack.t1589.002
+level: low
+logsource:
+  product: generic
+  service: webserver
+  category: web_access
+detection:
+  selection:
+    URL|re: (?i)(/contact-emails|/staff-emails|/vcard|mailto:|\.vcf)
+  condition: selection
+mitre:
+  id: T1589.002
+  name: Email Addresses
+required_fields:
+- SourceIp
+- URL
+severity_rationale:
+- Automated scraping of email directory endpoints precedes spearphishing and 
+  password spraying.
+benign_explanations:
+- Public visitors viewing contact details.
+tuning:
+- Correlate with high request rates from a single SourceIp.
+known_evasions:
+- Passive OSINT harvesting from third-party search engines or LinkedIn.
+test_events:
+  positive: phase3.5631.positive
+  negative: phase3.5631.negative
+confidence_rationale: 'Low confidence: single web requests to email directory endpoints
+  require rate or user-agent context.'

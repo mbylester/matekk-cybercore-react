@@ -59,6 +59,7 @@ export default function App() {
         <Route path="/workflow-builder" element={<WorkflowBuilder onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/settings" element={<Settings onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/operations" element={<Operations onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </Suspense>
       </ConsoleSettingsProvider>

@@ -1,0 +1,47 @@
+title: Shortcut (.lnk) creation or modification in Windows Startup folder
+id: 56470000-0000-4000-8000-000000005647
+rule_id: 5647
+description: Detects Sysmon EventID 11 file creation of .lnk shortcut files 
+  inside user or system Start Menu Startup directories.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1547/009/
+falsepositives:
+- User or installer placing an application shortcut in the Startup folder.
+tags:
+- attack.t1547.009
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: file_event
+detection:
+  selection_startup:
+    EventID: '11'
+    TargetFilename|contains: \Start Menu\Programs\Startup\
+  selection_lnk:
+    TargetFilename|endswith: .lnk
+  condition: selection_startup and selection_lnk
+mitre:
+  id: T1547.009
+  name: Shortcut Modification
+required_fields:
+- EventID
+- TargetFilename
+severity_rationale:
+- Malicious .lnk files in the Startup folder execute attacker payloads on every 
+  user logon.
+benign_explanations:
+- Desktop application installer configuring autostart.
+tuning:
+- Inspect the creating process (Image) and target path inside the .lnk file.
+known_evasions:
+- Modifying an existing Desktop or Taskbar .lnk file outside the Startup folder.
+test_events:
+  positive: phase3.5647.positive
+  negative: phase3.5647.negative
+confidence_rationale: 'High confidence: Sysmon EventID 11 directly captures new .lnk
+  persistence files in Startup folders.'

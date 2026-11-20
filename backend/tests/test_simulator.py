@@ -1,4 +1,4 @@
-from collections import defaultdict, deque
+from collections import OrderedDict
 
 from app.services import detection_engine, simulator
 
@@ -53,7 +53,10 @@ def test_simulated_ssh_cycle_persists_events_and_triggers_detection(monkeypatch)
         simulator.database, "save_alert", lambda *args: saved_alerts.append(args)
     )
     monkeypatch.setattr(
-        detection_engine, "_hits", defaultdict(deque)
+        detection_engine, "_hits", OrderedDict()
+    )
+    monkeypatch.setattr(
+        detection_engine, "_hit_watermarks", OrderedDict()
     )
 
     result = simulator.run_simulated_attack_cycle(0, now=1_700_000_000)
@@ -128,7 +131,10 @@ def test_non_ssh_simulations_raise_rules_with_the_sample_source_ip(monkeypatch):
         simulator.database, "save_alert", lambda *args: saved_alerts.append(args)
     )
     monkeypatch.setattr(
-        detection_engine, "_hits", defaultdict(deque)
+        detection_engine, "_hits", OrderedDict()
+    )
+    monkeypatch.setattr(
+        detection_engine, "_hit_watermarks", OrderedDict()
     )
 
     for scenario_index in range(1, simulator.scenario_count()):

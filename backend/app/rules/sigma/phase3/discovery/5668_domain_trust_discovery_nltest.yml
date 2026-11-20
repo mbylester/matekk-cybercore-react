@@ -1,0 +1,54 @@
+title: Active Directory domain trust enumeration via nltest
+id: 56680000-0000-4000-8000-000000005668
+rule_id: 5668
+description: Detects nltest.exe executed with /domain_trusts or /all_trusts to 
+  map Active Directory forest and domain trust relationships.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1482/
+falsepositives:
+- Domain administrator troubleshooting cross-forest trust connectivity.
+tags:
+- attack.t1482
+level: medium
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: process_creation
+detection:
+  selection_img:
+    EventID:
+    - '4688'
+    - '1'
+    Image|endswith: \nltest.exe
+  selection_trust:
+    CommandLine|contains:
+    - /domain_trusts
+    - /all_trusts
+  condition: selection_img and selection_trust
+mitre:
+  id: T1482
+  name: Domain Trust Discovery
+required_fields:
+- EventID
+- Image
+- CommandLine
+severity_rationale:
+- Adversaries enumerate domain trusts to identify paths for cross-domain 
+  Kerberoasting, SID History abuse, or lateral movement.
+benign_explanations:
+- AD trust diagnostics by identity engineers.
+tuning:
+- Baseline domain controller management workstations.
+known_evasions:
+- LDAP queries for trustedDomain objects or DsEnumerateDomainTrustsW API.
+test_events:
+  positive: phase3.5668.positive
+  negative: phase3.5668.negative
+confidence_rationale: 'Medium confidence: nltest /domain_trusts is rare on standard
+  user endpoints.'

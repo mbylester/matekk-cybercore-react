@@ -1,0 +1,49 @@
+title: AppInit_DLLs registry persistence modification
+id: 56500000-0000-4000-8000-000000005650
+rule_id: 5650
+description: Detects Sysmon registry SetValue events modifying AppInit_DLLs or 
+  LoadAppInit_DLLs under Windows NT\CurrentVersion\Windows.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1546/010/
+falsepositives:
+- Legacy GPU driver overlays.
+tags:
+- attack.t1546.010
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection_key:
+    EventID: '13'
+    TargetObject|contains: \Microsoft\Windows NT\CurrentVersion\Windows\
+  selection_val:
+    TargetObject|endswith:
+    - \AppInit_DLLs
+    - \LoadAppInit_DLLs
+  condition: selection_key and selection_val
+mitre:
+  id: T1546.010
+  name: AppInit DLLs
+required_fields:
+- EventID
+- TargetObject
+severity_rationale:
+- AppInit_DLLs causes user32.dll to load the specified DLL into almost every 
+  user-mode process.
+benign_explanations:
+- Legacy graphics driver installation.
+tuning:
+- Alert on all modifications on servers and modern workstations.
+known_evasions:
+- AppCertDLLs or IFEO injection.
+test_events:
+  positive: phase3.5650.positive
+  negative: phase3.5650.negative
+confidence_rationale: 'High confidence: AppInit_DLLs is deprecated by Microsoft and
+  primarily used for persistence/injection.'

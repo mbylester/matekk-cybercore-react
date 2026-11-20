@@ -1,4 +1,6 @@
 """Compile the documented, deliberately limited Sigma YAML subset."""
+import base64
+import binascii
 import re
 from functools import lru_cache
 from io import StringIO
@@ -47,6 +49,7 @@ _SUPPORTED_TOP_LEVEL = {
     "severity_override",
     "known_evasions",
     "test_events",
+    "rollup_children",
 }
 _LEVELS = {"informational": 1, "low": 3, "medium": 6, "high": 10, "critical": 13}
 _SERVICES = {
@@ -56,6 +59,9 @@ _SERVICES = {
     "system": "system",
     "auth": "linux-auth",
     "auditd": "linux-auditd",
+    "journal": "linux-journal",
+    "cron": "linux-cron",
+    "syslog": "linux-syslog",
     "process": "linux-process",
     "fim": "linux-fim",
     "webserver": "web_server",
@@ -64,11 +70,13 @@ _SERVICES = {
     "firewall": "firewall",
 }
 _WINDOWS_SERVICES = {"sysmon", "security", "powershell", "system"}
-_LINUX_SERVICES = {"auth", "auditd", "process", "fim"}
+_LINUX_SERVICES = {"auth", "auditd", "journal", "cron", "syslog", "process", "fim"}
 _GENERIC_SERVICES = {"webserver", "dns", "email", "firewall"}
 _CATEGORIES = {
     "process_creation": "process",
     "process_access": "log",
+    "image_load": "log",
+    "create_remote_thread": "log",
     "network_connection": "log",
     "authentication": "log",
     "account_management": "log",
@@ -166,6 +174,45 @@ def event_field_value(event: Event, field: str) -> Any:
     return getattr(event, normalized_name, None)
 
 
+_COMMAND_NORMALIZE_FIELDS = {
+    "commandline",
+    "command_line",
+    "scriptblocktext",
+    "script_block_text",
+}
+_MAX_COMMAND_DECODE_LEN = 65_536
+_ENC_CMD_RE = re.compile(
+    r"(?:^|\s)-(?:e|ec|en|enc|encodedcommand)\s+([A-Za-z0-9+/=]{8,})",
+    re.IGNORECASE,
+)
+_WHITESPACE_RE = re.compile(r"\s+")
+
+
+def _command_field_variants(field_name: str, value: Any) -> Any:
+    """Return raw plus bounded deobfuscated/decoded command variants without mutating the event."""
+    if not isinstance(value, str) or field_name.casefold() not in _COMMAND_NORMALIZE_FIELDS:
+        return value
+    variants = [value]
+    cleaned: str | None = None
+    if "^" in value or "`" in value or "  " in value:
+        candidate = _WHITESPACE_RE.sub(" ", value.replace("^", "").replace("`", "")).strip()
+        if candidate and candidate != value:
+            cleaned = candidate
+            variants.append(candidate)
+    scan_text = cleaned or value
+    if len(scan_text) <= _MAX_COMMAND_DECODE_LEN:
+        match = _ENC_CMD_RE.search(scan_text)
+        if match:
+            try:
+                raw_bytes = base64.b64decode(match.group(1), validate=True)
+                decoded = raw_bytes.decode("utf-16-le").strip("\x00 ").strip()
+            except (binascii.Error, UnicodeDecodeError, ValueError):
+                decoded = ""
+            if decoded and all(ch.isprintable() or ch in "\r\n\t" for ch in decoded):
+                variants.append(decoded)
+    return variants if len(variants) > 1 else value
+
+
 def _matches_value(actual: Any, expected: Any, operator: str, path: Path) -> bool:
     actual_values = actual if isinstance(actual, list) else [actual]
     expected_values = expected if isinstance(expected, list) else [expected]
@@ -239,7 +286,10 @@ def _compile_selector(
         field_matchers.append(
             lambda event, field_name=field_name, expected=expected, operator=operator:
             _matches_value(
-                event_field_value(event, field_name), expected, operator, path
+                _command_field_variants(field_name, event_field_value(event, field_name)),
+                expected,
+                operator,
+                path,
             )
         )
     return lambda event: all(matcher(event) for matcher in field_matchers)
@@ -449,6 +499,12 @@ def compile_sigma_rule(data: dict[str, Any], path: Path) -> dict[str, Any]:
         raise SigmaRuleError(
             f"{path}: test_events must reference positive and negative fixture IDs"
         )
+    rollup_children = data.get("rollup_children", [])
+    if not isinstance(rollup_children, list) or not all(
+        isinstance(rule_id, int) and not isinstance(rule_id, bool) and rule_id > 0
+        for rule_id in rollup_children
+    ):
+        raise SigmaRuleError(f"{path}: rollup_children must be a positive integer list")
     for key in ("references", "falsepositives", "tags"):
         value = data.get(key, [])
         if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
@@ -522,6 +578,7 @@ def compile_sigma_rule(data: dict[str, Any], path: Path) -> dict[str, Any]:
             "version": data.get("rule_version", "1"),
             "license": data.get("license"),
             "references": data.get("references", []),
+            "logsource": logsource,
             "mitre": mitre,
             "required_fields": required_fields,
             "severity_rationale": _as_string_list(
@@ -533,6 +590,7 @@ def compile_sigma_rule(data: dict[str, Any], path: Path) -> dict[str, Any]:
             "tuning": _as_string_list(data["tuning"], path, "tuning"),
             "known_evasions": known_evasions,
             "test_events": test_events,
+            "rollup_children": rollup_children,
         },
         "aggregation": aggregation,
         "group": data.get("group"),

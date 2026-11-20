@@ -61,6 +61,30 @@ pipeline:
       read_existing_events: false
       storage.type: filesystem
 
+    - name: winevtlog
+      tag: windows.wmi
+      channels: Microsoft-Windows-WMI-Activity/Operational
+      interval_sec: 1
+      db: wmi-activity.sqlite
+      read_existing_events: false
+      storage.type: filesystem
+
+    - name: winevtlog
+      tag: windows.taskscheduler
+      channels: Microsoft-Windows-TaskScheduler/Operational
+      interval_sec: 1
+      db: taskscheduler.sqlite
+      read_existing_events: false
+      storage.type: filesystem
+
+    - name: winevtlog
+      tag: windows.defender
+      channels: Microsoft-Windows-Windows Defender/Operational
+      interval_sec: 1
+      db: defender.sqlite
+      read_existing_events: false
+      storage.type: filesystem
+
     - name: tail
       tag: events.fim
       path: '${MATEKK_ROOT}\collector\data\fim-*.jsonl'
@@ -76,6 +100,47 @@ pipeline:
       refresh_interval: 2
       parser: json
       db: process.sqlite
+      read_from_head: true
+      storage.type: filesystem
+
+    - name: tail
+      tag: events.network_inventory
+      path: '${MATEKK_ROOT}\collector\data\network-neighbors.jsonl'
+      windows.path_encoding: utf8
+      refresh_interval: 30
+      parser: json
+      db: network-inventory.sqlite
+      read_from_head: true
+      storage.type: filesystem
+
+    # Configure Suricata EVE JSON output at this path to collect DNS events.
+    - name: tail
+      tag: events.suricata_dns
+      path: '${MATEKK_ROOT}\collector\data\suricata-eve.json'
+      windows.path_encoding: utf8
+      refresh_interval: 2
+      parser: json
+      db: suricata-dns.sqlite
+      read_from_head: true
+      storage.type: filesystem
+
+    - name: tail
+      tag: events.web_server
+      path: '${MATEKK_ROOT}\collector\data\web-access-*.jsonl'
+      windows.path_encoding: utf8
+      refresh_interval: 2
+      parser: json
+      db: web-access.sqlite
+      read_from_head: true
+      storage.type: filesystem
+
+    - name: tail
+      tag: events.email
+      path: '${MATEKK_ROOT}\collector\data\email-gateway-*.jsonl'
+      windows.path_encoding: utf8
+      refresh_interval: 2
+      parser: json
+      db: email-gateway.sqlite
       read_from_head: true
       storage.type: filesystem
 
@@ -97,7 +162,7 @@ pipeline:
     - name: grep
       match: windows.security
       regex:
-        - EventID ^(4624|4625|4648|4672|4688|4698|4720|4722|4732|4768|4769|1102)$
+        - EventID ^(4624|4625|4648|4657|4662|4663|4672|4688|4697|4698|4702|4719|4720|4722|4728|4732|4733|4756|4768|4769|4771|4776|5140|5145|6416|1102)$
 
     - name: grep
       match: windows.powershell
@@ -108,6 +173,21 @@ pipeline:
       match: windows.system
       regex:
         - EventID ^7045$
+
+    - name: grep
+      match: windows.wmi
+      regex:
+        - EventID ^(5857|5858|5859|5860|5861)$
+
+    - name: grep
+      match: windows.taskscheduler
+      regex:
+        - EventID ^(106|140|141|200|201)$
+
+    - name: grep
+      match: windows.defender
+      regex:
+        - EventID ^(1116|1117|1118|1119|5001|5007)$
 
     - name: modify
       match: windows.*
@@ -133,11 +213,39 @@ pipeline:
         - source process
         - platform windows
 
+    - name: grep
+      match: events.suricata_dns
+      regex:
+        - event_type ^dns$
+
+    - name: lua
+      match: events.suricata_dns
+      script: '${MATEKK_ROOT}\collector\parsers\suricata_dns.lua'
+      call: normalize_dns
+
+    - name: record_modifier
+      match: events.suricata_dns
+      record:
+        - source_type dns
+        - platform generic
+
     - name: record_modifier
       match: events.firewall
       record:
         - source_type firewall
         - parser_name windows_firewall_w3c
+
+    - name: record_modifier
+      match: events.web_server
+      record:
+        - source_type web_server
+        - platform generic
+
+    - name: record_modifier
+      match: events.email
+      record:
+        - source_type email
+        - platform generic
 
   outputs:
     - name: http

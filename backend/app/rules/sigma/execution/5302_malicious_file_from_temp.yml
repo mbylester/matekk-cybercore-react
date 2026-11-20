@@ -1,14 +1,17 @@
 title: Malicious file execution from temp
 id: 00000000-0000-4000-8000-000000005302
 rule_id: 5302
-description: Detects execution of files from temp directories.
+description: Detects execution of binaries located in user or system Temp directories.
 status: testing
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: low
-references: []
-falsepositives: [Installer temporary files.]
-tags: []
+references:
+  - https://attack.mitre.org/techniques/T1204/002/
+falsepositives:
+  - Installer temporary files and updater packages.
+tags:
+  - attack.t1204.002
 level: medium
 severity_override: 5
 logsource:
@@ -20,11 +23,21 @@ detection:
     EventID: '4688'
     process_name|contains: \Temp\
   condition: selection
-required_fields: [EventID, process_name]
-severity_rationale: Execution from temp may indicate malware.
-benign_explanations: [Installers.]
-tuning: [Baseline approved installers.]
-mitre: {id: T1204.002, name: Malicious File}
+required_fields:
+  - EventID
+  - process_name
+severity_rationale:
+  - Execution from temporary directories is a common staging pattern for user-executed payloads and droppers.
+benign_explanations:
+  - Legitimate software installers and self-extracting updaters.
+tuning:
+  - Baseline approved signed installers and correlate with download or archive extraction events.
+known_evasions:
+  - Execution from non-Temp user-writable directories such as Downloads, AppData\Roaming, or ProgramData.
+confidence_rationale: Low confidence because legitimate installers frequently launch helper binaries from Temp folders.
+mitre:
+  id: T1204.002
+  name: Malicious File
 test_events:
   positive: phase3.5302.positive
   negative: phase3.5302.negative

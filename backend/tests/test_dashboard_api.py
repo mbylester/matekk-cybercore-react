@@ -222,9 +222,11 @@ def test_detection_coverage_endpoint_reports_rules_tests_and_collection_state(
     assert response.status_code == 200
     coverage = {item["id"]: item for item in response.json()["techniques"]}
     assert coverage["T1059.001"]["covered"] is True
-    assert coverage["T1059.001"]["rule_ids"] == [4102, 4301, 9201]
+    assert coverage["T1059.001"]["rule_ids"] == [4102, 4301, 5695, 5696, 9201, 9205]
     assert coverage["T1059.003"]["coverage_state"] == "covered"
-    assert coverage["T1562.002"]["coverage_state"] == "neither"
+    assert coverage["T1562.002"]["coverage_state"] == "covered"
+    assert 5170 in coverage["T1562.002"]["rule_ids"]
+    assert coverage["T1562.002"]["has_tests"] is True
     assert "count" not in coverage["T1059.001"]
     assert "Test references are not run-result evidence" in response.json()["note"]
 
@@ -570,6 +572,7 @@ def test_analyst_routes_require_bearer_token_and_realm_role(
             raise HTTPException(status_code=401, detail="Invalid or expired access token")
         return identities[token]
 
+    monkeypatch.setattr(oidc, "_demo_auth_enabled", lambda: False)
     monkeypatch.setattr(oidc, "verify_access_token", verify_token)
     endpoint = "/api/detection/coverage"
 
@@ -729,6 +732,7 @@ def test_search_route_returns_filtered_postgresql_records_and_pages(supabase_tes
                     description="SSH authentication failed",
                     source_ip="192.0.2.44",
                     log="Failed password for root",
+                    mitre_technique="T1595",
                     ts=now,
                 ),
             ]
@@ -790,6 +794,20 @@ def test_search_route_returns_filtered_postgresql_records_and_pages(supabase_tes
     assert alert_search["results"][0]["record_type"] == "alert"
     assert alert_search["results"][0]["source_ip"] == "192.0.2.44"
 
+    attack_type_search = client.post(
+        "/api/search",
+        json={
+            "start_time": start,
+            "end_time": end,
+            "attack_types": "recon",
+        },
+    )
+    assert attack_type_search.status_code == 200
+    attack_type_payload = attack_type_search.json()
+    assert attack_type_payload["total"] == 1
+    assert attack_type_payload["results"][0]["record_type"] == "alert"
+    assert attack_type_payload["results"][0]["mitre_tactics"] == ["reconnaissance"]
+
 
 def test_search_route_rejects_unbounded_or_unsupported_requests(supabase_test_database):
     assert client.post(
@@ -810,6 +828,7 @@ def test_search_route_rejects_unbounded_or_unsupported_requests(supabase_test_da
     assert literal_query.status_code == 200
     assert literal_query.json()["total"] == 0
     assert client.post("/api/search", json={"filter": "raw SQL"}).status_code == 422
+    assert client.post("/api/search", json={"attack_types": "unknown"}).status_code == 422
     assert client.post("/api/search", json={"offset": 10001}).status_code == 422
 
 
@@ -1058,6 +1077,8 @@ def test_entity_playbook_and_retired_response_simulations(supabase_test_database
     entity = client.get("/api/entity/172.16.20.3")
     assert entity.status_code == 200
     assert entity.json()["asset"]["hostname"] == "SRVDC-01"
+    assert entity.json()["ipScope"] == "non_public"
+    assert client.get("/api/entity/8.8.8.8").json()["ipScope"] == "public"
     url_ioc = "hxxp://login-m1crosoft.example/auth"
     assert client.get(f"/api/entity/{quote(url_ioc, safe='')}").json()["ioc"]["value"] == url_ioc
 

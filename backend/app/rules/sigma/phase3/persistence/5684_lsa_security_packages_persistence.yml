@@ -1,0 +1,44 @@
+title: LSA Security Support Provider (SSP) registry persistence
+id: 56840000-0000-4000-8000-000000005684
+rule_id: 5684
+description: Detects Sysmon EventID 13 registry modifications to Control\Lsa\Security
+  Packages, used to load malicious SSP DLLs into LSASS for persistence and credential theft.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1547/005/
+falsepositives:
+- Legitimate smartcard or SSO provider installation during software setup.
+tags:
+- attack.t1547.005
+level: critical
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection_reg:
+    EventID: '13'
+    TargetObject|endswith: \Control\Lsa\Security Packages
+  condition: selection_reg
+mitre:
+  id: T1547.005
+  name: Security Support Provider
+required_fields:
+- EventID
+- TargetObject
+severity_rationale:
+- Malicious SSP DLLs run inside lsass.exe and capture plaintext credentials at logon.
+benign_explanations:
+- Initial installation of an enterprise SSO or smartcard authentication package.
+tuning:
+- Exclude known signed SSP installers during maintenance windows.
+known_evasions:
+- Injecting SSP in memory via AddSecurityPackage API without touching the registry.
+test_events:
+  positive: phase3.5684.positive
+  negative: phase3.5684.negative
+confidence_rationale: 'High confidence: Security Packages registry modifications are rare
+  and high-impact.'

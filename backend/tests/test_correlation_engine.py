@@ -129,4 +129,105 @@ def test_sequence_uses_tuned_window_override():
 
 def test_checked_in_correlation_rules_validate():
     rules = load_correlation_rules()
-    assert {rule["id"] for rule in rules} == {9201, 9202}
+    assert {rule["id"] for rule in rules} == {
+        9201,
+        9202,
+        9203,
+        9204,
+        9205,
+        9206,
+        9207,
+        9208,
+        9209,
+        9210,
+        9211,
+        9212,
+        9213,
+        9214,
+        9216,
+        9217,
+        9218,
+        9219,
+        9220,
+        9221,
+        9222,
+        9223,
+        9224,
+        9225,
+        9226,
+        9227,
+        9228,
+        9229,
+        9230,
+    }
+    by_id = {rule["id"]: rule for rule in rules}
+    for rid in (9203, 9204, 9205, 9206, 9207, 9208, 9209, 9210, 9211, 9212, 9213, 9214, 9216, 9217, 9218, 9219, 9220, 9221, 9222, 9223, 9224, 9225, 9226, 9227, 9228, 9229, 9230):
+        assert by_id[rid]["within_seconds"] == 1200
+
+
+def test_tier1_multi_tactic_sequence_9209_fires_within_window():
+    engine = CorrelationEngine(load_correlation_rules())
+    engine.observe_rule(5752, "WKSTN-09", 1000, _event("one"), synthetic=False)
+    signals = engine.observe_rule(5754, "WKSTN-09", 1300, _event("two"), synthetic=False)
+    assert [s.rule_id for s in signals] == [9209]
+    assert "T1553.005" in signals[0].mitre
+    assert "T1127" in signals[0].mitre
+
+
+def test_exfil_and_token_sequences_9213_9214_and_heartbeat_watchdog():
+    engine = CorrelationEngine(load_correlation_rules())
+    engine.observe_rule(5770, "WKSTN-10", 1000, _event("zip"), synthetic=False)
+    signals_9213 = engine.observe_rule(5771, "WKSTN-10", 1100, _event("net"), synthetic=False)
+    assert [s.rule_id for s in signals_9213] == [9213]
+    assert signals_9213[0].mitre == ("T1560.002", "T1041")
+
+    engine.observe_rule(5769, "WKSTN-11", 2000, _event("tok"), synthetic=False)
+    signals_9214 = engine.observe_rule(5753, "WKSTN-11", 2150, _event("lol"), synthetic=False)
+    assert [s.rule_id for s in signals_9214] == [9214]
+    assert signals_9214[0].mitre == ("T1134.003", "T1202")
+
+    engine.record_telemetry("WKSTN-12", 1000.0)
+    assert engine.check_heartbeat("WKSTN-12", 1600.0) is None
+    assert engine.check_heartbeat("WKSTN-12", 1650.0) is not None
+    assert engine.check_heartbeat("WKSTN-12", 1700.0) is None
+    engine.record_telemetry("WKSTN-12", 1710.0)
+    assert engine.check_heartbeat("WKSTN-12", 2350.0) is None
+    assert engine.check_heartbeat("WKSTN-12", 2400.0) is not None
+
+
+def test_collection_read_then_stage_sequences_9224_9225_9226():
+    engine = CorrelationEngine(load_correlation_rules())
+    engine.observe_rule(5501, "WKSTN-13", 1000, _event("4663"), synthetic=False)
+    signals_9224 = engine.observe_rule(5510, "WKSTN-13", 1080, _event("sysmon11"), synthetic=False)
+    assert [s.rule_id for s in signals_9224] == [9224]
+    assert signals_9224[0].mitre == ("T1005", "T1074.001")
+
+    engine.observe_rule(5502, "WKSTN-14", 2000, _event("usb"), synthetic=False)
+    signals_9225 = engine.observe_rule(5510, "WKSTN-14", 2100, _event("stage"), synthetic=False)
+    assert [s.rule_id for s in signals_9225] == [9225]
+    assert signals_9225[0].mitre == ("T1025", "T1074")
+
+    engine.observe_rule(5503, "WKSTN-15", 3000, _event("5145"), synthetic=False)
+    signals_9226 = engine.observe_rule(5510, "WKSTN-15", 3120, _event("stage"), synthetic=False)
+    assert [s.rule_id for s in signals_9226] == [9226]
+    assert signals_9226[0].mitre == ("T1039", "T1074.001")
+
+    engine.observe_rule(5867, "WKSTN-16", 4000, _event("hook"), synthetic=False)
+    signals_9227 = engine.observe_rule(5510, "WKSTN-16", 4120, _event("stage"), synthetic=False)
+    assert [s.rule_id for s in signals_9227] == [9227]
+    assert signals_9227[0].mitre == ("T1056.001", "T1074.001")
+
+    engine.observe_rule(5870, "WKSTN-17", 5000, _event("credhook"), synthetic=False)
+    signals_9228 = engine.observe_rule(5771, "WKSTN-17", 5120, _event("exfil"), synthetic=False)
+    assert [s.rule_id for s in signals_9228] == [9228]
+    assert signals_9228[0].mitre == ("T1056.004", "T1041")
+
+    engine.observe_rule(5871, "WKSTN-18", 6000, _event("cookie"), synthetic=False)
+    signals_9229 = engine.observe_rule(5771, "WKSTN-18", 6120, _event("exfil"), synthetic=False)
+    assert [s.rule_id for s in signals_9229] == [9229]
+    assert signals_9229[0].mitre == ("T1539", "T1041")
+
+    engine.observe_rule(5923, "WKSTN-19", 7000, _event("yara"), synthetic=False)
+    signals_9230 = engine.observe_rule(5771, "WKSTN-19", 7120, _event("exfil"), synthetic=False)
+    assert [s.rule_id for s in signals_9230] == [9230]
+    assert signals_9230[0].mitre == ("T1027.002", "T1041")

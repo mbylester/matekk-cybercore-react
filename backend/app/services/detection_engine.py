@@ -10,7 +10,7 @@ from typing import Any, Callable
 from ..models.detection import Batch, Event
 from ..repositories.database import save_alert
 from ..repositories import rule_repository
-from ..rules.rule import CORRELATION, RULES
+from ..rules.rule import CORRELATION, PARENT_ROLLUPS, RULES
 from ..rules.sigma_loader import event_field_value
 from .correlation_engine import correlation_engine, validate_correlation_sources
 from .operational_metrics import record_detection, runtime_snapshot
@@ -54,6 +54,7 @@ _RULES_BY_ID = {
     int(rule["id"]): rule
     for rule in [
         *RULES,
+        *PARENT_ROLLUPS,
         *CORRELATION.values(),
         *correlation_engine.rules,
         THREAT_INTEL_RULE,
@@ -358,6 +359,35 @@ def _emit_alert(
         alert_confidence or metadata.get("confidence"),
     )
     return 1
+
+
+def _emit_parent_rollups(
+    batch: Batch,
+    ev: Event,
+    child_rule_id: int,
+    *,
+    alert_sink: Callable[..., None],
+) -> int:
+    fired = 0
+    for parent in PARENT_ROLLUPS:
+        if child_rule_id not in parent["metadata"].get("rollup_children", []):
+            continue
+        if not rule_repository.is_enabled(parent["id"]):
+            continue
+        if rule_repository.is_allowlisted(parent["id"], ev):
+            continue
+        evidence = parent["evidence_builder"](ev)
+        fired += _emit_alert(
+            batch,
+            ev,
+            parent["id"],
+            parent["level"],
+            parent["desc"],
+            _source_ip(ev),
+            evidence,
+            alert_sink=alert_sink,
+        )
+    return fired
 
 
 def _correlate_windows_logon(
@@ -690,9 +720,14 @@ def _analyze_event(
 
         aggregation = rule.get("aggregation")
         if aggregation:
-            fired += _correlate_sigma_rule(
+            correlated = _correlate_sigma_rule(
                 batch, ev, rule, alert_sink=save
             )
+            fired += correlated
+            if correlated:
+                fired += _emit_parent_rollups(
+                    batch, ev, rule["id"], alert_sink=save
+                )
             fired += _emit_correlation_signals(
                 batch, ev, rule["id"], alert_sink=save
             )
@@ -706,7 +741,7 @@ def _analyze_event(
         if ip is None and rule.get("group_regex") is not None:
             grouped = rule["group_regex"].search(ev.log)
             ip = grouped.groupdict().get("ip") if grouped else None
-        fired += _emit_alert(
+        emitted = _emit_alert(
             batch,
             ev,
             rule["id"],
@@ -716,6 +751,11 @@ def _analyze_event(
             evidence,
             alert_sink=save,
         )
+        fired += emitted
+        if emitted:
+            fired += _emit_parent_rollups(
+                batch, ev, rule["id"], alert_sink=save
+            )
         fired += _correlate_rule_group(
             batch, ev, rule, ip, alert_sink=save
         )

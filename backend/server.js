@@ -1,10 +1,11 @@
 import express from "express";
 import cors from "cors";
 import {
-  stats, alerts, cases, weeklyVolume, csfFunctions,
+  stats, alerts, weeklyVolume, csfFunctions,
   networkNodes, networkLinks, feedLines,
-  mitre, iocs, assets, playbooks, analysts, geo, geoTarget, integrations
+  mitre, iocs, assets, playbooks, analysts
 } from "./data/mock.js";
+import { listCases, getCaseById, updateCase, addCaseNote } from "./cases.js";
 
 // ---------------------------------------------------------------------------
 // MATEKK CYBERCORE API — reference implementation.
@@ -57,7 +58,24 @@ setInterval(() => {
 // ---- REST: read models ---------------------------------------------------
 app.get("/api/stats", (req, res) => res.json(stats));
 app.get("/api/alerts", (req, res) => res.json(alerts));
-app.get("/api/cases", (req, res) => res.json(cases));
+app.get("/api/cases", (req, res) => res.json(listCases()));
+app.get("/api/cases/:id", (req, res) => {
+  const item = getCaseById(req.params.id);
+  if (!item) return res.status(404).json({ error: "case not found" });
+  res.json(item);
+});
+app.patch("/api/cases/:id", (req, res) => {
+  const item = updateCase(req.params.id, req.body || {});
+  if (!item) return res.status(404).json({ error: "case not found" });
+  broadcast("feed", { tag: "iris", level: "", text: `Case ${req.params.id} updated by analyst`, ts: new Date().toISOString() });
+  res.json(item);
+});
+app.post("/api/cases/:id/notes", (req, res) => {
+  const item = addCaseNote(req.params.id, req.body || {});
+  if (!item) return res.status(404).json({ error: "case not found" });
+  broadcast("feed", { tag: "iris", level: "", text: `New note added to case ${req.params.id}`, ts: new Date().toISOString() });
+  res.json(item);
+});
 app.get("/api/volume", (req, res) => res.json(weeklyVolume));
 app.get("/api/csf", (req, res) => res.json(csfFunctions));
 app.get("/api/network", (req, res) => res.json({ nodes: networkNodes, links: networkLinks }));
@@ -96,15 +114,6 @@ app.get("/api/assets", (req, res) => res.json(assets));
 app.get("/api/playbooks", (req, res) => res.json(playbooks));
 app.get("/api/analysts", (req, res) => res.json(analysts));
 
-app.post("/api/playbooks/:id/toggle", (req, res) => {
-  const p = playbooks.find(x => x.id === req.params.id);
-  if (!p) return res.status(404).json({ error: "not found" });
-  p.enabled = !p.enabled;
-  broadcast("feed", { tag: "soar", level: p.enabled ? "" : "warn",
-    text: `Playbook '${p.name}' ${p.enabled ? "enabled" : "disabled"}`, ts: new Date().toISOString() });
-  res.json(p);
-});
-
 // EDR: isolate / restore a host
 app.post("/api/assets/:id/isolate", (req, res) => {
   const a = assets.find(x => x.id === req.params.id);
@@ -122,128 +131,6 @@ app.post("/api/playbooks/:id/run", (req, res) => {
   p.runs += 1; p.lastRun = new Date().toISOString();
   broadcast("feed", { tag: "soar", level: "", text: `Playbook '${p.name}' executed (${p.steps.length} steps)`, ts: p.lastRun });
   res.json(p);
-});
-
-// ---- v0.5: Entity 360, blocklist, case creation ----
-const blocklist = new Set();
-
-app.get("/api/entity/:value", (req, res) => {
-  const v = req.params.value.toLowerCase();
-  const ioc = iocs.find(i => i.value.toLowerCase() === v) || null;
-  const asset = assets.find(a => a.hostname.toLowerCase() === v || a.ip === v) || null;
-  const keys = [v, asset?.ip, asset?.hostname?.toLowerCase()].filter(Boolean);
-  const related = alerts.filter(a => keys.includes(a.attacker?.toLowerCase()) || keys.includes(a.target?.toLowerCase()));
-  const risk = Math.min(100, Math.max(ioc?.score ?? 0, asset?.risk ?? 0, related.length * 18));
-  res.json({ value: req.params.value, ioc, asset, alerts: related, risk, blocked: blocklist.has(v) });
-});
-
-app.post("/api/block/:value", (req, res) => {
-  const v = req.params.value.toLowerCase();
-  const blocked = !blocklist.has(v);
-  blocked ? blocklist.add(v) : blocklist.delete(v);
-  broadcast("feed", { tag: "fw", level: blocked ? "warn" : "", text: `Firewall rule ${blocked ? "ADDED: block" : "REMOVED: unblock"} ${req.params.value}`, ts: new Date().toISOString() });
-  res.json({ value: req.params.value, blocked });
-});
-
-app.post("/api/cases", (req, res) => {
-  const { title, severity = "medium" } = req.body || {};
-  if (!title) return res.status(400).json({ error: "title required" });
-  const n = Math.max(...cases.map(c => parseInt(c.id.slice(2), 10))) + 1;
-  const c = { id: `C-${String(n).padStart(3, "0")}`, title, owner: "Tier 1 Analyst", status: "open", severity, opened: new Date().toISOString().slice(0, 10), notes: [] };
-  cases.unshift(c);
-  if (stats) { stats.casesOpen = (stats.casesOpen ?? 0) + 1; stats.casesTotal = (stats.casesTotal ?? 0) + 1; }
-  broadcast("feed", { tag: "iris", level: "", text: `Case ${c.id} created: ${title}`, ts: new Date().toISOString() });
-  res.status(201).json(c);
-});
-
-app.patch("/api/cases/:id", (req, res) => {
-  const c = cases.find(x => x.id === req.params.id);
-  if (!c) return res.status(404).json({ error: "not found" });
-  const { status, owner, note } = req.body || {};
-  if (status && !["open", "investigating", "closed"].includes(status)) return res.status(400).json({ error: "invalid status" });
-  if (status) {
-    const wasOpen = c.status !== "closed";
-    c.status = status;
-    const isOpen = c.status !== "closed";
-    if (stats && wasOpen !== isOpen) stats.casesOpen += isOpen ? 1 : -1;
-  }
-  if (typeof owner === "string" && owner.trim()) c.owner = owner.trim();
-  if (typeof note === "string" && note.trim()) {
-    c.notes ??= [];
-    c.notes.unshift({ text: note.trim(), author: "SOC Analyst", createdAt: new Date().toISOString() });
-  }
-  broadcast("feed", { tag: "iris", level: c.status === "closed" ? "" : "warn", text: `Case ${c.id} updated · ${c.status} · ${c.owner}`, ts: new Date().toISOString() });
-  res.json(c);
-});
-
-// ---- v0.6: geo map, dashboard overview, integrations ----
-app.get("/api/geo", (req, res) => res.json({ target: geoTarget, origins: geo }));
-
-// deterministic pseudo-random so the heatmap is stable between reloads
-const rnd = n => { const x = Math.sin(n * 9301 + 49297) * 233280; return x - Math.floor(x); };
-
-app.get("/api/overview", (req, res) => {
-  const countBy = (arr, f) => Object.entries(arr.reduce((m, x) => { const k = f(x); if (k) m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]);
-  const geoByIp = Object.fromEntries(geo.map(g => [g.topIp, g]));
-  const topAttackers = countBy(alerts, a => a.attacker).slice(0, 5).map(([ip, n]) => ({
-    ip, count: n, country: geoByIp[ip]?.country ?? "Internal / Unknown", type: geoByIp[ip]?.type ?? "Reconnaissance",
-    reputation: iocs.find(i => i.value === ip)?.score ?? null, blocked: false
-  }));
-  const topTargets = countBy(alerts, a => (a.target && a.target !== "N/A" ? a.target : null)).slice(0, 5).map(([ip, n]) => {
-    const a = assets.find(x => x.ip === ip);
-    return { ip, count: n, hostname: a?.hostname ?? ip, risk: a?.risk ?? 40 };
-  });
-  const bySource = countBy(alerts, a => a.source).map(([name, value]) => ({ name, value }));
-  const tc = t => mitre.filter(m => t.includes(m.tactic)).reduce((s, m) => s + m.techniques.reduce((x, y) => x + y.count, 0), 0);
-  const killChain = [
-    { stage: "Reconnaissance", count: tc(["Reconnaissance", "Discovery"]) },
-    { stage: "Initial Access", count: tc(["Initial Access"]) },
-    { stage: "Execution", count: tc(["Execution"]) },
-    { stage: "Persistence & PrivEsc", count: tc(["Persistence", "Privilege Esc.", "Defense Evasion"]) },
-    { stage: "Credential Access", count: tc(["Credential Access"]) },
-    { stage: "Lateral Movement", count: tc(["Lateral Movement"]) },
-    { stage: "C2 & Exfiltration", count: tc(["Command & Control", "Exfiltration"]) },
-    { stage: "Impact", count: tc(["Impact"]) }
-  ];
-  const heatmap = Array.from({ length: 7 }, (_, d) => Array.from({ length: 24 }, (_, h) => {
-    const base = h >= 8 && h <= 18 ? 4 : 1.2;
-    return Math.round(base * (0.4 + rnd(d * 24 + h) * 1.6) + (d === 4 && h >= 2 && h <= 4 ? 9 : 0));
-  }));
-  const unacked = alerts.filter(a => a.status === "new" && (a.severity === "critical" || a.severity === "high")).length;
-  res.json({
-    posture: { level: stats.threatLevel >= 80 ? "CRITICAL" : stats.threatLevel >= 50 ? "ELEVATED" : "GUARDED", score: stats.threatLevel, unackedCritical: unacked,
-      isolated: assets.filter(a => a.status === "isolated").length, playbookRunsToday: playbooks.reduce((s, p) => s + (p.id === "PB-05" ? 0 : 1), 0) + 9 },
-    trends: {
-      casesOpen: { delta: -8, good: "down", spark: [9, 11, 10, 13, 14, 12, 12] },
-      alertsAssigned: { delta: 14, good: "down", spark: [4, 6, 5, 9, 11, 7, 8] },
-      mttd: { delta: -12, good: "down", spark: [19, 18, 17, 17, 16, 15, 14] },
-      mttr: { delta: -6, good: "down", spark: [64, 61, 60, 58, 57, 55, 52] }
-    },
-    mini: {
-      blockedToday: 1284 + blocklist.size, assetsAtRisk: assets.filter(a => a.risk >= 75).length, iocMatches: iocs.filter(i => i.verdict === "malicious").length,
-      autoResolvedPct: 68, slaBreaches: 2, uniqueAttackers: geo.length * 14
-    },
-    topAttackers, topTargets, bySource, killChain, heatmap
-  });
-});
-
-app.get("/api/integrations", (req, res) => res.json(integrations));
-app.post("/api/integrations/:id/test", (req, res) => {
-  const i = integrations.find(x => x.id === req.params.id);
-  if (!i) return res.status(404).json({ error: "not found" });
-  if (!i.enabled) return res.status(409).json({ error: "integration disabled" });
-  i.latencyMs = Math.round(40 + Math.random() * 180);
-  i.status = i.latencyMs > 300 ? "degraded" : "connected";
-  i.lastSync = new Date().toISOString();
-  res.json(i);
-});
-app.post("/api/integrations/:id/toggle", (req, res) => {
-  const i = integrations.find(x => x.id === req.params.id);
-  if (!i) return res.status(404).json({ error: "not found" });
-  i.enabled = !i.enabled;
-  i.status = i.enabled ? "connected" : "disconnected";
-  if (i.enabled) { i.latencyMs = 90; i.lastSync = new Date().toISOString(); }
-  res.json(i);
 });
 
 app.listen(PORT, () => {

@@ -1347,9 +1347,59 @@ def test_t1059_003_windows_command_shell_alerts_and_benign_powershell_does_not(
             "timestamp": 1_800_000_000,
             "EventData": {
                 "NewProcessName": r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
-                "CommandLine": "powershell.exe -NoProfile -File C:\Lab\report.ps1",
+                "CommandLine": r"powershell.exe -NoProfile -File C:\Lab\report.ps1",
                 "SubjectUserName": "LAB\\analyst",
             },
+        },
+    )
+    assert count == 0
+    assert saved == []
+
+
+def test_t1560_and_t1552_001_archive_and_credential_file_rules_alert_and_reject_benign(
+    monkeypatch,
+):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "source": "process",
+            "platform": "linux",
+            "command_line": "tar czf /tmp/exfil.tar.gz /etc/passwd",
+            "log": "tar czf /tmp/exfil.tar.gz /etc/passwd",
+        },
+    )
+    assert count == 1
+    assert saved[0][3] == 5018
+
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "source": "process",
+            "platform": "linux",
+            "command_line": "tar xzf /tmp/release.tar.gz",
+            "log": "tar xzf /tmp/release.tar.gz",
+        },
+    )
+    assert count == 0
+    assert saved == []
+
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "source": "log",
+            "platform": "linux",
+            "log": "cat /home/ubuntu/.aws/credentials",
+        },
+    )
+    assert count == 1
+    assert saved[0][3] == 5020
+
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "source": "log",
+            "platform": "linux",
+            "log": "cat /var/log/syslog",
         },
     )
     assert count == 0

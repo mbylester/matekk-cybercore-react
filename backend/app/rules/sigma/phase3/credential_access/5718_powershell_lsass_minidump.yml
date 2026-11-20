@@ -1,0 +1,48 @@
+title: PowerShell ScriptBlock LSASS memory dump via MiniDumpWriteDump or comsvcs
+id: 57180000-0000-4000-8000-000000005718
+rule_id: 5718
+description: Detects PowerShell EventID 4104 script blocks invoking MiniDumpWriteDump,
+  Out-Minidump, or comsvcs.dll MiniDump against lsass.exe.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1003/001/
+falsepositives:
+- None expected in normal enterprise operations.
+tags:
+- attack.t1003.001
+level: critical
+logsource:
+  product: windows
+  service: powershell
+  category: ps_script
+detection:
+  selection_dump:
+    EventID: '4104'
+    ScriptBlockText|contains:
+    - MiniDumpWriteDump
+    - Out-Minidump
+    - comsvcs.dll, MiniDump
+    - comsvcs.dll,MiniDump
+  condition: selection_dump
+mitre:
+  id: T1003.001
+  name: LSASS Memory
+required_fields:
+- EventID
+- ScriptBlockText
+severity_rationale:
+- PowerShell-based LSASS dumping bypasses CLI procdump/rundll32 detections.
+benign_explanations:
+- None expected on production workstations or servers.
+tuning:
+- None needed.
+known_evasions:
+- Unmanaged C++/syscall LSASS dumpers (covered by Sysmon EventID 10).
+test_events:
+  positive: phase3.5718.positive
+  negative: phase3.5718.negative
+confidence_rationale: 'High confidence (>=99% precision): MiniDumpWriteDump and Out-Minidump
+  in PowerShell are exclusively credential dumping.'

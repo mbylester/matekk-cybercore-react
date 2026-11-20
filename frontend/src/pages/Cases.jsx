@@ -63,6 +63,9 @@ export default function Cases({ onOpenPalette }) {
     api.cases()
       .then(setCases)
       .catch(error => setLoadError(error instanceof Error ? error.message : "Could not load cases."));
+    api.alerts()
+      .then(setAlerts)
+      .catch(() => setAlerts([]));
   }, []);
 
   useEffect(() => {
@@ -131,6 +134,49 @@ export default function Cases({ onOpenPalette }) {
       toast(error instanceof Error ? error.message : "Could not add evidence reference", { severity: "error" });
     } finally {
       setSaving(false);
+    }
+
+    async function linkAlert() {
+      if (!selected || !alertToLink || saving) return;
+      setSaving(true);
+      try {
+        await api.linkAlertToCase(alertToLink, selected.id);
+        const [freshCase, freshCases, freshAlerts] = await Promise.all([
+          api.case(selected.id),
+          api.cases(),
+          api.alerts()
+        ]);
+        setSelected(freshCase);
+        setCases(freshCases);
+        setAlerts(freshAlerts);
+        setAlertToLink("");
+        toast(`Alert #${alertToLink} linked to ${selected.id}`);
+      } catch (error) {
+        toast(error instanceof Error ? error.message : "Could not link alert", { severity: "error" });
+      } finally {
+        setSaving(false);
+      }
+    }
+
+    async function unlinkAlert(alertId) {
+      if (!selected || saving) return;
+      setSaving(true);
+      try {
+        await api.linkAlertToCase(alertId, null);
+        const [freshCase, freshCases, freshAlerts] = await Promise.all([
+          api.case(selected.id),
+          api.cases(),
+          api.alerts()
+        ]);
+        setSelected(freshCase);
+        setCases(freshCases);
+        setAlerts(freshAlerts);
+        toast(`Alert #${alertId} unlinked`);
+      } catch (error) {
+        toast(error instanceof Error ? error.message : "Could not unlink alert", { severity: "error" });
+      } finally {
+        setSaving(false);
+      }
     }
   }
 
@@ -326,12 +372,54 @@ export default function Cases({ onOpenPalette }) {
             <Typography sx={{ mt: 2.5, fontSize: 11, letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 0.8 }}>LINKED ALERTS</Typography>
             <Stack gap={0.8} sx={{ mb: 1.5 }}>
               {(selected.alerts || []).map(alert => (
-                <Box key={alert.id} sx={{ p: 1, borderRadius: "6px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
-                  <Typography sx={{ fontSize: 12, fontWeight: 600 }}>Alert #{alert.id} · {alert.title}</Typography>
-                  <Typography sx={{ fontSize: 10.5, color: colors.textFaint, mt: 0.4 }}>Status: {alert.status} · Severity: {alert.severity}</Typography>
+                <Box key={alert.id} sx={{ display: "flex", alignItems: "center", gap: 1, p: 1, borderRadius: "6px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography sx={{ fontSize: 12, fontWeight: 600 }}>Alert #{alert.id} · {alert.title}</Typography>
+                    <Typography sx={{ fontSize: 10.5, color: colors.textFaint, mt: 0.4 }}>Status: {alert.status} · Severity: {alert.severity}</Typography>
+                  </Box>
+                  <IconButton
+                    size="small"
+                    aria-label={`Unlink alert ${alert.id}`}
+                    disabled={saving}
+                    onClick={() => unlinkAlert(alert.id)}
+                    sx={{ color: colors.crit }}
+                  >
+                    <LinkIcon sx={{ transform: "rotate(45deg)", fontSize: 16 }} />
+                  </IconButton>
                 </Box>
               ))}
               {!selected.alerts?.length && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>No alerts linked to this case.</Typography>}
+            </Stack>
+            <Stack direction="row" gap={1} sx={{ mb: 2.5 }}>
+              <TextField
+                select
+                fullWidth
+                size="small"
+                label="Available alert"
+                value={alertToLink}
+                onChange={event => setAlertToLink(event.target.value)}
+                disabled={saving}
+              >
+                {alerts
+                  .filter(alert => !alert.caseId && !(selected.alerts || []).some(linked => linked.id === alert.id))
+                  .map(alert => (
+                    <MenuItem key={alert.id} value={alert.id}>
+                      #{alert.id} · {alert.title}
+                    </MenuItem>
+                  ))}
+                {!alerts.filter(alert => !alert.caseId).length && (
+                  <MenuItem disabled value="">No unlinked alerts</MenuItem>
+                )}
+              </TextField>
+              <Button
+                variant="outlined"
+                startIcon={<LinkIcon />}
+                disabled={!alertToLink || saving}
+                onClick={linkAlert}
+                sx={{ flexShrink: 0 }}
+              >
+                Link
+              </Button>
             </Stack>
             <Typography sx={{ fontSize: 11, letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 0.8 }}>EVIDENCE REFERENCES</Typography>
             <Stack gap={0.8} sx={{ mb: 1.2 }}>

@@ -94,6 +94,10 @@ class IncidentCaseConflict(ValueError):
     """An incident contains alerts that are already assigned to another case."""
 
 
+class CaseAlertConflict(ValueError):
+    """One or more selected alerts are already assigned to a case."""
+
+
 def _seed_application_state() -> dict:
     """Load the bundled demo content once as initial persisted application data."""
     seed = json.loads(_SEED_PATH.read_text(encoding="utf-8"))
@@ -1481,6 +1485,97 @@ def create_case(
             "case_created",
             actor,
             {"status": case.status, "severity": severity, "title": title},
+        )
+        session.commit()
+        saved = session.scalar(
+            select(Case)
+            .options(
+                selectinload(Case.notes),
+                selectinload(Case.alerts),
+                selectinload(Case.evidence),
+            )
+            .where(Case.id == case.id)
+        )
+        return _serialize_case(saved)
+
+
+def create_case_from_alerts(
+    alert_ids: list[str],
+    title: str,
+    severity: str,
+    actor: dict[str, Any],
+    *,
+    summary: Optional[str] = None,
+    owner: Optional[str] = None,
+) -> Optional[dict]:
+    if (
+        not alert_ids
+        or len(alert_ids) > 50
+        or len(set(alert_ids)) != len(alert_ids)
+        or any(
+            not alert_id.isascii()
+            or not alert_id.isdecimal()
+            or len(alert_id) > 19
+            or alert_id.startswith("0")
+            for alert_id in alert_ids
+        )
+    ):
+        raise ValueError("alert_ids must contain 1 to 50 unique positive integer IDs")
+
+    alert_numbers = [int(alert_id) for alert_id in alert_ids]
+    with SessionLocal() as session:
+        alerts = session.scalars(
+            select(DetectionAlert)
+            .where(DetectionAlert.id.in_(alert_numbers))
+            .order_by(DetectionAlert.id)
+            .with_for_update()
+        ).all()
+        if len(alerts) != len(alert_numbers):
+            return None
+
+        linked_alerts = [alert for alert in alerts if alert.case_id is not None]
+        if linked_alerts:
+            ids = ", ".join(str(alert.id) for alert in linked_alerts)
+            raise CaseAlertConflict(f"alerts already linked to a case: {ids}")
+
+        username = str(
+            actor.get("preferred_username") or actor.get("name") or actor["sub"]
+        )
+        case = Case(
+            title=title,
+            status="open",
+            level=SEVERITY_LEVELS[severity],
+            owner=owner or username[:64],
+            owner_sub=str(actor["sub"]),
+            log=summary,
+        )
+        session.add(case)
+        session.flush()
+
+        case_id = f"C-{case.id:03d}"
+        for alert in alerts:
+            alert.case_id = case.id
+            _record_audit(
+                session,
+                "alert",
+                str(alert.id),
+                "case_linked",
+                actor,
+                {"fromCaseId": None, "toCaseId": case_id},
+            )
+        _record_audit(
+            session,
+            "case",
+            case_id,
+            "case_created_from_alerts",
+            actor,
+            {
+                "status": case.status,
+                "severity": severity,
+                "title": title,
+                "alertIds": [str(alert.id) for alert in alerts],
+                "alertCount": len(alerts),
+            },
         )
         session.commit()
         saved = session.scalar(

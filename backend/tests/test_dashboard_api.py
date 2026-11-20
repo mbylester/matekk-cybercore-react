@@ -942,6 +942,76 @@ def test_alert_and_case_mutations_are_persisted(supabase_test_database):
         saved_alert = session.get(DetectionAlert, 1159)
         assert saved_alert.status == "investigating"
     assert client.patch("/api/cases/C-001", json={"status": "invalid"}).status_code == 400
+
+
+def test_bulk_case_creation_links_alerts_atomically(supabase_test_database):
+    seed_detection_alert(1159)
+    with database.SessionLocal() as session:
+        session.add_all(
+            [
+                DetectionAlert(
+                    id=1160,
+                    agent_id="test-agent",
+                    hostname="host-1",
+                    rule_id=1002,
+                    level=8,
+                    description="Suspicious process execution",
+                    source_ip="192.0.2.2",
+                    log="Unexpected process",
+                ),
+                DetectionAlert(
+                    id=1170,
+                    agent_id="test-agent",
+                    hostname="host-1",
+                    rule_id=1003,
+                    level=5,
+                    description="Unusual login",
+                    source_ip="192.0.2.3",
+                    log="Login outside baseline",
+                ),
+            ]
+        )
+        session.commit()
+
+    body = {
+        "alert_ids": ["1159", "1160"],
+        "title": "Related authentication and process alerts",
+        "severity": "high",
+        "summary": "Investigate the related activity.",
+        "owner": "Threat Hunter",
+    }
+    assert client.post(
+        "/api/cases/from-alerts",
+        json={**body, "alert_ids": ["1159", "1159"]},
+    ).status_code == 422
+    assert client.post(
+        "/api/cases/from-alerts",
+        json={**body, "alert_ids": ["999999999999999999999999999999"]},
+    ).status_code == 422
+    assert client.post(
+        "/api/cases/from-alerts",
+        json={**body, "alert_ids": ["1159", "9999"]},
+    ).status_code == 404
+
+    created = client.post("/api/cases/from-alerts", json=body)
+    assert created.status_code == 201
+    assert created.json()["id"] == "C-001"
+    assert created.json()["severity"] == "high"
+    assert created.json()["owner"] == "Threat Hunter"
+    assert {alert["id"] for alert in created.json()["alerts"]} == {"1159", "1160"}
+    assert client.get("/api/alerts/1159/history").json()[0]["action"] == "case_linked"
+    assert client.get("/api/alerts/1160/history").json()[0]["action"] == "case_linked"
+
+    conflict = client.post(
+        "/api/cases/from-alerts",
+        json={**body, "alert_ids": ["1159", "1170"]},
+    )
+    assert conflict.status_code == 409
+    cases = client.get("/api/cases").json()
+    assert len(cases) == 1
+    assert {alert["id"] for alert in cases[0]["alerts"]} == {"1159", "1160"}
+    with database.SessionLocal() as session:
+        assert session.get(DetectionAlert, 1170).case_id is None
     assert client.patch("/api/cases/missing", json={}).status_code == 404
 
 

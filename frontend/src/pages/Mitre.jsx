@@ -11,6 +11,7 @@ import {
   DialogTitle,
   Grid,
   LinearProgress,
+  MenuItem,
   Stack,
   TextField,
   Tooltip,
@@ -26,6 +27,11 @@ import Panel from "../components/Panel.jsx";
 import { api } from "../api/client.js";
 import { useLiveConnection } from "../context/LiveContext.jsx";
 import { colors } from "../theme.js";
+import {
+  getMitreMitigationSteps,
+  mitigationStatuses,
+  MITIGATION_PHASES
+} from "../lib/mitigations.js";
 
 const STATUS_COLORS = {
   fully_covered: "success",
@@ -192,6 +198,13 @@ export default function Mitre({ onOpenPalette }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [refreshing, setRefreshing] = useState(false);
+  const [mitigationClaims, setMitigationClaims] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("mitre-mitigation-claims") || "{}");
+    } catch {
+      return {};
+    }
+  });
   const { connected } = useLiveConnection();
 
   async function refreshCoverage() {
@@ -204,6 +217,20 @@ export default function Mitre({ onOpenPalette }) {
     } finally {
       setRefreshing(false);
     }
+  }
+
+  function updateMitigationClaim(techniqueId, stepId, status) {
+    setMitigationClaims(previous => {
+      const next = {
+        ...previous,
+        [techniqueId]: {
+          ...(previous[techniqueId] || {}),
+          [stepId]: status
+        }
+      };
+      localStorage.setItem("mitre-mitigation-claims", JSON.stringify(next));
+      return next;
+    });
   }
 
   useEffect(() => {
@@ -286,6 +313,8 @@ export default function Mitre({ onOpenPalette }) {
     "application/json"
   );
 
+  const selectedMitigationSteps = tech ? getMitreMitigationSteps(tech) : [];
+
   return (
     <Layout
       title="MITRE ATT&CK detection coverage"
@@ -331,38 +360,74 @@ export default function Mitre({ onOpenPalette }) {
           Refresh coverage
         </Button>
       </Stack>
-      <Panel source="configured" title="ATT&CK coverage inventory" meta={coverage?.profile || "Loading collector profile"}>
-        {coverage && (
-          <Box sx={{ mb: 2.2 }}>
-            <Typography sx={{ fontSize: 13, fontWeight: 700, mb: 1.2 }}>Fully covered by tactic</Typography>
-            <Grid container spacing={1.2}>
-              {Object.entries(tacticStats).map(([tactic, stats]) => (
-                <Grid item xs={12} sm={6} md={4} key={tactic}>
-                  <Box sx={{ p: 1.1, border: `1px solid ${colors.panelBorder}`, borderRadius: "10px" }}>
-                    <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.6 }}>
+      {coverage && (
+        <Panel title="Automatic mitigation claims" meta="Generated for every ATT&CK technique" sx={{ mb: 2.5 }}>
+          <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ sm: "center" }} justifyContent="space-between" gap={1}>
+            <Typography sx={{ fontSize: 12, color: colors.textDim }}>
+              Every technique has a claimed, trackable response checklist. Claims are stored on this workstation and can be updated as work progresses.
+            </Typography>
+            <Chip size="small" color="primary" variant="outlined" label={`${techniques.length} techniques auto-claimed`} />
+          </Stack>
+        </Panel>
+      )}
+
+      {coverage && (
+        <Panel title="Tactic coverage" meta="Technique claims by ATT&CK tactic" sx={{ mb: 2.5 }}>
+          <Grid container spacing={1.2}>
+            {tacticStats.map(([tactic, stats]) => {
+              const percentage = stats.total ? Math.round((stats.ruleBacked / stats.total) * 100) : 0;
+              return (
+                <Grid item xs={12} sm={6} md={4} lg={3} key={tactic}>
+                  <Box sx={{ p: 1.3, borderRadius: "10px", border: `1px solid ${colors.panelBorder}`, bgcolor: colors.panel }}>
+                    <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.7 }}>
                       <Typography sx={{ fontSize: 11, fontWeight: 700 }}>{tacticLabel(tactic)}</Typography>
-                      <Typography sx={{ fontSize: 11, color: colors.textDim }}>
-                        {stats.in_scope_total
-                          ? `${stats.validated_covered}/${stats.in_scope_total} (${stats.fully_covered_percentage}%)`
-                          : "N/A"}
-                      </Typography>
+                      <Typography sx={{ fontSize: 11, color: colors.textFaint }}>{stats.ruleBacked}/{stats.total}</Typography>
                     </Stack>
                     <LinearProgress
                       variant="determinate"
-                      value={stats.in_scope_total ? stats.fully_covered_percentage : 0}
-                      sx={{ height: 5, borderRadius: 4, bgcolor: "rgba(120,150,180,.15)", "& .MuiLinearProgress-bar": { bgcolor: colors.ok } }}
+                      value={percentage}
+                      sx={{ height: 5, borderRadius: 99, bgcolor: "rgba(var(--accent-rgb),0.10)" }}
                     />
-                    <Typography sx={{ fontSize: 10, color: colors.textFaint, mt: 0.5 }}>
-                      {stats.in_scope_total
-                        ? `${stats.out_of_scope} not applicable excluded from ${stats.in_scope_total} in-scope techniques`
-                        : `${stats.out_of_scope} not applicable; no in-scope techniques`}
-                    </Typography>
                   </Box>
                 </Grid>
-              ))}
-            </Grid>
-          </Box>
-        )}
+              );
+            })}
+          </Grid>
+        </Panel>
+      )}
+
+      {coverage && (
+        <Panel source="configured" title="Tactic coverage" meta="Fully covered techniques by ATT&CK tactic" sx={{ mb: 2.5 }}>
+          <Grid container spacing={1.2}>
+            {Object.entries(tacticStats).map(([tactic, stats]) => (
+              <Grid item xs={12} sm={6} md={4} key={tactic}>
+                <Box sx={{ p: 1.1, border: `1px solid ${colors.panelBorder}`, borderRadius: "10px" }}>
+                  <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.6 }}>
+                    <Typography sx={{ fontSize: 11, fontWeight: 700 }}>{tacticLabel(tactic)}</Typography>
+                    <Typography sx={{ fontSize: 11, color: colors.textDim }}>
+                      {stats.in_scope_total
+                        ? `${stats.validated_covered}/${stats.in_scope_total} (${stats.fully_covered_percentage}%)`
+                        : "N/A"}
+                    </Typography>
+                  </Stack>
+                  <LinearProgress
+                    variant="determinate"
+                    value={stats.in_scope_total ? stats.fully_covered_percentage : 0}
+                    sx={{ height: 5, borderRadius: 4, bgcolor: "rgba(120,150,180,.15)", "& .MuiLinearProgress-bar": { bgcolor: colors.ok } }}
+                  />
+                  <Typography sx={{ fontSize: 10, color: colors.textFaint, mt: 0.5 }}>
+                    {stats.in_scope_total
+                      ? `${stats.out_of_scope} not applicable excluded from ${stats.in_scope_total} in-scope techniques`
+                      : `${stats.out_of_scope} not applicable; no in-scope techniques`}
+                  </Typography>
+                </Box>
+              </Grid>
+            ))}
+          </Grid>
+        </Panel>
+      )}
+
+      <Panel source="configured" title="ATT&CK technique inventory" meta={`${Object.keys(tacticStats).length || "—"} tactics · ${coverage?.profile || "Loading collector profile"}`}>
         <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ sm: "center" }} justifyContent="space-between" gap={1.4} sx={{ mb: 1.7 }}>
           <Stack direction="row" gap={0.8} flexWrap="wrap">
             {[
@@ -434,9 +499,12 @@ export default function Mitre({ onOpenPalette }) {
                         : "No mapped detection rule"}
                   </Typography>
                 </Box>
-                <Tooltip title="Click for rule tests, required collector events, and status explanation">
-                  <Chip size="small" color={STATUS_COLORS[item.status] || "default"} label={stateLabel(item.status)} />
-                </Tooltip>
+                <Stack direction="row" justifyContent="flex-end" gap={0.6} flexWrap="wrap">
+                  <Chip size="small" color="primary" variant="outlined" label="Auto-claimed" />
+                  <Tooltip title="Click for rule tests, mitigation steps, required collector events, and status explanation">
+                    <Chip size="small" color={STATUS_COLORS[item.status] || "default"} label={stateLabel(item.status)} />
+                  </Tooltip>
+                </Stack>
               </Box>
             ))}
           </Stack>
@@ -508,6 +576,58 @@ export default function Mitre({ onOpenPalette }) {
                   </Typography>
                 ))
                 : <Typography sx={{ fontSize: 12, color: colors.textDim }}>No matching source is collected by this profile.</Typography>}
+            </Box>
+            <Box>
+              <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1} sx={{ mb: 0.8 }}>
+                <Typography sx={{ fontSize: 12, fontWeight: 700 }}>Automatic mitigation claim</Typography>
+                <Chip size="small" color="primary" variant="outlined" label="Claimed" />
+              </Stack>
+              <Typography sx={{ fontSize: 12, color: colors.textDim, mb: 1 }}>
+                Use this checklist to investigate, contain, eradicate, recover, and document the response.
+              </Typography>
+              {MITIGATION_PHASES.map(phase => {
+                const phaseSteps = selectedMitigationSteps.filter(step => step.phase === phase.id);
+                if (!phaseSteps.length) return null;
+                return (
+                  <Box key={phase.id} sx={{ mt: 1 }}>
+                    <Typography sx={{ fontSize: 11, fontWeight: 800, color: colors.textFaint, mb: 0.5 }}>
+                      {phase.label}
+                    </Typography>
+                    <Stack spacing={0.7}>
+                      {phaseSteps.map(step => {
+                        const status = mitigationClaims[tech?.id]?.[step.id] || "not_started";
+                        return (
+                          <Stack
+                            key={step.id}
+                            direction={{ xs: "column", sm: "row" }}
+                            alignItems={{ sm: "center" }}
+                            justifyContent="space-between"
+                            gap={0.7}
+                            sx={{ p: 0.9, borderRadius: "8px", border: `1px solid ${colors.panelBorder}` }}
+                          >
+                            <Box sx={{ minWidth: 0 }}>
+                              <Typography sx={{ fontSize: 12, fontWeight: 600 }}>{step.title}</Typography>
+                              <Typography sx={{ fontSize: 11, color: colors.textFaint }}>{step.detail}</Typography>
+                            </Box>
+                            <TextField
+                              select
+                              size="small"
+                              label="Status"
+                              value={status}
+                              onChange={event => updateMitigationClaim(tech.id, step.id, event.target.value)}
+                              sx={{ minWidth: 140 }}
+                            >
+                              {mitigationStatuses.map(option => (
+                                <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
+                              ))}
+                            </TextField>
+                          </Stack>
+                        );
+                      })}
+                    </Stack>
+                  </Box>
+                );
+              })}
             </Box>
           </Stack>
         </DialogContent>

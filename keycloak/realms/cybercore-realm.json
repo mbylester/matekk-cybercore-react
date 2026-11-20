@@ -48,6 +48,25 @@
         "approver",
         "viewer"
       ]
+    },
+    {
+      "username": "analyst",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "analyst@localhost",
+      "firstName": "CyberCore",
+      "lastName": "Analyst",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "matekk-local-2026",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "analyst",
+        "admin"
+      ]
     }
   ],
   "clients": [

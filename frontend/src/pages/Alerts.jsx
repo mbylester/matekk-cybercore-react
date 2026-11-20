@@ -5,6 +5,10 @@ import {
   Box,
   Button,
   CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   FormControlLabel,
   MenuItem,
   Paper,
@@ -28,6 +32,9 @@ import { colors } from "../theme.js";
 
 const SEVERITIES = ["all", "critical", "high", "medium", "low"];
 const STATUSES = ["all", "new", "acknowledged", "investigating", "closed"];
+const CASE_OWNERS = ["Tier 1 Analyst", "Tier 2 Analyst", "Threat Hunter", "Incident Responder"];
+const MAX_CASE_ALERTS = 50;
+const SEVERITY_RANK = { low: 0, medium: 1, high: 2, critical: 3 };
 
 function isValidDateFilter(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return false;
@@ -95,7 +102,11 @@ export default function Alerts({ onOpenPalette }) {
   const [loading, setLoading] = useState(true);
   const [savingStatus, setSavingStatus] = useState(false);
   const [savingCase, setSavingCase] = useState(false);
+  const [creatingCase, setCreatingCase] = useState(false);
   const [caseOptions, setCaseOptions] = useState([]);
+  const [selectedAlertIds, setSelectedAlertIds] = useState(() => new Set());
+  const [createCaseOpen, setCreateCaseOpen] = useState(false);
+  const [caseDraft, setCaseDraft] = useState({ title: "", summary: "", severity: "medium", owner: "Tier 1 Analyst" });
   const [history, setHistory] = useState([]);
   const [historyError, setHistoryError] = useState("");
   const [feedback, setFeedback] = useState(null);
@@ -137,6 +148,14 @@ export default function Alerts({ onOpenPalette }) {
     const interval = setInterval(() => load(false), 5000);
     return () => clearInterval(interval);
   }, [load]);
+
+  useEffect(() => {
+    const selectableIds = new Set(alerts.filter(alert => !alert.caseId).map(alert => alert.id));
+    setSelectedAlertIds(previous => {
+      if ([...previous].every(id => selectableIds.has(id))) return previous;
+      return new Set([...previous].filter(id => selectableIds.has(id)));
+    });
+  }, [alerts]);
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has("synthetic")) return undefined;
@@ -236,6 +255,10 @@ export default function Alerts({ onOpenPalette }) {
     unknownSource: alerts.filter(alert => !alert.hasSourceIp).length,
     identifiedSource: alerts.filter(alert => alert.hasSourceIp).length
   }), [alerts]);
+  const selectedForCase = useMemo(
+    () => alerts.filter(alert => selectedAlertIds.has(alert.id)),
+    [alerts, selectedAlertIds]
+  );
 
   function setFilter(key, value) {
     const next = new URLSearchParams(params);
@@ -292,6 +315,79 @@ export default function Alerts({ onOpenPalette }) {
       toast("Alert case link was not saved.", { severity: "error" });
     } finally {
       setSavingCase(false);
+    }
+  }
+
+  function toggleAlertSelection(ids, checked) {
+    const additions = checked
+      ? ids.filter(id => !selectedAlertIds.has(id) && alerts.some(alert => alert.id === id && !alert.caseId))
+      : [];
+    if (selectedAlertIds.size + additions.length > MAX_CASE_ALERTS) {
+      toast(`A case can include at most ${MAX_CASE_ALERTS} alerts.`, { severity: "warning" });
+    }
+    setSelectedAlertIds(previous => {
+      const next = new Set(previous);
+      if (!checked) {
+        ids.forEach(id => next.delete(id));
+        return next;
+      }
+      for (const id of ids) {
+        if (next.size >= MAX_CASE_ALERTS) break;
+        if (alerts.some(alert => alert.id === id && !alert.caseId)) next.add(id);
+      }
+      return next;
+    });
+  }
+
+  function openCreateCaseDialog() {
+    if (!selectedForCase.length) return;
+    const severity = selectedForCase.reduce(
+      (highest, alert) => SEVERITY_RANK[alert.severity] > SEVERITY_RANK[highest] ? alert.severity : highest,
+      "low"
+    );
+    const summary = selectedForCase.map(alert => (
+      `#${alert.id} · ${alert.severity} · ${alert.title} · host ${alert.hostname || "unknown"} · rule ${alert.ruleId || "—"}`
+    )).join("\n").slice(0, 10000);
+    setCaseDraft({
+      title: selectedForCase.length === 1
+        ? `Investigate alert #${selectedForCase[0].id}`
+        : `Investigate ${selectedForCase.length} selected alerts`,
+      summary,
+      severity,
+      owner: "Tier 1 Analyst"
+    });
+    setCreateCaseOpen(true);
+  }
+
+  async function createCaseFromSelection() {
+    if (!caseDraft.title.trim() || !selectedForCase.length || creatingCase) return;
+    const alertIds = selectedForCase.map(alert => alert.id);
+    setCreatingCase(true);
+    setUpdatingError("");
+    try {
+      const created = await api.createCaseFromAlerts({
+        alert_ids: alertIds,
+        title: caseDraft.title.trim(),
+        summary: caseDraft.summary.trim() || null,
+        severity: caseDraft.severity,
+        owner: caseDraft.owner
+      });
+      setCaseOptions(previous => [created, ...previous.filter(item => item.id !== created.id)]);
+      setAlerts(previous => previous.map(alert => (
+        alertIds.includes(alert.id) ? { ...alert, caseId: created.id } : alert
+      )));
+      setSelected(previous => previous && alertIds.includes(previous.id)
+        ? { ...previous, caseId: created.id }
+        : previous);
+      setSelectedAlertIds(new Set());
+      setCreateCaseOpen(false);
+      toast(`${created.id} created with ${alertIds.length} linked alerts.`);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not create a case from the selected alerts.";
+      setUpdatingError(message);
+      toast("Case was not created; the selected alerts were not changed.", { severity: "error" });
+    } finally {
+      setCreatingCase(false);
     }
   }
 
@@ -361,47 +457,68 @@ export default function Alerts({ onOpenPalette }) {
           <Tab value="unknown" label={`Unknown source (${counts.unknownSource})`} />
           <Tab value="identified" label={`Identified source (${counts.identifiedSource})`} />
         </Tabs>
-        <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap" sx={{ mb: 1.5 }}>
-          <TextField select size="small" label="Severity" value={severityFilter} onChange={event => setFilter("severity", event.target.value)} sx={{ minWidth: 145 }}>
-            {SEVERITIES.map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value === "all" ? "All severities" : value === "critical" ? "High + critical" : value}</MenuItem>)}
-          </TextField>
-          <TextField select size="small" label="Status" value={statusFilter} onChange={event => setFilter("status", event.target.value)} sx={{ minWidth: 165 }}>
-            {STATUSES.map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value === "all" ? "All statuses" : value}</MenuItem>)}
-          </TextField>
-          <TextField
-            size="small"
-            type="date"
-            label="From date"
-            value={fromDateFilter}
-            onChange={event => setFilter("fromDate", event.target.value)}
-            InputLabelProps={{ shrink: true }}
-            inputProps={{ "aria-label": "Filter alerts from date", max: toDateFilter || undefined }}
-            sx={{ width: 165 }}
-          />
-          <TextField
-            size="small"
-            type="date"
-            label="To date"
-            value={toDateFilter}
-            onChange={event => setFilter("toDate", event.target.value)}
-            InputLabelProps={{ shrink: true }}
-            inputProps={{ "aria-label": "Filter alerts to date", min: fromDateFilter || undefined }}
-            sx={{ width: 165 }}
-          />
-          {(fromDateFilter || toDateFilter) && (
-            <Button size="small" onClick={clearDateFilters}>Clear dates</Button>
-          )}
-          <FormControlLabel
-            control={(
-              <Switch
-                size="small"
-                checked={includeSynthetic}
-                onChange={event => setFilter("synthetic", event.target.checked ? "true" : "")}
-              />
+        {selectedForCase.length > 0 && (
+          <Stack
+            direction={{ xs: "column", sm: "row" }}
+            gap={1}
+            alignItems={{ sm: "center" }}
+            justifyContent="space-between"
+            sx={{ mb: 1.5, p: 1.2, borderRadius: "10px", bgcolor: "rgba(var(--accent-rgb),0.07)", border: `1px solid ${colors.panelBorder}` }}
+          >
+            <Typography sx={{ fontSize: 12, color: colors.textDim }}>
+              {selectedForCase.length}/{MAX_CASE_ALERTS} unlinked alerts selected for a new case
+            </Typography>
+            <Stack direction="row" gap={1}>
+              <Button size="small" onClick={() => setSelectedAlertIds(new Set())}>Clear selection</Button>
+              <Button size="small" variant="contained" onClick={openCreateCaseDialog}>
+                Create case from alerts
+              </Button>
+            </Stack>
+          </Stack>
+        )}
+        <Stack direction={{ xs: "column", lg: "row" }} gap={1} alignItems={{ lg: "center" }} justifyContent="space-between" sx={{ mb: 1.5 }}>
+          <Stack direction="row" gap={1} flexWrap="wrap">
+            <TextField select size="small" label="Severity" value={severityFilter} onChange={event => setFilter("severity", event.target.value)} sx={{ minWidth: 145 }}>
+              {SEVERITIES.map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value === "all" ? "All severities" : value === "critical" ? "High + critical" : value}</MenuItem>)}
+            </TextField>
+            <TextField select size="small" label="Status" value={statusFilter} onChange={event => setFilter("status", event.target.value)} sx={{ minWidth: 165 }}>
+              {STATUSES.map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value === "all" ? "All statuses" : value}</MenuItem>)}
+            </TextField>
+            <FormControlLabel
+              control={(
+                <Switch
+                  size="small"
+                  checked={includeSynthetic}
+                  onChange={event => setFilter("synthetic", event.target.checked ? "true" : "")}
+                />
+              )}
+              label="Include synthetic test alerts"
+              sx={{ ml: 0.25, color: colors.textDim, "& .MuiFormControlLabel-label": { fontSize: 12 } }}
+            />
+            <TextField
+              size="small"
+              type="date"
+              label="From date"
+              value={fromDateFilter}
+              onChange={event => setFilter("fromDate", event.target.value)}
+              InputLabelProps={{ shrink: true }}
+              inputProps={{ "aria-label": "Filter alerts from date", max: toDateFilter || undefined }}
+              sx={{ width: 165 }}
+            />
+            <TextField
+              size="small"
+              type="date"
+              label="To date"
+              value={toDateFilter}
+              onChange={event => setFilter("toDate", event.target.value)}
+              InputLabelProps={{ shrink: true }}
+              inputProps={{ "aria-label": "Filter alerts to date", min: fromDateFilter || undefined }}
+              sx={{ width: 165 }}
+            />
+            {(fromDateFilter || toDateFilter) && (
+              <Button size="small" onClick={clearDateFilters}>Clear dates</Button>
             )}
-            label="Include synthetic test alerts"
-            sx={{ ml: 0.25, color: colors.textDim, "& .MuiFormControlLabel-label": { fontSize: 12 } }}
-          />
+          </Stack>
           <TextField
             size="small"
             value={query}
@@ -423,7 +540,12 @@ export default function Alerts({ onOpenPalette }) {
         {loading && alerts.length === 0
           ? <Box sx={{ py: 5, textAlign: "center" }}><CircularProgress size={24} /></Box>
           : shown.length
-            ? <Box sx={{ overflowX: "auto" }}><AlertsTable data={shown} onRowClick={alert => { setSelected(alert); setParams(previous => { const next = new URLSearchParams(previous); next.set("id", alert.id); return next; }); }} /></Box>
+            ? <Box sx={{ overflowX: "auto" }}><AlertsTable
+                data={shown}
+                selectedIds={selectedAlertIds}
+                onToggleSelection={toggleAlertSelection}
+                onRowClick={alert => { setSelected(alert); setParams(previous => { const next = new URLSearchParams(previous); next.set("id", alert.id); return next; }); }}
+              /></Box>
             : <Typography sx={{ py: 5, color: colors.textFaint, fontSize: 13, textAlign: "center" }}>
                 {alerts.length ? "No alerts match these filters." : "No backend detections have been recorded yet."}
               </Typography>}
@@ -446,6 +568,71 @@ export default function Alerts({ onOpenPalette }) {
         onClose={() => { setSelected(null); setParams(previous => { const next = new URLSearchParams(previous); next.delete("id"); return next; }); }}
         onStatusChange={updateStatus}
       />
+
+      <Dialog
+        open={createCaseOpen}
+        onClose={() => { if (!creatingCase) setCreateCaseOpen(false); }}
+        fullWidth
+        maxWidth="sm"
+      >
+        <DialogTitle>Create case from selected alerts</DialogTitle>
+        <DialogContent>
+          <Stack gap={1.5} sx={{ pt: 1 }}>
+            <InlineAlert severity="info">
+              {selectedForCase.length} alerts will be linked in the same transaction. If an alert was linked elsewhere meanwhile, the case will not be created.
+            </InlineAlert>
+            {selectedForCase.some(alert => alert.synthetic) && (
+              <InlineAlert severity="warning">
+                Synthetic/test alerts are included. Keep them separate from real incident investigations.
+              </InlineAlert>
+            )}
+            <TextField
+              autoFocus
+              label="Case title"
+              value={caseDraft.title}
+              onChange={event => setCaseDraft(previous => ({ ...previous, title: event.target.value }))}
+              inputProps={{ maxLength: 128 }}
+            />
+            <TextField
+              multiline
+              minRows={3}
+              maxRows={8}
+              label="Summary"
+              value={caseDraft.summary}
+              onChange={event => setCaseDraft(previous => ({ ...previous, summary: event.target.value }))}
+              inputProps={{ maxLength: 10000 }}
+            />
+            <TextField
+              select
+              label="Severity"
+              value={caseDraft.severity}
+              onChange={event => setCaseDraft(previous => ({ ...previous, severity: event.target.value }))}
+            >
+              {["low", "medium", "high", "critical"].map(value => (
+                <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value}</MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              select
+              label="Owner"
+              value={caseDraft.owner}
+              onChange={event => setCaseDraft(previous => ({ ...previous, owner: event.target.value }))}
+            >
+              {CASE_OWNERS.map(owner => <MenuItem key={owner} value={owner}>{owner}</MenuItem>)}
+            </TextField>
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ p: 2 }}>
+          <Button onClick={() => setCreateCaseOpen(false)} disabled={creatingCase}>Cancel</Button>
+          <Button
+            variant="contained"
+            onClick={createCaseFromSelection}
+            disabled={!caseDraft.title.trim() || !selectedForCase.length || creatingCase}
+          >
+            {creatingCase ? <CircularProgress size={18} /> : "Create and link"}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Layout>
   );
 }

@@ -41,7 +41,7 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 |---|---|---|
 | Overview | **Dashboard** | KPI cards (open cases, assigned alerts, MTTD, MTTR), 7-day alert volume, severity donut, threat-level gauge, live operations feed, analyst workload and SLA, top ATT&CK techniques, recent alerts and open cases |
 | Overview | **Threat Map** | Global attack map with animated arcs, top origins, attack types, plus a network topology tab and defense-stack coverage |
-| Investigation | **Alerts** | Filterable PostgreSQL detections with analyst workflow, advanced severity/status/source/host/IP/rule/time filters, structured evidence, and investigation exports |
+| Investigation | **Alerts** | Filterable PostgreSQL detections with analyst workflow, advanced severity/status/source/host/IP/rule/time filters, structured evidence, investigation exports, and atomic case creation from up to 50 selected alerts |
 | Investigation | **Detection Agents** | PostgreSQL-backed agent status and rule-based detection alerts |
 | Investigation | **Cases** | PostgreSQL-backed cases with status/owner history, linked alerts, notes, evidence references, and Keycloak-attributed audit history |
 | Investigation | **Search (SIEM)** | Time-bounded literal-text and structured-filter search over retained PostgreSQL events and detection alerts |

@@ -236,6 +236,18 @@ export function getMitigationSteps(attackTypes) {
   return steps;
 }
 
+export function getMitreMitigationSteps(technique) {
+  if (!technique) return [];
+  const signals = [
+    technique.name,
+    technique.tactic,
+    ...(technique.tactics || []),
+    ...(technique.rule_ids?.map(id => `rule ${id}`) || []),
+    ...(technique.rules?.map(rule => `${rule.description || ""} ${rule.source || ""} ${rule.platform || ""}`) || [])
+  ].filter(Boolean);
+  return getMitigationSteps(signals);
+}
+
 export const mitigationStatuses = [
   { value: "not_started", label: "Not started" },
   { value: "in_progress", label: "In progress" },

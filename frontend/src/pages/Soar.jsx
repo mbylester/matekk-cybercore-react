@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Alert, Button, Chip, Divider, FormControl, FormControlLabel, Grid, MenuItem, Select, Stack, Switch,
-  TextField, Typography
+  Alert, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
+  Divider, FormControl, FormControlLabel, Grid, MenuItem, Select, Stack, Switch, TextField, Typography
 } from "@mui/material";
+import RefreshIcon from "@mui/icons-material/RefreshRounded";
 import Layout from "../components/Layout.jsx";
 import Panel from "../components/Panel.jsx";
 import { api } from "../api/client.js";
@@ -31,37 +32,70 @@ export default function Soar({ onOpenPalette }) {
   const [protectedAssets, setProtectedAssets] = useState([]);
   const [controls, setControls] = useState(null);
   const [approvalAccess, setApprovalAccess] = useState(true);
+  const [approvalLoadError, setApprovalLoadError] = useState("");
   const [pauseReason, setPauseReason] = useState("Paused from the SOAR safety console");
   const [asset, setAsset] = useState({ kind: "ip", value: "", label: "", reason: "" });
   const [comments, setComments] = useState({});
+  const [approvalToConfirm, setApprovalToConfirm] = useState(null);
+  const [approvalAcknowledged, setApprovalAcknowledged] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const loadingRef = useRef(false);
   const duplicateAsset = protectedAssets.some(item => item.active && item.kind === asset.kind
     && item.value.trim().toLocaleLowerCase() === asset.value.trim().toLocaleLowerCase());
 
   async function load() {
-    setError("");
+    if (loadingRef.current) return;
+    loadingRef.current = true;
+    setRefreshing(true);
     const [wf, ex, approvalResult, actionResult, controlResult, assetResult] = await Promise.allSettled([
       api.soarWorkflows(), api.soarExecutions(), api.soarApprovals(), api.soarResponseActions(),
       api.soarSafetyControls(), api.soarProtectedAssets()
     ]);
+    const results = [wf, ex, approvalResult, actionResult, controlResult, assetResult];
+    const approvalForbidden = approvalResult.status === "rejected"
+      && /failed:\s*403\b/.test(approvalResult.reason instanceof Error ? approvalResult.reason.message : "");
+    const failures = results.filter((result, index) =>
+      result.status === "rejected" && !(index === 2 && approvalForbidden)
+    );
     if (wf.status === "fulfilled") setWorkflows(wf.value);
-    else setError(wf.reason?.message || "Could not load workflows.");
     if (ex.status === "fulfilled") setExecutions(ex.value);
     if (approvalResult.status === "fulfilled") {
       setApprovals(approvalResult.value);
       setApprovalAccess(true);
+      setApprovalLoadError("");
     } else {
-      setApprovals([]);
-      setApprovalAccess(false);
+      const approvalMessage = approvalResult.reason instanceof Error
+        ? approvalResult.reason.message
+        : "Could not load pending approvals.";
+      if (/failed:\s*403\b/.test(approvalMessage)) {
+        setApprovals([]);
+        setApprovalAccess(false);
+        setApprovalLoadError("");
+      } else {
+        setApprovalAccess(true);
+        setApprovalLoadError(approvalMessage);
+      }
     }
     if (actionResult.status === "fulfilled") setActions(actionResult.value);
     if (controlResult.status === "fulfilled") setControls(controlResult.value);
     if (assetResult.status === "fulfilled") setProtectedAssets(assetResult.value);
+    setError(failures.length ? "Some SOAR data could not be refreshed. Existing data is retained where possible." : "");
+    setLastUpdated(new Date());
+    loadingRef.current = false;
+    setRefreshing(false);
   }
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    void load();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void load();
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   async function withBusy(work, successMessage) {
     setBusy(true);
@@ -71,8 +105,10 @@ export default function Soar({ onOpenPalette }) {
       await work();
       if (successMessage) setNotice(successMessage);
       await load();
+      return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : "SOAR request failed.");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -90,6 +126,15 @@ export default function Soar({ onOpenPalette }) {
       approve ? "Approval recorded and action queued." : "Request denied.");
   }
 
+  async function confirmApproval() {
+    if (!approvalToConfirm || !approvalAcknowledged) return;
+    const succeeded = await decide(approvalToConfirm.request_id, true);
+    if (succeeded) {
+      setApprovalToConfirm(null);
+      setApprovalAcknowledged(false);
+    }
+  }
+
   function addAsset() {
     return withBusy(async () => {
       await api.addSoarProtectedAsset(asset);
@@ -102,7 +147,21 @@ export default function Soar({ onOpenPalette }) {
   }
 
   return (
-    <Layout title="SOAR Operations" subtitle="Approvals, response safety, and execution monitoring" connected={connected} onOpenPalette={onOpenPalette}>
+    <Layout
+      title="SOAR Operations"
+      subtitle="Approvals, response safety, and execution monitoring"
+      connected={connected}
+      onOpenPalette={onOpenPalette}
+      topRight={<Stack direction="row" spacing={1} alignItems="center">
+        {lastUpdated && <Typography sx={{ fontSize: 10.5, color: colors.textFaint }}>
+          Updated {lastUpdated.toLocaleTimeString()}
+        </Typography>}
+        <Button size="small" variant="outlined" startIcon={refreshing ? <CircularProgress size={14} /> : <RefreshIcon />}
+          disabled={refreshing || busy} onClick={() => void load()}>
+          Refresh
+        </Button>
+      </Stack>}
+    >
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
       {notice && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setNotice("")}>{notice}</Alert>}
 
@@ -129,7 +188,9 @@ export default function Soar({ onOpenPalette }) {
             {!approvalAccess
               ? <Alert severity="info">This account needs the approver or admin role to review response requests.</Alert>
               : approvals.length === 0
-                ? <Typography sx={{ fontSize: 12, color: colors.textFaint }}>No pending approvals.</Typography>
+                ? approvalLoadError
+                  ? <Alert severity="error">{approvalLoadError}</Alert>
+                  : <Typography sx={{ fontSize: 12, color: colors.textFaint }}>No pending approvals.</Typography>
                 : <Stack spacing={1.2}>{approvals.map(item => <Stack key={item.request_id} spacing={0.8} sx={{ p: 1.3, border: `1px solid ${colors.border}`, borderRadius: 1 }}>
                   <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" gap={1}>
                     <Typography sx={{ fontSize: 13, fontWeight: 700, textTransform: "capitalize" }}>{item.action.replaceAll("_", " ")} · {item.target}</Typography>
@@ -140,7 +201,10 @@ export default function Soar({ onOpenPalette }) {
                   <Stack direction={{ xs: "column", sm: "row" }} gap={1}>
                     <TextField size="small" fullWidth label="Decision comment (optional)" value={comments[item.request_id] || ""}
                       onChange={e => setComments(prev => ({ ...prev, [item.request_id]: e.target.value }))} />
-                    <Button color="success" variant="contained" disabled={busy} onClick={() => decide(item.request_id, true)}>Approve</Button>
+                    <Button color="success" variant="contained" disabled={busy} onClick={() => {
+                      setApprovalAcknowledged(false);
+                      setApprovalToConfirm(item);
+                    }}>Review & approve</Button>
                     <Button color="error" variant="outlined" disabled={busy} onClick={() => decide(item.request_id, false)}>Deny</Button>
                   </Stack>
                 </Stack>)}</Stack>}
@@ -220,6 +284,52 @@ export default function Soar({ onOpenPalette }) {
           </Panel>
         </Grid>
       </Grid>
+      <Dialog
+        open={Boolean(approvalToConfirm)}
+        onClose={() => {
+          if (busy) return;
+          setApprovalToConfirm(null);
+          setApprovalAcknowledged(false);
+        }}
+        fullWidth
+        maxWidth="sm"
+      >
+        <DialogTitle>Review response approval</DialogTitle>
+        <DialogContent>
+          {approvalToConfirm && <Stack spacing={1.5} sx={{ mt: 1 }}>
+            <Alert severity="warning">
+              Approving queues this action for execution. Confirm the target and justification before authorizing it.
+              {controls?.global_dry_run && " Global dry-run is enabled; the action will be simulated."}
+              {controls?.automation_paused && " Automation is paused; the backend will enforce the pause."}
+            </Alert>
+            <Typography sx={{ fontSize: 13, fontWeight: 700, textTransform: "capitalize" }}>
+              {approvalToConfirm.action.replaceAll("_", " ")} · {approvalToConfirm.target}
+            </Typography>
+            <Typography sx={{ fontSize: 12, color: colors.textDim }}>
+              {approvalToConfirm.reason}
+            </Typography>
+            <Typography sx={{ fontSize: 11, color: colors.textFaint }}>
+              Requested by {approvalToConfirm.requested_by_username} · expires {new Date(approvalToConfirm.expires_at).toLocaleString()}
+            </Typography>
+            <Typography sx={{ fontSize: 10.5, color: colors.textFaint, overflowWrap: "anywhere" }}>
+              Request {approvalToConfirm.request_id}
+            </Typography>
+            <FormControlLabel
+              control={<Checkbox checked={approvalAcknowledged} onChange={event => setApprovalAcknowledged(event.target.checked)} />}
+              label="I reviewed the target and reason, and authorize this response action."
+            />
+          </Stack>}
+        </DialogContent>
+        <DialogActions sx={{ p: 2, pt: 0 }}>
+          <Button disabled={busy} onClick={() => {
+            setApprovalToConfirm(null);
+            setApprovalAcknowledged(false);
+          }}>Cancel</Button>
+          <Button color="success" variant="contained" disabled={busy || !approvalAcknowledged} onClick={confirmApproval}>
+            Approve and queue action
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Layout>
   );
 }

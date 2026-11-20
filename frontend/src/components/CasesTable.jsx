@@ -12,6 +12,8 @@ const columns = [
   col.accessor("owner", { header: "Owner" }),
   col.accessor("severity", { header: "Severity", cell: i => <Chip size="small" label={i.getValue()} color={severityColor(i.getValue())} sx={{ fontWeight: 700, textTransform: "capitalize" }} /> }),
   col.accessor("status", { header: "Status", cell: i => <Chip size="small" label={i.getValue()} color={statusColor(i.getValue())} sx={{ fontWeight: 700, textTransform: "capitalize" }} /> }),
+  col.accessor("alerts", { header: "Alerts", cell: i => i.row.original.alerts?.length ?? 0 }),
+  col.accessor("evidence", { header: "Evidence", cell: i => i.row.original.evidence?.length ?? 0 }),
   col.accessor("opened", { header: "Opened" })
 ];
 

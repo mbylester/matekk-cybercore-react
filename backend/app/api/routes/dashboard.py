@@ -61,6 +61,31 @@ class CreateCaseRequest(BaseModel):
     owner: str | None = Field(default=None, max_length=64)
 
 
+class CreateCaseFromAlertsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    alert_ids: list[str] = Field(min_length=1, max_length=50)
+    title: str = Field(min_length=1, max_length=128)
+    severity: Literal["low", "medium", "high", "critical"] = "medium"
+    summary: str | None = Field(default=None, max_length=10000)
+    owner: str | None = Field(default=None, max_length=64)
+
+    @field_validator("alert_ids")
+    @classmethod
+    def validate_alert_ids(cls, value: list[str]) -> list[str]:
+        if any(
+            not alert_id.isascii()
+            or not alert_id.isdecimal()
+            or len(alert_id) > 19
+            or alert_id.startswith("0")
+            for alert_id in value
+        ):
+            raise ValueError("alert_ids must contain positive integer IDs")
+        if len(set(value)) != len(value):
+            raise ValueError("alert_ids must be unique")
+        return value
+
+
 class UpdateAlertRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -199,6 +224,16 @@ def get_cases():
     return database.get_cases()
 
 
+@router.get("/cases/{case_id}")
+def get_case(case_id: str):
+    if not case_id.startswith("C-") or not case_id[2:].isdigit():
+        raise HTTPException(status_code=404, detail="not found")
+    for case in database.get_cases():
+        if case["id"] == case_id:
+            return case
+    raise HTTPException(status_code=404, detail="not found")
+
+
 @router.get("/incidents")
 def get_incidents(
     limit: int = Query(default=100, ge=1, le=200),
@@ -271,6 +306,36 @@ async def create_case(
     )
     await broadcast("feed", {
         "tag": "iris", "level": "", "text": f"Case {case['id']} created: {title}", "ts": _now_iso()
+    })
+    return case
+
+
+@router.post("/cases/from-alerts", status_code=201)
+async def create_case_from_alerts(
+    body: CreateCaseFromAlertsRequest,
+    actor: dict[str, Any] = Depends(require_analyst),
+):
+    title = body.title.strip()
+    if not title:
+        raise HTTPException(status_code=400, detail="title required")
+    try:
+        case = database.create_case_from_alerts(
+            body.alert_ids,
+            title,
+            body.severity,
+            actor,
+            summary=body.summary,
+            owner=body.owner.strip() if body.owner else None,
+        )
+    except database.CaseAlertConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if case is None:
+        raise HTTPException(status_code=404, detail="one or more alerts not found")
+    await broadcast("feed", {
+        "tag": "iris",
+        "level": "",
+        "text": f"Case {case['id']} created from {len(body.alert_ids)} alerts",
+        "ts": _now_iso(),
     })
     return case
 

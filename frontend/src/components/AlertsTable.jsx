@@ -2,15 +2,51 @@ import { memo } from "react";
 import { useMemo, useRef } from "react";
 import { useReactTable, getCoreRowModel, getSortedRowModel, flexRender, createColumnHelper } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Box, Chip, Typography } from "@mui/material";
+import { Box, Checkbox, Chip, Typography } from "@mui/material";
 import EntityLink from "./EntityLink.jsx";
 import { colors } from "../theme.js";
 import { severityColor, statusColor } from "../lib/badges.js";
 
 const col = createColumnHelper();
 
-function AlertsTable({ data, onRowClick }) {
+function AlertsTable({
+  data,
+  onRowClick,
+  selectedIds = new Set(),
+  onToggleSelection = () => {}
+}) {
   const columns = useMemo(() => [
+    col.display({
+      id: "select",
+      header: () => {
+        const selectableRows = data.filter(alert => !alert.caseId);
+        const selectedCount = selectableRows.filter(alert => selectedIds.has(alert.id)).length;
+        const allSelected = selectableRows.length > 0 && selectedCount === selectableRows.length;
+        return (
+          <Checkbox
+            size="small"
+            checked={allSelected}
+            indeterminate={selectedCount > 0 && !allSelected}
+            onClick={event => event.stopPropagation()}
+            onChange={event => onToggleSelection(selectableRows.map(alert => alert.id), event.target.checked)}
+            inputProps={{ "aria-label": "Select all unlinked visible alerts" }}
+          />
+        );
+      },
+      cell: info => {
+        const alert = info.row.original;
+        return (
+          <Checkbox
+            size="small"
+            checked={selectedIds.has(alert.id)}
+            disabled={Boolean(alert.caseId) && !selectedIds.has(alert.id)}
+            onClick={event => event.stopPropagation()}
+            onChange={event => onToggleSelection([alert.id], event.target.checked)}
+            inputProps={{ "aria-label": `Select alert ${alert.id}` }}
+          />
+        );
+      }
+    }),
     col.accessor("id", { header: "ID", cell: i => `#${i.getValue()}` }),
     col.accessor("title", {
       header: "Alert",
@@ -33,7 +69,7 @@ function AlertsTable({ data, onRowClick }) {
     }),
     col.accessor("source", { header: "Source" }),
     col.accessor("time", { header: "Time", cell: i => new Date(i.getValue()).toLocaleString() })
-  ], []);
+  ], [data, onToggleSelection, selectedIds]);
 
   const table = useReactTable({ data, columns, getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel() });
   const rows = table.getRowModel().rows;
@@ -47,9 +83,8 @@ function AlertsTable({ data, onRowClick }) {
     overscan: 8
   });
 
-  // Shared grid so header and rows always line up: ID, Alert, Attacker, Target, Severity, Status, Source, Time
-  const GRID = "70px minmax(220px,2.2fr) minmax(110px,1fr) minmax(110px,1fr) 100px 120px minmax(90px,0.8fr) minmax(150px,1fr)";
-  const MIN_W = 1000;
+  const GRID = "44px 70px minmax(220px,2.2fr) minmax(110px,1fr) minmax(110px,1fr) 100px 120px minmax(90px,0.8fr) minmax(150px,1fr)";
+  const MIN_W = 1044;
 
   return (
     <Box ref={parentRef} sx={{ maxHeight: 520, overflow: "auto" }}>

@@ -201,12 +201,37 @@ def parse_firewall_record(record: dict[str, Any], message: str) -> dict[str, Any
                   for match in _KEY_VALUE.finditer(message)}
         fields.update({_normalized_key(key): value for key, value in tokens.items()})
     action = _pick(fields, "action", "event_action", "decision", "verdict", "disposition")
+    if action is None:
+        if "[UFW BLOCK]" in message:
+            action = "blocked"
+        elif "[UFW ALLOW]" in message:
+            action = "allowed"
     action_text = str(action or "").lower()
     level = "warning" if action_text in {"block", "blocked", "deny", "denied", "drop", "dropped"} else "info"
     timestamp = _pick(fields, "timestamp", "event_time", "time_created")
     if timestamp is None:
         timestamp = _windows_firewall_time(_pick(fields, "date"), _pick(fields, "time"))
-    parser_name = "windows_firewall_w3c" if w3c else "firewall_json"
+    linux_kernel_log = (
+        not w3c
+        and (
+            "CYBERCORE_SCAN" in message
+            or "[UFW BLOCK]" in message
+            or "[UFW ALLOW]" in message
+        )
+    )
+    direction = _pick(fields, "direction", "path")
+    if direction is None:
+        if _pick(fields, "in") and not _pick(fields, "out"):
+            direction = "RECEIVE"
+        elif _pick(fields, "out") and not _pick(fields, "in"):
+            direction = "SEND"
+    parser_name = (
+        "windows_firewall_w3c"
+        if w3c
+        else "linux_firewall_kernel"
+        if linux_kernel_log
+        else "firewall_json"
+    )
     values = {
         "message": message or str(record),
         "event_time": timestamp,
@@ -220,14 +245,14 @@ def parse_firewall_record(record: dict[str, Any], message: str) -> dict[str, Any
             "destination_address", "dest_ip", "target_ip",
         ),
         "src_port": _int_or_none(
-            _pick(fields, "src_port", "source_port", "src-port", "sourcePort")
+            _pick(fields, "src_port", "source_port", "src-port", "sourcePort", "spt")
         ),
         "dst_port": _int_or_none(
-            _pick(fields, "dst_port", "destination_port", "dst-port", "destPort")
+            _pick(fields, "dst_port", "destination_port", "dst-port", "destPort", "dpt")
         ),
         "protocol": _pick(fields, "protocol", "proto"),
         "action": action,
-        "direction": _pick(fields, "direction", "path"),
+        "direction": direction,
         "path": _pick(fields, "path"),
         "rule_name": _pick(fields, "rule", "rule_name", "policy"),
         "level": _pick(fields, "level") or level,

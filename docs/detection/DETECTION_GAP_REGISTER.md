@@ -23,21 +23,21 @@ readiness, not by observed attack frequency.
 
 | Measure | Current evidence | What it does not establish |
 |---|---:|---|
-| Loaded runtime rule IDs | 97 | Rule efficacy |
-| Runtime rules mapped to a valid ATT&CK v14.1 technique | 95; 2 unmapped | Whether the mapping is sufficiently specific for every alert |
+| Loaded runtime rule IDs | 100 | Rule efficacy |
+| Runtime rules mapped to a valid ATT&CK v14.1 technique | 98; 2 unmapped | Whether the mapping is sufficiently specific for every alert |
 | Techniques with a mapped rule (claimed) | 65 / 625 (10.4%) | A successful detection |
 | Techniques with a rule, named test reference, and configured telemetry | 53 / 625 (8.5%) | Successful endpoint collection or detection quality |
 | Techniques independently validated by a reviewed evaluation | 0 / 625 | Any production precision, recall, or detection-rate claim |
 | Techniques marked telemetry-unassessed | 559 | That telemetry is absent; feasibility has not been established |
 | Rule-bearing techniques without named test references | 12 | That no test exists outside the catalog |
-| Sigma catalog validator | 93 rules; 0 errors | Operational deployment, test efficacy, or collector health |
-| Rules runnable in checked-in profiles | Default 64; Windows lab 62; Linux 12 | That those profiles are deployed or receiving complete events |
+| Sigma catalog validator | 108 rules; 22 pre-existing metadata/fixture findings | Operational deployment, test efficacy, or collector health |
+| Rules runnable in checked-in profiles | Default 61; Windows lab 58; Linux 34 | That those profiles are deployed or receiving complete events |
 
 Coverage denominator and technique statuses come from the current runtime
 catalog summary in [PHASE7_OPERATIONS.md](./PHASE7_OPERATIONS.md). Sigma
 profile counts come from `backend/tools/validate_rules.py`; they describe
-checked-in collector configurations. The 97 runtime IDs include entries beyond
-the 93 Sigma rules, so those totals are not interchangeable.
+checked-in collector configurations. Runtime and Sigma inventories are
+separate measures and are not interchangeable.
 
 The original Phase 1 JSON matrix and Navigator layer describe the historical
 baseline, not the expanded catalog. Keep that baseline for comparison, but do
@@ -54,7 +54,7 @@ intentionally different from this current snapshot.
 | **P1** | Production performance SLOs are unverified | No representative sustained 5,000 EPS, p99 <50 ms, <2 GB worker RSS, or <5-second end-to-end alert-delivery test has been run. Existing metrics are process-local; correlation-state memory is a shallow estimate. | Run a production-like multi-worker Redis Streams-to-alert load test; report throughput, p50/p95/p99 end-to-end latency, worker RSS, delivery time, loss/retry behavior, and test configuration. Gate SLO claims on repeatable results. |
 | **P1** | Collector identity and synthetic provenance are not independently verified | Ingestion uses a shared `SIEM_KEY`; `agent-id`, hostname, and any supplied `synthetic` flag come from the request. They are not cryptographically bound to a specific endpoint identity. This is suitable only for controlled dev/test use with trusted network access, not strong production attribution. | Introduce per-agent credentials or mutual TLS and bind credentials to allowed agent/hostname identities. Make synthetic classification server-controlled or cryptographically attested; test that identity or classification cannot be spoofed. |
 | **P1** | Correlation is not shared or durable across workers | Correlation state is process-local, requires consistent host-to-worker affinity, and is lost on restart. Bounded caches may evict deduplication signatures. Cross-worker or restart-spanning sequences are therefore not guaranteed. | Demonstrate correct host affinity or shared/durable state under multi-worker routing, restart, late-event, and capacity-pressure tests; document duplicate and recovery behavior. |
-| **P1** | Collector coverage and rule maturity need deployment review | The validator finds 93 Sigma rules, but only 64/62/12 are runnable in the checked-in default/lab/Linux profiles. Runnable means profile compatibility, not deployment. The 73-rule 5000+ pack remains `experimental` or `testing`. | Map each production environment to installed collectors and required fields; validate representative events; promote rules only after reviewed positive/negative and benign-baseline results. |
+| **P1** | Collector coverage and rule maturity need deployment review | The validator finds 108 Sigma rules and reports 22 pre-existing metadata/fixture findings; 61/58/34 are runnable in the checked-in default/lab/Linux profiles. Runnable means profile compatibility, not deployment. The 77-rule 5000+ pack remains `experimental` or `testing`; Linux process auditing is high-volume and may record command arguments. | Map each production environment to installed collectors and required fields; validate representative events; promote rules only after reviewed positive/negative and benign-baseline results. |
 | **P1** | No measured prevalence or false-positive tuning baseline | No production baseline supports data-driven ranking by source prevalence, alerts per host/day, or false-positive rate. Zero-hit rules may mean absent telemetry, unavailable fields, or quiet behavior. | Collect a reviewed baseline by environment and source; publish sample windows and denominators; investigate zero-hit and noisy rules before tuning. |
 | **P2** | Source health is query-driven, not actively monitored | Source health samples up to 10,000 non-synthetic events from the preceding 24 hours and is calculated when the dashboard is queried. It does not currently emit background stale-source or field-degradation notifications. | Add scheduled health evaluation and delivery to the operational alerting path; test stale source, missing required fields, sample truncation, and recovery. |
 | **P2** | Threat-intelligence refresh and quotas are not fleet-wide | Feed synchronization is operator-triggered. AbuseIPDB is manual; its in-memory per-analyst rate limit is per worker, not deployment-wide. Provider interactions are mocked in tests. | Add an explicitly operated schedule/health process if required, shared quotas across workers, and mocked plus controlled provider contract tests; preserve local-first matching, audit, and approval boundaries. |

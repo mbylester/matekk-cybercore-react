@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-19",
+  "generated_at": "2026-11-20",
   "attack_version": "16",
   "domain": "enterprise-attack",
   "description": "Rule mappings from the live rule catalog. Coverage state also requires referenced tests and configured collector telemetry.",
@@ -16,9 +16,75 @@
       ]
     },
     {
+      "id": 1001,
+      "name": "SSH authentication failed",
+      "mitre": "T1110.002",
+      "source": "linux log",
+      "fields": [
+        "log",
+        "src_ip",
+        "user"
+      ]
+    },
+    {
+      "id": 1001,
+      "name": "SSH authentication failed",
+      "mitre": "T1110.003",
+      "source": "linux log",
+      "fields": [
+        "log",
+        "src_ip",
+        "user"
+      ]
+    },
+    {
+      "id": 1001,
+      "name": "SSH authentication failed",
+      "mitre": "T1110.004",
+      "source": "linux log",
+      "fields": [
+        "log",
+        "src_ip",
+        "user"
+      ]
+    },
+    {
       "id": 1002,
       "name": "SSH login attempt with invalid user",
       "mitre": "T1110.001",
+      "source": "linux log",
+      "fields": [
+        "log",
+        "src_ip",
+        "user"
+      ]
+    },
+    {
+      "id": 1002,
+      "name": "SSH login attempt with invalid user",
+      "mitre": "T1110.002",
+      "source": "linux log",
+      "fields": [
+        "log",
+        "src_ip",
+        "user"
+      ]
+    },
+    {
+      "id": 1002,
+      "name": "SSH login attempt with invalid user",
+      "mitre": "T1110.003",
+      "source": "linux log",
+      "fields": [
+        "log",
+        "src_ip",
+        "user"
+      ]
+    },
+    {
+      "id": 1002,
+      "name": "SSH login attempt with invalid user",
+      "mitre": "T1110.004",
       "source": "linux log",
       "fields": [
         "log",
@@ -47,9 +113,75 @@
       ]
     },
     {
+      "id": 1100,
+      "name": "SSH brute force: repeated failures from same source",
+      "mitre": "T1110.002",
+      "source": "linux log",
+      "fields": [
+        "log",
+        "ip"
+      ]
+    },
+    {
+      "id": 1100,
+      "name": "SSH brute force: repeated failures from same source",
+      "mitre": "T1110.003",
+      "source": "linux log",
+      "fields": [
+        "log",
+        "ip"
+      ]
+    },
+    {
+      "id": 1100,
+      "name": "SSH brute force: repeated failures from same source",
+      "mitre": "T1110.004",
+      "source": "linux log",
+      "fields": [
+        "log",
+        "ip"
+      ]
+    },
+    {
       "id": 1201,
       "name": "Repeated Windows logon failures followed by success",
       "mitre": "T1110.001",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "IpAddress",
+        "TargetUserName",
+        "LogonType"
+      ]
+    },
+    {
+      "id": 1201,
+      "name": "Repeated Windows logon failures followed by success",
+      "mitre": "T1110.002",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "IpAddress",
+        "TargetUserName",
+        "LogonType"
+      ]
+    },
+    {
+      "id": 1201,
+      "name": "Repeated Windows logon failures followed by success",
+      "mitre": "T1110.003",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "IpAddress",
+        "TargetUserName",
+        "LogonType"
+      ]
+    },
+    {
+      "id": 1201,
+      "name": "Repeated Windows logon failures followed by success",
+      "mitre": "T1110.004",
       "source": "windows log",
       "fields": [
         "EventID",
@@ -424,6 +556,39 @@
       "id": 5102,
       "name": "Remote interactive logon targets an unknown account",
       "mitre": "T1110.001",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "LogonType",
+        "SubStatus"
+      ]
+    },
+    {
+      "id": 5102,
+      "name": "Remote interactive logon targets an unknown account",
+      "mitre": "T1110.002",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "LogonType",
+        "SubStatus"
+      ]
+    },
+    {
+      "id": 5102,
+      "name": "Remote interactive logon targets an unknown account",
+      "mitre": "T1110.003",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "LogonType",
+        "SubStatus"
+      ]
+    },
+    {
+      "id": 5102,
+      "name": "Remote interactive logon targets an unknown account",
+      "mitre": "T1110.004",
       "source": "windows log",
       "fields": [
         "EventID",
@@ -879,28 +1044,6 @@
         "EventID",
         "Image",
         "CommandLine"
-      ]
-    },
-    {
-      "id": 5147,
-      "name": "Password hash cracking utility launched",
-      "mitre": "T1110.002",
-      "source": "windows process",
-      "fields": [
-        "EventID",
-        "Image"
-      ]
-    },
-    {
-      "id": 5148,
-      "name": "Password failures across distinct Windows accounts",
-      "mitre": "T1110.003",
-      "source": "windows log",
-      "fields": [
-        "EventID",
-        "IpAddress",
-        "TargetUserName",
-        "LogonType"
       ]
     },
     {
@@ -4756,6 +4899,216 @@
       ]
     },
     {
+      "id": 6001,
+      "name": "Linux local account created",
+      "mitre": "T1136.001",
+      "source": "linux log",
+      "fields": [
+        "Channel",
+        "log"
+      ]
+    },
+    {
+      "id": 6002,
+      "name": "Linux local group membership changed",
+      "mitre": "T1098",
+      "source": "linux log",
+      "fields": [
+        "Channel",
+        "log"
+      ]
+    },
+    {
+      "id": 6003,
+      "name": "Linux account database changed",
+      "mitre": "T1098",
+      "source": "linux log",
+      "fields": [
+        "Channel",
+        "log"
+      ]
+    },
+    {
+      "id": 6004,
+      "name": "Linux account discovery utility execution",
+      "mitre": "T1087",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6005,
+      "name": "Linux group discovery utility execution",
+      "mitre": "T1069.002",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6006,
+      "name": "Linux neighbor and remote system discovery",
+      "mitre": "T1018",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6007,
+      "name": "Linux network service scanning command",
+      "mitre": "T1046",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6008,
+      "name": "Linux systemd timer enabled",
+      "mitre": "T1053.006",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6009,
+      "name": "Linux Node.js script execution",
+      "mitre": "T1059.007",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6010,
+      "name": "Linux executable launched from temporary storage",
+      "mitre": "T1204.002",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6011,
+      "name": "Linux service started from command line",
+      "mitre": "T1569.002",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6012,
+      "name": "Linux service stopped from command line",
+      "mitre": "T1489",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6013,
+      "name": "Linux recovery data removal command",
+      "mitre": "T1490",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6014,
+      "name": "Linux XDG autostart entry reference",
+      "mitre": "T1547.013",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6015,
+      "name": "Linux command and scripting interpreter execution",
+      "mitre": "T1059",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6016,
+      "name": "Successful Linux SSH authentication",
+      "mitre": "T1078",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6017,
+      "name": "Linux PowerShell execution",
+      "mitre": "T1059.001",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6018,
+      "name": "Linux security service stopped or disabled",
+      "mitre": "T1562.001",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6019,
+      "name": "Linux Kerberoasting tool execution",
+      "mitre": "T1558.003",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6020,
+      "name": "Linux AS-REP roasting tool execution",
+      "mitre": "T1558.004",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6021,
+      "name": "Linux process-memory access tooling",
+      "mitre": "T1003.007",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6022,
+      "name": "Linux system log clearing command",
+      "mitre": "T1070.002",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6023,
+      "name": "Linux password manager CLI access",
+      "mitre": "T1555.005",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
       "id": 9201,
       "name": "Office execution followed by download and scheduled task",
       "mitre": "T1053.005",
@@ -5465,37 +5818,37 @@
     }
   ],
   "summary": {
-    "total_rules": 498,
-    "unique_techniques": 384,
+    "total_rules": 521,
+    "unique_techniques": 385,
     "total_techniques": 625,
-    "mapped_rules": 496,
+    "mapped_rules": 519,
     "unmapped_rules": 2,
     "invalid_mappings": [],
-    "covered": 106,
+    "covered": 105,
     "telemetry_only": 0,
     "neither": 0,
-    "claimed_covered": 378,
-    "test_referenced_covered": 106,
-    "validated_covered": 106,
+    "claimed_covered": 379,
+    "test_referenced_covered": 105,
+    "validated_covered": 105,
     "attack_validated": 0,
     "independently_validated_covered": 0,
     "out_of_scope": 80,
     "by_state": {
       "neither": 0,
       "telemetry_only": 0,
-      "rule_without_test": 258,
-      "partial": 14,
-      "covered": 106,
-      "telemetry_unassessed": 167,
+      "rule_without_test": 259,
+      "partial": 15,
+      "covered": 105,
+      "telemetry_unassessed": 166,
       "not_applicable": 80
     },
     "by_status": {
-      "fully_covered": 106,
-      "partial": 14,
+      "fully_covered": 105,
+      "partial": 15,
       "rule_only": 0,
       "telemetry_only": 0,
-      "test_missing": 258,
-      "gap": 167,
+      "test_missing": 259,
+      "gap": 166,
       "not_applicable": 80
     },
     "by_tactic": {
@@ -5519,9 +5872,9 @@
         "total": 64,
         "out_of_scope": 0,
         "in_scope_total": 64,
-        "claimed_covered": 53,
-        "validated_covered": 31,
-        "fully_covered_percentage": 48.4
+        "claimed_covered": 54,
+        "validated_covered": 30,
+        "fully_covered_percentage": 46.9
       },
       "defense-evasion": {
         "total": 191,

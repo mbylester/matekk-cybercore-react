@@ -167,9 +167,36 @@ services:
       api:
         condition: service_started
 
+  fluent-bit-linux:
+    image: cr.fluentbit.io/fluent/fluent-bit:3.2.10
+    profiles: ["collector"]
+    restart: unless-stopped
+    command: ["-c", "/fluent-bit/etc/fluent-bit-linux-docker.yaml"]
+    env_file:
+      - ./collector/.env
+    environment:
+      SIEM_HOST: api
+      HOSTNAME: "${COLLECTOR_HOSTNAME:-linux-lab}"
+    depends_on:
+      api:
+        condition: service_started
+    volumes:
+      - ./collector/fluent-bit-linux-docker.yaml:/fluent-bit/etc/fluent-bit-linux-docker.yaml:ro
+      - /run/log/journal:/run/log/journal:ro
+      - /var/log/journal:/var/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro
+      - type: bind
+        source: /var/log/audit
+        target: /var/log/audit
+        read_only: true
+        bind:
+          create_host_path: false
+      - fluentbitstorage:/var/lib/fluent-bit
+
 volumes:
   pgdata:
   redisdata:
   keycloakdata:
   osdata:
   seaweeddata:
+  fluentbitstorage:

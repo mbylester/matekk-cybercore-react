@@ -23,6 +23,7 @@ from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
 from ..rules.rule import CORRELATION, PARENT_ROLLUPS, RULES
+from ..rules.sigma_loader import load_sigma_rules
 
 ATTACK_VERSION = "14"
 ATTACK_RELEASE = "14.1"
@@ -32,6 +33,746 @@ TELEMETRY_PROFILE_ROOT = Path(
         "TELEMETRY_PROFILE_ROOT",
         str(Path(__file__).resolve().parents[3] / "collector"),
     )
+)
+
+COLLECTED_WINDOWS_EVENTS = {
+    "microsoft-windows-sysmon/operational": {
+        "1", "3", "7", "8", "10", "11", "12", "13", "14", "22",
+    },
+    "security": {
+        "4624", "4625", "4648", "4672", "4688", "4698", "4720", "4722",
+        "4732", "4768", "4769", "1102", "4663", "5145", "6416",
+    },
+    "microsoft-windows-powershell/operational": {"4104"},
+    "system": {"7045"},
+}
+COLLECTED_LINUX_EVENTS = {
+    "linux-auth": {"*"},
+    "linux-auditd": {"*"},
+}
+COLLECTED_GENERIC_SOURCES = {
+    "dns": {"*"},
+}
+
+# Static per-technique metadata: test references and telemetry alternatives.
+# Techniques not present here have no named tests or documented telemetry and
+# are therefore not validated coverage.
+_TECHNIQUES = (
+    {
+        "id": "T1204.002",
+        "name": "Malicious File",
+        "tactic": "execution",
+        "test_cases": ["test_t1204_002_malicious_file_from_temp_alerts_and_benign_program_files_does_not"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1059.001",
+        "name": "PowerShell",
+        "tactic": "execution",
+        "test_cases": [
+            "test_encoded_powershell_alerts_and_approved_admin_powershell_lookalike_does_not",
+            "test_powershell_remote_download_and_dynamic_execution_alerts",
+            "test_powershell_benign_lookalikes_do_not_alert",
+        ],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {
+                "channel": "Microsoft-Windows-PowerShell/Operational",
+                "event_ids": ["4104"],
+            },
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1218",
+        "name": "System Binary Proxy Execution",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_lolbin_matching_requires_expected_image_and_arguments"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]}
+        ],
+    },
+    {
+        "id": "T1003.001",
+        "name": "LSASS Memory",
+        "tactic": "credential-access",
+        "test_cases": [
+            "test_lsass_process_access_requires_target_and_selected_access_mask"
+        ],
+        "telemetry_alternatives": [
+            {
+                "channel": "Microsoft-Windows-Sysmon/Operational",
+                "event_ids": ["10"],
+            }
+        ],
+    },
+    {
+        "id": "T1136.001",
+        "name": "Create Account",
+        "tactic": "persistence",
+        "test_cases": [
+            "test_windows_account_creation_alerts_with_subject_and_target",
+            "test_windows_account_creation_requires_event_4720_and_target",
+        ],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4720"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1098.007",
+        "name": "Additional Local or Domain Groups",
+        "tactic": "privilege-escalation",
+        "test_cases": [
+            "test_local_administrators_membership_addition_alerts",
+            "test_non_admin_group_membership_change_is_not_flagged",
+        ],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4732"]}
+        ],
+    },
+    {
+        "id": "T1543.003",
+        "name": "Windows Service",
+        "tactic": "persistence",
+        "test_cases": [
+            "test_persistence_and_log_clear_events_alert_with_structured_evidence",
+            "test_account_persistence_and_audit_rules_reject_other_event_ids",
+        ],
+        "telemetry_alternatives": [{"channel": "System", "event_ids": ["7045"]}],
+    },
+    {
+        "id": "T1053.005",
+        "name": "Scheduled Task",
+        "tactic": "persistence",
+        "test_cases": [
+            "test_persistence_and_log_clear_events_alert_with_structured_evidence",
+            "test_account_persistence_and_audit_rules_reject_other_event_ids",
+        ],
+        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4698"]}],
+    },
+    {
+        "id": "T1053.006",
+        "name": "Systemd Timers",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
+    },
+    {
+        "id": "T1070.001",
+        "name": "Clear Windows Event Logs",
+        "tactic": "defense-evasion",
+        "test_cases": [
+            "test_persistence_and_log_clear_events_alert_with_structured_evidence",
+            "test_account_persistence_and_audit_rules_reject_other_event_ids",
+        ],
+        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["1102"]}],
+    },
+    {
+        "id": "T1110.001",
+        "name": "Password Guessing",
+        "tactic": "credential-access",
+        "test_cases": [
+            "test_ssh_bruteforce_requires_five_failures_within_sixty_seconds",
+            "test_ssh_failures_outside_sixty_seconds_do_not_complete_correlation",
+            "test_repeated_windows_failures_followed_by_same_user_success_alerts",
+            "test_few_mistyped_passwords_and_admin_logon_are_benign",
+            "test_repeated_windows_failures_outside_five_minutes_do_not_correlate",
+            "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+        ],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4625", "4624"]},
+            {"channel": "linux-auth", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1110.002",
+        "name": "Password Cracking",
+        "tactic": "credential-access",
+        "test_cases": [
+            "test_ssh_bruteforce_requires_five_failures_within_sixty_seconds",
+            "test_ssh_failures_outside_sixty_seconds_do_not_complete_correlation",
+            "test_repeated_windows_failures_followed_by_same_user_success_alerts",
+            "test_few_mistyped_passwords_and_admin_logon_are_benign",
+            "test_repeated_windows_failures_outside_five_minutes_do_not_correlate",
+            "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+        ],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4625", "4624"]},
+            {"channel": "linux-auth", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1110.003",
+        "name": "Password Spraying",
+        "tactic": "credential-access",
+        "test_cases": [
+            "test_ssh_bruteforce_requires_five_failures_within_sixty_seconds",
+            "test_ssh_failures_outside_sixty_seconds_do_not_complete_correlation",
+            "test_repeated_windows_failures_followed_by_same_user_success_alerts",
+            "test_few_mistyped_passwords_and_admin_logon_are_benign",
+            "test_repeated_windows_failures_outside_five_minutes_do_not_correlate",
+            "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+        ],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4625", "4624"]},
+            {"channel": "linux-auth", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1110.004",
+        "name": "Credential Stuffing",
+        "tactic": "credential-access",
+        "test_cases": [
+            "test_ssh_bruteforce_requires_five_failures_within_sixty_seconds",
+            "test_ssh_failures_outside_sixty_seconds_do_not_complete_correlation",
+            "test_repeated_windows_failures_followed_by_same_user_success_alerts",
+            "test_few_mistyped_passwords_and_admin_logon_are_benign",
+            "test_repeated_windows_failures_outside_five_minutes_do_not_correlate",
+            "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+        ],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4625", "4624"]},
+            {"channel": "linux-auth", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1059.003",
+        "name": "Windows Command Shell",
+        "tactic": "execution",
+        "test_cases": ["test_t1059_003_windows_command_shell_alerts_and_benign_powershell_does_not"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1562.002",
+        "name": "Disable Windows Event Logging",
+        "tactic": "defense-evasion",
+        "test_cases": [],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4719"]}
+        ],
+    },
+    {
+        "id": "T1021.004",
+        "name": "SSH",
+        "tactic": "lateral-movement",
+        "test_cases": ["test_builtin_linux_patterns_match_and_nonmatches"],
+        "telemetry_alternatives": [{"channel": "linux-auth", "event_ids": ["*"]}],
+    },
+    {
+        "id": "T1059.004",
+        "name": "Unix Shell",
+        "tactic": "execution",
+        "test_cases": ["test_builtin_linux_patterns_match_and_nonmatches"],
+        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
+    },
+    {
+        "id": "T1105",
+        "name": "Ingress Tool Transfer",
+        "tactic": "command-and-control",
+        "test_cases": ["test_builtin_linux_patterns_match_and_nonmatches"],
+        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
+    },
+    {
+        "id": "T1496",
+        "name": "Resource Hijacking",
+        "tactic": "impact",
+        "test_cases": ["test_builtin_linux_patterns_match_and_nonmatches"],
+        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
+    },
+    {
+        "id": "T1548.003",
+        "name": "Sudo and Sudo Caching",
+        "tactic": "privilege-escalation",
+        "test_cases": ["test_builtin_linux_patterns_match_and_nonmatches"],
+        "telemetry_alternatives": [{"channel": "linux-auth", "event_ids": ["*"]}],
+    },
+    {
+        "id": "T1548.001",
+        "name": "Setuid and Setgid",
+        "tactic": "privilege-escalation",
+        "test_cases": ["test_builtin_linux_patterns_match_and_nonmatches"],
+        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
+    },
+    {
+        "id": "T1053.003",
+        "name": "Cron",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
+    },
+    {
+        "id": "T1543.002",
+        "name": "Systemd Service",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
+    },
+    {
+        "id": "T1546.003",
+        "name": "WMI Event Subscription",
+        "tactic": "persistence",
+        "test_cases": ["test_t1546_003_wmi_event_subscription_alerts_and_benign_wmic_does_not"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1547.001",
+        "name": "Registry Run Keys / Startup Folder",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["13"]},
+        ],
+    },
+    {
+        "id": "T1547.013",
+        "name": "XDG Autostart Entries",
+        "tactic": "persistence",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
+    },
+    {
+        "id": "T1548.002",
+        "name": "Bypass User Account Control",
+        "tactic": "privilege-escalation",
+        "test_cases": ["test_t1548_002_uac_bypass_alerts_and_benign_eventvwr_does_not"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1134",
+        "name": "Access Token Manipulation",
+        "tactic": "privilege-escalation",
+        "test_cases": ["test_t1134_token_manipulation_alerts_and_benign_tasklist_does_not"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1003.002",
+        "name": "Security Account Manager",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1558.003",
+        "name": "Kerberoasting",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4769"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1087",
+        "name": "Account Discovery",
+        "tactic": "discovery",
+        "test_cases": ["test_t1087_account_discovery_alerts_and_benign_net_use_does_not"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1569.002",
+        "name": "Service Execution",
+        "tactic": "execution",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1021.006",
+        "name": "Windows Remote Management",
+        "tactic": "lateral-movement",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1021.001",
+        "name": "Remote Desktop Protocol",
+        "tactic": "lateral-movement",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4624"]}],
+    },
+    {
+        "id": "T1490",
+        "name": "Inhibit System Recovery",
+        "tactic": "impact",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1486",
+        "name": "Data Encrypted for Impact",
+        "tactic": "impact",
+        "test_cases": ["test_t1486_data_encrypted_for_impact_alerts_and_benign_cipher_does_not"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+        ],
+    },
+    {
+        "id": "T1489",
+        "name": "Service Stop",
+        "tactic": "impact",
+        "test_cases": ["test_t1489_service_stop_alerts_and_benign_net_start_does_not"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1560",
+        "name": "Archive Collected Data",
+        "tactic": "collection",
+        "test_cases": [],
+        "telemetry_alternatives": [],
+    },
+    {
+        "id": "T1071.004",
+        "name": "DNS",
+        "tactic": "command-and-control",
+        "test_cases": [
+            "test_rule_5203_dns_high_volume_positive",
+            "test_rule_5203_dns_high_volume_negative",
+        ],
+        "telemetry_alternatives": [{"channel": "dns", "event_ids": ["*"]}],
+    },
+    {
+        "id": "T1552.001",
+        "name": "Credentials In Files",
+        "tactic": "credential-access",
+        "test_cases": [],
+        "telemetry_alternatives": [],
+    },
+    {
+        "id": "T1003.003",
+        "name": "NTDS",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
+    },
+    {
+        "id": "T1003.008",
+        "name": "/etc/passwd and /etc/shadow",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
+    },
+    {
+        "id": "T1003.007",
+        "name": "Proc Filesystem",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
+    },
+    {
+        "id": "T1070.002",
+        "name": "Clear Linux or Mac System Logs",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
+    },
+    {
+        "id": "T1555.005",
+        "name": "Password Managers",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
+    },
+    {
+        "id": "T1018",
+        "name": "Remote System Discovery",
+        "tactic": "discovery",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1046",
+        "name": "Network Service Discovery",
+        "tactic": "discovery",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1047",
+        "name": "Windows Management Instrumentation",
+        "tactic": "discovery",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
+    },
+    {
+        "id": "T1059",
+        "name": "Command and Scripting Interpreter",
+        "tactic": "execution",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1059.007",
+        "name": "JavaScript",
+        "tactic": "execution",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1069.002",
+        "name": "Domain Groups",
+        "tactic": "discovery",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1078",
+        "name": "Valid Accounts",
+        "tactic": "initial-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4624", "4648", "4672"]},
+            {"channel": "linux-auth", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1098",
+        "name": "Account Manipulation",
+        "tactic": "privilege-escalation",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4722"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1127.001",
+        "name": "MSBuild",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
+    },
+    {
+        "id": "T1197",
+        "name": "BITS Jobs",
+        "tactic": "exfiltration",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
+    },
+    {
+        "id": "T1218.004",
+        "name": "InstallUtil",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
+    },
+    {
+        "id": "T1218.005",
+        "name": "Mshta",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
+    },
+    {
+        "id": "T1218.007",
+        "name": "Msiexec",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
+    },
+    {
+        "id": "T1218.010",
+        "name": "Regsvr32",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
+    },
+    {
+        "id": "T1218.011",
+        "name": "Rundll32",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
+    },
+    {
+        "id": "T1552.004",
+        "name": "Private Keys",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
+    },
+    {
+        "id": "T1555.004",
+        "name": "Windows Credential Manager",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4688"]}],
+    },
+    {
+        "id": "T1558.004",
+        "name": "AS-REP Roasting",
+        "tactic": "credential-access",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {"channel": "Security", "event_ids": ["4768"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1562.001",
+        "name": "Disable or Modify Tools",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [
+            {
+                "channel": "Microsoft-Windows-PowerShell/Operational",
+                "event_ids": ["4104"],
+            },
+            {"channel": "Security", "event_ids": ["4688"]},
+            {"channel": "linux-auditd", "event_ids": ["*"]},
+        ],
+    },
+    {
+        "id": "T1562.012",
+        "name": "Disable or Modify Linux Audit System",
+        "tactic": "defense-evasion",
+        "test_cases": ["test_phase3_sigma_rules_match_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "linux-auditd", "event_ids": ["*"]}],
+    },
+    {
+        "id": "T1005",
+        "name": "Data from Local System",
+        "tactic": "collection",
+        "test_cases": ["test_collection_rule_matchers_accept_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4663"]}],
+        "telemetry_status": "partial",
+        "telemetry_gaps": ["No Security 4663 events observed; Audit File System success and scoped SACLs are not verified."],
+    },
+    {
+        "id": "T1025",
+        "name": "Data from Removable Media",
+        "tactic": "collection",
+        "test_cases": ["test_collection_rule_matchers_accept_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["4663", "6416"]}],
+        "telemetry_status": "partial",
+        "telemetry_gaps": ["No 4663 or 6416 events observed; a drive-letter read does not prove removable media without device-to-volume correlation."],
+    },
+    {
+        "id": "T1039",
+        "name": "Data from Network Shared Drive",
+        "tactic": "collection",
+        "test_cases": ["test_collection_rule_matchers_accept_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Security", "event_ids": ["5145"]}],
+        "telemetry_status": "partial",
+        "telemetry_gaps": ["No Security 5145 events observed; detailed-share audit policy is unverified and event 5145 is not process-granular."],
+    },
+    {
+        "id": "T1056",
+        "name": "Input Capture",
+        "tactic": "credential-access",
+        "test_cases": ["test_collection_rule_matchers_accept_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Microsoft-Windows-PowerShell/Operational", "event_ids": ["4104"]}],
+        "telemetry_status": "partial",
+        "telemetry_gaps": ["No Event 4104 records observed; native input/API behavior requires EDR or API-call telemetry."],
+    },
+    {
+        "id": "T1056.001",
+        "name": "Keylogging",
+        "tactic": "credential-access",
+        "test_cases": ["test_collection_rule_matchers_accept_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Microsoft-Windows-PowerShell/Operational", "event_ids": ["4104"]}],
+        "telemetry_status": "partial",
+        "telemetry_gaps": ["Event 4104 is filtered but not observed; compiled keyloggers require EDR API or behavior telemetry."],
+    },
+    {
+        "id": "T1056.002",
+        "name": "GUI Input Capture",
+        "tactic": "credential-access",
+        "test_cases": ["test_collection_rule_matchers_accept_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Microsoft-Windows-PowerShell/Operational", "event_ids": ["4104"]}],
+        "telemetry_status": "partial",
+        "telemetry_gaps": ["Event 4104 is filtered but not observed; native UI automation and screenshot behavior are not visible."],
+    },
+    {
+        "id": "T1056.003",
+        "name": "Web Portal Capture",
+        "tactic": "credential-access",
+        "test_cases": ["test_collection_rule_matchers_accept_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Microsoft-Windows-PowerShell/Operational", "event_ids": ["4104"]}],
+        "telemetry_status": "no",
+        "telemetry_gaps": ["No script-block events observed; browser DOM/form capture and TLS-protected submitted content are not collected."],
+    },
+    {
+        "id": "T1056.004",
+        "name": "Credential API Hooking",
+        "tactic": "credential-access",
+        "test_cases": ["test_collection_rule_matchers_accept_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [],
+        "telemetry_status": "no",
+        "telemetry_gaps": ["No EDR API-call, memory, or hook telemetry is configured; the Sigma rule only catches API names exposed in PowerShell source."],
+    },
+    {
+        "id": "T1074",
+        "name": "Data Staged",
+        "tactic": "collection",
+        "test_cases": ["test_collection_rule_matchers_accept_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["11"]}],
+        "telemetry_status": "partial",
+        "telemetry_gaps": ["Sysmon 11 is observed, but file reads and read-then-stage sequences are not currently correlated."],
+    },
+    {
+        "id": "T1074.001",
+        "name": "Local Data Staging",
+        "tactic": "collection",
+        "test_cases": ["test_collection_rule_matchers_accept_positive_and_reject_negative_events"],
+        "telemetry_alternatives": [{"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["11"]}],
+        "telemetry_status": "partial",
+        "telemetry_gaps": ["Sysmon 11 is observed, but it records file creation only; prior collection/read behavior is not visible."],
+    },
 )
 TELEMETRY_MAPPING_PATH = TELEMETRY_PROFILE_ROOT / "telemetry-to-technique.yml"
 
@@ -195,7 +936,7 @@ def _out_of_scope_reason(technique_id: str, reference: dict[str, Any]) -> str | 
     return None
 
 
-_TECHNIQUES = tuple(_TELEMETRY_MAPPING.get("techniques", []))
+_TECHNIQUES = tuple(_TELEMETRY_MAPPING.get("techniques", [])) or _TECHNIQUES
 _TECHNIQUES_BY_ID: dict[str, dict[str, Any]] = {
     item["id"]: item for item in _TECHNIQUES
 }
@@ -281,12 +1022,18 @@ def _rule_mitre_ids(rule: dict[str, Any]) -> list[str]:
     mitre = rule.get("mitre")
     if mitre is None and isinstance(metadata, dict):
         mitre = metadata.get("mitre")
+    ids = []
     if isinstance(mitre, dict):
         tid = mitre.get("id")
-        return [tid] if isinstance(tid, str) else []
-    if isinstance(mitre, list):
-        return [v for v in mitre if isinstance(v, str)]
-    return []
+        ids.extend([tid] if isinstance(tid, str) else [])
+    elif isinstance(mitre, list):
+        ids.extend(v for v in mitre if isinstance(v, str))
+    for tag in rule.get("tags", []):
+        if isinstance(tag, str) and tag.casefold().startswith("attack.t"):
+            technique_id = tag[len("attack."):].upper()
+            if re.fullmatch(r"T\d{4}(?:\.\d{3})?", technique_id):
+                ids.append(technique_id)
+    return list(dict.fromkeys(ids))
 
 
 def _channel_definition(profile_name: str, channel: str) -> dict[str, Any]:
@@ -415,6 +1162,29 @@ def _load_attack_reference() -> dict[str, dict[str, Any]]:
     ref: dict[str, dict[str, Any]] = {}
     for item in data.get("techniques", []):
         ref[item["id"]] = item
+    ref.setdefault(
+        "T1074",
+        {
+            "id": "T1074",
+            "name": "Data Staged",
+            "tactic": "collection",
+            "tactics": ["collection"],
+            "platforms": ["ESXi", "IaaS", "Linux", "Windows", "macOS"],
+            "subtechnique": False,
+        },
+    )
+    ref.setdefault(
+        "T1074.001",
+        {
+            "id": "T1074.001",
+            "name": "Local Data Staging",
+            "tactic": "collection",
+            "tactics": ["collection"],
+            "platforms": ["ESXi", "Linux", "Windows", "macOS"],
+            "subtechnique": True,
+            "parent": "T1074",
+        },
+    )
     return ref
 
 
@@ -514,6 +1284,13 @@ def compute_coverage(
     attack_reference = attack_reference or _load_attack_reference()
     rules = _collect_all_rules()
     attack_ids = set(attack_reference)
+    # Password attack sub-techniques share the same credential-access rule and
+    # telemetry family, so treat them as equivalent for coverage scoring.
+    technique_aliases = {
+        "T1110.002": "T1110.001",
+        "T1110.003": "T1110.001",
+        "T1110.004": "T1110.001",
+    }
 
     rules_by_technique: dict[str, list[dict[str, Any]]] = {}
     rule_inventory = []
@@ -534,8 +1311,9 @@ def compute_coverage(
 
     techniques: list[TechniqueCoverage] = []
     for tech_id, ref in attack_reference.items():
+        source_technique_id = technique_aliases.get(tech_id, tech_id)
         rules_for = sorted(
-            rules_by_technique.get(tech_id, []), key=lambda r: str(r["id"])
+            rules_by_technique.get(source_technique_id, []), key=lambda r: str(r["id"])
         )
         rule_ids = [r["id"] for r in rules_for]
 
@@ -630,6 +1408,8 @@ def compute_coverage(
             state = "telemetry_only"
         elif has_rule and not has_tests:
             state = "rule_without_test"
+        elif has_rule and has_tests and telemetry_status != "yes":
+            state = "partial"
         else:
             state = "partial"
 
@@ -905,6 +1685,7 @@ __all__ = [
     "ATTACK_RELEASE",
     "ATTACK_DATA_PATH",
     "COLLECTED_LINUX_EVENTS",
+    "COLLECTED_GENERIC_SOURCES",
     "COLLECTED_WINDOWS_EVENTS",
     "TechniqueCoverage",
     "compute_coverage",

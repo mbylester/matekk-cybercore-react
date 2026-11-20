@@ -1,0 +1,92 @@
+service:
+  flush: 5
+  daemon: off
+  log_level: info
+  storage.path: /var/lib/fluent-bit/storage
+  storage.sync: normal
+  storage.checksum: on
+  storage.backlog.mem_limit: 20M
+
+pipeline:
+  inputs:
+    - name: systemd
+      tag: linux.auth
+      read_from_tail: true
+      db: /var/lib/fluent-bit/journal.sqlite
+      systemd_filter:
+        - SYSLOG_FACILITY=4
+        - SYSLOG_FACILITY=10
+      systemd_filter_type: or
+
+    - name: systemd
+      tag: linux.firewall
+      read_from_tail: true
+      db: /var/lib/fluent-bit/firewall-journal.sqlite
+      systemd_filter:
+        - SYSLOG_FACILITY=0
+
+    - name: tail
+      tag: linux.auditd
+      path: /var/log/audit/audit.log
+      path_key: log_file
+      refresh_interval: 2
+      read_from_head: false
+      db: /var/lib/fluent-bit/auditd.sqlite
+      storage.type: filesystem
+
+  filters:
+    - name: modify
+      match: linux.auth
+      Rename:
+        - MESSAGE message
+
+    - name: modify
+      match: linux.firewall
+      Rename:
+        - MESSAGE message
+
+    - name: grep
+      match: linux.firewall
+      regex:
+        - message (CYBERCORE_SCAN|\[UFW (BLOCK|ALLOW)\])
+
+    - name: record_modifier
+      match: linux.firewall
+      record:
+        - source log
+        - source_type firewall
+        - platform generic
+        - channel linux-firewall
+
+    - name: record_modifier
+      match: linux.auditd
+      record:
+        - source log
+        - platform linux
+        - channel linux-auditd
+
+    - name: record_modifier
+      match: linux.auth
+      record:
+        - source log
+        - source_type syslog
+        - platform linux
+        - channel linux-auth
+
+  outputs:
+    - name: http
+      match: "*"
+      host: ${SIEM_HOST}
+      port: 8000
+      uri: /api/events/fluent-bit
+      format: json
+      json_date_key: timestamp
+      json_date_format: double
+      workers: 1
+      net.keepalive_idle_timeout: 2s
+      retry_limit: false
+      storage.total_limit_size: 1G
+      header:
+        - X-API-Key ${SIEM_KEY}
+        - agent-id ${HOSTNAME}
+        - hostname ${HOSTNAME}

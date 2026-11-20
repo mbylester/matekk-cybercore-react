@@ -60,7 +60,19 @@ def test_coverage_rule_ids_come_from_rule_attack_metadata():
     assert techniques["T1496"]["rule_ids"] == [4003]
     assert techniques["T1548.001"]["rule_ids"] == [4004]
     assert techniques["T1547.001"]["rule_ids"] == [5004, 5005, 5138]
+    assert techniques["T1053.006"]["rule_ids"] == [5645, 6008]
+    assert techniques["T1547.013"]["rule_ids"] == [5744, 6014]
+    assert techniques["T1558.003"]["rule_ids"] == [5010, 5107, 6019]
+    assert techniques["T1558.004"]["rule_ids"] == [5108, 5712, 6020, 9207]
+    assert techniques["T1003.007"]["rule_ids"] == [5145, 5676, 6021]
+    assert techniques["T1070.002"]["rule_ids"] == [5741, 6022]
+    assert techniques["T1555.005"]["rule_ids"] == [5159, 5872, 6023]
     assert techniques["T1110.001"]["rule_ids"] == [1001, 1002, 1100, 1201, 5102]
+    for technique_id in ("T1110.002", "T1110.003", "T1110.004"):
+        assert techniques[technique_id]["rule_ids"] == techniques["T1110.001"]["rule_ids"]
+    assert techniques["T1110.002"]["coverage_state"] == "partial"
+    assert techniques["T1110.003"]["coverage_state"] == "covered"
+    assert techniques["T1110.004"]["coverage_state"] == "rule_without_test"
     assert techniques["T1110.001"]["rules"][0]["source"] == "log"
     assert techniques["T1110.001"]["rules"][0]["platform"] == "linux"
     assert techniques["T1110.001"]["rules"][0]["required_fields"] == ["log", "src_ip", "user"]
@@ -68,7 +80,7 @@ def test_coverage_rule_ids_come_from_rule_attack_metadata():
     assert techniques["T1021.004"]["has_telemetry"] is False
     assert techniques["T1021.004"]["covered"] is False
     assert all("count" not in item for item in coverage["techniques"])
-    assert techniques["T1046"]["rule_ids"] == [5141]
+    assert techniques["T1046"]["rule_ids"] == [5141, 6007]
     assert techniques["T1046"]["has_tests"] is True
     assert techniques["T1046"]["has_telemetry"] is True
     assert techniques["T1046"]["covered"] is True
@@ -380,3 +392,41 @@ def test_coverage_telemetry_inventory_matches_linux_fluent_bit_profile():
         "linux-cron",
         "linux-syslog",
     } <= set(linux_profile)
+
+def test_coverage_dns_telemetry_inventory_matches_fluent_bit_profile():
+    from tools.validate_rules import read_profiles
+
+    default_profile = read_profiles()["default"]
+    assert {
+        source: default_profile[source]
+        for source in COLLECTED_GENERIC_SOURCES
+    } == COLLECTED_GENERIC_SOURCES
+
+    yaml = YAML(typ="safe")
+    profile = yaml.load((ROOT / "collector" / "fluent-bit.yaml").read_text(encoding="utf-8"))
+    inputs = {
+        item["tag"]: item
+        for item in profile["pipeline"]["inputs"]
+        if item.get("tag") == "events.suricata_dns"
+    }
+    assert inputs["events.suricata_dns"]["name"] == "tail"
+    assert inputs["events.suricata_dns"]["parser"] == "json"
+    filters = profile["pipeline"]["filters"]
+    assert any(
+        item.get("name") == "lua"
+        and item.get("match") == "events.suricata_dns"
+        and item.get("script")
+        == "${MATEKK_ROOT}\\collector\\parsers\\suricata_dns.lua"
+        and item.get("call") == "normalize_dns"
+        for item in filters
+    )
+    assert any(
+        item.get("name") == "record_modifier"
+        and item.get("match") == "events.suricata_dns"
+        and "source_type dns" in item.get("record", [])
+        and "platform generic" in item.get("record", [])
+        for item in filters
+    )
+    assert (
+        ROOT / "collector" / "parsers" / "suricata_dns.lua"
+    ).is_file()

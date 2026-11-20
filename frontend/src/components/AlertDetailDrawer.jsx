@@ -45,7 +45,8 @@ export default function AlertDetailDrawer({
   if (!alert) return null;
 
   const isClosed = alert.status === "closed";
-  const matchedFields = Object.entries(alert.matchedFields || {});
+  const matchedFields = Object.entries(alert.matchedFields || {})
+    .filter(([key]) => !/^(?:log|message|raw|raw_event)$/i.test(key));
   const correlation = getCorrelationSummary(alert.evidence);
 
   return (
@@ -68,14 +69,19 @@ export default function AlertDetailDrawer({
         <Chip size="small" label={`${alert.severity} · ${alert.level ?? "—"}`} color={severityColor(alert.severity)} sx={{ fontWeight: 700, textTransform: "capitalize" }} />
         <Chip size="small" label={alert.status} color={statusColor(alert.status)} sx={{ fontWeight: 700, textTransform: "capitalize" }} />
         {alert.synthetic && <Chip size="small" color="info" label="Synthetic test" />}
+        {alert.occurrenceCount > 1 && <Chip size="small" variant="outlined" label={`${alert.occurrenceCount} similar events`} />}
       </Stack>
+      {alert.occurrenceCount > 1 && (
+        <Typography sx={{ fontSize: 12, color: colors.textDim, mb: 2 }}>
+          Grouped repeated matches for this rule, host, user, and source IP. First seen {new Date(alert.firstSeen).toLocaleString()}; latest event shown below.
+        </Typography>
+      )}
 
       <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2, mb: 2.5 }}>
         <Field label="Detection rule" value={alert.ruleId ? `#${alert.ruleId}` : alert.classification} />
         <Field label="Agent ID" value={alert.agentId || "—"} />
         <Field label="Source IP" value={alert.sourceIp ? <EntityLink value={alert.sourceIp} /> : "Not identified"} />
         <Field label="Host" value={alert.hostname ? <EntityLink value={alert.hostname} /> : "Unknown"} />
-        <Field label="Detection source" value={alert.source || "Backend rule engine"} />
         <Field label="Event time" value={alert.time ? new Date(alert.time).toLocaleString() : "—"} />
         {alert.confidence && <Field label="Confidence" value={<Chip size="small" variant="outlined" label={alert.confidence} sx={{ textTransform: "capitalize" }} />} />}
         {alert.mitreTechnique && <Field label="ATT&CK technique" value={alert.mitreTechnique} />}
@@ -121,7 +127,7 @@ export default function AlertDetailDrawer({
           </Box>
         ) : (
           <Typography sx={{ fontSize: 12, color: colors.textFaint }}>
-            No structured matched fields were recorded.
+            No concise matched fields were recorded. Full event text is available below.
           </Typography>
         )}
       </Stack>

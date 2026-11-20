@@ -205,6 +205,13 @@ export default function Mitre({ onOpenPalette }) {
       return {};
     }
   });
+  const [techniqueClaims, setTechniqueClaims] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("mitre-technique-claims") || "{}");
+    } catch {
+      return {};
+    }
+  });
   const { connected } = useLiveConnection();
 
   async function refreshCoverage() {
@@ -229,6 +236,14 @@ export default function Mitre({ onOpenPalette }) {
         }
       };
       localStorage.setItem("mitre-mitigation-claims", JSON.stringify(next));
+      return next;
+    });
+  }
+
+  function updateTechniqueClaim(techniqueId, status) {
+    setTechniqueClaims(previous => {
+      const next = { ...previous, [techniqueId]: status };
+      localStorage.setItem("mitre-technique-claims", JSON.stringify(next));
       return next;
     });
   }
@@ -280,6 +295,7 @@ export default function Mitre({ onOpenPalette }) {
     return stats;
   }, [techniques]);
   const notApplicable = techniques.filter(item => item.status === "not_applicable");
+  const claimedTechniqueCount = techniques.filter(item => techniqueClaims[item.id] !== "unclaimed").length;
   const visibleTechniques = useMemo(() => techniques.filter(item => {
     const matchesFilter = filter === "all"
       || (filter === "rule-backed" && item.has_rule && item.status !== "not_applicable")
@@ -364,35 +380,10 @@ export default function Mitre({ onOpenPalette }) {
         <Panel title="Automatic mitigation claims" meta="Generated for every ATT&CK technique" sx={{ mb: 2.5 }}>
           <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ sm: "center" }} justifyContent="space-between" gap={1}>
             <Typography sx={{ fontSize: 12, color: colors.textDim }}>
-              Every technique has a claimed, trackable response checklist. Claims are stored on this workstation and can be updated as work progresses.
+              Techniques start claimed; change the claim status per technique. Claim status and checklist progress are saved in this browser.
             </Typography>
-            <Chip size="small" color="primary" variant="outlined" label={`${techniques.length} techniques auto-claimed`} />
+            <Chip size="small" color="primary" variant="outlined" label={`${claimedTechniqueCount}/${techniques.length} techniques claimed`} />
           </Stack>
-        </Panel>
-      )}
-
-      {coverage && (
-        <Panel title="Tactic coverage" meta="Technique claims by ATT&CK tactic" sx={{ mb: 2.5 }}>
-          <Grid container spacing={1.2}>
-            {tacticStats.map(([tactic, stats]) => {
-              const percentage = stats.total ? Math.round((stats.ruleBacked / stats.total) * 100) : 0;
-              return (
-                <Grid item xs={12} sm={6} md={4} lg={3} key={tactic}>
-                  <Box sx={{ p: 1.3, borderRadius: "10px", border: `1px solid ${colors.panelBorder}`, bgcolor: colors.panel }}>
-                    <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.7 }}>
-                      <Typography sx={{ fontSize: 11, fontWeight: 700 }}>{tacticLabel(tactic)}</Typography>
-                      <Typography sx={{ fontSize: 11, color: colors.textFaint }}>{stats.ruleBacked}/{stats.total}</Typography>
-                    </Stack>
-                    <LinearProgress
-                      variant="determinate"
-                      value={percentage}
-                      sx={{ height: 5, borderRadius: 99, bgcolor: "rgba(var(--accent-rgb),0.10)" }}
-                    />
-                  </Box>
-                </Grid>
-              );
-            })}
-          </Grid>
         </Panel>
       )}
 
@@ -500,7 +491,12 @@ export default function Mitre({ onOpenPalette }) {
                   </Typography>
                 </Box>
                 <Stack direction="row" justifyContent="flex-end" gap={0.6} flexWrap="wrap">
-                  <Chip size="small" color="primary" variant="outlined" label="Auto-claimed" />
+                  <Chip
+                    size="small"
+                    color={techniqueClaims[item.id] === "unclaimed" ? "default" : "primary"}
+                    variant="outlined"
+                    label={techniqueClaims[item.id] === "unclaimed" ? "Unclaimed" : "Claimed"}
+                  />
                   <Tooltip title="Click for rule tests, mitigation steps, required collector events, and status explanation">
                     <Chip size="small" color={STATUS_COLORS[item.status] || "default"} label={stateLabel(item.status)} />
                   </Tooltip>
@@ -542,6 +538,23 @@ export default function Mitre({ onOpenPalette }) {
               </Typography>
             </Box>
             <Box>
+              <Typography sx={{ fontSize: 12, fontWeight: 700, mb: 0.6 }}>Claim status</Typography>
+              <TextField
+                select
+                size="small"
+                label="Claim status"
+                value={techniqueClaims[tech?.id] || "claimed"}
+                onChange={event => tech && updateTechniqueClaim(tech.id, event.target.value)}
+                sx={{ minWidth: 180 }}
+              >
+                <MenuItem value="claimed">Claimed</MenuItem>
+                <MenuItem value="unclaimed">Unclaimed</MenuItem>
+              </TextField>
+              <Typography sx={{ fontSize: 11, color: colors.textFaint, mt: 0.6 }}>
+                Claims are saved in this browser. New techniques start as claimed.
+              </Typography>
+            </Box>
+            <Box>
               <Typography sx={{ fontSize: 12, fontWeight: 700, mb: 0.6 }}>Mapped rules</Typography>
               {tech?.rules?.length
                 ? tech.rules.map(rule => (
@@ -580,7 +593,12 @@ export default function Mitre({ onOpenPalette }) {
             <Box>
               <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1} sx={{ mb: 0.8 }}>
                 <Typography sx={{ fontSize: 12, fontWeight: 700 }}>Automatic mitigation claim</Typography>
-                <Chip size="small" color="primary" variant="outlined" label="Claimed" />
+                <Chip
+                  size="small"
+                  color={techniqueClaims[tech?.id] === "unclaimed" ? "default" : "primary"}
+                  variant="outlined"
+                  label={techniqueClaims[tech?.id] === "unclaimed" ? "Unclaimed" : "Claimed"}
+                />
               </Stack>
               <Typography sx={{ fontSize: 12, color: colors.textDim, mb: 1 }}>
                 Use this checklist to investigate, contain, eradicate, recover, and document the response.

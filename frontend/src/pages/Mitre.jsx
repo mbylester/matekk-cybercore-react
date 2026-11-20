@@ -654,7 +654,8 @@ export default function Mitre({ onOpenPalette }) {
               <>
                 {!manualError && (
                   <Alert severity="warning">
-                    No mapped alerts are listed. Enter the alert ID from Alerts; the server will verify that it is real and its rule maps to this technique.
+                    No recorded alerts were found for rules {(tech?.rule_ids || []).map(id => `#${id}`).join(", ") || "mapped to this technique"}.
+                    {" "}If you enter an alert ID, its rule must match one of these mappings.
                   </Alert>
                 )}
                 <TextField

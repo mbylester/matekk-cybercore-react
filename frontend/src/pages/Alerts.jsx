@@ -422,6 +422,10 @@ export default function Alerts({ onOpenPalette }) {
 
         {loading && alerts.length === 0
           ? <Box sx={{ py: 5, textAlign: "center" }}><CircularProgress size={24} /></Box>
+          : error && alerts.length === 0
+            ? <Typography role="status" sx={{ py: 5, color: colors.textFaint, fontSize: 13, textAlign: "center" }}>
+                Backend detections could not be loaded. Use Refresh to try again.
+              </Typography>
           : shown.length
             ? <Box sx={{ overflowX: "auto" }}><AlertsTable data={shown} onRowClick={alert => { setSelected(alert); setParams(previous => { const next = new URLSearchParams(previous); next.set("id", alert.id); return next; }); }} /></Box>
             : <Typography sx={{ py: 5, color: colors.textFaint, fontSize: 13, textAlign: "center" }}>

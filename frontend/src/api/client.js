@@ -256,14 +256,26 @@ export function useLiveFeed(onFeedLine, onAlertUpdate) {
     const controller = new AbortController();
     sourceRef.current = controller;
     let active = true;
+    let retryDelayMs = 2000;
 
     async function connect() {
       while (active) {
         try {
           const response = await authorizedFetch("/stream", { signal: controller.signal });
+          if (response.status === 401 || response.status === 403) {
+            setConnected(false);
+            break;
+          }
+          if (response.status === 429) {
+            const retryAfterSeconds = Number(response.headers.get("Retry-After"));
+            retryDelayMs = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+              ? Math.min(retryAfterSeconds * 1000, 15 * 60 * 1000)
+              : Math.min(retryDelayMs * 2, 60 * 1000);
+          }
           if (!response.ok || !response.body) {
             throw new Error(`Live stream request failed: HTTP ${response.status}`);
           }
+          retryDelayMs = 2000;
           setConnected(true);
           const reader = response.body.getReader();
           const decoder = new TextDecoder();
@@ -296,7 +308,7 @@ export function useLiveFeed(onFeedLine, onAlertUpdate) {
           if (!active || error.name === "AbortError") break;
         }
         setConnected(false);
-        await new Promise(resolve => setTimeout(resolve, 2000));
+        await new Promise(resolve => setTimeout(resolve, retryDelayMs));
       }
     }
 

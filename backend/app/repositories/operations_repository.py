@@ -178,7 +178,17 @@ def set_manual_coverage_override(
         if alert.synthetic:
             raise ValueError("manual coverage requires a real, non-synthetic alert")
         if alert.rule_id not in valid_rule_ids:
-            raise ValueError("alert rule does not map to the requested technique")
+            if alert.mitre_technique:
+                raise ValueError(
+                    f"alert #{alert.id} uses rule #{alert.rule_id}, mapped to "
+                    f"{alert.mitre_technique}, not {technique_id}; use "
+                    f"{alert.mitre_technique} or an alert from a rule mapped to "
+                    f"{technique_id}"
+                )
+            raise ValueError(
+                f"rule #{alert.rule_id} is not mapped to {technique_id}; choose "
+                "an alert from one of this technique's mapped rules"
+            )
         feedback = session.scalar(
             select(DetectionFeedback).where(DetectionFeedback.alert_id == alert_id)
         )

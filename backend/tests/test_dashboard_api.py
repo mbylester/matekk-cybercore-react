@@ -48,7 +48,7 @@ def supabase_test_database(monkeypatch):
     engine.dispose()
 
 
-def seed_detection_alert(alert_id=1159, rule_id=1001):
+def seed_detection_alert(alert_id=1159, rule_id=1001, mitre_technique=None):
     with database.SessionLocal() as session:
         session.add(Agent(agent_id="test-agent", hostname="host-1"))
         session.add(
@@ -61,6 +61,7 @@ def seed_detection_alert(alert_id=1159, rule_id=1001):
                 description="SSH authentication failed",
                 source_ip="192.0.2.1",
                 log="Failed password for root",
+                mitre_technique=mitre_technique,
             )
         )
         session.commit()
@@ -434,7 +435,7 @@ def test_manual_coverage_override_requires_true_positive_mapped_alert(
         and not technique["out_of_scope_reason"]
     )
     rule_id = target["rule_ids"][0]
-    seed_detection_alert(1159, rule_id=rule_id)
+    seed_detection_alert(1159, rule_id=rule_id, mitre_technique=target["id"])
     with database.SessionLocal() as session:
         session.add_all(
             [
@@ -494,6 +495,11 @@ def test_manual_coverage_override_requires_true_positive_mapped_alert(
         },
     )
     assert not_mapped.status_code == 422
+    mismatch_error = not_mapped.json().get(
+        "error", not_mapped.json().get("detail", "")
+    )
+    assert target["id"] in mismatch_error
+    assert other_target["id"] in mismatch_error
     not_true_positive = client.post(
         f"/api/detection/coverage/{target['id']}/manual-override",
         json={

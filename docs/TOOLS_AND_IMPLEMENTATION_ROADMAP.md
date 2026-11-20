@@ -376,9 +376,15 @@ remain optional until there is a concrete need.
   Linux and curated Windows rules. Correlation thresholds and expiry boundaries
   are tested. Expected benign matches and tuning guidance are documented in
   [`backend/app/rules/SIGMA_SUBSET.md`](../backend/app/rules/SIGMA_SUBSET.md).
+- The authenticated `/api/detection/coverage/{technique_id}/test` action runs
+  repository-owned synthetic positive and benign fixtures against mapped
+  Sigma matchers and shows per-rule results. It does not send telemetry, create
+  alerts, or validate collector delivery.
 - The MITRE page displays backend rule/test/telemetry coverage rather than
-  bundled example technique counts. Dashboard coverage labels do not imply
-  detections or measured effectiveness.
+  bundled example technique counts. Controlled matcher results remain separate
+  from collector health and real alert validation; none of these alone implies
+  measured detection effectiveness. Its "What's next" panel prioritizes missing
+  tests, compatible telemetry, end-to-end alert validation, and unruled gaps.
 - Keep response actions separate from detection logic.
 - Existing deterministic patterns include SSH authentication failures and
   brute-force correlation, suspicious sudo activity, monitored-file changes,

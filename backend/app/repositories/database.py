@@ -253,6 +253,7 @@ def _serialize_case(case: Case) -> dict:
         "status": case.status,
         "severity": _severity(case.level),
         "opened": opened.date().isoformat(),
+        "recoveryChecklist": case.recovery_checklist or [],
         "notes": [
             {
                 "text": note.content,
@@ -268,6 +269,8 @@ def _serialize_case(case: Case) -> dict:
         "alerts": [
             {
                 "id": str(alert.id),
+                "rule_id": alert.rule_id,
+                "mitre_technique": alert.mitre_technique,
                 "title": alert.description,
                 "status": alert.status,
                 "severity": _severity(alert.level),
@@ -295,6 +298,12 @@ def _serialize_case(case: Case) -> dict:
 
 def _serialize_alert(alert: DetectionAlert) -> dict:
     intel_matches = alert.threat_intel_matches or []
+    matched_fields = alert.matched_fields or {}
+    matched_events = alert.matched_events or []
+    latest_event = next(
+        (event for event in reversed(matched_events) if isinstance(event, dict)),
+        {},
+    )
     return {
         "id": alert.id,
         "ts": alert.ts,
@@ -318,8 +327,12 @@ def _serialize_alert(alert: DetectionAlert) -> dict:
             default=None,
         ),
         "mitre_technique": alert.mitre_technique,
-        "matched_fields": alert.matched_fields or {},
-        "matched_events": alert.matched_events or [],
+        "matched_fields": matched_fields,
+        "matched_events": matched_events,
+        "source": latest_event.get("source_type") or latest_event.get("source"),
+        "target_ip": latest_event.get("target_ip")
+        or matched_fields.get("destination_ip")
+        or matched_fields.get("dst_ip"),
         "confidence": alert.confidence,
     }
 
@@ -1698,6 +1711,93 @@ def update_case(
                 selectinload(Case.evidence),
             )
             .where(Case.id == number)
+        )
+        return _serialize_case(saved)
+
+
+def update_case_mitigation_checklist(
+    case_id: str,
+    actor: dict[str, Any],
+    steps: list[dict],
+) -> Optional[dict]:
+    number = _case_number(case_id)
+    if number is None:
+        return None
+
+    with SessionLocal() as session:
+        case = session.get(Case, number)
+        if case is None:
+            return None
+        if case.status == "recovered":
+            raise ValueError("Reopen the case before changing its recovery checklist.")
+
+        case.recovery_checklist = steps
+        _record_audit(
+            session,
+            "case",
+            f"C-{case.id:03d}",
+            "mitigation_checklist_updated",
+            actor,
+            {
+                "step_count": len(steps),
+                "completed_count": sum(step["status"] == "done" for step in steps),
+            },
+        )
+        session.commit()
+        saved = session.scalar(
+            select(Case)
+            .options(
+                selectinload(Case.notes),
+                selectinload(Case.alerts),
+                selectinload(Case.evidence),
+            )
+            .where(Case.id == case.id)
+        )
+        return _serialize_case(saved)
+
+
+def mark_case_fully_recovered(
+    case_id: str,
+    actor: dict[str, Any],
+) -> Optional[dict]:
+    number = _case_number(case_id)
+    if number is None:
+        return None
+
+    with SessionLocal() as session:
+        case = session.get(Case, number)
+        if case is None:
+            return None
+
+        steps = case.recovery_checklist or []
+        if not steps or any(step.get("status") != "done" for step in steps):
+            raise ValueError("Complete every mitigation checklist item before marking this case fully recovered.")
+
+        if case.status != "recovered":
+            previous_status = case.status
+            case.status = "recovered"
+            _record_audit(
+                session,
+                "case",
+                f"C-{case.id:03d}",
+                "status_changed",
+                actor,
+                {
+                    "from": previous_status,
+                    "to": "recovered",
+                    "checklist_step_count": len(steps),
+                },
+            )
+
+        session.commit()
+        saved = session.scalar(
+            select(Case)
+            .options(
+                selectinload(Case.notes),
+                selectinload(Case.alerts),
+                selectinload(Case.evidence),
+            )
+            .where(Case.id == case.id)
         )
         return _serialize_case(saved)
 

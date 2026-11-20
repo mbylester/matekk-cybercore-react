@@ -17,6 +17,7 @@ Requires-Dist: redis<9,>=5
 Requires-Dist: boto3<2.0,>=1.35
 Requires-Dist: prometheus-client<1.0,>=0.21
 Requires-Dist: python-multipart<1.0,>=0.0.20
+Requires-Dist: manuf<2.0,>=1.1.5
 Provides-Extra: observability
 Requires-Dist: sentry-sdk[fastapi]<3.0,>=2.0; extra == "observability"
 Requires-Dist: opentelemetry-api<2.0,>=1.25; extra == "observability"

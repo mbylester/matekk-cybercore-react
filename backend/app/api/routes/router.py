@@ -16,6 +16,7 @@ from ...core.oidc import require_admin, require_analyst
 from ...ingestion.normalization import normalize_event
 from ...ingestion.records import event_records as _event_records
 from ...services.mitre_coverage import get_mitre_coverage
+from ...services.detectability_test import run_synthetic_rule_check
 from ...services.correlation_engine import correlation_engine
 from ...services.metrics import record_ingest
 from ...rules.sigma_loader import normalized_field_name
@@ -574,3 +575,18 @@ def list_agents():
 def detection_coverage():
     """Report rule-, test-, and collector-backed ATT&CK coverage."""
     return get_mitre_coverage(operations_repository.get_verified_techniques())
+
+
+@router.post(
+    "/detection/coverage/{technique_id}/test",
+    dependencies=[Depends(require_analyst)],
+)
+def run_detection_coverage_test(technique_id: str):
+    coverage = get_mitre_coverage(operations_repository.get_verified_techniques())
+    technique = next(
+        (item for item in coverage["techniques"] if item["id"] == technique_id),
+        None,
+    )
+    if technique is None:
+        raise HTTPException(status_code=404, detail="ATT&CK technique not found")
+    return run_synthetic_rule_check(technique)

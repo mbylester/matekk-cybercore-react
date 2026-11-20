@@ -13,6 +13,7 @@ redis<9,>=5
 boto3<2.0,>=1.35
 prometheus-client<1.0,>=0.21
 python-multipart<1.0,>=0.0.20
+manuf<2.0,>=1.1.5
 
 [observability]
 sentry-sdk[fastapi]<3.0,>=2.0

@@ -27,7 +27,7 @@ test("includes multiple attack-specific workstreams when an attacker has several
   assert.ok(ids.has("validate-web-service"));
 });
 
-test("creates an automatic five-phase mitigation checklist for every MITRE technique", () => {
+test("creates a five-phase checklist for every MITRE technique", () => {
   const steps = getMitreMitigationSteps({
     id: "T1059",
     name: "Command and Scripting Interpreter",
@@ -39,4 +39,21 @@ test("creates an automatic five-phase mitigation checklist for every MITRE techn
   assert.deepEqual(phases, MITIGATION_PHASES.map(phase => phase.id));
   assert.ok(steps.some(step => step.id === "preserve-evidence"));
   assert.ok(steps.some(step => step.id === "document-lessons"));
+});
+
+test("adds data-staging-specific response guidance for remote data staging", () => {
+  const steps = getMitreMitigationSteps({
+    id: "T1074.002",
+    name: "Remote Data Staging",
+    tactics: ["collection"]
+  });
+  const ids = new Set(steps.map(step => step.id));
+
+  assert.ok(ids.has("identify-staging-locations"));
+  assert.ok(ids.has("restrict-staging-access"));
+  assert.ok(ids.has("verify-data-integrity"));
+  assert.deepEqual(
+    [...new Set(steps.map(step => step.phase))],
+    MITIGATION_PHASES.map(phase => phase.id)
+  );
 });

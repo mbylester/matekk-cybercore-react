@@ -71,6 +71,9 @@ export default function AlertDetailDrawer({
         {alert.synthetic && <Chip size="small" color="info" label="Synthetic test" />}
         {alert.occurrenceCount > 1 && <Chip size="small" variant="outlined" label={`${alert.occurrenceCount} similar events`} />}
       </Stack>
+      <Typography sx={{ fontSize: 11.5, color: colors.textDim, mb: 2 }}>
+        This is a rule match, not proof of the named technique. Verify it against the event evidence before attributing an attack.
+      </Typography>
       {alert.occurrenceCount > 1 && (
         <Typography sx={{ fontSize: 12, color: colors.textDim, mb: 2 }}>
           Grouped repeated matches for this rule, host, user, and source IP. First seen {new Date(alert.firstSeen).toLocaleString()}; latest event shown below.
@@ -80,12 +83,18 @@ export default function AlertDetailDrawer({
       <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2, mb: 2.5 }}>
         <Field label="Detection rule" value={alert.ruleId ? `#${alert.ruleId}` : alert.classification} />
         <Field label="Agent ID" value={alert.agentId || "—"} />
-        <Field label="Source IP" value={alert.sourceIp ? <EntityLink value={alert.sourceIp} /> : "Not identified"} />
+        <Field label="Event source" value={alert.sourceType || "Not recorded"} />
+        <Field label="Event ID" value={alert.eventId || "Not recorded"} />
+        <Field label="Source IP" value={alert.sourceIp ? <EntityLink value={alert.sourceIp} /> : "Not present in event"} />
+        <Field label="Destination / target IP" value={alert.targetIp ? <EntityLink value={alert.targetIp} /> : "Not present in event"} />
         <Field label="Host" value={alert.hostname ? <EntityLink value={alert.hostname} /> : "Unknown"} />
         <Field label="Event time" value={alert.time ? new Date(alert.time).toLocaleString() : "—"} />
         {alert.confidence && <Field label="Confidence" value={<Chip size="small" variant="outlined" label={alert.confidence} sx={{ textTransform: "capitalize" }} />} />}
         {alert.mitreTechnique && <Field label="ATT&CK technique" value={alert.mitreTechnique} />}
       </Box>
+      <Typography sx={{ fontSize: 11.5, color: colors.textDim, mb: 2 }}>
+        IP addresses are shown only when recorded in the matched event; missing addresses are not inferred.
+      </Typography>
 
       <Divider sx={{ borderColor: colors.panelBorder, mb: 2 }} />
       <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 1 }}>

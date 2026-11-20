@@ -1,6 +1,6 @@
 import { memo, useMemo } from "react";
 import { useReactTable, getCoreRowModel, getSortedRowModel, flexRender, createColumnHelper } from "@tanstack/react-table";
-import { Box, Chip } from "@mui/material";
+import { Box, Chip, Stack } from "@mui/material";
 import { colors } from "../theme.js";
 import { severityColor, statusColor } from "../lib/badges.js";
 
@@ -11,8 +11,22 @@ const columns = [
   col.accessor("title", { header: "Title", cell: i => <Box sx={{ fontWeight: 600 }}>{i.getValue()}</Box> }),
   col.accessor("owner", { header: "Owner" }),
   col.accessor("severity", { header: "Severity", cell: i => <Chip size="small" label={i.getValue()} color={severityColor(i.getValue())} sx={{ fontWeight: 700, textTransform: "capitalize" }} /> }),
-  col.accessor("status", { header: "Status", cell: i => <Chip size="small" label={i.getValue()} color={statusColor(i.getValue())} sx={{ fontWeight: 700, textTransform: "capitalize" }} /> }),
+  col.accessor("status", { header: "Status", cell: i => <Chip size="small" label={i.getValue() === "recovered" ? "Fully recovered" : i.getValue()} color={statusColor(i.getValue())} sx={{ fontWeight: 700, textTransform: "capitalize" }} /> }),
   col.accessor("alerts", { header: "Alerts", cell: i => i.row.original.alerts?.length ?? 0 }),
+  col.accessor(
+    row => [...new Set((row.alerts || []).map(alert => alert.rule_id).filter(Number.isInteger))],
+    {
+      id: "mappedRules",
+      header: "Mapped rules",
+      cell: info => info.getValue().length
+        ? <Stack direction="row" gap={0.4} flexWrap="wrap">
+          {info.getValue().map(ruleId => (
+            <Chip key={ruleId} size="small" label={`#${ruleId}`} variant="outlined" />
+          ))}
+        </Stack>
+        : "—"
+    }
+  ),
   col.accessor("evidence", { header: "Evidence", cell: i => i.row.original.evidence?.length ?? 0 }),
   col.accessor("opened", { header: "Opened" })
 ];

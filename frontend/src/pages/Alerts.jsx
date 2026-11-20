@@ -62,6 +62,25 @@ function QueueMetric({ label, value, color }) {
 }
 
 function toAlert(detection) {
+  const matchedEvents = Array.isArray(detection.matched_events) ? detection.matched_events : [];
+  const lastMatchedEvent = matchedEvents[matchedEvents.length - 1];
+  const eventContext = lastMatchedEvent && typeof lastMatchedEvent === "object"
+    ? lastMatchedEvent
+    : {};
+  const matchedFields = detection.matched_fields || {};
+  const sourceIp = detection.source_ip
+    || eventContext.source_ip
+    || matchedFields.source_ip
+    || matchedFields.src_ip
+    || null;
+  const targetIp = detection.target_ip
+    || eventContext.target_ip
+    || matchedFields.destination_ip
+    || matchedFields.dst_ip
+    || null;
+  const eventId = detection.event_id || eventContext.event_id || null;
+  const sourceType = detection.source || eventContext.source_type || eventContext.source || null;
+  const eventTime = eventContext.event_time || detection.ts;
   const severity = detection.level >= 12
     ? "critical"
     : detection.level >= 8
@@ -77,21 +96,24 @@ function toAlert(detection) {
     ruleId: detection.rule_id,
     level: detection.level,
     agentId: detection.agent_id,
-    attacker: detection.source_ip || "Unknown source",
-    sourceIp: detection.source_ip,
-    hasSourceIp: Boolean(String(detection.source_ip || "").trim()),
+    attacker: sourceIp || "Unknown source",
+    sourceIp,
+    targetIp,
+    hasSourceIp: Boolean(String(sourceIp || "").trim()),
+    eventId,
+    sourceType,
     target: detection.hostname,
     hostname: detection.hostname,
     severity,
     status: detection.status,
     confidence: detection.confidence,
     mitreTechnique: detection.mitre_technique,
-    matchedFields: detection.matched_fields,
-    matchedEvents: detection.matched_events,
+    matchedFields,
+    matchedEvents,
     caseId: detection.case_id || null,
     synthetic: Boolean(detection.synthetic),
-    source: "Backend detection rules",
-    time: new Date(detection.ts).toISOString(),
+    source: `${sourceType || "Unknown"}${eventId ? ` · E${eventId}` : ""}`,
+    time: new Date(eventTime).toISOString(),
     evidence: detection.log
   };
 }
@@ -248,7 +270,8 @@ export default function Alerts({ onOpenPalette }) {
           && (!fromDateFilter || alertDate >= fromDateFilter)
           && (!toDateFilter || alertDate <= toDateFilter));
       const matchesQuery = !normalizedQuery || [
-        alert.title, alert.classification, alert.sourceIp, alert.hostname, alert.agentId, alert.evidence
+        alert.title, alert.classification, alert.sourceIp, alert.targetIp, alert.sourceType,
+        alert.eventId, alert.hostname, alert.agentId, alert.evidence
       ].some(value => String(value || "").toLowerCase().includes(normalizedQuery));
       return matchesSeverity && matchesStatus && matchesSource && matchesDate && matchesQuery;
     });
@@ -427,7 +450,7 @@ export default function Alerts({ onOpenPalette }) {
   }
 
   function exportCsv() {
-    const cols = ["id", "title", "classification", "attacker", "target", "severity", "status", "source", "time"];
+    const cols = ["id", "title", "classification", "attacker", "target", "targetIp", "severity", "status", "source", "time"];
     const esc = value => `"${String(value ?? "").replace(/"/g, '""')}"`;
     const csv = [cols.join(","), ...shown.map(alert => cols.map(column => esc(alert[column])).join(","))].join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -458,7 +481,7 @@ export default function Alerts({ onOpenPalette }) {
 
       <Paper sx={{ p: { xs: 1.5, sm: 2.2 }, borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
         <InlineAlert severity="info" sx={{ mb: 1.5 }}>
-          This list contains rule-matched detection alerts, not every collected log. "Unknown source" means the event did not provide a source IP; it does not by itself mean the activity is malicious. Raw events remain available in Search (SIEM).
+          These are rule matches, not confirmed attacks or every collected log. Verify the rule title and ATT&CK mapping against event evidence. "Unknown source" means no source IP was recorded; it does not by itself mean the activity is malicious. Raw events remain available in Search (SIEM).
         </InlineAlert>
         <Tabs
           value={sourceFilter}

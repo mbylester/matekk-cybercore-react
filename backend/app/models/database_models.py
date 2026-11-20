@@ -267,6 +267,7 @@ class Case(Base):
     owner_sub: Mapped[Optional[str]] = mapped_column(String(255), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"))
     log: Mapped[Optional[str]] = mapped_column(Text)
+    recovery_checklist: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
     notes: Mapped[list["CaseNote"]] = relationship(back_populates="case")
     alerts: Mapped[list["DetectionAlert"]] = relationship(back_populates="case")
     incidents: Mapped[list["DetectionIncident"]] = relationship(back_populates="case")

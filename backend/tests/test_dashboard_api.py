@@ -222,13 +222,47 @@ def test_detection_coverage_endpoint_reports_rules_tests_and_collection_state(
     assert response.status_code == 200
     coverage = {item["id"]: item for item in response.json()["techniques"]}
     assert coverage["T1059.001"]["covered"] is True
-    assert coverage["T1059.001"]["rule_ids"] == [4102, 4301, 5695, 5696, 9201, 9205]
+    assert coverage["T1059.001"]["rule_ids"] == [
+        4102,
+        4301,
+        5695,
+        5696,
+        6017,
+        9201,
+        9205,
+    ]
     assert coverage["T1059.003"]["coverage_state"] == "covered"
     assert coverage["T1562.002"]["coverage_state"] == "covered"
     assert 5170 in coverage["T1562.002"]["rule_ids"]
     assert coverage["T1562.002"]["has_tests"] is True
     assert "count" not in coverage["T1059.001"]
     assert "Test references are not run-result evidence" in response.json()["note"]
+
+
+def test_controlled_detectability_check_reports_synthetic_rule_matches(
+    supabase_test_database,
+):
+    response = client.post("/api/detection/coverage/T1059.001/test")
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["technique_id"] == "T1059.001"
+    assert result["alert_created"] is False
+    assert result["summary"]["tested_rules"] > 0
+    assert "collector delivery" in result["scope"]
+    assert any(rule["status"] == "passed" for rule in result["rules"])
+    for rule in result["rules"]:
+        if rule["status"] == "passed":
+            assert rule["positive"]["matched"] is True
+            assert rule["negative"]["matched"] is False
+
+
+def test_controlled_detectability_check_rejects_unknown_technique(
+    supabase_test_database,
+):
+    response = client.post("/api/detection/coverage/T0000/test")
+
+    assert response.status_code == 404
 
 
 def test_detection_operations_dashboard_excludes_synthetic_activity(supabase_test_database):
@@ -832,6 +866,46 @@ def test_search_route_rejects_unbounded_or_unsupported_requests(supabase_test_da
     assert client.post("/api/search", json={"offset": 10001}).status_code == 422
 
 
+def test_alert_api_returns_recorded_endpoint_and_telemetry_context(supabase_test_database):
+    seed_detection_alert()
+    with database.SessionLocal() as session:
+        alert = session.get(DetectionAlert, 1159)
+        alert.matched_fields = {
+            "source_ip": "203.0.113.25",
+            "destination_ip": "192.0.2.10",
+        }
+        alert.matched_events = [
+            {
+                "event_id": "42",
+                "event_time": "2027-01-15T08:00:00.000000Z",
+                "source": "log",
+                "source_type": "firewall",
+                "source_ip": "203.0.113.25",
+                "target_ip": "192.0.2.10",
+            }
+        ]
+        session.commit()
+
+    response = client.get("/api/alerts")
+
+    assert response.status_code == 200
+    alert = response.json()[0]
+    assert alert["source"] == "firewall"
+    assert alert["target_ip"] == "192.0.2.10"
+    assert alert["matched_events"][0]["source_ip"] == "203.0.113.25"
+
+    detection_response = client.get("/api/detection/alerts")
+
+    assert detection_response.status_code == 200
+    detection_alert = detection_response.json()[0]
+    assert detection_alert["source"] == "firewall"
+    assert detection_alert["target_ip"] == "192.0.2.10"
+    assert (
+        detection_alert["matched_events"][0]["event_time"]
+        == "2027-01-15T08:00:00.000000Z"
+    )
+
+
 def test_alert_and_case_mutations_are_persisted(supabase_test_database):
     seed_detection_alert()
     alert = client.patch("/api/alerts/1159", json={"status": "acknowledged"})
@@ -897,6 +971,8 @@ def test_alert_and_case_mutations_are_persisted(supabase_test_database):
     assert linked_alert.json()["caseId"] == "C-001"
     case = client.get("/api/cases").json()[0]
     assert case["alerts"][0]["id"] == "1159"
+    assert case["alerts"][0]["rule_id"] == 1001
+    assert case["alerts"][0]["mitre_technique"] is None
     unlinked_alert = client.patch(
         "/api/alerts/1159/case", json={"case_id": None}
     )
@@ -942,6 +1018,70 @@ def test_alert_and_case_mutations_are_persisted(supabase_test_database):
         saved_alert = session.get(DetectionAlert, 1159)
         assert saved_alert.status == "investigating"
     assert client.patch("/api/cases/C-001", json={"status": "invalid"}).status_code == 400
+    assert client.patch("/api/cases/C-001", json={"status": "recovered"}).status_code == 400
+
+
+def test_case_requires_completed_checklist_and_analyst_confirmation(supabase_test_database):
+    created = client.post(
+        "/api/cases",
+        json={"title": "Recovery workflow test", "severity": "medium"},
+    )
+    assert created.status_code == 201
+    no_checklist = client.post(
+        "/api/cases/C-001/recover",
+        json={"confirmed": True},
+    )
+    assert no_checklist.status_code == 409
+    step = {
+        "id": "verify-integrity",
+        "phase": "recovery",
+        "title": "Verify system integrity",
+        "detail": "Confirm the affected system is clean and operating normally.",
+        "technique_ids": ["T1059.001"],
+        "status": "not_started",
+    }
+    saved_checklist = client.put(
+        "/api/cases/C-001/mitigation-checklist",
+        json={"steps": [step]},
+    )
+    assert saved_checklist.status_code == 200
+    assert saved_checklist.json()["recoveryChecklist"] == [step]
+
+    incomplete = client.post(
+        "/api/cases/C-001/recover",
+        json={"confirmed": True},
+    )
+    assert incomplete.status_code == 409
+    assert client.get("/api/cases").json()[0]["status"] == "open"
+
+    assert client.post(
+        "/api/cases/C-001/recover",
+        json={"confirmed": False},
+    ).status_code == 422
+    completed_step = {**step, "status": "done"}
+    completed = client.put(
+        "/api/cases/C-001/mitigation-checklist",
+        json={"steps": [completed_step]},
+    )
+    assert completed.status_code == 200
+
+    recovered = client.post(
+        "/api/cases/C-001/recover",
+        json={"confirmed": True},
+    )
+    assert recovered.status_code == 200
+    assert recovered.json()["status"] == "recovered"
+    history = client.get("/api/cases/C-001/history").json()
+    assert any(
+        item["action"] == "status_changed"
+        and item["details"]["to"] == "recovered"
+        for item in history
+    )
+    assert client.get("/api/stats").json()["casesOpen"] == 0
+    assert client.put(
+        "/api/cases/C-001/mitigation-checklist",
+        json={"steps": [completed_step]},
+    ).status_code == 409
 
 
 def test_bulk_case_creation_links_alerts_atomically(supabase_test_database):

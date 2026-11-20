@@ -232,6 +232,22 @@ def _source_ip(event: Event) -> str | None:
     )
 
 
+def _target_ip(event: Event) -> str | None:
+    return _field(
+        event,
+        "dst_ip",
+        "destination_ip",
+        "destination-ip",
+        "dest_ip",
+        "dest-ip",
+        "DestinationIp",
+        "DestinationAddress",
+        "DestinationNetworkAddress",
+        "TargetIp",
+        "TargetAddress",
+    )
+
+
 def _rule_evidence(rule: dict[str, Any], event: Event) -> str:
     metadata = rule.get("metadata", {})
     mitre = rule.get("mitre") or metadata.get("mitre") or {}
@@ -283,6 +299,7 @@ def _emit_alert(
     alert_confidence: str | None = None,
 ) -> int:
     ip = ip or _source_ip(ev)
+    target_ip = _target_ip(ev)
     event_id = str(ev.event_id) if ev.event_id is not None else ""
     synthetic = bool(getattr(ev, "synthetic", False))
     user_name = getattr(ev, "user", None)
@@ -332,12 +349,19 @@ def _emit_alert(
         for field in required_fields
         if (value := event_field_value(ev, str(field))) is not None
     }
+    if ip:
+        matched_fields["source_ip"] = ip
+    if target_ip:
+        matched_fields["destination_ip"] = target_ip
     matched_events = [
         {
             "event_id": str(ev.event_id) if ev.event_id is not None else None,
             "event_time": _event_time_utc(ev.ts),
             "hostname": batch.hostname,
             "source": ev.source,
+            "source_type": ev.source_type or ev.source,
+            "source_ip": ip,
+            "target_ip": target_ip,
         }
     ]
     alert_sink(

@@ -3,6 +3,7 @@ import {
   Alert,
   Box,
   Button,
+  Chip,
   CircularProgress,
   Grid,
   Paper,
@@ -13,9 +14,16 @@ import RefreshIcon from "@mui/icons-material/RefreshRounded";
 import OpenInNewIcon from "@mui/icons-material/OpenInNewRounded";
 import Layout from "../components/Layout.jsx";
 import Panel from "../components/Panel.jsx";
-import { detectionAgentApi } from "../api/client.js";
+import { api, detectionAgentApi } from "../api/client.js";
 import { useLiveConnection } from "../context/LiveContext.jsx";
 import { colors } from "../theme.js";
+
+const SOURCE_STATUSES = {
+  healthy: { label: "Receiving", color: "success" },
+  stale: { label: "Stale", color: "warning" },
+  silent: { label: "No events in window", color: "default" },
+  unverified_sample_limit: { label: "Unverified sample", color: "info" }
+};
 
 const MONITORING_HOST =
   typeof window !== "undefined" ? window.location.hostname : "localhost";
@@ -27,6 +35,16 @@ const MONITORING_LINKS = [
   { name: "Tempo traces", description: "Open Grafana Explore and select the Tempo data source", href: `http://${MONITORING_HOST}:3000/explore` },
   { name: "SeaweedFS S3 endpoint", description: `Private evidence object storage on ${MONITORING_HOST}:8333`, href: `http://${MONITORING_HOST}:8333` }
 ];
+
+function formatAge(seconds) {
+  if (!Number.isFinite(seconds)) return "No event observed in sample";
+  if (seconds < 60) return "Just now";
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+}
 
 function ServiceStatus({ label, ready, detail }) {
   const tone = ready === true ? colors.ok : ready === false ? colors.crit : colors.textFaint;
@@ -44,19 +62,28 @@ function ServiceStatus({ label, ready, detail }) {
 export default function Operations({ onOpenPalette }) {
   const [health, setHealth] = useState(null);
   const [readiness, setReadiness] = useState(null);
+  const [operations, setOperations] = useState(null);
   const [error, setError] = useState("");
+  const [sourceError, setSourceError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState(null);
   const { connected } = useLiveConnection();
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
-    const [healthResult, readinessResult] = await Promise.allSettled([
+    const [healthResult, readinessResult, operationsResult] = await Promise.allSettled([
       detectionAgentApi.health(),
-      detectionAgentApi.readiness()
+      detectionAgentApi.readiness(),
+      api.detectionOperations()
     ]);
     if (healthResult.status === "fulfilled") setHealth(healthResult.value);
     if (readinessResult.status === "fulfilled") setReadiness(readinessResult.value);
+    if (operationsResult.status === "fulfilled") {
+      setOperations(operationsResult.value);
+      setSourceError("");
+    } else {
+      setSourceError("Telemetry source health could not be refreshed.");
+    }
     const failures = [healthResult, readinessResult].filter(result => result.status === "rejected");
     setError(failures.length ? "One or more health checks could not reach the API." : "");
     setUpdatedAt(new Date());
@@ -70,6 +97,7 @@ export default function Operations({ onOpenPalette }) {
   }, [refresh]);
 
   const queue = health?.queue;
+  const sourceHealth = operations?.sources;
   const dependencies = [
     { label: "FastAPI", ready: health?.ok === true, detail: health?.ok ? "Responding" : health ? "Unavailable" : "Checking" },
     { label: "PostgreSQL", ready: health?.database_available, detail: health?.database_available ? "Available" : health ? "Unavailable" : "Checking" },
@@ -100,6 +128,87 @@ export default function Operations({ onOpenPalette }) {
             <Typography sx={{ mt: 1.5, fontSize: 11, color: colors.textFaint }}>
               API readiness returns HTTP {readiness?.httpStatus ?? "—"}. OpenSearch readiness is intentionally deferred.
             </Typography>
+          </Panel>
+        </Grid>
+        <Grid item xs={12}>
+          <Panel
+            source="live"
+            title="Telemetry source health"
+            meta={sourceHealth
+              ? `${sourceHealth.sampled_events.toLocaleString()} / ${sourceHealth.total_events.toLocaleString()} events sampled`
+              : "Waiting for API"}
+          >
+            {sourceError && <Alert severity="warning" sx={{ mb: 1.5 }}>{sourceError}</Alert>}
+            {!sourceHealth && !sourceError && (
+              <Typography sx={{ color: colors.textFaint, fontSize: 13 }}>Loading telemetry source health…</Typography>
+            )}
+            {sourceHealth && (
+              <>
+                <Alert severity={sourceHealth.sample_truncated ? "warning" : "info"} sx={{ mb: 1.5 }}>
+                  {sourceHealth.note} Status is inferred from backend event receipt, not a direct collector heartbeat.
+                  {" "}Synthetic-flagged events are excluded; provenance uses the submitted event flag, not an independently verified endpoint identity.
+                  {sourceHealth.sample_truncated
+                    && " A source missing from this sample is unverified, not confirmed silent."}
+                </Alert>
+                <Stack gap={1.25}>
+                  {sourceHealth.sources.map(source => {
+                    const status = SOURCE_STATUSES[source.status] || {
+                      label: source.status || "Unknown",
+                      color: "default"
+                    };
+                    const completeness = source.field_completeness_sampled || {};
+                    return (
+                      <Box
+                        key={source.source_id}
+                        sx={{ p: 1.5, border: `1px solid ${colors.panelBorder}`, borderRadius: "10px" }}
+                      >
+                        <Stack
+                          direction={{ xs: "column", sm: "row" }}
+                          alignItems={{ sm: "center" }}
+                          justifyContent="space-between"
+                          gap={1}
+                        >
+                          <Box>
+                            <Typography sx={{ fontSize: 13, fontWeight: 700 }}>{source.label}</Typography>
+                            <Typography sx={{ fontSize: 11, color: colors.textFaint }}>{source.source_id}</Typography>
+                          </Box>
+                          <Chip size="small" label={status.label} color={status.color} />
+                        </Stack>
+                        <Stack direction="row" gap={2} flexWrap="wrap" sx={{ mt: 1 }}>
+                          <Typography sx={{ fontSize: 11.5, color: colors.textDim }}>
+                            {source.events_sampled_24h.toLocaleString()} events in 24h sample
+                          </Typography>
+                          <Typography sx={{ fontSize: 11.5, color: colors.textDim }}>
+                            {source.events_last_hour_sampled.toLocaleString()} in last hour
+                          </Typography>
+                          <Typography sx={{ fontSize: 11.5, color: colors.textDim }}>
+                            Last received: {formatAge(source.last_seen_age_seconds)}
+                          </Typography>
+                        </Stack>
+                        <Typography sx={{ mt: 1, mb: 0.6, fontSize: 10.5, color: colors.textFaint }}>
+                          Required-field completeness in sample
+                        </Typography>
+                        <Stack direction="row" gap={0.75} flexWrap="wrap">
+                          {source.required_fields.map(field => {
+                            const value = completeness[field];
+                            const hasSample = Number.isFinite(value);
+                            return (
+                              <Chip
+                                key={field}
+                                size="small"
+                                variant="outlined"
+                                color={!hasSample ? "default" : value >= 1 ? "success" : "warning"}
+                                label={`${field}: ${hasSample ? `${Math.round(value * 100)}%` : "no sample"}`}
+                              />
+                            );
+                          })}
+                        </Stack>
+                      </Box>
+                    );
+                  })}
+                </Stack>
+              </>
+            )}
           </Panel>
         </Grid>
         <Grid item xs={12} lg={7}>

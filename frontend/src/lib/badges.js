@@ -3,5 +3,5 @@ export function severityColor(sev) {
   return { low: "default", medium: "warning", high: "error", critical: "error" }[sev] || "default";
 }
 export function statusColor(status) {
-  return { new: "info", investigating: "warning", closed: "success", open: "info" }[status] || "default";
+  return { new: "info", investigating: "warning", closed: "success", recovered: "success", open: "info" }[status] || "default";
 }

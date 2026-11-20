@@ -821,6 +821,8 @@ disk failure, and lost responses can still cause loss or duplicates.
 | `GET` | `/api/cases` | Cases from PostgreSQL | Analyst/admin Bearer token |
 | `POST` | `/api/cases` | Create a persistent case | Analyst/admin Bearer token |
 | `PATCH` | `/api/cases/{id}` | Persist case status, owner, or note changes | Analyst/admin Bearer token |
+| `PUT` | `/api/cases/{id}/mitigation-checklist` | Save case recovery checklist and analyst progress | Analyst/admin Bearer token |
+| `POST` | `/api/cases/{id}/recover` | Mark fully recovered only after all checklist steps are complete and the analyst confirms | Analyst/admin Bearer token |
 | `GET` | `/api/cases/{id}/history` | Read case history and audit events | Analyst/admin Bearer token |
 | `POST` | `/api/cases/{id}/evidence` | Add an HTTP(S) evidence reference | Analyst/admin Bearer token |
 | `GET` | `/api/audit` | Read the latest identity-attributed workflow audit events | Analyst/admin Bearer token |
@@ -854,6 +856,10 @@ return HTTP 410.
 5. Refresh the app or restart the backend and confirm the case, linked alert,
    evidence, and history remain. `/api/audit` returns the latest global events
    for an authenticated analyst/admin.
+6. In the case details, generate the mitigation checklist, update each item as
+   work is verified, and select **Mark fully recovered** only after every item
+   is complete. Confirm the dialog; the checklist is guidance only and does not
+   execute host, account, or network actions.
 
 History is recorded from the migration onward; existing cases and alerts are
 not backfilled with historical status changes or actor identities.

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Grid, Chip, Drawer, Box, Typography, Button, Stack, TextField, MenuItem, Dialog, DialogTitle, DialogContent, DialogActions, Checkbox, IconButton, Divider } from "@mui/material";
+import { Alert, Grid, Chip, Drawer, Box, Typography, Button, Stack, TextField, MenuItem, Dialog, DialogTitle, DialogContent, DialogActions, Checkbox, IconButton, Divider } from "@mui/material";
 import AddIcon from "@mui/icons-material/AddRounded";
 import DownloadIcon from "@mui/icons-material/DownloadRounded";
 import DeleteIcon from "@mui/icons-material/DeleteOutlineRounded";
@@ -17,6 +17,7 @@ import { api } from "../api/client.js";
 import { useLiveConnection } from "../context/LiveContext.jsx";
 import { colors } from "../theme.js";
 import { severityColor, statusColor } from "../lib/badges.js";
+import { getMitigationSteps, getMitreMitigationSteps, mitigationStatuses, MITIGATION_PHASES } from "../lib/mitigations.js";
 import { useToast } from "../context/Toast.jsx";
 import CaseEvidenceFiles from "../components/CaseEvidenceFiles.jsx";
 
@@ -52,7 +53,9 @@ export default function Cases({ onOpenPalette }) {
   const [evidenceDraft, setEvidenceDraft] = useState({ title: "", uri: "", description: "" });
   const [saving, setSaving] = useState(false);
   const [alerts, setAlerts] = useState([]);
-  const [taskDraft, setTaskDraft] = useState({ title: "", assignee: "", dueDate: "" });
+  const [coverage, setCoverage] = useState(null);
+  const [coverageError, setCoverageError] = useState("");
+  const [recoveryConfirmOpen, setRecoveryConfirmOpen] = useState(false);
   const [alertToLink, setAlertToLink] = useState("");
   const attachmentInput = useRef(null);
   const { connected } = useLiveConnection();
@@ -66,6 +69,11 @@ export default function Cases({ onOpenPalette }) {
     api.alerts()
       .then(setAlerts)
       .catch(() => setAlerts([]));
+    api.detectionCoverage()
+      .then(setCoverage)
+      .catch(error => setCoverageError(
+        error instanceof Error ? error.message : "Could not load mapped ATT&CK rules."
+      ));
   }, []);
 
   useEffect(() => {
@@ -90,6 +98,119 @@ export default function Cases({ onOpenPalette }) {
       && (severityFilter === "all" || item.severity === severityFilter)
       && searchable.includes(query.trim().toLowerCase());
   }), [cases, query, severityFilter, statusFilter]);
+  const ruleMappings = useMemo(() => {
+    const mappings = new Map();
+    for (const technique of coverage?.techniques || []) {
+      for (const rule of technique.rules || []) {
+        const key = String(rule.id);
+        const entries = mappings.get(key) || [];
+        if (!entries.some(entry => entry.techniqueId === technique.id)) {
+          entries.push({
+            techniqueId: technique.id,
+            techniqueName: technique.name,
+            technique,
+            rule
+          });
+        }
+        mappings.set(key, entries);
+      }
+    }
+    return mappings;
+  }, [coverage]);
+  const caseTechniques = useMemo(() => {
+    const techniques = new Map();
+    const techniquesById = new Map((coverage?.techniques || []).map(item => [item.id, item]));
+    for (const alert of selected?.alerts || []) {
+      const directTechnique = techniquesById.get(alert.mitre_technique);
+      if (directTechnique) techniques.set(directTechnique.id, directTechnique);
+      if (alert.rule_id == null) continue;
+      for (const mapping of ruleMappings.get(String(alert.rule_id)) || []) {
+        techniques.set(mapping.techniqueId, mapping.technique);
+      }
+    }
+    return [...techniques.values()];
+  }, [coverage, ruleMappings, selected]);
+
+  function buildRecoveryChecklist() {
+    const stepsById = new Map();
+    const sources = caseTechniques.length
+      ? caseTechniques.map(technique => ({
+        techniqueId: technique.id,
+        steps: getMitreMitigationSteps(technique)
+      }))
+      : [{ techniqueId: null, steps: getMitigationSteps([]) }];
+
+    for (const source of sources) {
+      for (const step of source.steps) {
+        const existing = stepsById.get(step.id);
+        if (existing) {
+          if (source.techniqueId && !existing.technique_ids.includes(source.techniqueId)) {
+            existing.technique_ids.push(source.techniqueId);
+          }
+          continue;
+        }
+        stepsById.set(step.id, {
+          ...step,
+          technique_ids: source.techniqueId ? [source.techniqueId] : [],
+          status: "not_started"
+        });
+      }
+    }
+    return [...stepsById.values()];
+  }
+
+  async function saveRecoveryChecklist(steps) {
+    if (!selected || saving) return;
+    setSaving(true);
+    try {
+      const updated = await api.updateCaseMitigationChecklist(selected.id, { steps });
+      setCases(previous => previous.map(item => item.id === updated.id ? updated : item));
+      setSelected(updated);
+      api.getCaseHistory(updated.id)
+        .then(setHistory)
+        .catch(error => setHistoryError(error instanceof Error ? error.message : "Could not load case history."));
+      toast("Mitigation checklist saved");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Could not save mitigation checklist", { severity: "error" });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function generateRecoveryChecklist() {
+    const previousSteps = new Map((selected?.recoveryChecklist || []).map(step => [step.id, step]));
+    const steps = buildRecoveryChecklist().map(step => ({
+      ...step,
+      status: previousSteps.get(step.id)?.status || step.status
+    }));
+    await saveRecoveryChecklist(steps);
+  }
+
+  async function updateRecoveryStep(stepId, status) {
+    const steps = (selected?.recoveryChecklist || []).map(step =>
+      step.id === stepId ? { ...step, status } : step
+    );
+    await saveRecoveryChecklist(steps);
+  }
+
+  async function confirmCaseRecovered() {
+    if (!selected || saving) return;
+    setSaving(true);
+    try {
+      const updated = await api.markCaseRecovered(selected.id, { confirmed: true });
+      setCases(previous => previous.map(item => item.id === updated.id ? updated : item));
+      setSelected(updated);
+      setRecoveryConfirmOpen(false);
+      api.getCaseHistory(updated.id)
+        .then(setHistory)
+        .catch(error => setHistoryError(error instanceof Error ? error.message : "Could not load case history."));
+      toast(`${updated.id} marked fully recovered`);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Could not mark case fully recovered", { severity: "error" });
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function updateSelected(changes) {
     if (!selected || saving) return;
@@ -235,7 +356,7 @@ export default function Cases({ onOpenPalette }) {
     <h1>${escapeHtml(selected.title)}</h1>
     <div class="meta">
       <span><strong>Case:</strong> ${escapeHtml(selected.id)}</span>
-      <span><strong>Status:</strong> ${escapeHtml(selected.status)}</span>
+      <span><strong>Status:</strong> ${escapeHtml(selected.status === "recovered" ? "Fully recovered" : selected.status)}</span>
       <span><strong>Severity:</strong> ${escapeHtml(selected.severity)}</span>
       <span><strong>Owner:</strong> ${escapeHtml(selected.owner)}</span>
       <span><strong>Opened:</strong> ${escapeHtml(selected.opened)}</span>
@@ -244,6 +365,10 @@ export default function Cases({ onOpenPalette }) {
   </header>
   <h2>Case summary</h2>
   <div class="summary">${escapeHtml(selected.summary || selected.title)}</div>
+  <h2>Mitigation checklist (${(selected.recoveryChecklist || []).length})</h2>
+  <table><thead><tr><th>Phase</th><th>Step</th><th>Status</th></tr></thead><tbody>
+    ${rows(selected.recoveryChecklist || [], "No mitigation checklist generated.", step => `<tr><td>${escapeHtml(step.phase)}</td><td>${escapeHtml(step.title)}</td><td>${escapeHtml(step.status.replaceAll("_", " "))}</td></tr>`)}
+  </tbody></table>
   <h2>Linked alerts (${linkedAlerts.length})</h2>
   <table><thead><tr><th>ID</th><th>Alert</th><th>Severity</th><th>Status</th></tr></thead><tbody>
     ${rows(linkedAlerts, "No alerts linked.", alert => `<tr><td>#${escapeHtml(alert.id)}</td><td>${escapeHtml(alert.title || "Alert details unavailable")}</td><td>${escapeHtml(alert.severity || "—")}</td><td>${escapeHtml(alert.status || "—")}</td></tr>`)}
@@ -278,10 +403,10 @@ export default function Cases({ onOpenPalette }) {
     toast("Investigation report downloaded");
   }
 
-  const openCases = cases.filter(item => item.status !== "closed");
+  const openCases = cases.filter(item => !["closed", "recovered"].includes(item.status));
   const criticalCases = openCases.filter(item => item.severity === "critical" || item.severity === "high");
   const investigating = cases.filter(item => item.status === "investigating");
-  const closedCases = cases.filter(item => item.status === "closed");
+  const closedCases = cases.filter(item => ["closed", "recovered"].includes(item.status));
 
   return (
     <Layout title="Cases" subtitle="Incident case management — mirrors an IRIS-style workflow"
@@ -292,20 +417,20 @@ export default function Cases({ onOpenPalette }) {
         <Grid item xs={6} md={3}><StatCard label="Open cases" value={openCases.length} hint="active response queue" icon={<CasesIcon sx={{ fontSize: 16 }} />} tone={colors.accent} /></Grid>
         <Grid item xs={6} md={3}><StatCard label="High priority" value={criticalCases.length} hint="critical and high severity" icon={<CriticalIcon sx={{ fontSize: 16 }} />} tone={colors.crit} /></Grid>
         <Grid item xs={6} md={3}><StatCard label="Investigating" value={investigating.length} hint="actively being worked" icon={<ActiveIcon sx={{ fontSize: 16 }} />} tone={colors.warn} /></Grid>
-        <Grid item xs={6} md={3}><StatCard label="Resolved" value={closedCases.length} hint="closed cases" icon={<ClosedIcon sx={{ fontSize: 16 }} />} tone={colors.ok} /></Grid>
+        <Grid item xs={6} md={3}><StatCard label="Resolved" value={closedCases.length} hint="fully recovered or closed" icon={<ClosedIcon sx={{ fontSize: 16 }} />} tone={colors.ok} /></Grid>
       </Grid>
       {loadError && <Typography role="alert" sx={{ color: colors.crit, mb: 1.5 }}>{loadError}</Typography>}
       <Panel title="Case Queue" meta={`${filtered.length} of ${cases.length} cases`}>
         <Stack direction={{ xs: "column", md: "row" }} gap={1.2} sx={{ mb: 1.5 }}>
           <TextField size="small" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search case, title or owner" inputProps={{ "aria-label": "Search cases" }} sx={{ flex: 1 }} />
           <TextField select size="small" label="Status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)} sx={{ minWidth: { xs: "100%", md: 180 } }}>
-            {["all", "open", "investigating", "closed"].map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value === "all" ? "All statuses" : value}</MenuItem>)}
+            {["all", "open", "investigating", "recovered", "closed"].map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value === "all" ? "All statuses" : value === "recovered" ? "Fully recovered" : value}</MenuItem>)}
           </TextField>
           <TextField select size="small" label="Severity" value={severityFilter} onChange={event => setSeverityFilter(event.target.value)} sx={{ minWidth: { xs: "100%", md: 160 } }}>
             {["all", "critical", "high", "medium", "low"].map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value === "all" ? "All severities" : value}</MenuItem>)}
           </TextField>
         </Stack>
-        <Box sx={{ overflowX: "auto" }}><Box sx={{ minWidth: 600 }}><CasesTable data={filtered} onRowClick={setSelected} /></Box></Box>
+        <Box sx={{ overflowX: "auto" }}><Box sx={{ minWidth: 850 }}><CasesTable data={filtered} onRowClick={setSelected} /></Box></Box>
         {!filtered.length && <Typography sx={{ py: 2, fontSize: 13, textAlign: "center", color: colors.textFaint }}>No cases match the current filters.</Typography>}
       </Panel>
 
@@ -322,7 +447,7 @@ export default function Cases({ onOpenPalette }) {
             </Stack>
             <Stack direction="row" gap={1} sx={{ mb: 2.5 }}>
               <Chip size="small" label={selected.severity} color={severityColor(selected.severity)} sx={{ fontWeight: 700, textTransform: "capitalize" }} />
-              <Chip size="small" label={selected.status} color={statusColor(selected.status)} sx={{ fontWeight: 700, textTransform: "capitalize" }} />
+              <Chip size="small" label={selected.status === "recovered" ? "Fully recovered" : selected.status} color={statusColor(selected.status)} sx={{ fontWeight: 700, textTransform: "capitalize" }} />
             </Stack>
             <TextField
               fullWidth
@@ -345,6 +470,7 @@ export default function Cases({ onOpenPalette }) {
             </TextField>
             <TextField select size="small" label="Case status" value={selected.status} onChange={event => updateSelected({ status: event.target.value })} disabled={saving} sx={{ mb: 2 }}>
               {["open", "investigating", "closed"].map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value}</MenuItem>)}
+              {selected.status === "recovered" && <MenuItem value="recovered" disabled>Fully recovered (checklist confirmed)</MenuItem>}
             </TextField>
             <TextField
               fullWidth
@@ -390,6 +516,107 @@ export default function Cases({ onOpenPalette }) {
               ))}
               {!selected.alerts?.length && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>No alerts linked to this case.</Typography>}
             </Stack>
+            <Typography sx={{ fontSize: 11, letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 0.8 }}>MAPPED DETECTION RULES</Typography>
+            {coverageError && <Alert severity="warning" sx={{ mb: 1 }}>{coverageError}</Alert>}
+            <Stack gap={0.8} sx={{ mb: 1.5 }}>
+              {(selected.alerts || []).map(alert => {
+                const mappings = alert.rule_id == null
+                  ? []
+                  : ruleMappings.get(String(alert.rule_id)) || [];
+                return (
+                  <Box key={alert.id} sx={{ p: 1, borderRadius: "6px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
+                    <Typography sx={{ fontSize: 12, fontWeight: 600 }}>
+                      Alert #{alert.id} · Rule {alert.rule_id == null ? "not recorded" : `#${alert.rule_id}`}
+                    </Typography>
+                    {mappings.length ? mappings.map(mapping => (
+                      <Typography key={`${alert.id}-${mapping.techniqueId}`} sx={{ fontSize: 11, color: colors.textDim, mt: 0.4 }}>
+                        {mapping.rule.description || alert.title} · {mapping.techniqueId} {mapping.techniqueName}
+                      </Typography>
+                    )) : (
+                      <Typography sx={{ fontSize: 11, color: colors.textFaint, mt: 0.4 }}>
+                        {alert.rule_id == null
+                          ? "This alert has no recorded rule ID."
+                          : coverage
+                            ? "This rule has no ATT&CK technique mapping in the current coverage catalog."
+                            : "Loading rule mappings…"}
+                      </Typography>
+                    )}
+                  </Box>
+                );
+              })}
+              {!selected.alerts?.length && (
+                <Typography sx={{ fontSize: 12, color: colors.textFaint }}>
+                  Link an alert to this case to see its mapped detection rules.
+                </Typography>
+              )}
+            </Stack>
+            <Divider sx={{ my: 2, borderColor: colors.panelBorder }} />
+            <Typography sx={{ fontSize: 11, letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 0.8 }}>MITIGATION CHECKLIST</Typography>
+            <Alert severity="info" sx={{ mb: 1.2 }}>
+              Guidance only: no host, account, or network actions run automatically. An analyst must complete every item and confirm recovery.
+            </Alert>
+            {caseTechniques.length
+              ? <Typography sx={{ fontSize: 11.5, color: colors.textDim, mb: 1 }}>Tailored to {caseTechniques.length} mapped ATT&amp;CK technique{caseTechniques.length === 1 ? "" : "s"}.</Typography>
+              : <Typography sx={{ fontSize: 11.5, color: colors.textDim, mb: 1 }}>No mapped technique is available; generating a general incident-response checklist.</Typography>}
+            <Button
+              variant="outlined"
+              size="small"
+              disabled={saving || selected.status === "recovered" || (!coverage && !coverageError)}
+              onClick={generateRecoveryChecklist}
+              sx={{ mb: 1.2 }}
+            >
+              {selected.recoveryChecklist?.length ? "Refresh checklist" : "Generate mitigation checklist"}
+            </Button>
+            {(selected.recoveryChecklist || []).length > 0 && (
+              <>
+                <Typography sx={{ fontSize: 11.5, color: colors.textDim, mb: 1 }}>
+                  {(selected.recoveryChecklist || []).filter(step => step.status === "done").length} of {(selected.recoveryChecklist || []).length} steps complete
+                </Typography>
+                <Stack gap={1.2} sx={{ mb: 1.5 }}>
+                  {(selected.recoveryChecklist || []).map(step => (
+                    <Box key={step.id} sx={{ p: 1, borderRadius: "6px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
+                      <Stack direction="row" alignItems="flex-start" gap={1}>
+                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                          <Typography sx={{ fontSize: 10, color: colors.textFaint, textTransform: "uppercase", fontWeight: 700 }}>
+                            {MITIGATION_PHASES.find(phase => phase.id === step.phase)?.label || step.phase}
+                          </Typography>
+                          <Typography sx={{ fontSize: 12, fontWeight: 600, mt: 0.3 }}>{step.title}</Typography>
+                          <Typography sx={{ fontSize: 11, color: colors.textDim, mt: 0.4 }}>{step.detail}</Typography>
+                          {step.technique_ids?.length > 0 && (
+                            <Typography sx={{ fontSize: 10.5, color: colors.textFaint, mt: 0.4 }}>
+                              ATT&amp;CK: {step.technique_ids.join(", ")}
+                            </Typography>
+                          )}
+                        </Box>
+                        <TextField
+                          select
+                          size="small"
+                          aria-label={`Status for ${step.title}`}
+                          value={step.status}
+                          onChange={event => updateRecoveryStep(step.id, event.target.value)}
+                          disabled={saving || selected.status === "recovered"}
+                          sx={{ width: 125, flexShrink: 0 }}
+                        >
+                          {mitigationStatuses.map(status => <MenuItem key={status.value} value={status.value}>{status.label}</MenuItem>)}
+                        </TextField>
+                      </Stack>
+                    </Box>
+                  ))}
+                </Stack>
+                {selected.status !== "recovered" && (
+                  <Button
+                    variant="contained"
+                    color="success"
+                    fullWidth
+                    disabled={saving || !(selected.recoveryChecklist || []).every(step => step.status === "done")}
+                    onClick={() => setRecoveryConfirmOpen(true)}
+                    sx={{ mb: 2 }}
+                  >
+                    Mark fully recovered
+                  </Button>
+                )}
+              </>
+            )}
             <Stack direction="row" gap={1} sx={{ mb: 2.5 }}>
               <TextField
                 select
@@ -473,6 +700,18 @@ export default function Cases({ onOpenPalette }) {
         <DialogActions sx={{ p: 2 }}>
           <Button onClick={() => setCreateOpen(false)}>Cancel</Button>
           <Button variant="contained" disabled={!draft.title.trim() || saving} onClick={createCase}>Create case</Button>
+        </DialogActions>
+      </Dialog>
+      <Dialog open={recoveryConfirmOpen} onClose={() => !saving && setRecoveryConfirmOpen(false)} fullWidth maxWidth="xs">
+        <DialogTitle>Confirm full recovery</DialogTitle>
+        <DialogContent>
+          <Typography sx={{ fontSize: 13 }}>
+            This will mark {selected?.id} as fully recovered after your confirmation. No mitigation or containment actions will be executed. Confirm that every checklist item is complete and the affected systems have been verified.
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setRecoveryConfirmOpen(false)} disabled={saving}>Cancel</Button>
+          <Button onClick={confirmCaseRecovered} variant="contained" color="success" disabled={saving}>Confirm fully recovered</Button>
         </DialogActions>
       </Dialog>
     </Layout>

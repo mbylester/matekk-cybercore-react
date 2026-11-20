@@ -49,13 +49,14 @@ function AlertsTable({
     }),
     col.accessor("id", { header: "ID", cell: i => `#${i.getValue()}` }),
     col.accessor("title", {
-      header: "Alert",
+      header: "Rule match",
       cell: i => (
         <Box>
           <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{i.getValue()}</Typography>
           <Typography sx={{ fontSize: 11.5, color: colors.textFaint, mt: 0.3 }}>
             {[
               i.row.original.ruleId ? `Rule #${i.row.original.ruleId}` : i.row.original.classification || "Detection rule",
+              i.row.original.mitreTechnique || null,
               i.row.original.occurrenceCount > 1 ? `${i.row.original.occurrenceCount} events in 5m` : null
             ].filter(Boolean).join(" · ")}
           </Typography>
@@ -64,15 +65,18 @@ function AlertsTable({
     }),
     col.accessor(row => row.hostname || row.target, {
       id: "host",
-      header: "Agent / host",
+      header: "Host / target IP",
       cell: i => (
         <Box>
           <EntityLink value={i.getValue() || "—"} />
-          {i.row.original.agentId && (
-            <Typography sx={{ fontSize: 10.5, color: colors.textFaint, mt: 0.25 }}>
-              {i.row.original.agentId}
-            </Typography>
-          )}
+          <Typography
+            title={i.row.original.targetIp || "Target IP not recorded in this event"}
+            sx={{ fontSize: 10.5, color: colors.textFaint, mt: 0.25 }}
+          >
+            {i.row.original.targetIp
+              ? <EntityLink value={i.row.original.targetIp} />
+              : "Target IP not recorded"}
+          </Typography>
         </Box>
       )
     }),
@@ -81,7 +85,7 @@ function AlertsTable({
     ), {
       id: "sourceIp",
       header: "Source IP",
-      cell: i => i.getValue() ? <EntityLink value={i.getValue()} /> : "—"
+      cell: i => i.getValue() ? <EntityLink value={i.getValue()} /> : "Not recorded"
     }),
     col.accessor("severity", {
       header: "Severity",
@@ -91,12 +95,20 @@ function AlertsTable({
       header: "Status",
       cell: i => <Chip size="small" label={i.getValue()} color={statusColor(i.getValue())} sx={{ fontWeight: 700, textTransform: "capitalize" }} />
     }),
-    col.accessor("source", { header: "Source" }),
+    col.accessor("source", {
+      header: "Source / event",
+      cell: i => <Box title={`${i.row.original.sourceType || "Unknown source"}${i.row.original.eventId ? ` · Event ID ${i.row.original.eventId}` : ""}`}>{i.getValue()}</Box>
+    }),
     col.accessor("time", {
       header: "Time",
       cell: i => {
         const date = new Date(i.getValue());
-        return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
+        return Number.isNaN(date.getTime()) ? "—" : (
+          <Box title={date.toLocaleString()}>
+            <Typography sx={{ fontSize: 11.5 }}>{date.toLocaleDateString()}</Typography>
+            <Typography sx={{ fontSize: 10.5, color: colors.textFaint }}>{date.toLocaleTimeString()}</Typography>
+          </Box>
+        );
       }
     })
   ], [data, onToggleSelection, selectedIds]);
@@ -105,7 +117,7 @@ function AlertsTable({
   const rows = table.getRowModel().rows;
 
   const parentRef = useRef(null);
-  const ROW_H = 60;
+  const ROW_H = 68;
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => parentRef.current,
@@ -113,8 +125,8 @@ function AlertsTable({
     overscan: 8
   });
 
-  const GRID = "44px 70px minmax(220px,2.2fr) minmax(110px,1fr) minmax(110px,1fr) 100px 120px minmax(90px,0.8fr) minmax(150px,1fr)";
-  const MIN_W = 1044;
+  const GRID = "36px 52px minmax(130px,1.8fr) minmax(110px,1.35fr) minmax(86px,1fr) 68px 74px minmax(82px,0.9fr) 92px";
+  const MIN_W = 730;
 
   return (
     <Box ref={parentRef} sx={{ maxHeight: 520, overflow: "auto" }}>

@@ -103,6 +103,36 @@ class UpdateCaseRequest(BaseModel):
     summary: str | None = Field(default=None, max_length=10000)
 
 
+class CaseMitigationChecklistStep(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(min_length=1, max_length=96)
+    phase: Literal["triage", "containment", "eradication", "recovery", "lessons"]
+    title: str = Field(min_length=1, max_length=256)
+    detail: str = Field(min_length=1, max_length=2000)
+    technique_ids: list[str] = Field(default_factory=list, max_length=50)
+    status: Literal["not_started", "in_progress", "done"] = "not_started"
+
+
+class UpdateCaseMitigationChecklistRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    steps: list[CaseMitigationChecklistStep] = Field(max_length=100)
+
+    @model_validator(mode="after")
+    def validate_unique_step_ids(self):
+        step_ids = [step.id for step in self.steps]
+        if len(set(step_ids)) != len(step_ids):
+            raise ValueError("mitigation checklist step IDs must be unique")
+        return self
+
+
+class ConfirmCaseRecoveryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    confirmed: Literal[True]
+
+
 class LinkAlertRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -137,6 +167,19 @@ def _severity_label(level: int) -> str:
 
 
 def _frontend_alert(alert: dict[str, Any]) -> dict[str, Any]:
+    matched_fields = alert.get("matched_fields", {})
+    matched_events = alert.get("matched_events", [])
+    latest_event = next(
+        (event for event in reversed(matched_events) if isinstance(event, dict)),
+        {},
+    )
+    source_ip = alert.get("source_ip") or latest_event.get("source_ip")
+    target_ip = (
+        alert.get("target_ip")
+        or latest_event.get("target_ip")
+        or matched_fields.get("destination_ip")
+        or matched_fields.get("dst_ip")
+    )
     return {
         "id": str(alert["id"]),
         "title": alert["description"],
@@ -144,19 +187,23 @@ def _frontend_alert(alert: dict[str, Any]) -> dict[str, Any]:
         "rule_id": alert["rule_id"],
         "hostname": alert["hostname"],
         "user_name": alert.get("user_name"),
-        "attacker": alert["source_ip"] or "Unknown",
+        "attacker": source_ip or "Unknown",
         "target": alert["hostname"],
+        "source_ip": source_ip,
+        "target_ip": target_ip,
         "severity": _severity_label(alert["level"]),
         "status": alert["status"],
-        "source": "Detection Agent",
+        "source": alert.get("source")
+        or latest_event.get("source_type")
+        or latest_event.get("source"),
         "synthetic": bool(alert.get("synthetic", False)),
         "event_id": alert.get("event_id"),
         "mitre_technique": alert.get("mitre_technique"),
-        "matched_fields": alert.get("matched_fields", {}),
-        "matched_events": alert.get("matched_events", []),
+        "matched_fields": matched_fields,
+        "matched_events": matched_events,
         "confidence": alert.get("confidence"),
         "caseId": alert.get("case_id"),
-        "time": alert["ts"],
+        "time": latest_event.get("event_time") or alert["ts"],
         "evidence": alert["log"],
         "threat_intel_matches": alert.get("threat_intel_matches", []),
         "threat_intel_confidence": alert.get("threat_intel_confidence"),
@@ -168,7 +215,7 @@ def get_stats():
     state = database.get_application_state()
     stats = dict(state["stats"])
     cases = database.get_cases()
-    stats["casesOpen"] = sum(case["status"] != "closed" for case in cases)
+    stats["casesOpen"] = sum(case["status"] not in {"closed", "recovered"} for case in cases)
     stats["casesTotal"] = len(cases)
     return stats
 
@@ -362,8 +409,48 @@ async def update_case(
         raise HTTPException(status_code=404, detail="not found")
     await broadcast("feed", {
         "tag": "iris",
-        "level": "" if case["status"] == "closed" else "warn",
+        "level": "" if case["status"] in {"closed", "recovered"} else "warn",
         "text": f"Case {case['id']} updated · {case['status']} · {case['owner']}",
+        "ts": _now_iso(),
+    })
+    return case
+
+
+@router.put("/cases/{case_id}/mitigation-checklist")
+def update_case_mitigation_checklist(
+    case_id: str,
+    body: UpdateCaseMitigationChecklistRequest,
+    actor: dict[str, Any] = Depends(require_analyst),
+):
+    try:
+        case = database.update_case_mitigation_checklist(
+            case_id,
+            actor,
+            [step.model_dump() for step in body.steps],
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if case is None:
+        raise HTTPException(status_code=404, detail="not found")
+    return case
+
+
+@router.post("/cases/{case_id}/recover")
+async def mark_case_fully_recovered(
+    case_id: str,
+    body: ConfirmCaseRecoveryRequest,
+    actor: dict[str, Any] = Depends(require_analyst),
+):
+    try:
+        case = database.mark_case_fully_recovered(case_id, actor)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if case is None:
+        raise HTTPException(status_code=404, detail="not found")
+    await broadcast("feed", {
+        "tag": "iris",
+        "level": "",
+        "text": f"Case {case['id']} marked fully recovered",
         "ts": _now_iso(),
     })
     return case

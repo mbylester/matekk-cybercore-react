@@ -22,6 +22,7 @@ app/core/__init__.py
 app/core/config.py
 app/core/observability.py
 app/core/oidc.py
+app/core/rate_limit.py
 app/core/security.py
 app/data/__init__.py
 app/data/mock_store.py
@@ -29,6 +30,7 @@ app/detection/__init__.py
 app/detection/sigma_pipeline.py
 app/ingestion/normalization.py
 app/ingestion/ocsf.py
+app/ingestion/records.py
 app/ingestion/source_parsers.py
 app/models/__init__.py
 app/models/database_models.py
@@ -50,6 +52,7 @@ app/services/__init__.py
 app/services/attacker_detection.py
 app/services/connectors.py
 app/services/correlation_engine.py
+app/services/detectability_test.py
 app/services/detection_engine.py
 app/services/evidence_storage.py
 app/services/metrics.py
@@ -59,6 +62,7 @@ app/services/operations_dashboard.py
 app/services/response_actions.py
 app/services/rule_loader.py
 app/services/safety.py
+app/services/simulator.py
 app/services/soar.py
 app/services/threat_intel.py
 app/services/threat_intel_feeds.py
@@ -70,6 +74,8 @@ backend.egg-info/requires.txt
 backend.egg-info/top_level.txt
 tests/test_api.py
 tests/test_attacker_detection.py
+tests/test_auth_rate_limit.py
+tests/test_collection_rules.py
 tests/test_correlation_engine.py
 tests/test_dashboard_api.py
 tests/test_database.py
@@ -81,12 +87,15 @@ tests/test_evidence_s3_integration.py
 tests/test_health.py
 tests/test_integrations.py
 tests/test_mitre_coverage.py
+tests/test_network_inventory.py
 tests/test_observability.py
 tests/test_oidc.py
 tests/test_phase6_tools.py
 tests/test_phase7_operations.py
 tests/test_redis_stream.py
 tests/test_sigma_rules.py
+tests/test_simulator.py
 tests/test_soar_connectors.py
 tests/test_soar_engine.py
+tests/test_telemetry_profiles.py
 tests/test_threat_intel.py

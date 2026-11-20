@@ -516,7 +516,7 @@ def test_repeated_windows_failures_outside_five_minutes_do_not_correlate(monkeyp
             monkeypatch,
             _windows_logon(
                 4625,
-                1_800_000_000 + index,
+                1_800_000_000 + index * 301,
                 LogonType="3",
                 IpAddress="192.0.2.81",
                 TargetUserName="lab-user",
@@ -529,7 +529,7 @@ def test_repeated_windows_failures_outside_five_minutes_do_not_correlate(monkeyp
         monkeypatch,
         _windows_logon(
             4624,
-            1_800_000_301,
+            1_800_001_505,
             LogonType="3",
             IpAddress="192.0.2.81",
             TargetUserName="lab-user",
@@ -568,10 +568,9 @@ def _windows_logon(event_id, ts, synthetic=True, **event_data):
     }
 
 
-def test_repeated_windows_failures_followed_by_same_user_success_alerts(monkeypatch):
-    total = 0
+def test_repeated_windows_failures_alert_without_waiting_for_success(monkeypatch):
     for index in range(5):
-        count, _ = _analyze(
+        count, saved = _analyze(
             monkeypatch,
             _windows_logon(
                 4625,
@@ -581,8 +580,23 @@ def test_repeated_windows_failures_followed_by_same_user_success_alerts(monkeypa
                 TargetUserName="lab-user",
             ),
         )
-        total += count
-    assert total == 0
+        if index < 4:
+            assert count == 0
+            assert saved == []
+        else:
+            assert count == 1
+            assert saved[0][3:6] == (
+                1201,
+                10,
+                "Repeated Windows logon failures from the same source",
+            )
+            assert saved[0][6] == "192.0.2.55"
+            assert saved[0][8] == "4625"
+            assert "FailureCount=5" in saved[0][7]
+            assert "LogonType=3" in saved[0][7]
+            assert "TargetUserName=lab-user" in saved[0][7]
+            assert "MITRE=T1110.001" in saved[0][7]
+            assert "4625 failure 1 at 2027-01-15T08:00:00.000000Z" in saved[0][7]
 
     count, saved = _analyze(
         monkeypatch,
@@ -594,22 +608,8 @@ def test_repeated_windows_failures_followed_by_same_user_success_alerts(monkeypa
             TargetUserName="LAB-USER",
         ),
     )
-
-    assert count == 1
-    assert saved[0][3:6] == (
-        1201,
-        10,
-        "Repeated Windows logon failures followed by success",
-    )
-    assert saved[0][6] == "192.0.2.55"
-    assert saved[0][8] == "4624"
-    assert saved[0][9] is True
-    assert "FailureCount=5" in saved[0][7]
-    assert "LogonType=3" in saved[0][7]
-    assert "TargetUserName=LAB-USER" in saved[0][7]
-    assert "MITRE=T1110.001" in saved[0][7]
-    assert "EventTimeUTC=2027-01-15T08:01:00.000000Z" in saved[0][7]
-    assert "4625 failure 1 at 2027-01-15T08:00:00.000000Z" in saved[0][7]
+    assert count == 0
+    assert saved == []
 
 
 def test_few_mistyped_passwords_and_admin_logon_are_benign(monkeypatch):
@@ -643,7 +643,7 @@ def test_few_mistyped_passwords_and_admin_logon_are_benign(monkeypatch):
 
 def test_synthetic_and_operational_logon_events_never_correlate(monkeypatch):
     for index in range(5):
-        _analyze(
+        count, saved = _analyze(
             monkeypatch,
             _windows_logon(
                 4625,
@@ -654,34 +654,38 @@ def test_synthetic_and_operational_logon_events_never_correlate(monkeypatch):
                 TargetUserName="lab-user",
             ),
         )
+    assert count == 1
+    assert saved[0][9] is True
+
+    for index in range(4):
+        count, saved = _analyze(
+            monkeypatch,
+            _windows_logon(
+                4625,
+                1_800_000_020 + index,
+                synthetic=False,
+                LogonType="3",
+                IpAddress="192.0.2.80",
+                TargetUserName="lab-user",
+            ),
+        )
+        assert count == 0
+        assert saved == []
 
     count, saved = _analyze(
         monkeypatch,
         _windows_logon(
-            4624,
-            1_800_000_010,
+            4625,
+            1_800_000_024,
             synthetic=False,
             LogonType="3",
             IpAddress="192.0.2.80",
             TargetUserName="lab-user",
         ),
     )
-    assert count == 0
-    assert saved == []
-
-    count, saved = _analyze(
-        monkeypatch,
-        _windows_logon(
-            4624,
-            1_800_000_011,
-            synthetic=True,
-            LogonType="3",
-            IpAddress="192.0.2.80",
-            TargetUserName="lab-user",
-        ),
-    )
     assert count == 1
-    assert saved[0][9] is True
+    assert saved[0][6] == "192.0.2.80"
+    assert saved[0][9] is False
 
 
 def test_synthetic_ssh_failures_do_not_contribute_to_operational_correlation(monkeypatch):

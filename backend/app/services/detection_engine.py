@@ -426,7 +426,7 @@ def _correlate_windows_logon(
     threshold = int(tuning.get("threshold", correlation["count"]))
 
     if event_id == "4625":
-        _window_state(
+        failures = _window_state(
             _windows_logon_failures,
             key,
             timestamp,
@@ -434,40 +434,30 @@ def _correlate_windows_logon(
             _windows_logon_watermarks,
             append=True,
         )
-        return 0
+        if not failures or len(failures) < threshold:
+            return 0
 
-    failures = _take_window_state(
-        _windows_logon_failures,
-        key,
-        timestamp,
-        window,
-        _windows_logon_watermarks,
-        threshold,
-    )
-    if not failures:
-        return 0
+        failure_evidence = ", ".join(
+            f"4625 failure {index} at {_event_time_utc(failure_time)}"
+            for index, failure_time in enumerate(failures, start=1)
+        )
+        evidence = (
+            f"FailureCount={len(failures)}; LogonType={logon_type}; "
+            f"TargetUserName={username}; MITRE=T1110.001; "
+            f"EventTimeUTC={_event_time_utc(timestamp)}; Failures={failure_evidence}"
+        )
+        return _emit_alert(
+            batch,
+            ev,
+            correlation_id,
+            correlation["level"],
+            "Repeated Windows logon failures from the same source",
+            ip,
+            evidence,
+            alert_sink=alert_sink,
+        )
 
-    failure_count = len(failures)
-    failure_evidence = ", ".join(
-        f"4625 failure {index} at {_event_time_utc(failure_time)}"
-        for index, failure_time in enumerate(failures, start=1)
-    )
-    evidence = (
-        f"FailureCount={failure_count}; LogonType={logon_type}; "
-        f"TargetUserName={username}; MITRE=T1110.001; "
-        f"EventTimeUTC={_event_time_utc(timestamp)}; Failures={failure_evidence}"
-    )
-    emitted = _emit_alert(
-        batch,
-        ev,
-        correlation["id"],
-        correlation["level"],
-        correlation["desc"],
-        ip,
-        evidence,
-        alert_sink=alert_sink,
-    )
-    return emitted
+    return 0
 
 
 def _correlate_sigma_rule(

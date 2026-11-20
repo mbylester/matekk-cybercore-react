@@ -106,7 +106,6 @@ pipeline:
     - name: tail
       tag: events.network_inventory
       path: '${MATEKK_ROOT}\collector\data\network-neighbors.jsonl'
-      windows.path_encoding: utf8
       refresh_interval: 30
       parser: json
       db: network-inventory.sqlite
@@ -117,7 +116,6 @@ pipeline:
     - name: tail
       tag: events.suricata_dns
       path: '${MATEKK_ROOT}\collector\data\suricata-eve.json'
-      windows.path_encoding: utf8
       refresh_interval: 2
       parser: json
       db: suricata-dns.sqlite
@@ -127,7 +125,6 @@ pipeline:
     - name: tail
       tag: events.web_server
       path: '${MATEKK_ROOT}\collector\data\web-access-*.jsonl'
-      windows.path_encoding: utf8
       refresh_interval: 2
       parser: json
       db: web-access.sqlite
@@ -137,7 +134,6 @@ pipeline:
     - name: tail
       tag: events.email
       path: '${MATEKK_ROOT}\collector\data\email-gateway-*.jsonl'
-      windows.path_encoding: utf8
       refresh_interval: 2
       parser: json
       db: email-gateway.sqlite
@@ -147,7 +143,6 @@ pipeline:
     - name: tail
       tag: events.firewall
       path: 'C:\Windows\System32\LogFiles\Firewall\pfirewall.log'
-      windows.path_encoding: utf8
       refresh_interval: 2
       parser: windows_firewall_w3c
       db: firewall.sqlite

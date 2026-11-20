@@ -752,7 +752,7 @@ def test_recon_ip_block_rule_ignores_outbound_connections(monkeypatch):
 
 
 def test_recon_port_sweep_rule_counts_distinct_destination_ports(monkeypatch):
-    ports = [22, 23, 25, 53, 80]
+    ports = [22, 23, 53, 80]
     for index, port in enumerate(ports):
         count, saved = _analyze(
             monkeypatch,
@@ -772,7 +772,28 @@ def test_recon_port_sweep_rule_counts_distinct_destination_ports(monkeypatch):
     assert count == 1
     assert saved[0][3] == 5210
     assert "DistinctField=DestinationPort" in saved[0][7]
-    assert "DistinctCount=5" in saved[0][7]
+    assert "DistinctCount=4" in saved[0][7]
+
+
+def test_recon_port_sweep_rule_ignores_fewer_than_four_distinct_ports(monkeypatch):
+    for index, port in enumerate([22, 23, 80]):
+        count, saved = _analyze(
+            monkeypatch,
+            {
+                "source_type": "firewall",
+                "platform": "generic",
+                "source_ip": "192.0.2.91",
+                "destination_ip": "192.0.2.10",
+                "destination_port": port,
+                "direction": "RECEIVE",
+                "timestamp": 1_800_000_320 + index,
+                "Message": f"Firewall connection to 192.0.2.10:{port}",
+            },
+            hostname="windows-host-01",
+        )
+
+    assert count == 0
+    assert saved == []
 
 
 def test_recon_port_sweep_rule_ignores_loopback_source(monkeypatch):

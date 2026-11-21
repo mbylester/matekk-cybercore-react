@@ -42,6 +42,7 @@ export default function Dashboard({ onOpenPalette }) {
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState(null);
   const refreshInFlight = useRef(false);
+  const operationsRefreshInFlight = useRef(false);
   const { settings } = useConsoleSettings();
 
   async function refreshDashboard() {
@@ -51,7 +52,7 @@ export default function Dashboard({ onOpenPalette }) {
     try {
       const results = await Promise.allSettled([
         detectionAgentApi.readiness(), detectionAgentApi.agents(),
-        detectionAgentApi.alerts(), api.cases(), api.detectionOperations()
+        detectionAgentApi.alerts(), api.cases()
       ]);
       results.forEach((result, index) => {
         if (index === 0) {
@@ -59,14 +60,7 @@ export default function Dashboard({ onOpenPalette }) {
           setFastApiConnected(result.status === "fulfilled" && result.value.ready === true);
         } else if (result.status === "fulfilled") {
           const setter = [null, setAgents, setAlerts, setCases][index];
-          if (index === 4) {
-            setOperations(result.value);
-            setOperationsError("");
-          } else {
-            setter(index === 2 ? result.value.map(toDashboardAlert) : result.value);
-          }
-        } else if (index === 4) {
-          setOperationsError(result.reason instanceof Error ? result.reason.message : "Operational metrics unavailable.");
+          setter(index === 2 ? result.value.map(toDashboardAlert) : result.value);
         }
       });
       setUpdatedAt(new Date());
@@ -76,11 +70,32 @@ export default function Dashboard({ onOpenPalette }) {
     }
   }
 
+  async function refreshOperations() {
+    if (operationsRefreshInFlight.current) return;
+    operationsRefreshInFlight.current = true;
+    try {
+      setOperations(await api.detectionOperations());
+      setOperationsError("");
+    } catch (error) {
+      setOperationsError(error instanceof Error ? error.message : "Operational metrics unavailable.");
+    } finally {
+      operationsRefreshInFlight.current = false;
+    }
+  }
+
   useEffect(() => {
     refreshDashboard();
+    refreshOperations();
     if (!settings.refreshSeconds) return undefined;
-    const timer = window.setInterval(refreshDashboard, settings.refreshSeconds * 1000);
-    return () => window.clearInterval(timer);
+    const dashboardTimer = window.setInterval(refreshDashboard, settings.refreshSeconds * 1000);
+    const operationsTimer = window.setInterval(
+      refreshOperations,
+      Math.max(settings.refreshSeconds, 30) * 1000
+    );
+    return () => {
+      window.clearInterval(dashboardTimer);
+      window.clearInterval(operationsTimer);
+    };
   }, [settings.refreshSeconds]);
 
   useEffect(() => {
@@ -121,12 +136,12 @@ export default function Dashboard({ onOpenPalette }) {
       connected={fastApiConnected} onOpenPalette={onOpenPalette} topRight={(
         <Stack direction="row" alignItems="center" gap={0.75}>
           <Typography sx={{ display: { xs: "none", lg: "block" }, fontSize: 11, color: colors.textFaint, mr: 0.5 }}>
-            {updatedAt ? `Updated ${updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "Loading dashboard"}
+            {updatedAt ? `Updated ${updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}` : "Loading dashboard"}
           </Typography>
           <Button aria-label="Export alerts" size="small" onClick={exportAlerts} disabled={!alerts.length} startIcon={<DownloadIcon />} sx={{ minWidth: { xs: 34, sm: "auto" }, px: { xs: 0.7, sm: 1.2 }, border: `1px solid ${colors.panelBorder}`, color: colors.textDim }}>
             <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>Export</Box>
           </Button>
-          <Button aria-label="Refresh dashboard" size="small" onClick={refreshDashboard} disabled={refreshing} startIcon={refreshing ? <CircularProgress size={14} /> : <RefreshIcon />} sx={{ minWidth: { xs: 34, sm: "auto" }, px: { xs: 0.7, sm: 1.2 }, bgcolor: colors.accent, color: colors.onAccent, "&:hover": { bgcolor: colors.accent, filter: "brightness(1.08)" } }}>
+          <Button aria-label="Refresh dashboard" size="small" onClick={() => { refreshDashboard(); refreshOperations(); }} disabled={refreshing} startIcon={refreshing ? <CircularProgress size={14} /> : <RefreshIcon />} sx={{ minWidth: { xs: 34, sm: "auto" }, px: { xs: 0.7, sm: 1.2 }, bgcolor: colors.accent, color: colors.onAccent, "&:hover": { bgcolor: colors.accent, filter: "brightness(1.08)" } }}>
             <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>{refreshing ? "Refreshing" : "Refresh"}</Box>
           </Button>
         </Stack>

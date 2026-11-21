@@ -22,6 +22,7 @@ from app.models.database_models import (
     IngestedEvent,
 )
 from app.repositories import database
+from app.repositories import operations_repository
 from app.main import app
 from app.api.routes.dashboard import _stream_clients, broadcast
 
@@ -302,6 +303,22 @@ def test_detection_operations_dashboard_excludes_synthetic_activity(supabase_tes
         session.add(
             IngestedEvent(
                 agent_id="test-agent",
+                hostname="host-1",
+                event_time=datetime.now(timezone.utc),
+                source_type="log",
+                normalized_event={
+                    "hostname": "host-1",
+                    "event_time": datetime.now(timezone.utc).isoformat(),
+                    "fields": {"EventID": "4625", "Channel": "Security"},
+                    "log": "nested event fields",
+                    "synthetic": False,
+                },
+                received_at=datetime.now(timezone.utc),
+            )
+        )
+        session.add(
+            IngestedEvent(
+                agent_id="test-agent",
                 hostname="lab-host",
                 event_time=datetime.now(timezone.utc),
                 source_type="log",
@@ -327,19 +344,68 @@ def test_detection_operations_dashboard_excludes_synthetic_activity(supabase_tes
     assert [
         rule["rule_id"] for rule in metrics["rules"]["top_noisy"]
     ] == [1001]
-    assert metrics["sources"]["total_events"] == 1
+    assert metrics["sources"]["total_events"] == 2
+    assert metrics["source_alerts"] == {"active": [], "history": []}
     security_source = next(
         source for source in metrics["sources"]["sources"]
         if source["source_id"] == "windows-security"
     )
     assert security_source["status"] == "healthy"
-    assert security_source["events_sampled_24h"] == 1
+    assert security_source["events_sampled_24h"] == 2
+    assert security_source["missing_field_counts_sampled"]["event_id"] == 0
     assert metrics["coverage"]["summary"]["attack_validated"] == 0
     coverage = metrics["coverage"]
     assert coverage["summary"]["claimed_covered"] == sum(
         technique["claimed_covered"] for technique in coverage["techniques"]
     )
     assert coverage["summary"]["claimed_covered"] > coverage["summary"]["covered"]
+
+
+def test_source_health_alerts_are_idempotent_and_recover(supabase_test_database):
+    now = datetime(2026, 11, 21, tzinfo=timezone.utc)
+    stale_source = {
+        "source_id": "windows-sysmon",
+        "status": "stale",
+        "events_sampled_24h": 3,
+    }
+
+    opened = operations_repository.record_source_health_statuses(
+        [stale_source],
+        evaluated_at=now,
+    )
+    repeated = operations_repository.record_source_health_statuses(
+        [stale_source],
+        evaluated_at=now + timedelta(minutes=1),
+    )
+    unknown_sample = operations_repository.record_source_health_statuses(
+        [{**stale_source, "status": "unverified_sample_limit"}],
+        evaluated_at=now + timedelta(minutes=2),
+    )
+    active = operations_repository.get_source_health_alerts(["windows-sysmon"])
+
+    assert opened == [{
+        "source_id": "windows-sysmon",
+        "event_type": "opened",
+        "previous_status": None,
+        "status": "stale",
+    }]
+    assert repeated == []
+    assert unknown_sample == []
+    assert len(active["active"]) == 1
+    assert active["history"][0]["event_type"] == "opened"
+
+    recovered = operations_repository.record_source_health_statuses(
+        [{**stale_source, "status": "healthy"}],
+        evaluated_at=now + timedelta(minutes=3),
+    )
+    result = operations_repository.get_source_health_alerts(["windows-sysmon"])
+
+    assert recovered[0]["event_type"] == "recovered"
+    assert result["active"] == []
+    assert [event["event_type"] for event in result["history"]] == [
+        "recovered",
+        "opened",
+    ]
 
 
 def test_analyst_feedback_and_reviewed_evaluation_gate(supabase_test_database, monkeypatch):
@@ -444,19 +510,31 @@ def test_analyst_feedback_and_reviewed_evaluation_gate(supabase_test_database, m
     assert reviewed.json()["review_status"] == "reviewed"
 
 
-def test_synthetic_fixture_evaluation_cannot_validate_techniques(
-    supabase_test_database, monkeypatch
+@pytest.mark.parametrize(
+    ("dataset_kind", "synthetic_records_included", "expected_error"),
+    [
+        ("synthetic_fixture", False, "attack-capable"),
+        ("atomic_lab", True, "synthetic records"),
+    ],
+)
+def test_synthetic_evaluation_cannot_validate_techniques(
+    supabase_test_database,
+    monkeypatch,
+    dataset_kind,
+    synthetic_records_included,
+    expected_error,
 ):
     submitted = client.post(
         "/api/detection/evaluations",
         json={
             "run_name": "fixture-only run",
             "dataset_name": "local fixture",
-            "dataset_kind": "synthetic_fixture",
+            "dataset_kind": dataset_kind,
             "report": {
                 "validation_status": "metrics_available",
                 "labeled_attack_events": 10,
                 "labeled_benign_events": 10,
+                "synthetic_records_included": synthetic_records_included,
                 "per_technique": {},
             },
             "positive_test_ids": ["fixture-positive"],
@@ -481,7 +559,7 @@ def test_synthetic_fixture_evaluation_cannot_validate_techniques(
     )
     assert response.status_code == 422
     error = response.json().get("detail") or response.json().get("error")
-    assert "attack-capable" in error
+    assert expected_error in error
 
 
 def test_custom_correlation_rules_support_enablement_and_window_tuning(

@@ -20,6 +20,7 @@ import { colors } from "../theme.js";
 
 const SOURCE_STATUSES = {
   healthy: { label: "Receiving", color: "success" },
+  degraded: { label: "Field quality degraded", color: "warning" },
   stale: { label: "Stale", color: "warning" },
   silent: { label: "No events in window", color: "default" },
   unverified_sample_limit: { label: "Unverified sample", color: "info" }
@@ -98,6 +99,7 @@ export default function Operations({ onOpenPalette }) {
 
   const queue = health?.queue;
   const sourceHealth = operations?.sources;
+  const sourceAlerts = operations?.source_alerts;
   const dependencies = [
     { label: "FastAPI", ready: health?.ok === true, detail: health?.ok ? "Responding" : health ? "Unavailable" : "Checking" },
     { label: "PostgreSQL", ready: health?.database_available, detail: health?.database_available ? "Available" : health ? "Unavailable" : "Checking" },
@@ -150,6 +152,47 @@ export default function Operations({ onOpenPalette }) {
                   {sourceHealth.sample_truncated
                     && " A source missing from this sample is unverified, not confirmed silent."}
                 </Alert>
+                {sourceAlerts?.active?.length > 0 && (
+                  <Stack gap={1} sx={{ mb: 1.5 }}>
+                    {sourceAlerts.active.map(alert => (
+                      <Alert key={alert.source_id} severity={alert.severity}>
+                        <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
+                          {sourceHealth.sources.find(source => source.source_id === alert.source_id)?.label || alert.source_id}
+                          {" — "}
+                          {SOURCE_STATUSES[alert.status]?.label || alert.status}
+                        </Typography>
+                        <Typography sx={{ fontSize: 11 }}>
+                          Active since {new Date(alert.status_since).toLocaleString()}. Last evaluated {new Date(alert.last_evaluated_at).toLocaleString()}.
+                        </Typography>
+                        {alert.status === "silent" && (
+                          <Typography sx={{ fontSize: 11 }}>
+                            No non-synthetic events were observed in the 24-hour window.
+                          </Typography>
+                        )}
+                        {alert.status === "stale" && (
+                          <Typography sx={{ fontSize: 11 }}>
+                            Last event was {formatAge(alert.details.last_seen_age_seconds)}; stale threshold is {alert.details.stale_after_minutes} minutes.
+                          </Typography>
+                        )}
+                        {alert.status === "degraded" && (
+                          <Typography sx={{ fontSize: 11 }}>
+                            Required-field completeness is below {Math.round(sourceHealth.min_field_completeness * 100)}% in a sample of at least {sourceHealth.min_field_sample_count} events.
+                          </Typography>
+                        )}
+                      </Alert>
+                    ))}
+                  </Stack>
+                )}
+                {sourceAlerts && sourceAlerts.active.length === 0 && (
+                  <Alert
+                    severity={sourceHealth.sources.some(source => source.status !== "healthy") ? "info" : "success"}
+                    sx={{ mb: 1.5 }}
+                  >
+                    {sourceHealth.sources.some(source => source.status !== "healthy")
+                      ? "No source alert was raised for unverified telemetry. Health will be evaluated again by the scheduled monitor."
+                      : "All configured sources are currently within health thresholds."}
+                  </Alert>
+                )}
                 <Stack gap={1.25}>
                   {sourceHealth.sources.map(source => {
                     const status = SOURCE_STATUSES[source.status] || {
@@ -207,6 +250,25 @@ export default function Operations({ onOpenPalette }) {
                     );
                   })}
                 </Stack>
+                {sourceAlerts?.history?.length > 0 && (
+                  <Box sx={{ mt: 2 }}>
+                    <Typography sx={{ mb: 0.75, fontSize: 12, fontWeight: 700 }}>
+                      Recent source-health transitions
+                    </Typography>
+                    <Stack gap={0.5}>
+                      {sourceAlerts.history.slice(0, 10).map(event => (
+                        <Typography key={event.id} sx={{ fontSize: 11, color: colors.textDim }}>
+                          {new Date(event.occurred_at).toLocaleString()} ·{" "}
+                          {sourceHealth.sources.find(source => source.source_id === event.source_id)?.label || event.source_id}
+                          {" — "}
+                          {event.event_type === "recovered"
+                            ? "recovered"
+                            : `${event.event_type}: ${SOURCE_STATUSES[event.status]?.label || event.status}`}
+                        </Typography>
+                      ))}
+                    </Stack>
+                  </Box>
+                )}
               </>
             )}
           </Panel>

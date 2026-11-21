@@ -19,6 +19,7 @@ const NistCsf = lazy(() => import("./pages/NistCsf.jsx"));
 const Settings = lazy(() => import("./pages/Settings.jsx"));
 const DetectionCenter = lazy(() => import("./pages/DetectionCenter.jsx"));
 const Operations = lazy(() => import("./pages/Operations.jsx"));
+const ValidationCenter = lazy(() => import("./pages/ValidationCenter.jsx"));
 const Reconnaissance = lazy(() => import("./pages/Reconnaissance.jsx"));
 
 export default function App() {
@@ -59,6 +60,7 @@ export default function App() {
         <Route path="/workflow-builder" element={<WorkflowBuilder onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/settings" element={<Settings onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/operations" element={<Operations onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/validation" element={<ValidationCenter onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </Suspense>

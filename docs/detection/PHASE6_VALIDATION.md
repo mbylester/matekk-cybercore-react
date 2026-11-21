@@ -133,3 +133,19 @@ The harness and safety boundaries are unit-tested. Provider datasets, VM
 telemetry, independent attack emulation, and production benign baselines have
 not been run in this workspace. The current scope establishes reproducible
 ingestion and metric/reporting tools, not attack-validated coverage.
+
+## Review evaluations in the SOC console
+
+Analysts can open **Detection Validation** in the console to review recorded
+runs, their dataset provenance, labeled sample counts, global metrics, and
+per-rule/per-technique results. To add a run, generate a JSON report with
+`detection_metrics.py` and record it with the dataset name and positive/benign
+test IDs. Reports are submitted evidence; the console does not generate or
+independently attest to their contents.
+
+An administrator can record technique verification only after reviewing the
+dataset, report, and test evidence. The API enforces the report sample minimums,
+per-technique thresholds, and supported dataset kinds. Synthetic fixture runs
+and reports that include synthetic records cannot verify techniques. A
+successful review is an auditable reviewer attestation scoped to the submitted
+evidence; it is not proof of production efficacy or representative performance.

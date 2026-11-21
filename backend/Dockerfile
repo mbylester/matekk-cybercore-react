@@ -7,9 +7,9 @@ WORKDIR /app
 COPY . /app
 ARG INSTALL_OBSERVABILITY=false
 RUN if [ "$INSTALL_OBSERVABILITY" = "true" ]; then \
-      pip install --no-cache-dir ".[observability]"; \
+      pip install --no-cache-dir --timeout 120 --retries 10 ".[observability]"; \
     else \
-      pip install --no-cache-dir .; \
+      pip install --no-cache-dir --timeout 120 --retries 10 .; \
     fi
 
 EXPOSE 8000

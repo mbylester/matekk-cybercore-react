@@ -137,6 +137,13 @@ export const api = {
   detectionCoverage: () => get("/detection/coverage", { cache: "no-store" }),
   runTechniqueDetectabilityTest: techniqueId =>
     post(`/detection/coverage/${encodeURIComponent(techniqueId)}/test`, {}),
+  detectionEvaluations: (limit = 50) =>
+    get(`/detection/evaluations?limit=${limit}`, { cache: "no-store" }),
+  detectionEvaluation: runId =>
+    get(`/detection/evaluations/${encodeURIComponent(runId)}`, { cache: "no-store" }),
+  submitDetectionEvaluation: body => post("/detection/evaluations", body),
+  verifyDetectionEvaluation: (runId, body) =>
+    post(`/detection/evaluations/${encodeURIComponent(runId)}/verify`, body),
   detectionOperations: () => get("/detection/operations", { cache: "no-store" }),
   reconTelemetry: (afterId = null, limit = 500) => get(`/recon/telemetry?limit=${limit}${afterId === null ? "" : `&after_id=${afterId}`}`),
   detectionFeedback: alertId => get(`/detection/alerts/${alertId}/feedback`),

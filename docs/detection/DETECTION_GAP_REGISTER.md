@@ -56,7 +56,7 @@ intentionally different from this current snapshot.
 | **P1** | Correlation is not shared or durable across workers | Correlation state is process-local, requires consistent host-to-worker affinity, and is lost on restart. Bounded caches may evict deduplication signatures. Cross-worker or restart-spanning sequences are therefore not guaranteed. | Demonstrate correct host affinity or shared/durable state under multi-worker routing, restart, late-event, and capacity-pressure tests; document duplicate and recovery behavior. |
 | **P1** | Collector coverage and rule maturity need deployment review | The validator finds 108 Sigma rules and reports 22 pre-existing metadata/fixture findings; 61/58/34 are runnable in the checked-in default/lab/Linux profiles. Runnable means profile compatibility, not deployment. The 77-rule 5000+ pack remains `experimental` or `testing`; Linux process auditing is high-volume and may record command arguments. | Map each production environment to installed collectors and required fields; validate representative events; promote rules only after reviewed positive/negative and benign-baseline results. |
 | **P1** | No measured prevalence or false-positive tuning baseline | No production baseline supports data-driven ranking by source prevalence, alerts per host/day, or false-positive rate. Zero-hit rules may mean absent telemetry, unavailable fields, or quiet behavior. | Collect a reviewed baseline by environment and source; publish sample windows and denominators; investigate zero-hit and noisy rules before tuning. |
-| **P2** | Source health is query-driven, not actively monitored | Source health samples up to 10,000 non-synthetic events from the preceding 24 hours and is calculated when the dashboard is queried. It does not currently emit background stale-source or field-degradation notifications. | Add scheduled health evaluation and delivery to the operational alerting path; test stale source, missing required fields, sample truncation, and recovery. |
+| **P2** | Source health alerts are based on bounded event samples, not collector heartbeats | Since this register's evidence snapshot, a scheduled monitor was added to evaluate up to 10,000 non-synthetic events from the preceding 24 hours and record stale, silent, degraded, and recovered transitions. It cannot prove collector process health or reliably classify a source absent from a truncated sample. | Configure only deployed sources; test stale, missing required fields, sample truncation, and recovery. Add direct collector heartbeats if endpoint-level liveness is required. |
 | **P2** | Threat-intelligence refresh and quotas are not fleet-wide | Feed synchronization is operator-triggered. AbuseIPDB is manual; its in-memory per-analyst rate limit is per worker, not deployment-wide. Provider interactions are mocked in tests. | Add an explicitly operated schedule/health process if required, shared quotas across workers, and mocked plus controlled provider contract tests; preserve local-first matching, audit, and approval boundaries. |
 | **P2** | Phase completion does not equal production readiness | The lab is an isolated API/PostgreSQL replay environment, not Windows/Linux endpoint VMs. The synthetic smoke-test result is not representative evidence. No public dataset replay or endpoint VM evaluation is claimed. | Run reviewed isolated endpoint collection and approved public-dataset replay; retain dataset/version/provenance, event transforms, expected detections, and safety review with each report. |
 
@@ -94,10 +94,10 @@ replace existing response-action approval controls.
    Streams-to-alert path under multiple workers, including host routing,
    restart, event lateness, state caps, retries, and delivery latency. Do not
    claim SLO compliance before repeatable measurements.
-5. **Operationalize health and tuning.** Add scheduled source-health
-   notifications, review noisy/zero-hit rules and analyst feedback on a
-   cadence, and preserve human approval for suppression, rule changes, and
-   response actions.
+5. **Operationalize health and tuning.** Configure scheduled source-health
+   alerts for deployed sources, review noisy/zero-hit rules and analyst
+   feedback on a cadence, and preserve human approval for suppression, rule
+   changes, and response actions.
 6. **Harden integrations where deployment requires it.** Decide whether
    scheduled TI refresh and fleet-wide quotas are required; implement with
    auditability and the existing privacy and SOAR safety controls.

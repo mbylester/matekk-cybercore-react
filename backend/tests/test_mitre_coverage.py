@@ -144,7 +144,9 @@ def test_coverage_preserves_collection_gaps_and_generic_dns_telemetry():
         technique = techniques[technique_id]
         assert technique["rule_ids"] == rule_ids
         assert technique["has_tests"] is True
-        assert technique["coverage_state"] == "partial"
+        assert technique["has_telemetry"] is True
+        assert technique["coverage_state"] == "covered"
+        assert technique["telemetry_gaps"] == []
 
     assert techniques["T1074.001"]["parent"] == "T1074"
     assert COLLECTED_GENERIC_SOURCES["dns"] == {"*"}
@@ -158,6 +160,48 @@ def test_coverage_preserves_collection_gaps_and_generic_dns_telemetry():
     assert dns["has_telemetry"] is True
     assert dns["covered"] is True
     assert techniques["T1590.002"]["rule_ids"] == []
+
+
+def test_sysmon_partial_techniques_have_compatible_configured_telemetry():
+    coverage = get_mitre_coverage()
+    techniques = {item["id"]: item for item in coverage["techniques"]}
+
+    expected_event_ids = {
+        "T1074": {"11"},
+        "T1074.001": {"11"},
+        "T1006": {"9"},
+        "T1014": {"6"},
+        "T1055.012": {"25"},
+        "T1055.013": {"25"},
+        "T1564.010": {"25"},
+        "T1123": {"12", "13", "14"},
+        "T1125": {"12", "13", "14"},
+    }
+    for technique_id, event_ids in expected_event_ids.items():
+        technique = techniques[technique_id]
+        assert technique["has_rule"] is True
+        assert technique["has_tests"] is True
+        assert technique["has_telemetry"] is True
+        assert technique["status"] == "fully_covered"
+        assert any(
+            telemetry["channel"] == "Microsoft-Windows-Sysmon/Operational"
+            and telemetry["configured"]
+            and telemetry["rule_compatible"]
+            and event_ids.intersection(telemetry["event_ids"])
+            for telemetry in technique["telemetry"]
+        )
+
+    scan_technique = techniques["T1595.001"]
+    assert scan_technique["has_rule"] is True
+    assert scan_technique["has_tests"] is True
+    assert scan_technique["has_telemetry"] is True
+    assert scan_technique["status"] == "fully_covered"
+    assert any(
+        telemetry["channel"] == "firewall"
+        and telemetry["configured"]
+        and telemetry["rule_compatible"]
+        for telemetry in scan_technique["telemetry"]
+    )
 
 
 def test_coverage_uses_only_the_selected_profile_and_required_source_fields():

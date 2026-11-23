@@ -23,6 +23,12 @@ profiles:
           '1': process
           '2': fim
           '11': fim
+          '6': log
+          '9': log
+          '12': log
+          '13': log
+          '14': log
+          '25': log
           '23': fim
           '26': fim
         event_fields:
@@ -35,6 +41,21 @@ profiles:
           '11':
             - EventID
             - TargetFilename
+            - ProcessGuid
+            - Image
+          '6':
+            - EventID
+            - ImageLoaded
+          '9':
+            - EventID
+          '12':
+            - EventID
+            - TargetObject
+          '14':
+            - EventID
+            - TargetObject
+          '25':
+            - EventID
             - Image
           '13':
             - EventID
@@ -101,6 +122,12 @@ profiles:
           '1': process
           '2': fim
           '11': fim
+          '6': log
+          '9': log
+          '12': log
+          '13': log
+          '14': log
+          '25': log
           '23': fim
           '26': fim
         event_fields:
@@ -113,11 +140,26 @@ profiles:
           '11':
             - EventID
             - TargetFilename
+            - ProcessGuid
             - Image
           '13':
             - EventID
             - TargetObject
             - Details
+            - Image
+          '6':
+            - EventID
+            - ImageLoaded
+          '9':
+            - EventID
+          '12':
+            - EventID
+            - TargetObject
+          '14':
+            - EventID
+            - TargetObject
+          '25':
+            - EventID
             - Image
         fields:
           - '*'
@@ -1639,11 +1681,17 @@ techniques:
     tactic: collection
     test_cases:
       - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+      - channel: Microsoft-Windows-Sysmon/Operational
+        event_ids: ['12', '13', '14']
   - id: T1125
     name: Video Capture
     tactic: collection
     test_cases:
       - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+      - channel: Microsoft-Windows-Sysmon/Operational
+        event_ids: ['12', '13', '14']
   - id: T1213.002
     name: Sharepoint
     tactic: collection
@@ -1989,13 +2037,17 @@ techniques:
     tactic: defense-evasion
     test_cases:
       - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives: []
+    telemetry_alternatives:
+      - channel: Microsoft-Windows-Sysmon/Operational
+        event_ids: ['9']
   - id: T1014
     name: Rootkit
     tactic: defense-evasion
     test_cases:
       - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives: []
+    telemetry_alternatives:
+      - channel: Microsoft-Windows-Sysmon/Operational
+        event_ids: ['6']
   - id: T1027
     name: Obfuscated Files or Information
     tactic: defense-evasion
@@ -2184,13 +2236,17 @@ techniques:
     tactic: defense-evasion
     test_cases:
       - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives: []
+    telemetry_alternatives:
+      - channel: Microsoft-Windows-Sysmon/Operational
+        event_ids: ['25']
   - id: T1055.013
     name: Process Doppelgänging
     tactic: defense-evasion
     test_cases:
       - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives: []
+    telemetry_alternatives:
+      - channel: Microsoft-Windows-Sysmon/Operational
+        event_ids: ['25']
   - id: T1070
     name: Indicator Removal
     tactic: defense-evasion
@@ -2791,7 +2847,9 @@ techniques:
     tactic: defense-evasion
     test_cases:
       - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives: []
+    telemetry_alternatives:
+      - channel: Microsoft-Windows-Sysmon/Operational
+        event_ids: ['25']
   - id: T1574
     name: Hijack Execution Flow
     tactic: defense-evasion
@@ -3943,7 +4001,9 @@ techniques:
     tactic: reconnaissance
     test_cases:
       - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives: []
+    telemetry_alternatives:
+      - channel: firewall
+        event_ids: ['*']
   - id: T1595.002
     name: Vulnerability Scanning
     tactic: reconnaissance

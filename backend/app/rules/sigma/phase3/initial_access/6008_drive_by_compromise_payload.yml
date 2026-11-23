@@ -1,0 +1,42 @@
+title: Drive-by Compromise Browser Spawning Payload
+id: 60080000-0000-4000-8000-000000006008
+rule_id: 6008
+description: Detects Drive-by Compromise (T1189) from live CyberCore endpoint/AD/M365 telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1189/
+falsepositives:
+- Authorized administrative or testing activity matching the telemetry pattern.
+tags:
+- attack.t1189
+level: critical
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: BROWSER_DRIVEBY
+  selection_ind:
+    log|contains: browser_exploit_drop=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1189
+  name: Drive-by Compromise
+required_fields:
+- log
+severity_rationale:
+- 'Drive-by Compromise (T1189) indicates active adversarial tradecraft.'
+benign_explanations:
+- Authorized red-team or administrative maintenance.
+tuning:
+- Exclude approved maintenance hosts or authorized testing tools.
+known_evasions:
+- Low-and-slow execution below detection thresholds.
+test_events:
+  positive: phase3.6008.positive
+  negative: phase3.6008.negative
+confidence_rationale: 'High precision when paired with structured endpoint/AD telemetry markers.'

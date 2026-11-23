@@ -1,0 +1,42 @@
+title: Forged or Anomalous Web Session Cookie Replay
+id: 60190000-0000-4000-8000-000000006019
+rule_id: 6019
+description: Detects Web Cookies (T1606.001) from live CyberCore YARA/NDR/IdP/endpoint telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1606/001/
+falsepositives:
+- Authorized administrative or testing activity matching the telemetry pattern.
+tags:
+- attack.t1606.001
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: IDP_COOKIE_REPLAY
+  selection_ind:
+    log|contains: anomalous_cookie_replay=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1606.001
+  name: Web Cookies
+required_fields:
+- log
+severity_rationale:
+- 'Web Cookies (T1606.001) indicates active adversarial tradecraft.'
+benign_explanations:
+- Authorized red-team or administrative maintenance.
+tuning:
+- Exclude approved maintenance hosts or authorized testing tools.
+known_evasions:
+- Low-and-slow execution below detection thresholds.
+test_events:
+  positive: phase3.6019.positive
+  negative: phase3.6019.negative
+confidence_rationale: 'High precision when paired with structured telemetry markers.'

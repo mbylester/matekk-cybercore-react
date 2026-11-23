@@ -289,3 +289,30 @@ rules:
     group_by: hostname
     level: 14
     mitre: [T1610, T1609]
+  - id: 9234
+    type: sequence
+    title: Sequential port knocking followed by encrypted C2 channel
+    description: Correlates NDR port knocking detection with anomalous encrypted C2 channel establishment within 20 minutes.
+    stages: [5972, 5975]
+    within_seconds: 1200
+    group_by: hostname
+    level: 14
+    mitre: [T1205.001, T1573]
+  - id: 9235
+    type: sequence
+    title: Remote data staging followed by fixed-chunk exfiltration
+    description: Correlates remote data staging with fixed-chunk outbound exfiltration within 20 minutes.
+    stages: [5994, 5982]
+    within_seconds: 1200
+    group_by: hostname
+    level: 14
+    mitre: [T1074.002, T1030]
+  - id: 9236
+    type: sequence
+    title: Drive-by compromise followed by browser session hijacking
+    description: Correlates drive-by browser payload drop with browser remote-debugging session hijack within 20 minutes.
+    stages: [6008, 6007]
+    within_seconds: 1200
+    group_by: hostname
+    level: 14
+    mitre: [T1189, T1185]

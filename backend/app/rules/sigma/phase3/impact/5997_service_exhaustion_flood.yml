@@ -1,0 +1,42 @@
+title: Service Crash-Loop or Connection Exhaustion Flood
+id: 59970000-0000-4000-8000-000000005997
+rule_id: 5997
+description: Detects Service Exhaustion Flood (T1499.002) from live CyberCore NDR/endpoint telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1499/002/
+falsepositives:
+- Authorized administrative or testing activity matching the telemetry pattern.
+tags:
+- attack.t1499.002
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: ENDPOINT_SVC_EXHAUST
+  selection_ind:
+    log|contains: svc_exhaustion=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1499.002
+  name: Service Exhaustion Flood
+required_fields:
+- log
+severity_rationale:
+- 'Service Exhaustion Flood (T1499.002) indicates active adversarial tradecraft.'
+benign_explanations:
+- Authorized red-team or administrative maintenance.
+tuning:
+- Exclude approved maintenance hosts or authorized testing tools.
+known_evasions:
+- Low-and-slow execution below detection thresholds.
+test_events:
+  positive: phase3.5997.positive
+  negative: phase3.5997.negative
+confidence_rationale: 'High precision when paired with structured NDR/endpoint telemetry markers.'

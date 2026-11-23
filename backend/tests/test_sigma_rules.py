@@ -966,8 +966,13 @@ def test_covered_cross_platform_techniques_include_linux_telemetry():
         ), technique_id
 
 
+_FOCUSED_PHASE3_RULE_IDS = {5610, 5798, 5799, 5850, 5852}
 _PHASE3_RULES = sorted(
-    (rule for rule in load_sigma_rules() if rule["id"] >= 5000),
+    (
+        rule
+        for rule in load_sigma_rules()
+        if rule["id"] >= 5000 and rule["id"] not in _FOCUSED_PHASE3_RULE_IDS
+    ),
     key=lambda rule: rule["id"],
 )
 _PHASE3_RULE_IDS = [rule["id"] for rule in _PHASE3_RULES]
@@ -977,21 +982,19 @@ _PHASE3_RULE_TEST_IDS = [
 ]
 
 
-@pytest.mark.parametrize("rule_id", _PHASE3_RULE_IDS, ids=_PHASE3_RULE_TEST_IDS)
-def test_phase3_sigma_rules_match_positive_and_reject_negative_events(
+def _assert_phase3_rule_fixtures(
     rule_id, phase3_rule_fixtures, phase3_sigma_rules
 ):
-    fixture_catalog = phase3_rule_fixtures
-    rules_by_id = phase3_sigma_rules
-    rule = rules_by_id[rule_id]
+    rule = phase3_sigma_rules[rule_id]
     event_references = rule["metadata"]["test_events"]
 
     assert rule["metadata"]["status"] in {"experimental", "testing"}
     assert rule["metadata"]["known_evasions"]
     assert rule["metadata"]["confidence_rationale"]
     for polarity, expected in (("positive", True), ("negative", False)):
-        record = fixture_catalog[event_references[polarity]]
-        normalized = normalize_event(record)
+        normalized = normalize_event(
+            phase3_rule_fixtures[event_references[polarity]]
+        )
         event = Batch(
             agent_id="phase3-fixture",
             hostname="phase3-lab",
@@ -999,6 +1002,45 @@ def test_phase3_sigma_rules_match_positive_and_reject_negative_events(
         ).events[0]
         assert event.synthetic is True
         assert rule["matcher"](event) is expected
+
+
+def test_t1003_credential_dumping_rollup_matches_and_rejects_benign_process(
+    phase3_rule_fixtures, phase3_sigma_rules
+):
+    _assert_phase3_rule_fixtures(5798, phase3_rule_fixtures, phase3_sigma_rules)
+
+
+def test_t1110_brute_force_rollup_matches_and_rejects_benign_process(
+    phase3_rule_fixtures, phase3_sigma_rules
+):
+    _assert_phase3_rule_fixtures(5799, phase3_rule_fixtures, phase3_sigma_rules)
+
+
+def test_t1113_screen_capture_matches_and_rejects_benign_script(
+    phase3_rule_fixtures, phase3_sigma_rules
+):
+    _assert_phase3_rule_fixtures(5850, phase3_rule_fixtures, phase3_sigma_rules)
+
+
+def test_t1115_clipboard_harvesting_matches_and_rejects_benign_script(
+    phase3_rule_fixtures, phase3_sigma_rules
+):
+    _assert_phase3_rule_fixtures(5852, phase3_rule_fixtures, phase3_sigma_rules)
+
+
+def test_t1560_001_password_protected_archive_matches_and_rejects_benign_archive(
+    phase3_rule_fixtures, phase3_sigma_rules
+):
+    _assert_phase3_rule_fixtures(5610, phase3_rule_fixtures, phase3_sigma_rules)
+
+
+@pytest.mark.parametrize("rule_id", _PHASE3_RULE_IDS, ids=_PHASE3_RULE_TEST_IDS)
+def test_phase3_sigma_rules_match_positive_and_reject_negative_events(
+    rule_id, phase3_rule_fixtures, phase3_sigma_rules
+):
+    _assert_phase3_rule_fixtures(
+        rule_id, phase3_rule_fixtures, phase3_sigma_rules
+    )
 
 
 def test_windows_password_spray_requires_five_distinct_accounts(monkeypatch):

@@ -6202,30 +6202,30 @@
     "mapped_rules": 558,
     "unmapped_rules": 2,
     "invalid_mappings": [],
-    "covered": 105,
+    "covered": 110,
     "telemetry_only": 0,
     "neither": 0,
     "claimed_covered": 393,
-    "test_referenced_covered": 105,
-    "validated_covered": 105,
+    "test_referenced_covered": 110,
+    "validated_covered": 110,
     "attack_validated": 0,
     "independently_validated_covered": 0,
     "out_of_scope": 80,
     "by_state": {
       "neither": 0,
       "telemetry_only": 0,
-      "rule_without_test": 270,
+      "rule_without_test": 265,
       "partial": 18,
-      "covered": 105,
+      "covered": 110,
       "telemetry_unassessed": 152,
       "not_applicable": 80
     },
     "by_status": {
-      "fully_covered": 105,
+      "fully_covered": 110,
       "partial": 18,
       "rule_only": 0,
       "telemetry_only": 0,
-      "test_missing": 270,
+      "test_missing": 265,
       "gap": 152,
       "not_applicable": 80
     },
@@ -6235,8 +6235,8 @@
         "out_of_scope": 0,
         "in_scope_total": 37,
         "claimed_covered": 29,
-        "validated_covered": 9,
-        "fully_covered_percentage": 24.3
+        "validated_covered": 12,
+        "fully_covered_percentage": 32.4
       },
       "command-and-control": {
         "total": 40,
@@ -6251,8 +6251,8 @@
         "out_of_scope": 0,
         "in_scope_total": 64,
         "claimed_covered": 56,
-        "validated_covered": 30,
-        "fully_covered_percentage": 46.9
+        "validated_covered": 32,
+        "fully_covered_percentage": 50.0
       },
       "defense-evasion": {
         "total": 191,

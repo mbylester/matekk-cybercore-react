@@ -2,12 +2,10 @@
 T1074,Data Staged,collection,true,true,false,partial,"Microsoft-Windows-Sysmon/Operational EventID 11: configured but rule-incompatible; Security EventID 4663,6416: configured but rule-incompatible",Cloud; Linux; Windows; macOS
 T1074.001,Local Data Staging,collection,true,true,false,partial,"Microsoft-Windows-Sysmon/Operational EventID 11: configured but rule-incompatible; Security EventID 4663,5145: configured but rule-incompatible",Linux; Windows; macOS
 T1074.002,Remote Data Staging,collection,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
-T1113,Screen Capture,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1114,Email Collection,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
 T1114.001,Local Email Collection,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
 T1114.002,Remote Email Collection,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Windows
 T1114.003,Email Forwarding Rule,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
-T1115,Clipboard Data,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1123,Audio Capture,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1125,Video Capture,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1185,Browser Session Hijacking,collection,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
@@ -21,7 +19,6 @@ T1557.001,LLMNR/NBT-NS Poisoning and SMB Relay,collection,true,false,false,test 
 T1557.002,ARP Cache Poisoning,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1557.003,DHCP Spoofing,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1560,Archive Collected Data,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1560.001,Archive via Utility,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1560.002,Archive via Library,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1560.003,Archive via Custom Method,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1602,Data from Configuration Repository,collection,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Network
@@ -66,10 +63,8 @@ T1573,Encrypted Channel,command-and-control,false,false,false,gap,Unassessed: no
 T1573.001,Symmetric Cryptography,command-and-control,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1573.002,Asymmetric Cryptography,command-and-control,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1659,Content Injection,command-and-control,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1003,OS Credential Dumping,credential-access,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1003.007,Proc Filesystem,credential-access,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux
 T1003.008,/etc/passwd and /etc/shadow,credential-access,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux
-T1110,Brute Force,credential-access,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Containers; Linux; Network; Windows; macOS
 T1110.002,Password Cracking,credential-access,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible; linux-auth EventID *: not configured in selected profile,Cloud; Linux; Network; Windows; macOS
 T1110.004,Credential Stuffing,credential-access,true,false,false,test missing,linux-auth EventID *: not configured in selected profile,Cloud; Containers; Linux; Windows; macOS
 T1111,Multi-Factor Authentication Interception,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS

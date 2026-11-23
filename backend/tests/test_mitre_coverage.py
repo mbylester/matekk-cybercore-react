@@ -49,6 +49,20 @@ def test_coverage_marks_covered_only_when_rule_test_and_telemetry_exist():
     assert newly_covered["coverage_state"] == "covered"
     assert coverage["profile_name"] == "windows"
 
+    focused_coverage = {
+        "T1003": 5798,
+        "T1110": 5799,
+        "T1113": 5850,
+        "T1115": 5852,
+        "T1560.001": 5610,
+    }
+    for technique_id, rule_id in focused_coverage.items():
+        technique = techniques[technique_id]
+        assert rule_id in technique["rule_ids"]
+        assert technique["has_tests"] is True
+        assert technique["has_telemetry"] is True
+        assert technique["status"] == "fully_covered"
+
 
 def test_coverage_rule_ids_come_from_rule_attack_metadata():
     coverage = get_mitre_coverage()

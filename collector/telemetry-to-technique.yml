@@ -342,6 +342,48 @@ techniques:
       - channel: linux-auth
         event_ids:
           - '*'
+  - id: T1003
+    name: OS Credential Dumping
+    tactic: credential-access
+    test_cases:
+      - test_t1003_credential_dumping_rollup_matches_and_rejects_benign_process
+    telemetry_alternatives:
+      - channel: Security
+        event_ids:
+          - '4688'
+      - channel: Microsoft-Windows-Sysmon/Operational
+        event_ids:
+          - '1'
+  - id: T1110
+    name: Brute Force
+    tactic: credential-access
+    test_cases:
+      - test_t1110_brute_force_rollup_matches_and_rejects_benign_process
+    telemetry_alternatives:
+      - channel: Security
+        event_ids:
+          - '4688'
+      - channel: Microsoft-Windows-Sysmon/Operational
+        event_ids:
+          - '1'
+  - id: T1113
+    name: Screen Capture
+    tactic: collection
+    test_cases:
+      - test_t1113_screen_capture_matches_and_rejects_benign_script
+    telemetry_alternatives:
+      - channel: Microsoft-Windows-PowerShell/Operational
+        event_ids:
+          - '4104'
+  - id: T1115
+    name: Clipboard Data
+    tactic: collection
+    test_cases:
+      - test_t1115_clipboard_harvesting_matches_and_rejects_benign_script
+    telemetry_alternatives:
+      - channel: Microsoft-Windows-PowerShell/Operational
+        event_ids:
+          - '4104'
   - id: T1059.003
     name: Windows Command Shell
     tactic: execution
@@ -703,6 +745,18 @@ techniques:
     tactic: collection
     test_cases: []
     telemetry_alternatives: []
+  - id: T1560.001
+    name: Archive via Utility
+    tactic: collection
+    test_cases:
+      - test_t1560_001_password_protected_archive_matches_and_rejects_benign_archive
+    telemetry_alternatives:
+      - channel: Security
+        event_ids:
+          - '4688'
+      - channel: Microsoft-Windows-Sysmon/Operational
+        event_ids:
+          - '1'
   - id: T1071.004
     name: DNS
     tactic: command-and-control

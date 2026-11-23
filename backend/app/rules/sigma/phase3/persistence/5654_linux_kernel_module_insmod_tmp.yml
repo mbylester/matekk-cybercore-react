@@ -1,0 +1,50 @@
+title: Linux kernel module loaded from temporary or non-standard path
+id: 56540000-0000-4000-8000-000000005654
+rule_id: 5654
+description: Detects Linux auditd records showing insmod or modprobe loading a 
+  .ko kernel module from /tmp, /dev/shm, or /var/tmp.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1547/006/
+falsepositives:
+- Kernel driver developer testing on a build VM.
+tags:
+- attack.t1547.006
+level: critical
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection_tool:
+    log|contains:
+    - insmod
+    - modprobe
+  selection_tmp:
+    log|contains:
+    - /tmp/
+    - /dev/shm/
+    - /var/tmp/
+  condition: selection_tool and selection_tmp
+mitre:
+  id: T1547.006
+  name: Kernel Modules and Extensions
+required_fields:
+- log
+severity_rationale:
+- Loading a Linux kernel module (.ko) from /tmp or /dev/shm is a classic LKM 
+  rootkit persistence technique.
+benign_explanations:
+- Kernel development testing.
+tuning:
+- Treat all matches on production Linux servers as critical incidents.
+known_evasions:
+- finit_module syscall from an in-memory file descriptor.
+test_events:
+  positive: phase3.5654.positive
+  negative: phase3.5654.negative
+confidence_rationale: 'High confidence: legitimate kernel modules reside under /lib/modules/,
+  never /tmp or /dev/shm.'

@@ -1,0 +1,57 @@
+title: Windows Code Signing Policy Modification
+id: 57490000-0000-4000-8000-000000005749
+rule_id: 5749
+description: Detects bcdedit enabling testsigning or nointegritychecks, or registry
+  modification of Windows Code Integrity / WinVerifyTrust policies.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1553/006/
+falsepositives:
+- Kernel driver developer workstations during authorized driver testing.
+tags:
+- attack.t1553.006
+level: critical
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: process_creation
+detection:
+  selection_bcdedit:
+    EventID:
+    - '4688'
+    - '1'
+    Image|endswith: \bcdedit.exe
+    CommandLine|contains:
+    - testsigning on
+    - nointegritychecks on
+  selection_reg:
+    EventID: '13'
+    TargetObject|contains:
+    - \Control\CI\Policy
+    - \Cryptography\Providers\Trust
+    - \WinVerifyTrust
+  condition: selection_bcdedit or selection_reg
+mitre:
+  id: T1553.006
+  name: Code Signing Policy Modification
+required_fields:
+- EventID
+severity_rationale:
+- Disabling driver signature enforcement or trust policies allows unsigned kernel
+  drivers (BYOVD/rootkits) to load.
+benign_explanations:
+- Authorized driver development VMs with testsigning enabled.
+tuning:
+- Exclude dedicated kernel-driver build/test VMs.
+known_evasions:
+- Exploiting an already-signed vulnerable driver (BYOVD) without disabling testsigning.
+test_events:
+  positive: phase3.5749.positive
+  negative: phase3.5749.negative
+confidence_rationale: 'High precision (~95%): production endpoints never enable bcdedit
+  testsigning/nointegritychecks.'

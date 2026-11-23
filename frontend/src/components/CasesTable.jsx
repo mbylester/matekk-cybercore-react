@@ -1,0 +1,52 @@
+import { memo, useMemo } from "react";
+import { useReactTable, getCoreRowModel, getSortedRowModel, flexRender, createColumnHelper } from "@tanstack/react-table";
+import { Box, Chip } from "@mui/material";
+import { colors } from "../theme.js";
+import { severityColor, statusColor } from "../lib/badges.js";
+
+const col = createColumnHelper();
+
+const columns = [
+  col.accessor("id", { header: "Case" }),
+  col.accessor("title", { header: "Title", cell: i => <Box sx={{ fontWeight: 600 }}>{i.getValue()}</Box> }),
+  col.accessor("owner", { header: "Owner" }),
+  col.accessor("severity", { header: "Severity", cell: i => <Chip size="small" label={i.getValue()} color={severityColor(i.getValue())} sx={{ fontWeight: 700, textTransform: "capitalize" }} /> }),
+  col.accessor("status", { header: "Status", cell: i => <Chip size="small" label={i.getValue()} color={statusColor(i.getValue())} sx={{ fontWeight: 700, textTransform: "capitalize" }} /> }),
+  col.accessor("opened", { header: "Opened" })
+];
+
+function CasesTable({ data, onRowClick }) {
+  const table = useReactTable({ data, columns: useMemo(() => columns, []), getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel() });
+
+  return (
+    <Box component="table" sx={{ width: "100%", borderCollapse: "collapse" }}>
+      <Box component="thead">
+        {table.getHeaderGroups().map(hg => (
+          <Box component="tr" key={hg.id}>
+            {hg.headers.map(h => (
+              <Box component="th" key={h.id} onClick={h.column.getToggleSortingHandler()}
+                sx={{ textAlign: "left", fontSize: 11, letterSpacing: "0.03em", color: colors.textFaint, fontWeight: 700, p: "8px 10px", borderBottom: `1px solid ${colors.panelBorder}`, cursor: "pointer" }}>
+                {flexRender(h.column.columnDef.header, h.getContext())}
+                {{ asc: " ▲", desc: " ▼" }[h.column.getIsSorted()] ?? ""}
+              </Box>
+            ))}
+          </Box>
+        ))}
+      </Box>
+      <Box component="tbody">
+        {table.getRowModel().rows.map(row => (
+          <Box component="tr" key={row.id} onClick={() => onRowClick?.(row.original)}
+            sx={{ cursor: onRowClick ? "pointer" : "default", "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.05)" } }}>
+            {row.getVisibleCells().map(cell => (
+              <Box component="td" key={cell.id} sx={{ p: "12px 10px", borderBottom: `1px solid ${colors.panelBorder}`, fontSize: 13 }}>
+                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+              </Box>
+            ))}
+          </Box>
+        ))}
+      </Box>
+    </Box>
+  );
+}
+
+export default memo(CasesTable);

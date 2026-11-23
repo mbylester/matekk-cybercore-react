@@ -1,0 +1,41 @@
+name: Sigma rule validation
+
+on:
+  push:
+    paths:
+      - 'backend/app/**'
+      - 'backend/migrations/**'
+      - 'backend/tests/**'
+      - 'backend/tools/**'
+      - 'collector/fluent-bit*.yaml'
+      - 'backend/requirements*.txt'
+      - '.github/workflows/sigma-validation.yml'
+  pull_request:
+    paths:
+      - 'backend/app/**'
+      - 'backend/migrations/**'
+      - 'backend/tests/**'
+      - 'backend/tools/**'
+      - 'collector/fluent-bit*.yaml'
+      - 'backend/requirements*.txt'
+      - '.github/workflows/sigma-validation.yml'
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: sqlite:///./ci-detections.db
+      SIEM_KEY: ci-test-key
+      PYTHONPATH: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r backend/requirements-dev.txt
+      - run: python backend/tools/validate_rules.py --output backend/rule_availability_report.json
+      - run: python -m pytest -q backend/tests -p no:cacheprovider
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rule-availability-report
+          path: backend/rule_availability_report.json

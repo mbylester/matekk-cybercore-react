@@ -1,0 +1,48 @@
+title: Active Setup StubPath registry persistence
+id: 56480000-0000-4000-8000-000000005648
+rule_id: 5648
+description: Detects Sysmon registry SetValue events modifying StubPath under 
+  Microsoft\Active Setup\Installed Components.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1547/014/
+falsepositives:
+- Browser or enterprise software installers registering per-user first-run 
+  setup.
+tags:
+- attack.t1547.014
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection_active_setup:
+    EventID: '13'
+    TargetObject|contains: \Microsoft\Active Setup\Installed Components\
+  selection_stub:
+    TargetObject|endswith: \StubPath
+  condition: selection_active_setup and selection_stub
+mitre:
+  id: T1547.014
+  name: Active Setup
+required_fields:
+- EventID
+- TargetObject
+severity_rationale:
+- Active Setup StubPath commands execute automatically when a user profile logs 
+  on prior to Explorer shell initialization.
+benign_explanations:
+- Signed browser or OS update installer.
+tuning:
+- Exclude known signed installer binaries such as setup.exe or msiexec.exe.
+known_evasions:
+- RunOnce or Winlogon persistence keys.
+test_events:
+  positive: phase3.5648.positive
+  negative: phase3.5648.negative
+confidence_rationale: 'High confidence: Active Setup StubPath modifications outside
+  software installation indicate logon persistence.'

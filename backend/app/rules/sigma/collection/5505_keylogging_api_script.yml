@@ -1,0 +1,44 @@
+title: Script References to Keyboard Hooking APIs
+id: 5de5ac08-6513-4f13-8a3c-a654b3535505
+rule_id: 5505
+description: Detects PowerShell script blocks referencing Windows keyboard polling or low-level keyboard hook APIs.
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1056/001/
+  - https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowshookexa
+tags:
+  - attack.t1056.001
+  - attack.t1056
+level: high
+logsource:
+  product: windows
+  service: powershell
+  category: ps_script
+detection:
+  selection:
+    EventID: '4104'
+    ScriptBlockText|re: '(SetWindowsHookEx|GetAsyncKeyState|GetKeyState|GetKeyboardState|WH_KEYBOARD_LL)'
+  condition: selection
+mitre:
+  id: T1056.001
+  name: Keylogging
+required_fields:
+  - EventID
+  - ScriptBlockText
+severity_rationale:
+  - Keyboard polling or hook API references in a script merit review but do not prove that a hook was installed or keystrokes were captured.
+benign_explanations:
+  - Accessibility tools, hotkey managers, test automation, password managers, and approved RMM tools.
+falsepositives:
+  - Accessibility tools, hotkey managers, test automation, password managers, and approved RMM tools.
+tuning:
+  - Validate script signer, parent process, user, and whether the script also stores or transmits captured input.
+known_evasions:
+  - Compiled keyloggers and API names dynamically resolved or obfuscated outside script-block content evade this rule.
+test_events:
+  positive: collection.5505.positive
+  negative: collection.5505.negative
+confidence_rationale: Low confidence because Event 4104 exposes script text, not API invocation or hook installation.

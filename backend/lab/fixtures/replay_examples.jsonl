@@ -1,0 +1,2 @@
+{"test_case_id":"T1070.001-log-clear-fixture","label":"attack","technique_ids":["T1070.001"],"expected_rule_ids":[4306],"event":{"source":"log","source_type":"log","platform":"windows","event_id":"1102","channel":"Security","event_time":1800000000,"log":"The audit log was cleared."}}
+{"test_case_id":"T1070.001-benign-logon-lookalike","label":"benign","event":{"source":"log","source_type":"log","platform":"windows","event_id":"4624","channel":"Security","event_time":1800000060,"log":"An account was successfully logged on."}}

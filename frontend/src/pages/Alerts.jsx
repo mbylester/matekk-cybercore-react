@@ -1,0 +1,451 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import {
+  Alert as InlineAlert,
+  Box,
+  Button,
+  CircularProgress,
+  FormControlLabel,
+  MenuItem,
+  Paper,
+  Stack,
+  Switch,
+  Tab,
+  Tabs,
+  TextField,
+  Typography
+} from "@mui/material";
+import DownloadIcon from "@mui/icons-material/FileDownloadOutlined";
+import RefreshIcon from "@mui/icons-material/RefreshOutlined";
+import SearchIcon from "@mui/icons-material/SearchOutlined";
+import Layout from "../components/Layout.jsx";
+import AlertsTable from "../components/AlertsTable.jsx";
+import AlertDetailDrawer from "../components/AlertDetailDrawer.jsx";
+import { api, detectionAgentApi } from "../api/client.js";
+import { useLiveConnection } from "../context/LiveContext.jsx";
+import { useToast } from "../context/Toast.jsx";
+import { colors } from "../theme.js";
+
+const SEVERITIES = ["all", "critical", "high", "medium", "low"];
+const STATUSES = ["all", "new", "acknowledged", "investigating", "closed"];
+
+function isValidDateFilter(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function toLocalDateInputValue(value) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function QueueMetric({ label, value, color }) {
+  return (
+    <Paper sx={{ p: 1.6, borderRadius: "12px", background: colors.panel }}>
+      <Typography sx={{ fontSize: 11, color: colors.textFaint, fontWeight: 700 }}>{label}</Typography>
+      <Typography sx={{ mt: 0.4, fontSize: 24, color, fontWeight: 800 }}>{value}</Typography>
+    </Paper>
+  );
+}
+
+function toAlert(detection) {
+  const severity = detection.level >= 12
+    ? "critical"
+    : detection.level >= 8
+      ? "high"
+      : detection.level >= 5
+        ? "medium"
+        : "low";
+
+  return {
+    id: String(detection.id),
+    title: detection.description,
+    classification: `Rule #${detection.rule_id}`,
+    ruleId: detection.rule_id,
+    level: detection.level,
+    agentId: detection.agent_id,
+    attacker: detection.source_ip || "Unknown source",
+    sourceIp: detection.source_ip,
+    hasSourceIp: Boolean(String(detection.source_ip || "").trim()),
+    target: detection.hostname,
+    hostname: detection.hostname,
+    severity,
+    status: detection.status,
+    confidence: detection.confidence,
+    mitreTechnique: detection.mitre_technique,
+    matchedFields: detection.matched_fields,
+    matchedEvents: detection.matched_events,
+    caseId: detection.case_id || null,
+    synthetic: Boolean(detection.synthetic),
+    source: "Backend detection rules",
+    time: new Date(detection.ts).toISOString(),
+    evidence: detection.log
+  };
+}
+
+export default function Alerts({ onOpenPalette }) {
+  const [alerts, setAlerts] = useState([]);
+  const [selected, setSelected] = useState(null);
+  const [params, setParams] = useSearchParams();
+  const [loading, setLoading] = useState(true);
+  const [savingStatus, setSavingStatus] = useState(false);
+  const [savingCase, setSavingCase] = useState(false);
+  const [caseOptions, setCaseOptions] = useState([]);
+  const [history, setHistory] = useState([]);
+  const [historyError, setHistoryError] = useState("");
+  const [feedback, setFeedback] = useState(null);
+  const [feedbackReason, setFeedbackReason] = useState("");
+  const [feedbackError, setFeedbackError] = useState("");
+  const [savingFeedback, setSavingFeedback] = useState(false);
+  const [error, setError] = useState("");
+  const [updatingError, setUpdatingError] = useState("");
+  const [query, setQuery] = useState("");
+  const severityFilter = params.get("severity") || "all";
+  const statusFilter = params.get("status") || "all";
+  const requestedFromDate = params.get("fromDate") || "";
+  const fromDateFilter = isValidDateFilter(requestedFromDate) ? requestedFromDate : "";
+  const requestedToDate = params.get("toDate") || "";
+  const toDateFilter = isValidDateFilter(requestedToDate) ? requestedToDate : "";
+  const requestedSourceFilter = params.get("source");
+  const sourceFilter = ["unknown", "identified"].includes(requestedSourceFilter)
+    ? requestedSourceFilter
+    : "all";
+  const includeSynthetic = params.get("synthetic") === "true";
+  const { connected } = useLiveConnection();
+  const toast = useToast();
+
+  const load = useCallback(async (showLoading = true) => {
+    if (showLoading) setLoading(true);
+    setError("");
+    try {
+      const detections = await detectionAgentApi.alerts(includeSynthetic);
+      setAlerts(detections.map(toAlert));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load detection alerts.");
+    } finally {
+      if (showLoading) setLoading(false);
+    }
+  }, [includeSynthetic]);
+
+  useEffect(() => {
+    load();
+    const interval = setInterval(() => load(false), 5000);
+    return () => clearInterval(interval);
+  }, [load]);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("synthetic")) return undefined;
+    let active = true;
+    detectionAgentApi.health()
+      .then(health => {
+        if (!active || !health.simulation?.enabled) return;
+        setParams(current => {
+          if (current.has("synthetic")) return current;
+          const next = new URLSearchParams(current);
+          next.set("synthetic", "true");
+          return next;
+        }, { replace: true });
+      })
+      .catch(err => {
+        if (active) {
+          setError(err instanceof Error ? err.message : "Could not check simulation status.");
+        }
+      });
+    return () => { active = false; };
+  }, [setParams]);
+
+  useEffect(() => {
+    api.cases()
+      .then(setCaseOptions)
+      .catch(err => setUpdatingError(err instanceof Error ? err.message : "Could not load cases."));
+  }, []);
+
+  useEffect(() => {
+    if (!selected) {
+      setHistory([]);
+      setHistoryError("");
+      setFeedback(null);
+      setFeedbackReason("");
+      setFeedbackError("");
+      return;
+    }
+    let active = true;
+    setHistoryError("");
+    api.getAlertHistory(selected.id)
+      .then(items => { if (active) setHistory(items); })
+      .catch(err => {
+        if (active) setHistoryError(err instanceof Error ? err.message : "Could not load alert history.");
+      });
+    return () => { active = false; };
+  }, [selected?.id]);
+
+  useEffect(() => {
+    if (!selected) return undefined;
+    let active = true;
+    setFeedbackError("");
+    api.detectionFeedback(selected.id)
+      .then(record => {
+        if (active) {
+          setFeedback(record);
+          setFeedbackReason(record?.reason || "");
+        }
+      })
+      .catch(err => {
+        if (active) setFeedbackError(err instanceof Error ? err.message : "Could not load analyst feedback.");
+      });
+    return () => { active = false; };
+  }, [selected?.id]);
+
+  useEffect(() => {
+    const id = params.get("id");
+    if (id && alerts.length) setSelected(alerts.find(x => x.id === id) || null);
+  }, [params, alerts]);
+
+  const shown = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase();
+    return alerts.filter(alert => {
+      const matchesSeverity = severityFilter === "all"
+        || (severityFilter === "critical" && ["critical", "high"].includes(alert.severity))
+        || alert.severity === severityFilter;
+      const matchesStatus = statusFilter === "all" || alert.status === statusFilter;
+      const matchesSource = sourceFilter === "all"
+        || (sourceFilter === "unknown" && !alert.hasSourceIp)
+        || (sourceFilter === "identified" && alert.hasSourceIp);
+      const alertDate = fromDateFilter || toDateFilter ? toLocalDateInputValue(alert.time) : "";
+      const matchesDate = (!fromDateFilter && !toDateFilter)
+        || (alertDate !== ""
+          && (!fromDateFilter || alertDate >= fromDateFilter)
+          && (!toDateFilter || alertDate <= toDateFilter));
+      const matchesQuery = !normalizedQuery || [
+        alert.title, alert.classification, alert.sourceIp, alert.hostname, alert.agentId, alert.evidence
+      ].some(value => String(value || "").toLowerCase().includes(normalizedQuery));
+      return matchesSeverity && matchesStatus && matchesSource && matchesDate && matchesQuery;
+    });
+  }, [alerts, fromDateFilter, query, severityFilter, sourceFilter, statusFilter, toDateFilter]);
+
+  const counts = useMemo(() => ({
+    open: alerts.filter(alert => alert.status !== "closed").length,
+    critical: alerts.filter(alert => alert.severity === "critical" && alert.status !== "closed").length,
+    investigating: alerts.filter(alert => alert.status === "investigating").length,
+    closed: alerts.filter(alert => alert.status === "closed").length,
+    unknownSource: alerts.filter(alert => !alert.hasSourceIp).length,
+    identifiedSource: alerts.filter(alert => alert.hasSourceIp).length
+  }), [alerts]);
+
+  function setFilter(key, value) {
+    const next = new URLSearchParams(params);
+    if (!value || value === "all") next.delete(key);
+    else next.set(key, value);
+    setParams(next);
+  }
+
+  function clearDateFilters() {
+    const next = new URLSearchParams(params);
+    next.delete("fromDate");
+    next.delete("toDate");
+    setParams(next);
+  }
+
+  async function updateStatus(id, status) {
+    setSavingStatus(true);
+    setUpdatingError("");
+    try {
+      await api.setAlertStatus(id, status);
+      setAlerts(previous => previous.map(alert => alert.id === String(id) ? { ...alert, status } : alert));
+      setSelected(previous => previous?.id === String(id) ? { ...previous, status } : previous);
+      api.getAlertHistory(id)
+        .then(setHistory)
+        .catch(err => setHistoryError(err instanceof Error ? err.message : "Could not load alert history."));
+      toast(`Alert #${id} marked ${status}.`, { severity: "success" });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not update this alert.";
+      setUpdatingError(message);
+      toast("Alert status was not saved.", { severity: "error" });
+    } finally {
+      setSavingStatus(false);
+    }
+  }
+
+  async function updateCaseLink(id, caseId) {
+    setSavingCase(true);
+    setUpdatingError("");
+    try {
+      const updated = await api.linkAlertToCase(id, caseId);
+      setAlerts(previous => previous.map(alert => alert.id === String(id)
+        ? { ...alert, caseId: updated.caseId }
+        : alert));
+      setSelected(previous => previous?.id === String(id)
+        ? { ...previous, caseId: updated.caseId }
+        : previous);
+      api.getAlertHistory(id)
+        .then(setHistory)
+        .catch(err => setHistoryError(err instanceof Error ? err.message : "Could not load alert history."));
+      toast(updated.caseId ? `Alert #${id} linked to ${updated.caseId}.` : `Alert #${id} unlinked from its case.`);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not link this alert to a case.";
+      setUpdatingError(message);
+      toast("Alert case link was not saved.", { severity: "error" });
+    } finally {
+      setSavingCase(false);
+    }
+  }
+
+  async function submitFeedback(verdict) {
+    if (!selected) return;
+    setSavingFeedback(true);
+    setFeedbackError("");
+    try {
+      const record = await api.submitDetectionFeedback(selected.id, {
+        verdict,
+        reason: feedbackReason.trim()
+      });
+      setFeedback(record);
+      setFeedbackReason(record.reason);
+      toast(`Analyst feedback saved as ${verdict.replaceAll("_", " ")}.`, { severity: "success" });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not save analyst feedback.";
+      setFeedbackError(message);
+      toast("Analyst feedback was not saved.", { severity: "error" });
+    } finally {
+      setSavingFeedback(false);
+    }
+  }
+
+  function exportCsv() {
+    const cols = ["id", "title", "classification", "attacker", "target", "severity", "status", "source", "time"];
+    const esc = value => `"${String(value ?? "").replace(/"/g, '""')}"`;
+    const csv = [cols.join(","), ...shown.map(alert => cols.map(column => esc(alert[column])).join(","))].join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url; link.download = `alerts-${sourceFilter}-${severityFilter}-${new Date().toISOString().slice(0, 10)}.csv`; link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <Layout title="Alerts" subtitle="Detection alerts reported by connected agents"
+      connected={connected} onOpenPalette={onOpenPalette}
+      topRight={(
+        <Stack direction="row" gap={0.8} alignItems="center">
+          <Button size="small" onClick={() => load()} startIcon={<RefreshIcon />} disabled={loading}>Refresh</Button>
+          <Button size="small" variant="outlined" startIcon={<DownloadIcon />} onClick={exportCsv} disabled={!shown.length}>Export</Button>
+        </Stack>
+      )}
+    >
+      {error && <InlineAlert severity="error" sx={{ mb: 2 }}>{error}</InlineAlert>}
+      {updatingError && <InlineAlert severity="error" onClose={() => setUpdatingError("")} sx={{ mb: 2 }}>{updatingError}</InlineAlert>}
+
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(4, minmax(0, 1fr))" }, gap: 1.2, mb: 2 }}>
+        <QueueMetric label="Open alerts" value={counts.open} color={colors.accent} />
+        <QueueMetric label="Open critical" value={counts.critical} color={colors.crit} />
+        <QueueMetric label="Investigating" value={counts.investigating} color={colors.warn} />
+        <QueueMetric label="Closed" value={counts.closed} color={colors.textDim} />
+      </Box>
+
+      <Paper sx={{ p: { xs: 1.5, sm: 2.2 }, borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
+        <InlineAlert severity="info" sx={{ mb: 1.5 }}>
+          This list contains rule-matched detection alerts, not every collected log. "Unknown source" means the event did not provide a source IP; it does not by itself mean the activity is malicious. Raw events remain available in Search (SIEM).
+        </InlineAlert>
+        <Tabs
+          value={sourceFilter}
+          onChange={(_, value) => setFilter("source", value)}
+          variant="scrollable"
+          allowScrollButtonsMobile
+          sx={{ mb: 1.5, borderBottom: `1px solid ${colors.panelBorder}` }}
+        >
+          <Tab value="all" label={`All alerts (${alerts.length})`} />
+          <Tab value="unknown" label={`Unknown source (${counts.unknownSource})`} />
+          <Tab value="identified" label={`Identified source (${counts.identifiedSource})`} />
+        </Tabs>
+        <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap" sx={{ mb: 1.5 }}>
+          <TextField select size="small" label="Severity" value={severityFilter} onChange={event => setFilter("severity", event.target.value)} sx={{ minWidth: 145 }}>
+            {SEVERITIES.map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value === "all" ? "All severities" : value === "critical" ? "High + critical" : value}</MenuItem>)}
+          </TextField>
+          <TextField select size="small" label="Status" value={statusFilter} onChange={event => setFilter("status", event.target.value)} sx={{ minWidth: 165 }}>
+            {STATUSES.map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value === "all" ? "All statuses" : value}</MenuItem>)}
+          </TextField>
+          <TextField
+            size="small"
+            type="date"
+            label="From date"
+            value={fromDateFilter}
+            onChange={event => setFilter("fromDate", event.target.value)}
+            InputLabelProps={{ shrink: true }}
+            inputProps={{ "aria-label": "Filter alerts from date", max: toDateFilter || undefined }}
+            sx={{ width: 165 }}
+          />
+          <TextField
+            size="small"
+            type="date"
+            label="To date"
+            value={toDateFilter}
+            onChange={event => setFilter("toDate", event.target.value)}
+            InputLabelProps={{ shrink: true }}
+            inputProps={{ "aria-label": "Filter alerts to date", min: fromDateFilter || undefined }}
+            sx={{ width: 165 }}
+          />
+          {(fromDateFilter || toDateFilter) && (
+            <Button size="small" onClick={clearDateFilters}>Clear dates</Button>
+          )}
+          <FormControlLabel
+            control={(
+              <Switch
+                size="small"
+                checked={includeSynthetic}
+                onChange={event => setFilter("synthetic", event.target.checked ? "true" : "")}
+              />
+            )}
+            label="Include synthetic test alerts"
+            sx={{ ml: 0.25, color: colors.textDim, "& .MuiFormControlLabel-label": { fontSize: 12 } }}
+          />
+          <TextField
+            size="small"
+            value={query}
+            onChange={event => setQuery(event.target.value)}
+            placeholder="Search alert, host, IP, rule, or evidence"
+            inputProps={{ "aria-label": "Search alerts" }}
+            InputProps={{ startAdornment: <SearchIcon sx={{ color: colors.textFaint, mr: 1, fontSize: 18 }} /> }}
+            sx={{ width: { xs: "100%", lg: 360 } }}
+          />
+        </Stack>
+
+        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ pb: 1.2 }}>
+          <Typography sx={{ color: colors.textDim, fontSize: 12.5 }}>
+            Showing {shown.length} of {alerts.length} latest backend detections
+          </Typography>
+          {loading && <CircularProgress size={16} />}
+        </Stack>
+
+        {loading && alerts.length === 0
+          ? <Box sx={{ py: 5, textAlign: "center" }}><CircularProgress size={24} /></Box>
+          : shown.length
+            ? <Box sx={{ overflowX: "auto" }}><AlertsTable data={shown} onRowClick={alert => { setSelected(alert); setParams(previous => { const next = new URLSearchParams(previous); next.set("id", alert.id); return next; }); }} /></Box>
+            : <Typography sx={{ py: 5, color: colors.textFaint, fontSize: 13, textAlign: "center" }}>
+                {alerts.length ? "No alerts match these filters." : "No backend detections have been recorded yet."}
+              </Typography>}
+      </Paper>
+
+      <AlertDetailDrawer
+        alert={selected}
+        caseOptions={caseOptions}
+        history={history}
+        historyError={historyError}
+        feedback={feedback}
+        feedbackReason={feedbackReason}
+        feedbackError={feedbackError}
+        saving={savingStatus}
+        savingCase={savingCase}
+        savingFeedback={savingFeedback}
+        onFeedbackReasonChange={setFeedbackReason}
+        onFeedback={submitFeedback}
+        onCaseChange={updateCaseLink}
+        onClose={() => { setSelected(null); setParams(previous => { const next = new URLSearchParams(previous); next.delete("id"); return next; }); }}
+        onStatusChange={updateStatus}
+      />
+    </Layout>
+  );
+}

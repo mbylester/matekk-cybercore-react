@@ -1,0 +1,91 @@
+{
+  "realm": "cybercore",
+  "enabled": true,
+  "displayName": "Matekk CyberCore (Local)",
+  "eventsEnabled": true,
+  "eventsExpiration": 86400,
+  "eventsListeners": ["jboss-logging"],
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "analyst",
+        "description": "CyberCore analyst"
+      },
+      {
+        "name": "admin",
+        "description": "CyberCore administrator"
+      },
+      {
+        "name": "approver",
+        "description": "CyberCore response action approver"
+      },
+      {
+        "name": "viewer",
+        "description": "CyberCore read-only viewer"
+      }
+    ]
+  },
+  "users": [
+    {
+      "username": "admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "SOC",
+      "lastName": "Admin",
+      "email": "admin@cybercore.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "CyberCore2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "admin",
+        "analyst",
+        "approver",
+        "viewer"
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "cybercore-web",
+      "name": "CyberCore local web app",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:5173/*",
+        "http://127.0.0.1:5173/*",
+        "http://localhost:5174/*",
+        "http://127.0.0.1:5174/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5174"
+      ],
+      "protocolMappers": [
+        {
+          "name": "cybercore-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "cybercore-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ]
+}

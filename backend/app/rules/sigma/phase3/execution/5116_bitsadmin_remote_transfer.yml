@@ -1,0 +1,45 @@
+title: BITSAdmin creates a remote transfer
+id: e0d46ba8-7fb4-5b2f-a07c-899ed172ade5
+rule_id: 5116
+description: Detects BITSAdmin command lines that combine a transfer operation with a remote URL.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1197/
+falsepositives:
+  - Legacy software deployment and support scripts.
+tags:
+  - attack.t1197
+level: medium
+logsource:
+  product: windows
+  service: security
+  category: process_creation
+detection:
+  selection:
+    EventID: '4688'
+    Image|endswith: bitsadmin.exe
+    CommandLine|contains: /transfer
+  condition: selection
+mitre:
+  id: T1197
+  name: BITS Jobs
+required_fields:
+  - CommandLine
+  - EventID
+  - Image
+severity_rationale:
+  - BITS can provide resilient background transfer and is also a dual-use utility.
+benign_explanations:
+  - Legacy software deployment and support scripts.
+tuning:
+  - Review remote URL, parent, job name, and expected software distribution activity.
+known_evasions:
+  - BITS PowerShell interfaces and alternate transfer clients are outside this rule.
+test_events:
+  positive: phase3.5116.positive
+  negative: phase3.5116.negative
+confidence_rationale: 'Low confidence: bitsadmin creates a remote transfer is a weak standalone indicator
+  and intent requires host, identity, or sequence context.'

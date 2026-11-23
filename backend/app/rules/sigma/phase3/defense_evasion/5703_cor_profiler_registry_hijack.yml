@@ -1,0 +1,48 @@
+title: COR_PROFILER .NET profiling DLL hijack persistence
+id: 57030000-0000-4000-8000-000000005703
+rule_id: 5703
+description: Detects Sysmon EventID 13 registry modifications setting COR_PROFILER,
+  COR_PROFILER_PATH, or COR_ENABLE_PROFILING to hijack every .NET process.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1574/012/
+falsepositives:
+- Authorized APM/profiler agents (Dynatrace, AppDynamics) on application servers.
+tags:
+- attack.t1574.012
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection_reg:
+    EventID: '13'
+    TargetObject|endswith:
+    - \Environment\COR_PROFILER
+    - \Environment\COR_PROFILER_PATH
+    - \Environment\COR_ENABLE_PROFILING
+  condition: selection_reg
+mitre:
+  id: T1574.012
+  name: COR_PROFILER
+required_fields:
+- EventID
+- TargetObject
+severity_rationale:
+- COR_PROFILER forces every .NET application launched in the user or system context
+  to load an attacker-controlled DLL.
+benign_explanations:
+- Enterprise APM instrumentation on dedicated app servers.
+tuning:
+- Exclude known APM installer paths on instrumented servers.
+known_evasions:
+- Setting COR_PROFILER via process-local environment variables only.
+test_events:
+  positive: phase3.5703.positive
+  negative: phase3.5703.negative
+confidence_rationale: 'High confidence (>=95% precision): COR_PROFILER registry persistence
+  is rare on standard endpoints.'

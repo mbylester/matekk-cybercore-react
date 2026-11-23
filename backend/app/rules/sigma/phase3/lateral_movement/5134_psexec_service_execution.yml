@@ -1,0 +1,43 @@
+title: PsExec utility launched
+id: a3b14d85-922e-5053-aa9f-e878b6dbcb89
+rule_id: 5134
+description: Detects a PsExec-named process, which may indicate remote service execution.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1569.002/
+falsepositives:
+  - Approved endpoint administration and incident response.
+tags:
+  - attack.t1569.002
+level: medium
+logsource:
+  product: windows
+  service: security
+  category: process_creation
+detection:
+  selection:
+    EventID: '4688'
+    Image|endswith: psexec.exe
+  condition: selection
+mitre:
+  id: T1569.002
+  name: Service Execution
+required_fields:
+  - EventID
+  - Image
+severity_rationale:
+  - PsExec is a dual-use administration tool and needs source, target, and service context.
+benign_explanations:
+  - Approved endpoint administration and incident response.
+tuning:
+  - Review signer, operator, remote destination, and corresponding service-installation events.
+known_evasions:
+  - Renamed binaries and alternate remote-execution tools are not detected.
+test_events:
+  positive: phase3.5134.positive
+  negative: phase3.5134.negative
+confidence_rationale: 'Low confidence: psexec utility launched is a weak standalone indicator and intent
+  requires host, identity, or sequence context.'

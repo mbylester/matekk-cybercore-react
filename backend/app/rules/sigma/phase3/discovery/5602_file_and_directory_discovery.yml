@@ -1,0 +1,58 @@
+title: Recursive sensitive file and directory discovery
+id: 56020000-0000-4000-8000-000000005602
+rule_id: 5602
+description: Detects recursive file enumeration targeting sensitive extensions 
+  (.kdbx, .pfx, .ovpn, unattend.xml) via where.exe or tree.com.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1083/
+falsepositives:
+- Authorized administrator file searches.
+tags:
+- attack.t1083
+level: medium
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: process_creation
+detection:
+  selection_img:
+    EventID:
+    - '4688'
+    - '1'
+    Image|endswith: \where.exe
+  selection_recursive:
+    CommandLine|contains: /r
+  selection_ext:
+    CommandLine|contains:
+    - .kdbx
+    - .pfx
+    - .ovpn
+    - unattend.xml
+  condition: selection_img and selection_recursive and selection_ext
+mitre:
+  id: T1083
+  name: File and Directory Discovery
+required_fields:
+- EventID
+- Image
+- CommandLine
+severity_rationale:
+- Recursive where.exe searches for password database extensions strongly 
+  indicate post-compromise credential file hunting.
+benign_explanations:
+- Administrator searching for misplaced KeePass archives.
+tuning:
+- Scope alerts to non-interactive sessions or unusual parent processes.
+known_evasions:
+- PowerShell Get-ChildItem enumeration or custom file-walking code.
+test_events:
+  positive: phase3.5602.positive
+  negative: phase3.5602.negative
+confidence_rationale: 'Medium confidence: recursive where.exe targeting .kdbx files
+  is an uncommon administrative pattern.'

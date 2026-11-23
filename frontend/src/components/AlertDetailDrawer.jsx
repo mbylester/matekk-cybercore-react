@@ -1,0 +1,280 @@
+import { Accordion, AccordionDetails, AccordionSummary, Drawer, Box, Typography, Chip, Stack, Button, IconButton, Divider, CircularProgress, MenuItem, TextField } from "@mui/material";
+import CloseIcon from "@mui/icons-material/Close";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import EntityLink from "./EntityLink.jsx";
+import { colors } from "../theme.js";
+import { severityColor, statusColor } from "../lib/badges.js";
+
+function getCorrelationSummary(evidence = "") {
+  const count = evidence.match(/(?:^|;\s*)Count=(\d+)/i)?.[1];
+  const distinctField = evidence.match(/(?:^|;\s*)DistinctField=([^;]+)/i)?.[1]?.trim();
+  const distinctCount = evidence.match(/(?:^|;\s*)DistinctCount=(\d+)/i)?.[1];
+  const distinctValues = evidence.match(/(?:^|;\s*)DistinctValues=([^;]+)/i)?.[1]
+    ?.split(",")
+    .map(value => value.trim())
+    .filter(Boolean);
+
+  if (!count && !distinctField && !distinctCount) return null;
+  return { count, distinctField, distinctCount, distinctValues: distinctValues || [] };
+}
+
+function displayValue(value) {
+  if (value == null || value === "") return "—";
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
+export default function AlertDetailDrawer({
+  alert,
+  onClose,
+  onStatusChange,
+  onCaseChange,
+  caseOptions = [],
+  history = [],
+  historyError = "",
+  feedback = null,
+  feedbackReason = "",
+  feedbackError = "",
+  saving = false,
+  savingCase = false,
+  savingFeedback = false,
+  onFeedbackReasonChange,
+  onFeedback,
+  readOnly = false
+}) {
+  if (!alert) return null;
+
+  const isClosed = alert.status === "closed";
+  const matchedFields = Object.entries(alert.matchedFields || {});
+  const correlation = getCorrelationSummary(alert.evidence);
+
+  return (
+    <Drawer anchor="right" open={!!alert} onClose={onClose}
+      PaperProps={{ sx: { width: { xs: "100vw", sm: 460 }, bgcolor: colors.bgSoft, color: colors.text, borderLeft: `1px solid ${colors.panelBorder}`, p: { xs: 2.2, sm: 3 }, overflowY: "auto" } }}
+    >
+      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 2 }}>
+        <Box>
+          <Typography sx={{ fontSize: 11, letterSpacing: "0.1em", color: colors.textFaint, fontWeight: 700, mb: 0.5 }}>
+            DETECTION #{alert.id}
+          </Typography>
+          <Typography sx={{ fontSize: 19, fontWeight: 750, lineHeight: 1.3 }}>{alert.title}</Typography>
+        </Box>
+        <IconButton aria-label="Close alert details" size="small" onClick={onClose} sx={{ color: colors.textDim, bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
+          <CloseIcon fontSize="small" />
+        </IconButton>
+      </Stack>
+
+      <Stack direction="row" gap={1} sx={{ mb: 2.5 }}>
+        <Chip size="small" label={`${alert.severity} · ${alert.level ?? "—"}`} color={severityColor(alert.severity)} sx={{ fontWeight: 700, textTransform: "capitalize" }} />
+        <Chip size="small" label={alert.status} color={statusColor(alert.status)} sx={{ fontWeight: 700, textTransform: "capitalize" }} />
+        {alert.synthetic && <Chip size="small" color="info" label="Synthetic test" />}
+      </Stack>
+
+      <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2, mb: 2.5 }}>
+        <Field label="Detection rule" value={alert.ruleId ? `#${alert.ruleId}` : alert.classification} />
+        <Field label="Agent ID" value={alert.agentId || "—"} />
+        <Field label="Source IP" value={alert.sourceIp ? <EntityLink value={alert.sourceIp} /> : "Not identified"} />
+        <Field label="Host" value={alert.hostname ? <EntityLink value={alert.hostname} /> : "Unknown"} />
+        <Field label="Detection source" value={alert.source || "Backend rule engine"} />
+        <Field label="Event time" value={alert.time ? new Date(alert.time).toLocaleString() : "—"} />
+        {alert.confidence && <Field label="Confidence" value={<Chip size="small" variant="outlined" label={alert.confidence} sx={{ textTransform: "capitalize" }} />} />}
+        {alert.mitreTechnique && <Field label="ATT&CK technique" value={alert.mitreTechnique} />}
+      </Box>
+
+      <Divider sx={{ borderColor: colors.panelBorder, mb: 2 }} />
+      <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 1 }}>
+        Detection evidence
+      </Typography>
+      <Stack spacing={1.2} sx={{ mb: 2.5 }}>
+        {correlation && (
+          <Box sx={{ p: 1.5, borderRadius: "10px", bgcolor: "rgba(var(--accent-rgb),0.07)", border: `1px solid ${colors.panelBorder}` }}>
+            <Stack direction="row" gap={1} flexWrap="wrap" alignItems="center">
+              {correlation.count && <Chip size="small" color="primary" label={`${correlation.count} matching events`} />}
+              {correlation.distinctCount && (
+                <Chip size="small" variant="outlined" label={`${correlation.distinctCount} unique ${correlation.distinctField || "values"}`} />
+              )}
+            </Stack>
+            {correlation.distinctValues.length > 0 && (
+              <Stack direction="row" gap={0.6} flexWrap="wrap" sx={{ mt: 1 }}>
+                {correlation.distinctValues.map(value => (
+                  <Chip key={value} size="small" variant="outlined" label={value} sx={{ fontFamily: "ui-monospace, Consolas, monospace" }} />
+                ))}
+              </Stack>
+            )}
+          </Box>
+        )}
+        {matchedFields.length > 0 ? (
+          <Box sx={{ border: `1px solid ${colors.panelBorder}`, borderRadius: "10px", overflow: "hidden" }}>
+            <Typography sx={{ px: 1.4, py: 1, fontSize: 11, fontWeight: 700, color: colors.textDim, bgcolor: colors.panel }}>
+              MATCHED FIELDS
+            </Typography>
+            <Stack divider={<Divider flexItem sx={{ borderColor: colors.panelBorder }} />}>
+              {matchedFields.map(([key, value]) => (
+                <Stack key={key} direction="row" justifyContent="space-between" gap={1.5} sx={{ px: 1.4, py: 0.9 }}>
+                  <Typography sx={{ fontSize: 12, color: colors.textFaint }}>{key}</Typography>
+                  <Typography sx={{ fontSize: 12, color: colors.text, fontWeight: 600, textAlign: "right", overflowWrap: "anywhere" }}>
+                    {displayValue(value)}
+                  </Typography>
+                </Stack>
+              ))}
+            </Stack>
+          </Box>
+        ) : (
+          <Typography sx={{ fontSize: 12, color: colors.textFaint }}>
+            No structured matched fields were recorded.
+          </Typography>
+        )}
+      </Stack>
+      {Array.isArray(alert.matchedEvents) && alert.matchedEvents.length > 0 && (
+        <Box sx={{ mb: 2 }}>
+          <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 0.6 }}>Matched event context ({alert.matchedEvents.length})</Typography>
+          <Stack spacing={0.6}>
+            {alert.matchedEvents.slice(0, 5).map((ev, i) => (
+              <Stack key={i} direction="row" gap={1} flexWrap="wrap" sx={{ p: 1, borderRadius: "7px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
+                {Object.entries(typeof ev === "object" && ev !== null ? ev : { event: ev }).map(([key, value]) => (
+                  <Typography key={key} sx={{ fontSize: 11, color: colors.textDim }}>
+                    <strong>{key.replaceAll("_", " ")}:</strong> {displayValue(value)}
+                  </Typography>
+                ))}
+              </Stack>
+            ))}
+          </Stack>
+        </Box>
+      )}
+      {alert.evidence && (
+        <Accordion
+          disableGutters
+          elevation={0}
+          sx={{
+            mb: 2.5,
+            bgcolor: colors.panel,
+            color: colors.text,
+            border: `1px solid ${colors.panelBorder}`,
+            borderRadius: "9px !important",
+            "&:before": { display: "none" }
+          }}
+        >
+          <AccordionSummary expandIcon={<ExpandMoreIcon sx={{ color: colors.textDim }} />} sx={{ minHeight: 42, "& .MuiAccordionSummary-content": { my: 1 } }}>
+            <Typography sx={{ fontSize: 12, fontWeight: 650 }}>Raw event evidence</Typography>
+          </AccordionSummary>
+          <AccordionDetails sx={{ pt: 0 }}>
+            <Box component="pre" sx={{ m: 0, p: 1.2, borderRadius: "7px", bgcolor: colors.terminal, border: `1px solid ${colors.panelBorder}`, color: colors.terminalText, fontFamily: "ui-monospace, Consolas, monospace", fontSize: 11, lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxHeight: 320, overflow: "auto" }}>
+              {alert.evidence}
+            </Box>
+          </AccordionDetails>
+        </Accordion>
+      )}
+
+      {!readOnly && (
+        <>
+          <Divider sx={{ borderColor: colors.panelBorder, mb: 2 }} />
+          <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 1 }}>
+            Linked case
+          </Typography>
+          <TextField
+            select
+            fullWidth
+            size="small"
+            label="Case"
+            value={alert.caseId || ""}
+            disabled={savingCase}
+            onChange={event => onCaseChange?.(alert.id, event.target.value || null)}
+            sx={{ mb: 2 }}
+          >
+            <MenuItem value="">No case</MenuItem>
+            {caseOptions.map(item => (
+              <MenuItem key={item.id} value={item.id}>{item.id} · {item.title}</MenuItem>
+            ))}
+          </TextField>
+          {savingCase && <CircularProgress size={17} sx={{ mb: 2 }} />}
+          <Divider sx={{ borderColor: colors.panelBorder, mb: 2 }} />
+          <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 1 }}>
+            Analyst disposition
+          </Typography>
+          <Stack gap={1}>
+            {alert.status === "new" && <Button variant="outlined" disabled={saving} onClick={() => onStatusChange(alert.id, "acknowledged")}>Acknowledge</Button>}
+            {!isClosed && <Button variant="contained" disabled={saving || alert.status === "investigating"} onClick={() => onStatusChange(alert.id, "investigating")}>{saving ? <CircularProgress size={17} /> : "Mark investigating"}</Button>}
+            {!isClosed && <Button variant="outlined" color="inherit" disabled={saving} onClick={() => onStatusChange(alert.id, "closed")}>Close alert</Button>}
+            {isClosed && <Typography sx={{ color: colors.textFaint, fontSize: 12 }}>This alert is closed. Reopening is not available from this screen.</Typography>}
+          </Stack>
+          <Divider sx={{ borderColor: colors.panelBorder, my: 2 }} />
+          <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 1 }}>
+            Rule feedback · tuning queue
+          </Typography>
+          {alert.synthetic ? (
+            <Typography sx={{ color: colors.textFaint, fontSize: 12 }}>
+              Synthetic/test alerts are excluded from analyst feedback and production metrics.
+            </Typography>
+          ) : (
+            <>
+              {feedback && (
+                <Typography sx={{ color: colors.textDim, fontSize: 11.5, mb: 1 }}>
+                  Current disposition: {feedback.verdict.replaceAll("_", " ")} · {feedback.review_status}
+                  {feedback.actor_username ? ` · submitted by ${feedback.actor_username}` : ""}
+                </Typography>
+              )}
+              <TextField
+                fullWidth
+                multiline
+                minRows={2}
+                maxRows={5}
+                size="small"
+                label="Reason (required)"
+                value={feedbackReason}
+                onChange={event => onFeedbackReasonChange?.(event.target.value)}
+                inputProps={{ maxLength: 2000 }}
+                helperText={`${feedbackReason.trim().length}/2000 characters · explain why the rule was or was not correct`}
+                sx={{ mb: 1.2 }}
+              />
+              {feedbackError && <Typography role="alert" sx={{ color: colors.crit, fontSize: 12, mb: 1 }}>{feedbackError}</Typography>}
+              <Stack direction={{ xs: "column", sm: "row" }} gap={1}>
+                <Button
+                  fullWidth
+                  variant="outlined"
+                  disabled={savingFeedback || feedbackReason.trim().length < 10}
+                  onClick={() => onFeedback?.("false_positive")}
+                >
+                  {savingFeedback ? <CircularProgress size={17} /> : "Mark false positive"}
+                </Button>
+                <Button
+                  fullWidth
+                  variant="outlined"
+                  disabled={savingFeedback || feedbackReason.trim().length < 10}
+                  onClick={() => onFeedback?.("true_positive")}
+                >
+                  {savingFeedback ? <CircularProgress size={17} /> : "Mark true positive"}
+                </Button>
+              </Stack>
+            </>
+          )}
+        </>
+      )}
+      <Divider sx={{ borderColor: colors.panelBorder, my: 2 }} />
+      <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 1 }}>
+        Status & audit history
+      </Typography>
+      {historyError && <Typography role="alert" sx={{ fontSize: 12, color: colors.crit, mb: 1 }}>{historyError}</Typography>}
+      <Stack gap={0.8}>
+        {history.map(item => (
+          <Box key={item.id} sx={{ p: 1, borderRadius: "6px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
+            <Typography sx={{ fontSize: 12, fontWeight: 600 }}>{item.action.replaceAll("_", " ")}</Typography>
+            {item.action === "status_changed" && <Typography sx={{ fontSize: 11.5 }}>{item.details.from} → {item.details.to}</Typography>}
+            <Typography sx={{ fontSize: 10.5, color: colors.textFaint, mt: 0.4 }}>{item.actorUsername} · {new Date(item.createdAt).toLocaleString()}</Typography>
+          </Box>
+        ))}
+        {!history.length && !historyError && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>No history yet.</Typography>}
+      </Stack>
+    </Drawer>
+  );
+}
+
+function Field({ label, value }) {
+  return (
+    <Box sx={{ minWidth: 0 }}>
+      <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.07em", color: colors.textFaint, fontWeight: 700, mb: 0.4 }}>
+        {label}
+      </Typography>
+      <Typography component="div" sx={{ fontSize: 13, color: colors.text, overflowWrap: "anywhere" }}>{value}</Typography>
+    </Box>
+  );
+}

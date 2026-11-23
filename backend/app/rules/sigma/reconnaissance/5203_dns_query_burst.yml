@@ -1,0 +1,45 @@
+title: High-volume DNS queries from one source
+id: 52030000-0000-4000-8000-000000000003
+rule_id: 5203
+description: Correlates frequent DNS queries from one source as a partial signal of victim network or domain enumeration.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1071/004/
+falsepositives:
+  - DNS resolvers, endpoint health checks, service discovery, and high-volume clients.
+tags:
+  - attack.t1071.004
+level: low
+logsource:
+  product: generic
+  service: dns
+  category: dns_query
+detection:
+  selection:
+    DNSQuery|re: '^[A-Za-z0-9._-]+\.[A-Za-z]{2,}\.?$'
+  condition: selection
+correlation:
+  field: SourceIp
+  count: 12
+  timeframe: 5m
+mitre:
+  id: T1071.004
+  name: DNS
+required_fields:
+  - SourceIp
+  - DNSQuery
+severity_rationale:
+  - DNS request volume is only an indirect signal and does not establish subdomain enumeration.
+benign_explanations:
+  - Resolver activity, software updates, service discovery, and routine client traffic.
+tuning:
+  - This event-count correlation does not count distinct query names; baseline per-client DNS volume and inspect query diversity.
+known_evasions:
+  - Passive DNS lookups and queries routed through external resolvers are not visible to this telemetry.
+confidence_rationale: Low confidence because query volume is an indirect signal with substantial benign activity.
+test_events:
+  positive: recon.5203.positive
+  negative: recon.5203.negative

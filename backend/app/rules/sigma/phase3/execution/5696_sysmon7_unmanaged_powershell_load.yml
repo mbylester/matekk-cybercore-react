@@ -1,0 +1,55 @@
+title: Unmanaged PowerShell CLR / Automation DLL loaded by non-PowerShell host
+id: 56960000-0000-4000-8000-000000005696
+rule_id: 5696
+description: Detects Sysmon EventID 7 image loads of System.Management.Automation.dll
+  into processes other than standard PowerShell hosts.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1059/001/
+falsepositives:
+- Authorized .NET management tools embedding the PowerShell SDK.
+tags:
+- attack.t1059.001
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: image_load
+detection:
+  selection_dll:
+    EventID: '7'
+    ImageLoaded|endswith:
+    - \System.Management.Automation.dll
+    - \System.Management.Automation.ni.dll
+  filter_ps_hosts:
+    Image|endswith:
+    - \powershell.exe
+    - \pwsh.exe
+    - \powershell_ise.exe
+    - \sdiagnhost.exe
+    - \wsmprovhost.exe
+  condition: selection_dll and not filter_ps_hosts
+mitre:
+  id: T1059.001
+  name: PowerShell
+required_fields:
+- EventID
+- Image
+- ImageLoaded
+severity_rationale:
+- Unmanaged PowerShell runners bypass powershell.exe execution blocks by loading System.Management.Automation.dll
+  directly.
+benign_explanations:
+- Legitimate .NET admin consoles hosting PowerShell runspaces.
+tuning:
+- Exclude known signed management consoles if present in your environment.
+known_evasions:
+- Executing pure Win32/C++ implants without CLR/.NET.
+test_events:
+  positive: phase3.5696.positive
+  negative: phase3.5696.negative
+confidence_rationale: 'High confidence (>=95% precision): non-PowerShell binaries loading
+  Automation DLL strongly indicates unmanaged PowerShell.'

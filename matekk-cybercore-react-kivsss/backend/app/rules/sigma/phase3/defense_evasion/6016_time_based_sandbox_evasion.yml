@@ -1,0 +1,42 @@
+title: Extended Sleep or RDTSC Time-Delta Sandbox Evasion
+id: 60160000-0000-4000-8000-000000006016
+rule_id: 6016
+description: Detects Time Based Evasion (T1497.003) from live CyberCore endpoint/AD/M365 telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1497/003/
+falsepositives:
+- Authorized administrative or testing activity matching the telemetry pattern.
+tags:
+- attack.t1497.003
+level: medium
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: EVASION_TIME_CHECK
+  selection_ind:
+    log|contains: time_skew_probe=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1497.003
+  name: Time Based Evasion
+required_fields:
+- log
+severity_rationale:
+- 'Time Based Evasion (T1497.003) indicates active adversarial tradecraft.'
+benign_explanations:
+- Authorized red-team or administrative maintenance.
+tuning:
+- Exclude approved maintenance hosts or authorized testing tools.
+known_evasions:
+- Low-and-slow execution below detection thresholds.
+test_events:
+  positive: phase3.6016.positive
+  negative: phase3.6016.negative
+confidence_rationale: 'High precision when paired with structured endpoint/AD telemetry markers.'

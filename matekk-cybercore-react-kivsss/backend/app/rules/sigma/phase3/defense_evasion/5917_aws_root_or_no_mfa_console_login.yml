@@ -1,0 +1,46 @@
+title: AWS Root Account or MFA-Less Console Login
+id: 59170000-0000-4000-8000-000000005917
+rule_id: 5917
+description: Detects AWS ConsoleLogin events using the Root account or authenticating without MFA (MFAUsed=No).
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1078/004/
+falsepositives:
+- Break-glass root account recovery drills.
+tags:
+- attack.t1078.004
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_console:
+    log|contains: ConsoleLogin
+  selection_risk:
+    log|contains:
+    - userIdentity=Root
+    - MFAUsed=No
+  filter_failed:
+    log|contains: '"ConsoleLogin":"Failure"'
+  condition: selection_console and selection_risk and not filter_failed
+mitre:
+  id: T1078.004
+  name: Cloud Accounts
+required_fields:
+- log
+severity_rationale:
+- Successful AWS Root logins or console logins without MFA indicate high-risk cloud account compromise or policy bypass.
+benign_explanations:
+- Approved break-glass root login tests.
+tuning:
+- Exclude failed-login brute-force noise (handled by filter_failed).
+known_evasions:
+- Using stolen programmatic IAM access keys instead of ConsoleLogin.
+test_events:
+  positive: phase3.5917.positive
+  negative: phase3.5917.negative
+confidence_rationale: 'High precision: successful Root or MFAUsed=No ConsoleLogin events are high-confidence cloud-account anomalies.'

@@ -1,0 +1,9 @@
+{
+  "name": "backend",
+  "version": "0.1.0",
+  "private": true,
+  "dependencies": {
+    "cors": "2.8.6",
+    "express": "4.22.3"
+  }
+}

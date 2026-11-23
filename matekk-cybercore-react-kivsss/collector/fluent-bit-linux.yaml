@@ -1,0 +1,68 @@
+service:
+  flush: 5
+  daemon: off
+  log_level: info
+  http_server: on
+  http_listen: 127.0.0.1
+  http_port: 2020
+  health_check: on
+  storage.metrics: on
+  storage.path: /var/lib/fluent-bit/storage
+  storage.sync: normal
+  storage.checksum: on
+  storage.backlog.mem_limit: 20M
+  storage.keep.rejected: on
+
+pipeline:
+  inputs:
+    - name: tail
+      tag: linux.auth
+      path: /var/log/auth.log,/var/log/secure
+      path_key: log_file
+      refresh_interval: 2
+      read_from_head: false
+      db: /var/lib/fluent-bit/auth.sqlite
+      storage.type: filesystem
+
+    - name: tail
+      tag: linux.auditd
+      path: /var/log/audit/audit.log
+      path_key: log_file
+      refresh_interval: 2
+      read_from_head: false
+      db: /var/lib/fluent-bit/auditd.sqlite
+      storage.type: filesystem
+
+  filters:
+    - name: record_modifier
+      match: linux.auth
+      record:
+        - source log
+        - source_type syslog
+        - platform linux
+        - channel linux-auth
+
+    - name: record_modifier
+      match: linux.auditd
+      record:
+        - source log
+        - platform linux
+        - channel linux-auditd
+
+  outputs:
+    - name: http
+      match: "*"
+      host: ${SIEM_HOST}
+      port: 8000
+      uri: /api/events/fluent-bit
+      format: json
+      json_date_key: timestamp
+      json_date_format: double
+      workers: 1
+      net.keepalive_idle_timeout: 2s
+      retry_limit: false
+      storage.total_limit_size: 1G
+      header:
+        - X-API-Key ${SIEM_KEY}
+        - agent-id ${HOSTNAME}
+        - hostname ${HOSTNAME}

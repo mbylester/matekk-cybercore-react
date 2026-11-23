@@ -1,0 +1,45 @@
+title: External DNS Zone Transfer or ANY Query Enumeration Probe
+id: 59400000-0000-4000-8000-000000005940
+rule_id: 5940
+description: Detects external DNS zone-transfer (AXFR) or ANY record enumeration attempts against authoritative edge DNS servers.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1590/002/
+falsepositives:
+- Authorized secondary DNS server zone-transfer synchronization.
+tags:
+- attack.t1590.002
+level: medium
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_dns:
+    log|contains: EDGE_DNS_PROBE
+  selection_query:
+    log|contains:
+    - qtype=AXFR
+    - qtype=ANY
+    - dns_zone_probe
+  condition: selection_dns and selection_query
+mitre:
+  id: T1590.002
+  name: DNS
+required_fields:
+- log
+severity_rationale:
+- External AXFR or ANY queries indicate active DNS infrastructure reconnaissance.
+benign_explanations:
+- Authorized secondary nameserver AXFR transfers.
+tuning:
+- Allowlist authorized secondary DNS server IP addresses.
+known_evasions:
+- Slow, distributed subdomain brute-forcing using standard A/AAAA queries.
+test_events:
+  positive: phase3.5940.positive
+  negative: phase3.5940.negative
+confidence_rationale: 'High precision when authorized secondary nameservers are allowlisted.'

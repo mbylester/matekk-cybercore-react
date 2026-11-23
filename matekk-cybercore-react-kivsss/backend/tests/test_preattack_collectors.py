@@ -1,0 +1,79 @@
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+COLLECTOR_DIR = Path(__file__).resolve().parents[2] / "collector"
+if str(COLLECTOR_DIR) not in sys.path:
+    sys.path.insert(0, str(COLLECTOR_DIR))
+
+import poll_container_audit  # noqa: E402
+import poll_preattack_cti  # noqa: E402
+import watch_canary_honeypot  # noqa: E402
+
+
+def test_lookalike_domain_excludes_official_domains():
+    assert poll_preattack_cti.is_lookalike_domain(
+        "cybercore-sso-login.top", ["cybercore"], {"cybercore.local"}
+    )
+    assert not poll_preattack_cti.is_lookalike_domain(
+        "portal.cybercore.local", ["cybercore"], {"cybercore.local"}
+    )
+
+
+def test_rdap_cache_and_rate_limit_budget(tmp_path):
+    now = datetime(2026, 11, 23, 12, 0, tzinfo=timezone.utc)
+    cache_file = tmp_path / "rdap_cache.json"
+    cache = {
+        "fresh-lookalike.xyz": {"age_days": 5, "checked_at": now.timestamp() - 60}
+    }
+    poll_preattack_cti.save_rdap_cache(cache_file, cache)
+    loaded = poll_preattack_cti.load_rdap_cache(cache_file)
+
+    budget = [0]
+    assert (
+        poll_preattack_cti.lookup_domain_age_days(
+            "fresh-lookalike.xyz", loaded, budget=budget, now=now
+        )
+        == 5
+    )
+    assert (
+        poll_preattack_cti.lookup_domain_age_days(
+            "uncached-domain.xyz", loaded, budget=budget, now=now
+        )
+        is None
+    )
+
+
+def test_scanner_allowlist_suppresses_benign_scanners():
+    lines = [
+        "WAF_PORT_SWEEP scanner=Shodan src_ip=66.240.205.34",
+        "WAF_PORT_SWEEP scanner=unknown src_ip=198.51.100.91 allowlisted=false",
+        "EDGE_DNS_PROBE qtype=AXFR zone=cybercore.local src_ip=198.51.100.90",
+        "HONEYPOT_HIT service=cowrie_ssh action=banner_grab client_fingerprint=SSH-2.0-libssh",
+    ]
+    events = watch_canary_honeypot.filter_waf_lines(lines)
+    assert len(events) == 3
+    assert all("Shodan" not in ev["log"] for ev in events)
+    assert len(poll_preattack_cti.sample_events()) == 7
+    assert len(watch_canary_honeypot.sample_events()) == 5
+    assert len(poll_container_audit.sample_events()) == 12
+
+
+def test_docker_event_parser_maps_exec_oom_and_untrusted_image():
+    exec_ev = poll_container_audit.parse_docker_event(
+        '{"Type":"container","Action":"exec_start: /bin/sh","Actor":{"ID":"abc123456789","Attributes":{"image":"nginx:latest","name":"web"}}}'
+    )
+    assert exec_ev is not None
+    assert exec_ev["event_type"] == "container_admin_exec"
+
+    oom_ev = poll_container_audit.parse_docker_event(
+        '{"Type":"container","Action":"oom","Actor":{"ID":"def123456789","Attributes":{"image":"corp/api:v1","name":"api"}}}'
+    )
+    assert oom_ev is not None
+    assert oom_ev["event_type"] == "container_resource_dos"
+
+    untrusted_ev = poll_container_audit.parse_docker_event(
+        '{"Type":"container","Action":"start","Actor":{"ID":"ghi123456789","Attributes":{"image":"evil.registry.top/miner:latest","name":"miner"}}}'
+    )
+    assert untrusted_ev is not None
+    assert untrusted_ev["event_type"] == "container_untrusted_image"

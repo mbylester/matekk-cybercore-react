@@ -1,0 +1,44 @@
+title: Container Runtime Socket or Kubernetes ServiceAccount API Access
+id: 59650000-0000-4000-8000-000000005965
+rule_id: 5965
+description: Detects access to /var/run/docker.sock or Kubernetes serviceaccount token paths for container API credential harvesting or host escape.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1552/007/
+falsepositives:
+- Authorized cluster monitoring agents or CI runners requiring socket access.
+tags:
+- attack.t1552.007
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_api:
+    log|contains: CONTAINER_API_ACCESS
+  selection_path:
+    log|contains:
+    - /var/run/docker.sock
+    - /var/run/secrets/kubernetes.io/serviceaccount/token
+  condition: selection_api and selection_path
+mitre:
+  id: T1552.007
+  name: Container API
+required_fields:
+- log
+severity_rationale:
+- Access to docker.sock or Kubernetes serviceaccount tokens enables lateral movement across containers and cluster takeover.
+benign_explanations:
+- Approved monitoring or ingress controller pods.
+tuning:
+- Allowlist known system pods that legitimately read serviceaccount tokens.
+known_evasions:
+- Communicating over an exposed unauthenticated TCP Docker daemon port (2375) instead of the Unix socket.
+test_events:
+  positive: phase3.5965.positive
+  negative: phase3.5965.negative
+confidence_rationale: 'High precision on explicit docker.sock and K8s serviceaccount token access events.'

@@ -1,0 +1,44 @@
+title: Passive DNS MX Record Weaponization on Lookalike Domain
+id: 59350000-0000-4000-8000-000000005935
+rule_id: 5935
+description: Detects passive DNS observations showing MX or mail-infrastructure records configured on a lookalike domain, indicating email phishing readiness.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1596/001/
+falsepositives:
+- Parked domains using default registrar mail-forwarding records.
+tags:
+- attack.t1596.001
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_pdns:
+    log|contains: PASSIVE_DNS_ANOMALY
+  selection_mx:
+    log|contains:
+    - record_type=MX
+    - mx_target=
+  condition: selection_pdns and selection_mx
+mitre:
+  id: T1596.001
+  name: DNS/Passive DNS
+required_fields:
+- log
+severity_rationale:
+- Adding MX records to a lookalike domain strongly indicates active preparation for spearphishing or BEC.
+benign_explanations:
+- Defensive domain registrations with sinkhole MX records.
+tuning:
+- Exclude known registrar parking MX hosts.
+known_evasions:
+- Sending phishing from compromised legitimate mail servers instead of newly created domains.
+test_events:
+  positive: phase3.5935.positive
+  negative: phase3.5935.negative
+confidence_rationale: 'High precision: combining lookalike domain detection with MX record creation cuts parked-domain noise.'

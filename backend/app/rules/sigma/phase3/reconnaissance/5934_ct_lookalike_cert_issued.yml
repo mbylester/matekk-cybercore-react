@@ -1,0 +1,42 @@
+title: Certificate Transparency TLS Cert Issued for Lookalike Domain
+id: 59340000-0000-4000-8000-000000005934
+rule_id: 5934
+description: Detects public Certificate Transparency log entries where a TLS certificate is issued for a lookalike domain matching organization keywords.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1596/003/
+falsepositives:
+- Newly provisioned partner or staging certificates containing brand keywords.
+tags:
+- attack.t1596.003
+level: medium
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_ct:
+    log|contains: CT_CERT_LOG
+  selection_match:
+    log|contains: lookalike_match=true
+  condition: selection_ct and selection_match
+mitre:
+  id: T1596.003
+  name: Digital Certificates
+required_fields:
+- log
+severity_rationale:
+- Issuing a TLS certificate for a lookalike domain signals imminent phishing or HTTPS C2 weaponization.
+benign_explanations:
+- Partner portal certificates not yet registered in the official domain allowlist.
+tuning:
+- Exclude approved partner and subsidiary domains in poll_preattack_cti.py.
+known_evasions:
+- Using wildcard certificates on unrelated attacker domains.
+test_events:
+  positive: phase3.5934.positive
+  negative: phase3.5934.negative
+confidence_rationale: 'High precision: Certificate Transparency logs are authoritative for public TLS cert issuance.'

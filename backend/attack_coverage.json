@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-19",
+  "generated_at": "2026-11-23",
   "attack_version": "16",
   "domain": "enterprise-attack",
   "description": "Rule mappings from the live rule catalog. Coverage state also requires referenced tests and configured collector telemetry.",
@@ -4756,6 +4756,330 @@
       ]
     },
     {
+      "id": 5933,
+      "name": "Lookalike or Typosquat Domain Registered Targeting Brand",
+      "mitre": "T1583.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5934,
+      "name": "Certificate Transparency TLS Cert Issued for Lookalike Domain",
+      "mitre": "T1596.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5935,
+      "name": "Passive DNS MX Record Weaponization on Lookalike Domain",
+      "mitre": "T1596.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5936,
+      "name": "Newly Registered Domain Accessed via RDAP Age Check",
+      "mitre": "T1596.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5937,
+      "name": "Compromised or URLhaus-Flagged Domain Infrastructure Hit",
+      "mitre": "T1584.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5938,
+      "name": "Staged Phishing or Malware Link Target Detected",
+      "mitre": "T1608.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5939,
+      "name": "Exposed Secret or API Key Detected in Public Code Repository",
+      "mitre": "T1593.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5940,
+      "name": "External DNS Zone Transfer or ANY Query Enumeration Probe",
+      "mitre": "T1590.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5941,
+      "name": "Non-Allowlisted External Perimeter IP or Port Sweep",
+      "mitre": "T1590.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5942,
+      "name": "Honeypot or WAF Client-Configuration Fingerprinting Hit",
+      "mitre": "T1592.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5943,
+      "name": "Inbound Pretext or Information-Harvesting Phishing Link",
+      "mitre": "T1598.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5944,
+      "name": "Inbound Pretext or Reconnaissance Phishing Attachment",
+      "mitre": "T1598.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5945,
+      "name": "Leaked Organizational Credential Detected in Breach or Stealer Feed",
+      "mitre": "T1589.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5946,
+      "name": "Unauthorized Domain Property or SPF/DMARC Record Modification",
+      "mitre": "T1590.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5947,
+      "name": "External Firewall or VPN Appliance Enumeration Probe",
+      "mitre": "T1590.006",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5948,
+      "name": "External Edge Appliance Firmware Version Enumeration Probe",
+      "mitre": "T1592.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5949,
+      "name": "Automated Google-Dork or Sensitive-Path Web Scraping Detected",
+      "mitre": "T1593.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5950,
+      "name": "Dangling CDN CNAME or Subdomain Takeover Risk Detected",
+      "mitre": "T1596.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5951,
+      "name": "New External Exposure Observed in Public Scan Database Feed",
+      "mitre": "T1596.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5952,
+      "name": "Rogue or Newly Created Authoritative DNS Server for Lookalike Domain",
+      "mitre": "T1583.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5953,
+      "name": "Brand-Impersonating Phishing or C2 Hosted on Cloud Web Service",
+      "mitre": "T1583.006",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5954,
+      "name": "Brand-Targeted Malware Payload Uploaded to External Staging Host",
+      "mitre": "T1608.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5955,
+      "name": "Drive-by or Web-Skimmer Script Injection Detected on Perimeter Web Asset",
+      "mitre": "T1608.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5956,
+      "name": "Brand or Installer SEO-Poisoning Redirect URL Detected",
+      "mitre": "T1608.006",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5957,
+      "name": "Privileged or Host-Namespace Container Deployed",
+      "mitre": "T1610",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5958,
+      "name": "Container Image Built Locally on Host",
+      "mitre": "T1612",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5959,
+      "name": "Container and Cluster Resource Discovery Command",
+      "mitre": "T1613",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5960,
+      "name": "Suspicious Container Orchestration Job or CronJob Created",
+      "mitre": "T1053.007",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5961,
+      "name": "Container Started from Untrusted Registry Image",
+      "mitre": "T1204.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5962,
+      "name": "Interactive Shell or Admin Command Executed Inside Container",
+      "mitre": "T1609",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5963,
+      "name": "Running Container Committed or Implanted into Internal Image",
+      "mitre": "T1525",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5964,
+      "name": "Privileged Container ClusterRoleBinding or RBAC Role Assigned",
+      "mitre": "T1098.006",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5965,
+      "name": "Container Runtime Socket or Kubernetes ServiceAccount API Access",
+      "mitre": "T1552.007",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5966,
+      "name": "Container or Workload Application Access Token Stolen",
+      "mitre": "T1528",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5967,
+      "name": "Stolen Container or Workload Application Access Token Reused",
+      "mitre": "T1550.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5968,
+      "name": "Container Endpoint Denial of Service or OOM Resource Exhaustion",
+      "mitre": "T1499",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
       "id": 9201,
       "name": "Office execution followed by download and scheduled task",
       "mitre": "T1053.005",
@@ -5462,19 +5786,73 @@
         "Image",
         "log"
       ]
+    },
+    {
+      "id": 9231,
+      "name": "External perimeter IP sweep followed by remote service exploit or auth attack",
+      "mitre": "T1210",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9231,
+      "name": "External perimeter IP sweep followed by remote service exploit or auth attack",
+      "mitre": "T1590.005",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9232,
+      "name": "Lookalike TLS certificate issuance followed by inbound recon phishing link",
+      "mitre": "T1596.003",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9232,
+      "name": "Lookalike TLS certificate issuance followed by inbound recon phishing link",
+      "mitre": "T1598.001",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9233,
+      "name": "Privileged container deployed followed by container admin exec",
+      "mitre": "T1609",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9233,
+      "name": "Privileged container deployed followed by container admin exec",
+      "mitre": "T1610",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
     }
   ],
   "summary": {
-    "total_rules": 498,
-    "unique_techniques": 384,
+    "total_rules": 537,
+    "unique_techniques": 420,
     "total_techniques": 625,
-    "mapped_rules": 496,
+    "mapped_rules": 535,
     "unmapped_rules": 2,
     "invalid_mappings": [],
     "covered": 106,
     "telemetry_only": 0,
     "neither": 0,
-    "claimed_covered": 378,
+    "claimed_covered": 392,
     "test_referenced_covered": 106,
     "validated_covered": 106,
     "attack_validated": 0,
@@ -5483,10 +5861,10 @@
     "by_state": {
       "neither": 0,
       "telemetry_only": 0,
-      "rule_without_test": 258,
+      "rule_without_test": 272,
       "partial": 14,
       "covered": 106,
-      "telemetry_unassessed": 167,
+      "telemetry_unassessed": 153,
       "not_applicable": 80
     },
     "by_status": {
@@ -5494,8 +5872,8 @@
       "partial": 14,
       "rule_only": 0,
       "telemetry_only": 0,
-      "test_missing": 258,
-      "gap": 167,
+      "test_missing": 272,
+      "gap": 153,
       "not_applicable": 80
     },
     "by_tactic": {
@@ -5519,7 +5897,7 @@
         "total": 64,
         "out_of_scope": 0,
         "in_scope_total": 64,
-        "claimed_covered": 53,
+        "claimed_covered": 55,
         "validated_covered": 31,
         "fully_covered_percentage": 48.4
       },
@@ -5527,7 +5905,7 @@
         "total": 191,
         "out_of_scope": 0,
         "in_scope_total": 191,
-        "claimed_covered": 131,
+        "claimed_covered": 134,
         "validated_covered": 23,
         "fully_covered_percentage": 12.0
       },
@@ -5535,7 +5913,7 @@
         "total": 46,
         "out_of_scope": 0,
         "in_scope_total": 46,
-        "claimed_covered": 32,
+        "claimed_covered": 33,
         "validated_covered": 14,
         "fully_covered_percentage": 30.4
       },
@@ -5543,7 +5921,7 @@
         "total": 36,
         "out_of_scope": 0,
         "in_scope_total": 36,
-        "claimed_covered": 24,
+        "claimed_covered": 28,
         "validated_covered": 9,
         "fully_covered_percentage": 25.0
       },
@@ -5559,7 +5937,7 @@
         "total": 27,
         "out_of_scope": 0,
         "in_scope_total": 27,
-        "claimed_covered": 14,
+        "claimed_covered": 15,
         "validated_covered": 7,
         "fully_covered_percentage": 25.9
       },
@@ -5575,7 +5953,7 @@
         "total": 23,
         "out_of_scope": 0,
         "in_scope_total": 23,
-        "claimed_covered": 17,
+        "claimed_covered": 18,
         "validated_covered": 5,
         "fully_covered_percentage": 21.7
       },
@@ -5583,7 +5961,7 @@
         "total": 115,
         "out_of_scope": 0,
         "in_scope_total": 115,
-        "claimed_covered": 87,
+        "claimed_covered": 90,
         "validated_covered": 21,
         "fully_covered_percentage": 18.3
       },
@@ -5591,7 +5969,7 @@
         "total": 104,
         "out_of_scope": 0,
         "in_scope_total": 104,
-        "claimed_covered": 81,
+        "claimed_covered": 83,
         "validated_covered": 16,
         "fully_covered_percentage": 15.4
       },
@@ -5599,7 +5977,7 @@
         "total": 44,
         "out_of_scope": 35,
         "in_scope_total": 9,
-        "claimed_covered": 5,
+        "claimed_covered": 7,
         "validated_covered": 0,
         "fully_covered_percentage": 0.0
       },

@@ -1,0 +1,44 @@
+title: Container Image Built Locally on Host
+id: 59580000-0000-4000-8000-000000005958
+rule_id: 5958
+description: Detects local container image builds on a runtime host via Docker daemon events, which attackers use to evade registry image scanning.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1612/
+falsepositives:
+- Developer workstations or CI/CD build runners.
+tags:
+- attack.t1612
+level: medium
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_docker:
+    log|contains: DOCKER_AUDIT
+  selection_build:
+    log|contains:
+    - type=image action=build
+    - action=build
+  condition: selection_docker and selection_build
+mitre:
+  id: T1612
+  name: Build Image on Host
+required_fields:
+- log
+severity_rationale:
+- Building container images directly on production/runtime hosts bypasses CI/CD signing and registry vulnerability scanning.
+benign_explanations:
+- Dedicated CI/CD build nodes or local developer VMs.
+tuning:
+- Exclude dedicated CI/CD build-runner hostnames.
+known_evasions:
+- Building images with rootless podman/buildah outside the Docker daemon.
+test_events:
+  positive: phase3.5958.positive
+  negative: phase3.5958.negative
+confidence_rationale: 'High precision on Docker daemon image build events.'

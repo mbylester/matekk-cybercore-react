@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import socket
 import time
 import urllib.error
 import urllib.parse
@@ -244,7 +245,12 @@ def poll_crt_sh(
 def post_events(events: list[dict[str, Any]], ingest_url: str, api_key: str) -> int:
     if not events:
         return 0
-    headers = {"Content-Type": "application/json"}
+    host = socket.gethostname()
+    headers = {
+        "Content-Type": "application/json",
+        "agent-id": host,
+        "hostname": host,
+    }
     if api_key:
         headers["X-API-Key"] = api_key
     body = json.dumps(events).encode("utf-8")

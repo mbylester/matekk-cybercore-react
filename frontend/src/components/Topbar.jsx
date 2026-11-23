@@ -14,15 +14,41 @@ import { useConsoleSettings } from "../context/ConsoleSettings.jsx";
 function UtcClock() {
   const [t, setT] = useState(new Date());
   const { settings } = useConsoleSettings();
-  useEffect(() => { const i = setInterval(() => setT(new Date()), 1000); return () => clearInterval(i); }, []);
+  useEffect(() => {
+    let timer;
+    const updateClock = () => {
+      const now = new Date();
+      setT(now);
+      timer = window.setTimeout(updateClock, 1000 - (now.getTime() % 1000) + 10);
+    };
+    const syncClock = () => {
+      window.clearTimeout(timer);
+      updateClock();
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") syncClock();
+    };
+
+    syncClock();
+    window.addEventListener("focus", syncClock);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", syncClock);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, []);
   const time = new Intl.DateTimeFormat("en-US", {
-    timeZone: "UTC", hour: "2-digit", minute: "2-digit", second: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", timeZoneName: "short",
     ...(settings.clockFormat === "12h" ? { hour12: true } : { hourCycle: "h23" })
+  }).format(t);
+  const date = new Intl.DateTimeFormat("en-CA", {
+    year: "numeric", month: "2-digit", day: "2-digit"
   }).format(t);
   return (
     <Box sx={{ display: { xs: "none", md: "block" }, fontFamily: "ui-monospace, Consolas, monospace", fontSize: 12, color: colors.textDim, textAlign: "right", lineHeight: 1.3 }}>
-      <Box sx={{ color: colors.accent, fontWeight: 700 }}>{time} UTC</Box>
-      <Box sx={{ fontSize: 10.5, color: colors.textFaint }}>{t.toISOString().slice(0, 10)}</Box>
+      <Box component="time" dateTime={t.toISOString()} sx={{ color: colors.accent, fontWeight: 700 }}>{time}</Box>
+      <Box sx={{ fontSize: 10.5, color: colors.textFaint }}>{date}</Box>
     </Box>
   );
 }

@@ -1,0 +1,71 @@
+title: Clear Persistence Artifacts (Tasks, Services, or Run Keys)
+id: 57750000-0000-4000-8000-000000005775
+rule_id: 5775
+description: Detects deletion of scheduled tasks, Windows services, or Run keys via CLI tools from scripts or user-writable paths to remove attacker persistence traces.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1070/009/
+falsepositives:
+- Authorized software uninstallers cleaning up scheduled tasks or services.
+tags:
+- attack.t1070.009
+level: medium
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: process_creation
+detection:
+  selection_del:
+    EventID:
+    - '4688'
+    - '1'
+    CommandLine|contains:
+    - 'schtasks /delete'
+    - 'schtasks.exe /delete'
+    - 'sc delete'
+    - 'sc.exe delete'
+    - 'reg delete'
+    - Unregister-ScheduledTask
+    - Remove-ItemProperty
+    - Remove-Service
+  selection_scope:
+    CommandLine|contains:
+    - \CurrentVersion\Run
+    - ' /f'
+    - ' /tn '
+    - ' delete '
+    - -Confirm:$false
+    - -TaskName
+  selection_parent:
+    ParentImage|contains:
+    - \Users\
+    - \Temp\
+    - \ProgramData\
+    - \powershell.exe
+    - \pwsh.exe
+    - \cmd.exe
+  condition: selection_del and selection_scope and selection_parent
+mitre:
+  id: T1070.009
+  name: Clear Persistence
+required_fields:
+- EventID
+- CommandLine
+- ParentImage
+severity_rationale:
+- Operators remove temporary scheduled tasks, services, or Run keys at the end of an engagement to evade forensic triage.
+benign_explanations:
+- Uninstallers or IT cleanup scripts removing obsolete tasks.
+tuning:
+- Correlate via rule 9217 (following execution/evasion) for ~90%+ precision.
+known_evasions:
+- Deleting persistence via WMI/COM or Win32 APIs without schtasks/sc/reg.
+test_events:
+  positive: phase3.5775.positive
+  negative: phase3.5775.negative
+confidence_rationale: 'Medium standalone (~75%), ~90% when correlated with prior execution (9217).'

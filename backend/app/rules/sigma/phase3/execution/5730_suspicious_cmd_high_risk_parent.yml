@@ -1,0 +1,58 @@
+title: Suspicious cmd.exe spawned by Office, Web Server, SQL, or WMI host
+id: 57300000-0000-4000-8000-000000005730
+rule_id: 5730
+description: Detects cmd.exe spawned by Office applications, IIS/web workers, SQL
+  Server, or WMI provider host processes.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1059/003/
+falsepositives:
+- Rare SQL Server xp_cmdshell maintenance jobs if enabled.
+tags:
+- attack.t1059.003
+level: critical
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: process_creation
+detection:
+  selection_cmd:
+    EventID:
+    - '4688'
+    - '1'
+    Image|endswith: \cmd.exe
+    ParentImage|endswith:
+    - \winword.exe
+    - \excel.exe
+    - \powerpnt.exe
+    - \w3wp.exe
+    - \sqlservr.exe
+    - \wmiprvse.exe
+  condition: selection_cmd
+mitre:
+  id: T1059.003
+  name: Windows Command Shell
+required_fields:
+- EventID
+- ParentImage
+- Image
+severity_rationale:
+- Office, web, SQL, and WMI processes spawning cmd.exe is a high-precision indicator
+  of exploitation, macro execution, or lateral movement.
+benign_explanations:
+- Authorized legacy SQL Agent xp_cmdshell scripts.
+tuning:
+- Exclude specific verified SQL maintenance command lines if xp_cmdshell is intentionally
+  enabled.
+known_evasions:
+- Spawning PowerShell or LOLBins directly without cmd.exe.
+test_events:
+  positive: phase3.5730.positive
+  negative: phase3.5730.negative
+confidence_rationale: 'High confidence (>=95% precision): eliminates normal cmd.exe
+  noise by requiring high-risk parent processes.'

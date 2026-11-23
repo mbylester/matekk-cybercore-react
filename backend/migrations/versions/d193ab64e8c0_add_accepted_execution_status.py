@@ -16,6 +16,8 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
+    if op.get_bind().dialect.name == "sqlite":
+        return
     op.drop_constraint("ck_soar_executions_status", "soar_executions", type_="check")
     op.create_check_constraint(
         "ck_soar_executions_status",
@@ -26,6 +28,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    if op.get_bind().dialect.name == "sqlite":
+        return
     op.drop_constraint("ck_soar_executions_status", "soar_executions", type_="check")
     op.create_check_constraint(
         "ck_soar_executions_status",

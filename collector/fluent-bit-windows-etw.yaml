@@ -1,0 +1,51 @@
+service:
+  flush: 5
+  daemon: off
+  log_level: info
+  http_server: on
+  http_listen: 127.0.0.1
+  http_port: 2021
+  health_check: on
+  storage.metrics: on
+  storage.path: collector/storage-etw
+  storage.sync: normal
+  storage.checksum: on
+  storage.backlog.mem_limit: 20M
+  storage.keep.rejected: on
+
+pipeline:
+  inputs:
+    - name: tail
+      tag: windows.silketw
+      path: C:/cybercore-agent/silketw.json
+      path_key: log_file
+      refresh_interval: 2
+      read_from_head: false
+      db: silketw-lab.sqlite
+      storage.type: filesystem
+
+  filters:
+    - name: record_modifier
+      match: windows.silketw
+      record:
+        - source log
+        - platform windows
+        - channel windows-silketw
+
+  outputs:
+    - name: http
+      match: "*"
+      host: ${SIEM_HOST}
+      port: ${SIEM_PORT}
+      uri: /api/events/fluent-bit
+      format: json
+      json_date_key: timestamp
+      json_date_format: double
+      workers: 1
+      net.keepalive_idle_timeout: 2s
+      retry_limit: false
+      storage.total_limit_size: 1G
+      header:
+        - X-API-Key ${SIEM_KEY}
+        - agent-id ${HOSTNAME}
+        - hostname ${HOSTNAME}

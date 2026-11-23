@@ -179,6 +179,14 @@ that a source emits every field needed by every rule.
 The default source set also includes `windows-events` for Setup, the legacy
 Windows PowerShell channel, and Application events; optional FIM/process JSONL
 inputs are not included unless separately configured.
+The scheduled source-health monitor defaults to a 60-second interval and raises
+persisted Operations-page alerts for stale/silent sources or required-field
+completeness below 95% after at least 10 sampled events. Configure
+`DETECTION_SOURCE_HEALTH_INTERVAL_SECONDS`,
+`DETECTION_SOURCE_MIN_FIELD_COMPLETENESS`, and
+`DETECTION_SOURCE_MIN_FIELD_SAMPLE_COUNT` to tune these thresholds. Unknown
+sources in a truncated sample do not open or resolve alerts; transition history
+is retained for 90 days.
 
 Runtime evaluation latency and throughput are bounded, process-local rolling
 metrics and do not aggregate across API workers. Correlation-state memory is a

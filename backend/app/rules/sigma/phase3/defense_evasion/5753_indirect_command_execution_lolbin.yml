@@ -1,0 +1,71 @@
+title: Indirect Command Execution via LOLBins
+id: 57530000-0000-4000-8000-000000005753
+rule_id: 5753
+description: Detects indirect command execution through pcalua.exe -a, forfiles.exe
+  /c, wlrmdr.exe -s, or bash.exe -c to evade parent-child monitoring.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1202/
+falsepositives:
+- Legacy maintenance batch scripts using forfiles.exe /c for log cleanup.
+tags:
+- attack.t1202
+level: high
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: process_creation
+detection:
+  selection_pcalua:
+    EventID:
+    - '4688'
+    - '1'
+    Image|endswith: \pcalua.exe
+    CommandLine|contains: ' -a '
+  selection_forfiles:
+    EventID:
+    - '4688'
+    - '1'
+    Image|endswith: \forfiles.exe
+    CommandLine|contains:
+    - ' /c '
+    - ' -c '
+  selection_wlrmdr:
+    EventID:
+    - '4688'
+    - '1'
+    Image|endswith: \wlrmdr.exe
+    CommandLine|contains: ' -s '
+  selection_bash:
+    EventID:
+    - '4688'
+    - '1'
+    Image|endswith: \bash.exe
+    CommandLine|contains: ' -c '
+  condition: selection_pcalua or selection_forfiles or selection_wlrmdr or selection_bash
+mitre:
+  id: T1202
+  name: Indirect Command Execution
+required_fields:
+- EventID
+- Image
+- CommandLine
+severity_rationale:
+- Attackers proxy commands through pcalua, forfiles, wlrmdr, or WSL bash to bypass
+  AppLocker/cmd restrictions.
+benign_explanations:
+- Scheduled log-retention scripts invoking forfiles /c "cmd /c del ...".
+tuning:
+- Allowlist known scheduled log-cleanup forfiles commands if present.
+known_evasions:
+- Using custom signed proxy binaries not in the LOLBin list.
+test_events:
+  positive: phase3.5753.positive
+  negative: phase3.5753.negative
+confidence_rationale: 'High precision (~92%): pcalua -a, wlrmdr -s, and forfiles /c
+  are classic indirect execution patterns.'

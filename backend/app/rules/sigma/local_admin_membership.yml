@@ -6,12 +6,13 @@ status: testing
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: medium
-references: []
+references:
+  - https://attack.mitre.org/techniques/T1098/
 falsepositives:
   - Authorized administration or software maintenance matching the behavior.
 tags:
+  - attack.t1098
   - attack.t1098.007
-
 level: high
 logsource:
   product: windows
@@ -24,8 +25,8 @@ detection:
     MemberName|re: '.+'
   condition: selection
 mitre:
-  id: T1098.007
-  name: Additional Local or Domain Groups
+  id: T1098
+  name: Account Manipulation
 required_fields:
   - EventID
   - SubjectUserName

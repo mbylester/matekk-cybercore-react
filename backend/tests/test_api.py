@@ -70,7 +70,7 @@ def test_health_requires_redis_worker_when_queue_is_enabled(monkeypatch):
 
 def test_agent_reads_allow_authenticated_analysts(monkeypatch):
     monkeypatch.setattr(routes.database, "get_agents", lambda: [{"agent_id": "a1"}])
-    monkeypatch.setattr(routes.database, "get_alerts", lambda *args: [{"id": 1}])
+    monkeypatch.setattr(routes.database, "get_alerts", lambda *args, **kwargs: [{"id": 1}])
 
     assert client.get("/api/detection/agents").json() == [{"agent_id": "a1"}]
     assert client.get("/api/detection/alerts").json() == [{"id": 1}]
@@ -277,10 +277,12 @@ def test_fluent_bit_ingestion_enqueues_normalized_events(monkeypatch):
             return "1700000000001-0"
 
     queue = QueueStub()
+    ingested_counts = []
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
     monkeypatch.setattr(routes, "REDIS_EVENT_QUEUE_ENABLED", True)
     monkeypatch.setattr(routes, "get_event_queue", lambda: queue)
     monkeypatch.setattr(routes, "ping_redis", lambda _client: True)
+    monkeypatch.setattr(routes, "record_ingest", ingested_counts.append)
 
     response = client.post(
         "/api/events/fluent-bit",
@@ -299,6 +301,7 @@ def test_fluent_bit_ingestion_enqueues_normalized_events(monkeypatch):
     assert queued_payload["events"][0]["log"] == "queued fluent event"
     assert queued_fields["agent_id"] == "fluent-agent"
     assert queued_fields["hostname"] == "fluent-host"
+    assert ingested_counts == [1]
 
 
 def test_fluent_bit_ingestion_trims_processed_history_before_capacity_check(monkeypatch):
@@ -352,8 +355,10 @@ def test_fluent_bit_ingestion_normalizes_all_event_types(monkeypatch):
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
     touched = []
     saved = []
+    ingested_counts = []
     monkeypatch.setattr(routes.database, "touch_agent", lambda *args: touched.append(args))
     monkeypatch.setattr(detection_engine, "save_alert", lambda *args: saved.append(args))
+    monkeypatch.setattr(routes, "record_ingest", ingested_counts.append)
 
     response = client.post(
         "/api/events/fluent-bit",
@@ -365,7 +370,6 @@ def test_fluent_bit_ingestion_normalizes_all_event_types(monkeypatch):
         json=[
             {
                 "timestamp": 1_800_000_000,
-                "platform": "linux",
                 "message": "Failed password for demo from 192.0.2.89",
                 "level": "warning",
             },
@@ -391,6 +395,7 @@ def test_fluent_bit_ingestion_normalizes_all_event_types(monkeypatch):
     assert response.status_code == 200
     assert response.json()["received"] == 3
     assert touched == [("fluent-agent", "fluent-host")]
+    assert ingested_counts == [3]
     pass
 
 
@@ -650,6 +655,52 @@ def test_normalize_firewall_json_and_w3c_records():
     assert w3c["event_time"] == datetime(2026, 10, 24, 10, tzinfo=timezone.utc).timestamp()
     assert key_value["action"] == "BLOCK"
     assert key_value["dst_ip"] == "198.51.100.21"
+
+
+def test_normalize_linux_kernel_firewall_logs_for_inbound_scan_detection():
+    event = normalize_event(
+        {
+            "source": "log",
+            "source_type": "firewall",
+            "platform": "generic",
+            "channel": "linux-firewall",
+            "timestamp": "2026-10-24T10:00:00Z",
+            "message": (
+                "CYBERCORE_SCAN IN=eth0 OUT= MAC=aa:bb SRC=192.0.2.10 "
+                "DST=198.51.100.20 LEN=60 PROTO=TCP SPT=51000 DPT=443"
+            ),
+        }
+    )
+
+    assert event["source_type"] == "firewall"
+    assert event["parser_name"] == "linux_firewall_kernel"
+    assert event["src_ip"] == "192.0.2.10"
+    assert event["dst_ip"] == "198.51.100.20"
+    assert event["src_port"] == 51000
+    assert event["dst_port"] == 443
+    assert event["protocol"] == "TCP"
+    assert event["direction"] == "RECEIVE"
+
+
+def test_normalize_linux_ufw_kernel_firewall_log():
+    event = normalize_event(
+        {
+            "source": "log",
+            "source_type": "firewall",
+            "platform": "generic",
+            "channel": "linux-firewall",
+            "message": (
+                "[UFW BLOCK] IN=eth0 OUT= MAC=aa:bb SRC=192.0.2.10 "
+                "DST=198.51.100.20 LEN=60 PROTO=TCP SPT=51000 DPT=443"
+            ),
+        }
+    )
+
+    assert event["parser_name"] == "linux_firewall_kernel"
+    assert event["action"] == "blocked"
+    assert event["direction"] == "RECEIVE"
+    assert event["src_ip"] == "192.0.2.10"
+    assert event["dst_port"] == 443
 
 
 def test_normalize_fluent_bit_windows_firewall_w3c_parser_record():

@@ -6,11 +6,12 @@ status: testing
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: medium
-references: []
+references:
+  - https://attack.mitre.org/techniques/T1059/
 falsepositives:
   - Authorized administration or software maintenance matching the behavior.
-tags: []
-
+tags:
+  - attack.t1059
 level: medium
 logsource:
   product: windows
@@ -37,6 +38,9 @@ detection:
       - '\wscript.exe'
     CommandLine|re: '.+'
   condition: office_parent and script_child
+mitre:
+  id: T1059
+  name: Command and Scripting Interpreter
 required_fields:
   - EventID
   - ParentImage
@@ -48,10 +52,8 @@ required_fields:
   - ParentProcessId
   - ProcessGuid
   - ParentProcessGuid
-severity_rationale: "Medium heuristic: Office-to-script-host ancestry is suspicious context but is not proof of malicious execution."
+severity_rationale: "Medium: Office applications spawning script interpreters is a common phishing macro execution pattern."
 benign_explanations:
-  - Approved macros and Office add-ins may start script hosts.
-  - Document conversion and enterprise automation may use command shells.
+  - Approved Office add-ins or enterprise automation macros.
 tuning:
-  - Validate expected parent paths, publishers, users, and business workflows against a labeled baseline.
-  - Keep Sysmon Event ID 1 and Security Event ID 4688 process creation auditing enabled.
+  - Allowlist signed add-in parent command lines and known administrative document templates.

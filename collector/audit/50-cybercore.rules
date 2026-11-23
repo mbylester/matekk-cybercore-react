@@ -1,0 +1,18 @@
+# Account, persistence, audit-control, and process-execution telemetry for
+# CyberCore's Linux detections. Process execution rules are high-volume and
+# can record command arguments; use only in the isolated lab.
+-w /etc/passwd -p wa -k cybercore_account
+-w /etc/shadow -p rwa -k cybercore_account
+-w /etc/group -p wa -k cybercore_group
+-w /etc/gshadow -p wa -k cybercore_group
+-w /etc/cron.d -p wa -k cybercore_cron
+-w /etc/crontab -p wa -k cybercore_cron
+-w /var/spool/cron -p wa -k cybercore_cron
+-w /etc/systemd/system -p wa -k cybercore_systemd
+-w /usr/sbin/auditctl -p x -k cybercore_auditctl
+-w /usr/sbin/augenrules -p x -k cybercore_auditctl
+-w /etc/audit -p wa -k cybercore_audit_config
+-a always,exit -F arch=b64 -S execve,execveat -F exe=/usr/bin/nmap -k cybercore_nmap
+-a always,exit -F arch=b32 -S execve,execveat -F exe=/usr/bin/nmap -k cybercore_nmap
+-a always,exit -F arch=b64 -S execve,execveat -k cybercore_process
+-a always,exit -F arch=b32 -S execve,execveat -k cybercore_process

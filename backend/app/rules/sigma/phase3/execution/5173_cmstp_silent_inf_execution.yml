@@ -1,0 +1,48 @@
+title: CMSTP launched with a silent INF
+id: 94c1925f-3ddb-4933-b76c-8a5ae10a6bcc
+rule_id: 5173
+description: Detects CMSTP process creation with an INF file and a silent-install switch.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1218/003/
+falsepositives:
+  - Approved connection profile installation may invoke CMSTP with an INF file.
+tags:
+  - attack.t1218.003
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: process_creation
+detection:
+  selection:
+    EventID: '1'
+    Image|endswith: \cmstp.exe
+    CommandLine|contains: '.inf'
+  silent:
+    CommandLine|contains:
+      - /s
+      - -s
+  condition: selection and silent
+mitre:
+  id: T1218.003
+  name: CMSTP
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+severity_rationale:
+  - Silent CMSTP execution with a supplied INF can install a connection profile without normal user interaction.
+benign_explanations:
+  - Authorized network profile and legacy application installers may use CMSTP.
+tuning:
+  - Review the INF location and contents, parent process, user, signer, and deployment authorization.
+known_evasions:
+  - CMSTP execution through other switches or telemetry without command-line fields is not detected.
+test_events:
+  positive: phase5.5173.positive
+  negative: phase5.5173.negative
+confidence_rationale: Medium confidence because the process and silent INF arguments are specific, but approved installers can use them.

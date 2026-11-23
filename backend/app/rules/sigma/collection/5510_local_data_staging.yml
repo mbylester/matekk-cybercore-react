@@ -1,0 +1,51 @@
+title: Repeated Archive or Data Writes to Local Staging Paths
+id: 5de5ac08-6513-4f13-8a3c-a654b3535510
+rule_id: 5510
+description: Correlates repeated archive or data-file creation by one process in common local staging directories.
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1074/001/
+  - https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon
+tags:
+  - attack.t1074.001
+  - attack.t1074
+level: medium
+logsource:
+  product: windows
+  service: sysmon
+  category: file_event
+detection:
+  selection:
+    EventID: '11'
+    TargetFilename|re: '^[A-Za-z]:\\(Windows\\Temp|Users\\Public|ProgramData|Users\\[^\\]+\\AppData\\Local\\Temp)\\.*\.(zip|7z|rar|cab|tar|gz|dat|csv|txt)$'
+    ProcessGuid|re: '.+'
+  condition: selection
+correlation:
+  field: ProcessGuid
+  count: 4
+  timeframe: 5m
+mitre:
+  id: T1074.001
+  name: Local Data Staging
+required_fields:
+  - EventID
+  - TargetFilename
+  - ProcessGuid
+  - Image
+severity_rationale:
+  - Multiple archive or data-file writes into common staging paths may indicate local aggregation but need read and process context.
+benign_explanations:
+  - Backup agents, installers, software updates, browsers, developer build systems, and approved RMM tools.
+falsepositives:
+  - Backup, patching, browser-cache, developer-build, and endpoint-management workflows.
+tuning:
+  - Enable Sysmon Event 11; baseline process signer and host role. Pair with 4663 read telemetry to establish collection-before-stage behavior.
+known_evasions:
+  - Single-file staging, custom extensions, other directories, fileless collection, and filtered Sysmon paths evade this threshold.
+test_events:
+  positive: collection.5510.positive
+  negative: collection.5510.negative
+confidence_rationale: Low confidence because Event 11 is a file-create event and does not establish file content or preceding collection.

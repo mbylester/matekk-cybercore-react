@@ -44,13 +44,7 @@ Create `backend\.env` (do not commit it) with your project values:
 ```dotenv
 DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:PORT/postgres
 SIEM_KEY=replace-with-a-long-random-secret
-EVENT_READ_KEY=replace-with-a-different-long-random-secret
-EVENT_RETENTION_DAYS=30
 ```
-
-Keep `EVENT_READ_KEY` separate from the collector's `SIEM_KEY`. The collector
-key only permits ingestion; the read key grants access to retained raw events
-and should only be given to trusted investigation tooling.
 
 Use the exact database host, port, username, and database from your Supabase
 connection settings. URL-encode special characters in the password. Keep this
@@ -64,14 +58,6 @@ updating it separately, use:
 ```powershell
 python -m pip install "psycopg[binary]"
 ```
-
-Bundled dashboard demo/reference data is copied into PostgreSQL's
-`application_state` document the first time a dashboard endpoint reads it.
-Subsequent updates to mutable dashboard settings are saved there and survive
-backend restarts. This is persistence for the prototype UI; simulated
-integrations, playbook runs, and host-isolation controls do not perform actions
-in external products. Static dashboard metrics and threat-intelligence/map
-examples are still sample data rather than live telemetry.
 
 ## Database migrations
 
@@ -98,6 +84,15 @@ python -m alembic -c backend\alembic.ini upgrade heads
 python -m alembic -c backend\alembic.ini current
 ```
 
+Migration `d7a4c91f8e20` recreates missing detection-rule state tables even if
+an older database already recorded the lifecycle revision.
+Migration `e8b5d2a7c913` aligns the PostgreSQL alert-confidence column with the
+runtime string values. Migration `f1a6c8d93042` disables broad firewall-drop
+rule 5023 in `dev`, `test`, and `prod`; raw firewall events continue to be
+ingested and searchable. These migrations preserve existing alerts and
+events. They do not replay Redis dead-letter batches; inspect those
+separately after resolving a processing failure.
+
 The initial migration is `30e912bf5eb7_initial_schema.py`. Later migrations add
 persistent alert status, the `ingested_events` table, the
 `application_state` table, and case workflow history/evidence support. Apply
@@ -116,8 +111,7 @@ python -m uvicorn app.main:app --app-dir backend --reload --port 8000
 
 Check API liveness, dependency readiness, and API documentation:
 
-- Liveness: `http://localhost:8000/health` (HTTP 200 means FastAPI is responding; inspect `database_available`, `queue.redis_available`, and `queue.worker_alive` for dependencies)
-- Readiness: `http://localhost:8000/ready` (HTTP 200 means PostgreSQL and any enabled queue are ready; otherwise HTTP 503)
+- Health: `http://localhost:8000/health`
 - Interactive Swagger UI: `http://localhost:8000/docs`
 - OpenAPI schema: `http://localhost:8000/openapi.json`
 
@@ -125,10 +119,54 @@ The React development server proxies `/api` requests to FastAPI. Dashboard
 routes are generally under `/api`; detection routes are under
 `/api/detection`.
 
+### Run the isolated synthetic attack demo
+
+The simulator generates clearly labeled synthetic events and alerts; it does
+not send traffic to a source or target. Keep its data separate from the
+Compose PostgreSQL database by running the API with a dedicated SQLite file.
+From the repository root, use one terminal for the API:
+
+```powershell
+$simulationDb = Join-Path (Get-Location) "backend\simulation-demo.sqlite"
+$env:DATABASE_URL = "sqlite:///$($simulationDb -replace '\\','/')"
+$env:SIMULATED_ATTACKS_ENABLED = "true"
+$env:REDIS_EVENT_QUEUE_ENABLED = "false"
+python -m uvicorn app.main:app --app-dir backend --port 8001
+```
+
+In a second terminal, start the frontend pointed at that API:
+
+```powershell
+$env:FASTAPI_TARGET = "http://127.0.0.1:8001"
+npm --prefix frontend run dev -- --host 127.0.0.1 --port 5174
+```
+
+Open `http://localhost:5174` and sign in through the local Keycloak service.
+The simulator starts automatically and emits a synthetic detection cycle
+every five minutes. Its first cycle runs shortly after the API starts. The
+Alerts page hides synthetic alerts by default; enable **Include synthetic test
+alerts** to view the generated detections. One rotating scenario simulates an
+unattributed credential-file access event with no source IP, so its alert is
+displayed as an unknown source. The five attributable scenarios use distinct
+TEST-NET documentation source addresses and label PC-06 (`172.16.20.3`) as
+their simulated target; no network traffic is sent to any of these addresses.
+The SQLite file is ignored by Git and is independent of the Compose PostgreSQL
+database. Stop both development servers with `Ctrl+C`.
+
 ### Analyst login and API authorization
 
-Start the local Keycloak service and create a Keycloak user with the `analyst`
-or `admin` realm role. Configure these values in `backend\.env`:
+For local development, copy the Keycloak bootstrap template, replace its
+placeholder password, and start the identity service from the repository root:
+
+```powershell
+Copy-Item .env.keycloak.example .env.keycloak
+notepad .env.keycloak
+docker compose --profile identity up -d keycloak
+```
+
+Sign in to the Keycloak admin console at `http://localhost:8081` with the
+bootstrap credentials, then create a user in the `cybercore` realm and grant
+the `analyst` or `admin` realm role. Configure these values in `backend\.env`:
 
 ```dotenv
 OIDC_ISSUER_URL=http://localhost:8081/realms/cybercore
@@ -165,6 +203,22 @@ are ordered newest first, with pages of up to 50 records. Event retention uses
 `EVENT_RETENTION_DAYS`; alert retention is not currently automated. A
 `source_type` filter applies to event records, so alerts are excluded when it
 is set.
+
+The Alerts page lists rule-matched detections rather than all collected logs.
+Source tabs separate alerts with an IP from those without one; an “unknown
+source” label means no source IP was recorded and does not identify an
+attacker. The alert detail view presents structured matched fields and
+correlation context, with the original evidence available in an expandable
+section. Search (SIEM) remains the place to inspect retained raw events.
+
+The firewall scan correlations use inbound events normalized with
+`Direction=RECEIVE`: rule 5209 requires nine distinct destination IPs from one
+source within five minutes, and rule 5210 requires five distinct destination
+ports. These thresholds indicate scan-like activity, not a confirmed attack;
+they require target-side firewall logs to be collected and forwarded. Rule
+5141 detects `nmap.exe` process creation on a monitored Windows endpoint from
+Sysmon Event ID 1 or Security Event ID 4688. It does not detect a phone's
+remote scan merely because that scan targets the endpoint.
 
 Example request for the previous 24 hours:
 
@@ -207,7 +261,14 @@ Use the consumer group's `lag` and `pending` values to assess outstanding work.
 
 The Compose Redis service is a local development instance without
 authentication or a persistent data volume. Do not expose it publicly or rely
-on it for production durability. Install development/test dependencies with:
+on it for production durability.
+
+Failed event batches can be retried and eventually moved to the event
+dead-letter stream. A schema fix or API restart does not automatically replay
+dead-letter entries. Preserve the stream, inspect the recorded failure reason,
+and only replay events through an approved, deduplicated recovery process.
+
+Install development/test dependencies with:
 
 ```powershell
 python -m pip install -r backend\requirements-dev.txt
@@ -226,7 +287,7 @@ Set the same `SIEM_KEY` value in the shell where you run the test request. Do
 not put this key in frontend code or commit it:
 
 ```powershell
-$env:SIEM_KEY = "test123"
+$env:SIEM_KEY = "your-local-test-key"
 $body = @{
     agent_id = "endpoint-001"
     hostname = "workstation-01"
@@ -349,9 +410,8 @@ checksums and its health-check endpoint, retries transient output errors
 without a retry limit, and exposes local health, metrics, and storage endpoints
 on `127.0.0.1:2020`. Set `MATEKK_ROOT` to the repository root before starting
 Fluent Bit; the FIM and process tail inputs use it to build absolute Windows
-paths using native Windows separators and enable UTF-8 path handling. The tail
-inputs refresh their file globs every two seconds so newly created JSONL files
-are detected promptly. The output
+paths using native Windows separators. The tail inputs refresh their file globs
+every two seconds so newly created JSONL files are detected promptly. The output
 queue is capped at 1 GiB. At capacity, Fluent Bit discards the oldest queued
 chunks to make room; this bounded queue is outage protection, not an unlimited
 durable queue. Rejected chunks are kept under the storage directory for
@@ -390,11 +450,63 @@ and permissions before broadening the Security filter.
 
 ## Install and run the Fluent Bit collector (Linux)
 
-The Linux profile is `collector/fluent-bit-linux.yaml`. It tails
+The host profile is `collector/fluent-bit-linux.yaml`. It tails
 `/var/log/auth.log` and `/var/log/secure` when present, plus
 `/var/log/audit/audit.log`. The auth/syslog lines are parsed by the backend;
-auditd records are retained as raw log messages. The profile does not collect
-Linux process telemetry or file-integrity events.
+auditd records are retained as raw log messages. Linux process execution is
+collected through auditd rather than a separate process agent.
+
+For a Linux host using systemd journald, the Compose `collector` profile runs
+`fluent-bit-linux` with `collector/fluent-bit-linux-docker.yaml`. It reads only
+new journal entries with the `auth` or `authpriv` syslog facility, using
+read-only journal mounts. To enable auditd telemetry, install auditd and the
+CyberCore audit rules on the host:
+
+```bash
+sudo ./collector/setup-auditd.sh
+```
+
+For inbound network-scan telemetry, the Linux host must also produce firewall
+logs. If nftables is available, install the optional CyberCore log-only rule:
+
+```bash
+sudo ./collector/setup-nftables-logging.sh
+```
+
+This installs a dedicated nftables input chain and a systemd unit to restore it
+at boot. It logs new inbound TCP/UDP connections on non-loopback interfaces with
+the `CYBERCORE_SCAN` prefix, capped at 10 records per minute with a 20-packet
+burst. The chain has no drop/reject rules and does not change the verdicts of
+other firewall chains. Fluent Bit forwards these kernel journal records as
+firewall events; the backend normalizes their source, destination, ports, and
+direction for firewall scan correlations such as rule 5210, which requires
+five distinct destination ports from one source within five minutes. No
+firewall logging source is active until this host-side setup is run with root
+privileges.
+
+The rules record metadata for reads of `/etc/shadow` and `/etc/gshadow`,
+changes to cron and systemd service configuration, and execution of audit
+control tools. They also watch `/etc/passwd` and `/etc/group` for account
+creation, account-state, and local group changes, which feed Linux rules
+5142–5144. Syscall rules also record process execution arguments for Linux
+command-based detections, including the Linux counterparts added for portable
+discovery, execution, persistence, impact, and defense-evasion behaviors. This
+is high-volume and may record sensitive command arguments; enable it only in
+the isolated lab. Audit rules record metadata, not file contents. The setup
+script installs the rules in `/etc/audit/rules.d/50-cybercore.rules`, enables
+auditd, loads the rules, and prints the audit subsystem status.
+
+After auditd is active, start or recreate the collector:
+
+```bash
+docker compose --profile identity --profile monitoring --profile collector up -d
+```
+
+The collector uses read-only mounts for the journal and `/var/log/audit`, and
+persists its journal/audit cursors. It needs a local-only `collector/.env`
+containing `SIEM_KEY` equal to the backend's key. General file-integrity
+telemetry is not collected by this setup. Review auditd's status and Fluent
+Bit's `HTTP status=200` logs before relying on coverage.
 
 Run Fluent Bit on a Linux host with the required environment variables set
 through the host's secret/service manager: `SIEM_HOST`, `SIEM_KEY`, and
@@ -696,8 +808,6 @@ disk failure, and lost responses can still cause loss or duplicates.
 | --- | --- | --- | --- |
 | `GET` | `/health` | API health | None |
 | `GET` | `/api/health` | API health alias | None |
-| `GET` | `/ready` | Dependency readiness; HTTP 503 if PostgreSQL or an enabled Redis queue is unavailable | None |
-| `GET` | `/api/ready` | Readiness alias | None |
 | `POST` | `/api/events` | Submit an agent event batch | `X-API-Key` |
 | `POST` | `/api/events/fluent-bit` | Ingest Fluent Bit JSON event records | `X-API-Key`, `agent-id`, `hostname` |
 | `GET` | `/api/events/normalized` | Read retained normalized and mapped OCSF events | `X-Event-Read-Key` |
@@ -711,6 +821,8 @@ disk failure, and lost responses can still cause loss or duplicates.
 | `GET` | `/api/cases` | Cases from PostgreSQL | Analyst/admin Bearer token |
 | `POST` | `/api/cases` | Create a persistent case | Analyst/admin Bearer token |
 | `PATCH` | `/api/cases/{id}` | Persist case status, owner, or note changes | Analyst/admin Bearer token |
+| `PUT` | `/api/cases/{id}/mitigation-checklist` | Save case recovery checklist and analyst progress | Analyst/admin Bearer token |
+| `POST` | `/api/cases/{id}/recover` | Mark fully recovered only after all checklist steps are complete and the analyst confirms | Analyst/admin Bearer token |
 | `GET` | `/api/cases/{id}/history` | Read case history and audit events | Analyst/admin Bearer token |
 | `POST` | `/api/cases/{id}/evidence` | Add an HTTP(S) evidence reference | Analyst/admin Bearer token |
 | `GET` | `/api/audit` | Read the latest identity-attributed workflow audit events | Analyst/admin Bearer token |
@@ -744,6 +856,10 @@ return HTTP 410.
 5. Refresh the app or restart the backend and confirm the case, linked alert,
    evidence, and history remain. `/api/audit` returns the latest global events
    for an authenticated analyst/admin.
+6. In the case details, generate the mitigation checklist, update each item as
+   work is verified, and select **Mark fully recovered** only after every item
+   is complete. Confirm the dialog; the checklist is guidance only and does not
+   execute host, account, or network actions.
 
 History is recorded from the migration onward; existing cases and alerts are
 not backfilled with historical status changes or actor identities.

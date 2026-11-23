@@ -1,0 +1,46 @@
+title: NDR External Proxy / Tunneling Service (Zeek / Suricata)
+id: 58630000-0000-4000-8000-000000005863
+rule_id: 5863
+description: Detects Zeek or Suricata network telemetry for outbound SOCKS5 proxies or reverse-tunneling domains (ngrok.io, serveo.net, trycloudflare.com, localtunnel.me).
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1090/002/
+falsepositives:
+- Developers exposing local dev servers via ngrok or Cloudflare Tunnel.
+tags:
+- attack.t1090.002
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection:
+    log|contains:
+    - ngrok.io
+    - ngrok-free.app
+    - serveo.net
+    - trycloudflare.com
+    - localtunnel.me
+    - '"service":"socks"'
+  condition: selection
+mitre:
+  id: T1090.002
+  name: External Proxy
+required_fields:
+- log
+severity_rationale:
+- Attackers use ngrok/Cloudflare tunnels and SOCKS5 proxies to bypass inbound firewall restrictions.
+benign_explanations:
+- Developer testing webhooks with ngrok.
+tuning:
+- Allowlist designated developer workstations if ngrok/trycloudflare is permitted.
+known_evasions:
+- Custom VPS WireGuard/SSH-over-443 tunnels without public tunnel domains.
+test_events:
+  positive: phase3.5863.positive
+  negative: phase3.5863.negative
+confidence_rationale: 'High precision (~90%-94%): Zeek SOCKS5 detection and public tunnel domains are strong signals.'

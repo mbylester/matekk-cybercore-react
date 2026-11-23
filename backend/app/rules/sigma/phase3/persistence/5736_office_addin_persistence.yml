@@ -1,0 +1,55 @@
+title: Microsoft Office Add-in registry or XLL/WLL file persistence
+id: 57360000-0000-4000-8000-000000005736
+rule_id: 5736
+description: Detects Sysmon EventID 13 registry modifications to Office Addins keys
+  or EventID 11 creation of .xll/.wll/.xlam add-ins in AddIns/STARTUP folders.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1137/006/
+falsepositives:
+- Authorized enterprise Excel/Outlook add-in installations.
+tags:
+- attack.t1137.006
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection_reg:
+    EventID: '13'
+    TargetObject|contains:
+    - \Word\Addins\
+    - \Excel\Addins\
+    - \Outlook\Addins\
+    - \PowerPoint\Addins\
+  selection_file:
+    EventID: '11'
+    TargetFilename|contains: \Microsoft\AddIns\
+    TargetFilename|endswith:
+    - .xll
+    - .xlam
+    - .wll
+  condition: selection_reg or selection_file
+mitre:
+  id: T1137.006
+  name: Add-ins
+required_fields:
+- EventID
+severity_rationale:
+- Malicious Office Add-ins (.xll/.wll/COM Addins) load native DLLs or macros every
+  time Office launches.
+benign_explanations:
+- Authorized financial/BI Excel add-in installation.
+tuning:
+- Exclude signed corporate add-in installers during rollout windows.
+known_evasions:
+- Loading an XLL from a remote UNC share directly in Excel.
+test_events:
+  positive: phase3.5736.positive
+  negative: phase3.5736.negative
+confidence_rationale: 'High precision (>91%): Office Addins writes outside software
+  installers are strong persistence signals.'

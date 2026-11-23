@@ -2,6 +2,11 @@
   "realm": "cybercore",
   "enabled": true,
   "displayName": "Matekk CyberCore (Local)",
+  "eventsEnabled": true,
+  "eventsExpiration": 86400,
+  "eventsListeners": ["jboss-logging"],
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": true,
   "roles": {
     "realm": [
       {
@@ -22,6 +27,48 @@
       }
     ]
   },
+  "users": [
+    {
+      "username": "admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "SOC",
+      "lastName": "Admin",
+      "email": "admin@cybercore.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "CyberCore2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "admin",
+        "analyst",
+        "approver",
+        "viewer"
+      ]
+    },
+    {
+      "username": "analyst",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "analyst@localhost",
+      "firstName": "CyberCore",
+      "lastName": "Analyst",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "matekk-local-2026",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "analyst",
+        "admin"
+      ]
+    }
+  ],
   "clients": [
     {
       "clientId": "cybercore-web",

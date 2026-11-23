@@ -17,15 +17,48 @@ def _env_int(name: str, default: int) -> int:
     return value
 
 
-load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+backend_dir = Path(__file__).resolve().parents[2]
+BACKEND_ROOT = backend_dir
+load_dotenv(backend_dir / ".env")
 
-API_KEY = os.getenv("SIEM_KEY") or os.getenv("API_KEY")
+
+def _env_bool(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    return str(raw).strip().lower() in {"1", "true", "yes", "on"}
+
+API_KEY = os.getenv("SIEM_KEY") or os.getenv("API_KEY", "")
 EVENT_READ_KEY = os.getenv("EVENT_READ_KEY", "")
 DATABASE_URL = os.getenv("DATABASE_URL")
+USING_DEFAULT_DATABASE = not DATABASE_URL
+if USING_DEFAULT_DATABASE:
+    DATABASE_URL = f"sqlite:///{(backend_dir / 'cybercore.sqlite').as_posix()}"
+DETECTION_ENVIRONMENTS = frozenset({"dev", "test", "prod"})
+DETECTION_ENVIRONMENT = os.getenv("DETECTION_ENVIRONMENT", "dev").strip().casefold()
+if DETECTION_ENVIRONMENT not in DETECTION_ENVIRONMENTS:
+    raise ValueError(
+        "DETECTION_ENVIRONMENT must be one of: dev, test, prod"
+    )
 OIDC_ISSUER_URL = os.getenv("OIDC_ISSUER_URL", "").rstrip("/")
 OIDC_AUDIENCE = os.getenv("OIDC_AUDIENCE", "")
-OIDC_JWKS_URL = os.getenv("OIDC_JWKS_URL", "").rstrip("/")
+OIDC_JWKS_URL = os.getenv("OIDC_JWKS_URL", "").strip().rstrip("/")
+CORS_ALLOW_ORIGINS = tuple(
+    origin.strip()
+    for origin in os.getenv("CORS_ALLOW_ORIGINS", "").split(",")
+    if origin.strip()
+)
+DEMO_AUTH = _env_bool("DEMO_AUTH", not (OIDC_ISSUER_URL and OIDC_AUDIENCE))
+DEMO_AUTH_USERNAME = os.getenv("DEMO_AUTH_USERNAME", "demo-user").strip() or "demo-user"
+DEMO_AUTH_ROLES = tuple(
+    role.strip().lower()
+    for role in os.getenv("DEMO_AUTH_ROLES", "").split(",")
+    if role.strip()
+)
 ABUSEIPDB_API_KEY = os.getenv("ABUSEIPDB_API_KEY", "")
+ALERT_CREATED_WORKFLOWS_ENABLED = os.getenv(
+    "ALERT_CREATED_WORKFLOWS_ENABLED", "false"
+).strip().lower() in {"1", "true", "yes", "on"}
 SHUFFLE_WEBHOOK_URL = os.getenv("SHUFFLE_WEBHOOK_URL", "")
 SHUFFLE_WEBHOOK_TOKEN = os.getenv("SHUFFLE_WEBHOOK_TOKEN", "")
 SHUFFLE_API_URL = os.getenv("SHUFFLE_API_URL", "")
@@ -34,11 +67,18 @@ SHUFFLE_ORG_ID = os.getenv("SHUFFLE_ORG_ID", "")
 SOAR_PUBLIC_API_BASE_URL = os.getenv("SOAR_PUBLIC_API_BASE_URL", "").rstrip("/")
 SOAR_ENCRYPTION_KEY = os.getenv("SOAR_ENCRYPTION_KEY", "")
 SOAR_CALLBACK_SECRET = os.getenv("SOAR_CALLBACK_SECRET", "")
-DB_PATH = os.getenv("DB_PATH", "alert.db")
+DB_PATH = os.getenv("DB_PATH", str(BACKEND_ROOT / "cybercore.sqlite"))
 EVENT_RETENTION_DAYS = _env_int("EVENT_RETENTION_DAYS", 30)
-if EVENT_RETENTION_DAYS < 1:
-    raise ValueError("EVENT_RETENTION_DAYS must be at least 1")
+_simulation_setting = os.getenv(
+    "SIMULATED_ATTACKS_ENABLED", "true" if USING_DEFAULT_DATABASE else "false"
+).strip().lower()
+if _simulation_setting not in {"1", "true", "yes", "on", "0", "false", "no", "off"}:
+    raise ValueError("SIMULATED_ATTACKS_ENABLED must be a boolean value")
+SIMULATED_ATTACKS_ENABLED = _simulation_setting in {"1", "true", "yes", "on"}
+if SIMULATED_ATTACKS_ENABLED and not DATABASE_URL.startswith("sqlite:"):
+    raise ValueError("Synthetic attack simulation is restricted to SQLite databases")
 OCSF_DEVICE_TYPE_ID = _env_int("OCSF_DEVICE_TYPE_ID", 2)
+
 if OCSF_DEVICE_TYPE_ID not in range(1, 16):
     raise ValueError("OCSF_DEVICE_TYPE_ID must be a valid OCSF endpoint type ID (1-15)")
 

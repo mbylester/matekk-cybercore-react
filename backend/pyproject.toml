@@ -22,6 +22,7 @@ dependencies = [
     "boto3>=1.35,<2.0",
     "prometheus-client>=0.21,<1.0",
     "python-multipart>=0.0.20,<1.0",
+    "manuf>=1.1.5,<2.0",
 ]
 
 [project.optional-dependencies]
@@ -38,4 +39,5 @@ include = ["app*"]
 exclude = ["app.tests*"]
 
 [tool.pytest.ini_options]
-cache_dir = "../soar-pytest-cache"
+cache_dir = ".pytest_cache"
+pythonpath = ["."]

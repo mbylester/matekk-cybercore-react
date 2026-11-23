@@ -9,6 +9,12 @@ __pycache__/
 .env.keycloak
 /backend/monitoring/prometheus/metrics-token.local
 .DS_Store
+# local application data
+backend/data/*.db*
+backend/data/attacker-history.json
+backend/uploads/
+backend/cybercore.sqlite.backup-*
+
 collector/storage/
 /storage/
 collector/data/*.jsonl

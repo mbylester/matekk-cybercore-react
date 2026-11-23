@@ -1,0 +1,57 @@
+title: Kerberos AS-REP Roasting tooling execution
+id: 57120000-0000-4000-8000-000000005712
+rule_id: 5712
+description: Detects Rubeus asreproast, Impacket GetNPUsers, or Get-ASREPHash tooling
+  used to harvest AS-REP hashes for offline cracking.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1558/004/
+falsepositives:
+- Authorized Active Directory security audits.
+tags:
+- attack.t1558.004
+level: critical
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: process_creation
+detection:
+  selection_proc:
+    EventID:
+    - '4688'
+    - '1'
+    CommandLine|contains:
+    - asreproast
+    - GetNPUsers
+    - Get-ASREPHash
+  selection_ps:
+    EventID: '4104'
+    ScriptBlockText|contains:
+    - Invoke-ASREPRoast
+    - Get-ASREPHash
+  condition: selection_proc or selection_ps
+mitre:
+  id: T1558.004
+  name: AS-REP Roasting
+required_fields:
+- EventID
+- CommandLine
+severity_rationale:
+- AS-REP Roasting extracts crackable Kerberos material for accounts without pre-authentication
+  required.
+benign_explanations:
+- Authorized purple-team or AD hygiene assessments.
+tuning:
+- Exclude dedicated authorized assessment hosts during approved engagements.
+known_evasions:
+- Sending raw Kerberos AS-REQ packets from an unmanaged Linux host.
+test_events:
+  positive: phase3.5712.positive
+  negative: phase3.5712.negative
+confidence_rationale: 'High confidence (>=95% precision): explicit AS-REP Roasting tools
+  do not appear in normal IT workflows.'

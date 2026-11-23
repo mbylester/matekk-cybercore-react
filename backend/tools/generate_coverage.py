@@ -29,7 +29,7 @@ GAP_CSV_COLUMNS = (
 
 def build_gap_csv(coverage: dict[str, Any]) -> str:
     output = io.StringIO(newline="")
-    writer = csv.writer(output)
+    writer = csv.writer(output, lineterminator="\n")
     writer.writerow(GAP_CSV_COLUMNS)
     for technique in coverage["techniques"]:
         if technique["status"] == "fully_covered":

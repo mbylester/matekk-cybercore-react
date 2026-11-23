@@ -59,8 +59,8 @@ def build_perimeter_event(
 ) -> dict[str, Any]:
     event: dict[str, Any] = {
         "timestamp": _utc_now(),
-        "source": "log",
-        "source_type": "waf_honeypot",
+        "source": "firewall",
+        "source_type": "firewall",
         "platform": "generic",
         "channel": "firewall",
         "hostname": hostname,

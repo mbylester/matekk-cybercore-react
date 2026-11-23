@@ -1,0 +1,42 @@
+title: Payload Execution Guardrail Condition Check
+id: 60210000-0000-4000-8000-000000006021
+rule_id: 6121
+description: Detects Execution Guardrails (T1480) from live CyberCore YARA/NDR/IdP/endpoint telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1480/
+falsepositives:
+- Authorized administrative or testing activity matching the telemetry pattern.
+tags:
+- attack.t1480
+level: medium
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: ENDPOINT_GUARDRAIL
+  selection_ind:
+    log|contains: guardrail_gate=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1480
+  name: Execution Guardrails
+required_fields:
+- log
+severity_rationale:
+- 'Execution Guardrails (T1480) indicates active adversarial tradecraft.'
+benign_explanations:
+- Authorized red-team or administrative maintenance.
+tuning:
+- Exclude approved maintenance hosts or authorized testing tools.
+known_evasions:
+- Low-and-slow execution below detection thresholds.
+test_events:
+  positive: phase3.6121.positive
+  negative: phase3.6121.negative
+confidence_rationale: 'High precision when paired with structured telemetry markers.'

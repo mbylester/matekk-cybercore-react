@@ -162,9 +162,12 @@ def test_checked_in_correlation_rules_validate():
         9231,
         9232,
         9233,
+        9234,
+        9235,
+        9236,
     }
     by_id = {rule["id"]: rule for rule in rules}
-    for rid in (9203, 9204, 9205, 9206, 9207, 9208, 9209, 9210, 9211, 9212, 9213, 9214, 9216, 9217, 9218, 9219, 9220, 9221, 9222, 9223, 9224, 9225, 9226, 9227, 9228, 9229, 9230, 9231, 9232, 9233):
+    for rid in (9203, 9204, 9205, 9206, 9207, 9208, 9209, 9210, 9211, 9212, 9213, 9214, 9216, 9217, 9218, 9219, 9220, 9221, 9222, 9223, 9224, 9225, 9226, 9227, 9228, 9229, 9230, 9231, 9232, 9233, 9234, 9235, 9236):
         assert by_id[rid]["within_seconds"] == 1200
 
 
@@ -249,3 +252,18 @@ def test_collection_read_then_stage_sequences_9224_9225_9226():
     signals_9233 = engine.observe_rule(5962, "UBUNTU-01", 10120, _event("exec_ctr"), synthetic=False)
     assert [s.rule_id for s in signals_9233] == [9233]
     assert signals_9233[0].mitre == ("T1610", "T1609")
+
+    engine.observe_rule(5972, "NDR-01", 11000, _event("knock"), synthetic=False)
+    signals_9234 = engine.observe_rule(5975, "NDR-01", 11120, _event("tls_c2"), synthetic=False)
+    assert [s.rule_id for s in signals_9234] == [9234]
+    assert signals_9234[0].mitre == ("T1205.001", "T1573")
+
+    engine.observe_rule(5994, "WKSTN-20", 12000, _event("stage_rem"), synthetic=False)
+    signals_9235 = engine.observe_rule(5982, "WKSTN-20", 12120, _event("chunk_exfil"), synthetic=False)
+    assert [s.rule_id for s in signals_9235] == [9235]
+    assert signals_9235[0].mitre == ("T1074.002", "T1030")
+
+    engine.observe_rule(6108, "WKSTN-21", 13000, _event("driveby"), synthetic=False)
+    signals_9236 = engine.observe_rule(6107, "WKSTN-21", 13120, _event("hijack"), synthetic=False)
+    assert [s.rule_id for s in signals_9236] == [9236]
+    assert signals_9236[0].mitre == ("T1189", "T1185")

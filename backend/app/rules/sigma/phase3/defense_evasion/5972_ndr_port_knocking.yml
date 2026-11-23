@@ -1,0 +1,42 @@
+title: NDR Sequential Closed-Port Knocking Detected
+id: 59720000-0000-4000-8000-000000005972
+rule_id: 5972
+description: Detects Port Knocking (T1205.001) from live CyberCore NDR/endpoint telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1205/001/
+falsepositives:
+- Authorized administrative or testing activity matching the telemetry pattern.
+tags:
+- attack.t1205.001
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: NDR_PORT_KNOCK
+  selection_ind:
+    log|contains: knock_sequence=confirmed
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1205.001
+  name: Port Knocking
+required_fields:
+- log
+severity_rationale:
+- 'Port Knocking (T1205.001) indicates active adversarial tradecraft.'
+benign_explanations:
+- Authorized red-team or administrative maintenance.
+tuning:
+- Exclude approved maintenance hosts or authorized testing tools.
+known_evasions:
+- Low-and-slow execution below detection thresholds.
+test_events:
+  positive: phase3.5972.positive
+  negative: phase3.5972.negative
+confidence_rationale: 'High precision when paired with structured NDR/endpoint telemetry markers.'

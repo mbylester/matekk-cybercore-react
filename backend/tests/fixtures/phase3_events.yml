@@ -8191,6 +8191,654 @@ events:
     source: firewall
     source_type: firewall
     log: DOCKER_AUDIT action=die container=api-worker exitCode=0
+  phase3.5969.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_FLOOD flood_type=direct_syn_udp mitre=T1498.001
+  phase3.5969.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_TRAFFIC_NORMAL flood_type=none
+  phase3.5970.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_AMPLIFICATION amplification_ratio=high mitre=T1498.002
+  phase3.5970.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_DNS_NORMAL amplification_ratio=normal
+  phase3.5971.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_SIGNALING signal_seq=matched mitre=T1205
+  phase3.5971.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_CONN_NORMAL signal_seq=none
+  phase3.5972.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_PORT_KNOCK knock_sequence=confirmed mitre=T1205.001
+  phase3.5972.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_SCAN_SINGLE knock_sequence=false
+  phase3.5973.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_DYN_DNS fast_flux=true mitre=T1568
+  phase3.5973.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_DNS_CACHE fast_flux=false
+  phase3.5974.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_DGA_DNS dga_entropy=high mitre=T1568.003
+  phase3.5974.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_DNS_STD dga_entropy=low
+  phase3.5975.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_TLS_ANOMALY self_signed_c2=true mitre=T1573
+  phase3.5975.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_TLS_VALID self_signed_c2=false
+  phase3.5976.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_WEB_C2 c2_pattern=dead_drop_resolver mitre=T1102.001
+  phase3.5976.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_WEB_NORMAL c2_pattern=none
+  phase3.5977.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_WEB_C2 c2_pattern=bidirectional_api mitre=T1102.002
+  phase3.5977.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_API_NORMAL c2_pattern=none
+  phase3.5978.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_WEB_C2 c2_pattern=one_way_beacon mitre=T1102.003
+  phase3.5978.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_WEBHOOK_NORMAL c2_pattern=none
+  phase3.5979.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_C2_FALLBACK fallback_switch=true mitre=T1008
+  phase3.5979.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_CONN_RETRY fallback_switch=false
+  phase3.5980.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_C2_MULTISTAGE stage2_c2=confirmed mitre=T1104
+  phase3.5980.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_HTTP_NORMAL stage2_c2=false
+  phase3.5981.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_EXFIL_SCHED periodic_beacon=true mitre=T1029
+  phase3.5981.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_BACKUP_SYNC periodic_beacon=false
+  phase3.5982.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_EXFIL_CHUNK fixed_chunk_split=true mitre=T1030
+  phase3.5982.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_UPLOAD_NORMAL fixed_chunk_split=false
+  phase3.5983.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_EXFIL_ENC symmetric_enc_non_c2=true mitre=T1048.001
+  phase3.5983.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_SSH_NORMAL symmetric_enc_non_c2=false
+  phase3.5984.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_C2_ENCODED encoded_payload=true mitre=T1132
+  phase3.5984.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_HTTP_PLAIN encoded_payload=false
+  phase3.5985.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_C2_ENCODED encoding=base64_hex_c2 mitre=T1132.001
+  phase3.5985.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_API_JSON encoding=normal
+  phase3.5986.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_C2_ENCODED encoding=custom_xor_c2 mitre=T1132.002
+  phase3.5986.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_BINARY_OK encoding=normal
+  phase3.5987.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ENDPOINT_LNK_SMUGGLE suspicious_icon_target=true mitre=T1027.012
+  phase3.5987.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ENDPOINT_LNK_NORMAL suspicious_icon_target=false
+  phase3.5988.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: YARA_FILE_MASQUERADE magic_mismatch=true mitre=T1036.008
+  phase3.5988.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: YARA_FILE_CHECK magic_mismatch=false
+  phase3.5989.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ENDPOINT_PPID_SPOOF broken_tree=true mitre=T1036.009
+  phase3.5989.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ENDPOINT_PROC_NORMAL broken_tree=false
+  phase3.5990.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: YARA_TOOL_TAMPER indicators_stripped=true mitre=T1027.005
+  phase3.5990.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: YARA_BUILD_CHECK indicators_stripped=false
+  phase3.5991.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ETW_DYN_API_RESOLVE api_resolve=GetProcAddress mitre=T1027.007
+  phase3.5991.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ETW_APP_LOAD api_resolve=normal
+  phase3.5992.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ENDPOINT_USB_DROP removable_exec_drop=true mitre=T1091
+  phase3.5992.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ENDPOINT_USB_MOUNT removable_exec_drop=false
+  phase3.5993.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ENDPOINT_USB_EXFIL bulk_usb_copy=true mitre=T1052
+  phase3.5993.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ENDPOINT_USB_READ bulk_usb_copy=false
+  phase3.5994.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ENDPOINT_REMOTE_STAGE remote_stage=true mitre=T1074.002
+  phase3.5994.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ENDPOINT_FILE_SYNC remote_stage=false
+  phase3.5995.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ENDPOINT_DISK_WIPE wipe_action=raw_disk_overwrite mitre=T1561
+  phase3.5995.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ENDPOINT_DISK_CHECK wipe_action=none
+  phase3.5996.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ENDPOINT_OS_EXHAUST os_exhaustion=true mitre=T1499.001
+  phase3.5996.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ENDPOINT_OS_HEALTH os_exhaustion=false
+  phase3.5997.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ENDPOINT_SVC_EXHAUST svc_exhaustion=true mitre=T1499.002
+  phase3.5997.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ENDPOINT_SVC_OK svc_exhaustion=false
+  phase3.5998.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ENDPOINT_APP_EXHAUST app_exhaustion=true mitre=T1499.003
+  phase3.5998.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ENDPOINT_APP_OK app_exhaustion=false
+  phase3.5999.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ENDPOINT_WIN_ENUM window_enum=true mitre=T1010
+  phase3.5999.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ENDPOINT_GUI_OK window_enum=false
+  phase3.6000.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ENDPOINT_LOC_DISCOVERY geoip_lookup=true mitre=T1614
+  phase3.6000.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ENDPOINT_TZ_SYNC geoip_lookup=false
+  phase3.6101.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ETW_PE_INJECTION pe_hollowing=true mitre=T1055.002
+  phase3.6101.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ETW_PROC_CREATE pe_hollowing=false
+  phase3.6102.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ETW_ANTI_DEBUG debugger_check=true mitre=T1622
+  phase3.6102.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ETW_DEBUG_LOG debugger_check=false
+  phase3.6103.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: AD_DOMAIN_LOGON domain_anomaly=true mitre=T1078.002
+  phase3.6103.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: AD_LOGON_NORMAL domain_anomaly=false
+  phase3.6104.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: AD_DC_SHADOW rogue_dc_spn=true mitre=T1207
+  phase3.6104.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: AD_DC_SYNC rogue_dc_spn=false
+  phase3.6105.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: DEPLOY_TOOL_EXEC unexpected_shell_spawn=true mitre=T1072
+  phase3.6105.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: DEPLOY_TOOL_PATCH unexpected_shell_spawn=false
+  phase3.6106.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: M365_MAILBOX_ENUM bulk_mailbox_list=true mitre=T1087.003
+  phase3.6106.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: M365_MAILBOX_VIEW bulk_mailbox_list=false
+  phase3.6107.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: BROWSER_HIJACK remote_debug_port=true mitre=T1185
+  phase3.6107.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: BROWSER_LAUNCH remote_debug_port=false
+  phase3.6108.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: BROWSER_DRIVEBY browser_exploit_drop=true mitre=T1189
+  phase3.6108.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: BROWSER_DOWNLOAD_OK browser_exploit_drop=false
+  phase3.6109.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: REPO_BULK_EXPORT bulk_wiki_export=true mitre=T1213
+  phase3.6109.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: REPO_PAGE_VIEW bulk_wiki_export=false
+  phase3.6110.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: PKG_INSTALL_SCRIPT untrusted_postinst=true mitre=T1546.016
+  phase3.6110.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: PKG_APT_UPGRADE untrusted_postinst=false
+  phase3.6111.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: FIM_BINARY_TAMPER hash_mismatch=true mitre=T1554
+  phase3.6111.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: FIM_SCAN_OK hash_mismatch=false
+  phase3.6112.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: CODE_SIGN_ABUSE rogue_cert_sign=true mitre=T1553.002
+  phase3.6112.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: CODE_SIGN_VALID rogue_cert_sign=false
+  phase3.6113.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: SOCKET_FILTER_LOAD unauthorized_bpf=true mitre=T1205.002
+  phase3.6113.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: SOCKET_FILTER_STD unauthorized_bpf=false
+  phase3.6114.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: EVASION_VM_CHECK sandbox_probe=true mitre=T1497
+  phase3.6114.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: SYS_INVENTORY_OK sandbox_probe=false
+  phase3.6115.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: EVASION_USER_IDLE idle_input_probe=true mitre=T1497.002
+  phase3.6115.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: UI_SESSION_OK idle_input_probe=false
+  phase3.6116.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: EVASION_TIME_CHECK time_skew_probe=true mitre=T1497.003
+  phase3.6116.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: TIMER_SYNC_OK time_skew_probe=false
+  phase3.6117.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: YARA_VBA_STOMP pcode_mismatch=true mitre=T1564.007
+  phase3.6117.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: YARA_OFFICE_SCAN pcode_mismatch=false
+  phase3.6118.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_APP_EXPLOIT_DOS crash_exploit=true mitre=T1499.004
+  phase3.6118.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: NDR_HTTP_OK crash_exploit=false
+  phase3.6119.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: IDP_COOKIE_REPLAY anomalous_cookie_replay=true mitre=T1606.001
+  phase3.6119.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: IDP_SESSION_OK anomalous_cookie_replay=false
+  phase3.6120.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: SAAS_MSG_PHISH external_lure_link=true mitre=T1566.003
+  phase3.6120.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: SAAS_MSG_NORMAL external_lure_link=false
+  phase3.6121.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ENDPOINT_GUARDRAIL guardrail_gate=true mitre=T1480
+  phase3.6121.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ENDPOINT_ENV_OK guardrail_gate=false
+  phase3.6122.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ENDPOINT_ENV_KEYING env_key_probe=true mitre=T1480.001
+  phase3.6122.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: ENDPOINT_CFG_READ env_key_probe=false
 version: 1
 description: Synthetic normalized events for Sigma unit tests, including benign
   near misses; not attack-validation evidence.

@@ -1,7 +1,7 @@
 # Detection Capability Gap Register
 
 Status: **Open — gaps documented; closure requires the evidence listed below**
-Evidence snapshot: **2026-11-02**
+Evidence snapshot: **2026-11-23**
 ATT&CK reference: Enterprise v14.1, pinned to STIX revision
 `a877bf5144c5188b102eb035a8959ff68feddd7b`
 
@@ -11,8 +11,9 @@ The detection capability has a working rule lifecycle, correlation, local
 threat-intelligence matching, evaluation harness, and operations dashboard.
 Those are implementation claims, not proof of production efficacy or SLO
 attainment. The largest remaining gaps are independent detection validation,
-telemetry feasibility/deployment evidence, refreshed coverage exports, and
-representative multi-worker performance testing.
+telemetry feasibility/deployment evidence, and representative multi-worker
+performance testing. The machine-readable coverage exports were regenerated
+from the current catalog for this snapshot.
 
 Prevalence cannot currently be used to rank gaps: no representative production
 event baseline or technique prevalence measurement is available. The priorities
@@ -23,15 +24,15 @@ readiness, not by observed attack frequency.
 
 | Measure | Current evidence | What it does not establish |
 |---|---:|---|
-| Loaded runtime rule IDs | 100 | Rule efficacy |
-| Runtime rules mapped to a valid ATT&CK v14.1 technique | 98; 2 unmapped | Whether the mapping is sufficiently specific for every alert |
-| Techniques with a mapped rule (claimed) | 65 / 625 (10.4%) | A successful detection |
-| Techniques with a rule, named test reference, and configured telemetry | 53 / 625 (8.5%) | Successful endpoint collection or detection quality |
+| Loaded runtime rule IDs | 521 | Rule efficacy |
+| Runtime rules mapped to a valid ATT&CK v14.1 technique | 519; 2 unmapped; 0 invalid mappings | Whether each mapping is sufficiently specific for every alert |
+| Techniques with a mapped rule (claimed) | 379 / 625 (60.6%); includes 80 marked out of telemetry scope | A successful detection or relevant in-scope coverage |
+| Techniques with a rule, named test reference, and configured telemetry | 296 / 625 (47.4%) | Successful endpoint collection or detection quality |
 | Techniques independently validated by a reviewed evaluation | 0 / 625 | Any production precision, recall, or detection-rate claim |
-| Techniques marked telemetry-unassessed | 559 | That telemetry is absent; feasibility has not been established |
-| Rule-bearing techniques without named test references | 12 | That no test exists outside the catalog |
-| Sigma catalog validator | 108 rules; 22 pre-existing metadata/fixture findings | Operational deployment, test efficacy, or collector health |
-| Rules runnable in checked-in profiles | Default 61; Windows lab 58; Linux 34 | That those profiles are deployed or receiving complete events |
+| Techniques marked telemetry-unassessed | 166 | That telemetry is absent; feasibility has not been established |
+| Rule-bearing techniques without named test references | 0 | That named fixtures prove detection efficacy |
+| Sigma catalog validator | 471 rules; 0 validation errors | Operational deployment, test efficacy, or collector health |
+| Rules runnable in checked-in profiles | Default 409; Windows lab 200; Linux 54 | That those profiles are deployed or receiving complete events |
 
 Coverage denominator and technique statuses come from the current runtime
 catalog summary in [PHASE7_OPERATIONS.md](./PHASE7_OPERATIONS.md). Sigma
@@ -39,22 +40,20 @@ profile counts come from `backend/tools/validate_rules.py`; they describe
 checked-in collector configurations. Runtime and Sigma inventories are
 separate measures and are not interchangeable.
 
-The original Phase 1 JSON matrix and Navigator layer describe the historical
-baseline, not the expanded catalog. Keep that baseline for comparison, but do
-not present it as a current export. The Phase 1 report's baseline figures are
-intentionally different from this current snapshot.
+The JSON matrix, Navigator layer, and gap CSV are generated from the current
+runtime catalog and pinned ATT&CK v14.1 reference. Phase 1 reports retain their
+historical baseline figures for comparison and are not current exports.
 
 ## Ranked gaps
 
 | Priority | Gap | Evidence and impact | Closure evidence |
 |---|---|---|---|
 | **P0** | No independent detection efficacy evidence | Validated coverage is 0. No representative, labeled, non-synthetic evaluation has established TP/FP/FN, precision, recall, false-positive rate, or time-to-detect. Synthetic fixtures verify predicates only. | Reviewed Windows/Sysmon and Linux/auditd emulations plus representative benign data replayed through normal ingestion; publish per-rule and per-technique metrics, samples, provenance, and review sign-off. |
-| **P0** | Technique-specific telemetry feasibility is largely unknown | 559 techniques are `telemetry-unassessed`. Configured collector profiles are not proof that sources are deployed, healthy, or complete. Only 53 techniques meet the catalog-level rule/test-reference/configured-telemetry condition. | Assess each prioritized technique against deployed sources, required fields, event IDs, and field quality; mark unsupported, feasible, or validated with evidence and environment scope. |
-| **P0** | Current machine-readable coverage exports are stale | The Phase 1 matrix and Navigator layer are historical baseline artifacts; current coverage is available in the runtime catalog/dashboard, not those exports. | Regenerate JSON and Navigator layer from the current catalog and pinned ATT&CK v14.1 data; verify counts match the API and label claimed, test-referenced, and independently validated status separately. |
+| **P0** | Technique-specific telemetry feasibility is largely unknown | 166 techniques are `telemetry-unassessed`. Configured collector profiles are not proof that sources are deployed, healthy, or complete. 296 techniques now meet the catalog-level rule/test-reference/configured-telemetry condition. | Assess each prioritized technique against deployed sources, required fields, event IDs, and field quality; mark unsupported, feasible, or validated with evidence and environment scope. |
 | **P1** | Production performance SLOs are unverified | No representative sustained 5,000 EPS, p99 <50 ms, <2 GB worker RSS, or <5-second end-to-end alert-delivery test has been run. Existing metrics are process-local; correlation-state memory is a shallow estimate. | Run a production-like multi-worker Redis Streams-to-alert load test; report throughput, p50/p95/p99 end-to-end latency, worker RSS, delivery time, loss/retry behavior, and test configuration. Gate SLO claims on repeatable results. |
 | **P1** | Collector identity and synthetic provenance are not independently verified | Ingestion uses a shared `SIEM_KEY`; `agent-id`, hostname, and any supplied `synthetic` flag come from the request. They are not cryptographically bound to a specific endpoint identity. This is suitable only for controlled dev/test use with trusted network access, not strong production attribution. | Introduce per-agent credentials or mutual TLS and bind credentials to allowed agent/hostname identities. Make synthetic classification server-controlled or cryptographically attested; test that identity or classification cannot be spoofed. |
 | **P1** | Correlation is not shared or durable across workers | Correlation state is process-local, requires consistent host-to-worker affinity, and is lost on restart. Bounded caches may evict deduplication signatures. Cross-worker or restart-spanning sequences are therefore not guaranteed. | Demonstrate correct host affinity or shared/durable state under multi-worker routing, restart, late-event, and capacity-pressure tests; document duplicate and recovery behavior. |
-| **P1** | Collector coverage and rule maturity need deployment review | The validator finds 108 Sigma rules and reports 22 pre-existing metadata/fixture findings; 61/58/34 are runnable in the checked-in default/lab/Linux profiles. Runnable means profile compatibility, not deployment. The 77-rule 5000+ pack remains `experimental` or `testing`; Linux process auditing is high-volume and may record command arguments. | Map each production environment to installed collectors and required fields; validate representative events; promote rules only after reviewed positive/negative and benign-baseline results. |
+| **P1** | Collector coverage and rule maturity need deployment review | The validator finds 471 Sigma rules with no validation errors; 409/200/54 are runnable in the checked-in default/lab/Linux profiles. Runnable means profile compatibility, not deployment. The 5000+ rule pack remains `experimental` or `testing`; Linux process auditing is high-volume and may record command arguments. | Map each production environment to installed collectors and required fields; validate representative events; promote rules only after reviewed positive/negative and benign-baseline results. |
 | **P1** | No measured prevalence or false-positive tuning baseline | No production baseline supports data-driven ranking by source prevalence, alerts per host/day, or false-positive rate. Zero-hit rules may mean absent telemetry, unavailable fields, or quiet behavior. | Collect a reviewed baseline by environment and source; publish sample windows and denominators; investigate zero-hit and noisy rules before tuning. |
 | **P2** | Source health alerts are based on bounded event samples, not collector heartbeats | Since this register's evidence snapshot, a scheduled monitor was added to evaluate up to 10,000 non-synthetic events from the preceding 24 hours and record stale, silent, degraded, and recovered transitions. It cannot prove collector process health or reliably classify a source absent from a truncated sample. | Configure only deployed sources; test stale, missing required fields, sample truncation, and recovery. Add direct collector heartbeats if endpoint-level liveness is required. |
 | **P2** | Threat-intelligence refresh and quotas are not fleet-wide | Feed synchronization is operator-triggered. AbuseIPDB is manual; its in-memory per-analyst rate limit is per worker, not deployment-wide. Provider interactions are mocked in tests. | Add an explicitly operated schedule/health process if required, shared quotas across workers, and mocked plus controlled provider contract tests; preserve local-first matching, audit, and approval boundaries. |
@@ -76,11 +75,12 @@ replace existing response-action approval controls.
 
 ## Prioritized roadmap
 
-1. **Establish evidence and refresh exports.** Generate current coverage JSON
-   and Navigator output from the runtime catalog. Keep claimed, test-referenced,
-   and independently evaluated coverage distinct. Resolve the 12
-   rule-bearing techniques lacking named test references and review the 2
-   intentionally unmapped rules.
+1. **Maintain evidence and coverage exports.** Regenerate coverage JSON,
+   Navigator output, and the gap CSV from the runtime catalog when rules or
+   telemetry mappings change. Keep claimed, test-referenced, and independently
+   evaluated coverage distinct. Keep all rule-bearing techniques linked to
+   named positive/negative tests, review the 83 partial entries for telemetry
+   gaps, and assess the 2 intentionally unmapped rules.
 2. **Prove telemetry before expanding claims.** Inventory deployed sources by
    environment; validate collection and required-field completeness for
    Windows/Sysmon, Windows Security/PowerShell, Linux auth/syslog/auditd,

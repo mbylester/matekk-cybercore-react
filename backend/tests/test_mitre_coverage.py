@@ -7,6 +7,8 @@ from ruamel.yaml import YAML
 
 from app.rules.rule import CORRELATION, RULES
 from app.services.mitre_coverage import (
+    ATTACK_RELEASE,
+    ATTACK_VERSION,
     COLLECTED_GENERIC_SOURCES,
     COLLECTED_LINUX_EVENTS,
     COLLECTED_WINDOWS_EVENTS,
@@ -47,7 +49,20 @@ def test_coverage_marks_covered_only_when_rule_test_and_telemetry_exist():
     assert newly_covered["has_telemetry"] is True
     assert newly_covered["covered"] is True
     assert newly_covered["coverage_state"] == "covered"
+    for technique_id in ("T1560.002", "T1041", "T1134.003", "T1202"):
+        technique = techniques[technique_id]
+        assert technique["has_rule"] is True
+        assert technique["has_tests"] is True
+        assert technique["has_telemetry"] is True
+        assert technique["coverage_state"] == "covered"
+        assert technique["attack_validated"] is False
     assert coverage["profile_name"] == "windows"
+    assert coverage["summary"]["by_state"]["rule_without_test"] == 0
+    assert all(
+        technique["has_tests"]
+        for technique in coverage["techniques"]
+        if technique["has_rule"] and technique["coverage_state"] != "not_applicable"
+    )
 
 
 def test_coverage_rule_ids_come_from_rule_attack_metadata():
@@ -72,7 +87,8 @@ def test_coverage_rule_ids_come_from_rule_attack_metadata():
         assert techniques[technique_id]["rule_ids"] == techniques["T1110.001"]["rule_ids"]
     assert techniques["T1110.002"]["coverage_state"] == "partial"
     assert techniques["T1110.003"]["coverage_state"] == "covered"
-    assert techniques["T1110.004"]["coverage_state"] == "rule_without_test"
+    assert techniques["T1110.004"]["coverage_state"] == "partial"
+    assert techniques["T1110.004"]["has_tests"] is True
     assert techniques["T1110.001"]["rules"][0]["source"] == "log"
     assert techniques["T1110.001"]["rules"][0]["platform"] == "linux"
     assert techniques["T1110.001"]["rules"][0]["required_fields"] == ["log", "src_ip", "user"]
@@ -244,7 +260,8 @@ def test_exported_attack_coverage_artifacts_match_live_coverage():
 
     assert exported_matrix == matrix
     assert exported_layer == layer
-    assert exported_matrix["attack_version"] == "16"
+    assert exported_matrix["attack_version"] == ATTACK_RELEASE
+    assert exported_layer["versions"]["attack"] == ATTACK_VERSION
     assert any(
         rule["id"] == 5141 and rule["mitre"] == "T1046"
         for rule in exported_matrix["rules"]

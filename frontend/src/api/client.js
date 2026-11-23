@@ -248,7 +248,7 @@ export const detectionAgentApi = {
 /**
  * Reads the authenticated SSE stream for live feed lines and alert updates.
  */
-export function useLiveFeed(onFeedLine, onAlertUpdate) {
+export function useLiveFeed(onFeedLine, onAlertUpdate, onAlertCreated) {
   const [connected, setConnected] = useState(false);
   const sourceRef = useRef(null);
 
@@ -287,6 +287,7 @@ export function useLiveFeed(onFeedLine, onAlertUpdate) {
                 const payload = JSON.parse(data.join("\n"));
                 if (event === "feed") onFeedLine?.(payload);
                 if (event === "alert-update") onAlertUpdate?.(payload);
+                if (event === "alert-created") onAlertCreated?.(payload);
               }
               if (event === "hello") setConnected(true);
               boundary = buffer.indexOf("\n\n");

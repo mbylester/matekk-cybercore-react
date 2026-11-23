@@ -51,8 +51,7 @@ T1573.002,Asymmetric Cryptography,command-and-control,true,true,false,partial,Un
 T1659,Content Injection,command-and-control,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1003.007,Proc Filesystem,credential-access,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux
 T1003.008,/etc/passwd and /etc/shadow,credential-access,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux
-T1110.002,Password Cracking,credential-access,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible; linux-auth EventID *: not configured in selected profile,Cloud; Linux; Network; Windows; macOS
-T1110.004,Credential Stuffing,credential-access,true,true,false,partial,linux-auth EventID *: not configured in selected profile,Cloud; Containers; Linux; Windows; macOS
+T1110.004,Credential Stuffing,credential-access,false,true,false,gap,linux-auth EventID *: not configured in selected profile,Cloud; Containers; Linux; Windows; macOS
 T1111,Multi-Factor Authentication Interception,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1212,Exploitation for Credential Access,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
 T1528,Steal Application Access Token,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Containers

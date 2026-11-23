@@ -320,6 +320,29 @@ If the service is named `Sysmon` instead of `Sysmon64`, check `Get-Service
 Sysmon*`. Windows Event Viewer should also show the channel under **Applications
 and Services Logs > Microsoft > Windows > Sysmon > Operational**.
 
+### Enable target-host firewall logs for outside scans
+
+Run this in **Administrator PowerShell** on the Windows host being scanned.
+It enables connection logging for the network profiles currently in use; it
+does not open ports or change firewall allow/block rules:
+
+```powershell
+$activeProfiles = Get-NetConnectionProfile | Select-Object -ExpandProperty NetworkCategory -Unique
+Set-NetFirewallProfile -Profile $activeProfiles -LogAllowed True -LogBlocked True -LogMaxSizeKilobytes 16384
+Get-NetFirewallProfile -Profile $activeProfiles | Select-Object Name, Enabled, LogAllowed, LogBlocked, LogFileName
+```
+
+The project collector tails the configured `pfirewall.log` path and parses
+inbound (`RECEIVE`) source IP, destination IP, and destination port fields.
+Rules 5209 and 5210 need nine distinct destination IPs or four distinct ports
+from one source within five minutes. Fluent Bit discovers newly written log
+entries automatically; check Search (SIEM) for `source_type=firewall` records.
+
+This only sees traffic that reaches the Windows host. If an internet router or
+upstream firewall blocks a scan before forwarding it to this computer, collect
+the scan logs from that network device instead. A logged scan threshold is a
+signal to investigate, not proof of malicious activity.
+
 ### 3. Install and start Fluent Bit
 
 Install Fluent Bit from the official Windows downloads page. The ZIP package

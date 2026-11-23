@@ -83,11 +83,15 @@ def test_coverage_rule_ids_come_from_rule_attack_metadata():
     assert techniques["T1070.002"]["rule_ids"] == [5741, 6022]
     assert techniques["T1555.005"]["rule_ids"] == [5159, 5872, 6023]
     assert techniques["T1110.001"]["rule_ids"] == [1001, 1002, 1100, 1201, 5102]
-    for technique_id in ("T1110.002", "T1110.003", "T1110.004"):
-        assert techniques[technique_id]["rule_ids"] == techniques["T1110.001"]["rule_ids"]
-    assert techniques["T1110.002"]["coverage_state"] == "partial"
+    assert techniques["T1110.002"]["rule_ids"] == [5147]
+    assert techniques["T1110.003"]["rule_ids"] == [5148]
+    assert techniques["T1110.002"]["covered"] is True
+    assert techniques["T1110.003"]["covered"] is True
+    assert techniques["T1110.002"]["coverage_state"] == "covered"
     assert techniques["T1110.003"]["coverage_state"] == "covered"
-    assert techniques["T1110.004"]["coverage_state"] == "partial"
+    assert techniques["T1110.004"]["rule_ids"] == []
+    assert techniques["T1110.004"]["covered"] is False
+    assert techniques["T1110.004"]["coverage_state"] == "neither"
     assert techniques["T1110.004"]["has_tests"] is True
     assert techniques["T1110.001"]["rules"][0]["source"] == "log"
     assert techniques["T1110.001"]["rules"][0]["platform"] == "linux"

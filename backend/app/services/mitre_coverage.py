@@ -1284,14 +1284,6 @@ def compute_coverage(
     attack_reference = attack_reference or _load_attack_reference()
     rules = _collect_all_rules()
     attack_ids = set(attack_reference)
-    # Password attack sub-techniques share the same credential-access rule and
-    # telemetry family, so treat them as equivalent for coverage scoring.
-    technique_aliases = {
-        "T1110.002": "T1110.001",
-        "T1110.003": "T1110.001",
-        "T1110.004": "T1110.001",
-    }
-
     rules_by_technique: dict[str, list[dict[str, Any]]] = {}
     rule_inventory = []
     for rule in rules:
@@ -1311,9 +1303,8 @@ def compute_coverage(
 
     techniques: list[TechniqueCoverage] = []
     for tech_id, ref in attack_reference.items():
-        source_technique_id = technique_aliases.get(tech_id, tech_id)
         rules_for = sorted(
-            rules_by_technique.get(source_technique_id, []), key=lambda r: str(r["id"])
+            rules_by_technique.get(tech_id, []), key=lambda r: str(r["id"])
         )
         rule_ids = [r["id"] for r in rules_for]
 

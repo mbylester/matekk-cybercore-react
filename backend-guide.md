@@ -213,7 +213,7 @@ section. Search (SIEM) remains the place to inspect retained raw events.
 
 The firewall scan correlations use inbound events normalized with
 `Direction=RECEIVE`: rule 5209 requires nine distinct destination IPs from one
-source within five minutes, and rule 5210 requires five distinct destination
+source within five minutes, and rule 5210 requires four distinct destination
 ports. These thresholds indicate scan-like activity, not a confirmed attack;
 they require target-side firewall logs to be collected and forwarded. Rule
 5141 detects `nmap.exe` process creation on a monitored Windows endpoint from
@@ -480,7 +480,7 @@ burst. The chain has no drop/reject rules and does not change the verdicts of
 other firewall chains. Fluent Bit forwards these kernel journal records as
 firewall events; the backend normalizes their source, destination, ports, and
 direction for firewall scan correlations such as rule 5210, which requires
-five distinct destination ports from one source within five minutes. No
+four distinct destination ports from one source within five minutes. No
 firewall logging source is active until this host-side setup is run with root
 privileges.
 

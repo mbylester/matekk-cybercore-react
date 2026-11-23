@@ -838,14 +838,41 @@ def toggle_integration(integration_id: str):
 @router.get("/stream")
 async def stream():
     async def events():
+        import json
+
         queue = asyncio.Queue()
         _stream_clients.add(queue)
         try:
+            initial_alerts = await asyncio.to_thread(
+                database.get_alerts, limit=1000, include_synthetic=False
+            )
+            last_alert_id = max(
+                (int(alert["id"]) for alert in initial_alerts if str(alert.get("id", "")).isdecimal()),
+                default=0,
+            )
             yield f"event: hello\ndata: {{\"msg\":\"connected\"}}\n\n"
             while True:
-                event, data = await queue.get()
-                import json
-
+                try:
+                    event, data = await asyncio.wait_for(queue.get(), timeout=2)
+                except asyncio.TimeoutError:
+                    # Detection workers (including the optional Redis worker) write
+                    # directly to PostgreSQL, so poll persisted IDs to publish newly
+                    # created alerts to every open SSE client.
+                    current_alerts = await asyncio.to_thread(
+                        database.get_alerts, limit=1000, include_synthetic=False
+                    )
+                    fresh_alerts = [alert for alert in current_alerts
+                        if str(alert.get("id", "")).isdecimal()
+                        and int(alert["id"]) > last_alert_id]
+                    for alert in reversed(fresh_alerts):
+                        yield "event: alert-created\ndata: " + json.dumps(
+                            _frontend_alert(alert), separators=(",", ":"),
+                            default=lambda value: value.isoformat() if isinstance(value, datetime) else str(value),
+                        ) + "\n\n"
+                    if fresh_alerts:
+                        last_alert_id = max(int(alert["id"]) for alert in fresh_alerts)
+                    yield ": keep-alive\n\n"
+                    continue
                 yield f"event: {event}\ndata: {json.dumps(data, separators=(',', ':'))}\n\n"
         finally:
             _stream_clients.discard(queue)

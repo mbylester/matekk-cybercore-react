@@ -2,16 +2,26 @@ version: 1
 default_profile: windows
 out_of_scope:
   tactics:
-    resource-development: These pre-compromise activities occur on infrastructure or accounts outside the monitored Windows/Linux lab profiles; local endpoint and log telemetry cannot substantiate them.
+    resource-development: These pre-compromise activities occur on 
+      infrastructure or accounts outside the monitored Windows/Linux lab 
+      profiles; local endpoint and log telemetry cannot substantiate them.
   technique_families:
-    T1589: Passive victim identity research uses external sources and is not observable in this organization's endpoint or configured collector logs.
-    T1590: Passive victim network research uses external sources and is not observable in this organization's endpoint or configured collector logs.
-    T1591: Passive organizational research uses external sources and is not observable in this organization's endpoint or configured collector logs.
-    T1592: Passive victim host research uses external sources and is not observable in this organization's endpoint or configured collector logs.
-    T1593: Searching public websites and repositories from attacker infrastructure is outside this organization's configured telemetry.
-    T1594: Searching victim-owned public websites from attacker infrastructure is outside this organization's configured telemetry.
-    T1596: Searching external technical databases is outside this organization's configured telemetry.
-    T1597: Searching closed-source technical databases is outside this organization's configured telemetry.
+    T1589: Passive victim identity research uses external sources and is not 
+      observable in this organization's endpoint or configured collector logs.
+    T1590: Passive victim network research uses external sources and is not 
+      observable in this organization's endpoint or configured collector logs.
+    T1591: Passive organizational research uses external sources and is not 
+      observable in this organization's endpoint or configured collector logs.
+    T1592: Passive victim host research uses external sources and is not 
+      observable in this organization's endpoint or configured collector logs.
+    T1593: Searching public websites and repositories from attacker 
+      infrastructure is outside this organization's configured telemetry.
+    T1594: Searching victim-owned public websites from attacker infrastructure 
+      is outside this organization's configured telemetry.
+    T1596: Searching external technical databases is outside this organization's
+      configured telemetry.
+    T1597: Searching closed-source technical databases is outside this 
+      organization's configured telemetry.
 profiles:
   windows:
     config: fluent-bit.yaml
@@ -27,22 +37,22 @@ profiles:
           '26': fim
         event_fields:
           '3':
-            - EventID
-            - Image
-            - DestinationPort
-            - DestinationIp
-            - User
+          - EventID
+          - Image
+          - DestinationPort
+          - DestinationIp
+          - User
           '11':
-            - EventID
-            - TargetFilename
-            - Image
+          - EventID
+          - TargetFilename
+          - Image
           '13':
-            - EventID
-            - TargetObject
-            - Details
-            - Image
+          - EventID
+          - TargetObject
+          - Details
+          - Image
         fields:
-          - '*'
+        - '*'
         field_contract: EventData is passed to the normalizer when present.
       security:
         default_source: log
@@ -50,46 +60,48 @@ profiles:
           '4688': process
         event_fields:
           '4625':
-            - EventID
-            - LogonType
-            - IpAddress
-            - TargetUserName
+          - EventID
+          - LogonType
+          - IpAddress
+          - TargetUserName
           '4662':
-            - EventID
-            - log
-            - SubjectUserName
-            - ObjectName
+          - EventID
+          - log
+          - SubjectUserName
+          - ObjectName
         fields:
-          - '*'
+        - '*'
         conditional_fields:
-          - command_line
-        field_contract: EventData is passed through; command_line requires the Windows process-creation command-line policy.
+        - command_line
+        field_contract: EventData is passed through; command_line requires the 
+          Windows process-creation command-line policy.
       microsoft-windows-powershell/operational:
         default_source: log
         fields:
-          - '*'
+        - '*'
         conditional_fields:
-          - script_block_text
-        field_contract: EventData is passed through; ScriptBlockText requires PowerShell script block logging.
+        - script_block_text
+        field_contract: EventData is passed through; ScriptBlockText requires 
+          PowerShell script block logging.
       system:
         default_source: log
         fields:
-          - '*'
+        - '*'
         field_contract: EventData is passed to the normalizer when present.
       microsoft-windows-wmi-activity/operational:
         default_source: log
         fields:
-          - '*'
+        - '*'
         field_contract: EventData is passed to the normalizer when present.
       microsoft-windows-taskscheduler/operational:
         default_source: log
         fields:
-          - '*'
+        - '*'
         field_contract: EventData is passed to the normalizer when present.
       microsoft-windows-windows defender/operational:
         default_source: log
         fields:
-          - '*'
+        - '*'
         field_contract: EventData is passed to the normalizer when present.
   windows_lab:
     config: fluent-bit-windows-lab.yaml
@@ -105,22 +117,22 @@ profiles:
           '26': fim
         event_fields:
           '3':
-            - EventID
-            - Image
-            - DestinationPort
-            - DestinationIp
-            - User
+          - EventID
+          - Image
+          - DestinationPort
+          - DestinationIp
+          - User
           '11':
-            - EventID
-            - TargetFilename
-            - Image
+          - EventID
+          - TargetFilename
+          - Image
           '13':
-            - EventID
-            - TargetObject
-            - Details
-            - Image
+          - EventID
+          - TargetObject
+          - Details
+          - Image
         fields:
-          - '*'
+        - '*'
         field_contract: EventData is passed to the normalizer when present.
       security:
         default_source: log
@@ -128,46 +140,48 @@ profiles:
           '4688': process
         event_fields:
           '4625':
-            - EventID
-            - LogonType
-            - IpAddress
-            - TargetUserName
+          - EventID
+          - LogonType
+          - IpAddress
+          - TargetUserName
           '4662':
-            - EventID
-            - log
-            - SubjectUserName
-            - ObjectName
+          - EventID
+          - log
+          - SubjectUserName
+          - ObjectName
         fields:
-          - '*'
+        - '*'
         conditional_fields:
-          - command_line
-        field_contract: EventData is passed through; command_line requires the Windows process-creation command-line policy.
+        - command_line
+        field_contract: EventData is passed through; command_line requires the 
+          Windows process-creation command-line policy.
       microsoft-windows-powershell/operational:
         default_source: log
         fields:
-          - '*'
+        - '*'
         conditional_fields:
-          - script_block_text
-        field_contract: EventData is passed through; ScriptBlockText requires PowerShell script block logging.
+        - script_block_text
+        field_contract: EventData is passed through; ScriptBlockText requires 
+          PowerShell script block logging.
       system:
         default_source: log
         fields:
-          - '*'
+        - '*'
         field_contract: EventData is passed to the normalizer when present.
       microsoft-windows-wmi-activity/operational:
         default_source: log
         fields:
-          - '*'
+        - '*'
         field_contract: EventData is passed to the normalizer when present.
       microsoft-windows-taskscheduler/operational:
         default_source: log
         fields:
-          - '*'
+        - '*'
         field_contract: EventData is passed to the normalizer when present.
       microsoft-windows-windows defender/operational:
         default_source: log
         fields:
-          - '*'
+        - '*'
         field_contract: EventData is passed to the normalizer when present.
   linux:
     config: fluent-bit-linux.yaml
@@ -176,1260 +190,4236 @@ profiles:
       linux-auth:
         default_source: log
         fields:
-          - log
-          - message
-          - event_id
-          - channel
-          - platform
-          - src_ip
-          - user
-        field_contract: SSH authentication messages are parsed for source IP and user.
+        - log
+        - message
+        - event_id
+        - channel
+        - platform
+        - src_ip
+        - user
+        field_contract: SSH authentication messages are parsed for source IP and
+          user.
       linux-auditd:
         default_source: log
         fields:
-          - log
-          - message
-          - event_id
-          - channel
-          - platform
-        field_contract: Raw audit records are retained; EXECVE fields are not parsed into process events.
+        - log
+        - message
+        - event_id
+        - channel
+        - platform
+        field_contract: Raw audit records are retained; EXECVE fields are not 
+          parsed into process events.
       linux-journal:
         default_source: log
         fields:
-          - log
-          - message
-          - event_id
-          - channel
-          - platform
-        field_contract: Journal records are retained; application-specific fields depend on the entry.
+        - log
+        - message
+        - event_id
+        - channel
+        - platform
+        field_contract: Journal records are retained; application-specific 
+          fields depend on the entry.
       linux-cron:
         default_source: log
         fields:
-          - log
-          - message
-          - event_id
-          - channel
-          - platform
+        - log
+        - message
+        - event_id
+        - channel
+        - platform
         field_contract: Raw cron log text is retained.
       linux-syslog:
         default_source: log
         fields:
-          - log
-          - message
-          - event_id
-          - channel
-          - platform
+        - log
+        - message
+        - event_id
+        - channel
+        - platform
         field_contract: Raw system log text is retained.
 techniques:
-  - id: T1204.002
-    name: Malicious File
-    tactic: execution
-    test_cases:
-      - test_t1204_002_malicious_file_from_temp_alerts_and_benign_program_files_does_not
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-      - channel: Security
-        event_ids:
-          - '4688'
-  - id: T1059.001
-    name: PowerShell
-    tactic: execution
-    test_cases:
-      - test_encoded_powershell_alerts_and_approved_admin_powershell_lookalike_does_not
-      - test_powershell_remote_download_and_dynamic_execution_alerts
-      - test_powershell_benign_lookalikes_do_not_alert
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-      - channel: Microsoft-Windows-PowerShell/Operational
-        event_ids:
-          - '4104'
-  - id: T1218
-    name: System Binary Proxy Execution
-    tactic: defense-evasion
-    test_cases:
-      - test_lolbin_matching_requires_expected_image_and_arguments
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-  - id: T1003.001
-    name: LSASS Memory
-    tactic: credential-access
-    test_cases:
-      - test_lsass_process_access_requires_target_and_selected_access_mask
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '10'
-  - id: T1136.001
-    name: Create Account
-    tactic: persistence
-    test_cases:
-      - test_windows_account_creation_alerts_with_subject_and_target
-      - test_windows_account_creation_requires_event_4720_and_target
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4720'
-  - id: T1098.007
-    name: Additional Local or Domain Groups
-    tactic: privilege-escalation
-    test_cases:
-      - test_local_administrators_membership_addition_alerts
-      - test_non_admin_group_membership_change_is_not_flagged
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4732'
-  - id: T1543.003
-    name: Windows Service
-    tactic: persistence
-    test_cases:
-      - test_persistence_and_log_clear_events_alert_with_structured_evidence
-      - test_account_persistence_and_audit_rules_reject_other_event_ids
-    telemetry_alternatives:
-      - channel: System
-        event_ids:
-          - '7045'
-  - id: T1053.005
-    name: Scheduled Task
-    tactic: persistence
-    test_cases:
-      - test_persistence_and_log_clear_events_alert_with_structured_evidence
-      - test_account_persistence_and_audit_rules_reject_other_event_ids
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4698'
-  - id: T1070.001
-    name: Clear Windows Event Logs
-    tactic: defense-evasion
-    test_cases:
-      - test_persistence_and_log_clear_events_alert_with_structured_evidence
-      - test_account_persistence_and_audit_rules_reject_other_event_ids
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '1102'
-  - id: T1110.001
-    name: Password Guessing
-    tactic: credential-access
-    test_cases:
-      - test_ssh_bruteforce_requires_five_failures_within_sixty_seconds
-      - test_ssh_failures_outside_sixty_seconds_do_not_complete_correlation
-      - test_repeated_windows_failures_followed_by_same_user_success_alerts
-      - test_few_mistyped_passwords_and_admin_logon_are_benign
-      - test_repeated_windows_failures_outside_five_minutes_do_not_correlate
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4625'
-          - '4624'
-      - channel: linux-auth
-        event_ids:
-          - '*'
-  - id: T1059.003
-    name: Windows Command Shell
-    tactic: execution
-    test_cases:
-      - test_t1059_003_windows_command_shell_alerts_and_benign_powershell_does_not
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1562.002
-    name: Disable Windows Event Logging
-    tactic: defense-evasion
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4719'
-  - id: T1070.004
-    name: File Deletion
-    tactic: defense-evasion
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '23'
-          - '26'
-  - id: T1021.002
-    name: SMB/Windows Admin Shares
-    tactic: lateral-movement
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '5140'
-          - '5145'
-  - id: T1218.003
-    name: CMSTP
-    tactic: defense-evasion
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1021.004
-    name: SSH
-    tactic: lateral-movement
-    test_cases:
-      - test_builtin_linux_patterns_match_and_nonmatches
-    telemetry_alternatives:
-      - channel: linux-auth
-        event_ids:
-          - '*'
-  - id: T1059.004
-    name: Unix Shell
-    tactic: execution
-    test_cases:
-      - test_builtin_linux_patterns_match_and_nonmatches
-    telemetry_alternatives:
-      - channel: linux-auditd
-        event_ids:
-          - '*'
-  - id: T1105
-    name: Ingress Tool Transfer
-    tactic: command-and-control
-    test_cases:
-      - test_builtin_linux_patterns_match_and_nonmatches
-    telemetry_alternatives:
-      - channel: linux-auditd
-        event_ids:
-          - '*'
-  - id: T1496
-    name: Resource Hijacking
-    tactic: impact
-    test_cases:
-      - test_builtin_linux_patterns_match_and_nonmatches
-    telemetry_alternatives:
-      - channel: linux-auditd
-        event_ids:
-          - '*'
-  - id: T1548.003
-    name: Sudo and Sudo Caching
-    tactic: privilege-escalation
-    test_cases:
-      - test_builtin_linux_patterns_match_and_nonmatches
-    telemetry_alternatives:
-      - channel: linux-auth
-        event_ids:
-          - '*'
-  - id: T1548.001
-    name: Setuid and Setgid
-    tactic: privilege-escalation
-    test_cases:
-      - test_builtin_linux_patterns_match_and_nonmatches
-    telemetry_alternatives:
-      - channel: linux-auditd
-        event_ids:
-          - '*'
-  - id: T1037.001
-    name: Logon Script (Windows)
-    tactic: persistence
-    test_cases:
-      - test_t1037_001_logon_script_registry_change_matches_and_unrelated_change_does_not
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '13'
-  - id: T1037.003
-    name: Network Logon Script
-    tactic: persistence
-    test_cases:
-      - test_t1037_003_sysvol_logon_script_creation_matches_and_non_script_file_does_not
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '11'
-  - id: T1053.002
-    name: At
-    tactic: persistence
-    test_cases:
-      - test_t1053_002_at_job_creation_matches_and_benign_execution_does_not
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-  - id: T1547.004
-    name: Winlogon Helper DLL
-    tactic: persistence
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '13'
-  - id: T1547.009
-    name: Shortcut Modification
-    tactic: persistence
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '11'
-  - id: T1547.014
-    name: Active Setup
-    tactic: persistence
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '13'
-  - id: T1546.010
-    name: AppInit DLLs
-    tactic: persistence
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '13'
-  - id: T1546.015
-    name: Component Object Model Hijacking
-    tactic: persistence
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '13'
-  - id: T1053.003
-    name: Cron
-    tactic: persistence
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: linux-auditd
-        event_ids:
-          - '*'
-  - id: T1543.002
-    name: Systemd Service
-    tactic: persistence
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: linux-auditd
-        event_ids:
-          - '*'
-  - id: T1546.003
-    name: WMI Event Subscription
-    tactic: persistence
-    test_cases:
-      - test_t1546_003_wmi_event_subscription_alerts_and_benign_wmic_does_not
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1547.001
-    name: Registry Run Keys / Startup Folder
-    tactic: persistence
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '13'
-  - id: T1548.002
-    name: Bypass User Account Control
-    tactic: privilege-escalation
-    test_cases:
-      - test_t1548_002_uac_bypass_alerts_and_benign_eventvwr_does_not
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1134
-    name: Access Token Manipulation
-    tactic: privilege-escalation
-    test_cases:
-      - test_t1134_token_manipulation_alerts_and_benign_tasklist_does_not
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1003.002
-    name: Security Account Manager
-    tactic: credential-access
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1558.003
-    name: Kerberoasting
-    tactic: credential-access
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4769'
-  - id: T1087
-    name: Account Discovery
-    tactic: discovery
-    test_cases:
-      - test_t1087_account_discovery_alerts_and_benign_net_use_does_not
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1569.002
-    name: Service Execution
-    tactic: execution
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1021.006
-    name: Windows Remote Management
-    tactic: lateral-movement
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1021.001
-    name: Remote Desktop Protocol
-    tactic: lateral-movement
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4624'
-  - id: T1490
-    name: Inhibit System Recovery
-    tactic: impact
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1486
-    name: Data Encrypted for Impact
-    tactic: impact
-    test_cases:
-      - test_t1486_data_encrypted_for_impact_alerts_and_benign_cipher_does_not
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1489
-    name: Service Stop
-    tactic: impact
-    test_cases:
-      - test_t1489_service_stop_alerts_and_benign_net_start_does_not
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1560
-    name: Archive Collected Data
-    tactic: collection
-    test_cases: []
-    telemetry_alternatives: []
-  - id: T1071.004
-    name: DNS
-    tactic: command-and-control
-    test_cases:
-      - test_rule_5203_dns_high_volume_positive
-      - test_rule_5203_dns_high_volume_negative
-    telemetry_alternatives:
-      - channel: dns
-        event_ids:
-          - '*'
-  - id: T1005
-    name: Data from Local System
-    tactic: collection
-    test_cases:
-      - test_collection_rule_matchers_accept_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4663'
-  - id: T1025
-    name: Data from Removable Media
-    tactic: collection
-    test_cases:
-      - test_collection_rule_matchers_accept_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4663'
-          - '6416'
-  - id: T1039
-    name: Data from Network Shared Drive
-    tactic: collection
-    test_cases:
-      - test_collection_rule_matchers_accept_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '5145'
-  - id: T1056
-    name: Input Capture
-    tactic: collection
-    test_cases:
-      - test_collection_rule_matchers_accept_positive_and_reject_negative_events
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '7'
-          - '8'
-          - '10'
-      - channel: Microsoft-Windows-PowerShell/Operational
-        event_ids:
-          - '4104'
-  - id: T1056.001
-    name: Keylogging
-    tactic: collection
-    parent: T1056
-    test_cases:
-      - test_collection_rule_matchers_accept_positive_and_reject_negative_events
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '7'
-          - '8'
-      - channel: Microsoft-Windows-PowerShell/Operational
-        event_ids:
-          - '4104'
-  - id: T1056.002
-    name: GUI Input Capture
-    tactic: collection
-    parent: T1056
-    test_cases:
-      - test_collection_rule_matchers_accept_positive_and_reject_negative_events
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-PowerShell/Operational
-        event_ids:
-          - '4104'
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-          - '7'
-          - '8'
-  - id: T1056.003
-    name: Web Portal Capture
-    tactic: collection
-    parent: T1056
-    test_cases:
-      - test_collection_rule_matchers_accept_positive_and_reject_negative_events
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: firewall
-        event_ids:
-          - '*'
-      - channel: Microsoft-Windows-PowerShell/Operational
-        event_ids:
-          - '4104'
-  - id: T1056.004
-    name: Credential API Hooking
-    tactic: collection
-    parent: T1056
-    test_cases:
-      - test_collection_rule_matchers_accept_positive_and_reject_negative_events
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '8'
-          - '10'
-      - channel: Microsoft-Windows-PowerShell/Operational
-        event_ids:
-          - '4104'
-  - id: T1074
-    name: Data Staged
-    tactic: collection
-    test_cases:
-      - test_collection_rule_matchers_accept_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '11'
-      - channel: Security
-        event_ids:
-          - '4663'
-          - '6416'
-  - id: T1074.001
-    name: Local Data Staging
-    tactic: collection
-    parent: T1074
-    test_cases:
-      - test_collection_rule_matchers_accept_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '11'
-      - channel: Security
-        event_ids:
-          - '4663'
-          - '5145'
-  - id: T1539
-    name: Steal Web Session Cookie
-    tactic: credential-access
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1555.005
-    name: Password Managers
-    tactic: credential-access
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1016.002
-    name: Wi-Fi Discovery
-    tactic: discovery
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1016.001
-    name: Internet Connection Discovery
-    tactic: discovery
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1012
-    name: Query Registry
-    tactic: discovery
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1176
-    name: Browser Extensions
-    tactic: persistence
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '12'
-          - '13'
-          - '14'
-  - id: T1210
-    name: Exploitation of Remote Services
-    tactic: lateral-movement
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: firewall
-        event_ids:
-          - '*'
-  - id: T1135
-    name: Network Share Discovery
-    tactic: discovery
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1654
-    name: Log Enumeration
-    tactic: discovery
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1124
-    name: System Time Discovery
-    tactic: discovery
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1652
-    name: Device Driver Discovery
-    tactic: discovery
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1120
-    name: Peripheral Device Discovery
-    tactic: discovery
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1653
-    name: Power Settings
-    tactic: persistence
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1567.001
-    name: Exfiltration to Code Repository
-    tactic: exfiltration
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1052.001
-    name: Exfiltration over USB
-    tactic: exfiltration
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1531
-    name: Account Access Removal
-    tactic: impact
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1561.001
-    name: Disk Content Wipe
-    tactic: impact
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1080
-    name: Taint Shared Content
-    tactic: lateral-movement
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '11'
-  - id: T1498
-    name: Network Denial of Service
-    tactic: impact
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: firewall
-        event_ids:
-          - '*'
-  - id: T1027.011
-    name: Fileless Storage
-    tactic: defense-evasion
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-PowerShell/Operational
-        event_ids:
-          - '4104'
-  - id: T1007
-    name: System Service Discovery
-    tactic: discovery
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1119
-    name: Automated Collection
-    tactic: collection
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-PowerShell/Operational
-        event_ids:
-          - '4104'
-  - id: T1561.002
-    name: Disk Structure Wipe
-    tactic: impact
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1027.006
-    name: HTML Smuggling
-    tactic: defense-evasion
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '11'
-  - id: T1036.001
-    name: Invalid Code Signature
-    tactic: defense-evasion
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '7'
-  - id: T1552.001
-    name: Credentials In Files
-    tactic: credential-access
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '11'
-  - id: T1003.003
-    name: NTDS
-    tactic: credential-access
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-  - id: T1003.008
-    name: /etc/passwd and /etc/shadow
-    tactic: credential-access
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: linux-auditd
-        event_ids:
-          - '*'
-  - id: T1018
-    name: Remote System Discovery
-    tactic: discovery
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-  - id: T1046
-    name: Network Service Discovery
-    tactic: discovery
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1047
-    name: Windows Management Instrumentation
-    tactic: discovery
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-  - id: T1059
-    name: Command and Scripting Interpreter
-    tactic: execution
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-  - id: T1059.007
-    name: JavaScript
-    tactic: execution
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-  - id: T1069.002
-    name: Domain Groups
-    tactic: discovery
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-  - id: T1078
-    name: Valid Accounts
-    tactic: initial-access
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4624'
-          - '4648'
-          - '4672'
-  - id: T1098
-    name: Account Manipulation
-    tactic: privilege-escalation
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4722'
-  - id: T1127.001
-    name: MSBuild
-    tactic: defense-evasion
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-  - id: T1197
-    name: BITS Jobs
-    tactic: exfiltration
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-  - id: T1218.004
-    name: InstallUtil
-    tactic: defense-evasion
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-  - id: T1218.005
-    name: Mshta
-    tactic: defense-evasion
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-  - id: T1218.007
-    name: Msiexec
-    tactic: defense-evasion
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-  - id: T1218.010
-    name: Regsvr32
-    tactic: defense-evasion
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-  - id: T1218.011
-    name: Rundll32
-    tactic: defense-evasion
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-  - id: T1552.004
-    name: Private Keys
-    tactic: credential-access
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: linux-auditd
-        event_ids:
-          - '*'
-  - id: T1555.004
-    name: Windows Credential Manager
-    tactic: credential-access
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-  - id: T1552.006
-    name: Group Policy Preferences
-    tactic: credential-access
-    test_cases:
-      - test_t1552_006_gpp_credential_search_matches_and_benign_search_does_not
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-  - id: T1555.003
-    name: Credentials from Web Browsers
-    tactic: credential-access
-    test_cases:
-      - test_t1555_003_browser_credential_database_access_matches_and_benign_sqlite_does_not
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-  - id: T1555.005
-    name: Password Managers
-    tactic: credential-access
-    test_cases:
-      - test_t1555_005_password_vault_archiving_matches_and_benign_archive_does_not
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4688'
-  - id: T1556.001
-    name: Domain Controller Authentication
-    tactic: credential-access
-    test_cases:
-      - test_t1556_001_authentication_package_registry_change_matches_and_unrelated_change_does_not
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '13'
-  - id: T1556.008
-    name: Network Provider DLL
-    tactic: credential-access
-    test_cases:
-      - test_t1556_008_network_provider_registry_change_matches_and_unrelated_change_does_not
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '13'
-  - id: T1558.004
-    name: AS-REP Roasting
-    tactic: credential-access
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4768'
-  - id: T1562.001
-    name: Disable or Modify Tools
-    tactic: defense-evasion
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-PowerShell/Operational
-        event_ids:
-          - '4104'
-      - channel: Security
-        event_ids:
-          - '4688'
-  - id: T1562.012
-    name: Disable or Modify Linux Audit System
-    tactic: defense-evasion
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: linux-auditd
-        event_ids:
-          - '*'
-  - id: T1003.004
-    name: LSA Secrets
-    tactic: credential-access
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1003.005
-    name: Cached Domain Credentials
-    tactic: credential-access
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1003.006
-    name: DCSync
-    tactic: credential-access
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4662'
-  - id: T1003.007
-    name: Proc Filesystem
-    tactic: credential-access
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: linux-auditd
-        event_ids:
-          - '*'
-  - id: T1040
-    name: Network Sniffing
-    tactic: credential-access
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1110.002
-    name: Password Cracking
-    tactic: credential-access
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1110.003
-    name: Password Spraying
-    tactic: credential-access
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-      - test_windows_password_spray_requires_five_distinct_accounts
-    telemetry_alternatives:
-      - channel: Security
-        event_ids:
-          - '4625'
-  - id: T1112
-    name: Modify Registry
-    tactic: defense-evasion
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1552.002
-    name: Credentials in Registry
-    tactic: credential-access
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1556.002
-    name: Password Filter DLL
-    tactic: credential-access
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '13'
-  - id: T1558.001
-    name: Golden Ticket
-    tactic: credential-access
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1558.002
-    name: Silver Ticket
-    tactic: credential-access
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
-  - id: T1187
-    name: Forced Authentication
-    tactic: credential-access
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '3'
-  - id: T1649
-    name: Steal or Forge Authentication Certificates
-    tactic: credential-access
-    test_cases:
-      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-    telemetry_alternatives:
-      - channel: Microsoft-Windows-Sysmon/Operational
-        event_ids:
-          - '1'
+- id: T1204.002
+  name: Malicious File
+  tactic: execution
+  test_cases:
+  - test_t1204_002_malicious_file_from_temp_alerts_and_benign_program_files_does_not
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+  - channel: Security
+    event_ids:
+    - '4688'
+- id: T1059.001
+  name: PowerShell
+  tactic: execution
+  test_cases:
+  - test_encoded_powershell_alerts_and_approved_admin_powershell_lookalike_does_not
+  - test_powershell_remote_download_and_dynamic_execution_alerts
+  - test_powershell_benign_lookalikes_do_not_alert
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+- id: T1218
+  name: System Binary Proxy Execution
+  tactic: defense-evasion
+  test_cases:
+  - test_lolbin_matching_requires_expected_image_and_arguments
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+- id: T1003.001
+  name: LSASS Memory
+  tactic: credential-access
+  test_cases:
+  - test_lsass_process_access_requires_target_and_selected_access_mask
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '10'
+- id: T1136.001
+  name: Create Account
+  tactic: persistence
+  test_cases:
+  - test_windows_account_creation_alerts_with_subject_and_target
+  - test_windows_account_creation_requires_event_4720_and_target
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4720'
+- id: T1098.007
+  name: Additional Local or Domain Groups
+  tactic: privilege-escalation
+  test_cases:
+  - test_local_administrators_membership_addition_alerts
+  - test_non_admin_group_membership_change_is_not_flagged
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4732'
+- id: T1543.003
+  name: Windows Service
+  tactic: persistence
+  test_cases:
+  - test_persistence_and_log_clear_events_alert_with_structured_evidence
+  - test_account_persistence_and_audit_rules_reject_other_event_ids
+  telemetry_alternatives:
+  - channel: System
+    event_ids:
+    - '7045'
+- id: T1053.005
+  name: Scheduled Task
+  tactic: persistence
+  test_cases:
+  - test_persistence_and_log_clear_events_alert_with_structured_evidence
+  - test_account_persistence_and_audit_rules_reject_other_event_ids
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4698'
+- id: T1070.001
+  name: Clear Windows Event Logs
+  tactic: defense-evasion
+  test_cases:
+  - test_persistence_and_log_clear_events_alert_with_structured_evidence
+  - test_account_persistence_and_audit_rules_reject_other_event_ids
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '1102'
+- id: T1110.001
+  name: Password Guessing
+  tactic: credential-access
+  test_cases:
+  - test_ssh_bruteforce_requires_five_failures_within_sixty_seconds
+  - test_ssh_failures_outside_sixty_seconds_do_not_complete_correlation
+  - test_repeated_windows_failures_followed_by_same_user_success_alerts
+  - test_few_mistyped_passwords_and_admin_logon_are_benign
+  - test_repeated_windows_failures_outside_five_minutes_do_not_correlate
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4625'
+    - '4624'
+  - channel: linux-auth
+    event_ids:
+    - '*'
+- id: T1059.003
+  name: Windows Command Shell
+  tactic: execution
+  test_cases:
+  - test_t1059_003_windows_command_shell_alerts_and_benign_powershell_does_not
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1562.002
+  name: Disable Windows Event Logging
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4719'
+- id: T1070.004
+  name: File Deletion
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '23'
+    - '26'
+- id: T1021.002
+  name: SMB/Windows Admin Shares
+  tactic: lateral-movement
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '5140'
+    - '5145'
+- id: T1218.003
+  name: CMSTP
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1021.004
+  name: SSH
+  tactic: lateral-movement
+  test_cases:
+  - test_builtin_linux_patterns_match_and_nonmatches
+  telemetry_alternatives:
+  - channel: linux-auth
+    event_ids:
+    - '*'
+- id: T1059.004
+  name: Unix Shell
+  tactic: execution
+  test_cases:
+  - test_builtin_linux_patterns_match_and_nonmatches
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1105
+  name: Ingress Tool Transfer
+  tactic: command-and-control
+  test_cases:
+  - test_builtin_linux_patterns_match_and_nonmatches
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1496
+  name: Resource Hijacking
+  tactic: impact
+  test_cases:
+  - test_builtin_linux_patterns_match_and_nonmatches
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1548.003
+  name: Sudo and Sudo Caching
+  tactic: privilege-escalation
+  test_cases:
+  - test_builtin_linux_patterns_match_and_nonmatches
+  telemetry_alternatives:
+  - channel: linux-auth
+    event_ids:
+    - '*'
+- id: T1548.001
+  name: Setuid and Setgid
+  tactic: privilege-escalation
+  test_cases:
+  - test_builtin_linux_patterns_match_and_nonmatches
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1037.001
+  name: Logon Script (Windows)
+  tactic: persistence
+  test_cases:
+  - test_t1037_001_logon_script_registry_change_matches_and_unrelated_change_does_not
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '13'
+- id: T1037.003
+  name: Network Logon Script
+  tactic: persistence
+  test_cases:
+  - test_t1037_003_sysvol_logon_script_creation_matches_and_non_script_file_does_not
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '11'
+- id: T1053.002
+  name: At
+  tactic: persistence
+  test_cases:
+  - test_t1053_002_at_job_creation_matches_and_benign_execution_does_not
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+- id: T1547.004
+  name: Winlogon Helper DLL
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '13'
+- id: T1547.009
+  name: Shortcut Modification
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '11'
+- id: T1547.014
+  name: Active Setup
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '13'
+- id: T1546.010
+  name: AppInit DLLs
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '13'
+- id: T1546.015
+  name: Component Object Model Hijacking
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '13'
+- id: T1053.003
+  name: Cron
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1543.002
+  name: Systemd Service
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1546.003
+  name: WMI Event Subscription
+  tactic: persistence
+  test_cases:
+  - test_t1546_003_wmi_event_subscription_alerts_and_benign_wmic_does_not
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1547.001
+  name: Registry Run Keys / Startup Folder
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '13'
+- id: T1548.002
+  name: Bypass User Account Control
+  tactic: privilege-escalation
+  test_cases:
+  - test_t1548_002_uac_bypass_alerts_and_benign_eventvwr_does_not
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1134
+  name: Access Token Manipulation
+  tactic: privilege-escalation
+  test_cases:
+  - test_t1134_token_manipulation_alerts_and_benign_tasklist_does_not
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1003.002
+  name: Security Account Manager
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1558.003
+  name: Kerberoasting
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4769'
+- id: T1087
+  name: Account Discovery
+  tactic: discovery
+  test_cases:
+  - test_t1087_account_discovery_alerts_and_benign_net_use_does_not
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1569.002
+  name: Service Execution
+  tactic: execution
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1021.006
+  name: Windows Remote Management
+  tactic: lateral-movement
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1021.001
+  name: Remote Desktop Protocol
+  tactic: lateral-movement
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4624'
+- id: T1490
+  name: Inhibit System Recovery
+  tactic: impact
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1486
+  name: Data Encrypted for Impact
+  tactic: impact
+  test_cases:
+  - test_t1486_data_encrypted_for_impact_alerts_and_benign_cipher_does_not
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1489
+  name: Service Stop
+  tactic: impact
+  test_cases:
+  - test_t1489_service_stop_alerts_and_benign_net_start_does_not
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1560
+  name: Archive Collected Data
+  tactic: collection
+  test_cases: []
+  telemetry_alternatives: []
+- id: T1071.004
+  name: DNS
+  tactic: command-and-control
+  test_cases:
+  - test_rule_5203_dns_high_volume_positive
+  - test_rule_5203_dns_high_volume_negative
+  telemetry_alternatives:
+  - channel: dns
+    event_ids:
+    - '*'
+- id: T1005
+  name: Data from Local System
+  tactic: collection
+  test_cases:
+  - test_collection_rule_matchers_accept_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4663'
+- id: T1025
+  name: Data from Removable Media
+  tactic: collection
+  test_cases:
+  - test_collection_rule_matchers_accept_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4663'
+    - '6416'
+- id: T1039
+  name: Data from Network Shared Drive
+  tactic: collection
+  test_cases:
+  - test_collection_rule_matchers_accept_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '5145'
+- id: T1056
+  name: Input Capture
+  tactic: collection
+  test_cases:
+  - test_collection_rule_matchers_accept_positive_and_reject_negative_events
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '7'
+    - '8'
+    - '10'
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+- id: T1056.001
+  name: Keylogging
+  tactic: collection
+  parent: T1056
+  test_cases:
+  - test_collection_rule_matchers_accept_positive_and_reject_negative_events
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '7'
+    - '8'
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+- id: T1056.002
+  name: GUI Input Capture
+  tactic: collection
+  parent: T1056
+  test_cases:
+  - test_collection_rule_matchers_accept_positive_and_reject_negative_events
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+    - '7'
+    - '8'
+- id: T1056.003
+  name: Web Portal Capture
+  tactic: collection
+  parent: T1056
+  test_cases:
+  - test_collection_rule_matchers_accept_positive_and_reject_negative_events
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+- id: T1056.004
+  name: Credential API Hooking
+  tactic: collection
+  parent: T1056
+  test_cases:
+  - test_collection_rule_matchers_accept_positive_and_reject_negative_events
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '8'
+    - '10'
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+- id: T1074
+  name: Data Staged
+  tactic: collection
+  test_cases:
+  - test_collection_rule_matchers_accept_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '11'
+  - channel: Security
+    event_ids:
+    - '4663'
+    - '6416'
+- id: T1074.001
+  name: Local Data Staging
+  tactic: collection
+  parent: T1074
+  test_cases:
+  - test_collection_rule_matchers_accept_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '11'
+  - channel: Security
+    event_ids:
+    - '4663'
+    - '5145'
+- id: T1539
+  name: Steal Web Session Cookie
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1555.005
+  name: Password Managers
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1016.002
+  name: Wi-Fi Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1016.001
+  name: Internet Connection Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1012
+  name: Query Registry
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1176
+  name: Browser Extensions
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '12'
+    - '13'
+    - '14'
+- id: T1210
+  name: Exploitation of Remote Services
+  tactic: lateral-movement
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1135
+  name: Network Share Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1654
+  name: Log Enumeration
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1124
+  name: System Time Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1652
+  name: Device Driver Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1120
+  name: Peripheral Device Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1653
+  name: Power Settings
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1567.001
+  name: Exfiltration to Code Repository
+  tactic: exfiltration
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1052.001
+  name: Exfiltration over USB
+  tactic: exfiltration
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1531
+  name: Account Access Removal
+  tactic: impact
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1561.001
+  name: Disk Content Wipe
+  tactic: impact
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1080
+  name: Taint Shared Content
+  tactic: lateral-movement
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '11'
+- id: T1498
+  name: Network Denial of Service
+  tactic: impact
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1027.011
+  name: Fileless Storage
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+- id: T1007
+  name: System Service Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1119
+  name: Automated Collection
+  tactic: collection
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+- id: T1561.002
+  name: Disk Structure Wipe
+  tactic: impact
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1027.006
+  name: HTML Smuggling
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '11'
+- id: T1036.001
+  name: Invalid Code Signature
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '7'
+- id: T1552.001
+  name: Credentials In Files
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '11'
+- id: T1003.003
+  name: NTDS
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+- id: T1003.008
+  name: /etc/passwd and /etc/shadow
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1018
+  name: Remote System Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+- id: T1046
+  name: Network Service Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1047
+  name: Windows Management Instrumentation
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+- id: T1059
+  name: Command and Scripting Interpreter
+  tactic: execution
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+- id: T1059.007
+  name: JavaScript
+  tactic: execution
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+- id: T1069.002
+  name: Domain Groups
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+- id: T1078
+  name: Valid Accounts
+  tactic: initial-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4624'
+    - '4648'
+    - '4672'
+- id: T1098
+  name: Account Manipulation
+  tactic: privilege-escalation
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4722'
+- id: T1127.001
+  name: MSBuild
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+- id: T1197
+  name: BITS Jobs
+  tactic: exfiltration
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+- id: T1218.004
+  name: InstallUtil
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+- id: T1218.005
+  name: Mshta
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+- id: T1218.007
+  name: Msiexec
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+- id: T1218.010
+  name: Regsvr32
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+- id: T1218.011
+  name: Rundll32
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+- id: T1552.004
+  name: Private Keys
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1555.004
+  name: Windows Credential Manager
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+- id: T1552.006
+  name: Group Policy Preferences
+  tactic: credential-access
+  test_cases:
+  - test_t1552_006_gpp_credential_search_matches_and_benign_search_does_not
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+- id: T1555.003
+  name: Credentials from Web Browsers
+  tactic: credential-access
+  test_cases:
+  - test_t1555_003_browser_credential_database_access_matches_and_benign_sqlite_does_not
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+- id: T1555.005
+  name: Password Managers
+  tactic: credential-access
+  test_cases:
+  - test_t1555_005_password_vault_archiving_matches_and_benign_archive_does_not
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+- id: T1556.001
+  name: Domain Controller Authentication
+  tactic: credential-access
+  test_cases:
+  - test_t1556_001_authentication_package_registry_change_matches_and_unrelated_change_does_not
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '13'
+- id: T1556.008
+  name: Network Provider DLL
+  tactic: credential-access
+  test_cases:
+  - test_t1556_008_network_provider_registry_change_matches_and_unrelated_change_does_not
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '13'
+- id: T1558.004
+  name: AS-REP Roasting
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4768'
+- id: T1562.001
+  name: Disable or Modify Tools
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+  - channel: Security
+    event_ids:
+    - '4688'
+- id: T1562.012
+  name: Disable or Modify Linux Audit System
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1003.004
+  name: LSA Secrets
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1003.005
+  name: Cached Domain Credentials
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1003.006
+  name: DCSync
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4662'
+- id: T1003.007
+  name: Proc Filesystem
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1040
+  name: Network Sniffing
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1110.002
+  name: Password Cracking
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1110.003
+  name: Password Spraying
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  - test_windows_password_spray_requires_five_distinct_accounts
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4625'
+- id: T1112
+  name: Modify Registry
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1552.002
+  name: Credentials in Registry
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1556.002
+  name: Password Filter DLL
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '13'
+- id: T1558.001
+  name: Golden Ticket
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1558.002
+  name: Silver Ticket
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1187
+  name: Forced Authentication
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '3'
+- id: T1649
+  name: Steal or Forge Authentication Certificates
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1074.002
+  name: Remote Data Staging
+  tactic: collection
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1113
+  name: Screen Capture
+  tactic: collection
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+- id: T1114
+  name: Email Collection
+  tactic: collection
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1114.001
+  name: Local Email Collection
+  tactic: collection
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1114.002
+  name: Remote Email Collection
+  tactic: collection
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1114.003
+  name: Email Forwarding Rule
+  tactic: collection
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1115
+  name: Clipboard Data
+  tactic: collection
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1123
+  name: Audio Capture
+  tactic: collection
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1125
+  name: Video Capture
+  tactic: collection
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1185
+  name: Browser Session Hijacking
+  tactic: collection
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1213
+  name: Data from Information Repositories
+  tactic: collection
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1213.002
+  name: Sharepoint
+  tactic: collection
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1530
+  name: Data from Cloud Storage
+  tactic: collection
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1557
+  name: Adversary-in-the-Middle
+  tactic: collection
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1557.001
+  name: LLMNR/NBT-NS Poisoning and SMB Relay
+  tactic: collection
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1557.002
+  name: ARP Cache Poisoning
+  tactic: collection
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1557.003
+  name: DHCP Spoofing
+  tactic: collection
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1560.001
+  name: Archive via Utility
+  tactic: collection
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1560.002
+  name: Archive via Library
+  tactic: collection
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1560.003
+  name: Archive via Custom Method
+  tactic: collection
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1008
+  name: Fallback Channels
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1071
+  name: Application Layer Protocol
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1071.001
+  name: Web Protocols
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1071.002
+  name: File Transfer Protocols
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1071.003
+  name: Mail Protocols
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1090
+  name: Proxy
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1090.001
+  name: Internal Proxy
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1090.002
+  name: External Proxy
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1090.003
+  name: Multi-hop Proxy
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1090.004
+  name: Domain Fronting
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1095
+  name: Non-Application Layer Protocol
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1102
+  name: Web Service
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1102.001
+  name: Dead Drop Resolver
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1102.002
+  name: Bidirectional Communication
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1102.003
+  name: One-Way Communication
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1104
+  name: Multi-Stage Channels
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1132
+  name: Data Encoding
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1132.001
+  name: Standard Encoding
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1132.002
+  name: Non-Standard Encoding
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1205
+  name: Traffic Signaling
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1205.001
+  name: Port Knocking
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1205.002
+  name: Socket Filters
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1219
+  name: Remote Access Software
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1568
+  name: Dynamic Resolution
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1568.001
+  name: Fast Flux DNS
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: dns
+    event_ids:
+    - '*'
+- id: T1568.002
+  name: Domain Generation Algorithms
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: dns
+    event_ids:
+    - '*'
+- id: T1568.003
+  name: DNS Calculation
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1571
+  name: Non-Standard Port
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1572
+  name: Protocol Tunneling
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1573
+  name: Encrypted Channel
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1573.001
+  name: Symmetric Cryptography
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1573.002
+  name: Asymmetric Cryptography
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1003
+  name: OS Credential Dumping
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1110
+  name: Brute Force
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1528
+  name: Steal Application Access Token
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1552
+  name: Unsecured Credentials
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1552.003
+  name: Bash History
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1552.005
+  name: Cloud Instance Metadata API
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1552.007
+  name: Container API
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1555
+  name: Credentials from Password Stores
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1555.006
+  name: Cloud Secrets Management Stores
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1556
+  name: Modify Authentication Process
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1556.003
+  name: Pluggable Authentication Modules
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1556.005
+  name: Reversible Encryption
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+- id: T1556.006
+  name: Multi-Factor Authentication
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1556.007
+  name: Hybrid Identity
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1558
+  name: Steal or Forge Kerberos Tickets
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1606.001
+  name: Web Cookies
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1606.002
+  name: SAML Tokens
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1621
+  name: Multi-Factor Authentication Request Generation
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1006
+  name: Direct Volume Access
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1014
+  name: Rootkit
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1027
+  name: Obfuscated Files or Information
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1027.001
+  name: Binary Padding
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1027.002
+  name: Software Packing
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1027.003
+  name: Steganography
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1027.004
+  name: Compile After Delivery
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1027.005
+  name: Indicator Removal from Tools
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1027.007
+  name: Dynamic API Resolution
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1027.008
+  name: Stripped Payloads
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1027.009
+  name: Embedded Payloads
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1027.010
+  name: Command Obfuscation
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+- id: T1027.012
+  name: LNK Icon Smuggling
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1036
+  name: Masquerading
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1036.002
+  name: Right-to-Left Override
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1036.003
+  name: Rename System Utilities
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1036.004
+  name: Masquerade Task or Service
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1036.005
+  name: Match Legitimate Name or Location
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1036.006
+  name: Space after Filename
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1036.007
+  name: Double File Extension
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1036.008
+  name: Masquerade File Type
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1036.009
+  name: Break Process Trees
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1055
+  name: Process Injection
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1055.001
+  name: Dynamic-link Library Injection
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1055.002
+  name: Portable Executable Injection
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1055.004
+  name: Asynchronous Procedure Call
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1055.008
+  name: Ptrace System Calls
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1055.009
+  name: Proc Memory
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1055.012
+  name: Process Hollowing
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1055.013
+  name: Process Doppelgänging
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1070
+  name: Indicator Removal
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1070.002
+  name: Clear Linux or Mac System Logs
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1070.003
+  name: Clear Command History
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+- id: T1070.005
+  name: Network Share Connection Removal
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1070.006
+  name: Timestomp
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+- id: T1070.007
+  name: Clear Network Connection History and Configurations
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1070.008
+  name: Clear Mailbox Data
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1070.009
+  name: Clear Persistence
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1078.001
+  name: Default Accounts
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+- id: T1078.002
+  name: Domain Accounts
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1078.003
+  name: Local Accounts
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+- id: T1078.004
+  name: Cloud Accounts
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1127
+  name: Trusted Developer Utilities Proxy Execution
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1134.001
+  name: Token Impersonation/Theft
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1134.002
+  name: Create Process with Token
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1134.003
+  name: Make and Impersonate Token
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1134.004
+  name: Parent PID Spoofing
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1134.005
+  name: SID-History Injection
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1140
+  name: Deobfuscate/Decode Files or Information
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1202
+  name: Indirect Command Execution
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1207
+  name: Rogue Domain Controller
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1216
+  name: System Script Proxy Execution
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1216.001
+  name: PubPrn
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1218.001
+  name: Compiled HTML File
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1218.002
+  name: Control Panel
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1218.008
+  name: Odbcconf
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1218.009
+  name: Regsvcs/Regasm
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1218.012
+  name: Verclsid
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1218.013
+  name: Mavinject
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1218.014
+  name: MMC
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1220
+  name: XSL Script Processing
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1221
+  name: Template Injection
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1222
+  name: File and Directory Permissions Modification
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1222.001
+  name: Windows File and Directory Permissions Modification
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1222.002
+  name: Linux and Mac File and Directory Permissions Modification
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1480
+  name: Execution Guardrails
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1480.001
+  name: Environmental Keying
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1484
+  name: Domain Policy Modification
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1484.001
+  name: Group Policy Modification
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1484.002
+  name: Domain Trust Modification
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1497
+  name: Virtualization/Sandbox Evasion
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1497.001
+  name: System Checks
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1497.002
+  name: User Activity Based Checks
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1497.003
+  name: Time Based Evasion
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1548
+  name: Abuse Elevation Control Mechanism
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1550
+  name: Use Alternate Authentication Material
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1550.001
+  name: Application Access Token
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1550.002
+  name: Pass the Hash
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1550.003
+  name: Pass the Ticket
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1553
+  name: Subvert Trust Controls
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1553.002
+  name: Code Signing
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1553.003
+  name: SIP and Trust Provider Hijacking
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1553.004
+  name: Install Root Certificate
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1553.005
+  name: Mark-of-the-Web Bypass
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1553.006
+  name: Code Signing Policy Modification
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1562
+  name: Impair Defenses
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1562.003
+  name: Impair Command History Logging
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+- id: T1562.004
+  name: Disable or Modify System Firewall
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1562.006
+  name: Indicator Blocking
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1562.007
+  name: Disable or Modify Cloud Firewall
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1562.008
+  name: Disable or Modify Cloud Logs
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1562.009
+  name: Safe Mode Boot
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1562.010
+  name: Downgrade Attack
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1564
+  name: Hide Artifacts
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1564.001
+  name: Hidden Files and Directories
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1564.002
+  name: Hidden Users
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1564.003
+  name: Hidden Window
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1564.004
+  name: NTFS File Attributes
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+- id: T1564.005
+  name: Hidden File System
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1564.006
+  name: Run Virtual Instance
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1564.007
+  name: VBA Stomping
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1564.008
+  name: Email Hiding Rules
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1564.010
+  name: Process Argument Spoofing
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1574
+  name: Hijack Execution Flow
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1574.001
+  name: DLL Search Order Hijacking
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1574.002
+  name: DLL Side-Loading
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1574.005
+  name: Executable Installer File Permissions Weakness
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1574.006
+  name: Dynamic Linker Hijacking
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1574.007
+  name: Path Interception by PATH Environment Variable
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1574.008
+  name: Path Interception by Search Order Hijacking
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1574.009
+  name: Path Interception by Unquoted Path
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1574.010
+  name: Services File Permissions Weakness
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1574.011
+  name: Services Registry Permissions Weakness
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1574.012
+  name: COR_PROFILER
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1574.013
+  name: KernelCallbackTable
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1610
+  name: Deploy Container
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1612
+  name: Build Image on Host
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1620
+  name: Reflective Code Loading
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+- id: T1622
+  name: Debugger Evasion
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1010
+  name: Application Window Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1016
+  name: System Network Configuration Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1033
+  name: System Owner/User Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1049
+  name: System Network Connections Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1057
+  name: Process Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1069
+  name: Permission Groups Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1069.001
+  name: Local Groups
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1082
+  name: System Information Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1083
+  name: File and Directory Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1087.001
+  name: Local Account
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1087.002
+  name: Domain Account
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1087.003
+  name: Email Account
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1201
+  name: Password Policy Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1217
+  name: Browser Information Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1482
+  name: Domain Trust Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1518
+  name: Software Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1518.001
+  name: Security Software Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+- id: T1613
+  name: Container and Resource Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1614
+  name: System Location Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1614.001
+  name: System Language Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1615
+  name: Group Policy Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1053
+  name: Scheduled Task/Job
+  tactic: execution
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1053.006
+  name: Systemd Timers
+  tactic: execution
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1053.007
+  name: Container Orchestration Job
+  tactic: execution
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1059.005
+  name: Visual Basic
+  tactic: execution
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1059.006
+  name: Python
+  tactic: execution
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1072
+  name: Software Deployment Tools
+  tactic: execution
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1106
+  name: Native API
+  tactic: execution
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1129
+  name: Shared Modules
+  tactic: execution
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1203
+  name: Exploitation for Client Execution
+  tactic: execution
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1204
+  name: User Execution
+  tactic: execution
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1204.001
+  name: Malicious Link
+  tactic: execution
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1204.003
+  name: Malicious Image
+  tactic: execution
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1559
+  name: Inter-Process Communication
+  tactic: execution
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1559.001
+  name: Component Object Model
+  tactic: execution
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+- id: T1559.002
+  name: Dynamic Data Exchange
+  tactic: execution
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1569
+  name: System Services
+  tactic: execution
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1609
+  name: Container Administration Command
+  tactic: execution
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1020
+  name: Automated Exfiltration
+  tactic: exfiltration
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1029
+  name: Scheduled Transfer
+  tactic: exfiltration
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1030
+  name: Data Transfer Size Limits
+  tactic: exfiltration
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1041
+  name: Exfiltration Over C2 Channel
+  tactic: exfiltration
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1048
+  name: Exfiltration Over Alternative Protocol
+  tactic: exfiltration
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1048.001
+  name: Exfiltration Over Symmetric Encrypted Non-C2 Protocol
+  tactic: exfiltration
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1048.002
+  name: Exfiltration Over Asymmetric Encrypted Non-C2 Protocol
+  tactic: exfiltration
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1048.003
+  name: Exfiltration Over Unencrypted Non-C2 Protocol
+  tactic: exfiltration
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1052
+  name: Exfiltration Over Physical Medium
+  tactic: exfiltration
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1537
+  name: Transfer Data to Cloud Account
+  tactic: exfiltration
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1567
+  name: Exfiltration Over Web Service
+  tactic: exfiltration
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1567.002
+  name: Exfiltration to Cloud Storage
+  tactic: exfiltration
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1567.003
+  name: Exfiltration to Text Storage Sites
+  tactic: exfiltration
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+- id: T1567.004
+  name: Exfiltration Over Webhook
+  tactic: exfiltration
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+- id: T1485
+  name: Data Destruction
+  tactic: impact
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1491
+  name: Defacement
+  tactic: impact
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1491.001
+  name: Internal Defacement
+  tactic: impact
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1491.002
+  name: External Defacement
+  tactic: impact
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1495
+  name: Firmware Corruption
+  tactic: impact
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1498.001
+  name: Direct Network Flood
+  tactic: impact
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1498.002
+  name: Reflection Amplification
+  tactic: impact
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1499
+  name: Endpoint Denial of Service
+  tactic: impact
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1499.001
+  name: OS Exhaustion Flood
+  tactic: impact
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1499.002
+  name: Service Exhaustion Flood
+  tactic: impact
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1499.003
+  name: Application Exhaustion Flood
+  tactic: impact
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1499.004
+  name: Application or System Exploitation
+  tactic: impact
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1529
+  name: System Shutdown/Reboot
+  tactic: impact
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1561
+  name: Disk Wipe
+  tactic: impact
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1091
+  name: Replication Through Removable Media
+  tactic: initial-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1133
+  name: External Remote Services
+  tactic: initial-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '4688'
+- id: T1189
+  name: Drive-by Compromise
+  tactic: initial-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1190
+  name: Exploit Public-Facing Application
+  tactic: initial-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1566
+  name: Phishing
+  tactic: initial-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1566.001
+  name: Spearphishing Attachment
+  tactic: initial-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1566.002
+  name: Spearphishing Link
+  tactic: initial-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1566.003
+  name: Spearphishing via Service
+  tactic: initial-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1021
+  name: Remote Services
+  tactic: lateral-movement
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1021.003
+  name: Distributed Component Object Model
+  tactic: lateral-movement
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+- id: T1021.005
+  name: VNC
+  tactic: lateral-movement
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1534
+  name: Internal Spearphishing
+  tactic: lateral-movement
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1563
+  name: Remote Service Session Hijacking
+  tactic: lateral-movement
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1563.001
+  name: SSH Hijacking
+  tactic: lateral-movement
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1563.002
+  name: RDP Hijacking
+  tactic: lateral-movement
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1570
+  name: Lateral Tool Transfer
+  tactic: lateral-movement
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1037
+  name: Boot or Logon Initialization Scripts
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1037.004
+  name: RC Scripts
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1098.002
+  name: Additional Email Delegate Permissions
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1098.004
+  name: SSH Authorized Keys
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1098.005
+  name: Device Registration
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1098.006
+  name: Additional Container Cluster Roles
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1136
+  name: Create Account
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1136.002
+  name: Domain Account
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1137
+  name: Office Application Startup
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1137.001
+  name: Office Template Macros
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1137.002
+  name: Office Test
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1137.003
+  name: Outlook Forms
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1137.004
+  name: Outlook Home Page
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1137.005
+  name: Outlook Rules
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1137.006
+  name: Add-ins
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1505
+  name: Server Software Component
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1505.001
+  name: SQL Stored Procedures
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+- id: T1505.002
+  name: Transport Agent
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1505.003
+  name: Web Shell
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1505.004
+  name: IIS Components
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1505.005
+  name: Terminal Services DLL
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1525
+  name: Implant Internal Image
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1543
+  name: Create or Modify System Process
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1546
+  name: Event Triggered Execution
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1546.001
+  name: Change Default File Association
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1546.002
+  name: Screensaver
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1546.004
+  name: Unix Shell Configuration Modification
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1546.005
+  name: Trap
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1546.007
+  name: Netsh Helper DLL
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1546.008
+  name: Accessibility Features
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1546.009
+  name: AppCert DLLs
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1546.011
+  name: Application Shimming
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1546.012
+  name: Image File Execution Options Injection
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1546.013
+  name: PowerShell Profile
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1546.016
+  name: Installer Packages
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1547
+  name: Boot or Logon Autostart Execution
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1547.002
+  name: Authentication Package
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1547.003
+  name: Time Providers
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1547.005
+  name: Security Support Provider
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1547.006
+  name: Kernel Modules and Extensions
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1547.008
+  name: LSASS Driver
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1547.010
+  name: Port Monitors
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1547.012
+  name: Print Processors
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1547.013
+  name: XDG Autostart Entries
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1554
+  name: Compromise Client Software Binary
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1068
+  name: Exploitation for Privilege Escalation
+  tactic: privilege-escalation
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1611
+  name: Escape to Host
+  tactic: privilege-escalation
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: linux-auditd
+    event_ids:
+    - '*'
+- id: T1595
+  name: Active Scanning
+  tactic: reconnaissance
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1595.001
+  name: Scanning IP Blocks
+  tactic: reconnaissance
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1595.002
+  name: Vulnerability Scanning
+  tactic: reconnaissance
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1595.003
+  name: Wordlist Scanning
+  tactic: reconnaissance
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1598.001
+  name: Spearphishing Service
+  tactic: reconnaissance
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+- id: T1598.002
+  name: Spearphishing Attachment
+  tactic: reconnaissance
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1598.003
+  name: Spearphishing Link
+  tactic: reconnaissance
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'

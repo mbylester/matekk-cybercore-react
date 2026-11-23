@@ -9,9 +9,13 @@ volumes into a test VM/container.
 ## What is and is not included
 
 - `docker-compose.yml` runs a disposable CyberCore API and PostgreSQL on an
-  internal Docker network. The only published API port binds to `127.0.0.1`.
+  internal Docker network, with no published ports or external network route.
+  Use `docker compose exec` to interact with the lab API.
 - `fixtures/replay_examples.jsonl` demonstrates one synthetic positive and one
   benign look-alike. It validates software behavior only.
+- `fixtures/ssh_bruteforce_synthetic.jsonl` replays five synthetic Linux auth
+  failures to check the SSH correlation threshold; it does not run SSH or guess
+  passwords.
 - `test_case_catalog.json` maps selected ATT&CK techniques to expected sources,
   event IDs, rule IDs, and required fields. All cases remain planned or
   fixture-only; none is marked attack-validated.
@@ -47,38 +51,55 @@ VM with auditd and the Linux auth/syslog collector profile. Confirm the
 expected channels and fields are actually emitted before running a case.
 
 Export only the selected, labeled events from the VM into a lab-local JSONL
-file. Replay from the lab host to the loopback-bound API; do not configure a
+file. Replay through the lab API from inside its container; do not configure a
 test VM to send directly to production or to a routable ingestion service.
 Never use a production API key in the lab.
 
 ## Start the Docker lab
 
-Use only a dedicated lab Docker context. Provide two local, lab-only
-alphanumeric values; do not reuse production credentials:
+Use a separate Compose project on the internal lab network. The following
+creates two independent lab-only secrets in the Git-ignored
+`backend/lab/.env`; do not reuse production credentials:
 
 ```powershell
-$env:LAB_POSTGRES_PASSWORD = "replace-with-a-lab-only-alphanumeric-value"
-$env:LAB_SIEM_KEY = "replace-with-a-different-lab-only-key"
-docker compose -f backend/lab/docker-compose.yml up --build -d
+if (-not (Test-Path "backend\lab\.env")) {
+    $rng = New-Object System.Security.Cryptography.RNGCryptoServiceProvider
+    $bytes = New-Object byte[] 32
+    $rng.GetBytes($bytes)
+    $postgresPassword = ([BitConverter]::ToString($bytes) -replace "-", "").ToLowerInvariant()
+    $rng.GetBytes($bytes)
+    $siemKey = ([BitConverter]::ToString($bytes) -replace "-", "").ToLowerInvariant()
+    $rng.Dispose()
+    Set-Content -Path "backend\lab\.env" -Value @(
+        "LAB_POSTGRES_PASSWORD=$postgresPassword"
+        "LAB_SIEM_KEY=$siemKey"
+    ) -Encoding ascii
+}
+docker compose --project-name cybercore-detection-lab `
+  --env-file backend/lab/.env `
+  -f backend/lab/docker-compose.yml up --build -d
 ```
 
 The password is interpolated into the PostgreSQL URL, so keep it alphanumeric.
 The first build may need approved package/image access; after images and Python
 dependencies are available, runtime containers have no external network route.
 The service network is marked `internal`, PostgreSQL has no published port,
-and the API is published only on localhost. Feed URLs and provider credentials
-are disabled.
+and the API has no published port. Feed URLs and provider credentials are
+disabled.
 
-Check readiness from the lab host:
+Check readiness from inside the API container:
 
 ```powershell
-Invoke-RestMethod http://127.0.0.1:18000/health
+docker compose --project-name cybercore-detection-lab `
+  --env-file backend/lab/.env `
+  -f backend/lab/docker-compose.yml exec -T api `
+  python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/health').read().decode())"
 ```
 
 The test database uses a named Docker volume. Preserve results before cleanup.
 To discard the lab database, review the selected Compose project and then run
-`docker compose -f backend/lab/docker-compose.yml down -v`; this deletes that
-project's lab database volume.
+`docker compose --project-name cybercore-detection-lab --env-file backend/lab/.env -f backend/lab/docker-compose.yml down -v`;
+this deletes that project's lab database volume.
 
 ## Replay labeled events
 
@@ -86,21 +107,51 @@ Each line has metadata separate from the normalized event. `label` is
 `attack` or `benign`; `expected_rule_ids` and `technique_ids` describe the
 ground truth. The label is not sent as an event field. The tool writes a
 manifest suitable for metrics and forces the submitted event's synthetic flag
-to true regardless of the input.
+to true regardless of the input. Copy the fixture into the API container, then
+run the replayer against the API's loopback interface:
 
 ```powershell
-$env:CYBERCORE_REPLAY_API_KEY = $env:LAB_SIEM_KEY
-Set-Location backend
-.\.venv\Scripts\python.exe tools\replay_jsonl.py `
-  --events lab\fixtures\replay_examples.jsonl `
-  --url http://127.0.0.1:18000/api/events `
-  --manifest-output lab\results\events.jsonl
+docker cp backend/lab/fixtures/replay_examples.jsonl `
+  cybercore-detection-lab-api-1:/tmp/replay_examples.jsonl
+docker compose --project-name cybercore-detection-lab `
+  --env-file backend/lab/.env `
+  -f backend/lab/docker-compose.yml exec -T api sh -c `
+  'CYBERCORE_REPLAY_API_KEY="$SIEM_KEY" python tools/replay_jsonl.py --events /tmp/replay_examples.jsonl --url http://127.0.0.1:8000/api/events --manifest-output /tmp/lab-events.jsonl'
+New-Item -ItemType Directory -Force backend\lab\results | Out-Null
+docker cp cybercore-detection-lab-api-1:/tmp/lab-events.jsonl `
+  backend/lab/results/events.jsonl
 ```
 
 The API persists test alerts as synthetic. Synthetic SOAR executions remain
 dry-run and cannot authorize destructive actions. Keep the synthetic flag on
 every export and do not merge these events into production dashboards or
 production metrics.
+
+### SSH brute-force correlation
+
+The lab has no SSH daemon and does not send password guesses. This fixture
+replays synthetic Linux `linux-auth` records from the documentation-only IP
+`192.0.2.20`: the first four should not trigger correlation rule 1100, though
+each may trigger the single-event rule 1001. The fifth within 60 seconds should
+produce rule 1100 (T1110.001). Start the isolated Docker lab first, then run
+these commands from the repository root:
+
+```powershell
+docker cp backend/lab/fixtures/ssh_bruteforce_synthetic.jsonl `
+  cybercore-detection-lab-api-1:/tmp/ssh_bruteforce_synthetic.jsonl
+docker compose --project-name cybercore-detection-lab `
+  --env-file backend/lab/.env `
+  -f backend/lab/docker-compose.yml exec -T api sh -c `
+  'CYBERCORE_REPLAY_API_KEY="$SIEM_KEY" python tools/replay_jsonl.py --events /tmp/ssh_bruteforce_synthetic.jsonl --url http://127.0.0.1:8000/api/events --manifest-output /tmp/ssh-bruteforce-events.jsonl'
+New-Item -ItemType Directory -Force backend\lab\results | Out-Null
+docker cp cybercore-detection-lab-api-1:/tmp/ssh-bruteforce-events.jsonl `
+  backend/lab/results/ssh-bruteforce-events.jsonl
+```
+
+The response should report six alerts: five individual rule 1001 events and
+one rule 1100 correlation alert for T1110.001. The replay utility marks all
+submitted events synthetic; this validates correlation logic, not SSH service
+behavior or real-world brute-force efficacy.
 
 ## Evaluate a replay
 
@@ -110,10 +161,14 @@ setting, and the repository API itself is not given a new unauthenticated
 export endpoint:
 
 ```powershell
-docker compose -f lab/docker-compose.yml exec -T api `
+New-Item -ItemType Directory -Force backend\lab\results | Out-Null
+docker compose --project-name cybercore-detection-lab `
+  --env-file backend/lab/.env `
+  -f backend/lab/docker-compose.yml exec -T api `
   python tools/export_synthetic_alerts.py --agent-id lab-replay-agent |
-  Set-Content -Encoding utf8 lab\results\alerts.json
+  Set-Content -Encoding utf8 backend\lab\results\alerts.json
 
+Set-Location backend
 .\.venv\Scripts\python.exe tools\detection_metrics.py `
   --events lab\results\events.jsonl `
   --alerts lab\results\alerts.json `

@@ -74,7 +74,7 @@ RULES.extend([
     dict(id=5008, level=9, source="process", platform="windows", desc="LSASS memory dump", required_fields=["command_line"], mitre={"id": "T1003.001", "name": "LSASS Memory"}, rx=r"lsass.*dump|procdump.*lsass|minidump"),
     dict(id=5009, level=8, source="process", platform="windows", desc="SAM or NTDS access", required_fields=["command_line"], mitre={"id": "T1003.002", "name": "Security Account Manager"}, rx=r"\bsam\b|ntds\.dit|reg\s+save.*\bsam\b"),
     dict(id=5010, level=7, source="process", platform="windows", desc="Kerberoasting tooling", required_fields=["command_line"], mitre={"id": "T1558.003", "name": "Kerberoasting"}, rx=r"rubeus|kerberoast|GetUserSPNs"),
-    dict(id=5011, level=6, source="process", platform="windows", desc="Discovery burst (net/nltest/whoami)", required_fields=["command_line"], mitre={"id": "T1087", "name": "Account Discovery"}, rx=r"\bnet\s+(user|group|localgroup|view)\b|\bnltest\b|\bwhoami\b"),
+    dict(id=5011, level=6, source="process", platform="windows", desc="Windows account discovery via net commands", required_fields=["command_line"], mitre={"id": "T1087", "name": "Account Discovery"}, rx=r"\bnet(?:1)?(?:\.exe)?\s+(user|group|localgroup)\b"),
     dict(id=5012, level=7, source="process", platform="windows", desc="PsExec remote execution", required_fields=["command_line"], mitre={"id": "T1569.002", "name": "Service Execution"}, rx=r"psexec|paexec"),
     dict(id=5013, level=7, source="process", platform="windows", desc="WinRM remote execution", required_fields=["command_line"], mitre={"id": "T1021.006", "name": "Windows Remote Management"}, rx=r"winrm|Enter-PSSession|Invoke-Command"),
     dict(id=5014, level=6, source="process", platform="windows", desc="RDP session initiation", required_fields=["command_line"], mitre={"id": "T1021.001", "name": "Remote Desktop Protocol"}, rx=r"\bmstsc(?:\.exe)?\b|\brdesktop\b|\bxfreerdp\b"),
@@ -90,6 +90,10 @@ PARENT_ROLLUPS = [
     rule for rule in _SIGMA_RULES if rule["metadata"].get("rollup_children")
 ]
 RULES.extend(rule for rule in _SIGMA_RULES if not rule["metadata"].get("rollup_children"))
+# This broad account-discovery rule is a fallback; specific Sigma rules must win.
+_account_discovery_fallback = next(rule for rule in RULES if rule["id"] == 5011)
+RULES.remove(_account_discovery_fallback)
+RULES.append(_account_discovery_fallback)
 for _r in RULES:
     if "rx" in _r:
         _r["_rx"] = re.compile(_r["rx"], re.I)

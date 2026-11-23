@@ -1,5 +1,5 @@
 service:
-  flush: 5
+  flush: 1
   daemon: off
   log_level: info
   http_server: on
@@ -143,7 +143,7 @@ pipeline:
     - name: tail
       tag: events.firewall
       path: 'C:\Windows\System32\LogFiles\Firewall\pfirewall.log'
-      refresh_interval: 2
+      refresh_interval: 1
       parser: windows_firewall_w3c
       db: firewall.sqlite
       read_from_head: false

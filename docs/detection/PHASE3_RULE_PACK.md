@@ -2,7 +2,7 @@
 
 ## Pack summary
 
-The current working tree contains 451 Phase 3 Sigma rules (IDs 5001 and above)
+The current working tree contains 452 Phase 3 Sigma rules (IDs 5001 and above)
 across 373 unique ATT&CK Enterprise techniques. The catalog includes Windows
 and Linux execution, credential access, persistence, defense evasion,
 discovery, lateral movement, collection, impact, DNS, web and firewall
@@ -23,7 +23,7 @@ every pack rule. Catalog validation also checks pySigma parsing, supported
 compiler semantics, mapped fields, fixture manifests, and required rule
 metadata.
 
-Current collector-profile availability for the 451 Phase 3 rules:
+Current collector-profile availability for the 452 Phase 3 rules:
 
 | Profile | Runnable rules |
 | --- | ---: |

@@ -1189,6 +1189,46 @@ def test_t1087_account_discovery_alerts_and_benign_net_use_does_not(monkeypatch)
     assert saved == []
 
 
+def test_whoami_uses_specific_user_discovery_rule(monkeypatch):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 1,
+            "Channel": "Microsoft-Windows-Sysmon/Operational",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "Image": r"C:\Windows\System32\whoami.exe",
+                "CommandLine": "whoami.exe",
+                "User": "LAB\\analyst",
+            },
+        },
+    )
+
+    assert count == 1
+    assert saved[0][3] == 6024
+    assert "MITRE=T1033" in saved[0][7]
+
+
+def test_specific_nltest_rule_precedes_account_discovery_fallback(monkeypatch):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 1,
+            "Channel": "Microsoft-Windows-Sysmon/Operational",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "Image": r"C:\Windows\System32\nltest.exe",
+                "CommandLine": "nltest.exe /domain_trusts",
+                "User": "LAB\\analyst",
+            },
+        },
+    )
+
+    assert count == 1
+    assert saved[0][3] == 5668
+    assert "MITRE=T1482" in saved[0][7]
+
+
 def test_t1486_data_encrypted_for_impact_alerts_and_benign_cipher_does_not(
     monkeypatch,
 ):

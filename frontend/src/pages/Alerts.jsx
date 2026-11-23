@@ -29,7 +29,6 @@ import { api, detectionAgentApi } from "../api/client.js";
 import { useLiveConnection } from "../context/LiveContext.jsx";
 import { useToast } from "../context/Toast.jsx";
 import { colors } from "../theme.js";
-import { groupDuplicateAlerts } from "../utils/selectors.js";
 
 const SEVERITIES = ["all", "critical", "high", "medium", "low"];
 const STATUSES = ["all", "new", "acknowledged", "investigating", "closed"];
@@ -167,9 +166,27 @@ export default function Alerts({ onOpenPalette }) {
   }, [includeSynthetic]);
 
   useEffect(() => {
-    load();
-    const interval = setInterval(() => load(false), 5000);
-    return () => clearInterval(interval);
+    let requestInFlight = true;
+    load().finally(() => {
+      requestInFlight = false;
+    });
+
+    const refresh = () => {
+      if (document.visibilityState === "hidden" || requestInFlight) return;
+      requestInFlight = true;
+      load(false).finally(() => {
+        requestInFlight = false;
+      });
+    };
+
+    const interval = setInterval(refresh, 2000);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, [load]);
 
   useEffect(() => {
@@ -246,12 +263,7 @@ export default function Alerts({ onOpenPalette }) {
   useEffect(() => {
     const id = params.get("id");
     if (!id || !alerts.length) return;
-    const group = groupDuplicateAlerts(alerts).find(item => item.alert.id === id);
-    setSelected(group ? {
-      ...group.alert,
-      occurrenceCount: group.events.length,
-      firstSeen: group.events[group.events.length - 1]?.time || group.alert.time
-    } : null);
+    setSelected(alerts.find(alert => alert.id === id) || null);
   }, [params, alerts]);
 
   const matchingAlerts = useMemo(() => {
@@ -277,21 +289,15 @@ export default function Alerts({ onOpenPalette }) {
     });
   }, [alerts, fromDateFilter, query, severityFilter, sourceFilter, statusFilter, toDateFilter]);
 
-  const shown = useMemo(() => groupDuplicateAlerts(matchingAlerts).map(group => ({
-    ...group.alert,
-    occurrenceCount: group.events.length,
-    firstSeen: group.events[group.events.length - 1]?.time || group.alert.time
-  })), [matchingAlerts]);
-
-  const alertGroups = useMemo(() => groupDuplicateAlerts(alerts), [alerts]);
+  const shown = matchingAlerts;
   const counts = useMemo(() => ({
-    open: alertGroups.filter(group => group.alert.status !== "closed").length,
-    critical: alertGroups.filter(group => group.alert.severity === "critical" && group.alert.status !== "closed").length,
-    investigating: alertGroups.filter(group => group.alert.status === "investigating").length,
-    closed: alertGroups.filter(group => group.alert.status === "closed").length,
-    unknownSource: alertGroups.filter(group => !group.alert.hasSourceIp).length,
-    identifiedSource: alertGroups.filter(group => group.alert.hasSourceIp).length
-  }), [alertGroups]);
+    open: alerts.filter(alert => alert.status !== "closed").length,
+    critical: alerts.filter(alert => alert.severity === "critical" && alert.status !== "closed").length,
+    investigating: alerts.filter(alert => alert.status === "investigating").length,
+    closed: alerts.filter(alert => alert.status === "closed").length,
+    unknownSource: alerts.filter(alert => !alert.hasSourceIp).length,
+    identifiedSource: alerts.filter(alert => alert.hasSourceIp).length
+  }), [alerts]);
   const selectedForCase = useMemo(
     () => alerts.filter(alert => selectedAlertIds.has(alert.id)),
     [alerts, selectedAlertIds]
@@ -473,10 +479,10 @@ export default function Alerts({ onOpenPalette }) {
       {updatingError && <InlineAlert severity="error" onClose={() => setUpdatingError("")} sx={{ mb: 2 }}>{updatingError}</InlineAlert>}
 
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(4, minmax(0, 1fr))" }, gap: 1.2, mb: 2 }}>
-        <QueueMetric label="Open alert groups" value={counts.open} color={colors.accent} />
-        <QueueMetric label="Open critical groups" value={counts.critical} color={colors.crit} />
-        <QueueMetric label="Investigating groups" value={counts.investigating} color={colors.warn} />
-        <QueueMetric label="Closed groups" value={counts.closed} color={colors.textDim} />
+        <QueueMetric label="Open alerts" value={counts.open} color={colors.accent} />
+        <QueueMetric label="Open critical alerts" value={counts.critical} color={colors.crit} />
+        <QueueMetric label="Investigating alerts" value={counts.investigating} color={colors.warn} />
+        <QueueMetric label="Closed alerts" value={counts.closed} color={colors.textDim} />
       </Box>
 
       <Paper sx={{ p: { xs: 1.5, sm: 2.2 }, borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
@@ -490,7 +496,7 @@ export default function Alerts({ onOpenPalette }) {
           allowScrollButtonsMobile
           sx={{ mb: 1.5, borderBottom: `1px solid ${colors.panelBorder}` }}
         >
-          <Tab value="all" label={`All groups (${alertGroups.length})`} />
+          <Tab value="all" label={`All alerts (${alerts.length})`} />
           <Tab value="unknown" label={`Unknown source (${counts.unknownSource})`} />
           <Tab value="identified" label={`Identified source (${counts.identifiedSource})`} />
         </Tabs>
@@ -569,7 +575,7 @@ export default function Alerts({ onOpenPalette }) {
 
         <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ pb: 1.2 }}>
           <Typography sx={{ color: colors.textDim, fontSize: 12.5 }}>
-            Showing {shown.length} alert groups from {matchingAlerts.length} matching events ({alerts.length} recent events loaded)
+            Showing {shown.length} individual alerts ({alerts.length} recent alerts loaded)
           </Typography>
           {loading && <CircularProgress size={16} />}
         </Stack>

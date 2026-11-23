@@ -36,7 +36,8 @@ are not silently skipped.
   matched fields, source message, host, event time, and synthetic status.
 - The engine preserves its existing first-match-per-event behavior. When an
   event can match multiple rules, the rule order determines which alert is
-  emitted; keep more specific rules before broader ones.
+  emitted; keep more specific rules before broader ones. Generic account
+  discovery rule 5011 is evaluated last as a fallback.
 
 `EventID`, `Channel`, and common Windows/Sysmon fields are matched from the
 normalized event metadata and structured `fields` map. The normalizer retains

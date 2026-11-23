@@ -262,3 +262,30 @@ rules:
     group_by: hostname
     level: 14
     mitre: [T1027.002, T1041]
+  - id: 9231
+    type: sequence
+    title: External perimeter IP sweep followed by remote service exploit or auth attack
+    description: Correlates non-allowlisted external WAF/IP sweep with follow-on remote service exploitation within 20 minutes to eliminate standalone scanner noise.
+    stages: [5941, 5877]
+    within_seconds: 1200
+    group_by: hostname
+    level: 14
+    mitre: [T1590.005, T1210]
+  - id: 9232
+    type: sequence
+    title: Lookalike TLS certificate issuance followed by inbound recon phishing link
+    description: Correlates Certificate Transparency lookalike cert observation with inbound pretexting phishing link within 20 minutes.
+    stages: [5934, 5943]
+    within_seconds: 1200
+    group_by: hostname
+    level: 14
+    mitre: [T1596.003, T1598.001]
+  - id: 9233
+    type: sequence
+    title: Privileged container deployed followed by container admin exec
+    description: Correlates privileged or host-namespace container deployment with interactive container exec within 20 minutes.
+    stages: [5957, 5962]
+    within_seconds: 1200
+    group_by: hostname
+    level: 14
+    mitre: [T1610, T1609]

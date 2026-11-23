@@ -927,7 +927,7 @@ def test_rule_availability_covers_approved_windows_and_linux_profiles():
 def test_covered_cross_platform_techniques_include_linux_telemetry():
     from app.services.mitre_coverage import get_mitre_coverage
 
-    coverage = get_mitre_coverage()
+    coverage = get_mitre_coverage(profile_name="linux")
     techniques = {item["id"]: item for item in coverage["techniques"]}
     linux_techniques = {
         "T1018",

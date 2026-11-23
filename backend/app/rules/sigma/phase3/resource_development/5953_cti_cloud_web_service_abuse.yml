@@ -1,0 +1,42 @@
+title: Brand-Impersonating Phishing or C2 Hosted on Cloud Web Service
+id: 59530000-0000-4000-8000-000000005953
+rule_id: 5953
+description: Detects brand-impersonating login or C2 pages hosted on public cloud web services (workers.dev, netlify.app, azurewebsites.net, github.io).
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1583/006/
+falsepositives:
+- Official internal developer previews hosted on cloud PaaS subdomains.
+tags:
+- attack.t1583.006
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_ws:
+    log|contains: CTI_CLOUD_WEB_SERVICE_ABUSE
+  selection_brand:
+    log|contains: brand_impersonation=true
+  condition: selection_ws and selection_brand
+mitre:
+  id: T1583.006
+  name: Web Services
+required_fields:
+- log
+severity_rationale:
+- Red teams frequently stage phishing/C2 on trusted cloud PaaS subdomains to bypass domain-age and reputation filters.
+benign_explanations:
+- Unregistered developer staging apps.
+tuning:
+- Allowlist verified internal developer PaaS namespaces.
+known_evasions:
+- Hosting generic login lures without organizational brand keywords.
+test_events:
+  positive: phase3.5953.positive
+  negative: phase3.5953.negative
+confidence_rationale: 'High precision when brand impersonation is confirmed on unapproved PaaS subdomains.'

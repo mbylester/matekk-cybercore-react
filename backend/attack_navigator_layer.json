@@ -689,9 +689,9 @@
     },
     {
       "techniqueID": "T1528",
-      "score": 0,
-      "color": "#e74c3c",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not independently validated",
+      "score": 20,
+      "color": "#f1c40f",
+      "comment": "Rules: 5966; tests: missing; configured telemetry: missing; not independently validated",
       "enabled": true
     },
     {
@@ -752,9 +752,9 @@
     },
     {
       "techniqueID": "T1552.007",
-      "score": 0,
-      "color": "#e74c3c",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not independently validated",
+      "score": 20,
+      "color": "#f1c40f",
+      "comment": "Rules: 5965; tests: missing; configured telemetry: missing; not independently validated",
       "enabled": true
     },
     {
@@ -1230,7 +1230,7 @@
       "techniqueID": "T1070.002",
       "score": 20,
       "color": "#f1c40f",
-      "comment": "Rules: 5741, 6022; tests: missing; configured telemetry: missing; not independently validated",
+      "comment": "Rules: 5741, 6022; tests: present; configured telemetry: missing; not independently validated",
       "enabled": true
     },
     {
@@ -1725,9 +1725,9 @@
     },
     {
       "techniqueID": "T1550.001",
-      "score": 0,
-      "color": "#e74c3c",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not independently validated",
+      "score": 20,
+      "color": "#f1c40f",
+      "comment": "Rules: 5967; tests: missing; configured telemetry: missing; not independently validated",
       "enabled": true
     },
     {
@@ -2159,16 +2159,16 @@
     },
     {
       "techniqueID": "T1610",
-      "score": 0,
-      "color": "#e74c3c",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not independently validated",
+      "score": 20,
+      "color": "#f1c40f",
+      "comment": "Rules: 5957, 9233; tests: missing; configured telemetry: missing; not independently validated",
       "enabled": true
     },
     {
       "techniqueID": "T1612",
-      "score": 0,
-      "color": "#e74c3c",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not independently validated",
+      "score": 20,
+      "color": "#f1c40f",
+      "comment": "Rules: 5958; tests: missing; configured telemetry: missing; not independently validated",
       "enabled": true
     },
     {
@@ -2432,9 +2432,9 @@
     },
     {
       "techniqueID": "T1613",
-      "score": 0,
-      "color": "#e74c3c",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not independently validated",
+      "score": 20,
+      "color": "#f1c40f",
+      "comment": "Rules: 5959; tests: missing; configured telemetry: missing; not independently validated",
       "enabled": true
     },
     {
@@ -2518,14 +2518,14 @@
       "techniqueID": "T1053.006",
       "score": 20,
       "color": "#f1c40f",
-      "comment": "Rules: 5645, 6008; tests: missing; configured telemetry: missing; not independently validated",
+      "comment": "Rules: 5645, 6008; tests: present; configured telemetry: missing; not independently validated",
       "enabled": true
     },
     {
       "techniqueID": "T1053.007",
-      "score": 0,
-      "color": "#e74c3c",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not independently validated",
+      "score": 20,
+      "color": "#f1c40f",
+      "comment": "Rules: 5960; tests: missing; configured telemetry: missing; not independently validated",
       "enabled": true
     },
     {
@@ -2649,9 +2649,9 @@
     },
     {
       "techniqueID": "T1204.003",
-      "score": 0,
-      "color": "#e74c3c",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not independently validated",
+      "score": 20,
+      "color": "#f1c40f",
+      "comment": "Rules: 5961; tests: missing; configured telemetry: missing; not independently validated",
       "enabled": true
     },
     {
@@ -2705,9 +2705,9 @@
     },
     {
       "techniqueID": "T1609",
-      "score": 0,
-      "color": "#e74c3c",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not independently validated",
+      "score": 20,
+      "color": "#f1c40f",
+      "comment": "Rules: 5962, 9233; tests: missing; configured telemetry: missing; not independently validated",
       "enabled": true
     },
     {
@@ -2943,9 +2943,9 @@
     },
     {
       "techniqueID": "T1499",
-      "score": 0,
-      "color": "#e74c3c",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not independently validated",
+      "score": 20,
+      "color": "#f1c40f",
+      "comment": "Rules: 5968; tests: missing; configured telemetry: missing; not independently validated",
       "enabled": true
     },
     {
@@ -3225,7 +3225,7 @@
       "techniqueID": "T1210",
       "score": 40,
       "color": "#f1c40f",
-      "comment": "Rules: 5877; tests: present; configured telemetry: present; not independently validated",
+      "comment": "Rules: 5877, 9231; tests: present; configured telemetry: present; not independently validated",
       "enabled": true
     },
     {
@@ -3349,9 +3349,9 @@
     },
     {
       "techniqueID": "T1098.006",
-      "score": 0,
-      "color": "#e74c3c",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not independently validated",
+      "score": 20,
+      "color": "#f1c40f",
+      "comment": "Rules: 5964; tests: missing; configured telemetry: missing; not independently validated",
       "enabled": true
     },
     {
@@ -3482,9 +3482,9 @@
     },
     {
       "techniqueID": "T1525",
-      "score": 0,
-      "color": "#e74c3c",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not independently validated",
+      "score": 20,
+      "color": "#f1c40f",
+      "comment": "Rules: 5963; tests: missing; configured telemetry: missing; not independently validated",
       "enabled": true
     },
     {
@@ -3729,7 +3729,7 @@
       "techniqueID": "T1547.013",
       "score": 20,
       "color": "#f1c40f",
-      "comment": "Rules: 5744, 6014; tests: missing; configured telemetry: missing; not independently validated",
+      "comment": "Rules: 5744, 6014; tests: present; configured telemetry: missing; not independently validated",
       "enabled": true
     },
     {
@@ -3785,7 +3785,7 @@
       "techniqueID": "T1589.001",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: Passive victim identity research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
+      "comment": "Rules: 5945; tests: missing; configured telemetry: missing; not applicable: Passive victim identity research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
       "enabled": false
     },
     {
@@ -3813,14 +3813,14 @@
       "techniqueID": "T1590.001",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: Passive victim network research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
+      "comment": "Rules: 5946; tests: missing; configured telemetry: missing; not applicable: Passive victim network research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
       "enabled": false
     },
     {
       "techniqueID": "T1590.002",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: Passive victim network research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
+      "comment": "Rules: 5940; tests: missing; configured telemetry: missing; not applicable: Passive victim network research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
       "enabled": false
     },
     {
@@ -3841,14 +3841,14 @@
       "techniqueID": "T1590.005",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: Passive victim network research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
+      "comment": "Rules: 5941, 9231; tests: missing; configured telemetry: missing; not applicable: Passive victim network research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
       "enabled": false
     },
     {
       "techniqueID": "T1590.006",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: Passive victim network research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
+      "comment": "Rules: 5947; tests: missing; configured telemetry: missing; not applicable: Passive victim network research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
       "enabled": false
     },
     {
@@ -3911,14 +3911,14 @@
       "techniqueID": "T1592.003",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: Passive victim host research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
+      "comment": "Rules: 5948; tests: missing; configured telemetry: missing; not applicable: Passive victim host research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
       "enabled": false
     },
     {
       "techniqueID": "T1592.004",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: Passive victim host research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
+      "comment": "Rules: 5942; tests: missing; configured telemetry: missing; not applicable: Passive victim host research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
       "enabled": false
     },
     {
@@ -3939,14 +3939,14 @@
       "techniqueID": "T1593.002",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: Searching public websites and repositories from attacker infrastructure is outside this organization's configured telemetry.",
+      "comment": "Rules: 5949; tests: missing; configured telemetry: missing; not applicable: Searching public websites and repositories from attacker infrastructure is outside this organization's configured telemetry.",
       "enabled": false
     },
     {
       "techniqueID": "T1593.003",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: Searching public websites and repositories from attacker infrastructure is outside this organization's configured telemetry.",
+      "comment": "Rules: 5939; tests: missing; configured telemetry: missing; not applicable: Searching public websites and repositories from attacker infrastructure is outside this organization's configured telemetry.",
       "enabled": false
     },
     {
@@ -3995,35 +3995,35 @@
       "techniqueID": "T1596.001",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: Searching external technical databases is outside this organization's configured telemetry.",
+      "comment": "Rules: 5935; tests: missing; configured telemetry: missing; not applicable: Searching external technical databases is outside this organization's configured telemetry.",
       "enabled": false
     },
     {
       "techniqueID": "T1596.002",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: Searching external technical databases is outside this organization's configured telemetry.",
+      "comment": "Rules: 5936; tests: missing; configured telemetry: missing; not applicable: Searching external technical databases is outside this organization's configured telemetry.",
       "enabled": false
     },
     {
       "techniqueID": "T1596.003",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: Searching external technical databases is outside this organization's configured telemetry.",
+      "comment": "Rules: 5934, 9232; tests: missing; configured telemetry: missing; not applicable: Searching external technical databases is outside this organization's configured telemetry.",
       "enabled": false
     },
     {
       "techniqueID": "T1596.004",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: Searching external technical databases is outside this organization's configured telemetry.",
+      "comment": "Rules: 5950; tests: missing; configured telemetry: missing; not applicable: Searching external technical databases is outside this organization's configured telemetry.",
       "enabled": false
     },
     {
       "techniqueID": "T1596.005",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: Searching external technical databases is outside this organization's configured telemetry.",
+      "comment": "Rules: 5951; tests: missing; configured telemetry: missing; not applicable: Searching external technical databases is outside this organization's configured telemetry.",
       "enabled": false
     },
     {
@@ -4056,16 +4056,16 @@
     },
     {
       "techniqueID": "T1598.001",
-      "score": 0,
-      "color": "#e74c3c",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not independently validated",
+      "score": 20,
+      "color": "#f1c40f",
+      "comment": "Rules: 5943, 9232; tests: missing; configured telemetry: missing; not independently validated",
       "enabled": true
     },
     {
       "techniqueID": "T1598.002",
-      "score": 0,
-      "color": "#e74c3c",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not independently validated",
+      "score": 20,
+      "color": "#f1c40f",
+      "comment": "Rules: 5944; tests: missing; configured telemetry: missing; not independently validated",
       "enabled": true
     },
     {
@@ -4093,14 +4093,14 @@
       "techniqueID": "T1583.001",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: These pre-compromise activities occur on infrastructure or accounts outside the monitored Windows/Linux lab profiles; local endpoint and log telemetry cannot substantiate them.",
+      "comment": "Rules: 5933; tests: missing; configured telemetry: missing; not applicable: These pre-compromise activities occur on infrastructure or accounts outside the monitored Windows/Linux lab profiles; local endpoint and log telemetry cannot substantiate them.",
       "enabled": false
     },
     {
       "techniqueID": "T1583.002",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: These pre-compromise activities occur on infrastructure or accounts outside the monitored Windows/Linux lab profiles; local endpoint and log telemetry cannot substantiate them.",
+      "comment": "Rules: 5952; tests: missing; configured telemetry: missing; not applicable: These pre-compromise activities occur on infrastructure or accounts outside the monitored Windows/Linux lab profiles; local endpoint and log telemetry cannot substantiate them.",
       "enabled": false
     },
     {
@@ -4128,7 +4128,7 @@
       "techniqueID": "T1583.006",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: These pre-compromise activities occur on infrastructure or accounts outside the monitored Windows/Linux lab profiles; local endpoint and log telemetry cannot substantiate them.",
+      "comment": "Rules: 5953; tests: missing; configured telemetry: missing; not applicable: These pre-compromise activities occur on infrastructure or accounts outside the monitored Windows/Linux lab profiles; local endpoint and log telemetry cannot substantiate them.",
       "enabled": false
     },
     {
@@ -4156,7 +4156,7 @@
       "techniqueID": "T1584.001",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: These pre-compromise activities occur on infrastructure or accounts outside the monitored Windows/Linux lab profiles; local endpoint and log telemetry cannot substantiate them.",
+      "comment": "Rules: 5937; tests: missing; configured telemetry: missing; not applicable: These pre-compromise activities occur on infrastructure or accounts outside the monitored Windows/Linux lab profiles; local endpoint and log telemetry cannot substantiate them.",
       "enabled": false
     },
     {
@@ -4352,7 +4352,7 @@
       "techniqueID": "T1608.001",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: These pre-compromise activities occur on infrastructure or accounts outside the monitored Windows/Linux lab profiles; local endpoint and log telemetry cannot substantiate them.",
+      "comment": "Rules: 5954; tests: missing; configured telemetry: missing; not applicable: These pre-compromise activities occur on infrastructure or accounts outside the monitored Windows/Linux lab profiles; local endpoint and log telemetry cannot substantiate them.",
       "enabled": false
     },
     {
@@ -4373,21 +4373,21 @@
       "techniqueID": "T1608.004",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: These pre-compromise activities occur on infrastructure or accounts outside the monitored Windows/Linux lab profiles; local endpoint and log telemetry cannot substantiate them.",
+      "comment": "Rules: 5955; tests: missing; configured telemetry: missing; not applicable: These pre-compromise activities occur on infrastructure or accounts outside the monitored Windows/Linux lab profiles; local endpoint and log telemetry cannot substantiate them.",
       "enabled": false
     },
     {
       "techniqueID": "T1608.005",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: These pre-compromise activities occur on infrastructure or accounts outside the monitored Windows/Linux lab profiles; local endpoint and log telemetry cannot substantiate them.",
+      "comment": "Rules: 5938; tests: missing; configured telemetry: missing; not applicable: These pre-compromise activities occur on infrastructure or accounts outside the monitored Windows/Linux lab profiles; local endpoint and log telemetry cannot substantiate them.",
       "enabled": false
     },
     {
       "techniqueID": "T1608.006",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: These pre-compromise activities occur on infrastructure or accounts outside the monitored Windows/Linux lab profiles; local endpoint and log telemetry cannot substantiate them.",
+      "comment": "Rules: 5956; tests: missing; configured telemetry: missing; not applicable: These pre-compromise activities occur on infrastructure or accounts outside the monitored Windows/Linux lab profiles; local endpoint and log telemetry cannot substantiate them.",
       "enabled": false
     },
     {

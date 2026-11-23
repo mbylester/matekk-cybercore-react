@@ -233,6 +233,9 @@ techniques:
       - channel: Security
         event_ids:
           - '4688'
+      - channel: linux-auditd
+        event_ids:
+          - '*'
   - id: T1059.001
     name: PowerShell
     tactic: execution
@@ -247,6 +250,9 @@ techniques:
       - channel: Microsoft-Windows-PowerShell/Operational
         event_ids:
           - '4104'
+      - channel: linux-auditd
+        event_ids:
+          - '*'
   - id: T1218
     name: System Binary Proxy Execution
     tactic: defense-evasion
@@ -275,6 +281,9 @@ techniques:
       - channel: Security
         event_ids:
           - '4720'
+      - channel: linux-auditd
+        event_ids:
+          - '*'
   - id: T1098.007
     name: Additional Local or Domain Groups
     tactic: privilege-escalation
@@ -593,6 +602,9 @@ techniques:
       - channel: Security
         event_ids:
           - '4769'
+      - channel: linux-auditd
+        event_ids:
+          - '*'
   - id: T1087
     name: Account Discovery
     tactic: discovery
@@ -605,6 +617,9 @@ techniques:
       - channel: Microsoft-Windows-Sysmon/Operational
         event_ids:
           - '1'
+      - channel: linux-auditd
+        event_ids:
+          - '*'
   - id: T1569.002
     name: Service Execution
     tactic: execution
@@ -617,6 +632,9 @@ techniques:
       - channel: Microsoft-Windows-Sysmon/Operational
         event_ids:
           - '1'
+      - channel: linux-auditd
+        event_ids:
+          - '*'
   - id: T1021.006
     name: Windows Remote Management
     tactic: lateral-movement
@@ -650,6 +668,9 @@ techniques:
       - channel: Microsoft-Windows-Sysmon/Operational
         event_ids:
           - '1'
+      - channel: linux-auditd
+        event_ids:
+          - '*'
   - id: T1486
     name: Data Encrypted for Impact
     tactic: impact
@@ -674,6 +695,9 @@ techniques:
       - channel: Microsoft-Windows-Sysmon/Operational
         event_ids:
           - '1'
+      - channel: linux-auditd
+        event_ids:
+          - '*'
   - id: T1560
     name: Archive Collected Data
     tactic: collection
@@ -837,6 +861,9 @@ techniques:
       - channel: Microsoft-Windows-Sysmon/Operational
         event_ids:
           - '1'
+      - channel: linux-auditd
+        event_ids:
+          - '*'
   - id: T1016.002
     name: Wi-Fi Discovery
     tactic: discovery
@@ -1082,6 +1109,9 @@ techniques:
       - channel: Security
         event_ids:
           - '4688'
+      - channel: linux-auditd
+        event_ids:
+          - '*'
   - id: T1046
     name: Network Service Discovery
     tactic: discovery
@@ -1094,6 +1124,9 @@ techniques:
       - channel: Microsoft-Windows-Sysmon/Operational
         event_ids:
           - '1'
+      - channel: linux-auditd
+        event_ids:
+          - '*'
   - id: T1047
     name: Windows Management Instrumentation
     tactic: discovery
@@ -1112,6 +1145,9 @@ techniques:
       - channel: Security
         event_ids:
           - '4688'
+      - channel: linux-auditd
+        event_ids:
+          - '*'
   - id: T1059.007
     name: JavaScript
     tactic: execution
@@ -1121,6 +1157,9 @@ techniques:
       - channel: Security
         event_ids:
           - '4688'
+      - channel: linux-auditd
+        event_ids:
+          - '*'
   - id: T1069.002
     name: Domain Groups
     tactic: discovery
@@ -1130,6 +1169,9 @@ techniques:
       - channel: Security
         event_ids:
           - '4688'
+      - channel: linux-auditd
+        event_ids:
+          - '*'
   - id: T1078
     name: Valid Accounts
     tactic: initial-access
@@ -1141,6 +1183,9 @@ techniques:
           - '4624'
           - '4648'
           - '4672'
+      - channel: linux-auth
+        event_ids:
+          - '*'
   - id: T1098
     name: Account Manipulation
     tactic: privilege-escalation
@@ -1150,6 +1195,9 @@ techniques:
       - channel: Security
         event_ids:
           - '4722'
+      - channel: linux-auditd
+        event_ids:
+          - '*'
   - id: T1127.001
     name: MSBuild
     tactic: defense-evasion
@@ -1258,6 +1306,9 @@ techniques:
       - channel: Security
         event_ids:
           - '4688'
+      - channel: linux-auditd
+        event_ids:
+          - '*'
   - id: T1556.001
     name: Domain Controller Authentication
     tactic: credential-access
@@ -1285,6 +1336,9 @@ techniques:
       - channel: Security
         event_ids:
           - '4768'
+      - channel: linux-auditd
+        event_ids:
+          - '*'
   - id: T1562.001
     name: Disable or Modify Tools
     tactic: defense-evasion
@@ -1297,6 +1351,9 @@ techniques:
       - channel: Security
         event_ids:
           - '4688'
+      - channel: linux-auditd
+        event_ids:
+          - '*'
   - id: T1562.012
     name: Disable or Modify Linux Audit System
     tactic: defense-evasion
@@ -1360,6 +1417,9 @@ techniques:
       - channel: Microsoft-Windows-Sysmon/Operational
         event_ids:
           - '1'
+      - channel: linux-auth
+        event_ids:
+          - '*'
   - id: T1110.003
     name: Password Spraying
     tactic: credential-access
@@ -1370,6 +1430,44 @@ techniques:
       - channel: Security
         event_ids:
           - '4625'
+      - channel: linux-auth
+        event_ids:
+          - '*'
+  - id: T1053.006
+    name: Systemd Timers
+    tactic: persistence
+    test_cases:
+      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+      - channel: linux-auditd
+        event_ids:
+          - '*'
+  - id: T1110.004
+    name: Credential Stuffing
+    tactic: credential-access
+    test_cases: []
+    telemetry_alternatives:
+      - channel: linux-auth
+        event_ids:
+          - '*'
+  - id: T1070.002
+    name: Clear Linux or Mac System Logs
+    tactic: defense-evasion
+    test_cases:
+      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+      - channel: linux-auditd
+        event_ids:
+          - '*'
+  - id: T1547.013
+    name: XDG Autostart Entries
+    tactic: persistence
+    test_cases:
+      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+      - channel: linux-auditd
+        event_ids:
+          - '*'
   - id: T1112
     name: Modify Registry
     tactic: defense-evasion

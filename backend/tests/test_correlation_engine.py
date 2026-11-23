@@ -159,9 +159,12 @@ def test_checked_in_correlation_rules_validate():
         9228,
         9229,
         9230,
+        9231,
+        9232,
+        9233,
     }
     by_id = {rule["id"]: rule for rule in rules}
-    for rid in (9203, 9204, 9205, 9206, 9207, 9208, 9209, 9210, 9211, 9212, 9213, 9214, 9216, 9217, 9218, 9219, 9220, 9221, 9222, 9223, 9224, 9225, 9226, 9227, 9228, 9229, 9230):
+    for rid in (9203, 9204, 9205, 9206, 9207, 9208, 9209, 9210, 9211, 9212, 9213, 9214, 9216, 9217, 9218, 9219, 9220, 9221, 9222, 9223, 9224, 9225, 9226, 9227, 9228, 9229, 9230, 9231, 9232, 9233):
         assert by_id[rid]["within_seconds"] == 1200
 
 
@@ -231,3 +234,18 @@ def test_collection_read_then_stage_sequences_9224_9225_9226():
     signals_9230 = engine.observe_rule(5771, "WKSTN-19", 7120, _event("exfil"), synthetic=False)
     assert [s.rule_id for s in signals_9230] == [9230]
     assert signals_9230[0].mitre == ("T1027.002", "T1041")
+
+    engine.observe_rule(5941, "EDGE-01", 8000, _event("sweep"), synthetic=False)
+    signals_9231 = engine.observe_rule(5877, "EDGE-01", 8120, _event("exploit"), synthetic=False)
+    assert [s.rule_id for s in signals_9231] == [9231]
+    assert signals_9231[0].mitre == ("T1590.005", "T1210")
+
+    engine.observe_rule(5934, "MAIL-01", 9000, _event("ct_cert"), synthetic=False)
+    signals_9232 = engine.observe_rule(5943, "MAIL-01", 9120, _event("phish"), synthetic=False)
+    assert [s.rule_id for s in signals_9232] == [9232]
+    assert signals_9232[0].mitre == ("T1596.003", "T1598.001")
+
+    engine.observe_rule(5957, "UBUNTU-01", 10000, _event("priv_ctr"), synthetic=False)
+    signals_9233 = engine.observe_rule(5962, "UBUNTU-01", 10120, _event("exec_ctr"), synthetic=False)
+    assert [s.rule_id for s in signals_9233] == [9233]
+    assert signals_9233[0].mitre == ("T1610", "T1609")

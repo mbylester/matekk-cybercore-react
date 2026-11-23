@@ -4,6 +4,14 @@ export function getDetectionNextStep(technique, result) {
   }
 
   if (result?.technique_id === technique.id) {
+    const hasSequenceRule = result.rules?.some(rule => rule.status === "not_testable");
+    const hasMissingFixtures = result.rules?.some(rule => rule.status === "no_fixtures");
+    if (hasSequenceRule && hasMissingFixtures) {
+      return "Add positive/benign fixtures for Sigma rules marked no fixtures; correlation rules require separate multi-event sequence tests.";
+    }
+    if (hasSequenceRule) {
+      return "Correlation rules need a multi-event sequence check; this run only tests single-event Sigma fixtures.";
+    }
     if (result.rules?.some(rule => rule.status === "unavailable")) {
       return "One or more mapped rules did not load for this check. Resolve the rule-loading issue, then rerun the check.";
     }

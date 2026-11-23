@@ -249,9 +249,25 @@ def test_controlled_detectability_check_reports_synthetic_rule_matches(
     result = response.json()
     assert result["technique_id"] == "T1059.001"
     assert result["alert_created"] is False
-    assert result["summary"]["tested_rules"] > 0
+    assert result["summary"]["tested_rules"] >= 5
     assert "collector delivery" in result["scope"]
     assert any(rule["status"] == "passed" for rule in result["rules"])
+    correlation_results = [
+        rule for rule in result["rules"] if rule["rule_id"] in {9201, 9205}
+    ]
+    assert correlation_results
+    assert all(rule["status"] == "not_testable" for rule in correlation_results)
+    assert all("multi-event sequence" in rule["reason"] for rule in correlation_results)
+    assert all(rule["title"] for rule in correlation_results)
+    newly_fixture_backed_rules = [
+        rule for rule in result["rules"] if rule["rule_id"] in {4102, 4301}
+    ]
+    assert len(newly_fixture_backed_rules) == 2
+    assert all(rule["status"] == "passed" for rule in newly_fixture_backed_rules)
+    assert all(
+        rule["positive"]["matched"] and not rule["negative"]["matched"]
+        for rule in newly_fixture_backed_rules
+    )
     for rule in result["rules"]:
         if rule["status"] == "passed":
             assert rule["positive"]["matched"] is True

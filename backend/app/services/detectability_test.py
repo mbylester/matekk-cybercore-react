@@ -57,6 +57,14 @@ def _run_fixture(rule: dict[str, Any], fixture_id: str | None) -> dict[str, Any]
 def run_synthetic_rule_check(technique: dict[str, Any]) -> dict[str, Any]:
     """Run repository-owned positive and negative fixtures without alert side effects."""
     mapped_rule_ids = technique.get("rule_ids") or []
+    rule_sources = {
+        rule["id"]: rule.get("source")
+        for rule in technique.get("rules", [])
+    }
+    rule_titles = {
+        rule["id"]: rule.get("title") or rule.get("desc")
+        for rule in technique.get("rules", [])
+    }
     sigma_rules = {
         rule["id"]: rule
         for rule in load_sigma_rules()
@@ -67,12 +75,19 @@ def run_synthetic_rule_check(technique: dict[str, Any]) -> dict[str, Any]:
     for rule_id in mapped_rule_ids:
         rule = sigma_rules.get(rule_id)
         if rule is None:
+            is_correlation = rule_sources.get(rule_id) == "correlation"
             results.append({
                 "rule_id": rule_id,
-                "title": None,
-                "status": "unavailable",
+                "title": rule_titles.get(rule_id),
+                "status": "not_testable" if is_correlation else "unavailable",
                 "positive": None,
                 "negative": None,
+                "reason": (
+                    "Correlation rules require a multi-event sequence check; "
+                    "this check runs single-event Sigma fixtures only."
+                    if is_correlation
+                    else None
+                ),
             })
             continue
 
@@ -84,6 +99,7 @@ def run_synthetic_rule_check(technique: dict[str, Any]) -> dict[str, Any]:
                 "status": "no_fixtures",
                 "positive": None,
                 "negative": None,
+                "reason": "No positive and benign fixture pair is declared for this Sigma rule.",
             })
             continue
 

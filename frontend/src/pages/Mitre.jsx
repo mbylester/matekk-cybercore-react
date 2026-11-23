@@ -837,7 +837,7 @@ export default function Mitre({ onOpenPalette }) {
                 </Button>
               </Stack>
               <Typography sx={{ fontSize: 11, color: colors.textFaint, mb: 0.8 }}>
-                Run check compares built-in safe samples: the positive sample should match and the benign sample should not. It tests rule logic only; it does not send events through collectors, verify an end-to-end alert, or save an alert.
+                Run check compares built-in positive and benign fixtures for single-event Sigma rules; correlation rules require a separate multi-event sequence check. It does not send events through collectors, verify an end-to-end alert, or save an alert.
               </Typography>
               <Box sx={{ mb: 1, p: 0.9, border: `1px solid ${colors.panelBorder}`, borderRadius: "8px" }}>
                 <Typography sx={{ fontSize: 11, fontWeight: 700, mb: 0.3 }}>Recommended next step</Typography>
@@ -877,6 +877,11 @@ export default function Mitre({ onOpenPalette }) {
                           label={stateLabel(result.status)}
                         />
                       </Stack>
+                      {result.reason && (
+                        <Typography sx={{ fontSize: 11, color: colors.textDim }}>
+                          {result.reason}
+                        </Typography>
+                      )}
                       {result.positive && (
                         <Typography sx={{ fontSize: 11, color: colors.textDim }}>
                           Positive {result.positive.fixture_id}: {result.positive.matched === null ? "fixture missing" : result.positive.matched ? "matched" : "did not match"}

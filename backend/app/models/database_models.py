@@ -106,6 +106,7 @@ class DetectionAlert(Base):
     risk_scores: Mapped[Optional[dict]] = mapped_column(JSON, default=dict)
     threat_intel_matches: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
     mitre_technique: Mapped[Optional[str]] = mapped_column(String(16))
+    mitre_techniques: Mapped[list] = mapped_column(JSON, default=list)
     matched_fields: Mapped[Optional[dict]] = mapped_column(JSON)
     matched_events: Mapped[Optional[list]] = mapped_column(JSON)
     confidence: Mapped[Optional[str]] = mapped_column(String(16))

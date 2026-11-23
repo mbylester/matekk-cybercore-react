@@ -1,11 +1,12 @@
-title: Logged-on user session discovery via quser
+title: System owner or logged-on user discovery
 id: 56040000-0000-4000-8000-000000005604
 rule_id: 5604
-description: Detects execution of quser.exe to enumerate active and disconnected
-  user sessions on a host.
-status: experimental
+description: Detects explicit owner or logged-on-session discovery commands such
+  as whoami, quser, and qwinsta.
+status: testing
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
+modified: '2026-11-23'
 confidence: medium
 references:
 - https://attack.mitre.org/techniques/T1033/
@@ -21,12 +22,30 @@ logsource:
   - sysmon
   category: process_creation
 detection:
-  selection:
+  selection_event:
     EventID:
     - '4688'
     - '1'
-    Image|endswith: \quser.exe
-  condition: selection
+  selection_image:
+    Image|endswith:
+    - \whoami.exe
+    - \quser.exe
+    - \qwinsta.exe
+  selection_command:
+    CommandLine|re: '(?i)(^|[^\w])(?:whoami(?:\.exe)?|quser(?:\.exe)?|qwinsta(?:\.exe)?|query\s+user)(?:\s|$)'
+  filter_art_parent:
+    ParentImage|endswith:
+    - \powershell.exe
+    - \pwsh.exe
+  filter_art_command:
+    ParentCommandLine|contains:
+    - Invoke-AtomicTest
+    - AtomicRedTeam
+  filter_art_path:
+    ParentCommandLine|contains:
+    - \Atomics\
+    - /Atomics/
+  condition: selection_event and (selection_image or selection_command) and not (filter_art_parent and filter_art_command and filter_art_path)
 mitre:
   id: T1033
   name: System Owner/User Discovery

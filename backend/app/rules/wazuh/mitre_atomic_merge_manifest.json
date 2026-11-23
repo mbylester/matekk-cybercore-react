@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "name": "MATEKK Windows MITRE and Atomic five-rule merge",
+  "merge_policy": {
+    "preserve_existing_sigma_rule_ids": true,
+    "wazuh_rules_are_custom_alternates": true,
+    "emit_one_primary_technique_per_matched_behavior": true,
+    "fallback_technique": null,
+    "deduplicate_on": [
+      "hostname",
+      "event_id",
+      "technique"
+    ]
+  },
+  "rules": [
+    {
+      "technique": "T1003.001",
+      "name": "LSASS Memory",
+      "sigma_rule_id": 4303,
+      "wazuh_rule_id": 100001,
+      "log_source": "Sysmon",
+      "event_ids": ["10"],
+      "level": {
+        "sigma": 10,
+        "wazuh": 10
+      },
+      "status": "merged"
+    },
+    {
+      "technique": "T1059.001",
+      "name": "PowerShell",
+      "sigma_rule_id": 4102,
+      "wazuh_rule_id": 100002,
+      "log_source": "PowerShell",
+      "event_ids": ["4104"],
+      "level": {
+        "sigma": 8,
+        "wazuh": 8
+      },
+      "status": "merged"
+    },
+    {
+      "technique": "T1053.005",
+      "name": "Scheduled Task",
+      "sigma_rule_id": 4305,
+      "wazuh_rule_id": 100003,
+      "log_source": "Windows Security",
+      "event_ids": ["4698"],
+      "level": {
+        "sigma": 6,
+        "wazuh": 6
+      },
+      "status": "merged"
+    },
+    {
+      "technique": "T1547.001",
+      "name": "Registry Run Keys / Startup Folder",
+      "sigma_rule_id": 5138,
+      "wazuh_rule_id": 100004,
+      "log_source": "Sysmon",
+      "event_ids": ["13"],
+      "level": {
+        "sigma": 10,
+        "wazuh": 10
+      },
+      "status": "merged"
+    },
+    {
+      "technique": "T1033",
+      "name": "System Owner/User Discovery",
+      "sigma_rule_id": 5604,
+      "wazuh_rule_id": 100005,
+      "log_source": "Sysmon / Windows Security",
+      "event_ids": ["1", "4688"],
+      "level": {
+        "sigma": 5,
+        "wazuh": 5
+      },
+      "status": "merged"
+    }
+  ]
+}

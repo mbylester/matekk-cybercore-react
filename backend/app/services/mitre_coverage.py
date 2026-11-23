@@ -1154,6 +1154,115 @@ def _available_test_names() -> frozenset[str]:
     return frozenset(names)
 
 
+_RULE_TEST_CASES = {
+    5018: (
+        "test_t1560_and_t1552_001_archive_and_credential_file_rules_alert_and_reject_benign",
+    ),
+}
+
+
+@lru_cache(maxsize=1)
+def _phase3_fixture_catalog() -> dict[str, Any]:
+    path = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "phase3_events.yml"
+    try:
+        data = YAML(typ="safe").load(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, YAMLError) as exc:
+        raise ValueError(f"{path}: could not read Phase 3 fixtures: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ValueError(f"{path}: expected a fixture mapping")
+    events = data.get("events", data)
+    if not isinstance(events, dict):
+        raise ValueError(f"{path}: events must be a mapping")
+    return events
+
+
+@lru_cache(maxsize=1)
+def _rule_fixture_manifest() -> dict[str, Any]:
+    path = Path(__file__).resolve().parents[2] / "tests" / "rule_fixture_manifest.yml"
+    try:
+        data = YAML(typ="safe").load(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, YAMLError) as exc:
+        raise ValueError(f"{path}: could not read rule fixture manifest: {exc}") from exc
+    if not isinstance(data, dict) or not isinstance(data.get("rules"), dict):
+        raise ValueError(f"{path}: rules must be a mapping")
+    return data["rules"]
+
+
+def _inferred_technique_metadata(
+    technique_id: str,
+    rules_for: list[dict[str, Any]],
+) -> dict[str, Any]:
+    metadata = dict(_TECHNIQUES_BY_ID.get(technique_id, {}))
+    if metadata.get("test_cases") or metadata.get("telemetry_alternatives"):
+        return metadata
+
+    test_cases = list(metadata.get("test_cases", []))
+    telemetry_alternatives = list(metadata.get("telemetry_alternatives", []))
+    available_tests = _available_test_names()
+    fixtures = _phase3_fixture_catalog()
+    fixture_manifest = _rule_fixture_manifest()
+    phase3_test = "test_phase3_sigma_rules_match_positive_and_reject_negative_events"
+
+    for rule in rules_for:
+        rule_id = int(rule["id"])
+        rule_metadata = rule.get("metadata") or {}
+        references = rule_metadata.get("test_events") or {}
+        positive = references.get("positive")
+        negative = references.get("negative")
+
+        if (
+            rule_id >= 5000
+            and positive in fixtures
+            and negative in fixtures
+            and phase3_test in available_tests
+        ):
+            test_cases.append(phase3_test)
+            positive_event = fixtures[positive]
+            event_fields = positive_event.get("EventData") or {}
+            channel = positive_event.get("Channel")
+            event_id = positive_event.get("EventID") or (
+                event_fields.get("EventID")
+                if isinstance(event_fields, dict)
+                else None
+            )
+            if (
+                isinstance(channel, str)
+                and channel.strip()
+                and event_id not in (None, "")
+            ):
+                alternative = {
+                    "channel": channel,
+                    "event_ids": [str(event_id)],
+                }
+                if alternative not in telemetry_alternatives:
+                    telemetry_alternatives.append(alternative)
+
+        manifest_entry = fixture_manifest.get(str(rule_id), {})
+        if isinstance(manifest_entry, dict):
+            for polarity in ("positive", "negative"):
+                name = manifest_entry.get(polarity)
+                if (
+                    isinstance(name, str)
+                    and name != phase3_test
+                    and name in available_tests
+                ):
+                    test_cases.append(name)
+
+        test_cases.extend(
+            name
+            for name in _RULE_TEST_CASES.get(rule_id, ())
+            if name in available_tests
+        )
+
+    metadata["test_cases"] = list(dict.fromkeys(
+        name
+        for name in test_cases
+        if isinstance(name, str) and name in available_tests
+    ))
+    metadata["telemetry_alternatives"] = telemetry_alternatives
+    return metadata
+
+
 def _load_attack_reference() -> dict[str, dict[str, Any]]:
     """Load the authoritative ATT&CK v14 Enterprise technique reference."""
     if not ATTACK_DATA_PATH.is_file():
@@ -1283,6 +1392,7 @@ def compute_coverage(
             profile_events[generic_source] = {"*"}
     attack_reference = attack_reference or _load_attack_reference()
     rules = _collect_all_rules()
+    rules_by_id = {int(rule["id"]): rule for rule in rules}
     attack_ids = set(attack_reference)
     # Password attack sub-techniques share the same credential-access rule and
     # telemetry family, so treat them as equivalent for coverage scoring.
@@ -1317,7 +1427,18 @@ def compute_coverage(
         )
         rule_ids = [r["id"] for r in rules_for]
 
-        meta = _TECHNIQUES_BY_ID.get(tech_id, {})
+        meta = (
+            _inferred_technique_metadata(
+                tech_id,
+                [
+                    rules_by_id[int(rule_id)]
+                    for rule_id in rule_ids
+                    if int(rule_id) in rules_by_id
+                ],
+            )
+            if source_technique_id == tech_id
+            else dict(_TECHNIQUES_BY_ID.get(tech_id, {}))
+        )
         available_tests = _available_test_names()
         test_cases = [
             test_case

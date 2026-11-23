@@ -304,7 +304,9 @@ the Sysmon service is already running.
 Review the XML before applying it on another computer. It selects event types
 and paths; it is not a universal policy. The included Event ID 11 rule watches
 selected paths, including files whose path contains `\Downloads\`. Sysmon's
-configuration determines which file creations are recorded. Microsoft
+configuration also enables Event ID 9 RawAccessRead only for user-writable
+paths and PowerShell/Python images monitored by T1006 rule 5751, limiting
+additional event volume. Microsoft
 documents installation and configuration at
 [Sysmon](https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon) and
 [Sysmon configuration files](https://learn.microsoft.com/en-us/windows/security/operating-system-security/sysmon/sysmon-configuration-files).
@@ -544,6 +546,7 @@ above to verify a particular event. See the official
 | --- | --- | --- |
 | `winevtlog` is an unknown input | The Fluent Bit build may not include the plugin, or the configuration was not saved. | Install the official Windows build and check startup output for configuration errors. |
 | No Sysmon Event ID 11 appears | The file path may not match the active Sysmon rule, or Sysmon may not be installed/running. | Check `Get-Service Sysmon64`, the Operational channel, and the active `FileCreate` rules. |
+| T1006 rule 5751 does not alert | Sysmon Event ID 9 RawAccessRead may be disabled or the event image may not match the configured paths. | Apply the repository Sysmon config from elevated PowerShell, then verify Event ID 9 in the Sysmon Operational channel. |
 | `http_do=-1` or connection refused | Fluent Bit cannot connect to the backend. | Check API liveness at `/health`, dependency readiness at `/ready`, `SIEM_HOST`, `SIEM_PORT`, routing, and firewall rules. |
 | HTTP `422 Unprocessable Content` | The request body failed API validation; oversized Fluent Bit chunks previously exceeded the API's 500-record batch limit. | The API now accepts up to 5,000 records per request and processes them in slices of 500. If 422 continues, inspect the response detail for the invalid record field. |
 | HTTP `401` | The collector key does not match the backend key. | Restart the backend after changing `backend\.env`; enter the matching key in Fluent Bit. |

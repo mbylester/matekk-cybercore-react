@@ -4,7 +4,8 @@ rule_id: 4303
 description: Detects Sysmon process access events targeting LSASS with selected high-privilege access masks.
 status: testing
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
+modified: '2026-11-23'
 confidence: medium
 references: []
 falsepositives:
@@ -26,7 +27,17 @@ detection:
       - '0x1410'
       - '0x143a'
       - '0x1fffff'
-  condition: selection
+  filter_security_products:
+    SourceImage|endswith:
+      - \MsMpEng.exe
+      - \CrowdStrikeFalconSensor.exe
+      - \SentinelAgent.exe
+  filter_atomic_runner:
+    CallTrace|contains:
+      - \Invoke-AtomicTest.ps1
+      - \AtomicRedTeam\
+      - \atomics\
+  condition: selection and not (filter_security_products or filter_atomic_runner)
 mitre:
   id: T1003.001
   name: LSASS Memory

@@ -7714,28 +7714,6 @@ events:
     platform: linux
     channel: linux-auditd
     log: 'type=EXECVE msg=audit(1800000000.001:19): argc=2 a0="keepassxc-cli" a1="help"'
-  phase3.6024.positive:
-    synthetic: true
-    timestamp: 1800000000
-    source: windows
-    source_type: sysmon
-    channel: Microsoft-Windows-Sysmon/Operational
-    EventID: 1
-    EventData:
-      Image: C:\Windows\System32\whoami.exe
-      CommandLine: whoami.exe
-      User: LAB\analyst
-  phase3.6024.negative:
-    synthetic: true
-    timestamp: 1800000000
-    source: windows
-    source_type: sysmon
-    channel: Microsoft-Windows-Sysmon/Operational
-    EventID: 1
-    EventData:
-      Image: C:\Windows\System32\ipconfig.exe
-      CommandLine: ipconfig.exe /all
-      User: LAB\analyst
 version: 1
 description: Synthetic normalized events for Sigma unit tests, including benign 
   near misses; not attack-validation evidence.

@@ -155,10 +155,12 @@ def test_detection_rule_state_and_alert_explainability_persist_per_environment(
             {"log": "Failed password for alice from 192.0.2.10"},
             [{"event_id": "auth-1", "hostname": "lifecycle-host"}],
             "low",
+            ["T1110", "T1110.001"],
         )
         with session_factory() as session:
             alert = session.query(DetectionAlert).one()
             assert alert.mitre_technique == "T1110.001"
+            assert alert.mitre_techniques == ["T1110", "T1110.001"]
             assert alert.matched_fields == {
                 "log": "Failed password for alice from 192.0.2.10"
             }

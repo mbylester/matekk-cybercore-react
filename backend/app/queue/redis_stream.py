@@ -1603,6 +1603,7 @@ def process_event_batch(
         matched_fields: dict[str, Any] | None = None,
         matched_events: list[dict[str, Any]] | None = None,
         confidence: str | None = None,
+        mitre_techniques: list[str] | None = None,
     ) -> None:
         if event_id and f"EventID={event_id}" not in log:
             log = f"{log}; EventID={event_id}"
@@ -1626,6 +1627,10 @@ def process_event_batch(
                 "user_name": user_name,
                 "threat_intel_matches": threat_intel_matches,
                 "mitre_technique": mitre_technique,
+                "mitre_techniques": list(dict.fromkeys(
+                    mitre_techniques
+                    or ([mitre_technique] if mitre_technique else [])
+                )),
                 "matched_fields": matched_fields,
                 "matched_events": matched_events,
                 "confidence": confidence,
@@ -1681,6 +1686,7 @@ def process_event_batch(
                 alert.get("matched_fields"),
                 alert.get("matched_events"),
                 alert.get("confidence"),
+                alert.get("mitre_techniques"),
             )
 
     return {"received": len(events), "alerts": alerts, "agent_id": agent_id, "hostname": hostname}

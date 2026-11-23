@@ -42,6 +42,7 @@ mitre:
   name: Direct Volume Access
 required_fields:
 - EventID
+- Image
 severity_rationale:
 - Reading raw volumes bypasses NTFS DACLs and file locks to extract locked NTDS.dit
   or SAM/SYSTEM hives.

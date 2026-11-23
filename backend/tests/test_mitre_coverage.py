@@ -87,6 +87,41 @@ def test_coverage_rule_ids_come_from_rule_attack_metadata():
     assert techniques["T1046"]["attack_validated"] is False
     assert techniques["T1046"]["covered"] is True
 
+
+def test_missing_technique_coverage_uses_verified_fixture_and_telemetry_evidence():
+    from app.services.mitre_coverage import _TECHNIQUES_BY_ID
+
+    coverage = get_mitre_coverage(profile_name="windows_lab")
+    techniques = {item["id"]: item for item in coverage["techniques"]}
+    originally_uncovered = [
+        item
+        for item in coverage["techniques"]
+        if item["has_rule"]
+        and item["status"] != "not_applicable"
+        and not _TECHNIQUES_BY_ID.get(item["id"], {}).get("test_cases")
+        and not _TECHNIQUES_BY_ID.get(item["id"], {}).get("telemetry_alternatives")
+    ]
+
+    assert len(originally_uncovered) == 259
+    assert sum(item["has_tests"] for item in originally_uncovered) == 258
+    assert sum(item["status"] == "fully_covered" for item in originally_uncovered) == 185
+    assert sum(item["status"] == "partial" for item in originally_uncovered) == 73
+
+    fixture_covered = techniques["T1113"]
+    assert fixture_covered["status"] == "fully_covered"
+    assert fixture_covered["test_cases"] == [
+        "test_phase3_sigma_rules_match_positive_and_reject_negative_events"
+    ]
+
+    telemetry_blocked = techniques["T1114.002"]
+    assert telemetry_blocked["status"] == "partial"
+    assert telemetry_blocked["has_tests"] is True
+    assert telemetry_blocked["has_telemetry"] is False
+
+    not_technique_specific = techniques["T1110.004"]
+    assert not_technique_specific["status"] == "test_missing"
+    assert not_technique_specific["has_tests"] is False
+
     mapped_ids = set()
     for rule in [*RULES, *CORRELATION.values()]:
         mitre = rule.get("mitre") or rule.get("metadata", {}).get("mitre")

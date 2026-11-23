@@ -4,7 +4,8 @@ rule_id: 4102
 description: Detects a PowerShell script block that combines remote retrieval with dynamic execution.
 status: testing
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
+modified: '2026-11-23'
 confidence: medium
 references: []
 falsepositives: [Approved deployment scripts that download and execute signed internal content.]
@@ -17,7 +18,12 @@ detection:
     ScriptBlockText|re: '(?i)\b(?:Invoke-WebRequest|Invoke-RestMethod|Start-BitsTransfer|DownloadString|DownloadFile)\b|System\.Net\.WebClient'
   execute:
     ScriptBlockText|re: '(?i)\b(?:Invoke-Expression|IEX)\b|\[scriptblock\]\s*::\s*Create'
-  condition: download and execute
+  filter_atomic_runner:
+    ScriptBlockText|contains:
+      - Invoke-AtomicTest
+      - AtomicRedTeam
+      - \atomics\
+  condition: download and execute and not filter_atomic_runner
 mitre: {id: T1059.001, name: PowerShell}
 required_fields: [EventID, Channel, ScriptBlockText]
 severity_rationale: Combining remote content retrieval with dynamic execution reduces review opportunities but may be legitimate automation.

@@ -1189,7 +1189,7 @@ def test_t1087_account_discovery_alerts_and_benign_net_use_does_not(monkeypatch)
     assert saved == []
 
 
-def test_whoami_uses_specific_user_discovery_rule(monkeypatch):
+def test_direct_whoami_maps_to_t1033(monkeypatch):
     count, saved = _analyze(
         monkeypatch,
         {
@@ -1205,8 +1205,27 @@ def test_whoami_uses_specific_user_discovery_rule(monkeypatch):
     )
 
     assert count == 1
-    assert saved[0][3] == 6024
+    assert saved[0][3] == 5604
     assert "MITRE=T1033" in saved[0][7]
+
+
+def test_t1006_alerts_on_sysmon_raw_access_from_user_path(monkeypatch):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 9,
+            "Channel": "Microsoft-Windows-Sysmon/Operational",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "Image": r"C:\Users\Public\rawcopy.exe",
+                "Device": r"\Device\HarddiskVolume2",
+            },
+        },
+    )
+
+    assert count == 1
+    assert saved[0][3] == 5751
+    assert "MITRE=T1006" in saved[0][7]
 
 
 def test_specific_nltest_rule_precedes_account_discovery_fallback(monkeypatch):

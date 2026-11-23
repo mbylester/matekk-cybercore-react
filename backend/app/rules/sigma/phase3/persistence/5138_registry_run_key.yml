@@ -4,7 +4,8 @@ rule_id: 5138
 description: Detects Sysmon registry SetValue events under a Windows Run key.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
+modified: '2026-11-23'
 confidence: medium
 confidence_rationale: A Run key value change is directly observable, but approved software commonly creates autoruns and the event alone does not establish malicious intent.
 references:
@@ -22,7 +23,12 @@ detection:
   selection:
     EventID: '13'
     TargetObject|contains: '\Software\Microsoft\Windows\CurrentVersion\Run\'
-  condition: selection
+  filter_atomic_runner:
+    Details|contains:
+      - Invoke-AtomicTest
+      - AtomicRedTeam
+      - \Atomics\
+  condition: selection and not filter_atomic_runner
 mitre:
   id: T1547.001
   name: Registry Run Keys / Startup Folder

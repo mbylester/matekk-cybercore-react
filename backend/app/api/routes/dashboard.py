@@ -199,6 +199,8 @@ def _frontend_alert(alert: dict[str, Any]) -> dict[str, Any]:
         "synthetic": bool(alert.get("synthetic", False)),
         "event_id": alert.get("event_id"),
         "mitre_technique": alert.get("mitre_technique"),
+        "mitre_techniques": alert.get("mitre_techniques")
+        or ([alert["mitre_technique"]] if alert.get("mitre_technique") else []),
         "matched_fields": matched_fields,
         "matched_events": matched_events,
         "confidence": alert.get("confidence"),

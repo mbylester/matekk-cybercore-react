@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-20",
+  "generated_at": "2026-11-23",
   "attack_version": "16",
   "domain": "enterprise-attack",
   "description": "Rule mappings from the live rule catalog. Coverage state also requires referenced tests and configured collector telemetry.",
@@ -453,7 +453,7 @@
     },
     {
       "id": 5011,
-      "name": "Discovery burst (net/nltest/whoami)",
+      "name": "Windows account discovery via net commands",
       "mitre": "T1087",
       "source": "windows process",
       "fields": [
@@ -1570,7 +1570,7 @@
     },
     {
       "id": 5604,
-      "name": "Logged-on user session discovery via quser",
+      "name": "System owner or logged-on user discovery",
       "mitre": "T1033",
       "source": "windows process",
       "fields": [
@@ -3090,7 +3090,8 @@
       "mitre": "T1006",
       "source": "windows log",
       "fields": [
-        "EventID"
+        "EventID",
+        "Image"
       ]
     },
     {
@@ -5824,30 +5825,30 @@
     "mapped_rules": 519,
     "unmapped_rules": 2,
     "invalid_mappings": [],
-    "covered": 105,
+    "covered": 291,
     "telemetry_only": 0,
     "neither": 0,
     "claimed_covered": 379,
-    "test_referenced_covered": 105,
-    "validated_covered": 105,
+    "test_referenced_covered": 291,
+    "validated_covered": 291,
     "attack_validated": 0,
     "independently_validated_covered": 0,
     "out_of_scope": 80,
     "by_state": {
       "neither": 0,
       "telemetry_only": 0,
-      "rule_without_test": 259,
-      "partial": 15,
-      "covered": 105,
+      "rule_without_test": 1,
+      "partial": 87,
+      "covered": 291,
       "telemetry_unassessed": 166,
       "not_applicable": 80
     },
     "by_status": {
-      "fully_covered": 105,
-      "partial": 15,
+      "fully_covered": 291,
+      "partial": 87,
       "rule_only": 0,
       "telemetry_only": 0,
-      "test_missing": 259,
+      "test_missing": 1,
       "gap": 166,
       "not_applicable": 80
     },
@@ -5857,96 +5858,96 @@
         "out_of_scope": 0,
         "in_scope_total": 37,
         "claimed_covered": 29,
-        "validated_covered": 9,
-        "fully_covered_percentage": 24.3
+        "validated_covered": 20,
+        "fully_covered_percentage": 54.1
       },
       "command-and-control": {
         "total": 40,
         "out_of_scope": 0,
         "in_scope_total": 40,
         "claimed_covered": 20,
-        "validated_covered": 1,
-        "fully_covered_percentage": 2.5
+        "validated_covered": 6,
+        "fully_covered_percentage": 15.0
       },
       "credential-access": {
         "total": 64,
         "out_of_scope": 0,
         "in_scope_total": 64,
         "claimed_covered": 54,
-        "validated_covered": 30,
-        "fully_covered_percentage": 46.9
+        "validated_covered": 40,
+        "fully_covered_percentage": 62.5
       },
       "defense-evasion": {
         "total": 191,
         "out_of_scope": 0,
         "in_scope_total": 191,
         "claimed_covered": 131,
-        "validated_covered": 23,
-        "fully_covered_percentage": 12.0
+        "validated_covered": 109,
+        "fully_covered_percentage": 57.1
       },
       "discovery": {
         "total": 46,
         "out_of_scope": 0,
         "in_scope_total": 46,
         "claimed_covered": 32,
-        "validated_covered": 14,
-        "fully_covered_percentage": 30.4
+        "validated_covered": 32,
+        "fully_covered_percentage": 69.6
       },
       "execution": {
         "total": 36,
         "out_of_scope": 0,
         "in_scope_total": 36,
         "claimed_covered": 24,
-        "validated_covered": 9,
-        "fully_covered_percentage": 25.0
+        "validated_covered": 19,
+        "fully_covered_percentage": 52.8
       },
       "exfiltration": {
         "total": 19,
         "out_of_scope": 0,
         "in_scope_total": 19,
         "claimed_covered": 12,
-        "validated_covered": 2,
-        "fully_covered_percentage": 10.5
+        "validated_covered": 10,
+        "fully_covered_percentage": 52.6
       },
       "impact": {
         "total": 27,
         "out_of_scope": 0,
         "in_scope_total": 27,
         "claimed_covered": 14,
-        "validated_covered": 7,
-        "fully_covered_percentage": 25.9
+        "validated_covered": 12,
+        "fully_covered_percentage": 44.4
       },
       "initial-access": {
         "total": 21,
         "out_of_scope": 0,
         "in_scope_total": 21,
         "claimed_covered": 9,
-        "validated_covered": 1,
-        "fully_covered_percentage": 4.8
+        "validated_covered": 6,
+        "fully_covered_percentage": 28.6
       },
       "lateral-movement": {
         "total": 23,
         "out_of_scope": 0,
         "in_scope_total": 23,
         "claimed_covered": 17,
-        "validated_covered": 5,
-        "fully_covered_percentage": 21.7
+        "validated_covered": 14,
+        "fully_covered_percentage": 60.9
       },
       "persistence": {
         "total": 115,
         "out_of_scope": 0,
         "in_scope_total": 115,
         "claimed_covered": 87,
-        "validated_covered": 21,
-        "fully_covered_percentage": 18.3
+        "validated_covered": 69,
+        "fully_covered_percentage": 60.0
       },
       "privilege-escalation": {
         "total": 104,
         "out_of_scope": 0,
         "in_scope_total": 104,
         "claimed_covered": 81,
-        "validated_covered": 16,
-        "fully_covered_percentage": 15.4
+        "validated_covered": 61,
+        "fully_covered_percentage": 58.7
       },
       "reconnaissance": {
         "total": 44,

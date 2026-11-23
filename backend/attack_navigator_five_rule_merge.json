@@ -1,0 +1,66 @@
+{
+  "name": "CyberCore five-rule detection merge",
+  "versions": {
+    "attack": "14",
+    "navigator": "4.9",
+    "layer": "4.5"
+  },
+  "domain": "enterprise-attack",
+  "description": "Final coverage after merging T1003.001, T1059.001, T1053.005, T1547.001, and T1033.",
+  "filters": {
+    "platforms": ["Windows"]
+  },
+  "sorting": 0,
+  "layout": {
+    "layout": "side",
+    "aggregateFunction": "average",
+    "showID": true,
+    "showName": true,
+    "showAggregateScores": false
+  },
+  "hideDisabled": false,
+  "techniques": [
+    {
+      "techniqueID": "T1003.001",
+      "score": 80,
+      "comment": "Sigma 4303 / Wazuh 100001; Sysmon EID 10.",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1059.001",
+      "score": 70,
+      "comment": "Sigma 4102 / Wazuh 100002; PowerShell 4104.",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1053.005",
+      "score": 70,
+      "comment": "Sigma 4305 / Wazuh 100003; Security 4698.",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1547.001",
+      "score": 70,
+      "comment": "Sigma 5138 / Wazuh 100004; Sysmon EID 13.",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1033",
+      "score": 50,
+      "comment": "Sigma 5604 / Wazuh 100005; EID 1/4688 direct discovery.",
+      "enabled": true
+    }
+  ],
+  "gradient": {
+    "colors": ["#ff6666", "#ffe766", "#66ff66"],
+    "minValue": 0,
+    "maxValue": 100
+  },
+  "legendItems": [],
+  "metadata": [],
+  "links": [],
+  "showTacticRowBackground": false,
+  "tacticRowBackground": "#dddddd",
+  "selectTechniquesAcrossTactics": false,
+  "selectSubtechniquesWithParent": false
+}

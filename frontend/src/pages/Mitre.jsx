@@ -516,7 +516,7 @@ export default function Mitre({ onOpenPalette }) {
 
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard source="configured" label="Marked fully covered" value={coverage ? `${markedFullyCovered.length}/${inScopeTechniques.length}` : "—"} hint={`${fullyCovered.length} evidence-backed; selections are saved in this browser`} tone={colors.ok} />
+          <StatCard source="configured" label="Evidence-backed coverage" value={coverage ? `${fullyCovered.length}/${inScopeTechniques.length}` : "—"} hint={`${manuallyOverridden.length} browser-only overrides do not change evidence`} tone={colors.ok} />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
           <StatCard source="configured" label="Rule-backed techniques" value={coverage ? ruleBacked.length : "—"} hint="in-scope ATT&CK IDs present in loaded rules" tone={colors.accent} />

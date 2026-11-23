@@ -86,6 +86,51 @@ def test_curated_sigma_rules_load_and_replace_migrated_rule_ids():
     ]
 
 
+def test_t1033_matches_direct_discovery_but_excludes_complete_atomic_runner_signature(monkeypatch):
+    rule = next(rule for rule in load_sigma_rules() if rule["id"] == 5604)
+
+    direct = Batch(
+        agent_id="t1033-direct",
+        hostname="lab-win",
+        events=[normalize_event({
+            "EventID": 1,
+            "Channel": "Microsoft-Windows-Sysmon/Operational",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "Image": r"C:\Windows\System32\whoami.exe",
+                "CommandLine": "whoami.exe /all",
+                "ParentImage": r"C:\Windows\System32\cmd.exe",
+                "ParentCommandLine": r"cmd.exe /d /c whoami.exe /all",
+                "User": "LAB\\analyst",
+            },
+            "Message": "Process Create.",
+        })],
+    ).events[0]
+    assert rule["matcher"](direct)
+
+    runner = Batch(
+        agent_id="t1033-runner",
+        hostname="lab-win",
+        events=[normalize_event({
+            "EventID": 1,
+            "Channel": "Microsoft-Windows-Sysmon/Operational",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "Image": r"C:\Windows\System32\whoami.exe",
+                "CommandLine": "whoami.exe",
+                "ParentImage": r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+                "ParentCommandLine": (
+                    r"powershell.exe -File C:\AtomicRedTeam\Invoke-AtomicTest.ps1 "
+                    r"C:\AtomicRedTeam\atomics\T1059.001\T1059.001.yaml"
+                ),
+                "User": "LAB\\art-user",
+            },
+            "Message": "Process Create.",
+        })],
+    ).events[0]
+    assert not rule["matcher"](runner)
+
+
 def _phase5_rule_matches(rule_id, record):
     rule = next(rule for rule in load_sigma_rules() if rule["id"] == rule_id)
     event = Batch(

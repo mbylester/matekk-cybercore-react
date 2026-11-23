@@ -75,6 +75,7 @@ def _canonicalize_event_fields(fields: dict[str, Any]) -> dict[str, Any]:
         "targetgroupsid": "TargetGroupSID",
         "newprocessname": "Image",
         "parentprocessname": "ParentImage",
+        "parentcommandline": "ParentCommandLine",
     }
     canonical = dict(fields)
     for key, value in fields.items():

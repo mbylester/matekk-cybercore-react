@@ -4,7 +4,8 @@ rule_id: 4305
 description: Detects scheduled task creation in the Windows Security log.
 status: testing
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
+modified: '2026-11-23'
 confidence: medium
 references: []
 falsepositives:
@@ -20,7 +21,12 @@ logsource:
 detection:
   selection:
     EventID: '4698'
-  condition: selection
+    TaskName|re: '.+'
+  filter_atomic_cleanup:
+    TaskName|contains:
+      - Invoke-AtomicTest
+      - AtomicRedTeam
+  condition: selection and not filter_atomic_cleanup
 mitre:
   id: T1053.005
   name: Scheduled Task

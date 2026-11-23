@@ -271,6 +271,10 @@ def _serialize_case(case: Case) -> dict:
                 "id": str(alert.id),
                 "rule_id": alert.rule_id,
                 "mitre_technique": alert.mitre_technique,
+                "mitre_techniques": list(
+                    alert.mitre_techniques
+                    or ([alert.mitre_technique] if alert.mitre_technique else [])
+                ),
                 "title": alert.description,
                 "status": alert.status,
                 "severity": _severity(alert.level),
@@ -327,6 +331,10 @@ def _serialize_alert(alert: DetectionAlert) -> dict:
             default=None,
         ),
         "mitre_technique": alert.mitre_technique,
+        "mitre_techniques": list(
+            alert.mitre_techniques
+            or ([alert.mitre_technique] if alert.mitre_technique else [])
+        ),
         "matched_fields": matched_fields,
         "matched_events": matched_events,
         "source": latest_event.get("source_type") or latest_event.get("source"),
@@ -766,6 +774,7 @@ def save_alert(
     matched_fields: Optional[dict[str, Any]] = None,
     matched_events: Optional[list[dict[str, Any]]] = None,
     confidence: Optional[str] = None,
+    mitre_techniques: Optional[list[str]] = None,
 ) -> None:
     if event_id and f"EventID={event_id}" not in log:
         log = f"{log}; EventID={event_id}"
@@ -789,6 +798,10 @@ def save_alert(
                 matched_fields=matched_fields,
                 matched_events=matched_events,
                 confidence=confidence,
+                mitre_techniques=list(dict.fromkeys(
+                    mitre_techniques
+                    or ([mitre_technique] if mitre_technique else [])
+                )),
             )
         session.add(alert)
         session.flush()

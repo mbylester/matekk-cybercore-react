@@ -72,6 +72,26 @@ def is_alert_suppressed(hostname: Any, rule_id: Any, ip: Any, ts: Any, user_name
     return database.is_alert_suppressed(int(rule_id), str(hostname), str(user_name or ""))
 
 
+def _mitre_ids(rule: dict[str, Any]) -> list[str]:
+    mitre = rule.get("mitre") or (rule.get("metadata") or {}).get("mitre")
+    values: list[Any]
+    if isinstance(mitre, dict):
+        value = mitre.get("id")
+        values = [value] if isinstance(value, str) else []
+    elif isinstance(mitre, list):
+        values = mitre
+    elif isinstance(mitre, str):
+        values = [mitre]
+    else:
+        values = []
+    return list(dict.fromkeys(
+        value.strip()
+        for value in values
+        if isinstance(value, str)
+        and re.fullmatch(r"T\d{4}(?:\.\d{3})?", value.strip())
+    ))
+
+
 def _event_time_utc(timestamp: float) -> str:
     return (
         datetime.fromtimestamp(timestamp, timezone.utc)
@@ -259,6 +279,7 @@ def _rule_evidence(rule: dict[str, Any], event: Event) -> str:
             "Channel",
             "Image",
             "ParentImage",
+            "ParentCommandLine",
             "CommandLine",
             "User",
             "TargetUserName",
@@ -297,6 +318,7 @@ def _emit_alert(
     alert_sink: Callable[..., None],
     threat_intel_matches: list[dict[str, Any]] | None = None,
     alert_confidence: str | None = None,
+    mitre_techniques: list[str] | None = None,
 ) -> int:
     ip = ip or _source_ip(ev)
     target_ip = _target_ip(ev)
@@ -333,13 +355,10 @@ def _emit_alert(
         return 0
     rule = _RULES_BY_ID.get(int(rule_id), {})
     metadata = rule.get("metadata") or {}
-    mitre = metadata.get("mitre") or rule.get("mitre")
     mitre_technique = (
-        mitre.get("id")
-        if isinstance(mitre, dict)
-        else mitre
-        if isinstance(mitre, str)
-        else None
+        mitre_techniques[0]
+        if mitre_techniques
+        else (_mitre_ids(rule)[0] if _mitre_ids(rule) else None)
     )
     required_fields = metadata.get("required_fields") or rule.get(
         "required_fields", []
@@ -381,6 +400,7 @@ def _emit_alert(
         matched_fields,
         matched_events,
         alert_confidence or metadata.get("confidence"),
+        mitre_techniques or ([mitre_technique] if mitre_technique else []),
     )
     return 1
 
@@ -720,6 +740,7 @@ def _analyze_event(
     if window_fired:
         return intel_fired + window_fired
     fired = intel_fired
+    normal_matches: list[tuple[dict[str, Any], Any]] = []
 
     for rule in RULES:
         if not rule_repository.is_enabled(rule["id"]):
@@ -740,7 +761,7 @@ def _analyze_event(
         if not matched:
             continue
         if rule_repository.is_allowlisted(rule["id"], ev):
-            break
+            continue
 
         aggregation = rule.get("aggregation")
         if aggregation:
@@ -756,37 +777,49 @@ def _analyze_event(
                 batch, ev, rule["id"], alert_sink=save
             )
             continue
+        normal_matches.append((rule, regex_match))
 
-        evidence_builder = rule.get("evidence_builder")
-        evidence = evidence_builder(ev) if evidence_builder else _rule_evidence(rule, ev)
+    if normal_matches:
+        primary_rule, primary_regex_match = normal_matches[0]
+        mitre_techniques = list(dict.fromkeys(
+            technique
+            for rule, _ in normal_matches
+            for technique in _mitre_ids(rule)
+        ))
+        evidence_builder = primary_rule.get("evidence_builder")
+        evidence = (
+            evidence_builder(ev)
+            if evidence_builder
+            else _rule_evidence(primary_rule, ev)
+        )
         ip = _source_ip(ev)
-        if ip is None and regex_match is not None:
-            ip = regex_match.groupdict().get("ip")
-        if ip is None and rule.get("group_regex") is not None:
-            grouped = rule["group_regex"].search(ev.log)
+        if ip is None and primary_regex_match is not None:
+            ip = primary_regex_match.groupdict().get("ip")
+        if ip is None and primary_rule.get("group_regex") is not None:
+            grouped = primary_rule["group_regex"].search(ev.log)
             ip = grouped.groupdict().get("ip") if grouped else None
         emitted = _emit_alert(
             batch,
             ev,
-            rule["id"],
-            rule["level"],
-            rule["desc"],
+            primary_rule["id"],
+            primary_rule["level"],
+            primary_rule["desc"],
             ip,
             evidence,
             alert_sink=save,
+            mitre_techniques=mitre_techniques,
         )
         fired += emitted
         if emitted:
             fired += _emit_parent_rollups(
-                batch, ev, rule["id"], alert_sink=save
+                batch, ev, primary_rule["id"], alert_sink=save
             )
         fired += _correlate_rule_group(
-            batch, ev, rule, ip, alert_sink=save
+            batch, ev, primary_rule, ip, alert_sink=save
         )
         fired += _emit_correlation_signals(
-            batch, ev, rule["id"], alert_sink=save
+            batch, ev, primary_rule["id"], alert_sink=save
         )
-        break
     return fired
 
 

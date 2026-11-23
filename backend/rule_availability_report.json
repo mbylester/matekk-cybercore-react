@@ -7367,17 +7367,21 @@
     {
       "file": "app/rules/sigma/phase3/discovery/5604_system_owner_user_discovery.yml",
       "rule_id": 5604,
-      "title": "Logged-on user session discovery via quser",
-      "status": "experimental",
+      "title": "System owner or logged-on user discovery",
+      "status": "testing",
       "fields": [
         "commandline",
         "eventid",
-        "image"
+        "image",
+        "parentcommandline",
+        "parentimage"
       ],
       "mapped_fields": {
         "commandline": "command_line",
         "eventid": "event_id",
-        "image": "process_name"
+        "image": "process_name",
+        "parentcommandline": "parent_command_line",
+        "parentimage": "parent_process_name"
       },
       "missing_fields": [],
       "unknown_fields": [],
@@ -11030,10 +11034,12 @@
       "title": "Sysmon reports a Run key value change",
       "status": "experimental",
       "fields": [
+        "details",
         "eventid",
         "targetobject"
       ],
       "mapped_fields": {
+        "details": "details",
         "eventid": "event_id",
         "targetobject": "target_object"
       },

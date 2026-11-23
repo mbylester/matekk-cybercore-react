@@ -449,16 +449,16 @@
 
 	<!--SYSMON EVENT ID 9 : RAW DISK ACCESS [RawAccessRead]-->
 		<!--EVENT 9: "RawAccessRead detected"-->
-		<!--COMMENT:	Can cause high system load, disabled by default.-->
-		<!--COMMENT:	Monitor for raw sector-level access to the disk, often used to bypass access control lists or access locked files.
-			Disabled by default since including even one entry here activates this component. Reward/performance/rule maintenance decision.
-			Encourage you to experiment with this feature yourself. [ https://attack.mitre.org/wiki/Technique/T1067 ] -->
-		<!--COMMENT:	You will likely want to set this to a full capture on domain controllers, where no process should be doing raw reads.-->
+		<!--COMMENT:	Enabled for the process paths monitored by T1006 rule 5751 to limit event volume.-->
 
 		<!--DATA: UtcTime, ProcessGuid, ProcessId, Image, Device-->
 	<RuleGroup name="" groupRelation="or">
 		<RawAccessRead onmatch="include">
-			<!--NOTE: Using "include" with no rules means nothing in this section will be logged-->
+			<Image condition="contains">\Users\</Image>
+			<Image condition="contains">\Temp\</Image>
+			<Image condition="contains">\ProgramData\</Image>
+			<Image condition="end with">powershell.exe</Image>
+			<Image condition="end with">python.exe</Image>
 		</RawAccessRead>
 	</RuleGroup>
 

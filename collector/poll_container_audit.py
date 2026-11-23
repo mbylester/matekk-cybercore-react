@@ -40,9 +40,9 @@ def build_container_event(
 ) -> dict[str, Any]:
     event: dict[str, Any] = {
         "timestamp": _utc_now(),
-        "source": "log",
-        "source_type": "container_audit",
-        "platform": "linux",
+        "source": "firewall",
+        "source_type": "firewall",
+        "platform": "generic",
         "channel": "firewall",
         "hostname": hostname or socket.gethostname(),
         "event_type": event_type,

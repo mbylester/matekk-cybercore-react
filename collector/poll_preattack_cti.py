@@ -128,10 +128,10 @@ def build_cti_event(
 ) -> dict[str, Any]:
     event: dict[str, Any] = {
         "timestamp": _utc_now(),
-        "source": "log",
-        "source_type": "cti",
+        "source": "firewall",
+        "source_type": "firewall",
         "platform": "generic",
-        "channel": "cti-preattack",
+        "channel": "firewall",
         "hostname": hostname,
         "event_type": event_type,
         "log": message,

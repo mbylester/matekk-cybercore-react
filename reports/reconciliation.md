@@ -42,3 +42,18 @@ in = migrated + merged + quarantined
 - Fixture match snapshot unchanged: `2bed6cd5f7270cb70fa426f83616b32f32a4c6159180ef73ba20f09bd1b3ee00`
 - Details: `reports/schema_normalization.md`
 <!-- phase2:end -->
+
+<!-- phase3:start -->
+
+## Phase 3 non-Sigma source inventory
+
+- in = 58
+- migrated = 51
+- merged = 6
+- quarantined = 1
+- Mode: inventory and reconciliation only; no source or runtime files changed
+- Curated Sigma baseline unchanged: in=473, migrated=444, merged=27, quarantined=2
+- Fixture match snapshot unchanged: `2bed6cd5f7270cb70fa426f83616b32f32a4c6159180ef73ba20f09bd1b3ee00`
+- Details: `reports/source_inventory.md`
+- Baseline: `backend/tools/migrate/phase3_source_inventory.json`
+<!-- phase3:end -->

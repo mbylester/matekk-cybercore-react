@@ -1,0 +1,56 @@
+title: Scripted archive staging followed by outbound transfer
+id: 00000000-0000-4000-8000-000000009213
+rule_id: 9213
+description: Correlates scripted archive creation in Temp/Public and outbound script network connection within 20 minutes.
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - MATEKK CyberCore curated detection catalog
+falsepositives:
+  - Administrative automation can produce the same observable behavior.
+tags:
+  - attack.t1560.002
+  - attack.t1041
+  - attack.collection
+level: critical
+severity_override: 13
+logsource:
+  product: windows
+  service: security
+  category: process_creation
+detection:
+  selection:
+    log|re: .
+  condition: selection
+mitre:
+  id: T1560.002
+  name: Archive via Library
+required_fields:
+  - DestinationIp
+  - EventID
+  - Image
+  - TargetFilename
+severity_rationale:
+  - Numeric severity 13 is preserved from yaml-correlation-9213.
+benign_explanations:
+  - Approved administrative or maintenance activity can resemble this behavior.
+tuning:
+  - Baseline approved automation and tune allowlists per source identity.
+known_evasions:
+  - Attackers can avoid the observable behavior or use an alternate telemetry source.
+confidence_rationale:
+  - Confidence reflects the preserved source behavior and normalized event context.
+runtime:
+  type: sequence
+  converted_from: yaml_correlation
+  source_id: yaml-correlation-9213
+  mitre:
+    - T1560.002
+    - T1041
+  stages:
+    - 5770
+    - 5771
+  within_seconds: 1200
+  group_by: hostname

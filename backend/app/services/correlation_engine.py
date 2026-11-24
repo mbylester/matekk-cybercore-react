@@ -11,7 +11,7 @@ from typing import Any
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
-from ..rules.sigma_loader import event_field_value
+from ..rules.sigma_loader import event_field_value, load_converted_rules
 
 _RULE_PATH = Path(__file__).resolve().parents[1] / "rules" / "correlation_rules.yml"
 _MAX_HOST_STATES = 5_000
@@ -65,7 +65,76 @@ def _event_context(event: Any) -> str:
     return ";".join(parts)
 
 
-def load_correlation_rules(path: Path = _RULE_PATH) -> list[dict[str, Any]]:
+def _validate_rule(
+    rule: Any, label: str, used_ids: set[int]
+) -> None:
+    if not isinstance(rule, dict):
+        raise CorrelationRuleError(f"{label}: each rule must be a mapping")
+    kind = rule.get("type")
+    required = (
+        {"id", "type", "title", "description", "stages", "within_seconds", "group_by", "level", "mitre"}
+        if kind == "sequence"
+        else {"id", "type", "title", "description", "source_rule_ids", "field", "scope", "level", "mitre"}
+        if kind == "first_seen"
+        else set()
+    )
+    if not required or not required <= set(rule):
+        raise CorrelationRuleError(f"{label}: unsupported or incomplete correlation rule {rule!r}")
+    rule_id = rule["id"]
+    if type(rule_id) is not int or rule_id < 9000 or rule_id in used_ids:
+        raise CorrelationRuleError(f"{label}: correlation rule IDs must be unique integers >= 9000")
+    used_ids.add(rule_id)
+    if not isinstance(rule["title"], str) or not rule["title"].strip():
+        raise CorrelationRuleError(f"{label}: correlation rule title must be non-empty")
+    if not isinstance(rule["description"], str) or not rule["description"].strip():
+        raise CorrelationRuleError(f"{label}: correlation rule description must be non-empty")
+    if type(rule["level"]) is not int or not 0 <= rule["level"] <= 15:
+        raise CorrelationRuleError(f"{label}: correlation rule level must be in 0..15")
+    if set(rule) != required:
+        raise CorrelationRuleError(
+            f"{label}: unsupported field(s) in rule {rule_id}: "
+            f"{', '.join(sorted(set(rule) - required))}"
+        )
+    if (
+        not isinstance(rule["mitre"], list)
+        or not rule["mitre"]
+        or not all(isinstance(item, str) and item for item in rule["mitre"])
+    ):
+        raise CorrelationRuleError(f"{label}: mitre must be a non-empty list of technique IDs")
+    if kind == "sequence":
+        stages = rule["stages"]
+        window = rule["within_seconds"]
+        if (
+            not isinstance(stages, list)
+            or len(stages) < 2
+            or not all(type(item) is int and item > 0 for item in stages)
+            or type(window) is not int
+            or not 1 <= window <= _MAX_SEQUENCE_WINDOW_SECONDS
+            or rule["group_by"] != "hostname"
+        ):
+            raise CorrelationRuleError(f"{label}: invalid sequence stages, window, or group_by")
+    else:
+        source_ids = rule["source_rule_ids"]
+        if (
+            not isinstance(source_ids, list)
+            or not source_ids
+            or not all(type(item) is int and item > 0 for item in source_ids)
+            or not isinstance(rule["field"], str)
+            or not rule["field"].strip()
+            or rule["scope"] != "hostname"
+        ):
+            raise CorrelationRuleError(f"{label}: invalid first_seen source IDs, field, or scope")
+
+
+def load_correlation_rules(path: Path | None = None) -> list[dict[str, Any]]:
+    """Load correlation rules from converted Sigma YAML, or a legacy DSL file."""
+    if path is None:
+        rules = load_converted_rules()["correlation_rules"]
+        used_ids: set[int] = set()
+        for rule in rules:
+            _validate_rule(rule, "sigma_converted", used_ids)
+        return rules
+
     yaml = YAML(typ="safe")
     try:
         with path.open(encoding="utf-8") as stream:
@@ -77,64 +146,9 @@ def load_correlation_rules(path: Path = _RULE_PATH) -> list[dict[str, Any]]:
     rules = data.get("rules")
     if not isinstance(rules, list):
         raise CorrelationRuleError(f"{path}: rules must be a list")
-    used_ids: set[int] = set()
+    used_ids = set()
     for rule in rules:
-        if not isinstance(rule, dict):
-            raise CorrelationRuleError(f"{path}: each rule must be a mapping")
-        kind = rule.get("type")
-        required = (
-            {"id", "type", "title", "description", "stages", "within_seconds", "group_by", "level", "mitre"}
-            if kind == "sequence"
-            else {"id", "type", "title", "description", "source_rule_ids", "field", "scope", "level", "mitre"}
-            if kind == "first_seen"
-            else set()
-        )
-        if not required or not required <= set(rule):
-            raise CorrelationRuleError(f"{path}: unsupported or incomplete correlation rule {rule!r}")
-        rule_id = rule["id"]
-        if type(rule_id) is not int or rule_id < 9000 or rule_id in used_ids:
-            raise CorrelationRuleError(f"{path}: correlation rule IDs must be unique integers >= 9000")
-        used_ids.add(rule_id)
-        if not isinstance(rule["title"], str) or not rule["title"].strip():
-            raise CorrelationRuleError(f"{path}: correlation rule title must be non-empty")
-        if not isinstance(rule["description"], str) or not rule["description"].strip():
-            raise CorrelationRuleError(f"{path}: correlation rule description must be non-empty")
-        if type(rule["level"]) is not int or not 0 <= rule["level"] <= 15:
-            raise CorrelationRuleError(f"{path}: correlation rule level must be in 0..15")
-        if set(rule) != required:
-            raise CorrelationRuleError(
-                f"{path}: unsupported field(s) in rule {rule_id}: "
-                f"{', '.join(sorted(set(rule) - required))}"
-            )
-        if (
-            not isinstance(rule["mitre"], list)
-            or not rule["mitre"]
-            or not all(isinstance(item, str) and item for item in rule["mitre"])
-        ):
-            raise CorrelationRuleError(f"{path}: mitre must be a non-empty list of technique IDs")
-        if kind == "sequence":
-            stages = rule["stages"]
-            window = rule["within_seconds"]
-            if (
-                not isinstance(stages, list)
-                or len(stages) < 2
-                or not all(type(item) is int and item > 0 for item in stages)
-                or not isinstance(window, int)
-                or not 1 <= window <= _MAX_SEQUENCE_WINDOW_SECONDS
-                or rule["group_by"] != "hostname"
-            ):
-                raise CorrelationRuleError(f"{path}: invalid sequence stages, window, or group_by")
-        else:
-            source_ids = rule["source_rule_ids"]
-            if (
-                not isinstance(source_ids, list)
-                or not source_ids
-                or not all(type(item) is int and item > 0 for item in source_ids)
-                or not isinstance(rule["field"], str)
-                or not rule["field"].strip()
-                or rule["scope"] != "hostname"
-            ):
-                raise CorrelationRuleError(f"{path}: invalid first_seen source IDs, field, or scope")
+        _validate_rule(rule, str(path), used_ids)
     return rules
 
 
@@ -482,13 +496,24 @@ class CorrelationEngine:
         hostname: str,
         now_ts: float,
         *,
-        silence_threshold: float = 600.0,
-        heartbeat_max_age: float = 120.0,
+        silence_threshold: float | None = None,
+        heartbeat_max_age: float | None = None,
     ) -> CorrelationSignal | None:
-        """Emit T1562.006 signal only when host heartbeat is active but telemetry went silent."""
+        """Emit a YAML-defined watchdog signal when telemetry goes silent."""
         key = hostname.strip().casefold()
         if not key:
             return None
+        rule = load_converted_rules()["heartbeat"]
+        resolved_silence = float(
+            rule["silence_threshold"]
+            if silence_threshold is None
+            else silence_threshold
+        )
+        resolved_heartbeat_age = float(
+            rule["heartbeat_max_age"]
+            if heartbeat_max_age is None
+            else heartbeat_max_age
+        )
         with self._lock:
             if key not in self._heartbeat_last_seen and len(self._heartbeat_last_seen) >= self.max_host_states:
                 self._heartbeat_last_seen.popitem(last=False)
@@ -498,21 +523,23 @@ class CorrelationEngine:
             last_tel = self._telemetry_last_seen.get(key)
             if last_tel is None or prev_hb is None:
                 return None
-            if (now_ts - prev_hb) > heartbeat_max_age:
+            if (now_ts - prev_hb) > resolved_heartbeat_age:
                 return None
             silence_seconds = now_ts - last_tel
-            if silence_seconds < silence_threshold or key in self._silence_alerted:
+            if silence_seconds < resolved_silence or key in self._silence_alerted:
                 return None
             self._silence_alerted.add(key)
             return CorrelationSignal(
-                rule_id=9215,
-                title="Heartbeat-gated telemetry silence (possible ETW/Sysmon blinding)",
-                level=13,
-                evidence=(
-                    f"Watchdog=9215; Host={hostname}; SilenceSeconds={int(silence_seconds)}; "
-                    f"HeartbeatAge={int(now_ts - prev_hb)}"
+                rule_id=rule["id"],
+                title=rule["title"],
+                level=rule["level"],
+                evidence=rule["evidence_template"].format(
+                    rule_id=rule["id"],
+                    hostname=hostname,
+                    silence_seconds=int(silence_seconds),
+                    heartbeat_age=int(now_ts - prev_hb),
                 ),
-                mitre=("T1562.006",),
+                mitre=rule["mitre"],
             )
 
 

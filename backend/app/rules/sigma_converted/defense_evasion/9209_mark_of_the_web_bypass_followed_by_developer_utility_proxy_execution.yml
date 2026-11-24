@@ -1,0 +1,55 @@
+title: Mark-of-the-Web bypass followed by developer utility proxy execution
+id: 00000000-0000-4000-8000-000000009209
+rule_id: 9209
+description: Correlates Zone.Identifier removal and msbuild/csi proxy execution on one host within 20 minutes.
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - MATEKK CyberCore curated detection catalog
+falsepositives:
+  - Administrative automation can produce the same observable behavior.
+tags:
+  - attack.t1553.005
+  - attack.t1127
+  - attack.defense_evasion
+level: critical
+severity_override: 13
+logsource:
+  product: windows
+  service: security
+  category: process_creation
+detection:
+  selection:
+    log|re: .
+  condition: selection
+mitre:
+  id: T1553.005
+  name: Mark-of-the-Web Bypass
+required_fields:
+  - CommandLine
+  - EventID
+  - Image
+severity_rationale:
+  - Numeric severity 13 is preserved from yaml-correlation-9209.
+benign_explanations:
+  - Approved administrative or maintenance activity can resemble this behavior.
+tuning:
+  - Baseline approved automation and tune allowlists per source identity.
+known_evasions:
+  - Attackers can avoid the observable behavior or use an alternate telemetry source.
+confidence_rationale:
+  - Confidence reflects the preserved source behavior and normalized event context.
+runtime:
+  type: sequence
+  converted_from: yaml_correlation
+  source_id: yaml-correlation-9209
+  mitre:
+    - T1553.005
+    - T1127
+  stages:
+    - 5752
+    - 5754
+  within_seconds: 1200
+  group_by: hostname

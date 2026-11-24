@@ -1,0 +1,56 @@
+title: PowerShell Win32 API abuse followed by scripted remote lateral movement
+id: 00000000-0000-4000-8000-000000009205
+rule_id: 9205
+description: Correlates PowerShell Win32/AMSI abuse and scripted mstsc/winrs execution within 20 minutes.
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - MATEKK CyberCore curated detection catalog
+falsepositives:
+  - Administrative automation can produce the same observable behavior.
+tags:
+  - attack.t1059.001
+  - attack.t1021
+  - attack.execution
+level: critical
+severity_override: 13
+logsource:
+  product: windows
+  service: security
+  category: process_creation
+detection:
+  selection:
+    log|re: .
+  condition: selection
+mitre:
+  id: T1059.001
+  name: PowerShell
+required_fields:
+  - CommandLine
+  - EventID
+  - Image
+  - ScriptBlockText
+severity_rationale:
+  - Numeric severity 13 is preserved from yaml-correlation-9205.
+benign_explanations:
+  - Approved administrative or maintenance activity can resemble this behavior.
+tuning:
+  - Baseline approved automation and tune allowlists per source identity.
+known_evasions:
+  - Attackers can avoid the observable behavior or use an alternate telemetry source.
+confidence_rationale:
+  - Confidence reflects the preserved source behavior and normalized event context.
+runtime:
+  type: sequence
+  converted_from: yaml_correlation
+  source_id: yaml-correlation-9205
+  mitre:
+    - T1059.001
+    - T1021
+  stages:
+    - 5695
+    - 5715
+  within_seconds: 1200
+  group_by: hostname

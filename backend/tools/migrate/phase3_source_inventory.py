@@ -825,7 +825,61 @@ def main() -> int:
         action="store_true",
         help="Verify inventory artifacts are current without writing files.",
     )
+    parser.add_argument(
+        "--post-conversion",
+        action="store_true",
+        help=(
+            "In check mode, verify the archived Phase 3 inventory after Phase 4 "
+            "de-duplicated the original runtime sources."
+        ),
+    )
     args = parser.parse_args()
+
+    if args.post_conversion:
+        if not args.check:
+            raise RuntimeError("--post-conversion is only valid with --check")
+        if not INVENTORY_PATH.exists():
+            raise RuntimeError(f"missing Phase 3 inventory baseline: {INVENTORY_PATH}")
+        previous = json.loads(INVENTORY_PATH.read_text(encoding="utf-8"))
+        counts = previous.get("counts", {})
+        if counts.get("in") != (
+            counts.get("migrated", 0)
+            + counts.get("merged", 0)
+            + counts.get("quarantined", 0)
+        ):
+            raise RuntimeError("Phase 3 reconciliation invariant failed")
+        sigma_counts, fixture_hash, loaded = _verify_sigma_baseline()
+        expected_sigma = dict(previous.get("sigma_baseline", {}))
+        if expected_sigma.pop("fixture_match_sha256", None) != fixture_hash:
+            raise RuntimeError("Phase 3 fixture baseline changed")
+        if expected_sigma != {**sigma_counts, "loaded": loaded}:
+            raise RuntimeError("curated Sigma baseline changed")
+        for path, text in (
+            (INVENTORY_PATH, _json_text(previous)),
+            (INVENTORY_REPORT_PATH, _write_report(previous)),
+        ):
+            if not path.exists() or path.read_text(encoding="utf-8") != text:
+                raise RuntimeError(f"Phase 3 artifact is stale: {_repo_rel(path)}")
+        reconciliation = RECONCILIATION_PATH.read_text(encoding="utf-8")
+        _verify_reconciliation(reconciliation)
+        start = "<!-- phase3:start -->\n"
+        end = "<!-- phase3:end -->"
+        if start not in reconciliation or end not in reconciliation:
+            raise RuntimeError("reconciliation.md: missing phase3 section")
+        current_section = reconciliation.split(start, 1)[1].split(end, 1)[0].strip()
+        expected_section = "\n".join(
+            line
+            for line in _reconciliation_section(previous)
+            if not line.startswith("<!-- phase3:")
+        ).strip()
+        if current_section != expected_section:
+            raise RuntimeError("Phase 3 reconciliation section changed after conversion")
+        print(
+            f"phase3-check: in={counts['in']} migrated={counts['migrated']} "
+            f"merged={counts['merged']} quarantined={counts['quarantined']} "
+            f"sigma_loaded={loaded} sources_archived=True"
+        )
+        return 0
 
     hashes_before = _source_hashes()
     entries: list[dict[str, Any]] = []

@@ -427,12 +427,31 @@ def _correlate_windows_logon(
     if getattr(ev, "platform", None) != "windows":
         return 0
     event_id = str(ev.event_id or "")
-    if event_id not in {"4624", "4625"}:
+    failure_event_id = str(correlation.get("failure_event_id", "4625"))
+    success_event_id = str(correlation.get("success_event_id", "4624"))
+    if event_id not in {failure_event_id, success_event_id}:
         return 0
 
-    ip = _source_ip(ev)
-    username = _field(ev, "TargetUserName", "user")
-    logon_type = _field(ev, "LogonType")
+    group_fields = correlation.get("group_fields") or [
+        "IpAddress",
+        "TargetUserName",
+        "LogonType",
+    ]
+    grouped: dict[str, str] = {}
+    for field in group_fields:
+        name = str(field).casefold()
+        if name in {"ipaddress", "sourceip", "srcip"}:
+            value = _source_ip(ev)
+        elif name == "targetusername":
+            value = _field(ev, "TargetUserName", "user")
+        else:
+            value = _field(ev, str(field))
+        if not value:
+            return 0
+        grouped[name] = value
+    ip = grouped.get("ipaddress") or _source_ip(ev)
+    username = grouped.get("targetusername") or _field(ev, "TargetUserName", "user")
+    logon_type = grouped.get("logontype") or _field(ev, "LogonType")
     if not ip or not username or not logon_type:
         return 0
 
@@ -449,7 +468,7 @@ def _correlate_windows_logon(
     window = int(tuning.get("window_seconds", correlation["window"]))
     threshold = int(tuning.get("threshold", correlation["count"]))
 
-    if event_id == "4625":
+    if event_id == failure_event_id:
         _window_state(
             _windows_logon_failures,
             key,
@@ -473,12 +492,14 @@ def _correlate_windows_logon(
 
     failure_count = len(failures)
     failure_evidence = ", ".join(
-        f"4625 failure {index} at {_event_time_utc(failure_time)}"
+        f"{failure_event_id} failure {index} at {_event_time_utc(failure_time)}"
         for index, failure_time in enumerate(failures, start=1)
     )
+    mitre = correlation.get("mitre") or {}
+    mitre_id = mitre.get("id", "T1110.001") if isinstance(mitre, dict) else "T1110.001"
     evidence = (
         f"FailureCount={failure_count}; LogonType={logon_type}; "
-        f"TargetUserName={username}; MITRE=T1110.001; "
+        f"TargetUserName={username}; MITRE={mitre_id}; "
         f"EventTimeUTC={_event_time_utc(timestamp)}; Failures={failure_evidence}"
     )
     emitted = _emit_alert(

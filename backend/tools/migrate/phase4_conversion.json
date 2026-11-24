@@ -1,0 +1,4243 @@
+{
+  "counts": {
+    "by_runtime_type": {
+      "count_group": 1,
+      "event_transition": 1,
+      "first_seen": 1,
+      "heartbeat": 1,
+      "matcher": 19,
+      "sequence": 28
+    },
+    "by_source_kind": {
+      "hardcoded_correlation": 1,
+      "python_builtin": 19,
+      "python_correlation": 2,
+      "yaml_correlation": 29
+    },
+    "in": 51,
+    "merged": 0,
+    "migrated": 51,
+    "quarantined": 0,
+    "sigma_files_generated": 51
+  },
+  "expected_runtime": {
+    "compiled_runtime_rules": 492,
+    "converted_matchers": 19,
+    "correlation_configs": 2,
+    "curated_rules": 473,
+    "heartbeat_rules": 1,
+    "sequence_or_first_seen_rules": 29,
+    "total_rule_identities": 524
+  },
+  "files": {
+    "backend/app/rules/sigma_converted/collection/5018_archive_then_upload.yml": "0d6f0949aafd65a7605b7225190c7067069154c171469fc1e2a1468c257d28a4",
+    "backend/app/rules/sigma_converted/collection/9213_scripted_archive_staging_followed_by_outbound_transfer.yml": "228539e3cd5104d07b37ed1c6ac93333856aff853086173876acf3c3813513d6",
+    "backend/app/rules/sigma_converted/collection/9219_custom_encrypted_blob_staging_followed_by_outbound_transfer.yml": "be7c6d47203180cce988c2a83e34e960683c13005fac0860fe9a06d61fdf1515",
+    "backend/app/rules/sigma_converted/collection/9222_clipboard_data_harvesting_followed_by_outbound_script_connection.yml": "8c741aeb7b1d9caba708cb51bf8361f19c079af1e11b0d967babdf8cc0db224f",
+    "backend/app/rules/sigma_converted/collection/9224_bulk_local_file_read_followed_by_local_data_staging.yml": "31daa9b8bf6c0806cee8f79ec64759824584aa4222db879bdc8b92c8b92e4919",
+    "backend/app/rules/sigma_converted/collection/9225_removable_media_access_followed_by_data_staging.yml": "1d65195ce05db65e66d03eca95ce42d0b4f42fb69b5d6f2a2b4eeac37108414a",
+    "backend/app/rules/sigma_converted/collection/9226_network_share_access_followed_by_local_data_staging.yml": "ac71e65638747db1a5e9287acc132319a2f5a8f8d032b56b9bad45e6668d0e30",
+    "backend/app/rules/sigma_converted/collection/9227_keylogger_hook_injection_followed_by_local_data_staging.yml": "9c93c803246894ddf5d618efc394f9d771b4f643a28c6ee17515d4a3cd3a8882",
+    "backend/app/rules/sigma_converted/collection/9228_credential_api_hooking_followed_by_outbound_script_connection.yml": "1c13c5815db37119082896cd0c9fd506f76a52ac56175ed673bf56ecb4350d98",
+    "backend/app/rules/sigma_converted/command_and_control/5019_dns_anomaly_beaconing.yml": "2ae0b9a62d9a2f32951e50255ff2dcbdae78d6b8dc94f712f0fcaf15d17c9f35",
+    "backend/app/rules/sigma_converted/command_and_control/9208_ingress_tool_transfer_followed_by_suspicious_windows_service_persistence.yml": "3a817261bdc494ef0c45dd4f582c1d86ce113ea03ec06ac3103fffef78f93698",
+    "backend/app/rules/sigma_converted/credential_access/1100_ssh_brute_force_repeated_failures_from_same_source.yml": "33b1a4865ee9168ac2d142dd19c1325b5846be5bf90e9fb5765e69bdd8d4436c",
+    "backend/app/rules/sigma_converted/credential_access/1201_repeated_windows_logon_failures_followed_by_success.yml": "25a53a21a9d1c159f6534f123c6466e6e55a409e85ed4259a0094639d9816a6d",
+    "backend/app/rules/sigma_converted/credential_access/5008_lsass_memory_dump.yml": "303da0618d2376b17c84e5bf5df2a29403e39b4d2681f523028f4de6f549d6f9",
+    "backend/app/rules/sigma_converted/credential_access/5010_kerberoasting_tooling.yml": "a40719bd9c579339310f38a793af75be6a8461ddf9d50d5ca3a7539e5454ab06",
+    "backend/app/rules/sigma_converted/credential_access/5020_credential_file_access.yml": "c5e7810e4c8c7a9acce1b44d188a067ca6f775309c849b3c0b39392bef2bb3f3",
+    "backend/app/rules/sigma_converted/credential_access/9212_adcs_certificate_theft_tooling_followed_by_logon_script_modification.yml": "d56b24627ff784c269e5ef4c63cf9e78f3663f6bb21c13a478acdffad389e88a",
+    "backend/app/rules/sigma_converted/credential_access/9229_browser_session_cookie_theft_followed_by_outbound_transfer.yml": "01f6624f86abeeb24abd2f000f63c8ba3d6dcee0d43c8db3cdcea164d0fa273d",
+    "backend/app/rules/sigma_converted/defense_evasion/5006_uac_bypass_via_fodhelper.yml": "1dd4633cb8e112ee5b85c28ecf5318186663fdbeac4e08ce8f21225dd268b28a",
+    "backend/app/rules/sigma_converted/defense_evasion/5007_token_manipulation_impersonation.yml": "23b902796a6ffc71b4ae17889d47cf2f629911e4a418cdc52355d8c3a39bffc0",
+    "backend/app/rules/sigma_converted/defense_evasion/9202_first_rule_matched_use_of_a_suspicious_windows_utility_on_host.yml": "0d0b1f3bbe1ab9fb5f2be23b096ed8d305a2e2c505aabbceef942e6ef687e570",
+    "backend/app/rules/sigma_converted/defense_evasion/9203_suspicious_registry_modification_followed_by_untrusted_scheduled_task.yml": "4545c7f5492ca21e3fc0dd37aef9524c8f508708f5ad31897b97caf8cb5affa6",
+    "backend/app/rules/sigma_converted/defense_evasion/9204_uac_elevation_bypass_followed_by_event_logging_tampering.yml": "7b22a3e327719b969f609c92db0314c05155244a9b05bb89075bfb19fcd5a10d",
+    "backend/app/rules/sigma_converted/defense_evasion/9209_mark_of_the_web_bypass_followed_by_developer_utility_proxy_execution.yml": "d67b5e24de45beec654ac15d72051a183c4adfaf46366ca00f641591535e2926",
+    "backend/app/rules/sigma_converted/defense_evasion/9210_token_impersonation_escalation_followed_by_sid_history_injection.yml": "4ecbc758c0a7e993ccf84a3977f177e70eb85e9936d7207bcaf9ed5d2b4c0719",
+    "backend/app/rules/sigma_converted/defense_evasion/9211_code_signing_policy_tampering_followed_by_service_registry_hijack.yml": "37f04471041f12806c0b208d3f25212eeb44bc9a80c0bcdb8198fe3fc5653c93",
+    "backend/app/rules/sigma_converted/defense_evasion/9214_token_impersonation_followed_by_indirect_lolbin_execution.yml": "fa5e278ce2697ea67f87762cd044ef35547c6ce4e032f196c26d448296fc9648",
+    "backend/app/rules/sigma_converted/defense_evasion/9215_heartbeat_gated_telemetry_silence_possible_etw_sysmon_blinding.yml": "00b8f298f1a0b07953798a715d16f44fe46fc639a766f08edc42b23c711e7b07",
+    "backend/app/rules/sigma_converted/defense_evasion/9216_defense_evasion_followed_by_forced_system_shutdown_reboot.yml": "ed39f0882b650d47ab6643c85bff46be7decd6e1de8f11e8fd1420f907cdd231",
+    "backend/app/rules/sigma_converted/defense_evasion/9217_indirect_lolbin_execution_followed_by_clearing_persistence.yml": "9f12b017ba586f5f9a62da1ae5b96fdaa0726ffe7ac314a4f288d6d102d23a7e",
+    "backend/app/rules/sigma_converted/defense_evasion/9218_token_impersonation_followed_by_untrusted_vnc_lateral_movement.yml": "cd60375ecdc83d4af54a7cc524c3a5039d537f5bfdab94db5306a348e16a2590",
+    "backend/app/rules/sigma_converted/defense_evasion/9220_office_outbound_template_fetch_followed_by_suspicious_child_execution.yml": "170ba70347c05d84530acbf3274de83f060c9c6470566eeff1c34bb8e42ebbd3",
+    "backend/app/rules/sigma_converted/defense_evasion/9221_system_utility_masquerade_copy_followed_by_network_history_clearing.yml": "cb0b70d297a3e769bd50c1f79c77685e78d493a39efdc93a74f39564d72d2a58",
+    "backend/app/rules/sigma_converted/defense_evasion/9230_yara_packed_binary_dropped_followed_by_outbound_c2_transfer.yml": "941868e08ff867bc0198a8a53a4cdf15149fb2006550b6fb43e20e0bb48115d4",
+    "backend/app/rules/sigma_converted/discovery/5011_discovery_burst_net_nltest_whoami.yml": "daa3211f62c8830769176bd6027c38b7fe6cb30cd90eae382889e74947507d8f",
+    "backend/app/rules/sigma_converted/discovery/9206_domain_trust_discovery_followed_by_wmi_execution.yml": "aa1f9efc7a3e3ad9bd66d6744e369cc2d01e6e8652f61f84aa36ea8346ffad1c",
+    "backend/app/rules/sigma_converted/discovery/9207_password_policy_discovery_followed_by_as_rep_roasting.yml": "1c82820ec1a91490d9693bcb0e4f7bf08ceb3732db60514bc6c20f3ab15c1dcd",
+    "backend/app/rules/sigma_converted/discovery/9223_group_policy_discovery_followed_by_gpo_abuse.yml": "ae727b8dd462cdc5c1f42f688ca3a46eb6366018db05e0bd4d024f4062e4867a",
+    "backend/app/rules/sigma_converted/execution/5001_cron_persistence_modification.yml": "56692b1aad3e93ad40750717e4e46834fa2f40e926e8bb8baee8751d542f55ce",
+    "backend/app/rules/sigma_converted/execution/5012_psexec_remote_execution.yml": "e995e020579ad392da10dd34a2259ee7966a3a99b422b32be4d28771e7905cd5",
+    "backend/app/rules/sigma_converted/execution/9201_office_execution_followed_by_download_and_scheduled_task.yml": "50c42a4cda8287ce6f9d735f323b0acf972eac14343e4656f387645a45b0c669",
+    "backend/app/rules/sigma_converted/execution/9205_powershell_win32_api_abuse_followed_by_scripted_remote_lateral_movement.yml": "86bea280cc669d891ee94919a2cf9c6132f294dd713622eb33839c7e99b68860",
+    "backend/app/rules/sigma_converted/impact/5015_shadow_copy_deletion.yml": "5d5e2e97cd69fd38153a3f2a901b1b10e9259f314ac55af7504b57d73ac3aef3",
+    "backend/app/rules/sigma_converted/impact/5016_mass_file_encryption_indicator.yml": "81d45401acfc0c2f9f191aaea9c01316c83616595910f813dad1b6895e98e073",
+    "backend/app/rules/sigma_converted/impact/5017_service_stop_for_impact.yml": "d983cbc4f8f3d9879bf687af34871f92a47621fe02f21311a3d989d543cc0403",
+    "backend/app/rules/sigma_converted/lateral_movement/5013_winrm_remote_execution.yml": "62d818823f39488c89bb3e31aaef4f1e0f115001b54228778c6e3194d841ca4b",
+    "backend/app/rules/sigma_converted/lateral_movement/5014_rdp_session_initiation.yml": "e0383044b5b0182c1641841030e8f5cdfaa8ecd5e64e712a46f3ee0e5951cd7b",
+    "backend/app/rules/sigma_converted/persistence/5002_systemd_unit_file_creation.yml": "f0878a0a3e6dbd255d7da2f584b5c1c271866b79e687e836db2fbab07a0c98ec",
+    "backend/app/rules/sigma_converted/persistence/5003_wmi_persistence_subscription.yml": "0ce93b51ccb7548d9960f1338c6a9a028a251f8f124f693126ec5a34a56cb39a",
+    "backend/app/rules/sigma_converted/persistence/5004_registry_run_key_modification.yml": "a6268158a034f0067b962152c3a2549a7fb6e90e205c970d43e9a1f04c302a40",
+    "backend/app/rules/sigma_converted/persistence/5005_startup_folder_modification.yml": "5b642ba2181d72244d30d9532e0da880606b87aa5719148a2cabc83ce66da8d0"
+  },
+  "fixture_match_sha256": "2bed6cd5f7270cb70fa426f83616b32f32a4c6159180ef73ba20f09bd1b3ee00",
+  "generated_by": "backend/tools/migrate/phase4_convert_sources.py",
+  "scope": "approved conversion of all 51 Phase 3 migrated sources",
+  "sigma_baseline": {
+    "fixture_match_sha256": "2bed6cd5f7270cb70fa426f83616b32f32a4c6159180ef73ba20f09bd1b3ee00",
+    "in": 473,
+    "loaded": 473,
+    "merged": 27,
+    "migrated": 444,
+    "quarantined": 2
+  },
+  "source_hashes_after": {
+    "backend/app/rules/correlation_rules.yml": "4e5a96ff5a343fd3480d88056c94e3e7e78762fc02aee4297f820f242d3d8328",
+    "backend/app/rules/rule.py": "dbb2d83e60b4b25110167176dd37d47c54590fe48eabb44fd0213d2fee07eee4",
+    "backend/app/services/correlation_engine.py": "657b46ec74393ee1bc0fbc4147a0295160c8e3f99cb965ca9c5cbd3e2fb50fa8",
+    "backend/app/services/detection_engine.py": "44312f24aefd7e186b625e1c22ffca9301f623a2d2b0aea2b223e4c7c860cfee",
+    "collector/yara/cybercore_evasion.yar": "be55783f772df8cfedbeb55e772761229fd0df53251c8f3b0b28cb4e098def82"
+  },
+  "source_hashes_before": {
+    "backend/app/rules/correlation_rules.yml": "4e5a96ff5a343fd3480d88056c94e3e7e78762fc02aee4297f820f242d3d8328",
+    "backend/app/rules/rule.py": "28a080f26155083e3c5627ba88d69723c68362e4789a9212d1fee0f11db620b1",
+    "backend/app/services/correlation_engine.py": "435293e1bde3b4c4af47ea3e7f325db62e571f570768450f8af939cd96f5e7cd",
+    "backend/app/services/detection_engine.py": "6f7388cbd5300852a02ae0ee8a51436475f8127c2afd7332317827a15e1d3cd7",
+    "collector/yara/cybercore_evasion.yar": "be55783f772df8cfedbeb55e772761229fd0df53251c8f3b0b28cb4e098def82"
+  },
+  "specs": [
+    {
+      "logic_sha256": "43b6f224b8cba3f66253cf6710990fecdb7295badf17d0cec64ced8ae140f51a",
+      "path": "backend/app/rules/sigma_converted/credential_access/1100_ssh_brute_force_repeated_failures_from_same_source.yml",
+      "rule_id": 1100,
+      "runtime_type": "count_group",
+      "source_id": "python-correlation-1100",
+      "source_kind": "python_correlation",
+      "source_record_sha256": "a6c99b6e9bc28c0c0b3980b64b1884da39d3df00adad77cc8dafd58e352398ad",
+      "tactic": "credential_access",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "SSH brute force: repeated failures from same source",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000001100",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "high",
+        "logsource": {
+          "category": "authentication",
+          "product": "linux",
+          "service": "auth"
+        },
+        "mitre": {
+          "id": "T1110.001",
+          "name": "Password Guessing"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "log",
+          "ip"
+        ],
+        "rule_id": 1100,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "python_correlation",
+          "count": 5,
+          "group": "ssh_fail",
+          "mitre": [
+            "T1110.001"
+          ],
+          "platform": "linux",
+          "source": "log",
+          "source_id": "python-correlation-1100",
+          "type": "count_group",
+          "window": 60
+        },
+        "severity_override": 10,
+        "severity_rationale": [
+          "Numeric severity 10 is preserved from python-correlation-1100."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1110.001",
+          "attack.credential_access"
+        ],
+        "title": "SSH brute force: repeated failures from same source",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "aa041e7483a174e870d26b42fca82ac05431a420be5a6ea2ae979abf3c155495",
+      "path": "backend/app/rules/sigma_converted/credential_access/1201_repeated_windows_logon_failures_followed_by_success.yml",
+      "rule_id": 1201,
+      "runtime_type": "event_transition",
+      "source_id": "python-correlation-1201",
+      "source_kind": "python_correlation",
+      "source_record_sha256": "6bd82e178b414ea083cc728b5d10bc68fd5fba60acb64e1d88fa0d138ed23a8a",
+      "tactic": "credential_access",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Repeated Windows logon failures followed by success",
+        "detection": {
+          "condition": "selection_failure or selection_success",
+          "selection_failure": {
+            "EventID": "4625"
+          },
+          "selection_success": {
+            "EventID": "4624"
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000001201",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "high",
+        "logsource": {
+          "category": "authentication",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1110.001",
+          "name": "Password Guessing"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "EventID",
+          "IpAddress",
+          "TargetUserName",
+          "LogonType"
+        ],
+        "rule_id": 1201,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "python_correlation",
+          "count": 5,
+          "failure_event_id": "4625",
+          "group": "windows_logon",
+          "group_fields": [
+            "IpAddress",
+            "TargetUserName",
+            "LogonType"
+          ],
+          "mitre": [
+            "T1110.001"
+          ],
+          "platform": "windows",
+          "source": "log",
+          "source_id": "python-correlation-1201",
+          "success_event_id": "4624",
+          "type": "event_transition",
+          "window": 300
+        },
+        "severity_override": 10,
+        "severity_rationale": [
+          "Numeric severity 10 is preserved from python-correlation-1201."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1110.001",
+          "attack.credential_access"
+        ],
+        "title": "Repeated Windows logon failures followed by success",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "b5af8729a33a4dcb6a7374302f7d6fd364aae5af0ebac22e4d3f8710900701d5",
+      "path": "backend/app/rules/sigma_converted/execution/5001_cron_persistence_modification.yml",
+      "rule_id": 5001,
+      "runtime_type": "matcher",
+      "source_id": "python-builtin-5001",
+      "source_kind": "python_builtin",
+      "source_record_sha256": "3078622ae520976d5e98c25455c927981db1e2942a3f3c521a94df0b86e761ef",
+      "tactic": "execution",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "medium",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Cron persistence modification",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "crontab|/etc/cron|/var/spool/cron"
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000005001",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "medium",
+        "logsource": {
+          "category": "process_creation",
+          "product": "linux",
+          "service": "process"
+        },
+        "mitre": {
+          "id": "T1053.003",
+          "name": "Cron"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "command_line"
+        ],
+        "rule_id": 5001,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "python_builtin",
+          "mitre": [
+            "T1053.003"
+          ],
+          "source_id": "python-builtin-5001",
+          "type": "matcher"
+        },
+        "severity_override": 6,
+        "severity_rationale": [
+          "Numeric severity 6 is preserved from python-builtin-5001."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1053.003",
+          "attack.execution"
+        ],
+        "title": "Cron persistence modification",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "cfd4190efd1d3650a43686f27e88dd555343ab20cc6dfc92c8208643c21c60d0",
+      "path": "backend/app/rules/sigma_converted/persistence/5002_systemd_unit_file_creation.yml",
+      "rule_id": 5002,
+      "runtime_type": "matcher",
+      "source_id": "python-builtin-5002",
+      "source_kind": "python_builtin",
+      "source_record_sha256": "0c6b7d47e0c207c00dd8f6e21cf7ee28bb94710d0a99a10c4d64716f64e22b90",
+      "tactic": "persistence",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "medium",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Systemd unit file creation",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "systemctl\\s+(enable|start)|/etc/systemd/system"
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000005002",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "medium",
+        "logsource": {
+          "category": "process_creation",
+          "product": "linux",
+          "service": "process"
+        },
+        "mitre": {
+          "id": "T1543.002",
+          "name": "Systemd Service"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "command_line"
+        ],
+        "rule_id": 5002,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "python_builtin",
+          "mitre": [
+            "T1543.002"
+          ],
+          "source_id": "python-builtin-5002",
+          "type": "matcher"
+        },
+        "severity_override": 7,
+        "severity_rationale": [
+          "Numeric severity 7 is preserved from python-builtin-5002."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1543.002",
+          "attack.persistence"
+        ],
+        "title": "Systemd unit file creation",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "68f6a1013f60948e99d0ec41c311d9e3b61ddaa37b7af28cb23d9325eebc9046",
+      "path": "backend/app/rules/sigma_converted/persistence/5003_wmi_persistence_subscription.yml",
+      "rule_id": 5003,
+      "runtime_type": "matcher",
+      "source_id": "python-builtin-5003",
+      "source_kind": "python_builtin",
+      "source_record_sha256": "86ee959d194de9e569d4868fcbd752878b914b4621b3806c3c722b24856d3e20",
+      "tactic": "persistence",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "medium",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "WMI persistence subscription",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "wmic.*subscription|__EventFilter|CommandLineEventConsumer"
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000005003",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "high",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": [
+            "security",
+            "sysmon"
+          ]
+        },
+        "mitre": {
+          "id": "T1546.003",
+          "name": "Windows Management Instrumentation Event Subscription"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "command_line"
+        ],
+        "rule_id": 5003,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "python_builtin",
+          "mitre": [
+            "T1546.003"
+          ],
+          "source_id": "python-builtin-5003",
+          "type": "matcher"
+        },
+        "severity_override": 8,
+        "severity_rationale": [
+          "Numeric severity 8 is preserved from python-builtin-5003."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1546.003",
+          "attack.persistence"
+        ],
+        "title": "WMI persistence subscription",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "9660b852ce8b272532d4f6338e8443eea810238e1969151808fd4901a029cc19",
+      "path": "backend/app/rules/sigma_converted/persistence/5004_registry_run_key_modification.yml",
+      "rule_id": 5004,
+      "runtime_type": "matcher",
+      "source_id": "python-builtin-5004",
+      "source_kind": "python_builtin",
+      "source_record_sha256": "3ce41b68911ab46ea9827bcb30f375dc433ec8cdf89ff57a0706caf5dfc609db",
+      "tactic": "persistence",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "medium",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Registry run key modification",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "reg\\s+add.*\\\\\\\\(Run|RunOnce)"
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000005004",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "medium",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": [
+            "security",
+            "sysmon"
+          ]
+        },
+        "mitre": {
+          "id": "T1547.001",
+          "name": "Registry Run Keys / Startup Folder"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "command_line"
+        ],
+        "rule_id": 5004,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "python_builtin",
+          "mitre": [
+            "T1547.001"
+          ],
+          "source_id": "python-builtin-5004",
+          "type": "matcher"
+        },
+        "severity_override": 7,
+        "severity_rationale": [
+          "Numeric severity 7 is preserved from python-builtin-5004."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1547.001",
+          "attack.persistence"
+        ],
+        "title": "Registry run key modification",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "31e8f1957c2518a968050e3e8b226dceb9faad8a0ac225a4457f90391b93f04b",
+      "path": "backend/app/rules/sigma_converted/persistence/5005_startup_folder_modification.yml",
+      "rule_id": 5005,
+      "runtime_type": "matcher",
+      "source_id": "python-builtin-5005",
+      "source_kind": "python_builtin",
+      "source_record_sha256": "0d8d7eedb55fb440a12e2f66b0637fcd192e077e3ef03f43b19612c996dbd1e4",
+      "tactic": "persistence",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "medium",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Startup folder modification",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "\\\\\\\\Startup\\\\\\\\|shell:startup"
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000005005",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "medium",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": [
+            "security",
+            "sysmon"
+          ]
+        },
+        "mitre": {
+          "id": "T1547.001",
+          "name": "Registry Run Keys / Startup Folder"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "command_line"
+        ],
+        "rule_id": 5005,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "python_builtin",
+          "mitre": [
+            "T1547.001"
+          ],
+          "source_id": "python-builtin-5005",
+          "type": "matcher"
+        },
+        "severity_override": 6,
+        "severity_rationale": [
+          "Numeric severity 6 is preserved from python-builtin-5005."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1547.001",
+          "attack.persistence"
+        ],
+        "title": "Startup folder modification",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "1814ab38bd45503b4b092f54144d73cea302eb2df8bb7fbb551d531a7bf62cec",
+      "path": "backend/app/rules/sigma_converted/defense_evasion/5006_uac_bypass_via_fodhelper.yml",
+      "rule_id": 5006,
+      "runtime_type": "matcher",
+      "source_id": "python-builtin-5006",
+      "source_kind": "python_builtin",
+      "source_record_sha256": "bb9e1b5e6869334deca403e7a3ef67e5236900e624ae0189ab27c6cbbe420ab2",
+      "tactic": "defense_evasion",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "medium",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "UAC bypass via fodhelper",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "fodhelper|eventvwr.*msc|sdclt"
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000005006",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "high",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": [
+            "security",
+            "sysmon"
+          ]
+        },
+        "mitre": {
+          "id": "T1548.002",
+          "name": "Bypass User Account Control"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "command_line"
+        ],
+        "rule_id": 5006,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "python_builtin",
+          "mitre": [
+            "T1548.002"
+          ],
+          "source_id": "python-builtin-5006",
+          "type": "matcher"
+        },
+        "severity_override": 9,
+        "severity_rationale": [
+          "Numeric severity 9 is preserved from python-builtin-5006."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1548.002",
+          "attack.defense_evasion"
+        ],
+        "title": "UAC bypass via fodhelper",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "4c30bb15d3b7c44acc13fb174cf86c256229e1b0a5f032d186b6174f9ad7beba",
+      "path": "backend/app/rules/sigma_converted/defense_evasion/5007_token_manipulation_impersonation.yml",
+      "rule_id": 5007,
+      "runtime_type": "matcher",
+      "source_id": "python-builtin-5007",
+      "source_kind": "python_builtin",
+      "source_record_sha256": "3b1791d49542bc14d283b4ea1e0f384ac2f188a22e2215b5227fddfa553c3e27",
+      "tactic": "defense_evasion",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "medium",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Token manipulation / impersonation",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "runas|token.*impersonate|sekurlsa"
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000005007",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "high",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": [
+            "security",
+            "sysmon"
+          ]
+        },
+        "mitre": {
+          "id": "T1134",
+          "name": "Access Token Manipulation"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "command_line"
+        ],
+        "rule_id": 5007,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "python_builtin",
+          "mitre": [
+            "T1134"
+          ],
+          "source_id": "python-builtin-5007",
+          "type": "matcher"
+        },
+        "severity_override": 8,
+        "severity_rationale": [
+          "Numeric severity 8 is preserved from python-builtin-5007."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1134",
+          "attack.defense_evasion"
+        ],
+        "title": "Token manipulation / impersonation",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "6ecff8aa41ad1beb763a4b75df9314793e9ed485abb9c7a05173407182ee45b4",
+      "path": "backend/app/rules/sigma_converted/credential_access/5008_lsass_memory_dump.yml",
+      "rule_id": 5008,
+      "runtime_type": "matcher",
+      "source_id": "python-builtin-5008",
+      "source_kind": "python_builtin",
+      "source_record_sha256": "da4630e4332358aca6cc08ef91a8a1051cbf6dade6c472635523615ca168d1e8",
+      "tactic": "credential_access",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "medium",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "LSASS memory dump",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "lsass.*dump|procdump.*lsass|minidump"
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000005008",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "high",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": [
+            "security",
+            "sysmon"
+          ]
+        },
+        "mitre": {
+          "id": "T1003.001",
+          "name": "LSASS Memory"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "command_line"
+        ],
+        "rule_id": 5008,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "python_builtin",
+          "mitre": [
+            "T1003.001"
+          ],
+          "source_id": "python-builtin-5008",
+          "type": "matcher"
+        },
+        "severity_override": 9,
+        "severity_rationale": [
+          "Numeric severity 9 is preserved from python-builtin-5008."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1003.001",
+          "attack.credential_access"
+        ],
+        "title": "LSASS memory dump",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "4254d7e75571e2b8f76757f27058534fde98c156cb3746beef044192328367a5",
+      "path": "backend/app/rules/sigma_converted/credential_access/5010_kerberoasting_tooling.yml",
+      "rule_id": 5010,
+      "runtime_type": "matcher",
+      "source_id": "python-builtin-5010",
+      "source_kind": "python_builtin",
+      "source_record_sha256": "02f81d5ea55edca13a4b73641ebcfa51b05d0af9b5556c604e1d0242f75e89bc",
+      "tactic": "credential_access",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "medium",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Kerberoasting tooling",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "rubeus|kerberoast|GetUserSPNs"
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000005010",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "medium",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": [
+            "security",
+            "sysmon"
+          ]
+        },
+        "mitre": {
+          "id": "T1558.003",
+          "name": "Kerberoasting"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "command_line"
+        ],
+        "rule_id": 5010,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "python_builtin",
+          "mitre": [
+            "T1558.003"
+          ],
+          "source_id": "python-builtin-5010",
+          "type": "matcher"
+        },
+        "severity_override": 7,
+        "severity_rationale": [
+          "Numeric severity 7 is preserved from python-builtin-5010."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1558.003",
+          "attack.credential_access"
+        ],
+        "title": "Kerberoasting tooling",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "ca9d5be76d8de107994d923ffc7885a8b018477f80ac0368958f7d69c87b9ee8",
+      "path": "backend/app/rules/sigma_converted/discovery/5011_discovery_burst_net_nltest_whoami.yml",
+      "rule_id": 5011,
+      "runtime_type": "matcher",
+      "source_id": "python-builtin-5011",
+      "source_kind": "python_builtin",
+      "source_record_sha256": "376b50dcb774f41aecede9f796c06ede5cb2a3d457379d1cbb8313f9c22ae336",
+      "tactic": "discovery",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "medium",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Discovery burst (net/nltest/whoami)",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "\\bnet\\s+(user|group|localgroup|view)\\b|\\bnltest\\b|\\bwhoami\\b"
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000005011",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "medium",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": [
+            "security",
+            "sysmon"
+          ]
+        },
+        "mitre": {
+          "id": "T1087",
+          "name": "Account Discovery"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "command_line"
+        ],
+        "rule_id": 5011,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "python_builtin",
+          "mitre": [
+            "T1087"
+          ],
+          "source_id": "python-builtin-5011",
+          "type": "matcher"
+        },
+        "severity_override": 6,
+        "severity_rationale": [
+          "Numeric severity 6 is preserved from python-builtin-5011."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1087",
+          "attack.discovery"
+        ],
+        "title": "Discovery burst (net/nltest/whoami)",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "73d44ff2638a6c1fd0da71b30dfcdfa387d513c0f6b8e58d4829c656f9b7062a",
+      "path": "backend/app/rules/sigma_converted/execution/5012_psexec_remote_execution.yml",
+      "rule_id": 5012,
+      "runtime_type": "matcher",
+      "source_id": "python-builtin-5012",
+      "source_kind": "python_builtin",
+      "source_record_sha256": "dfc0a1af6fedc9263f81979ce51764d09dc650f3ec01e3e2c1f89bcdf64a1e44",
+      "tactic": "execution",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "medium",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "PsExec remote execution",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "psexec|paexec"
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000005012",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "medium",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": [
+            "security",
+            "sysmon"
+          ]
+        },
+        "mitre": {
+          "id": "T1569.002",
+          "name": "Service Execution"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "command_line"
+        ],
+        "rule_id": 5012,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "python_builtin",
+          "mitre": [
+            "T1569.002"
+          ],
+          "source_id": "python-builtin-5012",
+          "type": "matcher"
+        },
+        "severity_override": 7,
+        "severity_rationale": [
+          "Numeric severity 7 is preserved from python-builtin-5012."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1569.002",
+          "attack.execution"
+        ],
+        "title": "PsExec remote execution",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "e997c6135f59e94aba5de48107aec27308665d5906b5ca381b1a9ded35e00be2",
+      "path": "backend/app/rules/sigma_converted/lateral_movement/5013_winrm_remote_execution.yml",
+      "rule_id": 5013,
+      "runtime_type": "matcher",
+      "source_id": "python-builtin-5013",
+      "source_kind": "python_builtin",
+      "source_record_sha256": "3af723c30594809f90f841d8b6a74227ec73fe36a45628dd48d192df0660cd2e",
+      "tactic": "lateral_movement",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "medium",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "WinRM remote execution",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "winrm|Enter-PSSession|Invoke-Command"
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000005013",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "medium",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": [
+            "security",
+            "sysmon"
+          ]
+        },
+        "mitre": {
+          "id": "T1021.006",
+          "name": "Windows Remote Management"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "command_line"
+        ],
+        "rule_id": 5013,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "python_builtin",
+          "mitre": [
+            "T1021.006"
+          ],
+          "source_id": "python-builtin-5013",
+          "type": "matcher"
+        },
+        "severity_override": 7,
+        "severity_rationale": [
+          "Numeric severity 7 is preserved from python-builtin-5013."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1021.006",
+          "attack.lateral_movement"
+        ],
+        "title": "WinRM remote execution",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "079210ba15687a3080fca16f1776fdbd054bdf590430e23013a74197cb536ad3",
+      "path": "backend/app/rules/sigma_converted/lateral_movement/5014_rdp_session_initiation.yml",
+      "rule_id": 5014,
+      "runtime_type": "matcher",
+      "source_id": "python-builtin-5014",
+      "source_kind": "python_builtin",
+      "source_record_sha256": "2d2936b10c5e77953f0daf9147da198b5737b5e5a6add904a379877bc7b37c6d",
+      "tactic": "lateral_movement",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "medium",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "RDP session initiation",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "\\bmstsc(?:\\.exe)?\\b|\\brdesktop\\b|\\bxfreerdp\\b"
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000005014",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "medium",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": [
+            "security",
+            "sysmon"
+          ]
+        },
+        "mitre": {
+          "id": "T1021.001",
+          "name": "Remote Desktop Protocol"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "command_line"
+        ],
+        "rule_id": 5014,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "python_builtin",
+          "mitre": [
+            "T1021.001"
+          ],
+          "source_id": "python-builtin-5014",
+          "type": "matcher"
+        },
+        "severity_override": 6,
+        "severity_rationale": [
+          "Numeric severity 6 is preserved from python-builtin-5014."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1021.001",
+          "attack.lateral_movement"
+        ],
+        "title": "RDP session initiation",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "e434c447a47352c183a9d28d49e874953f96fc3b3c8cfe9013064283e0f22d59",
+      "path": "backend/app/rules/sigma_converted/impact/5015_shadow_copy_deletion.yml",
+      "rule_id": 5015,
+      "runtime_type": "matcher",
+      "source_id": "python-builtin-5015",
+      "source_kind": "python_builtin",
+      "source_record_sha256": "b952d480a55c7d7be092a80c88073839b633120d2207676c5cb144c77abcbb23",
+      "tactic": "impact",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "medium",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Shadow copy deletion",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "vssadmin.*delete|shadowcopy.*delete|wmic.*shadowcopy.*delete"
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000005015",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "high",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": [
+            "security",
+            "sysmon"
+          ]
+        },
+        "mitre": {
+          "id": "T1490",
+          "name": "Inhibit System Recovery"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "command_line"
+        ],
+        "rule_id": 5015,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "python_builtin",
+          "mitre": [
+            "T1490"
+          ],
+          "source_id": "python-builtin-5015",
+          "type": "matcher"
+        },
+        "severity_override": 8,
+        "severity_rationale": [
+          "Numeric severity 8 is preserved from python-builtin-5015."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1490",
+          "attack.impact"
+        ],
+        "title": "Shadow copy deletion",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "70a1d129a3b966151a9bccbe62407e892854ba17841cea24093a6e1d37c72615",
+      "path": "backend/app/rules/sigma_converted/impact/5016_mass_file_encryption_indicator.yml",
+      "rule_id": 5016,
+      "runtime_type": "matcher",
+      "source_id": "python-builtin-5016",
+      "source_kind": "python_builtin",
+      "source_record_sha256": "1f279f8c7a6f618376c0a132aee14544f2b3ece9c54af0dc424202785d394d97",
+      "tactic": "impact",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "medium",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Mass file encryption indicator",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "cipher.*\\/e|ransom|encrypt.*files"
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000005016",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "high",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": [
+            "security",
+            "sysmon"
+          ]
+        },
+        "mitre": {
+          "id": "T1486",
+          "name": "Data Encrypted for Impact"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "command_line"
+        ],
+        "rule_id": 5016,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "python_builtin",
+          "mitre": [
+            "T1486"
+          ],
+          "source_id": "python-builtin-5016",
+          "type": "matcher"
+        },
+        "severity_override": 9,
+        "severity_rationale": [
+          "Numeric severity 9 is preserved from python-builtin-5016."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1486",
+          "attack.impact"
+        ],
+        "title": "Mass file encryption indicator",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "ea69025a458cf558742a6c496abb85708085e25bb702d1ddb9781d9a462a2dd7",
+      "path": "backend/app/rules/sigma_converted/impact/5017_service_stop_for_impact.yml",
+      "rule_id": 5017,
+      "runtime_type": "matcher",
+      "source_id": "python-builtin-5017",
+      "source_kind": "python_builtin",
+      "source_record_sha256": "a1a64726f69ff2a1dc077174a9bf12a535ed2d8dadb7b953122f6997b7f793b8",
+      "tactic": "impact",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "medium",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Service stop for impact",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "sc\\s+stop|net\\s+stop"
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000005017",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "medium",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": [
+            "security",
+            "sysmon"
+          ]
+        },
+        "mitre": {
+          "id": "T1489",
+          "name": "Service Stop"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "command_line"
+        ],
+        "rule_id": 5017,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "python_builtin",
+          "mitre": [
+            "T1489"
+          ],
+          "source_id": "python-builtin-5017",
+          "type": "matcher"
+        },
+        "severity_override": 7,
+        "severity_rationale": [
+          "Numeric severity 7 is preserved from python-builtin-5017."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1489",
+          "attack.impact"
+        ],
+        "title": "Service stop for impact",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "befc3fb89a2a19df5eef381968c81f359139bd8db0c94c967abc22e8efe32235",
+      "path": "backend/app/rules/sigma_converted/collection/5018_archive_then_upload.yml",
+      "rule_id": 5018,
+      "runtime_type": "matcher",
+      "source_id": "python-builtin-5018",
+      "source_kind": "python_builtin",
+      "source_record_sha256": "88c1e7830e15ebf9384ec857ebd4bce19e190361cc6fee55c1fbb94688cbf1a8",
+      "tactic": "collection",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "medium",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Archive then upload",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "tar.*czf|zip.*-r.*curl|7z.*a.*http"
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000005018",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "medium",
+        "logsource": {
+          "category": "process_creation",
+          "product": "linux",
+          "service": "process"
+        },
+        "mitre": {
+          "id": "T1560",
+          "name": "Archive Collected Data"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "command_line"
+        ],
+        "rule_id": 5018,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "python_builtin",
+          "mitre": [
+            "T1560"
+          ],
+          "source_id": "python-builtin-5018",
+          "type": "matcher"
+        },
+        "severity_override": 6,
+        "severity_rationale": [
+          "Numeric severity 6 is preserved from python-builtin-5018."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1560",
+          "attack.collection"
+        ],
+        "title": "Archive then upload",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "0e0fe8ec03d45cc715650541ff7bcba473fb91afab66cf34c3f7533fc8bc7107",
+      "path": "backend/app/rules/sigma_converted/command_and_control/5019_dns_anomaly_beaconing.yml",
+      "rule_id": 5019,
+      "runtime_type": "matcher",
+      "source_id": "python-builtin-5019",
+      "source_kind": "python_builtin",
+      "source_record_sha256": "d535c6c20442716a953d630a47251e9302c66da1079d280dd8f63e53b39936a1",
+      "tactic": "command_and_control",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "medium",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "DNS anomaly / beaconing",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "dig\\s+.*\\+short|nslookup.*txt"
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000005019",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "medium",
+        "logsource": {
+          "category": "process_creation",
+          "product": "linux",
+          "service": "process"
+        },
+        "mitre": {
+          "id": "T1071.004",
+          "name": "DNS"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "command_line"
+        ],
+        "rule_id": 5019,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "python_builtin",
+          "mitre": [
+            "T1071.004"
+          ],
+          "source_id": "python-builtin-5019",
+          "type": "matcher"
+        },
+        "severity_override": 6,
+        "severity_rationale": [
+          "Numeric severity 6 is preserved from python-builtin-5019."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1071.004",
+          "attack.command_and_control"
+        ],
+        "title": "DNS anomaly / beaconing",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "47e64dfbe11f43e1bd229b5f825b0d3f4730721a05323a41f8c4477a2761d027",
+      "path": "backend/app/rules/sigma_converted/credential_access/5020_credential_file_access.yml",
+      "rule_id": 5020,
+      "runtime_type": "matcher",
+      "source_id": "python-builtin-5020",
+      "source_kind": "python_builtin",
+      "source_record_sha256": "e79a3ca4caa72ee06dfde0894e5e723ba7104f48bf9595e7e7acb683b0f9b5c4",
+      "tactic": "credential_access",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "medium",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Credential file access",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "/etc/shadow|\\.aws/credentials|id_rsa"
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000005020",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "medium",
+        "logsource": {
+          "category": "audit",
+          "product": "linux",
+          "service": "syslog"
+        },
+        "mitre": {
+          "id": "T1552.001",
+          "name": "Credentials In Files"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "log"
+        ],
+        "rule_id": 5020,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "python_builtin",
+          "mitre": [
+            "T1552.001"
+          ],
+          "source_id": "python-builtin-5020",
+          "type": "matcher"
+        },
+        "severity_override": 6,
+        "severity_rationale": [
+          "Numeric severity 6 is preserved from python-builtin-5020."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1552.001",
+          "attack.credential_access"
+        ],
+        "title": "Credential file access",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "58aced56be4cda72fab123ab86277832b45db3254292fa5d2a2e18e7f2099ddc",
+      "path": "backend/app/rules/sigma_converted/execution/9201_office_execution_followed_by_download_and_scheduled_task.yml",
+      "rule_id": 9201,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9201",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "0923cc2e394519fb1988e41589296664907aa9db106fb88cf5cf3629a35cd41a",
+      "tactic": "execution",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates Office child execution, PowerShell download/execute, and task creation on one host.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009201",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1059.001",
+          "name": "PowerShell"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "Channel",
+          "CommandLine",
+          "EventID",
+          "Image",
+          "ParentCommandLine",
+          "ParentImage",
+          "ParentProcessGuid",
+          "ParentProcessId",
+          "ProcessGuid",
+          "ProcessId",
+          "ScriptBlockText",
+          "SubjectUserName",
+          "TaskContent",
+          "TaskName",
+          "User"
+        ],
+        "rule_id": 9201,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1059.001",
+            "T1053.005"
+          ],
+          "source_id": "yaml-correlation-9201",
+          "stages": [
+            4101,
+            4102,
+            4305
+          ],
+          "type": "sequence",
+          "within_seconds": 600
+        },
+        "severity_override": 13,
+        "severity_rationale": [
+          "Numeric severity 13 is preserved from yaml-correlation-9201."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1059.001",
+          "attack.t1053.005",
+          "attack.execution"
+        ],
+        "title": "Office execution followed by download and scheduled task",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "81880f039db384374ea5ee8444ea7e209d1ed352c30359c50e81c564f4e6284a",
+      "path": "backend/app/rules/sigma_converted/defense_evasion/9202_first_rule_matched_use_of_a_suspicious_windows_utility_on_host.yml",
+      "rule_id": 9202,
+      "runtime_type": "first_seen",
+      "source_id": "yaml-correlation-9202",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "ab384cc4a8cef86982aa5ba14f553a96cbd8c2ac7c17128cecf71b88866e4864",
+      "tactic": "defense_evasion",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "medium",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Highlights the first selected-rule match for a utility on a host; this is not first-ever process telemetry.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009202",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "medium",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1218",
+          "name": "System Binary Proxy Execution"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "CommandLine",
+          "EventID",
+          "Image",
+          "User"
+        ],
+        "rule_id": 9202,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "field": "Image",
+          "mitre": [
+            "T1218"
+          ],
+          "scope": "hostname",
+          "source_id": "yaml-correlation-9202",
+          "source_rule_ids": [
+            4302,
+            5109,
+            5110,
+            5111,
+            5112,
+            5113,
+            5114,
+            5115,
+            5116,
+            5117
+          ],
+          "type": "first_seen"
+        },
+        "severity_override": 6,
+        "severity_rationale": [
+          "Numeric severity 6 is preserved from yaml-correlation-9202."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1218",
+          "attack.defense_evasion"
+        ],
+        "title": "First rule-matched use of a suspicious Windows utility on host",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "cf3a25b3e85ebdeb4be96aa780d1732d6410b0e9a0211da1564e47e09745cfe2",
+      "path": "backend/app/rules/sigma_converted/defense_evasion/9203_suspicious_registry_modification_followed_by_untrusted_scheduled_task.yml",
+      "rule_id": 9203,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9203",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "816f83e8a145dc844badca09a975d1790968db0755a8a128d84159c6a0c39a7b",
+      "tactic": "defense_evasion",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates suspicious reg.exe add activity and schtasks /create on one host within 20 minutes.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009203",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1112",
+          "name": "Modify Registry"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "CommandLine",
+          "EventID",
+          "Image"
+        ],
+        "rule_id": 9203,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1112",
+            "T1053"
+          ],
+          "source_id": "yaml-correlation-9203",
+          "stages": [
+            5713,
+            5714
+          ],
+          "type": "sequence",
+          "within_seconds": 1200
+        },
+        "severity_override": 13,
+        "severity_rationale": [
+          "Numeric severity 13 is preserved from yaml-correlation-9203."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1112",
+          "attack.t1053",
+          "attack.defense_evasion"
+        ],
+        "title": "Suspicious registry modification followed by untrusted scheduled task",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "ffecc3d640685f5bfe24e6b458e7fbfa571e2990baf78119349b71a5932e20dc",
+      "path": "backend/app/rules/sigma_converted/defense_evasion/9204_uac_elevation_bypass_followed_by_event_logging_tampering.yml",
+      "rule_id": 9204,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9204",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "3d3f3da9b321315afe8d6bee8cb7da13a89d3cafe2a06c215870fbc146cf1bdc",
+      "tactic": "defense_evasion",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates UAC elevation abuse and Windows event log disabling on one host within 20 minutes.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009204",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1548",
+          "name": "Abuse Elevation Control Mechanism"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "CommandLine",
+          "EventID",
+          "Image"
+        ],
+        "rule_id": 9204,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1548",
+            "T1562.002"
+          ],
+          "source_id": "yaml-correlation-9204",
+          "stages": [
+            5716,
+            5682
+          ],
+          "type": "sequence",
+          "within_seconds": 1200
+        },
+        "severity_override": 14,
+        "severity_rationale": [
+          "Numeric severity 14 is preserved from yaml-correlation-9204."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1548",
+          "attack.t1562.002",
+          "attack.defense_evasion"
+        ],
+        "title": "UAC elevation bypass followed by event logging tampering",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "b39d3b191e3207514a7a52579ecf2d8cd8c780dcb0827299a16e8aae1e9112af",
+      "path": "backend/app/rules/sigma_converted/execution/9205_powershell_win32_api_abuse_followed_by_scripted_remote_lateral_movement.yml",
+      "rule_id": 9205,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9205",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "647fed8124d1d37bea76e406be14fa31760845e7e2dd28d42c3bdc8f37ecc599",
+      "tactic": "execution",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates PowerShell Win32/AMSI abuse and scripted mstsc/winrs execution within 20 minutes.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009205",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1059.001",
+          "name": "PowerShell"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "CommandLine",
+          "EventID",
+          "Image",
+          "ScriptBlockText"
+        ],
+        "rule_id": 9205,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1059.001",
+            "T1021"
+          ],
+          "source_id": "yaml-correlation-9205",
+          "stages": [
+            5695,
+            5715
+          ],
+          "type": "sequence",
+          "within_seconds": 1200
+        },
+        "severity_override": 13,
+        "severity_rationale": [
+          "Numeric severity 13 is preserved from yaml-correlation-9205."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1059.001",
+          "attack.t1021",
+          "attack.execution"
+        ],
+        "title": "PowerShell Win32 API abuse followed by scripted remote lateral movement",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "3925b8121473e7f467090e9795827b7a98a7d98b2ff0b43d7b0f5c612498931e",
+      "path": "backend/app/rules/sigma_converted/discovery/9206_domain_trust_discovery_followed_by_wmi_execution.yml",
+      "rule_id": 9206,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9206",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "ea9629c51a08959cb962f054915d03b0752256264762021da3c5f248017dff4c",
+      "tactic": "discovery",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates domain trust discovery (nltest) and WMI execution on one host within 20 minutes.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009206",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1482",
+          "name": "Domain Trust Discovery"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "CommandLine",
+          "EventID",
+          "Image"
+        ],
+        "rule_id": 9206,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1482",
+            "T1047"
+          ],
+          "source_id": "yaml-correlation-9206",
+          "stages": [
+            5668,
+            5723
+          ],
+          "type": "sequence",
+          "within_seconds": 1200
+        },
+        "severity_override": 13,
+        "severity_rationale": [
+          "Numeric severity 13 is preserved from yaml-correlation-9206."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1482",
+          "attack.t1047",
+          "attack.discovery"
+        ],
+        "title": "Domain trust discovery followed by WMI execution",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "fcb21fcd04cf3203a2baf21a79750e7857075a2d9b3f92c8db0116e5a6aae86f",
+      "path": "backend/app/rules/sigma_converted/discovery/9207_password_policy_discovery_followed_by_as_rep_roasting.yml",
+      "rule_id": 9207,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9207",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "45cb0a32674e87c32517b2c8223ae90bd6acff7e087922f8457530e764e6814d",
+      "tactic": "discovery",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates password policy enumeration and AS-REP Roasting tooling on one host within 20 minutes.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009207",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1201",
+          "name": "Password Policy Discovery"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "CommandLine",
+          "EventID"
+        ],
+        "rule_id": 9207,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1201",
+            "T1558.004"
+          ],
+          "source_id": "yaml-correlation-9207",
+          "stages": [
+            5681,
+            5712
+          ],
+          "type": "sequence",
+          "within_seconds": 1200
+        },
+        "severity_override": 14,
+        "severity_rationale": [
+          "Numeric severity 14 is preserved from yaml-correlation-9207."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1201",
+          "attack.t1558.004",
+          "attack.discovery"
+        ],
+        "title": "Password policy discovery followed by AS-REP Roasting",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "976bafdb3f8870722adb4f2e992259fa1e20fe4c255a3c74110edb12fd463813",
+      "path": "backend/app/rules/sigma_converted/command_and_control/9208_ingress_tool_transfer_followed_by_suspicious_windows_service_persistence.yml",
+      "rule_id": 9208,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9208",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "8885fc3de1fe1b4d89b762884ab3b105338e49ada39452e0f40cbe35a35373db",
+      "tactic": "command_and_control",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates remote payload transfer/drop and untrusted Service ImagePath persistence within 20 minutes.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009208",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1105",
+          "name": "Ingress Tool Transfer"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "Details",
+          "EventID",
+          "TargetObject"
+        ],
+        "rule_id": 9208,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1105",
+            "T1543.003"
+          ],
+          "source_id": "yaml-correlation-9208",
+          "stages": [
+            5724,
+            5725
+          ],
+          "type": "sequence",
+          "within_seconds": 1200
+        },
+        "severity_override": 14,
+        "severity_rationale": [
+          "Numeric severity 14 is preserved from yaml-correlation-9208."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1105",
+          "attack.t1543.003",
+          "attack.command_and_control"
+        ],
+        "title": "Ingress tool transfer followed by suspicious Windows service persistence",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "dd957734844d030a68c19f55735765ef2a78c242e08d7ea43148886aab1430f3",
+      "path": "backend/app/rules/sigma_converted/defense_evasion/9209_mark_of_the_web_bypass_followed_by_developer_utility_proxy_execution.yml",
+      "rule_id": 9209,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9209",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "cb1756f22170959c7a82202f3b928e0450c8f2a1f000d7eb008a1fc024af821e",
+      "tactic": "defense_evasion",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates Zone.Identifier removal and msbuild/csi proxy execution on one host within 20 minutes.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009209",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1553.005",
+          "name": "Mark-of-the-Web Bypass"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "CommandLine",
+          "EventID",
+          "Image"
+        ],
+        "rule_id": 9209,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1553.005",
+            "T1127"
+          ],
+          "source_id": "yaml-correlation-9209",
+          "stages": [
+            5752,
+            5754
+          ],
+          "type": "sequence",
+          "within_seconds": 1200
+        },
+        "severity_override": 13,
+        "severity_rationale": [
+          "Numeric severity 13 is preserved from yaml-correlation-9209."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1553.005",
+          "attack.t1127",
+          "attack.defense_evasion"
+        ],
+        "title": "Mark-of-the-Web bypass followed by developer utility proxy execution",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "281f311a028bae1a95170a91f6f16b909eda503a83e52cc8bd5e3899973a7cd6",
+      "path": "backend/app/rules/sigma_converted/defense_evasion/9210_token_impersonation_escalation_followed_by_sid_history_injection.yml",
+      "rule_id": 9210,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9210",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "4ee4cbb8efe6067633e3002b4213304eaf86a3a1cab3f49df0de6942b96e6477",
+      "tactic": "defense_evasion",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates Potato/token impersonation and SID-History injection on one host within 20 minutes.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009210",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1134.002",
+          "name": "Create Process with Token"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "CommandLine",
+          "EventID",
+          "Image"
+        ],
+        "rule_id": 9210,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1134.002",
+            "T1134.005"
+          ],
+          "source_id": "yaml-correlation-9210",
+          "stages": [
+            5756,
+            5747
+          ],
+          "type": "sequence",
+          "within_seconds": 1200
+        },
+        "severity_override": 14,
+        "severity_rationale": [
+          "Numeric severity 14 is preserved from yaml-correlation-9210."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1134.002",
+          "attack.t1134.005",
+          "attack.defense_evasion"
+        ],
+        "title": "Token impersonation escalation followed by SID-History injection",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "6d7aa8ade11c2b92d0548c70f1bf163014afd792bb0936e26f04d772a428fda3",
+      "path": "backend/app/rules/sigma_converted/defense_evasion/9211_code_signing_policy_tampering_followed_by_service_registry_hijack.yml",
+      "rule_id": 9211,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9211",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "d082bc48e2c4dee742f6bbe158349c2cf09f030e22b4f7c292aff8f82744a139",
+      "tactic": "defense_evasion",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates disabling code signing policy and hijacking service ImagePath/ServiceDll within 20 minutes.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009211",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1553.006",
+          "name": "Code Signing Policy Modification"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "EventID"
+        ],
+        "rule_id": 9211,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1553.006",
+            "T1574.011"
+          ],
+          "source_id": "yaml-correlation-9211",
+          "stages": [
+            5749,
+            5755
+          ],
+          "type": "sequence",
+          "within_seconds": 1200
+        },
+        "severity_override": 14,
+        "severity_rationale": [
+          "Numeric severity 14 is preserved from yaml-correlation-9211."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1553.006",
+          "attack.t1574.011",
+          "attack.defense_evasion"
+        ],
+        "title": "Code signing policy tampering followed by service registry hijack",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "4be22faab9661544b9f47cb1e3c09e7e7f097e538aa94bab7bb479ed2ddeffad",
+      "path": "backend/app/rules/sigma_converted/credential_access/9212_adcs_certificate_theft_tooling_followed_by_logon_script_modification.yml",
+      "rule_id": 9212,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9212",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "4b8027814dca73b32e52e1bbec74466ce8f89b343f162175b59cb36d368805ae",
+      "tactic": "credential_access",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates ADCS certificate abuse and AD network logon script modification within 20 minutes.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009212",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1649",
+          "name": "Steal or Forge Authentication Certificates"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "EventID"
+        ],
+        "rule_id": 9212,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1649",
+            "T1037.003"
+          ],
+          "source_id": "yaml-correlation-9212",
+          "stages": [
+            5732,
+            5738
+          ],
+          "type": "sequence",
+          "within_seconds": 1200
+        },
+        "severity_override": 14,
+        "severity_rationale": [
+          "Numeric severity 14 is preserved from yaml-correlation-9212."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1649",
+          "attack.t1037.003",
+          "attack.credential_access"
+        ],
+        "title": "ADCS certificate theft tooling followed by logon script modification",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "4000176a50504b4f3dddb2c75782f75b55959c0b0cfc5de8afd6b90f4c508949",
+      "path": "backend/app/rules/sigma_converted/collection/9213_scripted_archive_staging_followed_by_outbound_transfer.yml",
+      "rule_id": 9213,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9213",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "87b04047ab05481a5a7cd0d6eef19e646b6f8247f28f7ce352cc99dfd6536d52",
+      "tactic": "collection",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates scripted archive creation in Temp/Public and outbound script network connection within 20 minutes.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009213",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1560.002",
+          "name": "Archive via Library"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "DestinationIp",
+          "EventID",
+          "Image",
+          "TargetFilename"
+        ],
+        "rule_id": 9213,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1560.002",
+            "T1041"
+          ],
+          "source_id": "yaml-correlation-9213",
+          "stages": [
+            5770,
+            5771
+          ],
+          "type": "sequence",
+          "within_seconds": 1200
+        },
+        "severity_override": 13,
+        "severity_rationale": [
+          "Numeric severity 13 is preserved from yaml-correlation-9213."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1560.002",
+          "attack.t1041",
+          "attack.collection"
+        ],
+        "title": "Scripted archive staging followed by outbound transfer",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "12f096ee5fb47ee75a6fd7a63cb22d1cd7b561423691b0585b136dd0f9b7397d",
+      "path": "backend/app/rules/sigma_converted/defense_evasion/9214_token_impersonation_followed_by_indirect_lolbin_execution.yml",
+      "rule_id": 9214,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9214",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "f58a4afd3c858fd7cf39ee4c958a77b72f930b277a79d2267fed360c65bf7155",
+      "tactic": "defense_evasion",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates LogonType 9 / explicit credential token abuse and indirect LOLBin command execution within 20 minutes.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009214",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1134.003",
+          "name": "Make and Impersonate Token"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "CommandLine",
+          "EventID",
+          "Image",
+          "ProcessName"
+        ],
+        "rule_id": 9214,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1134.003",
+            "T1202"
+          ],
+          "source_id": "yaml-correlation-9214",
+          "stages": [
+            5769,
+            5753
+          ],
+          "type": "sequence",
+          "within_seconds": 1200
+        },
+        "severity_override": 14,
+        "severity_rationale": [
+          "Numeric severity 14 is preserved from yaml-correlation-9214."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1134.003",
+          "attack.t1202",
+          "attack.defense_evasion"
+        ],
+        "title": "Token impersonation followed by indirect LOLBin execution",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "d51803602d8d46d4013f31ddd18ed88ad8329b1c98b827280eba36e8df33555a",
+      "path": "backend/app/rules/sigma_converted/defense_evasion/9215_heartbeat_gated_telemetry_silence_possible_etw_sysmon_blinding.yml",
+      "rule_id": 9215,
+      "runtime_type": "heartbeat",
+      "source_id": "hardcoded-correlation-9215",
+      "source_kind": "hardcoded_correlation",
+      "source_record_sha256": "de97be93de861ac91fd0341f304ae776fd5d7ceadb6ef44352617fbf8670daa2",
+      "tactic": "defense_evasion",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Heartbeat-gated telemetry silence (possible ETW/Sysmon blinding)",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009215",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1562.006",
+          "name": "Indicator Blocking"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "hostname"
+        ],
+        "rule_id": 9215,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "hardcoded_correlation",
+          "evidence_template": "Watchdog=9215; Host={hostname}; SilenceSeconds={silence_seconds}; HeartbeatAge={heartbeat_age}",
+          "heartbeat_max_age": 120.0,
+          "mitre": [
+            "T1562.006"
+          ],
+          "silence_threshold": 600.0,
+          "source_id": "hardcoded-correlation-9215",
+          "type": "heartbeat"
+        },
+        "severity_override": 13,
+        "severity_rationale": [
+          "Numeric severity 13 is preserved from hardcoded-correlation-9215."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1562.006",
+          "attack.defense_evasion"
+        ],
+        "title": "Heartbeat-gated telemetry silence (possible ETW/Sysmon blinding)",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "b45163e8e8492967b2ba979c031a094f9fb4efee84be9b7ca26d73e6630c1c2b",
+      "path": "backend/app/rules/sigma_converted/defense_evasion/9216_defense_evasion_followed_by_forced_system_shutdown_reboot.yml",
+      "rule_id": 9216,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9216",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "b5b5a0f8255faee945c3ed2342d68f8ea966c5ae291544c440f1f8ad1c7541ba",
+      "tactic": "defense_evasion",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates Windows event log clearing and forced shutdown/reboot within 20 minutes.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009216",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1562.002",
+          "name": "Disable Windows Event Logging"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "CommandLine",
+          "EventID",
+          "Image",
+          "ParentImage"
+        ],
+        "rule_id": 9216,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1562.002",
+            "T1529"
+          ],
+          "source_id": "yaml-correlation-9216",
+          "stages": [
+            5682,
+            5774
+          ],
+          "type": "sequence",
+          "within_seconds": 1200
+        },
+        "severity_override": 14,
+        "severity_rationale": [
+          "Numeric severity 14 is preserved from yaml-correlation-9216."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1562.002",
+          "attack.t1529",
+          "attack.defense_evasion"
+        ],
+        "title": "Defense evasion followed by forced system shutdown/reboot",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "4ff9bf4001e229b0f1238dc93a734ea5124582787e164ffe695fefc9421942ab",
+      "path": "backend/app/rules/sigma_converted/defense_evasion/9217_indirect_lolbin_execution_followed_by_clearing_persistence.yml",
+      "rule_id": 9217,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9217",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "2167229ac14eec284106baf29899b6f6ce326c7504d0274188caffc3b6e3164c",
+      "tactic": "defense_evasion",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates indirect LOLBin execution and persistence artifact deletion within 20 minutes.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009217",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1202",
+          "name": "Indirect Command Execution"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "CommandLine",
+          "EventID",
+          "Image",
+          "ParentImage"
+        ],
+        "rule_id": 9217,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1202",
+            "T1070.009"
+          ],
+          "source_id": "yaml-correlation-9217",
+          "stages": [
+            5753,
+            5775
+          ],
+          "type": "sequence",
+          "within_seconds": 1200
+        },
+        "severity_override": 13,
+        "severity_rationale": [
+          "Numeric severity 13 is preserved from yaml-correlation-9217."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1202",
+          "attack.t1070.009",
+          "attack.defense_evasion"
+        ],
+        "title": "Indirect LOLBin execution followed by clearing persistence",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "5285a0979a0264b2facc1ce315312287c7a970a1d5b463d991ff57358f82a394",
+      "path": "backend/app/rules/sigma_converted/defense_evasion/9218_token_impersonation_followed_by_untrusted_vnc_lateral_movement.yml",
+      "rule_id": 9218,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9218",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "e63f7fe009ee313841a02dcbe7e934cc89287e54a0c270acab10397b8d742e09",
+      "tactic": "defense_evasion",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates LogonType 9 / explicit credential token abuse and portable VNC execution within 20 minutes.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009218",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1134.003",
+          "name": "Make and Impersonate Token"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "EventID",
+          "Image",
+          "ProcessName"
+        ],
+        "rule_id": 9218,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1134.003",
+            "T1021.005"
+          ],
+          "source_id": "yaml-correlation-9218",
+          "stages": [
+            5769,
+            5776
+          ],
+          "type": "sequence",
+          "within_seconds": 1200
+        },
+        "severity_override": 14,
+        "severity_rationale": [
+          "Numeric severity 14 is preserved from yaml-correlation-9218."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1134.003",
+          "attack.t1021.005",
+          "attack.defense_evasion"
+        ],
+        "title": "Token impersonation followed by untrusted VNC lateral movement",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "8344963822b92c2315f8536a2b24934bc992644127b1c65c025b377f021a9639",
+      "path": "backend/app/rules/sigma_converted/collection/9219_custom_encrypted_blob_staging_followed_by_outbound_transfer.yml",
+      "rule_id": 9219,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9219",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "53a335c1287ba338cf8a26168fc8f0465a9992f6860f0fa38e17b6df4c0bdd50",
+      "tactic": "collection",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates non-standard encrypted blob creation in Temp/Public and outbound script connection within 20 minutes.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009219",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1560.003",
+          "name": "Archive via Custom Method"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "DestinationIp",
+          "EventID",
+          "Image",
+          "TargetFilename"
+        ],
+        "rule_id": 9219,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1560.003",
+            "T1041"
+          ],
+          "source_id": "yaml-correlation-9219",
+          "stages": [
+            5791,
+            5771
+          ],
+          "type": "sequence",
+          "within_seconds": 1200
+        },
+        "severity_override": 13,
+        "severity_rationale": [
+          "Numeric severity 13 is preserved from yaml-correlation-9219."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1560.003",
+          "attack.t1041",
+          "attack.collection"
+        ],
+        "title": "Custom encrypted blob staging followed by outbound transfer",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "5fb3622ed03fedd2a1349078a5b12a72517921c81c6a1377aaa5dba18b47f6c0",
+      "path": "backend/app/rules/sigma_converted/defense_evasion/9220_office_outbound_template_fetch_followed_by_suspicious_child_execution.yml",
+      "rule_id": 9220,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9220",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "3d651b0ea930ed1ac385627ae81d7c10992e9348135f3a41d19ee74a93cb16e0",
+      "tactic": "defense_evasion",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates external Office network connection and Office child shell execution within 20 minutes.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009220",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1221",
+          "name": "Template Injection"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "CommandLine",
+          "DestinationIp",
+          "EventID",
+          "Image",
+          "ParentCommandLine",
+          "ParentImage",
+          "ParentProcessGuid",
+          "ParentProcessId",
+          "ProcessGuid",
+          "ProcessId",
+          "User"
+        ],
+        "rule_id": 9220,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1221",
+            "T1204.002"
+          ],
+          "source_id": "yaml-correlation-9220",
+          "stages": [
+            5797,
+            4101
+          ],
+          "type": "sequence",
+          "within_seconds": 1200
+        },
+        "severity_override": 14,
+        "severity_rationale": [
+          "Numeric severity 14 is preserved from yaml-correlation-9220."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1221",
+          "attack.t1204.002",
+          "attack.defense_evasion"
+        ],
+        "title": "Office outbound template fetch followed by suspicious child execution",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "cea1c03c9947c9f68c7c33961fb1e99666640daeb5edad0c5c4885d54ba146b1",
+      "path": "backend/app/rules/sigma_converted/defense_evasion/9221_system_utility_masquerade_copy_followed_by_network_history_clearing.yml",
+      "rule_id": 9221,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9221",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "687442fbfd426068e64b3f0ecd85358873739e588bfbe08e56e2659fd942a434",
+      "tactic": "defense_evasion",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates copying System32 binaries into Public/Temp and clearing ARP/DNS caches within 20 minutes.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009221",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1036.003",
+          "name": "Rename System Utilities"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "CommandLine",
+          "EventID",
+          "ParentImage"
+        ],
+        "rule_id": 9221,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1036.003",
+            "T1070.007"
+          ],
+          "source_id": "yaml-correlation-9221",
+          "stages": [
+            5823,
+            5827
+          ],
+          "type": "sequence",
+          "within_seconds": 1200
+        },
+        "severity_override": 13,
+        "severity_rationale": [
+          "Numeric severity 13 is preserved from yaml-correlation-9221."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1036.003",
+          "attack.t1070.007",
+          "attack.defense_evasion"
+        ],
+        "title": "System utility masquerade copy followed by network history clearing",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "1cf26554b1228c31eec0788c01af02692df546acd36442c123880ca6aa597039",
+      "path": "backend/app/rules/sigma_converted/collection/9222_clipboard_data_harvesting_followed_by_outbound_script_connection.yml",
+      "rule_id": 9222,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9222",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "b0678e19506b10870776bcbcb580514113ba5c8d0b3011826a1c5f301c72ff2f",
+      "tactic": "collection",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates PowerShell clipboard harvesting and outbound script transfer within 20 minutes.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009222",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1115",
+          "name": "Clipboard Data"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "DestinationIp",
+          "EventID",
+          "Image",
+          "ScriptBlockText"
+        ],
+        "rule_id": 9222,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1115",
+            "T1041"
+          ],
+          "source_id": "yaml-correlation-9222",
+          "stages": [
+            5852,
+            5771
+          ],
+          "type": "sequence",
+          "within_seconds": 1200
+        },
+        "severity_override": 13,
+        "severity_rationale": [
+          "Numeric severity 13 is preserved from yaml-correlation-9222."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1115",
+          "attack.t1041",
+          "attack.collection"
+        ],
+        "title": "Clipboard data harvesting followed by outbound script connection",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "49eacbd77372b11b5492c9da1d36c23273a8006013bf5ee3739ee6c3a81094ea",
+      "path": "backend/app/rules/sigma_converted/discovery/9223_group_policy_discovery_followed_by_gpo_abuse.yml",
+      "rule_id": 9223,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9223",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "0469e30eb84c6edd56d831b3a00477a2799ccaf0de7db12cd23cadcdef4e7d39",
+      "tactic": "discovery",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates GPO enumeration and SharpGPOAbuse/SYSVOL modification within 20 minutes.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009223",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1615",
+          "name": "Group Policy Discovery"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "CommandLine",
+          "EventID",
+          "ParentImage"
+        ],
+        "rule_id": 9223,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1615",
+            "T1484.001"
+          ],
+          "source_id": "yaml-correlation-9223",
+          "stages": [
+            5853,
+            5795
+          ],
+          "type": "sequence",
+          "within_seconds": 1200
+        },
+        "severity_override": 14,
+        "severity_rationale": [
+          "Numeric severity 14 is preserved from yaml-correlation-9223."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1615",
+          "attack.t1484.001",
+          "attack.discovery"
+        ],
+        "title": "Group Policy discovery followed by GPO abuse",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "904ba0524fcc728e4a49cb6f4ebfd7e55229b7f1c11a7dbd66a1f608b96abecb",
+      "path": "backend/app/rules/sigma_converted/collection/9224_bulk_local_file_read_followed_by_local_data_staging.yml",
+      "rule_id": 9224,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9224",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "44a377e7c82376f3a27848821a85409109d2a1eea1f668604d4a32d6280a4e62",
+      "tactic": "collection",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates Security 4663 bulk local file reads and Sysmon 11 staging directory file creation within 20 minutes.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009224",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1005",
+          "name": "Data from Local System"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "AccessMask",
+          "EventID",
+          "Image",
+          "ObjectName",
+          "ObjectType",
+          "ProcessGuid",
+          "ProcessName",
+          "TargetFilename"
+        ],
+        "rule_id": 9224,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1005",
+            "T1074.001"
+          ],
+          "source_id": "yaml-correlation-9224",
+          "stages": [
+            5501,
+            5510
+          ],
+          "type": "sequence",
+          "within_seconds": 1200
+        },
+        "severity_override": 13,
+        "severity_rationale": [
+          "Numeric severity 13 is preserved from yaml-correlation-9224."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1005",
+          "attack.t1074.001",
+          "attack.collection"
+        ],
+        "title": "Bulk local file read followed by local data staging",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "82ad71de44403a8e1a92057c2ec65d191f5141f757f8a5accee9e8886b344029",
+      "path": "backend/app/rules/sigma_converted/collection/9225_removable_media_access_followed_by_data_staging.yml",
+      "rule_id": 9225,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9225",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "4a0a9e5f50f687e99200d5f7228c1962048ae666abcf105e013e8b867e4693f5",
+      "tactic": "collection",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates removable media access/PnP correlation and staging directory creation within 20 minutes.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009225",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1025",
+          "name": "Data from Removable Media"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "AccessMask",
+          "EventID",
+          "Image",
+          "ObjectName",
+          "ProcessGuid",
+          "ProcessName",
+          "TargetFilename"
+        ],
+        "rule_id": 9225,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1025",
+            "T1074"
+          ],
+          "source_id": "yaml-correlation-9225",
+          "stages": [
+            5502,
+            5510
+          ],
+          "type": "sequence",
+          "within_seconds": 1200
+        },
+        "severity_override": 13,
+        "severity_rationale": [
+          "Numeric severity 13 is preserved from yaml-correlation-9225."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1025",
+          "attack.t1074",
+          "attack.collection"
+        ],
+        "title": "Removable media access followed by data staging",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "a06117e39474262a4e38579513636afca2c3827ecd75db800c7f432b038c0170",
+      "path": "backend/app/rules/sigma_converted/collection/9226_network_share_access_followed_by_local_data_staging.yml",
+      "rule_id": 9226,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9226",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "ae6c51d579de449c4a28f61fdcd8dd8a13000a7545773cf790ebb87942d61706",
+      "tactic": "collection",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates Security 5145 network share file access and Sysmon 11 local staging creation within 20 minutes.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009226",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1039",
+          "name": "Data from Network Shared Drive"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "EventID",
+          "Image",
+          "ProcessGuid",
+          "RelativeTargetName",
+          "ShareName",
+          "SubjectUserName",
+          "TargetFilename"
+        ],
+        "rule_id": 9226,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1039",
+            "T1074.001"
+          ],
+          "source_id": "yaml-correlation-9226",
+          "stages": [
+            5503,
+            5510
+          ],
+          "type": "sequence",
+          "within_seconds": 1200
+        },
+        "severity_override": 13,
+        "severity_rationale": [
+          "Numeric severity 13 is preserved from yaml-correlation-9226."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1039",
+          "attack.t1074.001",
+          "attack.collection"
+        ],
+        "title": "Network share access followed by local data staging",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "b9429f88ea468b085082bbe6e036e2bdae76f250dd3889cb4100588f42e87954",
+      "path": "backend/app/rules/sigma_converted/collection/9227_keylogger_hook_injection_followed_by_local_data_staging.yml",
+      "rule_id": 9227,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9227",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "5e67edc3f3ea654230429334a098a4ccbf123967f51f34b8040785fd58758125",
+      "tactic": "collection",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates Sysmon 7/8 keylogger hook injection and local staging file creation within 20 minutes.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009227",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1056.001",
+          "name": "Keylogging"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "EventID",
+          "Image",
+          "ProcessGuid",
+          "TargetFilename"
+        ],
+        "rule_id": 9227,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1056.001",
+            "T1074.001"
+          ],
+          "source_id": "yaml-correlation-9227",
+          "stages": [
+            5867,
+            5510
+          ],
+          "type": "sequence",
+          "within_seconds": 1200
+        },
+        "severity_override": 14,
+        "severity_rationale": [
+          "Numeric severity 14 is preserved from yaml-correlation-9227."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1056.001",
+          "attack.t1074.001",
+          "attack.collection"
+        ],
+        "title": "Keylogger hook injection followed by local data staging",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "5c80614ecde9c339c6d0b7bd51bec836b34eb8100efd13fd893ea14a9bc0c728",
+      "path": "backend/app/rules/sigma_converted/collection/9228_credential_api_hooking_followed_by_outbound_script_connection.yml",
+      "rule_id": 9228,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9228",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "8eb933c640d897be0d0214a42983fa12be1bb5536accf154a44febe6101e85ec",
+      "tactic": "collection",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates browser/LSASS credential hook injection and outbound script transfer within 20 minutes.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009228",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1056.004",
+          "name": "Credential API Hooking"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "DestinationIp",
+          "EventID",
+          "Image",
+          "SourceImage",
+          "TargetImage"
+        ],
+        "rule_id": 9228,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1056.004",
+            "T1041"
+          ],
+          "source_id": "yaml-correlation-9228",
+          "stages": [
+            5870,
+            5771
+          ],
+          "type": "sequence",
+          "within_seconds": 1200
+        },
+        "severity_override": 14,
+        "severity_rationale": [
+          "Numeric severity 14 is preserved from yaml-correlation-9228."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1056.004",
+          "attack.t1041",
+          "attack.collection"
+        ],
+        "title": "Credential API hooking followed by outbound script connection",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "32a3398ecccd69938db7d036095baf40aa73b6ada683dedc2260f20044f40cbe",
+      "path": "backend/app/rules/sigma_converted/credential_access/9229_browser_session_cookie_theft_followed_by_outbound_transfer.yml",
+      "rule_id": 9229,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9229",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "bb37cef600f744f58a7381dc66b5669f82dbc2ee9d467b322cd09f4928445482",
+      "tactic": "credential_access",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates non-browser cookie store access and outbound script transfer within 20 minutes.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009229",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1539",
+          "name": "Steal Web Session Cookie"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "CommandLine",
+          "DestinationIp",
+          "EventID",
+          "Image"
+        ],
+        "rule_id": 9229,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1539",
+            "T1041"
+          ],
+          "source_id": "yaml-correlation-9229",
+          "stages": [
+            5871,
+            5771
+          ],
+          "type": "sequence",
+          "within_seconds": 1200
+        },
+        "severity_override": 14,
+        "severity_rationale": [
+          "Numeric severity 14 is preserved from yaml-correlation-9229."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1539",
+          "attack.t1041",
+          "attack.credential_access"
+        ],
+        "title": "Browser session cookie theft followed by outbound transfer",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    },
+    {
+      "logic_sha256": "8c104e74c959de44647a3e3c8b202269ddcfd576fc3e650904662102e5fbb7b8",
+      "path": "backend/app/rules/sigma_converted/defense_evasion/9230_yara_packed_binary_dropped_followed_by_outbound_c2_transfer.yml",
+      "rule_id": 9230,
+      "runtime_type": "sequence",
+      "source_id": "yaml-correlation-9230",
+      "source_kind": "yaml_correlation",
+      "source_record_sha256": "752b6dc27566fe4955a8ae3da86e13f70d4cacf2ed4075964ec849922f2bb7b8",
+      "tactic": "defense_evasion",
+      "yaml": {
+        "author": "MATEKK CyberCore",
+        "benign_explanations": [
+          "Approved administrative or maintenance activity can resemble this behavior."
+        ],
+        "confidence": "high",
+        "confidence_rationale": [
+          "Confidence reflects the preserved source behavior and normalized event context."
+        ],
+        "description": "Correlates YARA packed executable detection in staging path and outbound script/C2 transfer within 20 minutes.",
+        "detection": {
+          "condition": "selection",
+          "selection": {
+            "log|re": "."
+          }
+        },
+        "falsepositives": [
+          "Administrative automation can produce the same observable behavior."
+        ],
+        "id": "00000000-0000-4000-8000-000000009230",
+        "known_evasions": [
+          "Attackers can avoid the observable behavior or use an alternate telemetry source."
+        ],
+        "level": "critical",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows",
+          "service": "security"
+        },
+        "mitre": {
+          "id": "T1027.002",
+          "name": "Software Packing"
+        },
+        "references": [
+          "MATEKK CyberCore curated detection catalog"
+        ],
+        "required_fields": [
+          "DestinationIp",
+          "EventID",
+          "Image",
+          "log"
+        ],
+        "rule_id": 9230,
+        "rule_version": "1",
+        "runtime": {
+          "converted_from": "yaml_correlation",
+          "group_by": "hostname",
+          "mitre": [
+            "T1027.002",
+            "T1041"
+          ],
+          "source_id": "yaml-correlation-9230",
+          "stages": [
+            5923,
+            5771
+          ],
+          "type": "sequence",
+          "within_seconds": 1200
+        },
+        "severity_override": 14,
+        "severity_rationale": [
+          "Numeric severity 14 is preserved from yaml-correlation-9230."
+        ],
+        "status": "testing",
+        "tags": [
+          "attack.t1027.002",
+          "attack.t1041",
+          "attack.defense_evasion"
+        ],
+        "title": "YARA packed binary dropped followed by outbound C2 transfer",
+        "tuning": [
+          "Baseline approved automation and tune allowlists per source identity."
+        ]
+      }
+    }
+  ],
+  "version": 1
+}

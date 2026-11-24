@@ -12,6 +12,7 @@ falsepositives:
   - Approved vulnerability scans, service discovery, and endpoint health checks.
 tags:
   - attack.t1595.001
+  - attack.reconnaissance
 level: medium
 logsource:
   product: generic

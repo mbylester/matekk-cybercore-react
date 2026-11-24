@@ -14,6 +14,7 @@ falsepositives:
 tags:
   - attack.t1589.002
   - attack.t1589.003
+  - attack.reconnaissance
 level: low
 logsource:
   product: generic

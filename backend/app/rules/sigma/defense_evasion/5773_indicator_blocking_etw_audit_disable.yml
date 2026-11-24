@@ -1,0 +1,65 @@
+title: Indicator Blocking via ETW, Audit Policy, or Trace Stopping
+id: 57730000-0000-4000-8000-000000005773
+rule_id: 5773
+description: Detects logman trace stopping, auditpol clearing, or COMPlus_ETWEnabled=0 / EtwEventWrite tampering used to blind Windows telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1562/006/
+falsepositives:
+  - Authorized diagnostic trace session cleanup by system administrators.
+tags:
+  - attack.t1562.006
+  - attack.defense_evasion
+level: critical
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection_logman:
+    EventID:
+      - '4688'
+      - '1'
+    Image|endswith: \logman.exe
+    CommandLine|contains:
+      - ' stop '
+      - ' delete '
+  selection_target:
+    CommandLine|contains:
+      - EventLog-Security
+      - Eventlog-Application
+      - Sysmon
+      - Defender
+      - -ets
+  selection_etw_env:
+    EventID:
+      - '4688'
+      - '1'
+    CommandLine|contains:
+      - COMPlus_ETWEnabled=0
+      - auditpol /clear
+      - auditpol.exe /clear
+  condition: (selection_logman and selection_target) or selection_etw_env
+mitre:
+  id: T1562.006
+  name: Indicator Blocking
+required_fields:
+  - EventID
+  - CommandLine
+severity_rationale:
+  - Disabling ETW or audit trace sessions blinds endpoint monitoring prior to credential dumping or lateral movement.
+benign_explanations:
+  - Scheduled diagnostic logman trace rotation.
+tuning:
+  - Paired with the 9215 heartbeat-gated telemetry-silence watchdog for in-memory ETW blinding coverage.
+known_evasions:
+  - In-memory NtTraceEvent patching without CLI tools (caught by 9215 watchdog after silence window).
+test_events:
+  positive: phase3.5773.positive
+  negative: phase3.5773.negative
+confidence_rationale: 'High precision (~90%-93%): stopping security/Sysmon ETW traces or setting COMPlus_ETWEnabled=0 is strongly malicious.'

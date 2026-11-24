@@ -1,0 +1,55 @@
+title: Automated non-interactive SSH file exfiltration via pscp or scp
+id: 56360000-0000-4000-8000-000000005636
+rule_id: 5636
+description: Detects scripted or non-interactive execution of pscp.exe or scp.exe using inline password (-pw), batch (-batch), or recursive (-r) flags.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1020/
+falsepositives:
+  - Automated SFTP/SCP backup tasks.
+tags:
+  - attack.t1020
+  - attack.exfiltration
+level: high
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection_img:
+    EventID:
+      - '4688'
+      - '1'
+    Image|endswith:
+      - \pscp.exe
+      - \scp.exe
+  selection_flags:
+    CommandLine|contains:
+      - '-pw '
+      - -batch
+      - ' -r '
+  condition: selection_img and selection_flags
+mitre:
+  id: T1020
+  name: Automated Exfiltration
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+severity_rationale:
+  - Attackers script pscp -pw -batch or scp -r to automatically exfiltrate collected directories to external SSH drop boxes.
+benign_explanations:
+  - Scheduled backup transfer to an internal SSH server.
+tuning:
+  - Verify destination IP/hostname in CommandLine.
+known_evasions:
+  - WinSCP COM automation or Paramiko Python scripts.
+test_events:
+  positive: phase3.5636.positive
+  negative: phase3.5636.negative
+confidence_rationale: 'High confidence: non-interactive pscp/scp recursive transfers from endpoints strongly indicate automated exfiltration.'

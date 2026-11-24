@@ -1,0 +1,53 @@
+title: Network capture utility started
+id: 11707d15-ec51-5d4c-9d22-ed7319449db9
+rule_id: 5146
+description: Detects common packet-capture tools launched with capture-interface or trace-start arguments.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1040/
+falsepositives:
+  - Approved packet analysis and network troubleshooting.
+tags:
+  - attack.t1040
+  - attack.credential_access
+level: medium
+logsource:
+  product: windows
+  service: sysmon
+  category: process_creation
+detection:
+  dumpcap:
+    EventID: '1'
+    Image|endswith: dumpcap.exe
+    CommandLine|contains: ' -i '
+  tshark:
+    EventID: '1'
+    Image|endswith: tshark.exe
+    CommandLine|contains: ' -i '
+  pktmon:
+    EventID: '1'
+    Image|endswith: pktmon.exe
+    CommandLine|contains: start
+  condition: dumpcap or tshark or pktmon
+mitre:
+  id: T1040
+  name: Network Sniffing
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+severity_rationale:
+  - Starting packet capture can collect credentials and other sensitive traffic.
+benign_explanations:
+  - Network administrators and incident responders may capture traffic for troubleshooting.
+tuning:
+  - Review host role, user, capture interface, output path, and approved diagnostics.
+known_evasions:
+  - Built-in APIs, custom sniffers, and renamed tools are not detected.
+test_events:
+  positive: phase3.5146.positive
+  negative: phase3.5146.negative
+confidence_rationale: Medium confidence because the process and capture arguments are explicit, but packet capture has legitimate uses.

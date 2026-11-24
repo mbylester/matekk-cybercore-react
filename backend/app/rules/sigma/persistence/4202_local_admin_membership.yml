@@ -1,0 +1,41 @@
+title: Member added to the local Administrators group
+id: 00000000-0000-4000-8000-000000004202
+rule_id: 4202
+description: Detects a member added to the built-in local Administrators group.
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1098/
+falsepositives:
+  - Authorized administration or software maintenance matching the behavior.
+tags:
+  - attack.t1098
+  - attack.t1098.007
+  - attack.persistence
+level: high
+logsource:
+  product: windows
+  service: security
+  category: group_management
+detection:
+  selection:
+    EventID: '4732'
+    TargetSid: S-1-5-32-544
+    MemberName|re: '.+'
+  condition: selection
+mitre:
+  id: T1098
+  name: Account Manipulation
+required_fields:
+  - EventID
+  - SubjectUserName
+  - TargetSid
+  - MemberName
+severity_rationale: "High: adding a member to local Administrators increases privilege and warrants prompt review."
+benign_explanations:
+  - Approved endpoint management or administrator workflows may add local administrators.
+tuning:
+  - Validate the initiating subject, member, device role, and approved change ticket.
+  - Match the built-in group SID to avoid dependence on localized group names.

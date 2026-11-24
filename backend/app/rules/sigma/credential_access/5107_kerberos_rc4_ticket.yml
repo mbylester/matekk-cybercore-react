@@ -1,0 +1,43 @@
+title: Kerberos service ticket uses RC4
+id: a23bdf29-2c05-5835-83cf-176d5df9e88a
+rule_id: 5107
+description: Flags service-ticket requests using the legacy RC4 encryption type for investigation.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1558.003/
+falsepositives:
+  - Legacy services and domain compatibility settings.
+tags:
+  - attack.t1558.003
+  - attack.credential_access
+level: medium
+logsource:
+  product: windows
+  service: security
+  category: authentication
+detection:
+  selection:
+    EventID: '4769'
+    TicketEncryptionType: '0x17'
+  condition: selection
+mitre:
+  id: T1558.003
+  name: Kerberoasting
+required_fields:
+  - EventID
+  - TicketEncryptionType
+severity_rationale:
+  - RC4 service tickets can support Kerberoasting but may reflect legacy configuration.
+benign_explanations:
+  - Legacy services and domain compatibility settings.
+tuning:
+  - Prioritize unusual request volume, service accounts, and newly observed requesters.
+known_evasions:
+  - AES tickets, alternate ticket requests, or missing ticket fields are not detected.
+test_events:
+  positive: phase3.5107.positive
+  negative: phase3.5107.negative
+confidence_rationale: 'Low confidence: kerberos service ticket uses rc4 is a weak standalone indicator and intent requires host, identity, or sequence context.'

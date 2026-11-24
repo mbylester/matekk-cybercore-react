@@ -10,6 +10,7 @@ references:
   - https://attack.mitre.org/techniques/T1056/
 tags:
   - attack.t1056
+  - attack.collection
 level: high
 logsource:
   product: windows

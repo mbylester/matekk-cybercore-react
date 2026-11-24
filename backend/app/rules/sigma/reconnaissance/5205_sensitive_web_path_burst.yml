@@ -12,6 +12,7 @@ falsepositives:
   - Authorized crawlers, browser requests, and administrative checks.
 tags:
   - attack.t1594
+  - attack.reconnaissance
 level: medium
 logsource:
   product: generic

@@ -1,0 +1,22 @@
+title: Direct root login over SSH
+id: 00000000-0000-4000-8000-000000001003
+rule_id: 1003
+description: Detects an accepted SSH session directly as root.
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references: []
+falsepositives: [Approved emergency administration where direct root SSH is explicitly permitted.]
+tags: [attack.t1021.004, attack.lateral_movement]
+level: high
+logsource: {product: linux, service: auth, category: authentication}
+detection:
+  selection:
+    log|re: 'Accepted (?:password|publickey) for root from [0-9a-fA-F.:]+'
+  condition: selection
+mitre: {id: T1021.004, name: SSH}
+required_fields: [log, src_ip]
+severity_rationale: Successful direct root access bypasses individual-account attribution and warrants review.
+benign_explanations: [Documented break-glass access may use root directly.]
+tuning: [Disable direct root SSH where possible and allowlist approved break-glass sources.]

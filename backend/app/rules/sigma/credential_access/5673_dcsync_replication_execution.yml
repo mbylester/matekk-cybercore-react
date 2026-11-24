@@ -1,0 +1,50 @@
+title: Active Directory DCSync credential replication execution
+id: 56730000-0000-4000-8000-000000005673
+rule_id: 5673
+description: Detects command-line indicators of DCSync credential replication tools such as Mimikatz lsadump::dcsync, Invoke-DCSync, or secretsdump -just-dc.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1003/006/
+falsepositives:
+  - Authorized red team or Active Directory security audit tools.
+tags:
+  - attack.t1003.006
+  - attack.credential_access
+level: critical
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection_dcsync:
+    EventID:
+      - '4688'
+      - '1'
+    CommandLine|contains:
+      - lsadump::dcsync
+      - Invoke-DCSync
+      - -just-dc
+  condition: selection_dcsync
+mitre:
+  id: T1003.006
+  name: DCSync
+required_fields:
+  - EventID
+  - CommandLine
+severity_rationale:
+  - DCSync abuses Active Directory DRSUAPI replication to extract password hashes for any domain account including krbtgt.
+benign_explanations:
+  - None in standard operations.
+tuning:
+  - Pair with EventID 4662 DS-Replication-Get-Changes alerts on Domain Controllers.
+known_evasions:
+  - Obfuscated command lines or in-memory DRSUAPI RPC calls without CLI arguments.
+test_events:
+  positive: phase3.5673.positive
+  negative: phase3.5673.negative
+confidence_rationale: 'High confidence: DCSync command-line invocations directly indicate domain credential theft.'

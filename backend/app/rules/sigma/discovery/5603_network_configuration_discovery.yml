@@ -1,0 +1,49 @@
+title: System network configuration discovery via ipconfig all
+id: 56030000-0000-4000-8000-000000005603
+rule_id: 5603
+description: Detects ipconfig.exe execution with /all to enumerate adapter MACs, DNS servers, and DHCP leases.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1016/
+falsepositives:
+  - Routine network troubleshooting and support scripts.
+tags:
+  - attack.t1016
+  - attack.discovery
+level: low
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection:
+    EventID:
+      - '4688'
+      - '1'
+    Image|endswith: \ipconfig.exe
+    CommandLine|contains: /all
+  condition: selection
+mitre:
+  id: T1016
+  name: System Network Configuration Discovery
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+severity_rationale:
+  - Detailed adapter enumeration often occurs immediately after initial access.
+benign_explanations:
+  - Network troubleshooting by users or administrators.
+tuning:
+  - Correlate with other discovery commands within a short window.
+known_evasions:
+  - Get-NetIPConfiguration cmdlet or native WMI/Win32 API queries.
+test_events:
+  positive: phase3.5603.positive
+  negative: phase3.5603.negative
+confidence_rationale: 'Low confidence: ipconfig /all is common in interactive support sessions.'

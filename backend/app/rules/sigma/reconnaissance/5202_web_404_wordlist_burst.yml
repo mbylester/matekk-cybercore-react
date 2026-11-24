@@ -12,6 +12,7 @@ falsepositives:
   - Broken links, browser extensions, crawlers, and authorized content discovery.
 tags:
   - attack.t1595.003
+  - attack.reconnaissance
 level: medium
 logsource:
   product: generic

@@ -1,6 +1,6 @@
 # Detection rule catalog and reviewed Windows rules
 
-The backend loads `sigma/*.yml` at startup. This is a deliberately small,
+The backend loads `sigma/<tactic>/*.yml` recursively at startup. This is a deliberately small,
 Sigma-inspired subset, not a general Sigma implementation. Invalid YAML,
 unsupported operators or condition syntax, invalid correlation configuration,
 and duplicate rule IDs raise `SigmaRuleError` with the source file path; rules

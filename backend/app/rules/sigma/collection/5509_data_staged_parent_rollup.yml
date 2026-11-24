@@ -10,6 +10,7 @@ references:
   - https://attack.mitre.org/techniques/T1074/
 tags:
   - attack.t1074
+  - attack.collection
 level: medium
 logsource:
   product: windows

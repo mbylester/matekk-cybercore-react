@@ -1,0 +1,59 @@
+title: Email client spawned browser or script host with payload URL
+id: 56390000-0000-4000-8000-000000005639
+rule_id: 5639
+description: Detects Microsoft Outlook spawning a browser or script host referencing direct payload extensions (.zip, .iso, .hta, .msi) over HTTP/HTTPS.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1566/002/
+falsepositives:
+  - User clicking a legitimate software zip download link inside an email.
+tags:
+  - attack.t1566.002
+  - attack.initial_access
+level: high
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection_parent:
+    EventID:
+      - '4688'
+      - '1'
+    ParentImage|endswith: \outlook.exe
+  selection_url:
+    CommandLine|contains:
+      - http://
+      - https://
+  selection_payload:
+    CommandLine|contains:
+      - .iso
+      - .hta
+      - .zip
+      - .lnk
+  condition: selection_parent and selection_url and selection_payload
+mitre:
+  id: T1566.002
+  name: Spearphishing Link
+required_fields:
+  - EventID
+  - ParentImage
+  - Image
+  - CommandLine
+severity_rationale:
+  - Spearphishing links frequently point directly to downloadable .iso, .zip, or .hta staging payloads.
+benign_explanations:
+  - Legitimate file download link clicked in Outlook.
+tuning:
+  - Correlate with subsequent file creation in Downloads or Temp.
+known_evasions:
+  - OAuth device-code phishing or URL redirects without file extensions in the initial URL.
+test_events:
+  positive: phase3.5639.positive
+  negative: phase3.5639.negative
+confidence_rationale: 'High confidence: Outlook spawning a process with an external URL targeting .iso/.hta/.zip strongly indicates a clicked spearphishing link.'

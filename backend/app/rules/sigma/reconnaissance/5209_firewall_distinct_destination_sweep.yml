@@ -12,6 +12,7 @@ falsepositives:
   - Approved network inventory, vulnerability management, and health monitoring.
 tags:
   - attack.t1595.001
+  - attack.reconnaissance
 level: medium
 logsource:
   product: generic

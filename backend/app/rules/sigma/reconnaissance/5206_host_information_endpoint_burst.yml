@@ -12,6 +12,7 @@ falsepositives:
   - Authorized monitoring, support diagnostics, and vulnerability management.
 tags:
   - attack.t1592.002
+  - attack.reconnaissance
 level: low
 logsource:
   product: generic

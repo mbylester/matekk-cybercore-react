@@ -1,6 +1,6 @@
 # SigmaHQ rule attribution
 
-The curated rule [windows_account_created.yml](sigma/windows_account_created.yml)
+The curated rule [windows_account_created.yml](sigma/persistence/4201_windows_account_created.yml)
 is adapted from SigmaHQ's **Local User Creation** rule by Patrick Bareiss:
 
 - Source: https://github.com/SigmaHQ/sigma/blob/master/rules/windows/builtin/security/win_security_user_creation.yml

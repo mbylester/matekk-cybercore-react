@@ -1,0 +1,52 @@
+title: Shared module execution from remote UNC share
+id: 56460000-0000-4000-8000-000000005646
+rule_id: 5646
+description: Detects loading and execution of a shared DLL module directly from a remote SMB/WebDAV UNC path (\\).
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1129/
+falsepositives:
+  - Rare legacy line-of-business apps loading COM/DLL modules over SMB.
+tags:
+  - attack.t1129
+  - attack.execution
+level: high
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection_event:
+    EventID:
+      - '4688'
+      - '1'
+  selection_unc:
+    CommandLine|contains: \\
+  selection_dll_entry:
+    CommandLine|contains:
+      - .dll,
+      - .ocx,
+  condition: selection_event and selection_unc and selection_dll_entry
+mitre:
+  id: T1129
+  name: Shared Modules
+required_fields:
+  - EventID
+  - CommandLine
+severity_rationale:
+  - Executing exported functions from a remote UNC DLL avoids writing the payload to the local disk.
+benign_explanations:
+  - Legacy network-hosted application plugin.
+tuning:
+  - Allowlist known internal file server shares if required.
+known_evasions:
+  - Direct LoadLibraryW calls from an already running process.
+test_events:
+  positive: phase3.5646.positive
+  negative: phase3.5646.negative
+confidence_rationale: 'High confidence: invoking a DLL export directly from a remote UNC path is a strong indicator of staging/execution.'

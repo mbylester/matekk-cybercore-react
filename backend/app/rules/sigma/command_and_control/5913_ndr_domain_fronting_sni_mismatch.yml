@@ -1,0 +1,44 @@
+title: NDR Domain Fronting via TLS SNI and HTTP Host Mismatch
+id: 59130000-0000-4000-8000-000000005913
+rule_id: 5913
+description: Detects Suricata or Zeek alerts indicating TLS SNI vs HTTP Host header mismatch or CDN domain fronting C2 traffic.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1090/004/
+falsepositives:
+  - Misconfigured multi-tenant CDN load balancers.
+tags:
+  - attack.t1090.004
+  - attack.command_and_control
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_front:
+    log|contains:
+      - 'domain_fronting'
+      - 'sni_host_mismatch'
+      - 'ET POLICY Domain Fronting'
+  condition: selection_front
+mitre:
+  id: T1090.004
+  name: Domain Fronting
+required_fields:
+  - log
+severity_rationale:
+  - Domain fronting disguises C2 destinations behind high-reputation CDN domains in the TLS SNI.
+benign_explanations:
+  - Rare CDN misconfigurations.
+tuning:
+  - Allowlist known CDN multi-tenant endpoints if false positives occur.
+known_evasions:
+  - Encrypted Client Hello (ECH) hiding the SNI without TLS inspection.
+test_events:
+  positive: phase3.5913.positive
+  negative: phase3.5913.negative
+confidence_rationale: 'High precision: SNI/Host mismatches are strong indicators of domain fronting.'

@@ -11,6 +11,7 @@ references:
   - https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-4663
 tags:
   - attack.t1025
+  - attack.collection
 level: medium
 logsource:
   product: windows

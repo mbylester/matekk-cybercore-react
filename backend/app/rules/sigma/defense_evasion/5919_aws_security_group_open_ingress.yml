@@ -1,0 +1,45 @@
+title: AWS Security Group Opened to World (0.0.0.0/0)
+id: 59190000-0000-4000-8000-000000005919
+rule_id: 5919
+description: Detects CloudTrail AuthorizeSecurityGroupIngress opening inbound access to 0.0.0.0/0 or ::/0, weakening cloud firewall boundaries.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1562/007/
+falsepositives:
+  - Intentional public ALB/web-tier security group creation on ports 80/443.
+tags:
+  - attack.t1562.007
+  - attack.defense_evasion
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_sg:
+    log|contains: AuthorizeSecurityGroupIngress
+  selection_world:
+    log|contains:
+      - 0.0.0.0/0
+      - ::/0
+  condition: selection_sg and selection_world
+mitre:
+  id: T1562.007
+  name: Disable or Modify Cloud Firewall
+required_fields:
+  - log
+severity_rationale:
+  - Opening cloud security groups to 0.0.0.0/0 exposes SSH, RDP, and internal services directly to the internet.
+benign_explanations:
+  - Public load-balancer ingress provisioning on ports 80/443.
+tuning:
+  - Exclude public-facing ALB security groups restricted to ports 80/443.
+known_evasions:
+  - Modifying NACL rules instead of security group rules.
+test_events:
+  positive: phase3.5919.positive
+  negative: phase3.5919.negative
+confidence_rationale: 'High precision: AuthorizeSecurityGroupIngress with 0.0.0.0/0 on non-ALB groups is a high-signal cloud-firewall weakening event.'

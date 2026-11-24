@@ -12,6 +12,7 @@ falsepositives:
   - Administrative scripting and logon scripts.
 tags:
   - attack.t1059.003
+  - attack.execution
 level: medium
 severity_override: 5
 logsource:

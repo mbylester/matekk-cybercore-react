@@ -12,6 +12,7 @@ references:
 tags:
   - attack.t1056.001
   - attack.t1056
+  - attack.collection
 level: high
 logsource:
   product: windows

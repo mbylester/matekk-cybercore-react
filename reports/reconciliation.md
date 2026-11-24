@@ -1,0 +1,29 @@
+# Phase 1 reconciliation
+
+in = migrated + merged + quarantined
+
+- in = 473
+- migrated = 444
+- merged = 27
+- quarantined = 2
+
+## Scope
+
+- Tracked baseline rules included: 471
+- Untracked WIP rules included by user decision: 2
+- ATT&CK reference: Enterprise v14.1 (`backend/app/data/attack_v14_techniques.json`)
+- Tactic selection: authoritative `tactic` field for `mitre.id`; ATT&CK `tactics` alternatives recorded in `reports/tactic_review.md`
+
+## Migration result
+
+- Rules loaded after migration: 473
+- Files moved with `git mv`: 449
+- `attack.<tactic>` tags added: 470
+- Detection logic, `rule_id`, and severity fingerprints unchanged for every rule
+- Fixture match snapshot: identical (sha256 2bed6cd5f7270cb70fa426f83616b32f32a4c6159180ef73ba20f09bd1b3ee00)
+
+## State definitions
+
+- `migrated`: root-level or `phase3/` rule relocated into the single tactic tree
+- `merged`: rule from the split `collection/`, `execution/`, or `reconnaissance/` folders now part of the single tactic tree
+- `quarantined`: rule has no usable `mitre.id` tactic mapping and remains under `_quarantine/` pending review

@@ -1,0 +1,43 @@
+title: YARA Packed Executable (UPX / MPRESS / PyInstaller) in Staging Path
+id: 59230000-0000-4000-8000-000000005923
+rule_id: 5923
+description: Detects YARA matches for packed PE executables (UPX, MPRESS, PyInstaller) dropped in user-writable staging directories.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1027/002/
+falsepositives:
+  - Legitimate open-source portable utilities compressed with UPX.
+tags:
+  - attack.t1027.002
+  - attack.defense_evasion
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_yara:
+    log|contains:
+      - CyberCore_Software_Packing_UPX_MPRESS
+      - yara_packed_binary
+  condition: selection_yara
+mitre:
+  id: T1027.002
+  name: Software Packing
+required_fields:
+  - log
+severity_rationale:
+  - Red teams pack compiled implants with UPX/MPRESS/PyInstaller to obscure static strings and evade signature checks.
+benign_explanations:
+  - Authorized portable admin tools packed with UPX.
+tuning:
+  - Exclude approved admin tool folders or correlate with outbound C2 (rule 9230).
+known_evasions:
+  - Custom proprietary crypters without UPX/MPRESS section headers.
+test_events:
+  positive: phase3.5923.positive
+  negative: phase3.5923.negative
+confidence_rationale: 'High precision when scoped to staging directories and correlated with network activity.'

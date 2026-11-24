@@ -1,0 +1,43 @@
+title: YARA Steganography Payload Embedded in Image File
+id: 59240000-0000-4000-8000-000000005924
+rule_id: 5924
+description: Detects YARA matches for PE executables or PowerShell script markers appended or embedded inside PNG/JPEG/GIF images.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1027/003/
+falsepositives:
+  - Rare corrupted image files containing coincidental ASCII substrings.
+tags:
+  - attack.t1027.003
+  - attack.defense_evasion
+level: critical
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_yara:
+    log|contains:
+      - CyberCore_Steganography_Appended_PE_In_Image
+      - yara_steganography
+  condition: selection_yara
+mitre:
+  id: T1027.003
+  name: Steganography
+required_fields:
+  - log
+severity_rationale:
+  - Embedding executable DOS stubs or scripts inside image files hides malware staging and C2 payloads.
+benign_explanations:
+  - Polyglot test files created during security research.
+tuning:
+  - None needed in standard environments.
+known_evasions:
+  - Encrypted LSB pixel steganography without plaintext script or PE markers.
+test_events:
+  positive: phase3.5924.positive
+  negative: phase3.5924.negative
+confidence_rationale: 'High precision: DOS stub or PowerShell markers inside image files are deterministic.'

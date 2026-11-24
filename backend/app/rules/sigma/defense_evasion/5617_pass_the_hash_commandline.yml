@@ -1,0 +1,51 @@
+title: Pass-the-Hash execution via sekurlsa pth or Invoke-TheHash
+id: 56170000-0000-4000-8000-000000005617
+rule_id: 5617
+description: 'Detects command-line Pass-the-Hash patterns including Mimikatz sekurlsa::pth, /ntlm: hash injection, or Invoke-TheHash.'
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1550/002/
+falsepositives:
+  - Authorized red-team or purple-team exercises.
+tags:
+  - attack.t1550.002
+  - attack.defense_evasion
+level: critical
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection_event:
+    EventID:
+      - '4688'
+      - '1'
+  selection_pth:
+    CommandLine|contains:
+      - sekurlsa::pth
+      - Invoke-TheHash
+      - Invoke-WMIExec
+  condition: selection_event and selection_pth
+mitre:
+  id: T1550.002
+  name: Pass the Hash
+required_fields:
+  - EventID
+  - CommandLine
+severity_rationale:
+  - Pass-the-Hash allows lateral movement and privilege escalation using stolen NTLM hashes without cracking cleartext passwords.
+benign_explanations:
+  - Authorized penetration testing.
+tuning:
+  - Treat all occurrences as high-priority security incidents.
+known_evasions:
+  - Remote Pass-the-Hash initiated from an external Linux/Kali host via Impacket without local command-line strings.
+test_events:
+  positive: phase3.5617.positive
+  negative: phase3.5617.negative
+confidence_rationale: 'High confidence: sekurlsa::pth and Invoke-TheHash are dedicated Pass-the-Hash offensive tool strings.'

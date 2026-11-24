@@ -11,6 +11,7 @@ references:
   - https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-5145
 tags:
   - attack.t1039
+  - attack.collection
 level: medium
 logsource:
   product: windows

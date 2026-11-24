@@ -1,0 +1,47 @@
+title: Linux SSH agent socket hijacking (SSH_AUTH_SOCK)
+id: 57100000-0000-4000-8000-000000005710
+rule_id: 5710
+description: Detects Linux auditd commands enumerating or hijacking /tmp/ssh-* SSH_AUTH_SOCK sockets to impersonate active SSH sessions.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1563/001/
+falsepositives:
+  - Rare administrator debugging of forwarded SSH agent sockets.
+tags:
+  - attack.t1563.001
+  - attack.lateral_movement
+level: high
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection_sock:
+    log|contains: SSH_AUTH_SOCK=/tmp/ssh-
+  selection_find:
+    log|contains: /tmp/ssh-
+  selection_agent:
+    log|contains:
+      - agent.
+      - ssh-add
+  condition: selection_sock or (selection_find and selection_agent)
+mitre:
+  id: T1563.001
+  name: SSH Hijacking
+required_fields:
+  - log
+severity_rationale:
+  - Setting SSH_AUTH_SOCK to another user's socket allows lateral movement without stealing private key files.
+benign_explanations:
+  - Authorized troubleshooting of SSH agent forwarding.
+tuning:
+  - Exclude known bastion session-manager scripts if applicable.
+known_evasions:
+  - Accessing the Unix domain socket directly via Python/C connect() without shell commands.
+test_events:
+  positive: phase3.5710.positive
+  negative: phase3.5710.negative
+confidence_rationale: 'High confidence (>=95% precision): explicit cross-user SSH_AUTH_SOCK=/tmp/ssh- assignment in auditd.'

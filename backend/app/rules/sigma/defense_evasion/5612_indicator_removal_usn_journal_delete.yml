@@ -1,0 +1,52 @@
+title: USN change journal deletion via fsutil
+id: 56120000-0000-4000-8000-000000005612
+rule_id: 5612
+description: Detects execution of fsutil.exe usn deletejournal to erase file deletion and modification forensic records.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1070/004/
+falsepositives:
+  - Rare storage volume maintenance by system administrators.
+tags:
+  - attack.t1070.004
+  - attack.defense_evasion
+level: high
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection_img:
+    EventID:
+      - '4688'
+      - '1'
+    Image|endswith: \fsutil.exe
+  selection_usn:
+    CommandLine|contains: usn
+  selection_delete:
+    CommandLine|contains: deletejournal
+  condition: selection_img and selection_usn and selection_delete
+mitre:
+  id: T1070.004
+  name: File Deletion
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+severity_rationale:
+  - Deleting the NTFS USN journal destroys forensic timelines of staged and deleted attacker files.
+benign_explanations:
+  - Rare filesystem repair operations.
+tuning:
+  - Investigate all occurrences on production servers and workstations.
+known_evasions:
+  - Direct FSCTL_DELETE_USN_JOURNAL DeviceIoControl calls.
+test_events:
+  positive: phase3.5612.positive
+  negative: phase3.5612.negative
+confidence_rationale: 'High confidence: fsutil usn deletejournal is a classic anti-forensics and ransomware indicator removal command.'

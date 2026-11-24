@@ -1,0 +1,45 @@
+title: Entra ID Federation Trust Tampering or Forged SAML Token Indicators
+id: 59080000-0000-4000-8000-000000005908
+rule_id: 5908
+description: Detects Entra ID Set-MsolDomainFederationSettings, Update domain federation, or anomalous SAML token signing certificate changes (Golden SAML).
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1606/002/
+falsepositives:
+  - Planned ADFS/IdP SAML signing certificate rotation.
+tags:
+  - attack.t1606.002
+  - attack.credential_access
+level: critical
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_saml:
+    log|contains:
+      - Set-MsolDomainFederationSettings
+      - Update domain federation
+      - SigningCertificate
+      - GoldenSAML
+  condition: selection_saml
+mitre:
+  id: T1606.002
+  name: SAML Tokens
+required_fields:
+  - log
+severity_rationale:
+  - Modifying domain federation settings or SAML signing certificates allows attackers to forge SAML assertions for any Entra ID user (Golden SAML).
+benign_explanations:
+  - Scheduled ADFS/SAML certificate rollover.
+tuning:
+  - Allowlist planned change-management tickets for federation updates.
+known_evasions:
+  - Forging tokens offline using an already-stolen ADFS signing certificate without modifying Entra federation settings.
+test_events:
+  positive: phase3.5908.positive
+  negative: phase3.5908.negative
+confidence_rationale: 'High precision: federation trust and SAML signing certificate changes are rare, high-impact identity events.'

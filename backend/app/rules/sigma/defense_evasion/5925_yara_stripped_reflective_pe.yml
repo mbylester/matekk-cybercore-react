@@ -1,0 +1,43 @@
+title: YARA Reflective Loader or Stripped PE Payload Detected
+id: 59250000-0000-4000-8000-000000005925
+rule_id: 5925
+description: Detects YARA matches for stripped PE payloads or ReflectiveLoader exports dropped in staging directories.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1027/008/
+falsepositives:
+  - Authorized red-team or offensive security research binaries.
+tags:
+  - attack.t1027.008
+  - attack.defense_evasion
+level: critical
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_yara:
+    log|contains:
+      - CyberCore_Stripped_Or_Reflective_PE
+      - yara_stripped_reflective_pe
+  condition: selection_yara
+mitre:
+  id: T1027.008
+  name: Stripped Payloads
+required_fields:
+  - log
+severity_rationale:
+  - ReflectiveLoader DLLs and stripped payloads are designed for in-memory injection and symbol-free evasion.
+benign_explanations:
+  - Security testing tools in authorized lab folders.
+tuning:
+  - Exclude authorized security-tooling directories if needed.
+known_evasions:
+  - Custom shellcode loaders that rename ReflectiveLoader exports.
+test_events:
+  positive: phase3.5925.positive
+  negative: phase3.5925.negative
+confidence_rationale: 'High precision: ReflectiveLoader exports in user-writable paths are strongly malicious.'

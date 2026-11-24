@@ -12,6 +12,7 @@ references:
 tags:
   - attack.t1074.001
   - attack.t1074
+  - attack.collection
 level: medium
 logsource:
   product: windows

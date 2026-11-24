@@ -1,0 +1,45 @@
+title: Net command enumerates domain administrators
+id: 8c2c3180-dc8d-5f27-9c8b-c757b4eeb14c
+rule_id: 5137
+description: Detects net group commands querying the Domain Admins group.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1069.002/
+falsepositives:
+  - Identity troubleshooting and approved administrative scripts.
+tags:
+  - attack.t1069.002
+  - attack.discovery
+level: low
+logsource:
+  product: windows
+  service: security
+  category: process_creation
+detection:
+  selection:
+    EventID: '4688'
+    Image|endswith: net.exe
+    CommandLine|contains: domain admins
+  condition: selection
+mitre:
+  id: T1069.002
+  name: 'Permission Groups Discovery: Domain Groups'
+required_fields:
+  - CommandLine
+  - EventID
+  - Image
+severity_rationale:
+  - Privileged-group enumeration can precede escalation but is frequent in IT support.
+benign_explanations:
+  - Identity troubleshooting and approved administrative scripts.
+tuning:
+  - Review user, parent process, host role, and nearby discovery commands.
+known_evasions:
+  - PowerShell, LDAP, and localized group names are not covered.
+test_events:
+  positive: phase3.5137.positive
+  negative: phase3.5137.negative
+confidence_rationale: 'Low confidence: net command enumerates domain administrators is a weak standalone indicator and intent requires host, identity, or sequence context.'

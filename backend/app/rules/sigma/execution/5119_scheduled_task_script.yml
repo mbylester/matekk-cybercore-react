@@ -1,0 +1,43 @@
+title: Scheduled task contains script execution
+id: 77d89380-d32e-5287-8964-c9a133568080
+rule_id: 5119
+description: Detects task-creation events whose task definition references PowerShell.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1053.005/
+falsepositives:
+  - Approved maintenance and configuration-management tasks.
+tags:
+  - attack.t1053.005
+  - attack.execution
+level: high
+logsource:
+  product: windows
+  service: security
+  category: scheduled_task
+detection:
+  selection:
+    EventID: '4698'
+    TaskContent|contains: powershell
+  condition: selection
+mitre:
+  id: T1053.005
+  name: Scheduled Task
+required_fields:
+  - EventID
+  - TaskContent
+severity_rationale:
+  - PowerShell in a new scheduled task is a persistence clue but has legitimate automation uses.
+benign_explanations:
+  - Approved maintenance and configuration-management tasks.
+tuning:
+  - Review task author, action, trigger, target account, and deployment records.
+known_evasions:
+  - Other task creation channels or encoded task actions are not covered.
+test_events:
+  positive: phase3.5119.positive
+  negative: phase3.5119.negative
+confidence_rationale: 'Medium confidence: scheduled task contains script execution is directly observable, but legitimate use and missing corroboration prevent treating a match as proof of malicious activity.'

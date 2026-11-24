@@ -1,0 +1,43 @@
+title: Nmap network scanner execution
+id: 5d6e0eb9-2bb4-4a14-88e4-8dc29da60d4a
+rule_id: 5141
+description: Detects Nmap process creation regardless of scan flags in Windows Security or Sysmon events.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1046/
+falsepositives:
+  - Approved network inventory, vulnerability management, and troubleshooting scans.
+tags:
+  - attack.t1046
+  - attack.discovery
+level: low
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: nmap.exe
+  condition: selection
+mitre:
+  id: T1046
+  name: Network Service Discovery
+required_fields:
+  - Image
+severity_rationale:
+  - Nmap supports many scan modes; process creation identifies its use without relying on scan-specific command-line flags.
+benign_explanations:
+  - Approved network inventory, vulnerability management, and troubleshooting scans.
+tuning:
+  - Baseline approved scanning hosts and users; correlate with scan scope, parent process, and change windows.
+known_evasions:
+  - Renamed binaries, alternate scanners, and API-based discovery are not covered; process creation must be collected from Security or Sysmon.
+test_events:
+  positive: phase3.5141.positive
+  negative: phase3.5141.negative
+confidence_rationale: 'Low confidence: Nmap execution is a dual-use discovery indicator and does not establish unauthorized scanning.'

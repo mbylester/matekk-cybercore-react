@@ -1,0 +1,45 @@
+title: SAM or NTDS access
+id: 00000000-0000-4000-8000-000000005009
+rule_id: 5009
+description: Detects potential access to the SAM database or NTDS.dit file, which can be used for credential theft.
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1003/002/
+falsepositives:
+  - Legitimate backup, forensic, or administrative activity.
+tags:
+  - attack.credential-access
+  - attack.t1003.002
+  - attack.credential_access
+known_evasions:
+  - Attackers may use volume shadow copies or other mechanisms to access credential stores.
+  - Access may occur through non-file interfaces.
+confidence_rationale: "High: SAM or NTDS.dit access is a strong indicator of offline credential dumping."
+test_events:
+  positive: phase3.5009.positive
+  negative: phase3.5009.negative
+level: high
+severity_override: 8
+logsource:
+  product: windows
+  service: security
+  category: process_creation
+detection:
+  sam_access:
+    EventID: '4688'
+    CommandLine|re: 'ntds\.dit|reg\s+save.*sam|\\\\sam\b'
+  condition: sam_access
+mitre:
+  id: T1003.002
+  name: Security Account Manager
+required_fields:
+  - EventID
+  - CommandLine
+severity_rationale: "High: SAM or NTDS.dit access indicates potential offline credential dumping."
+benign_explanations:
+  - System backup and forensic tools.
+tuning:
+  - Exclude known backup and administrative processes.

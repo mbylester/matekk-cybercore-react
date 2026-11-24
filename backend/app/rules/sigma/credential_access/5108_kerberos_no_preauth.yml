@@ -1,0 +1,43 @@
+title: Kerberos account without pre-authentication
+id: 546788b8-3758-579c-8ceb-30d81dc22169
+rule_id: 5108
+description: Flags Kerberos AS requests recorded without pre-authentication for account review.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1558.004/
+falsepositives:
+  - Legacy service accounts explicitly configured without pre-authentication.
+tags:
+  - attack.t1558.004
+  - attack.credential_access
+level: high
+logsource:
+  product: windows
+  service: security
+  category: authentication
+detection:
+  selection:
+    EventID: '4768'
+    PreAuthType: '0'
+  condition: selection
+mitre:
+  id: T1558.004
+  name: AS-REP Roasting
+required_fields:
+  - EventID
+  - PreAuthType
+severity_rationale:
+  - No-preauthentication requests expose accounts to offline password guessing, but may be intentionally configured.
+benign_explanations:
+  - Legacy service accounts explicitly configured without pre-authentication.
+tuning:
+  - Validate the target account configuration and remove unnecessary exceptions.
+known_evasions:
+  - Requests on other authentication protocols or missing Kerberos audit events are not covered.
+test_events:
+  positive: phase3.5108.positive
+  negative: phase3.5108.negative
+confidence_rationale: 'Medium confidence: kerberos account without pre-authentication is directly observable, but legitimate use and missing corroboration prevent treating a match as proof of malicious activity.'

@@ -1,0 +1,59 @@
+title: Boot or Logon Autostart Execution Parent Technique Roll-Up
+id: 57650000-0000-4000-8000-000000005765
+rule_id: 5765
+description: Parent alert emitted when any enabled T1547 sub-technique rule detects Run keys, Startup items, Winlogon, Time Providers, LSASS/Print drivers, or XDG autostart.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1547/
+falsepositives:
+  - Authorized endpoint agent or printer driver installations.
+tags:
+  - attack.t1547
+  - attack.persistence
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection:
+    EventID: '13'
+    TargetObject|contains: \CurrentControlSet\Services\W32Time\TimeProviders\
+    TargetObject|endswith: \DllName
+  condition: selection
+rollup_children:
+  - 5004
+  - 5005
+  - 5138
+  - 5622
+  - 5647
+  - 5648
+  - 5654
+  - 5684
+  - 5685
+  - 5686
+  - 5687
+  - 5699
+  - 5700
+  - 5744
+mitre:
+  id: T1547
+  name: Boot or Logon Autostart Execution
+required_fields:
+  - EventID
+  - TargetObject
+severity_rationale:
+  - Summarizes a confirmed T1547 child-rule detection across 14 covered boot/logon autostart sub-techniques.
+benign_explanations:
+  - Authorized system software updates.
+tuning:
+  - Tune or allowlist at the specific child rule level; this parent rolls up child detections.
+known_evasions:
+  - macOS-only plist/Re-opened Applications variants.
+test_events:
+  positive: phase3.5765.positive
+  negative: phase3.5765.negative
+confidence_rationale: 'High precision (~92%-95%): inherits precision directly from 14 tuned T1547 child rules.'

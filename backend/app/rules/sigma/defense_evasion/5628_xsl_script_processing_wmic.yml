@@ -1,0 +1,56 @@
+title: XSL script processing via wmic format switch
+id: 56280000-0000-4000-8000-000000005628
+rule_id: 5628
+description: 'Detects wmic.exe executing an external or custom XSL stylesheet via /format: to run embedded JScript or VBScript.'
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1220/
+falsepositives:
+  - Rare legacy reporting scripts using custom .xsl stylesheets with wmic.
+tags:
+  - attack.t1220
+  - attack.defense_evasion
+level: high
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection_img:
+    EventID:
+      - '4688'
+      - '1'
+    Image|endswith: \wmic.exe
+  selection_format:
+    CommandLine|contains: '/format:'
+  selection_xsl:
+    CommandLine|contains:
+      - .xsl
+      - http://
+      - https://
+      - \\
+  condition: selection_img and selection_format and selection_xsl
+mitre:
+  id: T1220
+  name: XSL Script Processing
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+severity_rationale:
+  - 'WMIC /format: loads arbitrary XSL files containing msxml:script blocks to bypass application control.'
+benign_explanations:
+  - Built-in WMIC formats such as /format:list or /format:table (excluded by requiring .xsl or remote URI).
+tuning:
+  - Built-in formats (list, table, csv) do not include .xsl or URIs and are automatically ignored.
+known_evasions:
+  - msxsl.exe or COM MSXML2.DOMDocument transformNode calls.
+test_events:
+  positive: phase3.5628.positive
+  negative: phase3.5628.negative
+confidence_rationale: 'High confidence: wmic /format: referencing a .xsl file or remote URL is an established proxy execution technique.'

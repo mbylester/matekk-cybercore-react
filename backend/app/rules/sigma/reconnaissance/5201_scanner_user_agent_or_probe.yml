@@ -12,6 +12,7 @@ falsepositives:
   - Authorized vulnerability management and web application testing.
 tags:
   - attack.t1595.002
+  - attack.reconnaissance
 level: high
 logsource:
   product: generic

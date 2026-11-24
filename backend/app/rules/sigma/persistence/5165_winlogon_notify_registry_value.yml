@@ -1,0 +1,43 @@
+title: Windows Winlogon Notify key changed
+id: 09cb58ea-14c3-4ad9-9177-2ed8d225baab
+rule_id: 5165
+description: Detects Sysmon registry SetValue events modifying a Winlogon Notify key used to load notification packages during logon.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1547/004/
+falsepositives:
+  - Approved credential-provider, accessibility, and enterprise logon software installation.
+tags:
+  - attack.t1547.004
+  - attack.persistence
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection:
+    EventID: '13'
+    TargetObject|contains: \Winlogon\Notify\
+  condition: selection
+mitre:
+  id: T1547.004
+  name: Winlogon Helper DLL
+required_fields:
+  - EventID
+  - TargetObject
+severity_rationale:
+  - Winlogon Notify registrations can load a DLL during interactive logon.
+benign_explanations:
+  - Approved logon, credential-provider, and accessibility products may register notifications.
+tuning:
+  - Verify the DLL path, signer, initiating process, user, and software deployment record.
+known_evasions:
+  - Alternate Winlogon persistence values and registry changes outside Sysmon coverage are not detected.
+test_events:
+  positive: phase5.5165.positive
+  negative: phase5.5165.negative
+confidence_rationale: Medium confidence because the registry path is specific, but approved software can register Winlogon notifications.

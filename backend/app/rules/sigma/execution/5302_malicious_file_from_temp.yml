@@ -12,6 +12,7 @@ falsepositives:
   - Installer temporary files and updater packages.
 tags:
   - attack.t1204.002
+  - attack.execution
 level: medium
 severity_override: 5
 logsource:

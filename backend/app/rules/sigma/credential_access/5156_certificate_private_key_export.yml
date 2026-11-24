@@ -1,0 +1,47 @@
+title: Certificate utility exports a private key
+id: f87db316-569a-5e1e-8a80-5c075845fcdf
+rule_id: 5156
+description: Detects certutil commands requesting PFX export, a behavior that can expose authentication certificate private keys.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1649/
+falsepositives:
+  - Approved certificate enrollment, migration, and recovery operations.
+tags:
+  - attack.t1649
+  - attack.credential_access
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: process_creation
+detection:
+  selection:
+    EventID: '1'
+    Image|endswith: certutil.exe
+    CommandLine|contains:
+      - -exportPFX
+      - -exportpfx
+  condition: selection
+mitre:
+  id: T1649
+  name: Steal or Forge Authentication Certificates
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+severity_rationale:
+  - Exporting a certificate to PFX can include its private key and enable authentication as its owner.
+benign_explanations:
+  - Certificate administrators may export keys during approved migration or recovery.
+tuning:
+  - Review certificate thumbprint, target identity, export destination, user, and change authorization.
+known_evasions:
+  - Other certificate utilities, APIs, and renamed tools are not detected.
+test_events:
+  positive: phase3.5156.positive
+  negative: phase3.5156.negative
+confidence_rationale: Medium confidence because the export command is explicit, though it may be authorized.

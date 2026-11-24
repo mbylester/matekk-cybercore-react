@@ -1,0 +1,44 @@
+title: Entra ID Rogue Device Registration or Owner Addition
+id: 59060000-0000-4000-8000-000000005906
+rule_id: 5906
+description: Detects Entra ID audit events registering a new device or adding a registered owner/user to bypass device-based Conditional Access.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1098/005/
+falsepositives:
+  - Legitimate new employee laptop/mobile device enrollments.
+tags:
+  - attack.t1098.005
+  - attack.persistence
+level: medium
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_aad:
+    log|contains:
+      - Add registered owner to device
+      - Add registered users to device
+      - Register device
+  condition: selection_aad
+mitre:
+  id: T1098.005
+  name: Device Registration
+required_fields:
+  - log
+severity_rationale:
+  - Registering rogue devices in Entra ID grants Primary Refresh Tokens (PRT) and can satisfy device-compliance Conditional Access policies.
+benign_explanations:
+  - User self-service Windows Autopilot or Intune enrollment.
+tuning:
+  - Correlate with anomalous IP sign-ins or disable self-service device join for non-corporate networks.
+known_evasions:
+  - Stealing an existing PRT from an already-joined device.
+test_events:
+  positive: phase3.5906.positive
+  negative: phase3.5906.negative
+confidence_rationale: 'Medium precision: Entra device registration should be reviewed when originating from untrusted IPs.'

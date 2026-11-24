@@ -62,8 +62,9 @@ events; independent attack and benign replay results are reported separately.
 
 ## Phase 3 rule pack
 
-The 40 additional experimental rules use IDs 5101-5140 and are grouped under
-`backend/app/rules/sigma/phase3/` by tactic. They target collected Windows
+The 40 additional experimental rules use IDs 5101-5140 and are grouped with all
+other curated rules under `backend/app/rules/sigma/<tactic>/` by ATT&CK tactic.
+They target collected Windows
 Security, PowerShell Operational, and System records plus Linux auth and auditd
 records. The collection profile does not include DNS/network flow, Windows
 registry telemetry, email, identity-provider, or Linux process/FIM streams, so

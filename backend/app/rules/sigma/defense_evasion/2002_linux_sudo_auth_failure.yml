@@ -1,0 +1,22 @@
+title: sudo authentication failure
+id: 00000000-0000-4000-8000-000000002002
+rule_id: 2002
+description: Detects a sudo authentication failure.
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references: []
+falsepositives: [Mistyped passwords and expired credentials.]
+tags: [attack.t1548.003, attack.defense_evasion]
+level: medium
+logsource: {product: linux, service: auth, category: authentication}
+detection:
+  selection:
+    log|re: 'sudo:.*(?:authentication failure|incorrect password)'
+  condition: selection
+mitre: {id: T1548.003, name: Sudo and Sudo Caching}
+required_fields: [log]
+severity_rationale: A failed sudo authentication attempt can indicate attempted privilege escalation but is not conclusive.
+benign_explanations: [Routine user errors and expired credentials.]
+tuning: [Correlate repeated failures with subsequent sudo success and account context.]

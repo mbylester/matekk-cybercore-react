@@ -1,0 +1,43 @@
+title: Sysmon reports a Run key value change
+id: 4c974a46-0d5f-54de-a3a6-823c71b164c7
+rule_id: 5138
+description: Detects Sysmon registry SetValue events under a Windows Run key.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+confidence_rationale: A Run key value change is directly observable, but approved software commonly creates autoruns and the event alone does not establish malicious intent.
+references:
+  - https://attack.mitre.org/techniques/T1547/001/
+falsepositives:
+  - Approved software installation, upgrades, and endpoint management.
+tags:
+  - attack.t1547.001
+  - attack.persistence
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection:
+    EventID: '13'
+    TargetObject|contains: '\Software\Microsoft\Windows\CurrentVersion\Run\'
+  condition: selection
+mitre:
+  id: T1547.001
+  name: Registry Run Keys / Startup Folder
+required_fields:
+  - EventID
+  - TargetObject
+severity_rationale:
+  - Autorun changes are persistence-relevant and should be reviewed with image, user, and signer context.
+benign_explanations:
+  - Approved software installation, upgrades, and endpoint management.
+tuning:
+  - Confirm Sysmon configuration emits registry SetValue events; review image, user, value data, and change records.
+known_evasions:
+  - Other autorun locations, registry APIs not logged by Sysmon configuration, and alternate persistence mechanisms are not covered.
+test_events:
+  positive: phase3.5138.positive
+  negative: phase3.5138.negative

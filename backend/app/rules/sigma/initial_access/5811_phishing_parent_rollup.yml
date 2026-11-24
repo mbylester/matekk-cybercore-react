@@ -1,0 +1,44 @@
+title: Phishing Parent Technique Roll-Up
+id: 58110000-0000-4000-8000-000000005811
+rule_id: 5811
+description: Parent alert emitted when any enabled T1566 sub-technique rule detects spearphishing attachments or malicious links.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1566/
+falsepositives:
+  - Internal macro spreadsheets or marketing links.
+tags:
+  - attack.t1566
+  - attack.initial_access
+level: high
+logsource:
+  product: generic
+  service: email
+  category: email
+detection:
+  selection:
+    log|re: (?i)attachment=.*\.(iso|img|hta|lnk|docm|xlsm)\b
+  condition: selection
+rollup_children:
+  - 5638
+  - 5639
+mitre:
+  id: T1566
+  name: Phishing
+required_fields:
+  - log
+severity_rationale:
+  - Summarizes confirmed T1566 spearphishing attachment and link detections.
+benign_explanations:
+  - Approved internal macro workbooks.
+tuning:
+  - Tune or allowlist at the child rule level (5638 / 5639).
+known_evasions:
+  - Password-protected archives or QR-code phishing.
+test_events:
+  positive: phase3.5811.positive
+  negative: phase3.5811.negative
+confidence_rationale: 'High precision (~90%-93%): inherits precision from tuned T1566.001 and T1566.002 child rules.'

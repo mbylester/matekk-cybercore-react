@@ -33,7 +33,8 @@ required_fields:
   - SubjectUserName
   - TargetSid
   - MemberName
-severity_rationale: "High: adding a member to local Administrators increases privilege and warrants prompt review."
+severity_rationale:
+  - "High: adding a member to local Administrators increases privilege and warrants prompt review."
 benign_explanations:
   - Approved endpoint management or administrator workflows may add local administrators.
 tuning:

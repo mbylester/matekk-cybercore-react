@@ -17,6 +17,7 @@ detection:
   condition: selection
 mitre: {id: T1548.001, name: Setuid and Setgid}
 required_fields: [command_line]
-severity_rationale: Setting special permission bits can grant elevated execution and merits review.
+severity_rationale:
+  - Setting special permission bits can grant elevated execution and merits review.
 benign_explanations: [Package managers and approved administrators may set these bits.]
 tuning: [Collect process attribution and resulting file path/mode from auditd or FIM.]

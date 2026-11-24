@@ -17,7 +17,8 @@ detection:
   condition: selection
 mitre: {id: T1110.001, name: Password Guessing}
 required_fields: [log, src_ip, user]
-severity_rationale: Invalid-user attempts are low-confidence reconnaissance or guessing signals.
+severity_rationale:
+  - Invalid-user attempts are low-confidence reconnaissance or guessing signals.
 benign_explanations: [Routine scanning and mistyped account names.]
 tuning: [Correlate with failures and successful logons from the same source.]
 group: ssh_fail

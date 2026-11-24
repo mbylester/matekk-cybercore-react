@@ -40,7 +40,7 @@ tuning:
   - This event-count correlation does not count distinct query names; baseline per-client DNS volume and inspect query diversity.
 known_evasions:
   - Passive DNS lookups and queries routed through external resolvers are not visible to this telemetry.
-confidence_rationale: Low confidence because query volume is an indirect signal with substantial benign activity.
 test_events:
   positive: recon.5203.positive
   negative: recon.5203.negative
+confidence_rationale: Low confidence because query volume is an indirect signal with substantial benign activity.

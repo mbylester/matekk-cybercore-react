@@ -28,7 +28,8 @@ mitre:
 required_fields:
   - EventID
   - SubjectUserName
-severity_rationale: "High: intentional clearing removes audit history and can impair investigation, though authorized maintenance must be considered."
+severity_rationale:
+  - "High: intentional clearing removes audit history and can impair investigation, though authorized maintenance must be considered."
 benign_explanations:
   - An authorized administrator may clear logs during approved maintenance or incident response.
 tuning:

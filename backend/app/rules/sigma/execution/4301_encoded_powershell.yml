@@ -43,7 +43,8 @@ required_fields:
   - Image
   - CommandLine
   - User
-severity_rationale: "High heuristic: encoded or hidden PowerShell reduces command visibility, but administrative tooling can use these options."
+severity_rationale:
+  - "High heuristic: encoded or hidden PowerShell reduces command visibility, but administrative tooling can use these options."
 benign_explanations:
   - Software deployment and endpoint administration may run non-interactive PowerShell.
   - Approved scripts may use encoded command-line arguments for safe argument transport.

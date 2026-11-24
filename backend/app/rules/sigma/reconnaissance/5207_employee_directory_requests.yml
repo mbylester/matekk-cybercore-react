@@ -30,7 +30,7 @@ correlation:
   timeframe: 5m
 mitre:
   id: T1589.003
-  name: "Gather Victim Identity Information: Employee Names"
+  name: "Employee Names"
 required_fields:
   - SourceIp
   - URL
@@ -43,7 +43,7 @@ tuning:
   - Requires normalized web access events with source_type web_server and fields SourceIp and URL.
 known_evasions:
   - Identity information obtained from social media, public sources, or third-party datasets is not visible here.
-confidence_rationale: Low confidence because requests are only indirect evidence of identity gathering.
 test_events:
   positive: recon.5207.positive
   negative: recon.5207.negative
+confidence_rationale: Low confidence because requests are only indirect evidence of identity gathering.

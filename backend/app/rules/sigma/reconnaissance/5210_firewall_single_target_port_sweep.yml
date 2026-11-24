@@ -48,7 +48,7 @@ tuning:
   - Requires normalized inbound firewall events with a non-loopback source IP, destination IP, and destination port.
 known_evasions:
   - Scans distributed across source addresses or stretched beyond the time window may not reach the threshold.
-confidence_rationale: Medium confidence because a distinct destination-port sweep is a behavioral scan signal but does not establish authorization or intent.
 test_events:
   positive: recon.5210.positive
   negative: recon.5210.negative
+confidence_rationale: Medium confidence because a distinct destination-port sweep is a behavioral scan signal but does not establish authorization or intent.

@@ -9,6 +9,8 @@ confidence: low
 references:
   - https://attack.mitre.org/techniques/T1074/001/
   - https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon
+falsepositives:
+  - Backup, patching, browser-cache, developer-build, and endpoint-management workflows.
 tags:
   - attack.t1074.001
   - attack.t1074
@@ -40,8 +42,6 @@ severity_rationale:
   - Multiple archive or data-file writes into common staging paths may indicate local aggregation but need read and process context.
 benign_explanations:
   - Backup agents, installers, software updates, browsers, developer build systems, and approved RMM tools.
-falsepositives:
-  - Backup, patching, browser-cache, developer-build, and endpoint-management workflows.
 tuning:
   - Enable Sysmon Event 11; baseline process signer and host role. Pair with 4663 read telemetry to establish collection-before-stage behavior.
 known_evasions:

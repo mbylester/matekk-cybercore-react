@@ -38,7 +38,7 @@ tuning:
   - Requires normalized web access events with source_type web_server and fields UserAgent and URL.
 known_evasions:
   - Custom user agents and low-noise path discovery are not identified by these indicators.
-confidence_rationale: Medium confidence because scanner strings and sensitive path requests are suspicious indicators, not proof of malicious intent.
 test_events:
   positive: recon.5201.positive
   negative: recon.5201.negative
+confidence_rationale: Medium confidence because scanner strings and sensitive path requests are suspicious indicators, not proof of malicious intent.

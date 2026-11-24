@@ -9,6 +9,8 @@ confidence: low
 references:
   - https://attack.mitre.org/techniques/T1025/
   - https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-4663
+falsepositives:
+  - Internal data disks and mapped volumes are not necessarily removable.
 tags:
   - attack.t1025
   - attack.collection
@@ -41,8 +43,6 @@ severity_rationale:
   - Repeated reads from a non-system drive may be removable-media collection but volume type is not present in this event.
 benign_explanations:
   - Backup agents, antivirus, indexers, password managers, accessibility tools, and approved RMM tools may read secondary volumes.
-falsepositives:
-  - Internal data disks and mapped volumes are not necessarily removable.
 tuning:
   - Correlate with Security 6416 device recognition and a verified volume-to-device mapping before raising confidence; allowlist known fixed data volumes and approved readers.
 known_evasions:

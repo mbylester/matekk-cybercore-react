@@ -9,6 +9,8 @@ confidence: low
 references:
   - https://attack.mitre.org/techniques/T1005/
   - https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-4663
+falsepositives:
+  - Backup agents, indexing, search, antivirus, synchronization, e-discovery, and approved RMM tools.
 tags:
   - attack.t1005
   - attack.collection
@@ -42,8 +44,6 @@ severity_rationale:
   - A high-volume read pattern in user data locations can indicate collection but does not establish intent or exfiltration.
 benign_explanations:
   - Backup agents, indexing, search, antivirus, synchronization, e-discovery, and approved RMM tools can read many files.
-falsepositives:
-  - Backup agents, indexing, search, antivirus, synchronization, e-discovery, and approved RMM tools.
 tuning:
   - Enable Audit File System success and apply SACLs only to relevant user-data roots; tune the threshold per host role and baseline approved readers by signer and path.
   - AccessMask 0x1 represents ReadData/ListDirectory; verify the raw provider representation before deployment.

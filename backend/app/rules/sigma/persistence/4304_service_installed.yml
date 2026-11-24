@@ -30,7 +30,8 @@ required_fields:
   - ServiceName
   - ImagePath
   - AccountName
-severity_rationale: "Medium: new services can provide persistence but are frequently installed by legitimate software."
+severity_rationale:
+  - "Medium: new services can provide persistence but are frequently installed by legitimate software."
 benign_explanations:
   - Approved software installation, driver updates, and endpoint management create services.
 tuning:

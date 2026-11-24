@@ -59,7 +59,8 @@ required_fields:
   - Image
   - CommandLine
   - User
-severity_rationale: "High heuristic: selected signed Windows binaries with these arguments may proxy script execution or retrieve content."
+severity_rationale:
+  - "High heuristic: selected signed Windows binaries with these arguments may proxy script execution or retrieve content."
 benign_explanations:
   - Administrators and software installers can use certutil, BITS, and registration utilities legitimately.
   - Some applications use URL handlers or script-capable file associations.

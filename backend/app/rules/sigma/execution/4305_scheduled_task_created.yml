@@ -30,7 +30,8 @@ required_fields:
   - SubjectUserName
   - TaskName
   - TaskContent
-severity_rationale: "Medium: scheduled tasks can establish persistence but are also common for system and application maintenance."
+severity_rationale:
+  - "Medium: scheduled tasks can establish persistence but are also common for system and application maintenance."
 benign_explanations:
   - Windows, management agents, and business applications create scheduled tasks.
 tuning:

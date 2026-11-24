@@ -17,6 +17,7 @@ detection:
   condition: selection
 mitre: {id: T1059.004, name: Unix Shell}
 required_fields: [process_name, command_line]
-severity_rationale: Shell-to-network patterns are high risk but can be used in authorized diagnostics.
+severity_rationale:
+  - Shell-to-network patterns are high risk but can be used in authorized diagnostics.
 benign_explanations: [Approved network testing and troubleshooting.]
 tuning: [Review ancestry, user, destination, and shell/network process relationship.]

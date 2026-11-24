@@ -53,7 +53,8 @@ required_fields:
   - ParentProcessId
   - ProcessGuid
   - ParentProcessGuid
-severity_rationale: "Medium: Office applications spawning script interpreters is a common phishing macro execution pattern."
+severity_rationale:
+  - "Medium: Office applications spawning script interpreters is a common phishing macro execution pattern."
 benign_explanations:
   - Approved Office add-ins or enterprise automation macros.
 tuning:

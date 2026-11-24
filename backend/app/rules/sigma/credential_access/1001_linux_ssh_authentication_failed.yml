@@ -17,7 +17,8 @@ detection:
   condition: selection
 mitre: {id: T1110.001, name: Password Guessing}
 required_fields: [log, src_ip, user]
-severity_rationale: A single failed login is a weak indicator and should be treated as low priority.
+severity_rationale:
+  - A single failed login is a weak indicator and should be treated as low priority.
 benign_explanations: [Mistyped credentials and routine internet scanning generate failures.]
 tuning: [Correlate repeated failures by source and account; baseline approved probes.]
 group: ssh_fail

@@ -37,6 +37,14 @@ negative event in the synthetic fixture catalog. Sigma's
 canonical spelling `test` is accepted as an alias for the project status
 `testing` during validation.
 
+The migrated catalog uses a canonical top-level key order, list-valued
+`severity_rationale`, unique lowercase tags, tactic tags spelled with
+underscores, and MITRE technique names aligned to the bundled Enterprise v14.1
+reference. Parent-technique tags such as `attack.t1056` are retained alongside
+sub-technique and tactic tags. These conventions are enforced by the idempotent
+migrations in `backend/tools/migrate/`; details are recorded in
+`reports/schema_normalization.md`.
+
 Do not import community rules wholesale. Review the SigmaHQ rule's source,
 license, attribution, required product/service/category, field semantics,
 false positives, and operational fit before adapting it. Preserve original

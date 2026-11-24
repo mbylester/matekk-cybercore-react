@@ -27,3 +27,18 @@ in = migrated + merged + quarantined
 - `migrated`: root-level or `phase3/` rule relocated into the single tactic tree
 - `merged`: rule from the split `collection/`, `execution/`, or `reconnaissance/` folders now part of the single tactic tree
 - `quarantined`: rule has no usable `mitre.id` tactic mapping and remains under `_quarantine/` pending review
+
+<!-- phase2:start -->
+
+## Phase 2 schema normalization
+
+- Files rewritten: 46
+- Key order normalized: 26
+- `severity_rationale` wrapped as list: 21
+- Tag lists normalized: 2
+- MITRE names aligned to ATT&CK: 4
+- Line endings normalized to LF: 46
+- Detection logic, rule IDs, severity, required fields, and MITRE IDs unchanged
+- Fixture match snapshot unchanged: `2bed6cd5f7270cb70fa426f83616b32f32a4c6159180ef73ba20f09bd1b3ee00`
+- Details: `reports/schema_normalization.md`
+<!-- phase2:end -->

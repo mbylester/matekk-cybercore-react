@@ -24,6 +24,9 @@ detection:
     EventID: '4688'
     process_name|contains: \Temp\
   condition: selection
+mitre:
+  id: T1204.002
+  name: Malicious File
 required_fields:
   - EventID
   - process_name
@@ -35,10 +38,7 @@ tuning:
   - Baseline approved signed installers and correlate with download or archive extraction events.
 known_evasions:
   - Execution from non-Temp user-writable directories such as Downloads, AppData\Roaming, or ProgramData.
-confidence_rationale: Low confidence because legitimate installers frequently launch helper binaries from Temp folders.
-mitre:
-  id: T1204.002
-  name: Malicious File
 test_events:
   positive: phase3.5302.positive
   negative: phase3.5302.negative
+confidence_rationale: Low confidence because legitimate installers frequently launch helper binaries from Temp folders.

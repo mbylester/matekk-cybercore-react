@@ -6,7 +6,6 @@ status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: medium
-confidence_rationale: A Run key value change is directly observable, but approved software commonly creates autoruns and the event alone does not establish malicious intent.
 references:
   - https://attack.mitre.org/techniques/T1547/001/
 falsepositives:
@@ -41,3 +40,4 @@ known_evasions:
 test_events:
   positive: phase3.5138.positive
   negative: phase3.5138.negative
+confidence_rationale: A Run key value change is directly observable, but approved software commonly creates autoruns and the event alone does not establish malicious intent.

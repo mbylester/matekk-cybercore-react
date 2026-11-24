@@ -26,7 +26,7 @@ detection:
   condition: selection
 mitre:
   id: T1069.002
-  name: 'Permission Groups Discovery: Domain Groups'
+  name: 'Domain Groups'
 required_fields:
   - CommandLine
   - EventID

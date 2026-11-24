@@ -38,7 +38,8 @@ required_fields:
   - GrantedAccess
   - CallTrace
   - User
-severity_rationale: "High heuristic: access to LSASS with selected rights is sensitive, but security software may perform legitimate inspection."
+severity_rationale:
+  - "High heuristic: access to LSASS with selected rights is sensitive, but security software may perform legitimate inspection."
 benign_explanations:
   - Endpoint protection, credential providers, and diagnostic tools may access LSASS.
 tuning:

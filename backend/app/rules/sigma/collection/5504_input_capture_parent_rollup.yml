@@ -8,6 +8,8 @@ rule_version: '1'
 confidence: low
 references:
   - https://attack.mitre.org/techniques/T1056/
+falsepositives:
+  - Accessibility software, password managers, test automation, and approved RMM tools.
 tags:
   - attack.t1056
   - attack.collection
@@ -36,8 +38,6 @@ severity_rationale:
   - The parent alert summarizes a child-rule match and does not imply all input-capture techniques are detectable from script logs.
 benign_explanations:
   - Accessibility software, password managers, endpoint protection, test automation, and approved RMM tools may use input or credential APIs.
-falsepositives:
-  - Accessibility software, password managers, test automation, and approved RMM tools.
 tuning:
   - Keep child-rule details as the primary evidence; suppress the parent only by a reviewed rule/host/user allowlist.
 known_evasions:

@@ -16,6 +16,7 @@ detection:
     log|re: 'sudo:.*COMMAND='
   condition: selection
 required_fields: [log]
-severity_rationale: Broad audit signal retained for investigation; no technique mapping is asserted.
+severity_rationale:
+  - Broad audit signal retained for investigation; no technique mapping is asserted.
 benign_explanations: [Most sudo use is authorized administration.]
 tuning: [Use as audit context; do not treat routine sudo execution as an incident.]

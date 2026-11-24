@@ -17,6 +17,7 @@ detection:
   condition: selection
 mitre: {id: T1021.004, name: SSH}
 required_fields: [log, src_ip]
-severity_rationale: Successful direct root access bypasses individual-account attribution and warrants review.
+severity_rationale:
+  - Successful direct root access bypasses individual-account attribution and warrants review.
 benign_explanations: [Documented break-glass access may use root directly.]
 tuning: [Disable direct root SSH where possible and allowlist approved break-glass sources.]

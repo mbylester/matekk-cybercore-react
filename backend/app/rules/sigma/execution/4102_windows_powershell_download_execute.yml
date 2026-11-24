@@ -20,7 +20,8 @@ detection:
   condition: download and execute
 mitre: {id: T1059.001, name: PowerShell}
 required_fields: [EventID, Channel, ScriptBlockText]
-severity_rationale: Combining remote content retrieval with dynamic execution reduces review opportunities but may be legitimate automation.
+severity_rationale:
+  - Combining remote content retrieval with dynamic execution reduces review opportunities but may be legitimate automation.
 benign_explanations: [Approved deployment and software installation scripts.]
 tuning: [Review script signer, URL, parent process, user, and approved management tooling.]
 test_events:

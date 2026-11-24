@@ -6,9 +6,12 @@ status: testing
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: low
-references: []
+references:
+  - https://attack.mitre.org/techniques/T1098/
 falsepositives: [Package upgrades, configuration management, account administration, and approved hardening.]
-tags: []
+tags:
+  - attack.t1098
+  - attack.persistence
 level: critical
 severity_override: 12
 logsource: {product: linux, service: fim, category: file_event}
@@ -16,8 +19,14 @@ detection:
   selection:
     log|re: '^(?:modified|created|deleted|creation_time_changed): /etc/(?:passwd|shadow|sudoers|ssh/sshd_config)'
   condition: selection
+mitre:
+  id: T1098
+  name: Account Manipulation
 required_fields: [file_path, change_type, log]
 severity_rationale:
   - Changes to identity and SSH configuration files merit review, but do not alone establish tampering.
 benign_explanations: [Approved account changes, package updates, and configuration management.]
 tuning: [Baseline authorized writers and maintenance windows.]
+test_events:
+  positive: phase3.3002.positive
+  negative: phase3.3002.negative

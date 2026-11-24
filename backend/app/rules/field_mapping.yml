@@ -76,6 +76,10 @@ transformations:
       KeyName: key_name
       TargetObject: target_object
       ServicePrincipalName: service_principal_name
+      AlertSignature: alert_signature
+      AlertCategory: alert_category
+      alert_signature: alert_signature
+      alert_category: alert_category
       SourceIp: src_ip
       SourceNetworkAddress: src_ip
       ClientIp: src_ip

@@ -1775,3 +1775,10 @@ rules:
   '6023':
     positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
     negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+
+  '5211':
+    positive: 'test_phase3_sigma_rules_match_positive_and_reject_negative_events'
+    negative: 'test_phase3_sigma_rules_match_positive_and_reject_negative_events'
+  '5212':
+    positive: 'test_phase3_sigma_rules_match_positive_and_reject_negative_events'
+    negative: 'test_phase3_sigma_rules_match_positive_and_reject_negative_events'

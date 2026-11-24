@@ -72,3 +72,19 @@ in = migrated + merged + quarantined
 - Details: `reports/source_conversion.md`
 - Baseline: `backend/tools/migrate/phase4_conversion.json`
 <!-- phase4:end -->
+
+<!-- phase5:start -->
+
+## Phase 5 quarantined promotions and fixture gaps
+
+- in = 5
+- migrated = 5
+- merged = 0
+- quarantined = 0
+- Mode: approved promotion; 9301 becomes an active threat-intel runtime rule
+- 2001 -> T1548.003 / defense_evasion; 3002 -> T1098 / persistence
+- 5211/5212 positive and negative synthetic fixtures added
+- Fixture match snapshot (post-promotion): `8affc502fc8631a2ee6513c5b0f45c417ac8cc864ff45b96d655e9a49b6541ef`
+- Details: `reports/phase5_promotion.md`
+- Baseline: `backend/tools/migrate/phase5_promotion.json`
+<!-- phase5:end -->

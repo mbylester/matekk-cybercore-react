@@ -7714,6 +7714,78 @@ events:
     platform: linux
     channel: linux-auditd
     log: 'type=EXECVE msg=audit(1800000000.001:19): argc=2 a0="keepassxc-cli" a1="help"'
+  phase3.3002.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: 'fim'
+    platform: 'linux'
+    channel: 'linux-fim'
+    change_type: 'modified'
+    file_path: '/etc/passwd'
+    log: |
+      modified: /etc/passwd
+  phase3.3002.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: 'fim'
+    platform: 'linux'
+    channel: 'linux-fim'
+    change_type: 'modified'
+    file_path: '/etc/hosts'
+    log: |
+      modified: /etc/hosts
+  phase3.5211.positive:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: 'Security'
+    EventID: '5157'
+    platform: 'windows'
+    SourceIp: '203.0.113.9'
+    DestinationPort: '443'
+    DestinationIp: '198.51.100.7'
+    log: |
+      EventID: 5157
+      SourceIp: 203.0.113.9
+      DestinationPort: 443
+      DestinationIp: 198.51.100.7
+  phase3.5211.negative:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: 'Security'
+    EventID: '5157'
+    platform: 'windows'
+    SourceIp: '203.0.113.9'
+    DestinationIp: '198.51.100.7'
+    log: |
+      EventID: 5157
+      SourceIp: 203.0.113.9
+      DestinationIp: 198.51.100.7
+  phase3.5212.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source_type: 'firewall'
+    AlertSignature: 'ET SCAN Nmap SYN'
+    AlertCategory: 'Scan'
+    SourceIp: '203.0.113.9'
+    DestinationIp: '198.51.100.7'
+    log: |
+      AlertSignature: ET SCAN Nmap SYN
+      AlertCategory: Scan
+      SourceIp: 203.0.113.9
+      DestinationIp: 198.51.100.7
+  phase3.5212.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source_type: 'firewall'
+    AlertSignature: 'ET POLITY routine traffic'
+    AlertCategory: 'Informational'
+    SourceIp: '203.0.113.9'
+    DestinationIp: '198.51.100.7'
+    log: |
+      AlertSignature: ET POLITY routine traffic
+      AlertCategory: Informational
+      SourceIp: 203.0.113.9
+      DestinationIp: 198.51.100.7
 version: 1
 description: Synthetic normalized events for Sigma unit tests, including benign 
   near misses; not attack-validation evidence.

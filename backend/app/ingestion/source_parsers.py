@@ -251,6 +251,12 @@ def parse_firewall_record(record: dict[str, Any], message: str) -> dict[str, Any
             _pick(fields, "dst_port", "destination_port", "dst-port", "destPort", "dpt")
         ),
         "protocol": _pick(fields, "protocol", "proto"),
+        "alert_signature": _pick(
+            fields, "alertsignature", "alert_signature", "signature"
+        ),
+        "alert_category": _pick(
+            fields, "alertcategory", "alert_category", "category"
+        ),
         "action": action,
         "direction": direction,
         "path": _pick(fields, "path"),

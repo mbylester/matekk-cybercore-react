@@ -42,6 +42,8 @@ from tools.migrate.snapshot_fixture_matches import build_snapshot  # noqa: E402
 SCHEMA_REPORT_PATH = REPO_ROOT / "reports" / "schema_normalization.md"
 FIXTURE_BASELINE_PATH = REPO_ROOT / "reports" / "fixture_match_baseline.json"
 PHASE2_BASELINE_PATH = BACKEND_ROOT / "tools" / "migrate" / "phase2_baseline.json"
+PHASE5_BASELINE_PATH = BACKEND_ROOT / "tools" / "migrate" / "phase5_promotion.json"
+PHASE5_FIXTURE_BASELINE_PATH = REPO_ROOT / "reports" / "phase5_fixture_match_baseline.json"
 
 CANONICAL_KEYS = (
     "title",
@@ -200,10 +202,23 @@ def _fixture_digest() -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def _verify_fixture_snapshot() -> str:
-    if not FIXTURE_BASELINE_PATH.exists():
-        raise RuntimeError(f"missing fixture baseline: {FIXTURE_BASELINE_PATH}")
-    expected = json.loads(FIXTURE_BASELINE_PATH.read_text(encoding="utf-8"))
+def _sigma_rules_rel(path: str) -> str:
+    prefix = "backend/app/rules/sigma/"
+    return path[len(prefix) :] if path.startswith(prefix) else path
+
+
+def _phase5_state() -> dict[str, Any] | None:
+    if not PHASE5_BASELINE_PATH.exists():
+        return None
+    return json.loads(PHASE5_BASELINE_PATH.read_text(encoding="utf-8"))
+
+
+def _verify_fixture_snapshot(post_promotion: bool = False) -> str:
+    baseline = _phase5_state() if post_promotion else None
+    path = PHASE5_FIXTURE_BASELINE_PATH if baseline else FIXTURE_BASELINE_PATH
+    if not path.exists():
+        raise RuntimeError(f"missing fixture baseline: {path}")
+    expected = json.loads(path.read_text(encoding="utf-8"))
     actual = build_snapshot()
     if actual != expected:
         raise RuntimeError("fixture match snapshot changed during schema normalization")
@@ -405,7 +420,21 @@ def main() -> int:
         action="store_true",
         help="Verify normalization without rewriting files.",
     )
+    parser.add_argument(
+        "--post-promotion",
+        action="store_true",
+        help=(
+            "In check mode, verify promoted rule paths and fixtures against the "
+            "Phase 5 baseline."
+        ),
+    )
     args = parser.parse_args()
+    if args.post_promotion and not args.check:
+        raise RuntimeError("--post-promotion is only valid with --check")
+
+    phase5 = _phase5_state() if args.post_promotion else None
+    if args.post_promotion and phase5 is None:
+        raise RuntimeError(f"missing Phase 5 baseline: {PHASE5_BASELINE_PATH}")
 
     baseline = _load_baseline()
     baseline_by_id = {entry["rule_id"]: entry for entry in baseline["rules"]}
@@ -427,9 +456,13 @@ def main() -> int:
         "loaded": 0,
     }
 
+    promoted_rules = phase5["promoted"] if phase5 else {}
     for rule_id, (path, data) in sorted(current.items()):
         entry = baseline_by_id[rule_id]
-        expected_rel = entry["target_path"]
+        promoted = promoted_rules.get(str(rule_id))
+        expected_rel = (
+            _sigma_rules_rel(promoted["path"]) if promoted else entry["target_path"]
+        )
         actual_rel = path.relative_to(RULES_ROOT).as_posix()
         if actual_rel != expected_rel:
             raise RuntimeError(f"rule {rule_id}: path {actual_rel} != {expected_rel}")
@@ -439,7 +472,10 @@ def main() -> int:
 
         ordered, changes = _normalize_rule(data, attack_names)
         after_fingerprint = _protected_fingerprint(ordered)
-        if before_fingerprint != after_fingerprint:
+        if promoted:
+            if after_fingerprint != promoted["protected_fingerprint"]:
+                raise RuntimeError(f"rule {rule_id}: promoted logic or severity changed")
+        elif before_fingerprint != after_fingerprint:
             raise RuntimeError(f"rule {rule_id}: protected metadata changed")
         twice = _normalize_rule(ordered, attack_names)[0]
         if _protected_fingerprint(twice) != after_fingerprint:
@@ -501,7 +537,7 @@ def main() -> int:
     stats["loaded"] = len(load_sigma_rules())
     if stats["loaded"] != stats["rules"]:
         raise RuntimeError(f"loader returned {stats['loaded']} rules, expected {stats['rules']}")
-    fixture_hash = _verify_fixture_snapshot()
+    fixture_hash = _verify_fixture_snapshot(post_promotion=args.post_promotion)
 
     if not args.check:
         if PHASE2_BASELINE_PATH.exists():

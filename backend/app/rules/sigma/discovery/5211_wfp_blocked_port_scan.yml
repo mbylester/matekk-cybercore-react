@@ -49,4 +49,7 @@ tuning:
   - Requires WFP Filtering Platform Connection failure auditing (5157) and Fluent Bit allowlist forwarding.
 known_evasions:
   - Slow scans below the threshold or distributed source IPs may evade this correlation.
+test_events:
+  positive: phase3.5211.positive
+  negative: phase3.5211.negative
 confidence_rationale: Medium confidence because WFP 5157 port spread is a strong scan signal, but source intent is not proven.

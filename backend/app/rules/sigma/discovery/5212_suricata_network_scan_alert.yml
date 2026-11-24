@@ -51,4 +51,7 @@ tuning:
   - Narrow AlertSignature patterns if generic SCAN signatures are noisy in your environment.
 known_evasions:
   - Slow/distributed scans or traffic not matching loaded Suricata rules may evade detection.
+test_events:
+  positive: phase3.5212.positive
+  negative: phase3.5212.negative
 confidence_rationale: Medium confidence because Suricata scan signatures are strong indicators, but authorization/intent is unknown.

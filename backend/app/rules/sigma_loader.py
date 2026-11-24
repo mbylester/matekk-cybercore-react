@@ -757,6 +757,62 @@ def _converted_correlation_config(
     return group, config
 
 
+def _converted_threat_intel(
+    data: dict[str, Any], runtime: dict[str, Any], path: Path
+) -> dict[str, Any]:
+    """Build the runtime config for the converted threat-intel indicator rule."""
+    level_rules = runtime.get("level_rules")
+    if (
+        not isinstance(level_rules, list)
+        or not level_rules
+        or not all(
+            isinstance(item, dict)
+            and isinstance(item.get("id"), str)
+            and item["id"].strip()
+            and type(item.get("minimum_confidence")) is int
+            and 0 <= item["minimum_confidence"] <= 100
+            and type(item.get("level")) is int
+            and 0 <= item["level"] <= 15
+            for item in level_rules
+        )
+    ):
+        raise SigmaRuleError(f"{path}: invalid threat-intel level_rules")
+    ordered = sorted(
+        level_rules, key=lambda item: item["minimum_confidence"], reverse=True
+    )
+    if ordered[-1]["minimum_confidence"] != 0:
+        raise SigmaRuleError(f"{path}: threat-intel level_rules need a zero threshold")
+    default_minimum = runtime.get("default_min_confidence")
+    if type(default_minimum) is not int or not 0 <= default_minimum <= 100:
+        raise SigmaRuleError(f"{path}: invalid threat-intel default_min_confidence")
+    return {
+        "id": _converted_rule_id(data, path),
+        "desc": _converted_text(data, "title", path),
+        "source": _converted_text(runtime, "source", path),
+        "platform": runtime.get("platform"),
+        "title": _converted_text(runtime, "title", path),
+        "evidence": _converted_text(runtime, "evidence", path),
+        "level_rules": [
+            {
+                "id": item["id"],
+                "minimum_confidence": item["minimum_confidence"],
+                "level": item["level"],
+            }
+            for item in ordered
+        ],
+        "metadata": {
+            "description": _converted_text(data, "description", path),
+            "mitre": [],
+            "status": _converted_text(data, "status", path),
+            "confidence": _converted_text(data, "confidence", path),
+            "confidence_rationale": _converted_text(
+                data, "confidence_rationale", path
+            ),
+            "default_min_confidence": default_minimum,
+        },
+    }
+
+
 def _converted_correlation_rule(
     data: dict[str, Any],
     runtime: dict[str, Any],
@@ -823,6 +879,7 @@ def load_converted_rules() -> dict[str, Any]:
     correlations: dict[str, dict[str, Any]] = {}
     correlation_rules: list[dict[str, Any]] = []
     heartbeat: dict[str, Any] | None = None
+    threat_intel: dict[str, Any] | None = None
     used_ids: set[int] = set()
 
     for path in paths:
@@ -835,9 +892,15 @@ def load_converted_rules() -> dict[str, Any]:
             raise SigmaRuleError(f"{path}: duplicate converted rule_id {rule_id}")
         used_ids.add(rule_id)
         level = _converted_level(data, path)
-        mitre = _converted_mitre(data, path)
-        techniques = _converted_techniques(data, runtime, mitre, path)
         kind = runtime.get("type")
+        if kind == "threat_intel":
+            # Indicator matching infers no ATT&CK behavior, so this runtime kind
+            # intentionally has no technique mapping.
+            mitre = {"id": "", "name": ""}
+            techniques = []
+        else:
+            mitre = _converted_mitre(data, path)
+            techniques = _converted_techniques(data, runtime, mitre, path)
 
         if kind == "matcher":
             matchers.append(compile_sigma_rule(data, path))
@@ -852,6 +915,10 @@ def load_converted_rules() -> dict[str, Any]:
             correlation_rules.append(
                 _converted_correlation_rule(data, runtime, techniques, level, path)
             )
+        elif kind == "threat_intel":
+            if threat_intel is not None:
+                raise SigmaRuleError(f"{path}: only one threat-intel rule is supported")
+            threat_intel = _converted_threat_intel(data, runtime, path)
         elif kind == "heartbeat":
             if heartbeat is not None:
                 raise SigmaRuleError(f"{path}: only one heartbeat rule is supported")
@@ -886,6 +953,8 @@ def load_converted_rules() -> dict[str, Any]:
         )
     if heartbeat is None:
         raise SigmaRuleError(f"{_CONVERTED_RULES_DIR}: missing heartbeat rule")
+    if threat_intel is None:
+        raise SigmaRuleError(f"{_CONVERTED_RULES_DIR}: missing threat-intel rule")
     # Preserve the legacy catalog order so "first matching rule wins" stays stable.
     matchers.sort(key=lambda rule: rule["id"])
     correlation_rules.sort(key=lambda rule: rule["id"])
@@ -897,6 +966,7 @@ def load_converted_rules() -> dict[str, Any]:
         "correlations": correlations,
         "correlation_rules": correlation_rules,
         "heartbeat": heartbeat,
+        "threat_intel": threat_intel,
         "rule_ids": sorted(used_ids),
     }
 

@@ -37,11 +37,14 @@ from tools.migrate.phase3_source_inventory import (  # noqa: E402
     PYTHON_RULES_PATH,
     SOURCE_FILES,
     YAML_CORRELATIONS_PATH,
+    PHASE5_BASELINE_PATH,
+    PHASE5_FIXTURE_BASELINE_PATH,
     _assigned_names,
     _call_name,
     _call_values,
     _json_text,
     _literal,
+    _phase5_state,
     _repo_rel,
     _source_hashes,
     _verify_sigma_baseline,
@@ -53,6 +56,10 @@ BASELINE_PATH = BACKEND_ROOT / "tools" / "migrate" / "phase4_conversion.json"
 REPORT_PATH = REPO_ROOT / "reports" / "source_conversion.md"
 CONVERTED_ROOT = BACKEND_ROOT / "app" / "rules" / "sigma_converted"
 FIXTURE_BASELINE_PATH = REPO_ROOT / "reports" / "fixture_match_baseline.json"
+THREAT_INTEL_REL = (
+    "backend/app/rules/sigma_converted/threat_intel/"
+    "9301_local_threat_intelligence_indicator_match.yml"
+)
 
 LEVEL_NAMES = {
     1: "informational",
@@ -775,14 +782,24 @@ def _verify_reconciliation(text: str) -> None:
             raise RuntimeError(f"Phase {marker} reconciliation invariant failed: {section_values}")
 
 
-def _verify_runtime(payload: dict[str, Any]) -> None:
+def _strip_phase_section(text: str, marker: str) -> str:
+    start = f"<!-- {marker}:start -->\n"
+    end = f"<!-- {marker}:end -->\n"
+    if start not in text or end not in text:
+        return text
+    prefix, remainder = text.split(start, 1)
+    _old, suffix = remainder.split(end, 1)
+    return prefix + suffix.lstrip("\n")
+
+
+def _verify_runtime(payload: dict[str, Any], phase5: dict[str, Any] | None = None) -> None:
     from app.rules.sigma_loader import (
         load_all_sigma_rules,
         load_converted_rules,
         load_sigma_rules,
     )
 
-    expected = payload["expected_runtime"]
+    expected = (phase5 or payload)["expected_runtime"]
     curated = load_sigma_rules()
     converted = load_converted_rules()
     all_rules = load_all_sigma_rules()
@@ -793,21 +810,39 @@ def _verify_runtime(payload: dict[str, Any]) -> None:
         "sequence_or_first_seen_rules": len(converted["correlation_rules"]),
         "heartbeat_rules": 1 if converted["heartbeat"] else 0,
         "compiled_runtime_rules": len(all_rules),
-        "total_rule_identities": len(curated) + len(converted["rule_ids"]),
     }
+    if phase5:
+        from app.services.detection_engine import _RULES_BY_ID  # noqa: PLC0415
+
+        actual.update(
+            {
+                "threat_intel_rules": 1 if converted["threat_intel"] else 0,
+                "converted_rule_identities": len(curated)
+                + len(converted["rule_ids"]),
+                "runtime_rule_identities": len(_RULES_BY_ID),
+            }
+        )
+    else:
+        actual["total_rule_identities"] = len(curated) + len(converted["rule_ids"])
     if actual != expected:
         raise RuntimeError(f"runtime rule counts changed: expected {expected}, found {actual}")
     if converted["heartbeat"]["id"] != 9215:
         raise RuntimeError("converted heartbeat rule must preserve rule_id 9215")
+    if phase5 and converted["threat_intel"]["id"] != 9301:
+        raise RuntimeError("converted threat-intel rule must preserve rule_id 9301")
 
 
-def _verify_artifacts(payload: dict[str, Any]) -> None:
+def _verify_artifacts(
+    payload: dict[str, Any], phase5: dict[str, Any] | None = None
+) -> None:
     specs = payload["specs"]
     actual_files = {
         path.relative_to(REPO_ROOT).as_posix()
         for path in CONVERTED_ROOT.rglob("*.y*ml")
     }
     expected_files = {spec["path"] for spec in specs}
+    if phase5:
+        expected_files.add(THREAT_INTEL_REL)
     if actual_files != expected_files:
         raise RuntimeError(
             f"converted rule files changed: missing={sorted(expected_files - actual_files)} "
@@ -816,28 +851,66 @@ def _verify_artifacts(payload: dict[str, Any]) -> None:
     hashes = _file_hashes(specs)
     if hashes != payload["files"]:
         raise RuntimeError("generated Sigma YAML content changed since the Phase 4 baseline")
+    if phase5:
+        threat_intel_path = REPO_ROOT / THREAT_INTEL_REL
+        if not threat_intel_path.is_file():
+            raise RuntimeError(f"missing promoted threat-intel rule: {THREAT_INTEL_REL}")
+        actual_hash = hashlib.sha256(threat_intel_path.read_bytes()).hexdigest()
+        expected_hash = phase5.get("converted_files", {}).get(THREAT_INTEL_REL)
+        if actual_hash != expected_hash:
+            raise RuntimeError("promoted threat-intel rule changed since Phase 5")
 
     report = _write_report(payload)
     if REPORT_PATH.read_text(encoding="utf-8") != report:
         raise RuntimeError(f"stale Phase 4 report: {_repo_rel(REPORT_PATH)}")
     reconciliation = RECONCILIATION_PATH.read_text(encoding="utf-8")
-    if reconciliation != _reconciliation_text(payload):
+    if phase5:
+        if "<!-- phase5:start -->" not in reconciliation:
+            raise RuntimeError("reconciliation.md: missing phase5 section")
+        actual_reconciliation = _strip_phase_section(reconciliation, "phase5")
+        expected_reconciliation = _strip_phase_section(
+            _reconciliation_text(payload), "phase5"
+        )
+        if actual_reconciliation.rstrip("\n") != expected_reconciliation.rstrip("\n"):
+            raise RuntimeError("stale Phase 4 reconciliation section")
+    elif reconciliation != _reconciliation_text(payload):
         raise RuntimeError("stale Phase 4 reconciliation section")
     _verify_reconciliation(reconciliation)
 
-    fixture_text = FIXTURE_BASELINE_PATH.read_text(encoding="utf-8")
-    if _sha256_text(fixture_text) != payload["fixture_match_sha256"]:
-        raise RuntimeError("fixture match baseline changed")
-    if _sha256_json(build_snapshot()) != payload["fixture_match_sha256"]:
-        raise RuntimeError("fixture match snapshot changed")
+    if phase5:
+        fixture_path = PHASE5_FIXTURE_BASELINE_PATH
+        if not fixture_path.exists():
+            raise RuntimeError(f"missing Phase 5 fixture baseline: {fixture_path}")
+        fixture_text = fixture_path.read_text(encoding="utf-8")
+        if _sha256_text(fixture_text) != phase5.get("fixture_baseline", {}).get(
+            "sha256"
+        ):
+            raise RuntimeError("Phase 5 fixture baseline changed")
+        snapshot = build_snapshot()
+        if json.loads(fixture_text) != snapshot:
+            raise RuntimeError("fixture match baseline is stale")
+        if _sha256_json(snapshot) != phase5.get("sigma_baseline", {}).get(
+            "fixture_match_sha256"
+        ):
+            raise RuntimeError("fixture match snapshot changed")
+    else:
+        fixture_text = FIXTURE_BASELINE_PATH.read_text(encoding="utf-8")
+        if _sha256_text(fixture_text) != payload["fixture_match_sha256"]:
+            raise RuntimeError("fixture match baseline changed")
+        if _sha256_json(build_snapshot()) != payload["fixture_match_sha256"]:
+            raise RuntimeError("fixture match snapshot changed")
 
-    sigma_counts, fixture_hash, loaded = _verify_sigma_baseline()
-    expected_sigma = dict(payload["sigma_baseline"])
+    sigma_counts, fixture_hash, loaded = _verify_sigma_baseline(
+        post_promotion=bool(phase5)
+    )
+    expected_sigma = dict(
+        phase5["sigma_baseline"] if phase5 else payload["sigma_baseline"]
+    )
     if expected_sigma.pop("fixture_match_sha256", None) != fixture_hash:
-        raise RuntimeError("Phase 3 fixture baseline changed")
+        raise RuntimeError("fixture baseline changed since the Phase 4 snapshot")
     if expected_sigma != {**sigma_counts, "loaded": loaded}:
         raise RuntimeError("curated Sigma baseline changed")
-    _verify_runtime(payload)
+    _verify_runtime(payload, phase5)
 
 
 def main() -> int:
@@ -848,6 +921,14 @@ def main() -> int:
         help="Verify Phase 4 artifacts and runtime counts without writing files.",
     )
     parser.add_argument(
+        "--post-promotion",
+        action="store_true",
+        help=(
+            "In check mode, verify the frozen Phase 4 conversion against the "
+            "post-promotion Phase 5 state."
+        ),
+    )
+    parser.add_argument(
         "--accept-source-changes",
         action="store_true",
         help=(
@@ -856,9 +937,21 @@ def main() -> int:
         ),
     )
     args = parser.parse_args()
+    if args.post_promotion and not args.check:
+        raise RuntimeError("--post-promotion is only valid with --check")
+    phase5 = _phase5_state() if args.post_promotion else None
+    if args.post_promotion and phase5 is None:
+        raise RuntimeError(f"missing Phase 5 baseline: {PHASE5_BASELINE_PATH}")
 
     current_hashes = _source_hashes()
-    if BASELINE_PATH.exists():
+    if phase5:
+        if current_hashes != phase5.get("source_hashes"):
+            raise RuntimeError("runtime source files changed since the Phase 5 baseline")
+        if not BASELINE_PATH.exists():
+            raise RuntimeError(f"missing Phase 4 baseline: {BASELINE_PATH}")
+        payload = json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
+        specs = payload["specs"]
+    elif BASELINE_PATH.exists():
         payload = json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
         expected_hashes = payload.get("source_hashes_after") or payload.get("source_hashes_before")
         if current_hashes != expected_hashes:
@@ -894,7 +987,7 @@ def main() -> int:
             payload["source_hashes_after"] = current_hashes
 
     if args.check:
-        _verify_artifacts(payload)
+        _verify_artifacts(payload, phase5)
         prefix = "phase4-check"
         files_changed = 0
         artifacts_changed = 0
@@ -911,12 +1004,17 @@ def main() -> int:
         prefix = "phase4"
 
     counts = payload["counts"]
+    identities = (
+        phase5["expected_runtime"]["runtime_rule_identities"]
+        if phase5
+        else payload["expected_runtime"]["total_rule_identities"]
+    )
     print(
         f"{prefix}: in={counts['in']} migrated={counts['migrated']} "
         f"merged={counts['merged']} quarantined={counts['quarantined']} "
         f"files_written={files_changed} artifacts_written={artifacts_changed} "
         f"sigma_files={counts['sigma_files_generated']} "
-        f"runtime_identities={payload['expected_runtime']['total_rule_identities']}"
+        f"runtime_identities={identities}"
     )
     return 0
 

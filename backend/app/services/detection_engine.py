@@ -11,7 +11,7 @@ from ..models.detection import Batch, Event
 from ..repositories.database import save_alert
 from ..repositories import rule_repository
 from ..rules.rule import CORRELATION, PARENT_ROLLUPS, RULES
-from ..rules.sigma_loader import event_field_value
+from ..rules.sigma_loader import event_field_value, load_converted_rules
 from .correlation_engine import correlation_engine, validate_correlation_sources
 from .operational_metrics import record_detection, runtime_snapshot
 from .threat_intel_matching import match_event_indicators
@@ -36,20 +36,7 @@ _sigma_watermarks: OrderedDict[tuple[int, str, str, bool], float] = OrderedDict(
 _sigma_distinct_watermarks: OrderedDict[
     tuple[int, str, str, bool], float
 ] = OrderedDict()
-THREAT_INTEL_RULE = {
-    "id": 9301,
-    "desc": "Local threat-intelligence indicator match",
-    "source": "threat-intel",
-    "platform": None,
-    "metadata": {
-        "description": "Matches structured event indicators against unexpired local feeds",
-        "mitre": [],
-        "status": "stable",
-        "confidence": "medium",
-        "confidence_rationale": "Uses source indicator confidence; no ATT&CK behavior is inferred",
-        "default_min_confidence": 50,
-    },
-}
+THREAT_INTEL_RULE = load_converted_rules()["threat_intel"]
 _RULES_BY_ID = {
     int(rule["id"]): rule
     for rule in [
@@ -709,7 +696,10 @@ def _analyze_event(
     ):
         confidence = max(int(match["confidence"]) for match in threat_intel_matches)
         tuning = rule_repository.tuning_for(THREAT_INTEL_RULE["id"])
-        minimum_confidence = tuning.get("min_confidence", 50)
+        minimum_confidence = tuning.get(
+            "min_confidence",
+            THREAT_INTEL_RULE["metadata"]["default_min_confidence"],
+        )
         if (
             not isinstance(minimum_confidence, int)
             or isinstance(minimum_confidence, bool)
@@ -718,24 +708,22 @@ def _analyze_event(
             raise ValueError("Threat-intelligence min_confidence tuning is invalid")
         if confidence >= minimum_confidence:
             source_ip = _source_ip(ev)
-            level = 10 if confidence >= 80 else 6 if confidence >= 50 else 3
+            matched_level = THREAT_INTEL_RULE["level_rules"][-1]
+            for candidate in THREAT_INTEL_RULE["level_rules"]:
+                if confidence >= candidate["minimum_confidence"]:
+                    matched_level = candidate
+                    break
             intel_fired += _emit_alert(
                 batch,
                 ev,
                 THREAT_INTEL_RULE["id"],
-                level,
-                "Threat-intelligence indicator matched",
+                matched_level["level"],
+                THREAT_INTEL_RULE["title"],
                 source_ip,
-                "Local indicator match; ATT&CK=not-applicable",
+                THREAT_INTEL_RULE["evidence"],
                 alert_sink=save,
                 threat_intel_matches=threat_intel_matches,
-                alert_confidence=(
-                    "high"
-                    if confidence >= 80
-                    else "medium"
-                    if confidence >= 50
-                    else "low"
-                ),
+                alert_confidence=matched_level["id"],
             )
     window_fired = _correlate_windows_logon(batch, ev, alert_sink=save)
     if window_fired:

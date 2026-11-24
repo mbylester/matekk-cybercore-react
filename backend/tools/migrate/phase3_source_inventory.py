@@ -34,11 +34,14 @@ from tools.migrate.phase1_tactic_layout import (  # noqa: E402
     _load_attack_mapping,
     _md,
 )
+from tools.migrate.phase2_schema_normalization import _protected_fingerprint  # noqa: E402
 from tools.migrate.snapshot_fixture_matches import build_snapshot  # noqa: E402
 
 INVENTORY_PATH = BACKEND_ROOT / "tools" / "migrate" / "phase3_source_inventory.json"
 INVENTORY_REPORT_PATH = REPO_ROOT / "reports" / "source_inventory.md"
 FIXTURE_BASELINE_PATH = REPO_ROOT / "reports" / "fixture_match_baseline.json"
+PHASE5_BASELINE_PATH = BACKEND_ROOT / "tools" / "migrate" / "phase5_promotion.json"
+PHASE5_FIXTURE_BASELINE_PATH = REPO_ROOT / "reports" / "phase5_fixture_match_baseline.json"
 
 PYTHON_RULES_PATH = BACKEND_ROOT / "app" / "rules" / "rule.py"
 YAML_CORRELATIONS_PATH = BACKEND_ROOT / "app" / "rules" / "correlation_rules.yml"
@@ -521,13 +524,27 @@ def _counts(entries: list[dict[str, Any]]) -> dict[str, Any]:
     return counts
 
 
-def _verify_sigma_baseline() -> tuple[dict[str, int], str, int]:
+def _sigma_rules_rel(path: str) -> str:
+    prefix = "backend/app/rules/sigma/"
+    return path[len(prefix) :] if path.startswith(prefix) else path
+
+
+def _phase5_state() -> dict[str, Any] | None:
+    if not PHASE5_BASELINE_PATH.exists():
+        return None
+    return json.loads(PHASE5_BASELINE_PATH.read_text(encoding="utf-8"))
+
+
+def _verify_sigma_baseline(post_promotion: bool = False) -> tuple[dict[str, int], str, int]:
     if not BASELINE_PATH.exists():
         raise RuntimeError(f"missing Phase 1 baseline: {BASELINE_PATH}")
     baseline = json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
     baseline_by_id = {
         int(entry["rule_id"]): entry for entry in baseline.get("rules", [])
     }
+    phase5 = _phase5_state() if post_promotion else None
+    if post_promotion and phase5 is None:
+        raise RuntimeError(f"missing Phase 5 baseline: {PHASE5_BASELINE_PATH}")
     current = _current_rules()
     if set(current) != set(baseline_by_id):
         raise RuntimeError("curated Sigma rule ID set changed since Phase 1")
@@ -546,23 +563,44 @@ def _verify_sigma_baseline() -> tuple[dict[str, int], str, int]:
         + sigma_counts["quarantined"]
     ):
         raise RuntimeError(f"Sigma reconciliation count mismatch: {sigma_counts}")
+    promoted_rules = phase5.get("promoted", {}) if phase5 else {}
     for rule_id, (_path, data) in current.items():
         expected = baseline_by_id[rule_id]
+        expected_rel = expected["target_path"]
+        promoted = promoted_rules.get(str(rule_id))
+        if promoted:
+            expected_rel = _sigma_rules_rel(promoted["path"])
+            if _protected_fingerprint(data) != promoted["protected_fingerprint"]:
+                raise RuntimeError(f"promoted rule {rule_id} logic or severity changed")
+            if data.get("test_events") != promoted["test_events"]:
+                raise RuntimeError(f"promoted rule {rule_id} test events changed")
         actual_path = _path.relative_to(RULES_ROOT).as_posix()
-        if actual_path != expected["target_path"]:
+        if actual_path != expected_rel:
             raise RuntimeError(
-                f"Sigma rule {rule_id}: path {actual_path} != {expected['target_path']}"
+                f"Sigma rule {rule_id}: path {actual_path} != {expected_rel}"
             )
 
-    if not FIXTURE_BASELINE_PATH.exists():
-        raise RuntimeError(f"missing fixture baseline: {FIXTURE_BASELINE_PATH}")
-    expected_snapshot = json.loads(
-        FIXTURE_BASELINE_PATH.read_text(encoding="utf-8")
+    fixture_path = (
+        PHASE5_FIXTURE_BASELINE_PATH if phase5 else FIXTURE_BASELINE_PATH
     )
+    if not fixture_path.exists():
+        raise RuntimeError(f"missing fixture baseline: {fixture_path}")
+    fixture_text = fixture_path.read_text(encoding="utf-8")
+    if phase5:
+        expected_fixture_hash = phase5.get("fixture_baseline", {}).get("sha256")
+        if _sha256_text(fixture_text) != expected_fixture_hash:
+            raise RuntimeError("Phase 5 fixture baseline changed")
+    expected_snapshot = json.loads(fixture_text)
     snapshot = build_snapshot()
     if snapshot != expected_snapshot:
         raise RuntimeError("fixture match snapshot changed during Phase 3")
     fixture_hash = _sha256_json(snapshot)
+    if phase5:
+        expected_sigma = phase5.get("sigma_baseline", {})
+        if {key: expected_sigma.get(key) for key in sigma_counts} != sigma_counts:
+            raise RuntimeError("Phase 5 Sigma baseline counts changed")
+        if expected_sigma.get("fixture_match_sha256") != fixture_hash:
+            raise RuntimeError("Phase 5 fixture match snapshot changed")
 
     from app.rules.sigma_loader import load_sigma_rules  # noqa: PLC0415
 
@@ -570,6 +608,8 @@ def _verify_sigma_baseline() -> tuple[dict[str, int], str, int]:
     loaded = len(load_sigma_rules())
     if loaded != len(current):
         raise RuntimeError(f"loader returned {loaded} rules, expected {len(current)}")
+    if phase5 and phase5.get("sigma_baseline", {}).get("loaded") != loaded:
+        raise RuntimeError("Phase 5 curated rule load count changed")
     return sigma_counts, fixture_hash, loaded
 
 
@@ -848,12 +888,22 @@ def main() -> int:
             + counts.get("quarantined", 0)
         ):
             raise RuntimeError("Phase 3 reconciliation invariant failed")
-        sigma_counts, fixture_hash, loaded = _verify_sigma_baseline()
-        expected_sigma = dict(previous.get("sigma_baseline", {}))
+        phase5 = _phase5_state()
+        if phase5 is None:
+            raise RuntimeError(f"missing Phase 5 baseline: {PHASE5_BASELINE_PATH}")
+        sigma_counts, fixture_hash, loaded = _verify_sigma_baseline(
+            post_promotion=True
+        )
+        archived_sigma = dict(previous.get("sigma_baseline", {}))
+        if {key: archived_sigma.get(key) for key in sigma_counts} != sigma_counts:
+            raise RuntimeError("archived Phase 3 Sigma counts changed")
+        if archived_sigma.get("loaded") != loaded:
+            raise RuntimeError("archived Phase 3 curated load count changed")
+        expected_sigma = dict(phase5.get("sigma_baseline", {}))
         if expected_sigma.pop("fixture_match_sha256", None) != fixture_hash:
-            raise RuntimeError("Phase 3 fixture baseline changed")
+            raise RuntimeError("Phase 5 fixture baseline changed")
         if expected_sigma != {**sigma_counts, "loaded": loaded}:
-            raise RuntimeError("curated Sigma baseline changed")
+            raise RuntimeError("curated Sigma baseline changed after promotion")
         for path, text in (
             (INVENTORY_PATH, _json_text(previous)),
             (INVENTORY_REPORT_PATH, _write_report(previous)),

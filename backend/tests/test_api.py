@@ -534,7 +534,7 @@ def test_detection_engine_matches_normalized_sysmon_file_event(monkeypatch):
     assert saved[0][3:6] == (3002, 12, "Critical system file changed")
     assert "Rule=Critical system file changed" in saved[0][7]
     assert "file_path=/etc/passwd" in saved[0][7]
-    assert "MITRE=unmapped" in saved[0][7]
+    assert "MITRE=T1098" in saved[0][7]
 
 
 def test_normalize_event_parses_naive_iso_timestamp_as_utc():

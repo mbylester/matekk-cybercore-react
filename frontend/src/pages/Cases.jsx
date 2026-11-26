@@ -195,7 +195,7 @@ export default function Cases({ onOpenPalette }) {
     (selected.alerts || []).forEach(alert => push({
       id: `alert-${alert.id}`, kind: "alert", category: "alerts", title: `Alert #${alert.id} recorded`,
       description: `${alert.title || "Detection rule matched"} · ${alert.severity || "Severity not recorded"} · ${alert.status || "Status not recorded"}`,
-      timestamp: alert.createdAt, alertId: alert.id, actor: "Detection pipeline"
+      timestamp: alert.createdAt, alertId: alert.id, actor: "Detection pipeline", linkedAlert: alert
     }));
     history.forEach(item => {
       const details = item.details || {};
@@ -668,6 +668,15 @@ export default function Cases({ onOpenPalette }) {
                       <Box sx={{ minWidth: 0 }}>
                         <Typography sx={{ fontSize: 12, fontWeight: 700, textTransform: "capitalize" }}>{item.title}</Typography>
                         {item.description && <Typography sx={{ mt: 0.35, fontSize: 11, color: colors.textDim, overflowWrap: "anywhere" }}>{item.description}</Typography>}
+                        {item.linkedAlert && (
+                          <Stack direction="row" gap={0.6} flexWrap="wrap" sx={{ mt: 0.65 }}>
+                            <Chip size="small" variant="outlined" label={`Host · ${item.linkedAlert.hostname || "Not recorded"}`} />
+                            <Chip size="small" variant="outlined" label={`Source · ${item.linkedAlert.source_ip || "Not recorded"}`} />
+                            <Chip size="small" variant="outlined" label={`Target · ${item.linkedAlert.target_ip || "Not recorded"}`} />
+                            <Chip size="small" variant="outlined" color="info" label={`ATT&CK · ${item.linkedAlert.mitre_technique || "Not mapped"}`} />
+                            {item.linkedAlert.event_id && <Chip size="small" variant="outlined" label={`Event · ${item.linkedAlert.event_id}`} />}
+                          </Stack>
+                        )}
                         <Typography sx={{ mt: 0.45, fontSize: 10, color: colors.textFaint }}>{item.actor} · {item.timestamp ? new Date(item.timestamp).toLocaleString() : "Time not recorded"}</Typography>
                       </Box>
                       {item.alertId && <Button component={RouterLink} to={`/alerts?id=${encodeURIComponent(item.alertId)}`} size="small" sx={{ flexShrink: 0, minWidth: 0 }}>Open alert</Button>}

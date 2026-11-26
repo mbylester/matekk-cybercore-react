@@ -22,7 +22,8 @@ export default function NetworkMap({ nodes, links, flowLinks = [], onSelect, sel
           const b = Array.isArray(link) ? link[1] : link.to;
           const n1 = byId[a], n2 = byId[b];
           if (!n1 || !n2) return null;
-          return <line key={i} x1={n1.x} y1={n1.y} x2={n2.x} y2={n2.y} stroke={link.relation === "co-observed" ? "rgba(167,159,201,0.38)" : "rgba(167,159,201,0.58)"} strokeWidth={link.relation === "co-observed" ? "0.4" : "0.55"} strokeDasharray={link.relation === "co-observed" ? "1.2 1" : undefined} />;
+          const dashed = link.relation === "co-observed" || link.relation === "neighbor";
+          return <line key={i} x1={n1.x} y1={n1.y} x2={n2.x} y2={n2.y} stroke={link.relation === "neighbor" ? colors.ok : dashed ? "rgba(167,159,201,0.38)" : "rgba(167,159,201,0.58)"} strokeWidth={dashed ? "0.4" : "0.55"} strokeDasharray={dashed ? "1.2 1" : undefined} />;
         })}
         {flowLinks.map(({ from, to, count }, i) => {
           const source = byId[from], target = byId[to];

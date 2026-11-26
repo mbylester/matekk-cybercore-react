@@ -54,9 +54,10 @@ function compact(value, max = 18) {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
-function createAlertGraph(alerts, techniques) {
+function createAlertGraph(alerts, techniques, inventory) {
   const recent = alerts.slice(0, 60);
   const hostRows = new Map();
+  const neighborRows = new Map();
   const sourceRows = new Map();
   const targetRows = new Map();
   const techniqueRows = new Map();
@@ -134,13 +135,47 @@ function createAlertGraph(alerts, techniques) {
     }
   }
 
+  const snapshotAvailable = inventory?.available === true;
+  const collectorHostname = snapshotAvailable ? inventory.collector_hostname : null;
+  const neighbors = snapshotAvailable && Array.isArray(inventory.devices) ? inventory.devices : [];
+  let collectorId = null;
+  if (collectorHostname) {
+    collectorId = `host:${collectorHostname}`;
+    const collector = hostRows.get(collectorId) || {
+      id: collectorId, kind: "core", label: compact(collectorHostname, 15), name: collectorHostname,
+      x: 68, y: 20, alerts: []
+    };
+    collector.inventoryCollector = true;
+    hostRows.set(collectorId, collector);
+  }
+  for (const device of neighbors) {
+    if (!device?.ip) continue;
+    const hostMatch = device.hostname && hostRows.get(`host:${device.hostname}`);
+    const targetMatch = targetRows.get(`target:${device.ip}`);
+    const matchingNode = targetMatch || hostMatch;
+    if (matchingNode) {
+      matchingNode.networkNeighbor = device;
+      if (collectorId && collectorId !== matchingNode.id) addEdge(collectorId, matchingNode.id, "neighbor");
+      continue;
+    }
+    const id = `neighbor:${device.ip}`;
+    const node = neighborRows.get(id) || {
+      id, kind: "neighbor", label: compact(device.hostname || device.ip, 15),
+      name: device.hostname || device.ip, ip: device.ip, x: 29, y: 20, alerts: [],
+      networkNeighbor: device
+    };
+    neighborRows.set(id, node);
+    if (collectorId) addEdge(collectorId, id, "neighbor");
+  }
+
   const place = (rows, x) => [...rows.values()].sort((a, b) => b.alerts.length - a.alerts.length).slice(0, 7)
     .map((node, index, all) => ({ ...node, x, y: all.length === 1 ? 50 : 12 + index * (76 / (all.length - 1)) }));
   const nodes = [
-    ...place(sourceRows, 13),
-    ...place(targetRows, 38),
-    ...place(hostRows, 63),
-    ...place(techniqueRows, 88)
+    ...place(sourceRows, 10),
+    ...place(neighborRows, 29),
+    ...place(targetRows, 48),
+    ...place(hostRows, 68),
+    ...place(techniqueRows, 89)
   ];
   const included = new Set(nodes.map(node => node.id));
   const links = [...edges.values()].filter(edge => included.has(edge.from) && included.has(edge.to));
@@ -150,6 +185,8 @@ function createAlertGraph(alerts, techniques) {
 
 export default function ThreatMap({ onOpenPalette }) {
   const [alerts, setAlerts] = useState([]);
+  const [inventory, setInventory] = useState({ available: false, devices: [] });
+  const [inventoryError, setInventoryError] = useState("");
   const [techniques, setTechniques] = useState(new Map());
   const [tab, setTab] = useState(0);
   const [selectedNode, setSelectedNode] = useState(null);
@@ -187,12 +224,28 @@ export default function ThreatMap({ onOpenPalette }) {
   }, [load]);
 
   useEffect(() => {
+    let active = true;
+    const refreshInventory = () => api.networkInventory()
+      .then(data => {
+        if (!active) return;
+        setInventory(data || { available: false, devices: [] });
+        setInventoryError("");
+      })
+      .catch(requestError => {
+        if (active) setInventoryError(requestError instanceof Error ? requestError.message : "Network inventory is unavailable.");
+      });
+    refreshInventory();
+    const interval = setInterval(refreshInventory, 30000);
+    return () => { active = false; clearInterval(interval); };
+  }, []);
+
+  useEffect(() => {
     if (!alertCreated) return undefined;
     const refresh = setTimeout(() => load(), 100);
     return () => clearTimeout(refresh);
   }, [alertCreated, load]);
 
-  const graph = useMemo(() => createAlertGraph(alerts, techniques), [alerts, techniques]);
+  const graph = useMemo(() => createAlertGraph(alerts, techniques, inventory), [alerts, techniques, inventory]);
   const selected = selectedNode ? graph.nodes.find(node => node.id === selectedNode.id) : null;
   const uniqueSources = new Set(alerts.map(alert => alert.sourceIp).filter(Boolean));
   const uniqueTargets = new Set(alerts.map(alert => alert.targetIp).filter(Boolean));
@@ -206,7 +259,7 @@ export default function ThreatMap({ onOpenPalette }) {
   return (
     <Layout title="Threat Map" subtitle="Observed alert paths, affected hosts, and ATT&CK mappings" connected={connected} onOpenPalette={onOpenPalette}>
       <DataSourceNotice>
-        Map nodes and relationships come only from recorded, non-synthetic alerts and fields on each alert. Moving dots require both source and destination IPs. Dotted links mean a source and host appeared together in an alert with no destination IP recorded. Rule matches are investigation leads, not confirmed attacks; this view does not infer attacker geography.
+        Alert nodes use recorded, non-synthetic detections. Green neighbor nodes come from the passive Windows neighbor-table snapshot and connect only to its named collector or an exact matching alert host/IP. Moving dots require a recent recorded source and destination IP pair. These relationships do not prove malicious activity or a complete network route.
       </DataSourceNotice>
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
@@ -272,7 +325,7 @@ export default function ThreatMap({ onOpenPalette }) {
       {tab === 1 && (
         <Grid container spacing={2} sx={{ mb: 2.5 }}>
           <Grid item xs={12} lg={8}>
-            <Panel source="recorded" title="Observed alert topology" meta={`Refreshes every 5s · ${graph.nodes.length} nodes · ${graph.links.length} recorded relationships`}>
+            <Panel source="recorded" title="Observed alert topology" meta={`Alerts refresh every 5s · neighbor snapshot ${inventory.available && inventory.snapshot_at ? formatTimestamp(inventory.snapshot_at) : "unavailable"} · ${graph.nodes.length} nodes`}>
               {graph.nodes.length ? <NetworkMap nodes={graph.nodes} links={graph.links} flowLinks={graph.flowLinks} onSelect={setSelectedNode} selectedId={selected?.id} /> : (
                 <Box sx={{ height: 360, display: "grid", placeItems: "center", border: `1px solid ${colors.panelBorder}`, borderRadius: "12px" }}>
                   <Typography sx={{ color: colors.textFaint, fontSize: 12, textAlign: "center", px: 2 }}>Topology will appear when recorded alerts include host or ATT&CK context. No links are invented for missing fields.</Typography>
@@ -284,12 +337,16 @@ export default function ThreatMap({ onOpenPalette }) {
                     <Box>
                       <Typography sx={{ fontSize: 13, fontWeight: 700 }}>{selected.name}</Typography>
                       <Typography sx={{ fontSize: 11, color: colors.textFaint, mt: 0.25 }}>
-                        {selected.kind === "hostile" ? "Observed source IP" : selected.kind === "destination" ? "Observed destination IP" : selected.kind === "technique" ? `ATT&CK technique · ${selected.techniqueId}` : "Affected host"}
+                        {selected.kind === "hostile" ? "Observed source IP" : selected.kind === "destination" ? "Observed destination IP" : selected.kind === "technique" ? `ATT&CK technique · ${selected.techniqueId}` : selected.kind === "neighbor" ? "Passive network neighbor" : selected.inventoryCollector ? "Neighbor-table collector host" : "Affected host"}
                         {selected.ip ? ` · ${selected.ip}` : ""} · {selected.alerts.length} linked alert{selected.alerts.length === 1 ? "" : "s"}
                       </Typography>
                     </Box>
                     {selected.techniqueId && <Button component="a" href={`https://attack.mitre.org/techniques/${selected.techniqueId.replace(".", "/")}/`} target="_blank" rel="noreferrer" size="small">ATT&CK page</Button>}
                   </Stack>
+                  {selected.networkNeighbor && <Typography sx={{ mt: 0.8, fontSize: 10.5, color: colors.textFaint, overflowWrap: "anywhere" }}>
+                    Neighbor snapshot · {selected.networkNeighbor.state || "state unknown"} · MAC {selected.networkNeighbor.mac || "not recorded"} · {selected.networkNeighbor.vendor || "vendor unknown"} · {selected.networkNeighbor.interface || "interface not recorded"}
+                  </Typography>}
+                  {selected.inventoryCollector && inventory.snapshot_at && <Typography sx={{ mt: 0.5, fontSize: 10.5, color: colors.textFaint }}>Snapshot recorded {formatTimestamp(inventory.snapshot_at)}</Typography>}
                   <Stack gap={0.7} sx={{ mt: 1, maxHeight: 220, overflowY: "auto" }}>
                     {selected.alerts.slice(0, 8).map(alert => <Box key={alert.id} component={RouterLink} to={`/alerts?id=${encodeURIComponent(alert.id)}`} sx={{ p: 0.9, borderRadius: 1, border: `1px solid ${colors.panelBorder}`, color: "inherit", textDecoration: "none", "&:hover": { borderColor: colors.accent } }}>
                       <Typography sx={{ fontSize: 10.5, fontWeight: 700 }}>Alert {alert.id} · {formatTimestamp(alert.timestamp)}</Typography>
@@ -299,8 +356,8 @@ export default function ThreatMap({ onOpenPalette }) {
                 </Box>
               ) : <Typography sx={{ fontSize: 11.5, color: colors.textFaint, mt: 1 }}>Select a recorded source, host, or ATT&CK node to inspect the linked alerts.</Typography>}
               <Stack direction="row" gap={1.2} flexWrap="wrap" sx={{ mt: 1 }}>
-                {[[colors.crit, "Source IP"], [colors.accent2, "Destination IP"], [colors.accent, "Host"], [colors.warn, "ATT&CK"]].map(([color, label]) => <Stack key={label} direction="row" gap={0.5} alignItems="center"><Box sx={{ width: 7, height: 7, borderRadius: "50%", bgcolor: color }} /><Typography sx={{ fontSize: 10, color: colors.textFaint }}>{label}</Typography></Stack>)}
-                <Typography sx={{ fontSize: 10, color: colors.textFaint }}>Solid = fields co-recorded in an alert · dashed = co-observed without a complete IP pair</Typography>
+                {[[colors.crit, "Source IP"], [colors.accent2, "Destination IP"], [colors.accent, "Host"], [colors.warn, "ATT&CK"], [colors.ok, "Neighbor inventory"]].map(([color, label]) => <Stack key={label} direction="row" gap={0.5} alignItems="center"><Box sx={{ width: 7, height: 7, borderRadius: "50%", bgcolor: color }} /><Typography sx={{ fontSize: 10, color: colors.textFaint }}>{label}</Typography></Stack>)}
+                <Typography sx={{ fontSize: 10, color: colors.textFaint }}>Solid = fields co-recorded in an alert · dashed = neighbor snapshot or co-observation</Typography>
               </Stack>
               <Typography sx={{ mt: 0.6, fontSize: 10.5, color: graph.flowLinks.length ? colors.crit : colors.textFaint }}>
                 {graph.flowLinks.length
@@ -310,8 +367,10 @@ export default function ThreatMap({ onOpenPalette }) {
             </Panel>
           </Grid>
           <Grid item xs={12} lg={4}>
-            <Panel title="Telemetry feed" meta={connected ? "Connected" : "Reconnecting"}><LiveFeed lines={lines} height={360} />
-              <Typography sx={{ mt: 1, fontSize: 10.5, color: colors.textFaint }}>Live feed entries do not become topology nodes until stored as non-synthetic alerts.</Typography>
+            <Panel title="Telemetry & inventory" meta={connected ? "Alert feed connected" : "Alert feed reconnecting"}><LiveFeed lines={lines} height={330} />
+              <Typography sx={{ mt: 1, fontSize: 10.5, color: colors.textFaint }}>Alert data refreshes every 5 seconds. The passive neighbor snapshot refreshes every 30 seconds.</Typography>
+              {inventoryError && <Alert severity="warning" sx={{ mt: 1 }}>{inventoryError}</Alert>}
+              {!inventory.available && !inventoryError && <Typography sx={{ mt: 1, fontSize: 10.5, color: colors.textFaint }}>No neighbor snapshot is available. Alert-based topology remains active; local neighbor nodes appear after the Windows collector records a snapshot.</Typography>}
             </Panel>
             <Alert severity="info" sx={{ mt: 1.5 }}>
               Links show fields shared by recorded alerts. A missing source IP stays unlinked; the diagram does not claim a verified network route.

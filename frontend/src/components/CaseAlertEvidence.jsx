@@ -71,6 +71,8 @@ export default function CaseAlertEvidence({ alertId }) {
                 ["Event source", alert.source || "Not recorded"],
                 ["Event ID", alert.event_id || "Not recorded"],
                 ["Hostname", alert.hostname || "Not recorded"],
+                ["Source IP", alert.source_ip || "Not recorded"],
+                ["Target IP", alert.target_ip || "Not recorded"],
                 ["Event time", alert.matched_events?.at(-1)?.event_time || alert.ts || "Not recorded"]
               ].map(([label, value]) => <Box key={label} sx={{ p: 0.8, borderRadius: 1, bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
                 <Typography sx={{ fontSize: 9, color: colors.textFaint, textTransform: "uppercase", fontWeight: 800 }}>{label}</Typography>

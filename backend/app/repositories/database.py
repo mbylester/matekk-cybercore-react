@@ -241,6 +241,41 @@ def _case_number(case_id: str) -> Optional[int]:
     return value if value > 0 else None
 
 
+def _serialize_case_alert(alert: DetectionAlert) -> dict:
+    matched_fields = alert.matched_fields or {}
+    matched_events = alert.matched_events or []
+    latest_event = next(
+        (event for event in reversed(matched_events) if isinstance(event, dict)),
+        {},
+    )
+    source_ip = alert.source_ip or latest_event.get("source_ip") or next((
+        matched_fields.get(key) for key in (
+            "source_ip", "src_ip", "SourceIp", "SourceAddress",
+            "SourceNetworkAddress", "IpAddress",
+        ) if matched_fields.get(key)
+    ), None)
+    target_ip = next((value for value in (
+        latest_event.get("target_ip"), matched_fields.get("destination_ip"),
+        matched_fields.get("dst_ip"), matched_fields.get("DestinationIp"),
+        matched_fields.get("DestinationAddress"), latest_event.get("host_ip"),
+        matched_fields.get("host_ip"),
+    ) if value), None)
+    return {
+        "id": str(alert.id),
+        "rule_id": alert.rule_id,
+        "mitre_technique": alert.mitre_technique,
+        "title": alert.description,
+        "status": alert.status,
+        "severity": _severity(alert.level),
+        "createdAt": alert.ts.isoformat(),
+        "hostname": alert.hostname or latest_event.get("hostname"),
+        "source_ip": source_ip,
+        "target_ip": target_ip,
+        "event_id": alert.event_id or latest_event.get("event_id") or latest_event.get("EventID"),
+        "source": latest_event.get("source_type") or latest_event.get("source"),
+    }
+
+
 def _serialize_case(case: Case) -> dict:
     opened = case.created_at
     if opened.tzinfo is not None:
@@ -268,15 +303,7 @@ def _serialize_case(case: Case) -> dict:
             )
         ],
         "alerts": [
-            {
-                "id": str(alert.id),
-                "rule_id": alert.rule_id,
-                "mitre_technique": alert.mitre_technique,
-                "title": alert.description,
-                "status": alert.status,
-                "severity": _severity(alert.level),
-                "createdAt": alert.ts.isoformat(),
-            }
+            _serialize_case_alert(alert)
             for alert in sorted(case.alerts, key=lambda item: item.id, reverse=True)
         ],
         "evidence": [

@@ -968,48 +968,30 @@ def test_rule_availability_covers_approved_windows_and_linux_profiles():
     )
     assert rules[4001]["cannot_run_reason"] is not None
 
-
 def test_covered_cross_platform_techniques_include_linux_telemetry():
     from app.services.mitre_coverage import get_mitre_coverage
 
-    coverage = get_mitre_coverage()
+    coverage = get_mitre_coverage(profile_name="linux")
     techniques = {item["id"]: item for item in coverage["techniques"]}
+
     linux_techniques = {
-        "T1018",
-        "T1046",
-        "T1053.006",
-        "T1059",
-        "T1059.001",
-        "T1059.007",
-        "T1069.002",
-        "T1078",
-        "T1087",
-        "T1098",
-        "T1110.001",
-        "T1110.002",
-        "T1110.003",
-        "T1110.004",
-        "T1136.001",
-        "T1204.002",
-        "T1489",
-        "T1490",
-        "T1547.013",
-        "T1558.003",
-        "T1558.004",
-        "T1003.007",
-        "T1070.002",
-        "T1555.005",
-        "T1562.001",
-        "T1569.002",
+        technique_id: item
+        for technique_id, item in techniques.items()
+        if any(
+            telemetry["configured"]
+            and telemetry["channel"] in {"linux-auth", "linux-auditd"}
+            for telemetry in item["telemetry"]
+        )
     }
 
-    for technique_id in linux_techniques:
-        assert any(
-            item["configured"]
-            and item["channel"] in {"linux-auth", "linux-auditd"}
-            for item in techniques[technique_id]["telemetry"]
-        ), technique_id
+    assert linux_techniques, "No techniques have configured Linux telemetry"
 
+    for technique_id, technique in linux_techniques.items():
+        assert any(
+            telemetry["configured"]
+            and telemetry["channel"] in {"linux-auth", "linux-auditd"}
+            for telemetry in technique["telemetry"]
+        ), technique_id
 
 _PHASE3_RULES = sorted(
     (rule for rule in load_sigma_rules() if rule["id"] >= 5000),

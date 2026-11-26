@@ -8468,6 +8468,42 @@ events:
     source: firewall
     source_type: firewall
     log: ENDPOINT_CFG_READ env_key_probe=false
+  phase3.6023.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: FALCO_EDR rule='VDSO Memory Mapping Modification' output=FALCO_VDSO_HIJACK vdso_write=true
+  phase3.6023.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: FALCO_EDR rule='Standard Elf Exec' vdso_write=false
+  phase3.6024.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: FALCO_EDR rule='Securityd Memory Read' output=FALCO_SECURITYD_MEM proc_mem_read=true
+  phase3.6024.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: FALCO_EDR rule='Normal Auth Check' proc_mem_read=false
+  phase3.6025.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: FALCO_EDR rule='Process Signal Trap' output=FALCO_IGNORE_INTERRUPT signal_trap_evasion=true
+  phase3.6025.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: FALCO_EDR rule='Normal Exit' signal_trap_evasion=false
 version: 1
 description: Synthetic normalized events for Sigma unit tests, including benign 
   near misses; not attack-validation evidence.

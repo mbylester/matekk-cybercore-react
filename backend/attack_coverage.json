@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-23",
+  "generated_at": "2026-11-26",
   "attack_version": "16",
   "domain": "enterprise-attack",
   "description": "Rule mappings from the live rule catalog. Coverage state also requires referenced tests and configured collector telemetry.",
@@ -5566,6 +5566,33 @@
       ]
     },
     {
+      "id": 6023,
+      "name": "Falco eBPF VDSO Memory Hijacking Detected",
+      "mitre": "T1055.014",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6024,
+      "name": "Falco eBPF Securityd or Keyring Process Memory Credential Read",
+      "mitre": "T1555.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6025,
+      "name": "Falco eBPF Process Signal Interrupt Evasion Detected",
+      "mitre": "T1564.011",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
       "id": 9201,
       "name": "Office execution followed by download and scheduled task",
       "mitre": "T1053.005",
@@ -6383,18 +6410,18 @@
     }
   ],
   "summary": {
-    "total_rules": 594,
-    "unique_techniques": 474,
+    "total_rules": 597,
+    "unique_techniques": 477,
     "total_techniques": 625,
-    "mapped_rules": 592,
+    "mapped_rules": 595,
     "unmapped_rules": 2,
     "invalid_mappings": [],
-    "covered": 346,
+    "covered": 349,
     "telemetry_only": 0,
     "neither": 0,
-    "claimed_covered": 446,
-    "test_referenced_covered": 346,
-    "validated_covered": 346,
+    "claimed_covered": 449,
+    "test_referenced_covered": 349,
+    "validated_covered": 349,
     "attack_validated": 0,
     "independently_validated_covered": 0,
     "out_of_scope": 80,
@@ -6403,17 +6430,17 @@
       "telemetry_only": 0,
       "rule_without_test": 1,
       "partial": 99,
-      "covered": 346,
-      "telemetry_unassessed": 99,
+      "covered": 349,
+      "telemetry_unassessed": 96,
       "not_applicable": 80
     },
     "by_status": {
-      "fully_covered": 346,
+      "fully_covered": 349,
       "partial": 99,
       "rule_only": 0,
       "telemetry_only": 0,
       "test_missing": 1,
-      "gap": 99,
+      "gap": 96,
       "not_applicable": 80
     },
     "by_tactic": {
@@ -6437,17 +6464,17 @@
         "total": 64,
         "out_of_scope": 0,
         "in_scope_total": 64,
-        "claimed_covered": 56,
-        "validated_covered": 48,
-        "fully_covered_percentage": 75.0
+        "claimed_covered": 57,
+        "validated_covered": 49,
+        "fully_covered_percentage": 76.6
       },
       "defense-evasion": {
         "total": 191,
         "out_of_scope": 0,
         "in_scope_total": 191,
-        "claimed_covered": 153,
-        "validated_covered": 116,
-        "fully_covered_percentage": 60.7
+        "claimed_covered": 155,
+        "validated_covered": 118,
+        "fully_covered_percentage": 61.8
       },
       "discovery": {
         "total": 46,
@@ -6509,9 +6536,9 @@
         "total": 104,
         "out_of_scope": 0,
         "in_scope_total": 104,
-        "claimed_covered": 86,
-        "validated_covered": 40,
-        "fully_covered_percentage": 38.5
+        "claimed_covered": 87,
+        "validated_covered": 41,
+        "fully_covered_percentage": 39.4
       },
       "reconnaissance": {
         "total": 44,

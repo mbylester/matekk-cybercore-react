@@ -3,7 +3,7 @@
     Enables Windows audit policies required for CyberCore collection detections:
     - EventID 4663 (Audit File System) for T1005 / T1025 / T1074
     - EventID 5145 (Audit Detailed File Share) for T1039
-    - EventID 6416 (Audit PNP Activity) for T1025
+    - EventID 6416 (Audit Plug and Play Events) for T1025
 #>
 param(
     [string[]]$AuditPaths = @("$env:SystemDrive\Users")
@@ -15,7 +15,7 @@ Write-Host "Enabling Windows audit subcategories for Collection telemetry..."
 auditpol /set /subcategory:"File System" /success:enable /failure:enable | Out-Null
 auditpol /set /subcategory:"Removable Storage" /success:enable /failure:enable | Out-Null
 auditpol /set /subcategory:"Detailed File Share" /success:enable /failure:enable | Out-Null
-auditpol /set /subcategory:"PNP Activity" /success:enable | Out-Null
+auditpol /set /subcategory:"Plug and Play Events" /success:enable | Out-Null
 
 foreach ($targetPath in $AuditPaths) {
     if (-not (Test-Path -LiteralPath $targetPath)) {

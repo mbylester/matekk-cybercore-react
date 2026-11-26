@@ -9,6 +9,7 @@ if str(COLLECTOR_DIR) not in sys.path:
 import poll_container_audit  # noqa: E402
 import poll_preattack_cti  # noqa: E402
 import watch_canary_honeypot  # noqa: E402
+import watch_falco  # noqa: E402
 
 
 def test_lookalike_domain_excludes_official_domains():
@@ -77,3 +78,14 @@ def test_docker_event_parser_maps_exec_oom_and_untrusted_image():
     )
     assert untrusted_ev is not None
     assert untrusted_ev["event_type"] == "container_untrusted_image"
+
+
+def test_falco_parser_and_sample_events():
+    ev = watch_falco.parse_falco_line(
+        '{"rule":"Read sensitive file untrusted","priority":"Warning","output":"cat /etc/shadow","tags":["T1555"],"output_fields":{"proc.cmdline":"cat /etc/shadow","fd.name":"/etc/shadow"},"time":"2026-11-26T06:15:21Z"}'
+    )
+    assert ev is not None
+    assert ev["source_type"] == "firewall"
+    assert ev["platform"] == "generic"
+    assert "FALCO_EDR" in ev["log"]
+    assert len(watch_falco.sample_events()) == 3

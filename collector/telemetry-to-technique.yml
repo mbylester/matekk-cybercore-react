@@ -2005,6 +2005,15 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
+- id: T1555.002
+  name: Securityd Memory
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
 - id: T1555.006
   name: Cloud Secrets Management Stores
   tactic: credential-access
@@ -2368,6 +2377,15 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
+- id: T1055.014
+  name: VDSO Hijacking
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
 - id: T1070
   name: Indicator Removal
   tactic: defense-evasion
@@ -3034,6 +3052,15 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
+- id: T1564.011
+  name: Ignore Process Interrupts
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
 - id: T1574
   name: Hijack Execution Flow
   tactic: defense-evasion

@@ -8473,7 +8473,8 @@ events:
     timestamp: 1800000000
     source: firewall
     source_type: firewall
-    log: FALCO_EDR rule='VDSO Memory Mapping Modification' output=FALCO_VDSO_HIJACK vdso_write=true
+    log: FALCO_EDR rule='VDSO Memory Mapping Modification' 
+      output=FALCO_VDSO_HIJACK vdso_write=true
   phase3.6023.negative:
     synthetic: true
     timestamp: 1800000000
@@ -8485,7 +8486,8 @@ events:
     timestamp: 1800000000
     source: firewall
     source_type: firewall
-    log: FALCO_EDR rule='Securityd Memory Read' output=FALCO_SECURITYD_MEM proc_mem_read=true
+    log: FALCO_EDR rule='Securityd Memory Read' output=FALCO_SECURITYD_MEM 
+      proc_mem_read=true
   phase3.6024.negative:
     synthetic: true
     timestamp: 1800000000
@@ -8497,7 +8499,8 @@ events:
     timestamp: 1800000000
     source: firewall
     source_type: firewall
-    log: FALCO_EDR rule='Process Signal Trap' output=FALCO_IGNORE_INTERRUPT signal_trap_evasion=true
+    log: FALCO_EDR rule='Process Signal Trap' output=FALCO_IGNORE_INTERRUPT 
+      signal_trap_evasion=true
   phase3.6025.negative:
     synthetic: true
     timestamp: 1800000000

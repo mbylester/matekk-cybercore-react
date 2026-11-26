@@ -3,7 +3,7 @@
     Enables Windows audit policies required for CyberCore collection detections:
     - EventID 4663 (Audit File System) for T1005 / T1025 / T1074
     - EventID 5145 (Audit Detailed File Share) for T1039
-    - EventID 6416 (Audit Plug and Play Events) for T1025
+    - EventID 6416 (Audit PNP Activity) for T1025
 #>
 param(
     [string[]]$AuditPaths = @("$env:SystemDrive\Users")

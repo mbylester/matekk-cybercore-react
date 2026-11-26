@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link as RouterLink, useSearchParams } from "react-router-dom";
 import {
   Alert as InlineAlert,
   Box,
@@ -61,6 +61,31 @@ function QueueMetric({ label, value, color }) {
       <Typography sx={{ mt: 0.4, fontSize: 24, color, fontWeight: 800 }}>{value}</Typography>
     </Paper>
   );
+}
+
+function sourceStatusLabel(status) {
+  return ({
+    healthy: "Receiving",
+    delayed: "Delayed",
+    degraded: "Field quality",
+    stale: "Stale",
+    silent: "No recent events",
+    unverified_sample_limit: "Unverified sample"
+  })[status] || "Unknown";
+}
+
+function sourceAge(seconds) {
+  if (!Number.isFinite(seconds)) return "no event in sample";
+  if (seconds < 60) return "just now";
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
+  return `${Math.floor(seconds / 86400)}d ago`;
+}
+
+function sourceStatusColor(status) {
+  if (status === "healthy") return "success";
+  if (["delayed", "degraded", "stale", "silent"].includes(status)) return "warning";
+  return "default";
 }
 
 function SignalOverview({ alerts, connected, updatedAt }) {
@@ -226,6 +251,7 @@ function toAlert(detection) {
     hasSourceIp: Boolean(String(resolvedSourceIp || "").trim()),
     eventId,
     sourceType,
+    channel: eventContext.channel || matchedFields.channel || matchedFields.Channel || null,
     target: detection.hostname,
     hostname: detection.hostname,
     severity,
@@ -244,6 +270,8 @@ function toAlert(detection) {
 
 export default function Alerts({ onOpenPalette }) {
   const [alerts, setAlerts] = useState([]);
+  const [telemetryHealth, setTelemetryHealth] = useState(null);
+  const [telemetryHealthError, setTelemetryHealthError] = useState("");
   const [selected, setSelected] = useState(null);
   const [params, setParams] = useSearchParams();
   const [loading, setLoading] = useState(true);
@@ -332,6 +360,22 @@ export default function Alerts({ onOpenPalette }) {
     api.cases()
       .then(setCaseOptions)
       .catch(err => setUpdatingError(err instanceof Error ? err.message : "Could not load cases."));
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const refreshHealth = () => api.detectionSourceHealth()
+      .then(data => {
+        if (!active) return;
+        setTelemetryHealth(data || null);
+        setTelemetryHealthError("");
+      })
+      .catch(err => {
+        if (active) setTelemetryHealthError(err instanceof Error ? err.message : "Telemetry health is unavailable.");
+      });
+    refreshHealth();
+    const interval = window.setInterval(refreshHealth, 15000);
+    return () => { active = false; window.clearInterval(interval); };
   }, []);
 
   useEffect(() => {
@@ -636,6 +680,40 @@ export default function Alerts({ onOpenPalette }) {
       {error && <InlineAlert severity="error" sx={{ mb: 2 }}>{error}</InlineAlert>}
       {updatingError && <InlineAlert severity="error" onClose={() => setUpdatingError("")} sx={{ mb: 2 }}>{updatingError}</InlineAlert>}
 
+      <Paper sx={{ p: 1.4, mb: 2, borderRadius: "12px", background: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
+        <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} gap={1}>
+          <Box>
+            <Typography sx={{ fontSize: 12.5, fontWeight: 750 }}>Telemetry freshness</Typography>
+            <Typography sx={{ mt: 0.25, fontSize: 10.5, color: colors.textFaint }}>
+              Health is inferred from backend event receipt across source families, not a direct collector heartbeat.
+            </Typography>
+          </Box>
+          <Button component={RouterLink} to="/operations" size="small" variant="outlined">Source health details</Button>
+        </Stack>
+        {telemetryHealthError && <InlineAlert severity="warning" sx={{ mt: 1 }}>{telemetryHealthError}</InlineAlert>}
+        {telemetryHealth?.sources?.length > 0 ? (
+          <Stack direction="row" gap={0.7} flexWrap="wrap" sx={{ mt: 1.1 }}>
+            {telemetryHealth.sources.map(source => (
+              <Chip
+                key={source.source_id}
+                size="small"
+                color={sourceStatusColor(source.status)}
+                variant={source.status === "healthy" ? "outlined" : "filled"}
+                label={`${source.label} · ${sourceStatusLabel(source.status)} · ${sourceAge(source.last_seen_age_seconds)}`}
+              />
+            ))}
+          </Stack>
+        ) : !telemetryHealthError && <Typography sx={{ mt: 0.8, fontSize: 10.5, color: colors.textFaint }}>Checking recent event receipt…</Typography>}
+        {telemetryHealth && <>
+          <Typography sx={{ mt: 0.8, fontSize: 10, color: colors.textFaint }}>
+            Source-family status and hostname completeness are aggregate samples{telemetryHealth.generated_at ? ` · updated ${new Date(telemetryHealth.generated_at).toLocaleTimeString()}` : ""}. Missing IPs are reported as absent from the stored event; current source-health metrics do not prove an IP was dropped by a collector.
+          </Typography>
+          {telemetryHealth.note && <InlineAlert severity={telemetryHealth.sample_truncated ? "warning" : "info"} sx={{ mt: 1, py: 0, "& .MuiAlert-message": { fontSize: 10.5 } }}>
+            {telemetryHealth.note}
+          </InlineAlert>}
+        </>}
+      </Paper>
+
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(4, minmax(0, 1fr))" }, gap: 1.2, mb: 2 }}>
         <QueueMetric label="Open alert groups" value={counts.open} color={colors.accent} />
         <QueueMetric label="Open critical groups" value={counts.critical} color={colors.crit} />
@@ -756,6 +834,7 @@ export default function Alerts({ onOpenPalette }) {
 
       <AlertDetailDrawer
         alert={selected}
+        telemetrySources={telemetryHealth?.sources || []}
         caseOptions={caseOptions}
         history={history}
         historyError={historyError}

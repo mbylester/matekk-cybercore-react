@@ -326,6 +326,30 @@ def run_source_health_check(*, now: datetime | None = None) -> list[dict[str, An
     )
 
 
+def get_source_health_snapshot(*, now: datetime | None = None) -> dict[str, Any]:
+    checked_at = now or datetime.now(timezone.utc)
+    stale_after_minutes, min_completeness, min_samples = _source_health_thresholds()
+    events, total_events = operations_repository.get_source_health_events(
+        checked_at - timedelta(hours=24)
+    )
+    snapshot = _source_health(
+        events,
+        total_events,
+        now=checked_at,
+        stale_after_minutes=stale_after_minutes,
+        min_field_completeness=min_completeness,
+        min_field_sample_count=min_samples,
+        delay_warning_seconds=_source_delay_warning_seconds(),
+    )
+    return {
+        "generated_at": checked_at.isoformat(),
+        **snapshot,
+        "active_alerts": operations_repository.get_source_health_alerts(
+            _expected_sources()
+        )["active"],
+    }
+
+
 def get_operations_dashboard(*, window_days: int = 30) -> dict[str, Any]:
     now = datetime.now(timezone.utc)
     cutoff = now - timedelta(days=window_days)

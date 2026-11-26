@@ -24,12 +24,27 @@ function displayValue(value) {
   return String(value);
 }
 
+function findTelemetrySource(alert, sources) {
+  const sourceType = String(alert.sourceType || "").toLowerCase();
+  const channel = String(alert.channel || "").toLowerCase();
+  let sourceId = null;
+  if (channel.includes("sysmon")) sourceId = "windows-sysmon";
+  else if (channel === "security") sourceId = "windows-security";
+  else if (channel.includes("powershell")) sourceId = "windows-powershell";
+  else if (channel === "system") sourceId = "windows-system";
+  else if (channel === "setup" || channel === "application") sourceId = "windows-events";
+  else if (sourceType === "auditd" || channel.includes("auditd")) sourceId = "linux-auditd";
+  else if (sourceType === "syslog" || ["auth", "authpriv", "linux-auth"].includes(channel)) sourceId = "linux-auth";
+  return sources.find(source => source.source_id === sourceId) || null;
+}
+
 export default function AlertDetailDrawer({
   alert,
   onClose,
   onStatusChange,
   onCaseChange,
   onCreateCase,
+  telemetrySources = [],
   relatedAlerts = [],
   onOpenRelatedAlert,
   caseOptions = [],
@@ -49,6 +64,8 @@ export default function AlertDetailDrawer({
   if (!alert) return null;
 
   const isClosed = alert.status === "closed";
+  const telemetrySource = findTelemetrySource(alert, telemetrySources);
+  const hostnameCompleteness = telemetrySource?.field_completeness_sampled?.hostname;
   const matchedFields = Object.entries(alert.matchedFields || {})
     .filter(([key]) => !/^(?:log|message|raw|raw_event)$/i.test(key));
   const correlation = getCorrelationSummary(alert.evidence);
@@ -99,6 +116,28 @@ export default function AlertDetailDrawer({
       <Typography sx={{ fontSize: 11.5, color: colors.textDim, mb: 2 }}>
         IP addresses are shown only when recorded in the matched event; missing addresses are not inferred.
       </Typography>
+      <Box sx={{ mb: 2.5, p: 1.2, borderRadius: "8px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
+        <Typography sx={{ fontSize: 10.5, fontWeight: 750, mb: 0.5 }}>Telemetry context</Typography>
+        {telemetrySource ? (
+          <>
+            <Typography sx={{ fontSize: 11, color: colors.textDim }}>
+              {telemetrySource.label}: {String(telemetrySource.status || "unknown").replaceAll("_", " ")} · last event {Number.isFinite(telemetrySource.last_seen_age_seconds) ? `${Math.floor(telemetrySource.last_seen_age_seconds / 60)}m ago` : "not observed in the current sample"} · {telemetrySource.events_sampled_24h} sampled events in 24h.
+            </Typography>
+            {!alert.hostname && Number.isFinite(hostnameCompleteness) && (
+              <Typography sx={{ mt: 0.45, fontSize: 10.5, color: colors.textFaint }}>
+                Host is missing from this event; hostname was present in {Math.round(hostnameCompleteness * 100)}% of this source family’s sampled events. This aggregate signal does not establish why this event lacks a host.
+              </Typography>
+            )}
+          </>
+        ) : (
+          <Typography sx={{ fontSize: 11, color: colors.textDim }}>No matching source-family health record is available for this event. Missing fields describe the stored event only.</Typography>
+        )}
+        {(!alert.sourceIp || !alert.targetIp) && (
+          <Typography sx={{ mt: 0.45, fontSize: 10.5, color: colors.textFaint }}>
+            {!alert.sourceIp && !alert.targetIp ? "Source and destination IPs are" : !alert.sourceIp ? "Source IP is" : "Destination IP is"} not recorded in this event. Current source-health metrics do not measure IP-field completeness, so collector loss cannot be confirmed here.
+          </Typography>
+        )}
+      </Box>
 
       <Divider sx={{ borderColor: colors.panelBorder, mb: 2 }} />
       <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 1 }}>

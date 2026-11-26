@@ -193,52 +193,26 @@ _TECHNIQUES = (
         "id": "T1110.002",
         "name": "Password Cracking",
         "tactic": "credential-access",
-        "test_cases": [
-            "test_ssh_bruteforce_requires_five_failures_within_sixty_seconds",
-            "test_ssh_failures_outside_sixty_seconds_do_not_complete_correlation",
-            "test_repeated_windows_failures_followed_by_same_user_success_alerts",
-            "test_few_mistyped_passwords_and_admin_logon_are_benign",
-            "test_repeated_windows_failures_outside_five_minutes_do_not_correlate",
-            "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
-        ],
-        "telemetry_alternatives": [
-            {"channel": "Security", "event_ids": ["4625", "4624"]},
-            {"channel": "linux-auth", "event_ids": ["*"]},
-        ],
+        "test_cases": [], 
+        "telemetry_alternatives": [], 
     },
     {
         "id": "T1110.003",
         "name": "Password Spraying",
         "tactic": "credential-access",
         "test_cases": [
-            "test_ssh_bruteforce_requires_five_failures_within_sixty_seconds",
-            "test_ssh_failures_outside_sixty_seconds_do_not_complete_correlation",
-            "test_repeated_windows_failures_followed_by_same_user_success_alerts",
-            "test_few_mistyped_passwords_and_admin_logon_are_benign",
-            "test_repeated_windows_failures_outside_five_minutes_do_not_correlate",
-            "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
-        ],
+            "test_windows_password_spray_requires_five_distinct_accounts",
+        ],    
         "telemetry_alternatives": [
-            {"channel": "Security", "event_ids": ["4625", "4624"]},
-            {"channel": "linux-auth", "event_ids": ["*"]},
+            {"channel": "Security", "event_ids": ["4625"]},
         ],
     },
     {
         "id": "T1110.004",
         "name": "Credential Stuffing",
         "tactic": "credential-access",
-        "test_cases": [
-            "test_ssh_bruteforce_requires_five_failures_within_sixty_seconds",
-            "test_ssh_failures_outside_sixty_seconds_do_not_complete_correlation",
-            "test_repeated_windows_failures_followed_by_same_user_success_alerts",
-            "test_few_mistyped_passwords_and_admin_logon_are_benign",
-            "test_repeated_windows_failures_outside_five_minutes_do_not_correlate",
-            "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
-        ],
-        "telemetry_alternatives": [
-            {"channel": "Security", "event_ids": ["4625", "4624"]},
-            {"channel": "linux-auth", "event_ids": ["*"]},
-        ],
+        "test_cases": [],
+        "telemetry_alternatives": [],
     },
     {
         "id": "T1059.003",
@@ -1396,12 +1370,8 @@ def compute_coverage(
     attack_ids = set(attack_reference)
     # Password attack sub-techniques share the same credential-access rule and
     # telemetry family, so treat them as equivalent for coverage scoring.
-    technique_aliases = {
-        "T1110.002": "T1110.001",
-        "T1110.003": "T1110.001",
-        "T1110.004": "T1110.001",
-    }
-
+    technique_aliases = {}
+    
     rules_by_technique: dict[str, list[dict[str, Any]]] = {}
     rule_inventory = []
     for rule in rules:

@@ -221,7 +221,13 @@ def test_detection_coverage_endpoint_reports_rules_tests_and_collection_state(
     response = client.get("/api/detection/coverage")
 
     assert response.status_code == 200
-    coverage = {item["id"]: item for item in response.json()["techniques"]}
+    report = response.json()
+    coverage = {item["id"]: item for item in report["techniques"]}
+    summary = report["summary"]
+    assert summary["in_scope_techniques"] == (
+        summary["total_techniques"] - summary["out_of_scope"]
+    )
+    assert summary["independently_validated_covered"] == summary["attack_validated"]
     assert coverage["T1059.001"]["covered"] is True
     assert coverage["T1059.001"]["rule_ids"] == [
         4102,
@@ -237,7 +243,7 @@ def test_detection_coverage_endpoint_reports_rules_tests_and_collection_state(
     assert 5170 in coverage["T1562.002"]["rule_ids"]
     assert coverage["T1562.002"]["has_tests"] is True
     assert "count" not in coverage["T1059.001"]
-    assert "Test references are not run-result evidence" in response.json()["note"]
+    assert "Test references are not run-result evidence" in report["note"]
 
 
 def test_controlled_detectability_check_reports_synthetic_rule_matches(

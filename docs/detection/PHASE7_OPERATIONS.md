@@ -45,30 +45,41 @@ existing lifecycle audit/history.
 
 ## Coverage and validation status
 
-The current runtime catalog is evaluated against the pinned ATT&CK Enterprise
-v14.1 reference. Its current summary is:
+Runtime snapshot: **2026-11-26**, Windows collector profile, pinned ATT&CK
+Enterprise v14.1 reference. “In scope” excludes techniques explicitly marked
+not applicable; test-referenced is catalog evidence, not independent efficacy
+evidence.
 
 | Measure | Current result |
 |---|---:|
-| Loaded unique rule IDs | 97 |
-| Rules mapped to a valid v14.1 technique | 95 |
-| Rules without a valid mapping | 2 |
-| Techniques with a mapped rule (claimed) | 65 / 625 |
-| Techniques with a rule, named test reference, and configured telemetry | 53 / 625 |
-| Techniques independently validated by a reviewed evaluation run | 0 / 625 |
-| Techniques marked telemetry-unassessed | 559 |
-| Rule-bearing techniques without named test references | 12 |
+| ATT&CK catalog techniques | 625 |
+| Not applicable / out of scope | 80 |
+| In-scope techniques | 545 |
+| Loaded runtime rule IDs | 617 |
+| Rule IDs mapped to valid v14.1 techniques | 615 |
+| Rule IDs without a valid mapping | 2 |
+| Rule-mapped techniques (claimed) | 447 / 545 (82.0%) |
+| Test-referenced: rule + named test + compatible configured telemetry | 345 / 545 (63.3%) |
+| Independently validated by reviewed evaluation evidence | 0 / 545 |
+| In-scope techniques marked telemetry-unassessed | 98 |
+| Rule-bearing techniques without named test references | 2 |
 
-The 53 test-referenced techniques are catalog-level evidence: the named tests
-exist and at least one configured telemetry alternative is present. This does
-not establish detection efficacy. No representative, labeled, non-synthetic
-dataset has produced per-rule or per-technique precision, recall, false-positive
-rate, or time-to-detect metrics. The Phase 6 synthetic ingestion smoke test is
-not efficacy evidence. Phase 1's generated coverage matrix and Navigator layer
+Rule-mapped means at least one valid ATT&CK rule mapping. Test-referenced means
+the rule has named test references and at least one compatible telemetry
+alternative is configured. Neither proves tests passed, live collection, or
+detection efficacy. No representative, labeled, non-synthetic dataset has
+produced per-rule or per-technique precision, recall, false-positive rate, or
+time-to-detect metrics. The Phase 6 synthetic ingestion smoke test is not
+efficacy evidence. Phase 1's generated coverage matrix and Navigator layer
 remain pinned to the original baseline; consult the live coverage endpoint for
-the current catalog. See the [Detection Capability Gap
-Register](./DETECTION_GAP_REGISTER.md) for the ranked gap inventory, evidence
-requirements, and roadmap.
+the current catalog. For API compatibility, `summary.covered` and
+`summary.validated_covered` still alias the test-referenced count; new consumers
+should use `summary.test_referenced_covered`. See the [Detection Capability Gap
+Register](./DETECTION_GAP_REGISTER.md) for evidence requirements and roadmap.
+
+The Sigma catalog validator and profile-runnable figures are a separate
+inventory from runtime rule IDs. Do not compare those counts as if they were
+the same rule set.
 
 ## Runtime metrics and performance limits
 
@@ -96,11 +107,10 @@ latency. Current state caps and process-local metrics are documented in
 
 Focused operations tests cover synthetic-event exclusion, source-health
 sampling and missing-field counts, dashboard noisy-rule ranking, feedback
-handling, and evaluation verification. The backend test suite is the regression
-gate. The final workspace run completed with 353 passed and 2 skipped. The
-Sigma catalog validator checked 93 rules with zero errors. These are regression
-and catalog-integrity results, not independent evidence of detection efficacy;
-they do not change the validated-coverage count above.
+handling, and evaluation verification. A prior full workspace run completed
+with 353 passed and 2 skipped. These are regression and catalog-integrity
+results, not independent evidence of detection efficacy; they do not change the
+independently validated count above.
 
 ## Next-quarter roadmap
 

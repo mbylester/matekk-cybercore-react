@@ -321,12 +321,12 @@ export default function Dashboard({ onOpenPalette }) {
           </Panel>
         </Grid>
         <Grid item xs={12} md={6}>
-          <Panel title="Rule-backed ATT&CK coverage" meta={coverage ? `${coverage.summary.covered} fully covered · ${coverage.techniques.filter(item => item.has_rule).length} rule-backed` : "Coverage unavailable"}>
+          <Panel title="ATT&CK coverage evidence" meta={coverage ? `${coverage.summary.test_referenced_covered}/${coverage.summary.in_scope_techniques} test-referenced · ${coverage.summary.claimed_covered}/${coverage.summary.in_scope_techniques} rule-mapped` : "Coverage unavailable"}>
             {topTech.map(t => (
               <Box key={t.id} onClick={() => navigate("/mitre")} sx={{ display: "grid", gridTemplateColumns: "60px 1fr 140px", alignItems: "center", gap: 1.5, mb: 1, p: "6px 8px", borderRadius: "8px", cursor: "pointer", "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.07)" } }}>
                 <Typography sx={{ fontSize: 12, fontFamily: "ui-monospace, Consolas, monospace", color: colors.accent, fontWeight: 700 }}>{t.id}</Typography>
                 <Box><Typography sx={{ fontSize: 13, fontWeight: 600 }}>{t.name}</Typography><Typography sx={{ fontSize: 11, color: colors.textFaint }}>Rules {t.rule_ids.join(", ")}</Typography></Box>
-                <Typography sx={{ fontSize: 11, fontWeight: 700, textAlign: "right", color: t.covered ? colors.ok : colors.textDim, textTransform: "capitalize" }}>{t.coverage_state.replaceAll("_", " ")}</Typography>
+                <Typography sx={{ fontSize: 11, fontWeight: 700, textAlign: "right", color: t.attack_validated ? colors.ok : t.covered ? colors.accent : colors.textDim, textTransform: "capitalize" }}>{t.status === "fully_covered" ? "test-referenced" : t.coverage_state.replaceAll("_", " ")}</Typography>
               </Box>
             ))}
             {coverage && topTech.length === 0 && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>No rule-backed ATT&CK techniques are available.</Typography>}
@@ -490,7 +490,7 @@ function OperationsSummary({ data, error, onRefresh }) {
         </Grid>
         <Grid item xs={6} md={2}>
           <OperationMetric label="Claimed coverage" value={coverage.claimed_covered ?? 0}
-            detail={`Attack validated: ${coverage.attack_validated ?? 0}`} />
+            detail={`Independently validated: ${coverage.attack_validated ?? 0}`} />
         </Grid>
         <Grid item xs={6} md={2}>
           <OperationMetric label="Events / second" value={runtime.events_per_second ?? 0}

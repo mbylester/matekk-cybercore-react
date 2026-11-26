@@ -3,10 +3,10 @@
 The authoritative technique universe is loaded from the MITRE ATT&CK v14
 Enterprise STIX bundle (``backend/app/data/attack_v14_techniques.json``).
 Coverage is computed dynamically: a technique is *claimed* when at least one
-loaded rule maps to it, and *validated* when it additionally has named test
-references and configured collector telemetry.  Claimed coverage without
-validation is reported separately so operators do not overstate detection
-quality.
+loaded rule maps to it, and *test-referenced* when it additionally has named
+test references and configured collector telemetry. This is catalog evidence,
+not an independent validation run. Claimed and test-referenced coverage are
+reported separately from reviewed evaluation evidence.
 """
 from __future__ import annotations
 
@@ -1497,6 +1497,9 @@ def compute_coverage(
         },
         "by_tactic": {},
     }
+    summary["in_scope_techniques"] = (
+        summary["total_techniques"] - summary["out_of_scope"]
+    )
     for tactic in sorted({tactic for t in techniques for tactic in t.tactics}):
         tactic_techs = [t for t in techniques if tactic in t.tactics]
         out_of_scope = sum(
@@ -1509,6 +1512,12 @@ def compute_coverage(
             "out_of_scope": out_of_scope,
             "in_scope_total": in_scope_total,
             "claimed_covered": sum(1 for t in tactic_techs if t.claimed),
+            "test_referenced_covered": fully_covered,
+            "test_referenced_percentage": round(
+                fully_covered * 100 / in_scope_total, 1
+            )
+            if in_scope_total
+            else None,
             "validated_covered": fully_covered,
             "fully_covered_percentage": round(
                 fully_covered * 100 / in_scope_total, 1
@@ -1637,7 +1646,8 @@ def get_mitre_coverage(
     dashboard, and tests: every technique entry carries ``id``, ``name``,
     ``tactic``, ``subtechnique``, ``test_cases``, ``telemetry_alternatives``,
     ``rules``, ``rule_ids``, ``has_rule``, ``has_tests``, ``has_telemetry``,
-    ``covered``, ``claimed_covered``, ``validation_basis``,
+    ``covered`` (test-referenced, not independently validated),
+    ``claimed_covered``, ``validation_basis``,
     ``validation_evidence``, ``attack_validated``, ``coverage_state`` and
     ``telemetry``.
     """

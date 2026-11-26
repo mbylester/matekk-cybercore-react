@@ -7,6 +7,7 @@ from ruamel.yaml import YAML
 
 from app.rules.rule import CORRELATION, RULES
 from app.services.mitre_coverage import (
+    ATTACK_VERSION,
     COLLECTED_GENERIC_SOURCES,
     COLLECTED_LINUX_EVENTS,
     COLLECTED_WINDOWS_EVENTS,
@@ -62,6 +63,30 @@ def test_coverage_marks_covered_only_when_rule_test_and_telemetry_exist():
         assert technique["has_tests"] is True
         assert technique["has_telemetry"] is True
         assert technique["status"] == "fully_covered"
+
+
+def test_coverage_summary_separates_catalog_claims_test_references_and_evaluations():
+    coverage = get_mitre_coverage(profile_name="windows")
+    summary = coverage["summary"]
+
+    assert summary["total_techniques"] == len(coverage["techniques"])
+    assert summary["in_scope_techniques"] == (
+        summary["total_techniques"] - summary["out_of_scope"]
+    )
+    assert summary["claimed_covered"] == sum(
+        technique["claimed_covered"] for technique in coverage["techniques"]
+    )
+    assert summary["test_referenced_covered"] == sum(
+        technique["covered"] for technique in coverage["techniques"]
+    )
+    assert summary["covered"] == summary["test_referenced_covered"]
+    assert summary["independently_validated_covered"] == sum(
+        technique["attack_validated"] for technique in coverage["techniques"]
+    )
+    assert summary["independently_validated_covered"] <= summary["test_referenced_covered"]
+    for tactic in summary["by_tactic"].values():
+        assert tactic["test_referenced_covered"] == tactic["validated_covered"]
+        assert tactic["test_referenced_percentage"] == tactic["fully_covered_percentage"]
 
 
 def test_coverage_rule_ids_come_from_rule_attack_metadata():
@@ -259,7 +284,14 @@ def test_exported_attack_coverage_artifacts_match_live_coverage():
 
     assert exported_matrix == matrix
     assert exported_layer == layer
-    assert exported_matrix["attack_version"] == "16"
+    assert exported_matrix["attack_version"] == ATTACK_VERSION
+    assert exported_layer["versions"]["attack"] == ATTACK_VERSION
+    baseline_layer = json.loads(
+        (ROOT / "backend" / "phase1_attack_navigator_layer.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert baseline_layer["versions"]["attack"] == ATTACK_VERSION
     assert any(
         rule["id"] == 5141 and rule["mitre"] == "T1046"
         for rule in exported_matrix["rules"]

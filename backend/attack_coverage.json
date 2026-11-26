@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-11-23",
-  "attack_version": "16",
+  "generated_at": "2026-11-26",
+  "attack_version": "14",
   "domain": "enterprise-attack",
   "description": "Rule mappings from the live rule catalog. Coverage state also requires referenced tests and configured collector telemetry.",
   "rules": [
@@ -6775,6 +6775,8 @@
         "out_of_scope": 0,
         "in_scope_total": 37,
         "claimed_covered": 32,
+        "test_referenced_covered": 24,
+        "test_referenced_percentage": 64.9,
         "validated_covered": 24,
         "fully_covered_percentage": 64.9
       },
@@ -6783,6 +6785,8 @@
         "out_of_scope": 0,
         "in_scope_total": 40,
         "claimed_covered": 34,
+        "test_referenced_covered": 33,
+        "test_referenced_percentage": 82.5,
         "validated_covered": 33,
         "fully_covered_percentage": 82.5
       },
@@ -6791,6 +6795,8 @@
         "out_of_scope": 0,
         "in_scope_total": 64,
         "claimed_covered": 57,
+        "test_referenced_covered": 47,
+        "test_referenced_percentage": 73.4,
         "validated_covered": 47,
         "fully_covered_percentage": 73.4
       },
@@ -6799,6 +6805,8 @@
         "out_of_scope": 0,
         "in_scope_total": 191,
         "claimed_covered": 153,
+        "test_referenced_covered": 116,
+        "test_referenced_percentage": 60.7,
         "validated_covered": 116,
         "fully_covered_percentage": 60.7
       },
@@ -6807,6 +6815,8 @@
         "out_of_scope": 0,
         "in_scope_total": 46,
         "claimed_covered": 40,
+        "test_referenced_covered": 40,
+        "test_referenced_percentage": 87.0,
         "validated_covered": 40,
         "fully_covered_percentage": 87.0
       },
@@ -6815,6 +6825,8 @@
         "out_of_scope": 0,
         "in_scope_total": 36,
         "claimed_covered": 29,
+        "test_referenced_covered": 26,
+        "test_referenced_percentage": 72.2,
         "validated_covered": 26,
         "fully_covered_percentage": 72.2
       },
@@ -6823,6 +6835,8 @@
         "out_of_scope": 0,
         "in_scope_total": 19,
         "claimed_covered": 16,
+        "test_referenced_covered": 15,
+        "test_referenced_percentage": 78.9,
         "validated_covered": 15,
         "fully_covered_percentage": 78.9
       },
@@ -6831,6 +6845,8 @@
         "out_of_scope": 0,
         "in_scope_total": 27,
         "claimed_covered": 22,
+        "test_referenced_covered": 18,
+        "test_referenced_percentage": 66.7,
         "validated_covered": 18,
         "fully_covered_percentage": 66.7
       },
@@ -6839,6 +6855,8 @@
         "out_of_scope": 0,
         "in_scope_total": 21,
         "claimed_covered": 13,
+        "test_referenced_covered": 8,
+        "test_referenced_percentage": 38.1,
         "validated_covered": 8,
         "fully_covered_percentage": 38.1
       },
@@ -6847,6 +6865,8 @@
         "out_of_scope": 0,
         "in_scope_total": 23,
         "claimed_covered": 20,
+        "test_referenced_covered": 18,
+        "test_referenced_percentage": 78.3,
         "validated_covered": 18,
         "fully_covered_percentage": 78.3
       },
@@ -6855,6 +6875,8 @@
         "out_of_scope": 0,
         "in_scope_total": 115,
         "claimed_covered": 96,
+        "test_referenced_covered": 47,
+        "test_referenced_percentage": 40.9,
         "validated_covered": 47,
         "fully_covered_percentage": 40.9
       },
@@ -6863,6 +6885,8 @@
         "out_of_scope": 0,
         "in_scope_total": 104,
         "claimed_covered": 86,
+        "test_referenced_covered": 40,
+        "test_referenced_percentage": 38.5,
         "validated_covered": 40,
         "fully_covered_percentage": 38.5
       },
@@ -6871,6 +6895,8 @@
         "out_of_scope": 35,
         "in_scope_total": 9,
         "claimed_covered": 7,
+        "test_referenced_covered": 3,
+        "test_referenced_percentage": 33.3,
         "validated_covered": 3,
         "fully_covered_percentage": 33.3
       },
@@ -6879,9 +6905,12 @@
         "out_of_scope": 45,
         "in_scope_total": 0,
         "claimed_covered": 0,
+        "test_referenced_covered": 0,
+        "test_referenced_percentage": null,
         "validated_covered": 0,
         "fully_covered_percentage": null
       }
-    }
+    },
+    "in_scope_techniques": 545
   }
 }

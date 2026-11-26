@@ -269,13 +269,20 @@ def _next_step(technique: dict[str, Any]) -> str:
     telemetry = ", ".join(sources) if sources else "no technique-specific source recorded"
     return (
         f"{rules}; {tests} named test(s); {telemetry}; "
-        "no independent evaluation recorded in backend"
+        "no reviewed evaluation evidence included in this generated snapshot"
     )
 
 
 def build_document() -> str:
     attack = json.loads(ATTACK_DATA.read_text(encoding="utf-8"))
-    coverage = get_mitre_coverage()
+    coverage = get_mitre_coverage(profile_name="windows")
+    summary = coverage["summary"]
+    in_scope = summary["in_scope_techniques"]
+
+    def coverage_ratio(value: int) -> str:
+        percentage = 100 * value / in_scope if in_scope else 0
+        return f"{value}/{in_scope} ({percentage:.1f}%)"
+
     if len(attack["techniques"]) != len(coverage["techniques"]):
         raise ValueError("ATT&CK reference and runtime coverage technique counts differ")
     coverage_by_id = {item["id"]: item for item in coverage["techniques"]}
@@ -303,11 +310,12 @@ def build_document() -> str:
         "is deployed, that events are arriving, or that a rule works against "
         "real behavior.",
         "",
-        "A technique marked **Rule + named tests + configured telemetry** is "
-        "still **not independently validated**. The current backend coverage "
-        "contract does not record an independent evaluation for any technique. "
-        "A profile recommendation is a starting point for telemetry design; it "
-        "is not a promise that the named tool alone detects the technique.",
+        "A technique marked **Test-referenced** has a mapped rule, a named test, "
+        "and compatible telemetry configured. This is not proof that the test "
+        "passed or that a collector is deployed. This generated snapshot does "
+        "not include reviewed evaluation records; consult the live Validation "
+        "Center for independent validation evidence. A profile recommendation "
+        "is a starting point for telemetry design, not a detection guarantee.",
         "",
         "Prioritize by your environment, telemetry prerequisites, risk, and "
         "validation cost—not by trying to claim all 625 techniques at once. "
@@ -318,13 +326,19 @@ def build_document() -> str:
         "",
         "| Measure | Current value |",
         "|---|---:|",
-        f"| Techniques in pinned reference | {coverage['summary']['total_techniques']} |",
-        f"| Mapped rule claims | {coverage['summary']['claimed_covered']} |",
-        f"| Rule + named tests + configured telemetry | {coverage['summary']['test_referenced_covered']} |",
-        f"| Independently validated | {coverage['summary']['independently_validated_covered']} |",
+        f"| Techniques in pinned reference | {summary['total_techniques']} |",
+        f"| Not applicable / out of scope | {summary['out_of_scope']} |",
+        f"| In-scope techniques | {in_scope} |",
+        f"| Runtime rule IDs | {summary['total_rules']} |",
+        f"| Rule IDs mapped to valid ATT&CK techniques | {summary['mapped_rules']} |",
+        f"| Unmapped rule IDs | {summary['unmapped_rules']} |",
+        f"| Rule-mapped techniques (claimed) | {coverage_ratio(summary['claimed_covered'])} |",
+        f"| Test-referenced (rule + named test + compatible telemetry) | {coverage_ratio(summary['test_referenced_covered'])} |",
+        f"| Independently validated | {coverage_ratio(summary['independently_validated_covered'])} |",
     ]
-    for state, count in coverage["summary"]["by_state"].items():
-        lines.append(f"| `{state}` | {count} |")
+    state_labels = {"covered": "test_referenced", "not_applicable": "out_of_scope"}
+    for state, count in summary["by_state"].items():
+        lines.append(f"| `{state_labels.get(state, state)}` | {count} |")
     lines.extend(
         [
             "",

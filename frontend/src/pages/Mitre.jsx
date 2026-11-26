@@ -35,7 +35,7 @@ import {
 import { getDetectionNextStep } from "../lib/mitreGuidance.js";
 
 const STATUS_COLORS = {
-  fully_covered: "success",
+  fully_covered: "info",
   partial: "warning",
   rule_only: "warning",
   telemetry_only: "info",
@@ -72,7 +72,24 @@ const TECHNIQUE_FAMILY_ALIASES = {
 };
 
 function stateLabel(state) {
+  if (state === "fully_covered") return "test-referenced";
   return (state || "unknown").replaceAll("_", " ");
+}
+
+function manualStateLabel(state) {
+  return `manually marked ${state === "fully_covered" ? "fully covered" : stateLabel(state)}`;
+}
+
+function selectedCoverageLabel(item) {
+  return item.manualCoverageState
+    ? manualStateLabel(item.manualCoverageState)
+    : stateLabel(item.evidenceStatus);
+}
+
+function coverageRatio(count, total) {
+  if (!Number.isFinite(count) || !Number.isFinite(total)) return "—";
+  const percentage = total ? (100 * count / total).toFixed(1) : "0.0";
+  return `${count}/${total} (${percentage}%)`;
 }
 
 function normalizeCoverageTechniques(techniques) {
@@ -170,7 +187,7 @@ function buildGapCsv(techniques) {
         item.has_tests,
         item.has_telemetry,
         stateLabel(item.evidenceStatus),
-        item.manualCoverageState ? stateLabel(item.manualCoverageState) : "automatic",
+        item.manualCoverageState ? manualStateLabel(item.manualCoverageState) : "automatic",
         sourceNeeded,
         (item.platforms || []).join("; ") || "Unknown"
       ];
@@ -178,10 +195,10 @@ function buildGapCsv(techniques) {
   return [columns, ...rows].map(row => row.map(csvCell).join(",")).join("\r\n");
 }
 
-function buildNavigatorLayer(techniques) {
+function buildNavigatorLayer(techniques, attackVersion = "14") {
   return {
     name: "MATEKK CyberCore ATT&CK Coverage",
-    versions: { attack: "16", navigator: "5.1.0", layer: "4.5" },
+    versions: { attack: attackVersion, navigator: "5.1.0", layer: "4.5" },
     domain: "enterprise-attack",
     description: "Scores reflect loaded rules, named tests, and configured telemetry; this is not observed attack data. Gray disabled techniques are out of telemetry scope.",
     filters: { platforms: ["Windows", "Linux"] },
@@ -346,10 +363,15 @@ export default function Mitre({ onOpenPalette }) {
   }, [coverage, coverageOverrides]);
   const inScopeTechniques = techniques.filter(item => item.evidenceStatus !== "not_applicable");
   const ruleBacked = inScopeTechniques.filter(item => item.has_rule);
-  const fullyCovered = inScopeTechniques.filter(item => item.evidenceStatus === "fully_covered");
-  const markedFullyCovered = inScopeTechniques.filter(item => item.status === "fully_covered");
+  const testReferenced = inScopeTechniques.filter(item => item.evidenceStatus === "fully_covered");
   const manuallyOverridden = techniques.filter(item => item.manualCoverageState);
-  const collectorReady = ruleBacked.filter(item => item.has_telemetry);
+  const coverageSummary = coverage?.summary || {};
+  const inScopeCount = coverageSummary.in_scope_techniques ?? inScopeTechniques.length;
+  const ruleMappedCount = coverageSummary.claimed_covered ?? ruleBacked.length;
+  const testReferencedCount = coverageSummary.test_referenced_covered ?? testReferenced.length;
+  const independentlyValidatedCount = coverageSummary.independently_validated_covered
+    ?? coverageSummary.attack_validated
+    ?? 0;
   const staleDnsMapping = techniques.some(item =>
     item.id === "T1590.002" && item.rule_ids?.includes(5203)
   );
@@ -358,7 +380,7 @@ export default function Mitre({ onOpenPalette }) {
     for (const item of techniques) {
       const itemTactics = item.tactics?.length ? item.tactics : [item.tactic].filter(Boolean);
       for (const tactic of itemTactics) {
-        stats[tactic] ??= { total: 0, out_of_scope: 0, in_scope_total: 0, validated_covered: 0 };
+        stats[tactic] ??= { total: 0, out_of_scope: 0, in_scope_total: 0, test_referenced: 0 };
         const tacticStat = stats[tactic];
         tacticStat.total += 1;
         if (item.evidenceStatus === "not_applicable") {
@@ -366,12 +388,12 @@ export default function Mitre({ onOpenPalette }) {
           continue;
         }
         tacticStat.in_scope_total += 1;
-        if (item.evidenceStatus === "fully_covered") tacticStat.validated_covered += 1;
+        if (item.evidenceStatus === "fully_covered") tacticStat.test_referenced += 1;
       }
     }
     for (const tacticStat of Object.values(stats)) {
-      tacticStat.fully_covered_percentage = tacticStat.in_scope_total
-        ? Math.round(tacticStat.validated_covered * 1000 / tacticStat.in_scope_total) / 10
+      tacticStat.test_referenced_percentage = tacticStat.in_scope_total
+        ? Math.round(tacticStat.test_referenced * 1000 / tacticStat.in_scope_total) / 10
         : null;
     }
     return stats;
@@ -409,7 +431,7 @@ export default function Mitre({ onOpenPalette }) {
   const visibleTechniques = useMemo(() => techniques.filter(item => {
     const matchesFilter = filter === "all"
       || (filter === "rule-backed" && item.has_rule && item.evidenceStatus !== "not_applicable")
-      || (filter === "covered" && item.status === "fully_covered")
+      || (filter === "covered" && item.evidenceStatus === "fully_covered")
       || (filter === "gaps" && item.evidenceStatus !== "fully_covered" && item.evidenceStatus !== "not_applicable")
       || (filter === "selected" && Boolean(item.manualCoverageState))
       || (filter === "not-applicable" && item.evidenceStatus === "not_applicable")
@@ -461,7 +483,7 @@ export default function Mitre({ onOpenPalette }) {
   );
   const downloadNavigator = () => downloadFile(
     "attack-navigator-layer.json",
-    `${JSON.stringify(buildNavigatorLayer(techniques), null, 2)}\n`,
+    `${JSON.stringify(buildNavigatorLayer(techniques, coverage.attack_version), null, 2)}\n`,
     "application/json"
   );
 
@@ -484,8 +506,8 @@ export default function Mitre({ onOpenPalette }) {
       onOpenPalette={onOpenPalette}
     >
       <DataSourceNotice>
-        These are rule, test, and configured-telemetry checks—not observed attack counts or proof of detection effectiveness.
-        A covered technique has at least one configured event source, platform, event ID, and declared fields compatible with a mapped rule. This does not mean every mapped rule is collected or that a collector is deployed and producing events.
+        Rule-mapped means at least one valid ATT&CK rule mapping. Test-referenced means a mapped rule, a named test, and compatible telemetry configured. Independently validated requires reviewed evaluation evidence; a test reference is not a test result.
+        Configured telemetry does not prove a collector is deployed or producing events, and none of these counts is an observed attack count.
         {coverage?.profile_name === "linux" && " Linux audit records remain raw and are not counted as normalized process-creation telemetry."}
       </DataSourceNotice>
 
@@ -516,16 +538,40 @@ export default function Mitre({ onOpenPalette }) {
 
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard source="configured" label="Marked fully covered" value={coverage ? `${markedFullyCovered.length}/${inScopeTechniques.length}` : "—"} hint={`${fullyCovered.length} evidence-backed; selections are saved in this browser`} tone={colors.ok} />
+          <StatCard
+            source="configured"
+            label="ATT&CK catalog"
+            value={coverage ? techniques.length : "—"}
+            hint={`${inScopeCount} in scope · ${notApplicable.length} not applicable`}
+            tone={colors.ok}
+          />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard source="configured" label="Rule-backed techniques" value={coverage ? ruleBacked.length : "—"} hint="in-scope ATT&CK IDs present in loaded rules" tone={colors.accent} />
+          <StatCard
+            source="configured"
+            label="Rule-mapped (claimed)"
+            value={coverage ? coverageRatio(ruleMappedCount, inScopeCount) : "—"}
+            hint="At least one valid ATT&CK mapping; not proof of detection"
+            tone={colors.accent}
+          />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard source="configured" label="Collector configured" value={coverage ? collectorReady.length : "—"} hint="rule-backed techniques with a configured alternative" tone={colors.accent2} />
+          <StatCard
+            source="configured"
+            label="Test-referenced"
+            value={coverage ? coverageRatio(testReferencedCount, inScopeCount) : "—"}
+            hint="Rule + named test + compatible configured telemetry"
+            tone={colors.accent2}
+          />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard source="configured" label="Not applicable" value={coverage ? notApplicable.length : "—"} hint="explicitly outside current endpoint/log telemetry" tone={colors.textFaint} />
+          <StatCard
+            source="configured"
+            label="Independently validated"
+            value={coverage ? coverageRatio(independentlyValidatedCount, inScopeCount) : "—"}
+            hint="Reviewed evaluation evidence recorded for this profile"
+            tone={colors.textFaint}
+          />
         </Grid>
       </Grid>
 
@@ -593,7 +639,7 @@ export default function Mitre({ onOpenPalette }) {
       )}
 
       {coverage && (
-        <Panel source="configured" title="Tactic coverage" meta="Fully covered techniques by ATT&CK tactic" sx={{ mb: 2.5 }}>
+        <Panel source="configured" title="Tactic coverage" meta="Test-referenced techniques by ATT&CK tactic" sx={{ mb: 2.5 }}>
           <Grid container spacing={1.2}>
             {Object.entries(tacticStats).map(([tactic, stats]) => (
               <Grid item xs={12} sm={6} md={4} key={tactic}>
@@ -602,14 +648,14 @@ export default function Mitre({ onOpenPalette }) {
                     <Typography sx={{ fontSize: 11, fontWeight: 700 }}>{tacticLabel(tactic)}</Typography>
                     <Typography sx={{ fontSize: 11, color: colors.textDim }}>
                       {stats.in_scope_total
-                        ? `${stats.validated_covered}/${stats.in_scope_total} (${stats.fully_covered_percentage}%)`
+                        ? `${stats.test_referenced}/${stats.in_scope_total} (${stats.test_referenced_percentage}%)`
                         : "N/A"}
                     </Typography>
                   </Stack>
                   <LinearProgress
                     variant="determinate"
-                    value={stats.in_scope_total ? stats.fully_covered_percentage : 0}
-                    sx={{ height: 5, borderRadius: 4, bgcolor: "rgba(120,150,180,.15)", "& .MuiLinearProgress-bar": { bgcolor: colors.ok } }}
+                    value={stats.in_scope_total ? stats.test_referenced_percentage : 0}
+                    sx={{ height: 5, borderRadius: 4, bgcolor: "rgba(120,150,180,.15)", "& .MuiLinearProgress-bar": { bgcolor: colors.accent } }}
                   />
                   <Typography sx={{ fontSize: 10, color: colors.textFaint, mt: 0.5 }}>
                     {stats.in_scope_total
@@ -629,8 +675,8 @@ export default function Mitre({ onOpenPalette }) {
             {[
               ["all", `All (${techniques.length})`],
               ["rule-backed", `Rule-backed (${ruleBacked.length})`],
-              ["covered", `Fully covered (${markedFullyCovered.length})`],
-              ["gaps", `Evidence gaps (${coverage ? inScopeTechniques.length - fullyCovered.length : 0})`],
+              ["covered", `Test-referenced (${testReferenced.length})`],
+              ["gaps", `Evidence gaps (${coverage ? inScopeTechniques.length - testReferenced.length : 0})`],
               ["selected", `Selected states (${manuallyOverridden.length})`],
               ["not-applicable", `Not applicable (${notApplicable.length})`]
             ].map(([value, label]) => (
@@ -707,7 +753,7 @@ export default function Mitre({ onOpenPalette }) {
                     <Chip
                       size="small"
                       color={STATUS_COLORS[item.status] || "default"}
-                      label={stateLabel(item.status)}
+                      label={selectedCoverageLabel(item)}
                     />
                   </Tooltip>
                 </Stack>
@@ -743,7 +789,7 @@ export default function Mitre({ onOpenPalette }) {
                 <Chip
                   size="small"
                   color={STATUS_COLORS[tech?.status] || "default"}
-                  label={stateLabel(tech?.status)}
+                  label={selectedCoverageLabel(tech || {})}
                 />
                 <Chip
                   size="small"
@@ -764,7 +810,7 @@ export default function Mitre({ onOpenPalette }) {
                 sx={{ minWidth: 240, mt: 1 }}
               >
                 <MenuItem value="automatic">Automatic (use evidence)</MenuItem>
-                <MenuItem value="fully_covered">Fully covered</MenuItem>
+                <MenuItem value="fully_covered">Manually mark fully covered</MenuItem>
                 <MenuItem value="partial">Partial</MenuItem>
                 <MenuItem value="rule_only">Rule only</MenuItem>
                 <MenuItem value="telemetry_only">Telemetry only</MenuItem>

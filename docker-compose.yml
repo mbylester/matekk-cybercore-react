@@ -196,6 +196,22 @@ services:
           create_host_path: false
       - fluentbitstorage:/var/lib/fluent-bit
 
+  fluent-bit-validation:
+    image: cr.fluentbit.io/fluent/fluent-bit:3.2.10
+    restart: unless-stopped
+    hostname: validation-lab
+    command: ["-c", "/fluent-bit/etc/fluent-bit-validation.yaml"]
+    env_file:
+      - ./backend/.env
+    environment:
+      HOSTNAME: validation-lab
+    depends_on:
+      api:
+        condition: service_started
+    volumes:
+      - ./collector/fluent-bit-validation.yaml:/fluent-bit/etc/fluent-bit-validation.yaml:ro
+      - fluentbitvalidationstorage:/var/lib/fluent-bit
+
 volumes:
   pgdata:
   redisdata:
@@ -203,3 +219,4 @@ volumes:
   osdata:
   seaweeddata:
   fluentbitstorage:
+  fluentbitvalidationstorage:

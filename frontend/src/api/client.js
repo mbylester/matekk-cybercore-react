@@ -137,6 +137,7 @@ export const api = {
   detectionCoverage: () => get("/detection/coverage", { cache: "no-store" }),
   runTechniqueDetectabilityTest: techniqueId =>
     post(`/detection/coverage/${encodeURIComponent(techniqueId)}/test`, {}),
+  runDetectionPipelineValidation: () => post("/detection/pipeline-validation", {}),
   detectionEvaluations: (limit = 50) =>
     get(`/detection/evaluations?limit=${limit}`, { cache: "no-store" }),
   detectionEvaluation: runId =>
@@ -242,7 +243,8 @@ export const detectionAgentApi = {
     });
     const suffix = query.toString();
     return get(`/detection/alerts${suffix ? `?${suffix}` : ""}`);
-  }
+  },
+  alert: alertId => get(`/detection/alerts/${encodeURIComponent(alertId)}`)
 };
 
 /**

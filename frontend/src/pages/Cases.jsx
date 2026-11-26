@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Grid, Chip, Drawer, Box, Typography, Button, Stack, TextField, MenuItem, Dialog, DialogTitle, DialogContent, DialogActions, Checkbox, IconButton, Divider } from "@mui/material";
+import { Link as RouterLink } from "react-router-dom";
+import { Alert, Grid, Chip, Drawer, Box, Typography, Button, Stack, TextField, MenuItem, Dialog, DialogTitle, DialogContent, DialogActions, Checkbox, IconButton, Divider, CircularProgress } from "@mui/material";
 import AddIcon from "@mui/icons-material/AddRounded";
 import DownloadIcon from "@mui/icons-material/DownloadRounded";
 import DeleteIcon from "@mui/icons-material/DeleteOutlineRounded";
@@ -13,13 +14,15 @@ import Layout from "../components/Layout.jsx";
 import CasesTable from "../components/CasesTable.jsx";
 import StatCard from "../components/StatCard.jsx";
 import Panel from "../components/Panel.jsx";
-import { api } from "../api/client.js";
+import { api, detectionAgentApi } from "../api/client.js";
 import { useLiveConnection } from "../context/LiveContext.jsx";
 import { colors } from "../theme.js";
 import { severityColor, statusColor } from "../lib/badges.js";
 import { getMitigationSteps, getMitreMitigationSteps, mitigationStatuses, MITIGATION_PHASES } from "../lib/mitigations.js";
 import { useToast } from "../context/Toast.jsx";
 import CaseEvidenceFiles from "../components/CaseEvidenceFiles.jsx";
+import CaseAlertEvidence from "../components/CaseAlertEvidence.jsx";
+import { getCaseSla } from "../lib/caseSla.js";
 
 const OWNERS = ["Tier 1 Analyst", "Tier 2 Analyst", "Threat Hunter", "Incident Responder"];
 
@@ -44,14 +47,23 @@ export default function Cases({ onOpenPalette }) {
   const [selected, setSelected] = useState(null);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [slaFilter, setSlaFilter] = useState("all");
+  const [clockNow, setClockNow] = useState(() => Date.now());
   const [createOpen, setCreateOpen] = useState(false);
   const [draft, setDraft] = useState({ title: "", summary: "", severity: "medium", owner: "Tier 1 Analyst" });
   const [note, setNote] = useState("");
   const [history, setHistory] = useState([]);
+  const [timelineFilter, setTimelineFilter] = useState("all");
+  const [timelineQuery, setTimelineQuery] = useState("");
   const [historyError, setHistoryError] = useState("");
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [alertHistory, setAlertHistory] = useState({});
+  const [alertHistoryError, setAlertHistoryError] = useState("");
+  const [alertHistoryLoading, setAlertHistoryLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [evidenceDraft, setEvidenceDraft] = useState({ title: "", uri: "", description: "" });
   const [saving, setSaving] = useState(false);
+  const [exportingReport, setExportingReport] = useState(false);
   const [alerts, setAlerts] = useState([]);
   const [coverage, setCoverage] = useState(null);
   const [coverageError, setCoverageError] = useState("");
@@ -61,6 +73,12 @@ export default function Cases({ onOpenPalette }) {
   const { connected } = useLiveConnection();
   const toast = useToast();
   const [severityFilter, setSeverityFilter] = useState("all");
+  const linkedAlertIds = (selected?.alerts || []).map(alert => String(alert.id)).join(",");
+
+  useEffect(() => {
+    const timer = setInterval(() => setClockNow(Date.now()), 60000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     api.cases()
@@ -80,24 +98,61 @@ export default function Cases({ onOpenPalette }) {
     if (!selected) {
       setHistory([]);
       setHistoryError("");
+      setHistoryLoading(false);
       return;
     }
     let active = true;
+    setHistoryLoading(true);
     setHistoryError("");
     api.getCaseHistory(selected.id)
       .then(items => { if (active) setHistory(items); })
       .catch(error => {
         if (active) setHistoryError(error instanceof Error ? error.message : "Could not load case history.");
-      });
+      })
+      .finally(() => { if (active) setHistoryLoading(false); });
     return () => { active = false; };
-  }, [selected?.id]);
+  }, [selected?.id, linkedAlertIds]);
+
+  useEffect(() => {
+    if (!selected || !linkedAlertIds) {
+      setAlertHistory({});
+      setAlertHistoryError("");
+      setAlertHistoryLoading(false);
+      return undefined;
+    }
+    let active = true;
+    const alertIds = linkedAlertIds.split(",").slice(0, 25);
+    setAlertHistoryLoading(true);
+    setAlertHistoryError("");
+    Promise.all(alertIds.map(async alertId => {
+      try {
+        return [alertId, await api.getAlertHistory(alertId)];
+      } catch (error) {
+        return [alertId, null, error];
+      }
+    })).then(results => {
+      if (!active) return;
+      setAlertHistory(Object.fromEntries(results.filter(([, entries]) => Array.isArray(entries))));
+      if (results.some(([, entries]) => entries === null)) {
+        setAlertHistoryError("Some alert audit details could not be loaded; recorded detection events remain visible.");
+      }
+      setAlertHistoryLoading(false);
+    });
+    return () => { active = false; };
+  }, [selected?.id, linkedAlertIds]);
 
   const filtered = useMemo(() => cases.filter(item => {
     const searchable = `${item.id} ${item.title} ${item.owner}`.toLowerCase();
+    const sla = getCaseSla(item, clockNow);
     return (statusFilter === "all" || item.status === statusFilter)
       && (severityFilter === "all" || item.severity === severityFilter)
+      && (slaFilter === "all"
+        || (slaFilter === "overdue" && sla.overdue)
+        || (slaFilter === "due_soon" && sla.dueSoon)
+        || (slaFilter === "responded" && sla.state === "in_progress")
+        || (slaFilter === "resolved" && sla.state === "resolved"))
       && searchable.includes(query.trim().toLowerCase());
-  }), [cases, query, severityFilter, statusFilter]);
+  }), [cases, clockNow, query, severityFilter, slaFilter, statusFilter]);
   const ruleMappings = useMemo(() => {
     const mappings = new Map();
     for (const technique of coverage?.techniques || []) {
@@ -130,6 +185,45 @@ export default function Cases({ onOpenPalette }) {
     }
     return [...techniques.values()];
   }, [coverage, ruleMappings, selected]);
+  const timeline = useMemo(() => {
+    if (!selected) return [];
+    const items = [];
+    const push = (item) => {
+      const timestamp = item.timestamp ? Date.parse(item.timestamp) : NaN;
+      items.push({ ...item, timestamp: Number.isFinite(timestamp) ? timestamp : null });
+    };
+    (selected.alerts || []).forEach(alert => push({
+      id: `alert-${alert.id}`, kind: "alert", category: "alerts", title: `Alert #${alert.id} recorded`,
+      description: `${alert.title || "Detection rule matched"} · ${alert.severity || "Severity not recorded"} · ${alert.status || "Status not recorded"}`,
+      timestamp: alert.createdAt, alertId: alert.id, actor: "Detection pipeline"
+    }));
+    history.forEach(item => {
+      const details = item.details || {};
+      const change = details.from !== undefined || details.to !== undefined ? `${details.from ?? "—"} → ${details.to ?? "—"}` : details.note || details.title || details.owner || "Recorded case activity";
+      push({ id: `case-history-${item.id}`, kind: "case", category: "analyst", title: item.action.replaceAll("_", " "), description: change, timestamp: item.createdAt, actor: item.actorUsername || "Analyst" });
+    });
+    Object.entries(alertHistory).forEach(([alertId, entries]) => entries.forEach(item => {
+      const details = item.details || {};
+      const change = details.from !== undefined || details.to !== undefined ? `${details.from ?? "—"} → ${details.to ?? "—"}` : details.toCaseId || details.reason || "Recorded alert activity";
+      push({ id: `alert-history-${item.id}`, kind: "alert", category: "analyst", title: `Alert #${alertId} · ${item.action.replaceAll("_", " ")}`, description: change, timestamp: item.createdAt, actor: item.actorUsername || "System", alertId });
+    }));
+    (selected.notes || []).forEach((item, index) => push({
+      id: `note-${item.id ?? index}`, kind: "note", category: "notes", title: "Investigation note added",
+      description: item.body ?? item.text, timestamp: item.createdAt ?? item.created,
+      actor: item.author || "Analyst"
+    }));
+    (selected.evidence || []).forEach(item => push({
+      id: `evidence-${item.id}`, kind: "evidence", category: "evidence", title: `Evidence reference added · ${item.title}`,
+      description: item.description || item.uri, timestamp: item.createdAt,
+      actor: item.createdBy || "Analyst", href: item.uri
+    }));
+    return items.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)).slice(0, 200);
+  }, [selected, history, alertHistory]);
+  const visibleTimeline = useMemo(() => {
+    const query = timelineQuery.trim().toLowerCase();
+    return timeline.filter(item => (timelineFilter === "all" || item.category === timelineFilter)
+      && (!query || `${item.title} ${item.description || ""} ${item.actor || ""} ${item.alertId || ""}`.toLowerCase().includes(query)));
+  }, [timeline, timelineFilter, timelineQuery]);
 
   function buildRecoveryChecklist() {
     const stepsById = new Map();
@@ -256,48 +350,48 @@ export default function Cases({ onOpenPalette }) {
     } finally {
       setSaving(false);
     }
+  }
 
-    async function linkAlert() {
-      if (!selected || !alertToLink || saving) return;
-      setSaving(true);
-      try {
-        await api.linkAlertToCase(alertToLink, selected.id);
-        const [freshCase, freshCases, freshAlerts] = await Promise.all([
-          api.case(selected.id),
-          api.cases(),
-          api.alerts()
-        ]);
-        setSelected(freshCase);
-        setCases(freshCases);
-        setAlerts(freshAlerts);
-        setAlertToLink("");
-        toast(`Alert #${alertToLink} linked to ${selected.id}`);
-      } catch (error) {
-        toast(error instanceof Error ? error.message : "Could not link alert", { severity: "error" });
-      } finally {
-        setSaving(false);
-      }
+  async function linkAlert() {
+    if (!selected || !alertToLink || saving) return;
+    setSaving(true);
+    try {
+      await api.linkAlertToCase(alertToLink, selected.id);
+      const [freshCase, freshCases, freshAlerts] = await Promise.all([
+        api.case(selected.id),
+        api.cases(),
+        api.alerts()
+      ]);
+      setSelected(freshCase);
+      setCases(freshCases);
+      setAlerts(freshAlerts);
+      setAlertToLink("");
+      toast(`Alert #${alertToLink} linked to ${selected.id}`);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Could not link alert", { severity: "error" });
+    } finally {
+      setSaving(false);
     }
+  }
 
-    async function unlinkAlert(alertId) {
-      if (!selected || saving) return;
-      setSaving(true);
-      try {
-        await api.linkAlertToCase(alertId, null);
-        const [freshCase, freshCases, freshAlerts] = await Promise.all([
-          api.case(selected.id),
-          api.cases(),
-          api.alerts()
-        ]);
-        setSelected(freshCase);
-        setCases(freshCases);
-        setAlerts(freshAlerts);
-        toast(`Alert #${alertId} unlinked`);
-      } catch (error) {
-        toast(error instanceof Error ? error.message : "Could not unlink alert", { severity: "error" });
-      } finally {
-        setSaving(false);
-      }
+  async function unlinkAlert(alertId) {
+    if (!selected || saving) return;
+    setSaving(true);
+    try {
+      await api.linkAlertToCase(alertId, null);
+      const [freshCase, freshCases, freshAlerts] = await Promise.all([
+        api.case(selected.id),
+        api.cases(),
+        api.alerts()
+      ]);
+      setSelected(freshCase);
+      setCases(freshCases);
+      setAlerts(freshAlerts);
+      toast(`Alert #${alertId} unlinked`);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Could not unlink alert", { severity: "error" });
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -322,13 +416,60 @@ export default function Cases({ onOpenPalette }) {
     }
   }
 
-  function exportCaseReport() {
-    if (!selected) return;
-    const linkedAlerts = (selected.linkedAlertIds || []).map(id => alerts.find(alert => alert.id === id) || { id });
-    const rows = (items, emptyMessage, renderRow) => items.length
-      ? items.map(renderRow).join("")
-      : `<tr><td colspan="4" class="empty">${escapeHtml(emptyMessage)}</td></tr>`;
-    const report = `<!doctype html>
+  async function exportCaseReport() {
+    if (!selected || exportingReport) return;
+    setExportingReport(true);
+    try {
+      const linkedAlerts = selected.alerts || [];
+      const detailedAlerts = [];
+      for (let index = 0; index < linkedAlerts.length; index += 8) {
+        const batch = linkedAlerts.slice(index, index + 8);
+        const records = await Promise.all(batch.map(async linked => {
+          const local = alerts.find(alert => String(alert.id) === String(linked.id));
+          if (local?.matchedFields || local?.matched_fields || local?.evidence) return { ...linked, ...local };
+          try { return { ...linked, ...(await detectionAgentApi.alert(linked.id)) }; }
+          catch { return { ...linked, detailUnavailable: true }; }
+        }));
+        detailedAlerts.push(...records);
+      }
+
+      const auditEvents = [...history.map(item => ({ ...item, scope: "Case" }))];
+      for (let index = 0; index < linkedAlerts.length; index += 8) {
+        const batch = linkedAlerts.slice(index, index + 8);
+        const records = await Promise.all(batch.map(async linked => {
+          try { return await api.getAlertHistory(linked.id); }
+          catch { return []; }
+        }));
+        records.flat().forEach(item => auditEvents.push({ ...item, scope: `Alert #${item.entityId || ""}` }));
+      }
+      const [historyResult, evidenceFilesResult] = await Promise.all([
+        api.getCaseHistory(selected.id).then(items => ({ items, failed: false })).catch(() => ({ items: history, failed: true })),
+        api.caseEvidenceFiles(selected.id).then(files => ({ files, failed: false })).catch(() => ({ files: [], failed: true }))
+      ]);
+      const latestHistory = historyResult.items;
+      if (!historyResult.failed) {
+        auditEvents.splice(0, auditEvents.length, ...latestHistory.map(item => ({ ...item, scope: "Case" })), ...auditEvents.filter(item => item.scope !== "Case"));
+      }
+
+      const rows = (items, columns, emptyMessage, renderRow) => items.length
+        ? items.map(renderRow).join("")
+        : `<tr><td colspan="${columns}" class="empty">${escapeHtml(emptyMessage)}</td></tr>`;
+      const reportSla = getCaseSla(selected);
+      const json = value => escapeHtml(JSON.stringify(value ?? {}, null, 2));
+      const alertTime = alert => alert.time || alert.ts || alert.createdAt || "Not recorded";
+      const prettyAction = value => String(value || "activity").replaceAll("_", " ");
+      const auditSummary = item => {
+        const details = item.details || {};
+        if (details.from !== undefined || details.to !== undefined) return `${details.from ?? "—"} → ${details.to ?? "—"}`;
+        return JSON.stringify(details);
+      };
+      const timelineEntries = [
+        ...detailedAlerts.map(alert => ({ scope: "Detection", title: `Alert #${alert.id} recorded · ${alert.description || alert.title || "Rule match"}`, actor: "Detection pipeline", createdAt: alertTime(alert), details: `${alert.severity || "Severity not recorded"} · ${alert.status || "Status not recorded"}` })),
+        ...auditEvents.map(item => ({ scope: item.scope, title: prettyAction(item.action), actor: item.actorUsername || item.actor_username || "System", createdAt: item.createdAt || item.created_at, details: auditSummary(item) })),
+        ...(selected.notes || []).map(item => ({ scope: "Note", title: "Investigation note added", actor: item.author || "Analyst", createdAt: item.createdAt || item.created, details: item.body ?? item.text ?? "" })),
+        ...(selected.evidence || []).map(item => ({ scope: "Evidence", title: `Reference added · ${item.title}`, actor: item.createdBy || "Analyst", createdAt: item.createdAt, details: item.description || item.uri || "" }))
+      ].sort((a, b) => (Date.parse(b.createdAt || "") || 0) - (Date.parse(a.createdAt || "") || 0));
+      const report = `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -346,6 +487,8 @@ export default function Cases({ onOpenPalette }) {
     th, td { text-align: left; vertical-align: top; border-bottom: 1px solid #e1e8f0; padding: 9px 8px; }
     th { color: #44607c; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
     .empty { color: #6f86a0; text-align: center; padding: 16px; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f4f8fc; border: 1px solid #d3deeb; border-radius: 6px; padding: 12px; font: 11px/1.5 Consolas, monospace; }
+    .notice { background: #fff9e8; border: 1px solid #e7cf86; border-radius: 8px; padding: 12px; color: #594a22; }
     .badge { display: inline-block; border: 1px solid #c5d2df; border-radius: 12px; padding: 1px 8px; text-transform: capitalize; }
     footer { margin-top: 36px; color: #6f86a0; font-size: 11px; }
     @media print { body { margin: 0; padding: 0; } @page { margin: 18mm; } }
@@ -359,54 +502,67 @@ export default function Cases({ onOpenPalette }) {
       <span><strong>Status:</strong> ${escapeHtml(selected.status === "recovered" ? "Fully recovered" : selected.status)}</span>
       <span><strong>Severity:</strong> ${escapeHtml(selected.severity)}</span>
       <span><strong>Owner:</strong> ${escapeHtml(selected.owner)}</span>
-      <span><strong>Opened:</strong> ${escapeHtml(selected.opened)}</span>
+      <span><strong>Opened:</strong> ${reportDate(selected.openedAt || selected.opened)}</span>
+      <span><strong>Response target:</strong> ${escapeHtml(reportSla.target)} · ${escapeHtml(reportSla.label)}</span>
       <span><strong>Generated:</strong> ${reportDate(new Date().toISOString())}</span>
     </div>
   </header>
+  <p class="notice">This report preserves recorded alert and audit evidence. A rule match or ATT&amp;CK mapping is an investigation lead, not confirmation of malicious activity. Missing fields are left unspecified.</p>
   <h2>Case summary</h2>
   <div class="summary">${escapeHtml(selected.summary || selected.title)}</div>
   <h2>Mitigation checklist (${(selected.recoveryChecklist || []).length})</h2>
   <table><thead><tr><th>Phase</th><th>Step</th><th>Status</th></tr></thead><tbody>
-    ${rows(selected.recoveryChecklist || [], "No mitigation checklist generated.", step => `<tr><td>${escapeHtml(step.phase)}</td><td>${escapeHtml(step.title)}</td><td>${escapeHtml(step.status.replaceAll("_", " "))}</td></tr>`)}
+    ${rows(selected.recoveryChecklist || [], 3, "No mitigation checklist generated.", step => `<tr><td>${escapeHtml(step.phase)}</td><td>${escapeHtml(step.title)}</td><td>${escapeHtml(String(step.status || "unknown").replaceAll("_", " "))}</td></tr>`)}
   </tbody></table>
   <h2>Linked alerts (${linkedAlerts.length})</h2>
-  <table><thead><tr><th>ID</th><th>Alert</th><th>Severity</th><th>Status</th></tr></thead><tbody>
-    ${rows(linkedAlerts, "No alerts linked.", alert => `<tr><td>#${escapeHtml(alert.id)}</td><td>${escapeHtml(alert.title || "Alert details unavailable")}</td><td>${escapeHtml(alert.severity || "—")}</td><td>${escapeHtml(alert.status || "—")}</td></tr>`)}
+  <table><thead><tr><th>ID</th><th>Rule match</th><th>Severity / status</th><th>Host / IP evidence</th><th>ATT&amp;CK</th><th>Event time</th></tr></thead><tbody>
+    ${rows(detailedAlerts, 6, "No alerts linked.", alert => `<tr><td>#${escapeHtml(alert.id)}</td><td>${escapeHtml(alert.description || alert.title || "Alert details unavailable")}<br>Rule ${escapeHtml(alert.rule_id || alert.ruleId || "not recorded")}</td><td>${escapeHtml(alert.severity || "—")} / ${escapeHtml(alert.status || "—")}${alert.synthetic ? `<br><span class="badge">Synthetic test</span>` : ""}</td><td>Host: ${escapeHtml(alert.hostname || "not recorded")}<br>Source IP: ${escapeHtml(alert.source_ip || alert.sourceIp || "not recorded")}<br>Target IP: ${escapeHtml(alert.target_ip || alert.targetIp || "not recorded")}</td><td>${escapeHtml(alert.mitre_technique || alert.mitreTechnique || "Not mapped")}</td><td>${reportDate(alertTime(alert))}</td></tr>`)}
   </tbody></table>
-  <h2>Investigation tasks (${(selected.tasks || []).length})</h2>
-  <table><thead><tr><th>Task</th><th>Status</th><th>Assignee</th><th>Due date</th></tr></thead><tbody>
-    ${rows(selected.tasks || [], "No investigation tasks.", task => `<tr><td>${escapeHtml(task.title)}</td><td>${task.completed ? "Complete" : "Open"}</td><td>${escapeHtml(task.assignee || "Unassigned")}</td><td>${escapeHtml(task.dueDate || "—")}</td></tr>`)}
+  ${detailedAlerts.map((alert, index) => `<h3>Alert #${escapeHtml(alert.id)} · stored event evidence</h3>
+    ${alert.detailUnavailable ? `<p>Detailed event evidence could not be loaded. Open the alert in the application to review the source record.</p>` : `<p><strong>Event source:</strong> ${escapeHtml(alert.source || alert.sourceType || "Not recorded")} · <strong>Event ID:</strong> ${escapeHtml(alert.event_id || alert.eventId || "Not recorded")} · <strong>Agent:</strong> ${escapeHtml(alert.agent_id || alert.agentId || "Not recorded")}</p>
+    <h4>Matched fields</h4><pre>${json(alert.matched_fields || alert.matchedFields)}</pre>
+    <h4>Matched event context (${(alert.matched_events || alert.matchedEvents || []).length})</h4><pre>${json(alert.matched_events || alert.matchedEvents)}</pre>
+    <h4>Original log</h4><pre>${escapeHtml(alert.log || alert.evidence || "No raw log was stored with this alert.")}</pre>`}`).join("")}
+  <h2>Activity timeline (${timelineEntries.length})</h2>
+  <table><thead><tr><th>Type</th><th>Event</th><th>Details</th><th>Actor</th><th>Time</th></tr></thead><tbody>
+    ${rows(timelineEntries, 5, "No activity recorded.", event => `<tr><td>${escapeHtml(event.scope)}</td><td>${escapeHtml(event.title)}</td><td>${escapeHtml(event.details)}</td><td>${escapeHtml(event.actor)}</td><td>${reportDate(event.createdAt)}</td></tr>`)}
   </tbody></table>
   <h2>Investigation notes (${(selected.notes || []).length})</h2>
   <table><thead><tr><th>Note</th><th>Author</th><th>Created</th></tr></thead><tbody>
-    ${rows(selected.notes || [], "No investigation notes.", item => `<tr><td>${escapeHtml(item.body ?? item.text)}</td><td>${escapeHtml(item.author)}</td><td>${reportDate(item.created ?? item.createdAt)}</td></tr>`)}
+    ${rows(selected.notes || [], 3, "No investigation notes.", item => `<tr><td>${escapeHtml(item.body ?? item.text)}</td><td>${escapeHtml(item.author)}</td><td>${reportDate(item.created ?? item.createdAt)}</td></tr>`)}
   </tbody></table>
-  <h2>Evidence (${(selected.attachments || []).length})</h2>
-  <table><thead><tr><th>File</th><th>Type</th><th>Size</th><th>Uploaded</th></tr></thead><tbody>
-    ${rows(selected.attachments || [], "No evidence attached.", item => `<tr><td>${escapeHtml(item.name)}</td><td>${escapeHtml(item.mime || "Unknown")}</td><td>${(Number(item.size || 0) / 1024).toFixed(1)} KB</td><td>${reportDate(item.created)}</td></tr>`)}
+  <h2>Evidence references (${(selected.evidence || []).length})</h2>
+  <table><thead><tr><th>Reference</th><th>Description</th><th>Added by</th><th>Created</th></tr></thead><tbody>
+    ${rows(selected.evidence || [], 4, "No evidence references recorded.", item => `<tr><td>${escapeHtml(item.title)}<br>${escapeHtml(item.uri)}</td><td>${escapeHtml(item.description || "—")}</td><td>${escapeHtml(item.createdBy || "—")}</td><td>${reportDate(item.createdAt)}</td></tr>`)}
   </tbody></table>
-  <h2>Activity timeline (${(selected.activity || []).length})</h2>
-  <table><thead><tr><th>Event</th><th>Details</th><th>Actor</th><th>Time</th></tr></thead><tbody>
-    ${rows(selected.activity || [], "No activity recorded.", event => `<tr><td>${escapeHtml(event.action)}</td><td>${escapeHtml(event.details)}</td><td>${escapeHtml(event.actor)}</td><td>${reportDate(event.created)}</td></tr>`)}
+  <h2>Evidence files (${evidenceFilesResult.files.length})</h2>
+  <table><thead><tr><th>File</th><th>Type</th><th>Size</th><th>SHA-256</th><th>Uploaded</th></tr></thead><tbody>
+    ${rows(evidenceFilesResult.files, 5, evidenceFilesResult.failed ? "File manifest could not be loaded. Open case evidence in the application." : "No evidence files attached.", item => `<tr><td>${escapeHtml(item.filename)}</td><td>${escapeHtml(item.content_type || "Unknown")}</td><td>${(Number(item.size_bytes || 0) / 1024).toFixed(1)} KB</td><td><code>${escapeHtml(item.sha256)}</code></td><td>${reportDate(item.created_at)}</td></tr>`)}
   </tbody></table>
-  <footer>Generated by MATEKK CYBERCORE. Evidence files are not embedded in this report; download them from the case Evidence section.</footer>
+  <footer>Generated by MATEKK CYBERCORE. Evidence file contents are not embedded; the report includes their identifiers and SHA-256 hashes. Retrieve the original files from the case Evidence section. Exported audit history reflects the records available at generation time.</footer>
 </body>
 </html>`;
-    const url = URL.createObjectURL(new Blob([report], { type: "text/html;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${selected.id}-investigation-report.html`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast("Investigation report downloaded");
+      const url = URL.createObjectURL(new Blob([report], { type: "text/html;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${selected.id}-investigation-report.html`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast("Evidence report downloaded");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Could not create the case report", { severity: "error" });
+    } finally {
+      setExportingReport(false);
+    }
   }
 
   const openCases = cases.filter(item => !["closed", "recovered"].includes(item.status));
   const criticalCases = openCases.filter(item => item.severity === "critical" || item.severity === "high");
   const investigating = cases.filter(item => item.status === "investigating");
   const closedCases = cases.filter(item => ["closed", "recovered"].includes(item.status));
+  const overdueCases = openCases.filter(item => getCaseSla(item, clockNow).overdue);
 
   return (
     <Layout title="Cases" subtitle="Incident case management — mirrors an IRIS-style workflow"
@@ -417,7 +573,7 @@ export default function Cases({ onOpenPalette }) {
         <Grid item xs={6} md={3}><StatCard label="Open cases" value={openCases.length} hint="active response queue" icon={<CasesIcon sx={{ fontSize: 16 }} />} tone={colors.accent} /></Grid>
         <Grid item xs={6} md={3}><StatCard label="High priority" value={criticalCases.length} hint="critical and high severity" icon={<CriticalIcon sx={{ fontSize: 16 }} />} tone={colors.crit} /></Grid>
         <Grid item xs={6} md={3}><StatCard label="Investigating" value={investigating.length} hint="actively being worked" icon={<ActiveIcon sx={{ fontSize: 16 }} />} tone={colors.warn} /></Grid>
-        <Grid item xs={6} md={3}><StatCard label="Resolved" value={closedCases.length} hint="fully recovered or closed" icon={<ClosedIcon sx={{ fontSize: 16 }} />} tone={colors.ok} /></Grid>
+        <Grid item xs={6} md={3}><StatCard label="Overdue response" value={overdueCases.length} hint="open cases past suggested target" icon={<CriticalIcon sx={{ fontSize: 16 }} />} tone={overdueCases.length ? colors.crit : colors.ok} /></Grid>
       </Grid>
       {loadError && <Typography role="alert" sx={{ color: colors.crit, mb: 1.5 }}>{loadError}</Typography>}
       <Panel title="Case Queue" meta={`${filtered.length} of ${cases.length} cases`}>
@@ -429,8 +585,14 @@ export default function Cases({ onOpenPalette }) {
           <TextField select size="small" label="Severity" value={severityFilter} onChange={event => setSeverityFilter(event.target.value)} sx={{ minWidth: { xs: "100%", md: 160 } }}>
             {["all", "critical", "high", "medium", "low"].map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value === "all" ? "All severities" : value}</MenuItem>)}
           </TextField>
+          <TextField select size="small" label="Response SLA" value={slaFilter} onChange={event => setSlaFilter(event.target.value)} sx={{ minWidth: { xs: "100%", md: 190 } }}>
+            {[ ["all", "All response states"], ["overdue", "Overdue"], ["due_soon", "Due within 1 hour"], ["responded", "Response recorded"], ["resolved", "Resolved"] ].map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}
+          </TextField>
         </Stack>
-        <Box sx={{ overflowX: "auto" }}><Box sx={{ minWidth: 850 }}><CasesTable data={filtered} onRowClick={setSelected} /></Box></Box>
+        <Alert severity="info" sx={{ mb: 1.2, py: 0, "& .MuiAlert-message": { fontSize: 11.5 } }}>
+          Suggested first-response targets: Critical 1h · High 4h · Medium 24h · Low 72h. Marking a case Investigating records a response; these targets do not trigger automatic escalation.
+        </Alert>
+        <Box sx={{ overflowX: "auto" }}><Box sx={{ minWidth: 1120 }}><CasesTable data={filtered} onRowClick={setSelected} now={clockNow} /></Box></Box>
         {!filtered.length && <Typography sx={{ py: 2, fontSize: 13, textAlign: "center", color: colors.textFaint }}>No cases match the current filters.</Typography>}
       </Panel>
 
@@ -443,7 +605,7 @@ export default function Cases({ onOpenPalette }) {
                 <Typography sx={{ fontSize: 11, letterSpacing: "0.1em", color: colors.textFaint, fontWeight: 700, mb: 0.5 }}>CASE {selected.id}</Typography>
                 <Typography sx={{ fontSize: 17, fontWeight: 700 }}>{selected.title}</Typography>
               </Box>
-              <Button size="small" aria-label="Download investigation report" startIcon={<DownloadIcon />} onClick={exportCaseReport} sx={{ flexShrink: 0 }}>Report</Button>
+              <Button size="small" aria-label="Download evidence report" disabled={exportingReport} startIcon={exportingReport ? <CircularProgress size={15} /> : <DownloadIcon />} onClick={exportCaseReport} sx={{ flexShrink: 0 }}>{exportingReport ? "Preparing…" : "Evidence report"}</Button>
             </Stack>
             <Stack direction="row" gap={1} sx={{ mb: 2.5 }}>
               <Chip size="small" label={selected.severity} color={severityColor(selected.severity)} sx={{ fontWeight: 700, textTransform: "capitalize" }} />
@@ -463,7 +625,7 @@ export default function Cases({ onOpenPalette }) {
               <TextField select size="small" label="Owner" value={selected.owner} onChange={event => updateSelected({ owner: event.target.value })} disabled={saving}>
                 {[...new Set([...OWNERS, selected.owner])].map(owner => <MenuItem key={owner} value={owner}>{owner}</MenuItem>)}
               </TextField>
-              <Box><Typography sx={{ fontSize: 10.5, color: colors.textFaint, fontWeight: 700, mb: 0.4 }}>OPENED</Typography><Typography sx={{ fontSize: 13 }}>{selected.opened}</Typography></Box>
+              <Box><Typography sx={{ fontSize: 10.5, color: colors.textFaint, fontWeight: 700, mb: 0.4 }}>OPENED</Typography><Typography sx={{ fontSize: 13 }}>{selected.openedAt ? new Date(selected.openedAt).toLocaleString() : selected.opened}</Typography></Box>
             </Box>
             <TextField select fullWidth size="small" label="Severity" value={selected.severity} onChange={event => updateSelected({ severity: event.target.value })} disabled={saving} sx={{ mb: 2 }}>
               {["low", "medium", "high", "critical"].map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value}</MenuItem>)}
@@ -483,6 +645,43 @@ export default function Cases({ onOpenPalette }) {
               disabled={saving}
               sx={{ mb: 2 }}
             />
+            <Divider sx={{ mb: 1.5, borderColor: colors.panelBorder }} />
+            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 0.8 }}>
+              <Typography sx={{ fontSize: 11, letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700 }}>INVESTIGATION TIMELINE</Typography>
+              <Chip size="small" variant="outlined" label={`${visibleTimeline.length} / ${timeline.length} shown`} />
+            </Stack>
+            <Typography sx={{ fontSize: 11, color: colors.textFaint, mb: 1 }}>Recorded detections, case changes, analyst notes, and evidence in time order.</Typography>
+            <Stack direction={{ xs: "column", sm: "row" }} gap={0.8} sx={{ mb: 1.2 }}>
+              <TextField select size="small" label="Activity type" value={timelineFilter} onChange={event => setTimelineFilter(event.target.value)} sx={{ minWidth: 145 }}>
+                {[["all", "All activity"], ["alerts", "Alerts"], ["analyst", "Analyst actions"], ["notes", "Notes"], ["evidence", "Evidence"]].map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}
+              </TextField>
+              <TextField size="small" value={timelineQuery} onChange={event => setTimelineQuery(event.target.value)} placeholder="Search this timeline" inputProps={{ "aria-label": "Search this case timeline" }} fullWidth />
+            </Stack>
+            {historyError && <Alert severity="warning" sx={{ mb: 1 }}>{historyError}</Alert>}
+            {alertHistoryError && <Alert severity="warning" sx={{ mb: 1 }}>{alertHistoryError}</Alert>}
+            <Stack gap={0.8} sx={{ mb: 2.5, maxHeight: 340, overflowY: "auto", pr: 0.4 }}>
+              {visibleTimeline.map(item => {
+                const accent = item.kind === "alert" ? colors.crit : item.kind === "evidence" ? colors.accent2 : item.kind === "note" ? colors.warn : colors.accent;
+                return (
+                  <Box key={item.id} sx={{ p: 1, borderRadius: "6px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}`, borderLeft: `3px solid ${accent}` }}>
+                    <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={1}>
+                      <Box sx={{ minWidth: 0 }}>
+                        <Typography sx={{ fontSize: 12, fontWeight: 700, textTransform: "capitalize" }}>{item.title}</Typography>
+                        {item.description && <Typography sx={{ mt: 0.35, fontSize: 11, color: colors.textDim, overflowWrap: "anywhere" }}>{item.description}</Typography>}
+                        <Typography sx={{ mt: 0.45, fontSize: 10, color: colors.textFaint }}>{item.actor} · {item.timestamp ? new Date(item.timestamp).toLocaleString() : "Time not recorded"}</Typography>
+                      </Box>
+                      {item.alertId && <Button component={RouterLink} to={`/alerts?id=${encodeURIComponent(item.alertId)}`} size="small" sx={{ flexShrink: 0, minWidth: 0 }}>Open alert</Button>}
+                      {item.href && <Button component="a" href={item.href} target="_blank" rel="noreferrer" size="small" sx={{ flexShrink: 0, minWidth: 0 }}>Open reference</Button>}
+                    </Stack>
+                    {item.id === `alert-${item.alertId}` && <CaseAlertEvidence alertId={item.alertId} />}
+                  </Box>
+                );
+              })}
+              {!timeline.length && (historyLoading || alertHistoryLoading)
+                ? <Typography sx={{ py: 2, fontSize: 12, color: colors.textFaint }}>Loading recorded investigation events…</Typography>
+                : !timeline.length && <Typography sx={{ py: 2, fontSize: 12, color: colors.textFaint }}>No timeline entries have been recorded for this case yet.</Typography>}
+              {!!timeline.length && !visibleTimeline.length && <Typography sx={{ py: 2, fontSize: 12, color: colors.textFaint }}>No events match this filter or search.</Typography>}
+            </Stack>
             <Typography sx={{ fontSize: 11, letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 0.8 }}>CASE NOTES</Typography>
             <Stack gap={0.8} sx={{ mb: 1.5, maxHeight: 180, overflowY: "auto" }}>
               {(selected.notes || []).map((item, index) => <Box key={item.id ?? `${item.created}-${index}`} sx={{ p: 1, borderRadius: "6px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
@@ -666,19 +865,6 @@ export default function Cases({ onOpenPalette }) {
               <Button variant="outlined" disabled={!evidenceDraft.title.trim() || !evidenceDraft.uri.trim() || saving} onClick={addEvidence}>Add evidence reference</Button>
             </Stack>
             <CaseEvidenceFiles caseId={selected.id} />
-            <Typography sx={{ fontSize: 11, letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 0.8 }}>STATUS & AUDIT HISTORY</Typography>
-            {historyError && <Typography role="alert" sx={{ fontSize: 12, color: colors.crit, mb: 1 }}>{historyError}</Typography>}
-            <Stack gap={0.8} sx={{ mb: 2.5, maxHeight: 240, overflowY: "auto" }}>
-              {history.map(item => (
-                <Box key={item.id} sx={{ p: 1, borderRadius: "6px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
-                  <Typography sx={{ fontSize: 12, fontWeight: 600 }}>{item.action.replaceAll("_", " ")}</Typography>
-                  {item.action === "status_changed" && <Typography sx={{ fontSize: 11.5 }}>{item.details.from} → {item.details.to}</Typography>}
-                  {item.action === "owner_changed" && <Typography sx={{ fontSize: 11.5 }}>{item.details.from} → {item.details.to}</Typography>}
-                  <Typography sx={{ fontSize: 10.5, color: colors.textFaint, mt: 0.4 }}>{item.actorUsername} · {new Date(item.createdAt).toLocaleString()}</Typography>
-                </Box>
-              ))}
-              {!history.length && !historyError && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>No history yet.</Typography>}
-            </Stack>
           </>
         )}
       </Drawer>

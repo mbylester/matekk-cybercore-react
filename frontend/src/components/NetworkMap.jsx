@@ -1,7 +1,7 @@
 import { Box } from "@mui/material";
 import { colors } from "../theme.js";
 
-const colorFor = (k) => k === "hostile" ? colors.crit : k === "core" ? colors.accent : k === "technique" ? colors.warn : colors.ok;
+const colorFor = (k) => k === "hostile" ? colors.crit : k === "destination" ? colors.accent2 : k === "core" ? colors.accent : k === "technique" ? colors.warn : colors.ok;
 
 export default function NetworkMap({ nodes, links, flowLinks = [], onSelect, selectedId }) {
   if (!nodes.length) return null;
@@ -17,10 +17,12 @@ export default function NetworkMap({ nodes, links, flowLinks = [], onSelect, sel
         #0D0B1A`
     }}>
       <svg viewBox="0 0 100 100" style={{ width: "100%", height: "100%" }}>
-        {links.map(([a, b], i) => {
+        {links.map((link, i) => {
+          const a = Array.isArray(link) ? link[0] : link.from;
+          const b = Array.isArray(link) ? link[1] : link.to;
           const n1 = byId[a], n2 = byId[b];
           if (!n1 || !n2) return null;
-          return <line key={i} x1={n1.x} y1={n1.y} x2={n2.x} y2={n2.y} stroke="rgba(167,159,201,0.35)" strokeWidth="0.45" />;
+          return <line key={i} x1={n1.x} y1={n1.y} x2={n2.x} y2={n2.y} stroke={link.relation === "co-observed" ? "rgba(167,159,201,0.38)" : "rgba(167,159,201,0.58)"} strokeWidth={link.relation === "co-observed" ? "0.4" : "0.55"} strokeDasharray={link.relation === "co-observed" ? "1.2 1" : undefined} />;
         })}
         {flowLinks.map(({ from, to, count }, i) => {
           const source = byId[from], target = byId[to];
@@ -40,9 +42,9 @@ export default function NetworkMap({ nodes, links, flowLinks = [], onSelect, sel
         })}
         {nodes.map(n => (
           <g key={n.id}>
-            <circle cx={n.x} cy={n.y} r={n.kind === "core" ? 3.4 : 2.7} fill={colorFor(n.kind)} opacity={0.9} />
+            <circle cx={n.x} cy={n.y} r={n.kind === "core" ? 3.4 : n.kind === "technique" ? 3 : 2.7} fill={colorFor(n.kind)} opacity={0.9} />
             <circle cx={n.x} cy={n.y} r={selectedId === n.id ? 7.5 : n.kind === "core" ? 6 : 4.8} fill={colorFor(n.kind)} opacity={selectedId === n.id ? 0.35 : 0.15} stroke={selectedId === n.id ? "#fff" : "none"} strokeWidth="0.7" />
-            <text x={n.x} y={n.y + (n.kind === "core" ? 8 : 6.5)} fontSize="2.6" fill={colors.textDim} textAnchor="middle" pointerEvents="none">{n.label}{n.alerts?.length > 1 ? ` (${n.alerts.length})` : ""}</text>
+            <text x={n.x} y={n.y + (n.kind === "core" ? 8 : 6.5)} fontSize="2.45" fill={colors.textDim} textAnchor="middle" pointerEvents="none">{n.label}{n.alerts?.length > 1 ? ` (${n.alerts.length})` : ""}</text>
             <circle cx={n.x} cy={n.y} r="8.5" fill="transparent" pointerEvents="all" role="button" tabIndex={0}
               aria-label={`Inspect ${n.name || n.label}, ${n.kind} node with ${n.alerts?.length || 0} linked alerts`} style={{ cursor: "pointer" }}
               onClick={() => onSelect?.(n)} onKeyDown={event => {

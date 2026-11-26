@@ -507,7 +507,7 @@ def record_source_health_statuses(
 ) -> list[dict[str, Any]]:
     """Persist health transitions while retaining unknown samples as unknown."""
     transitions = []
-    active_statuses = {"degraded", "silent", "stale"}
+    active_statuses = {"degraded", "delayed", "silent", "stale"}
     with database.SessionLocal() as session:
         for source in sources:
             status = source["status"]
@@ -577,7 +577,7 @@ def get_source_health_alerts(
 ) -> dict[str, Any]:
     if not source_ids:
         return {"active": [], "history": []}
-    active_statuses = {"degraded", "silent", "stale"}
+    active_statuses = {"degraded", "delayed", "silent", "stale"}
     with database.SessionLocal() as session:
         states = session.scalars(
             select(DetectionSourceHealthState)

@@ -254,6 +254,7 @@ export default function Alerts({ onOpenPalette }) {
   const [caseOptions, setCaseOptions] = useState([]);
   const [selectedAlertIds, setSelectedAlertIds] = useState(() => new Set());
   const [createCaseOpen, setCreateCaseOpen] = useState(false);
+  const [caseAlertIdsDraft, setCaseAlertIdsDraft] = useState(null);
   const [caseDraft, setCaseDraft] = useState({ title: "", summary: "", severity: "medium", owner: "Tier 1 Analyst" });
   const [history, setHistory] = useState([]);
   const [historyError, setHistoryError] = useState("");
@@ -422,6 +423,30 @@ export default function Alerts({ onOpenPalette }) {
     () => alerts.filter(alert => selectedAlertIds.has(alert.id)),
     [alerts, selectedAlertIds]
   );
+  const caseAlerts = useMemo(() => caseAlertIdsDraft
+    ? alerts.filter(alert => caseAlertIdsDraft.includes(alert.id))
+    : selectedForCase, [alerts, caseAlertIdsDraft, selectedForCase]);
+  const relatedAlerts = useMemo(() => {
+    if (!selected) return [];
+    const selectedTime = Date.parse(selected.time || "");
+    if (!Number.isFinite(selectedTime)) return [];
+    const selectedGroup = alertGroups.find(group => group.alert.id === selected.id);
+    const selectedIds = new Set(selectedGroup?.events.map(item => item.id) || [selected.id]);
+    const normalize = value => String(value || "").trim().toLowerCase();
+    return alerts.flatMap(candidate => {
+      if (selectedIds.has(candidate.id)) return [];
+      const candidateTime = Date.parse(candidate.time || "");
+      const differenceMs = Math.abs(candidateTime - selectedTime);
+      const minutesApart = Math.round(differenceMs / 60000);
+      if (!Number.isFinite(candidateTime) || differenceMs > 30 * 60 * 1000) return [];
+      const reasons = [];
+      if (normalize(selected.hostname) && normalize(selected.hostname) === normalize(candidate.hostname)) reasons.push(`Same host · ${candidate.hostname}`);
+      if (normalize(selected.sourceIp) && normalize(selected.sourceIp) === normalize(candidate.sourceIp)) reasons.push(`Same source IP · ${candidate.sourceIp}`);
+      if (normalize(selected.targetIp) && normalize(selected.targetIp) === normalize(candidate.targetIp)) reasons.push(`Same target IP · ${candidate.targetIp}`);
+      if (selected.ruleId != null && String(selected.ruleId) === String(candidate.ruleId)) reasons.push(`Same rule · #${candidate.ruleId}`);
+      return reasons.length ? [{ ...candidate, relatedReasons: reasons, minutesApart }] : [];
+    }).sort((a, b) => a.minutesApart - b.minutesApart).slice(0, 10);
+  }, [alerts, alertGroups, selected]);
 
   function setFilter(key, value) {
     const next = new URLSearchParams(params);
@@ -502,19 +527,19 @@ export default function Alerts({ onOpenPalette }) {
     });
   }
 
-  function openCreateCaseDialog() {
-    if (!selectedForCase.length) return;
-    const severity = selectedForCase.reduce(
+  function configureCaseDraft(targetAlerts) {
+    if (!targetAlerts.length) return;
+    const severity = targetAlerts.reduce(
       (highest, alert) => SEVERITY_RANK[alert.severity] > SEVERITY_RANK[highest] ? alert.severity : highest,
       "low"
     );
-    const summary = selectedForCase.map(alert => (
-      `#${alert.id} · ${alert.severity} · ${alert.title} · host ${alert.hostname || "unknown"} · rule ${alert.ruleId || "—"}`
+    const summary = targetAlerts.map(alert => (
+      `Alert #${alert.id} · ${alert.severity} · ${alert.title} · host ${alert.hostname || "not recorded"} · source IP ${alert.sourceIp || "not recorded"} · target IP ${alert.targetIp || "not recorded"} · event source ${alert.sourceType || "not recorded"} · event ID ${alert.eventId || "not recorded"} · rule ${alert.ruleId || "not recorded"} · ATT&CK ${alert.mitreTechnique || "not mapped"} · event ${alert.time || "time not recorded"}${alert.occurrenceCount > 1 ? ` · ${alert.occurrenceCount} grouped matches` : ""}`
     )).join("\n").slice(0, 10000);
     setCaseDraft({
-      title: selectedForCase.length === 1
-        ? `Investigate alert #${selectedForCase[0].id}`
-        : `Investigate ${selectedForCase.length} selected alerts`,
+      title: targetAlerts.length === 1
+        ? `Investigate alert #${targetAlerts[0].id}`
+        : `Investigate ${targetAlerts.length} selected alerts`,
       summary,
       severity,
       owner: "Tier 1 Analyst"
@@ -522,9 +547,21 @@ export default function Alerts({ onOpenPalette }) {
     setCreateCaseOpen(true);
   }
 
+  function openCreateCaseDialog() {
+    if (!selectedForCase.length) return;
+    setCaseAlertIdsDraft(null);
+    configureCaseDraft(selectedForCase);
+  }
+
+  function openCreateCaseDialogForAlert(alert) {
+    if (!alert || alert.caseId || alert.synthetic && !includeSynthetic) return;
+    setCaseAlertIdsDraft([alert.id]);
+    configureCaseDraft([alert]);
+  }
+
   async function createCaseFromSelection() {
-    if (!caseDraft.title.trim() || !selectedForCase.length || creatingCase) return;
-    const alertIds = selectedForCase.map(alert => alert.id);
+    if (!caseDraft.title.trim() || !caseAlerts.length || creatingCase) return;
+    const alertIds = caseAlerts.map(alert => alert.id);
     setCreatingCase(true);
     setUpdatingError("");
     try {
@@ -543,6 +580,7 @@ export default function Alerts({ onOpenPalette }) {
         ? { ...previous, caseId: created.id }
         : previous);
       setSelectedAlertIds(new Set());
+      setCaseAlertIdsDraft(null);
       setCreateCaseOpen(false);
       toast(`${created.id} created with ${alertIds.length} linked alerts.`);
     } catch (err) {
@@ -726,27 +764,34 @@ export default function Alerts({ onOpenPalette }) {
         feedbackError={feedbackError}
         saving={savingStatus}
         savingCase={savingCase}
+        creatingCase={creatingCase}
         savingFeedback={savingFeedback}
+        relatedAlerts={relatedAlerts}
         onFeedbackReasonChange={setFeedbackReason}
         onFeedback={submitFeedback}
         onCaseChange={updateCaseLink}
+        onCreateCase={openCreateCaseDialogForAlert}
+        onOpenRelatedAlert={alert => {
+          setSelected(alert);
+          setParams(previous => { const next = new URLSearchParams(previous); next.set("id", alert.id); return next; });
+        }}
         onClose={() => { setSelected(null); setParams(previous => { const next = new URLSearchParams(previous); next.delete("id"); return next; }); }}
         onStatusChange={updateStatus}
       />
 
       <Dialog
         open={createCaseOpen}
-        onClose={() => { if (!creatingCase) setCreateCaseOpen(false); }}
+        onClose={() => { if (!creatingCase) { setCreateCaseOpen(false); setCaseAlertIdsDraft(null); } }}
         fullWidth
         maxWidth="sm"
       >
-        <DialogTitle>Create case from selected alerts</DialogTitle>
+        <DialogTitle>{caseAlerts.length === 1 ? "Create case from alert" : "Create case from selected alerts"}</DialogTitle>
         <DialogContent>
           <Stack gap={1.5} sx={{ pt: 1 }}>
             <InlineAlert severity="info">
-              {selectedForCase.length} alerts will be linked in the same transaction. If an alert was linked elsewhere meanwhile, the case will not be created.
+              {caseAlerts.length} {caseAlerts.length === 1 ? "alert" : "alerts"} will be linked in the same transaction with recorded host/IP, rule, ATT&CK mapping, and event context. The source alert and its stored evidence will remain available from the case timeline. If an alert was linked elsewhere meanwhile, the case will not be created.
             </InlineAlert>
-            {selectedForCase.some(alert => alert.synthetic) && (
+            {caseAlerts.some(alert => alert.synthetic) && (
               <InlineAlert severity="warning">
                 Synthetic/test alerts are included. Keep them separate from real incident investigations.
               </InlineAlert>
@@ -788,11 +833,11 @@ export default function Alerts({ onOpenPalette }) {
           </Stack>
         </DialogContent>
         <DialogActions sx={{ p: 2 }}>
-          <Button onClick={() => setCreateCaseOpen(false)} disabled={creatingCase}>Cancel</Button>
+          <Button onClick={() => { setCreateCaseOpen(false); setCaseAlertIdsDraft(null); }} disabled={creatingCase}>Cancel</Button>
           <Button
             variant="contained"
             onClick={createCaseFromSelection}
-            disabled={!caseDraft.title.trim() || !selectedForCase.length || creatingCase}
+            disabled={!caseDraft.title.trim() || !caseAlerts.length || creatingCase}
           >
             {creatingCase ? <CircularProgress size={18} /> : "Create and link"}
           </Button>

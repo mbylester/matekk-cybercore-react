@@ -11,6 +11,7 @@ references:
 falsepositives:
 - Legitimate user backups to secondary data partitions or external drives.
 tags:
+- attack.t1052
 - attack.t1052.001
 level: high
 logsource:

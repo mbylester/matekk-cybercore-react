@@ -22,6 +22,8 @@ import {
 import DownloadIcon from "@mui/icons-material/FileDownloadOutlined";
 import RefreshIcon from "@mui/icons-material/RefreshOutlined";
 import SearchIcon from "@mui/icons-material/SearchOutlined";
+import BoltIcon from "@mui/icons-material/BoltOutlined";
+import RadarIcon from "@mui/icons-material/RadarOutlined";
 import Layout from "../components/Layout.jsx";
 import AlertsTable from "../components/AlertsTable.jsx";
 import AlertDetailDrawer from "../components/AlertDetailDrawer.jsx";
@@ -61,6 +63,106 @@ function QueueMetric({ label, value, color }) {
   );
 }
 
+function SignalOverview({ alerts, connected, updatedAt }) {
+  const now = Date.now();
+  const windowMs = 24 * 60 * 60 * 1000;
+  const recent = alerts.filter(alert => {
+    const time = new Date(alert.time).getTime();
+    return Number.isFinite(time) && time >= now - windowMs && time <= now + 60_000;
+  });
+  const buckets = Array.from({ length: 12 }, (_, index) => {
+    const start = now - windowMs + index * 2 * 60 * 60 * 1000;
+    const end = start + 2 * 60 * 60 * 1000;
+    return recent.filter(alert => {
+      const time = new Date(alert.time).getTime();
+      return time >= start && time < end;
+    }).length;
+  });
+  const maxBucket = Math.max(1, ...buckets);
+  const points = buckets.map((count, index) => {
+    const x = 8 + index * (284 / Math.max(1, buckets.length - 1));
+    const y = 76 - (count / maxBucket) * 58;
+    return `${x},${y}`;
+  }).join(" ");
+  const severe = recent.filter(alert => ["high", "critical"].includes(alert.severity)).length;
+  const mapped = recent.filter(alert => alert.mitreTechnique).length;
+  const hosts = new Set(recent.map(alert => alert.hostname).filter(Boolean)).size;
+  const latest = [...alerts].sort((a, b) => new Date(b.time) - new Date(a.time)).slice(0, 3);
+  const relativeUpdated = updatedAt ? `${Math.max(0, Math.floor((now - updatedAt) / 1000))}s ago` : "Waiting for first sync";
+
+  return (
+    <Paper sx={{
+      mb: 2, overflow: "hidden", position: "relative", borderRadius: "16px",
+      background: `radial-gradient(ellipse at 12% -25%, rgba(var(--accent-rgb),0.16), transparent 58%), linear-gradient(135deg, ${colors.panel}, var(--bg-soft))`,
+      "&::after": { content: '""', position: "absolute", inset: 0, pointerEvents: "none", opacity: 0.28,
+        backgroundImage: "linear-gradient(rgba(var(--accent-rgb),0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(var(--accent-rgb),0.035) 1px, transparent 1px)", backgroundSize: "28px 28px" }
+    }}>
+      <Box sx={{ position: "relative", zIndex: 1, p: { xs: 1.6, sm: 2.2 } }}>
+        <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} gap={1} sx={{ mb: 1.7 }}>
+          <Stack direction="row" gap={1.1} alignItems="center">
+            <Box sx={{ width: 38, height: 38, display: "grid", placeItems: "center", borderRadius: "11px", color: colors.accent, bgcolor: "rgba(var(--accent-rgb),0.1)", border: "1px solid rgba(var(--accent-rgb),0.25)" }}><RadarIcon /></Box>
+            <Box>
+              <Typography sx={{ color: colors.text, fontWeight: 800, fontSize: 15 }}>Live signal intelligence</Typography>
+              <Typography sx={{ color: colors.textFaint, fontSize: 11.5 }}>A rolling view of recorded alert activity · last 24 hours</Typography>
+            </Box>
+          </Stack>
+          <Stack direction="row" gap={0.8} alignItems="center" sx={{ color: connected ? colors.ok : colors.warn, fontSize: 11, fontWeight: 800, letterSpacing: 0.4 }}>
+            <Box sx={{ width: 7, height: 7, borderRadius: "50%", bgcolor: "currentColor", boxShadow: "0 0 12px currentColor", animation: connected ? "alert-pulse 1.8s ease-out infinite" : "none", "@keyframes alert-pulse": { "0%": { boxShadow: "0 0 0 0 rgba(52,211,153,.55)" }, "70%": { boxShadow: "0 0 0 7px rgba(52,211,153,0)" }, "100%": { boxShadow: "0 0 0 0 rgba(52,211,153,0)" } } }} />
+            {connected ? "CONNECTED" : "RECONNECTING"}<Typography component="span" sx={{ color: colors.textFaint, fontSize: 10.5, fontWeight: 500, ml: 0.4 }}>· sync {relativeUpdated} · refreshes every 5s</Typography>
+          </Stack>
+        </Stack>
+
+        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "1.45fr 1fr" }, gap: 1.4 }}>
+          <Box sx={{ minWidth: 0, p: 1.5, borderRadius: "12px", border: `1px solid ${colors.panelBorder}`, bgcolor: "rgba(3,10,22,0.46)" }}>
+            <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.6 }}>
+              <Stack direction="row" gap={0.7} alignItems="center"><BoltIcon sx={{ color: colors.accent, fontSize: 17 }} /><Typography sx={{ color: colors.text, fontSize: 12, fontWeight: 800 }}>Event activity</Typography></Stack>
+              <Typography sx={{ color: colors.textFaint, fontSize: 10 }}>2 hour intervals</Typography>
+            </Stack>
+            <Box sx={{ display: "flex", alignItems: "flex-end", gap: 1.4 }}>
+              <Box>
+                <Typography sx={{ color: colors.accent, fontSize: 29, fontWeight: 900, lineHeight: 1.1 }}>{recent.length}</Typography>
+                <Typography sx={{ color: colors.textFaint, fontSize: 10 }}>events recorded</Typography>
+              </Box>
+              <Box sx={{ flex: 1, minWidth: 0, height: 82 }}>
+                <svg viewBox="0 0 300 88" preserveAspectRatio="none" width="100%" height="100%" role="img" aria-label="Alert event volume over the last 24 hours">
+                  <defs><linearGradient id="alert-area" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="var(--accent)" stopOpacity=".32" /><stop offset="100%" stopColor="var(--accent)" stopOpacity="0" /></linearGradient></defs>
+                  {[25, 50, 75].map(y => <line key={y} x1="0" x2="300" y1={y} y2={y} stroke="rgba(var(--accent-rgb),.12)" strokeDasharray="3 5" />)}
+                  <polygon points={`8,84 ${points} 292,84`} fill="url(#alert-area)" />
+                  <polyline points={points} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+                  {buckets.map((count, index) => count > 0 && <circle key={index} cx={8 + index * (284 / Math.max(1, buckets.length - 1))} cy={76 - (count / maxBucket) * 58} r="3" fill="var(--accent)" stroke="var(--panel)" strokeWidth="2" />)}
+                </svg>
+              </Box>
+            </Box>
+            <Stack direction="row" gap={{ xs: 1, sm: 2.6 }} sx={{ mt: 1.2, pt: 1, borderTop: `1px solid ${colors.panelBorder}` }}>
+              {[{ label: "HIGH PRIORITY", value: severe, color: colors.crit }, { label: "MAPPED TO ATT&CK", value: mapped, color: colors.accent }, { label: "AFFECTED HOSTS", value: hosts, color: colors.warn }].map(item => (
+                <Box key={item.label}><Typography sx={{ color: colors.textFaint, fontSize: 9, fontWeight: 800, letterSpacing: 0.6 }}>{item.label}</Typography><Typography sx={{ color: item.color, fontSize: 16, fontWeight: 900 }}>{item.value}</Typography></Box>
+              ))}
+            </Stack>
+          </Box>
+
+          <Box sx={{ minWidth: 0, p: 1.5, borderRadius: "12px", border: `1px solid ${colors.panelBorder}`, bgcolor: "rgba(3,10,22,0.46)" }}>
+            <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.7 }}>
+              <Typography sx={{ color: colors.text, fontSize: 12, fontWeight: 800 }}>Latest detections</Typography>
+              <Typography sx={{ color: colors.textFaint, fontSize: 10 }}>from loaded events</Typography>
+            </Stack>
+            {latest.length ? latest.map((alert, index) => {
+              const severityColor = alert.severity === "critical" || alert.severity === "high" ? colors.crit : alert.severity === "medium" ? colors.warn : colors.accent;
+              return <Stack key={alert.id} direction="row" gap={1} alignItems="center" sx={{ py: 0.75, borderTop: index ? `1px solid ${colors.panelBorder}` : "none" }}>
+                <Box sx={{ width: 8, height: 8, flex: "0 0 auto", borderRadius: "50%", bgcolor: severityColor, boxShadow: `0 0 10px ${severityColor}` }} />
+                <Box sx={{ minWidth: 0, flex: 1 }}>
+                  <Typography noWrap sx={{ color: colors.text, fontSize: 11.5, fontWeight: 700 }}>{alert.title || "Detection rule match"}</Typography>
+                  <Typography noWrap sx={{ color: colors.textFaint, fontSize: 10 }}>{alert.hostname || "Unknown host"} · {alert.mitreTechnique || "ATT&CK unmapped"}{alert.synthetic ? " · TEST" : ""}</Typography>
+                </Box>
+                <Typography sx={{ color: severityColor, fontSize: 9, fontWeight: 900, textTransform: "uppercase" }}>{alert.severity}</Typography>
+              </Stack>;
+            }) : <Typography sx={{ color: colors.textFaint, fontSize: 11, py: 2 }}>No recorded detections in the current feed.</Typography>}
+          </Box>
+        </Box>
+      </Box>
+    </Paper>
+  );
+}
+
 function toAlert(detection) {
   const matchedEvents = Array.isArray(detection.matched_events) ? detection.matched_events : [];
   const lastMatchedEvent = matchedEvents[matchedEvents.length - 1];
@@ -77,7 +179,28 @@ function toAlert(detection) {
     || eventContext.target_ip
     || matchedFields.destination_ip
     || matchedFields.dst_ip
+    || matchedFields.DestinationIp
+    || matchedFields.DestinationAddress
+    || matchedFields.host_ip
+    || matchedFields.HostIp
+    || matchedFields.HostIP
+    || eventContext.host_ip
+    || detection.host_ip
     || null;
+  const resolvedSourceIp = sourceIp
+    || matchedFields.src_ip
+    || matchedFields.SourceIp
+    || matchedFields.SourceAddress
+    || matchedFields.SourceNetworkAddress
+    || matchedFields.IpAddress
+    || null;
+  const targetIpIsEndpoint = Boolean(
+    matchedFields.host_ip || matchedFields.HostIp || matchedFields.HostIP
+    || eventContext.host_ip || detection.host_ip
+  ) && !(
+    eventContext.target_ip || matchedFields.destination_ip || matchedFields.dst_ip
+    || matchedFields.DestinationIp || matchedFields.DestinationAddress
+  );
   const eventId = detection.event_id || eventContext.event_id || null;
   const sourceType = detection.source || eventContext.source_type || eventContext.source || null;
   const eventTime = eventContext.event_time || detection.ts;
@@ -96,10 +219,11 @@ function toAlert(detection) {
     ruleId: detection.rule_id,
     level: detection.level,
     agentId: detection.agent_id,
-    attacker: sourceIp || "Unknown source",
-    sourceIp,
+    attacker: resolvedSourceIp || "Unknown source",
+    sourceIp: resolvedSourceIp,
+    targetIpIsEndpoint,
     targetIp,
-    hasSourceIp: Boolean(String(sourceIp || "").trim()),
+    hasSourceIp: Boolean(String(resolvedSourceIp || "").trim()),
     eventId,
     sourceType,
     target: detection.hostname,
@@ -123,6 +247,7 @@ export default function Alerts({ onOpenPalette }) {
   const [selected, setSelected] = useState(null);
   const [params, setParams] = useSearchParams();
   const [loading, setLoading] = useState(true);
+  const [updatedAt, setUpdatedAt] = useState(null);
   const [savingStatus, setSavingStatus] = useState(false);
   const [savingCase, setSavingCase] = useState(false);
   const [creatingCase, setCreatingCase] = useState(false);
@@ -159,6 +284,7 @@ export default function Alerts({ onOpenPalette }) {
     try {
       const detections = await detectionAgentApi.alerts(includeSynthetic);
       setAlerts(detections.map(toAlert));
+      setUpdatedAt(Date.now());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load detection alerts.");
     } finally {
@@ -478,6 +604,8 @@ export default function Alerts({ onOpenPalette }) {
         <QueueMetric label="Investigating groups" value={counts.investigating} color={colors.warn} />
         <QueueMetric label="Closed groups" value={counts.closed} color={colors.textDim} />
       </Box>
+
+      <SignalOverview alerts={alerts} connected={connected} updatedAt={updatedAt} />
 
       <Paper sx={{ p: { xs: 1.5, sm: 2.2 }, borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
         <InlineAlert severity="info" sx={{ mb: 1.5 }}>

@@ -86,7 +86,7 @@ export default function AlertDetailDrawer({
         <Field label="Event source" value={alert.sourceType || "Not recorded"} />
         <Field label="Event ID" value={alert.eventId || "Not recorded"} />
         <Field label="Source IP" value={alert.sourceIp ? <EntityLink value={alert.sourceIp} /> : "Not present in event"} />
-        <Field label="Destination / target IP" value={alert.targetIp ? <EntityLink value={alert.targetIp} /> : "Not present in event"} />
+        <Field label={alert.targetIpIsEndpoint ? "Endpoint host IP" : "Destination / target IP"} value={alert.targetIp ? <EntityLink value={alert.targetIp} /> : "Not present in event"} />
         <Field label="Host" value={alert.hostname ? <EntityLink value={alert.hostname} /> : "Unknown"} />
         <Field label="Event time" value={alert.time ? new Date(alert.time).toLocaleString() : "—"} />
         {alert.confidence && <Field label="Confidence" value={<Chip size="small" variant="outlined" label={alert.confidence} sx={{ textTransform: "capitalize" }} />} />}

@@ -263,6 +263,30 @@ profiles:
           - platform
         field_contract: Raw system log text is retained.
 techniques:
+  - id: T1074.002
+    name: Remote Data Staging
+    tactic: collection
+    test_cases:
+      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+      - channel: Security
+        event_ids: ['5145']
+  - id: T1091
+    name: Replication Through Removable Media
+    tactic: initial-access
+    test_cases:
+      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+      - channel: Microsoft-Windows-Sysmon/Operational
+        event_ids: ['11']
+  - id: T1200
+    name: Hardware Additions
+    tactic: initial-access
+    test_cases:
+      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+      - channel: Security
+        event_ids: ['6416']
   - id: T1204.002
     name: Malicious File
     tactic: execution
@@ -1065,6 +1089,14 @@ techniques:
       - channel: Microsoft-Windows-Sysmon/Operational
         event_ids:
           - '1'
+  - id: T1052
+    name: Exfiltration Over Physical Medium
+    tactic: exfiltration
+    test_cases:
+      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+      - channel: Microsoft-Windows-Sysmon/Operational
+        event_ids: ['1']
   - id: T1052.001
     name: Exfiltration over USB
     tactic: exfiltration
@@ -1083,6 +1115,14 @@ techniques:
       - channel: Microsoft-Windows-Sysmon/Operational
         event_ids:
           - '1'
+  - id: T1561
+    name: Disk Wipe
+    tactic: impact
+    test_cases:
+      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+      - channel: Microsoft-Windows-Sysmon/Operational
+        event_ids: ['1']
   - id: T1561.001
     name: Disk Content Wipe
     tactic: impact
@@ -1849,6 +1889,15 @@ techniques:
       - channel: Microsoft-Windows-Sysmon/Operational
         event_ids:
           - '1'
+    telemetry_status: yes
+  - id: T1568
+    name: Dynamic Resolution
+    tactic: command-and-control
+    test_cases:
+      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+      - channel: dns
+        event_ids: ['*']
     telemetry_status: yes
   - id: T1568.001
     name: Fast Flux DNS
@@ -3138,6 +3187,14 @@ techniques:
         event_ids:
           - '4104'
     telemetry_status: yes
+  - id: T1614
+    name: System Location Discovery
+    tactic: discovery
+    test_cases:
+      - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+      - channel: Microsoft-Windows-Sysmon/Operational
+        event_ids: ['1']
   - id: T1614.001
     name: System Language Discovery
     tactic: discovery
@@ -4034,3 +4091,585 @@ techniques:
         event_ids:
           - '*'
     telemetry_status: yes
+  - id: T1008
+    name: Fallback Channels
+    tactic: command-and-control
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1010
+    name: Application Window Discovery
+    tactic: discovery
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1027.005
+    name: Indicator Removal from Tools
+    tactic: defense-evasion
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1027.007
+    name: Dynamic API Resolution
+    tactic: defense-evasion
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1027.012
+    name: LNK Icon Smuggling
+    tactic: defense-evasion
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1029
+    name: Scheduled Transfer
+    tactic: exfiltration
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1030
+    name: Data Transfer Size Limits
+    tactic: exfiltration
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+    - channel: Microsoft-Windows-Sysmon/Operational
+      event_ids:
+      - '1'
+  - id: T1036.008
+    name: Masquerade File Type
+    tactic: defense-evasion
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1036.009
+    name: Break Process Trees
+    tactic: defense-evasion
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1048.001
+    name: Exfiltration Over Symmetric Encrypted Non-C2 Protocol
+    tactic: exfiltration
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1053.007
+    name: Container Orchestration Job
+    tactic: execution
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1055.002
+    name: Portable Executable Injection
+    tactic: defense-evasion
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1072
+    name: Software Deployment Tools
+    tactic: execution
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1078.002
+    name: Domain Accounts
+    tactic: defense-evasion
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1087.003
+    name: Email Account
+    tactic: discovery
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1098.006
+    name: Additional Container Cluster Roles
+    tactic: persistence
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1102.001
+    name: Dead Drop Resolver
+    tactic: command-and-control
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1102.002
+    name: Bidirectional Communication
+    tactic: command-and-control
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1102.003
+    name: One-Way Communication
+    tactic: command-and-control
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1104
+    name: Multi-Stage Channels
+    tactic: command-and-control
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1132
+    name: Data Encoding
+    tactic: command-and-control
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1132.001
+    name: Standard Encoding
+    tactic: command-and-control
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1132.002
+    name: Non-Standard Encoding
+    tactic: command-and-control
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1185
+    name: Browser Session Hijacking
+    tactic: collection
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+    - channel: Microsoft-Windows-Sysmon/Operational
+      event_ids:
+      - '1'
+  - id: T1189
+    name: Drive-by Compromise
+    tactic: initial-access
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+    - channel: Microsoft-Windows-Sysmon/Operational
+      event_ids:
+      - '1'
+  - id: T1204.003
+    name: Malicious Image
+    tactic: execution
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1205
+    name: Traffic Signaling
+    tactic: command-and-control
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1205.001
+    name: Port Knocking
+    tactic: command-and-control
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+    - channel: Microsoft-Windows-Sysmon/Operational
+      event_ids:
+      - '1'
+  - id: T1205.002
+    name: Socket Filters
+    tactic: command-and-control
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1207
+    name: Rogue Domain Controller
+    tactic: defense-evasion
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1213
+    name: Data from Information Repositories
+    tactic: collection
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1480
+    name: Execution Guardrails
+    tactic: defense-evasion
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1480.001
+    name: Environmental Keying
+    tactic: defense-evasion
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1497
+    name: Virtualization/Sandbox Evasion
+    tactic: defense-evasion
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1497.002
+    name: User Activity Based Checks
+    tactic: defense-evasion
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1497.003
+    name: Time Based Evasion
+    tactic: defense-evasion
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1498.001
+    name: Direct Network Flood
+    tactic: impact
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1498.002
+    name: Reflection Amplification
+    tactic: impact
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1499
+    name: Endpoint Denial of Service
+    tactic: impact
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1499.001
+    name: OS Exhaustion Flood
+    tactic: impact
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1499.002
+    name: Service Exhaustion Flood
+    tactic: impact
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1499.003
+    name: Application Exhaustion Flood
+    tactic: impact
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1499.004
+    name: Application or System Exploitation
+    tactic: impact
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1525
+    name: Implant Internal Image
+    tactic: persistence
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1528
+    name: Steal Application Access Token
+    tactic: credential-access
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1546.016
+    name: Installer Packages
+    tactic: persistence
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1550.001
+    name: Application Access Token
+    tactic: defense-evasion
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1552.007
+    name: Container API
+    tactic: credential-access
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1553.002
+    name: Code Signing
+    tactic: defense-evasion
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1554
+    name: Compromise Client Software Binary
+    tactic: persistence
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1564.007
+    name: VBA Stomping
+    tactic: defense-evasion
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1566.003
+    name: Spearphishing via Service
+    tactic: initial-access
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1568.003
+    name: DNS Calculation
+    tactic: command-and-control
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1573
+    name: Encrypted Channel
+    tactic: command-and-control
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+    - channel: Microsoft-Windows-Sysmon/Operational
+      event_ids:
+      - '1'
+  - id: T1598.001
+    name: Spearphishing Service
+    tactic: reconnaissance
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+    - channel: Microsoft-Windows-Sysmon/Operational
+      event_ids:
+      - '1'
+  - id: T1598.002
+    name: Spearphishing Attachment
+    tactic: reconnaissance
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1606.001
+    name: Web Cookies
+    tactic: credential-access
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1609
+    name: Container Administration Command
+    tactic: execution
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+    - channel: Microsoft-Windows-Sysmon/Operational
+      event_ids:
+      - '1'
+  - id: T1610
+    name: Deploy Container
+    tactic: defense-evasion
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+    - channel: Microsoft-Windows-Sysmon/Operational
+      event_ids:
+      - '1'
+  - id: T1612
+    name: Build Image on Host
+    tactic: defense-evasion
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1613
+    name: Container and Resource Discovery
+    tactic: discovery
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'
+  - id: T1622
+    name: Debugger Evasion
+    tactic: defense-evasion
+    test_cases:
+    - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    telemetry_alternatives:
+    - channel: firewall
+      event_ids:
+      - '*'

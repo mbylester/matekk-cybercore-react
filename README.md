@@ -25,6 +25,7 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 ## Documentation
 
 - [Windows Sysmon and Fluent Bit Setup](docs/WINDOWS_SYSMON_FLUENT_BIT_SETUP.md): beginner walkthrough for the Windows collector, what changed, local setup, multi-computer setup, and verification.
+- [Real alert source and endpoint IPs](docs/WINDOWS_ALERT_IPS.md): address extraction, endpoint IP enrichment, and blocked network event collection.
 - [Backend guide](backend-guide.md): setup, migrations, API usage, and current
   limitations, including [Windows Fluent Bit installation and setup](backend-guide.md#install-and-run-the-fluent-bit-collector-windows).
 - [Operations guide](backend/docs/operations.md): evidence storage, monitoring, alerts, retention, and local verification.

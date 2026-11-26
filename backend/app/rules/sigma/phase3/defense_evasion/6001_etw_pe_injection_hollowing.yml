@@ -1,0 +1,42 @@
+title: Portable Executable Injection or Process Hollowing
+id: 60010000-0000-4000-8000-000000006001
+rule_id: 6103
+description: Detects Portable Executable Injection (T1055.002) from live CyberCore NDR/endpoint telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1055/002/
+falsepositives:
+- Authorized administrative or testing activity matching the telemetry pattern.
+tags:
+- attack.t1055.002
+level: critical
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: ETW_PE_INJECTION
+  selection_ind:
+    log|contains: pe_hollowing=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1055.002
+  name: Portable Executable Injection
+required_fields:
+- log
+severity_rationale:
+- Portable Executable Injection (T1055.002) indicates active adversarial tradecraft.
+benign_explanations:
+- Authorized red-team or administrative maintenance.
+tuning:
+- Exclude approved maintenance hosts or authorized testing tools.
+known_evasions:
+- Low-and-slow execution below detection thresholds.
+test_events:
+  positive: phase3.6103.positive
+  negative: phase3.6103.negative
+confidence_rationale: High precision when paired with structured NDR/endpoint telemetry markers.

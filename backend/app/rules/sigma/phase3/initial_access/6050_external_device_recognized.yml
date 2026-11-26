@@ -1,0 +1,40 @@
+title: New External Device Recognized
+id: 60500000-0000-4000-8000-000000005050
+rule_id: 6050
+description: Records Windows Security events for a newly recognized external device so analysts can review and authorize the hardware addition.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-6416
+falsepositives:
+  - Authorized USB storage, peripherals, and newly installed hardware.
+tags:
+  - attack.t1200
+level: low
+logsource:
+  product: windows
+  service: security
+  category: audit
+detection:
+  selection:
+    EventID: '6416'
+  condition: selection
+mitre:
+  id: T1200
+  name: Hardware Additions
+required_fields:
+  - EventID
+severity_rationale:
+  - A newly recognized device can be authorized or unexpected; the event requires analyst review and is not proof of malicious activity.
+benign_explanations:
+  - User-approved peripherals, removable storage, docking stations, and hardware servicing.
+tuning:
+  - Baseline approved devices by host role, user, vendor, and device identifier.
+known_evasions:
+  - Devices already installed before the audit event window will not produce a new-device event.
+test_events:
+  positive: phase3.6050.positive
+  negative: phase3.6050.negative
+confidence_rationale: Low confidence because event 6416 reports device recognition but does not establish whether the addition was authorized.

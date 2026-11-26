@@ -245,6 +245,17 @@ def _serialize_case(case: Case) -> dict:
     opened = case.created_at
     if opened.tzinfo is not None:
         opened = opened.astimezone(timezone.utc)
+    source_ip = alert.source_ip or latest_event.get("source_ip")
+    if not source_ip:
+        source_ip = next((matched_fields.get(key) for key in (
+            "source_ip", "src_ip", "SourceIp", "SourceAddress", "SourceNetworkAddress", "IpAddress"
+        ) if matched_fields.get(key)), None)
+    target_ip = next((value for value in (
+        latest_event.get("target_ip"), matched_fields.get("destination_ip"),
+        matched_fields.get("dst_ip"), matched_fields.get("DestinationIp"),
+        matched_fields.get("DestinationAddress"), matched_fields.get("host_ip"),
+        latest_event.get("host_ip"),
+    ) if value), None)
     return {
         "id": f"C-{case.id:03d}",
         "title": case.title,
@@ -304,6 +315,17 @@ def _serialize_alert(alert: DetectionAlert) -> dict:
         (event for event in reversed(matched_events) if isinstance(event, dict)),
         {},
     )
+    source_ip = alert.source_ip or latest_event.get("source_ip")
+    if not source_ip:
+        source_ip = next((matched_fields.get(key) for key in (
+            "source_ip", "src_ip", "SourceIp", "SourceAddress", "SourceNetworkAddress", "IpAddress"
+        ) if matched_fields.get(key)), None)
+    target_ip = next((value for value in (
+        latest_event.get("target_ip"), matched_fields.get("destination_ip"),
+        matched_fields.get("dst_ip"), matched_fields.get("DestinationIp"),
+        matched_fields.get("DestinationAddress"), matched_fields.get("host_ip"),
+        latest_event.get("host_ip"),
+    ) if value), None)
     return {
         "id": alert.id,
         "ts": alert.ts,
@@ -313,7 +335,7 @@ def _serialize_alert(alert: DetectionAlert) -> dict:
         "level": alert.level,
         "status": alert.status,
         "description": alert.description,
-        "source_ip": alert.source_ip,
+        "source_ip": source_ip,
         "log": alert.log,
         "event_id": alert.event_id,
         "synthetic": alert.synthetic,
@@ -330,9 +352,7 @@ def _serialize_alert(alert: DetectionAlert) -> dict:
         "matched_fields": matched_fields,
         "matched_events": matched_events,
         "source": latest_event.get("source_type") or latest_event.get("source"),
-        "target_ip": latest_event.get("target_ip")
-        or matched_fields.get("destination_ip")
-        or matched_fields.get("dst_ip"),
+        "target_ip": target_ip,
         "confidence": alert.confidence,
     }
 

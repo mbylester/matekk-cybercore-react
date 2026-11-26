@@ -28,6 +28,7 @@ class NormalizedEvent(BaseModel):
         "network_inventory",
     ] | None = None
     hostname: str | None = None
+    host_ip: str | None = None
     event_id: str | int | None = None
     channel: str | None = None
     platform: str | None = None

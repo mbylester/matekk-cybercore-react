@@ -173,12 +173,20 @@ def _frontend_alert(alert: dict[str, Any]) -> dict[str, Any]:
         (event for event in reversed(matched_events) if isinstance(event, dict)),
         {},
     )
-    source_ip = alert.get("source_ip") or latest_event.get("source_ip")
+    source_ip = alert.get("source_ip") or latest_event.get("source_ip") or next((
+        matched_fields.get(key) for key in (
+            "source_ip", "src_ip", "SourceIp", "SourceAddress", "SourceNetworkAddress", "IpAddress"
+        ) if matched_fields.get(key)
+    ), None)
     target_ip = (
         alert.get("target_ip")
         or latest_event.get("target_ip")
         or matched_fields.get("destination_ip")
         or matched_fields.get("dst_ip")
+        or matched_fields.get("DestinationIp")
+        or matched_fields.get("DestinationAddress")
+        or matched_fields.get("host_ip")
+        or latest_event.get("host_ip")
     )
     return {
         "id": str(alert["id"]),

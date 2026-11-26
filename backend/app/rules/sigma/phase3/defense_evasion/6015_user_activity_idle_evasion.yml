@@ -1,0 +1,42 @@
+title: User-Activity Idle Check Sandbox Evasion
+id: 60150000-0000-4000-8000-000000006015
+rule_id: 6109
+description: Detects User Activity Based Checks (T1497.002) from live CyberCore endpoint/AD/M365 telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1497/002/
+falsepositives:
+- Authorized administrative or testing activity matching the telemetry pattern.
+tags:
+- attack.t1497.002
+level: medium
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: EVASION_USER_IDLE
+  selection_ind:
+    log|contains: idle_input_probe=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1497.002
+  name: User Activity Based Checks
+required_fields:
+- log
+severity_rationale:
+- User Activity Based Checks (T1497.002) indicates active adversarial tradecraft.
+benign_explanations:
+- Authorized red-team or administrative maintenance.
+tuning:
+- Exclude approved maintenance hosts or authorized testing tools.
+known_evasions:
+- Low-and-slow execution below detection thresholds.
+test_events:
+  positive: phase3.6109.positive
+  negative: phase3.6109.negative
+confidence_rationale: High precision when paired with structured endpoint/AD telemetry markers.

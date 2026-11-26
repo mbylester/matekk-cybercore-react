@@ -1,0 +1,44 @@
+title: New External Exposure Observed in Public Scan Database Feed
+id: 59510000-0000-4000-8000-000000005951
+rule_id: 5951
+description: Detects new open ports or vulnerable service banners on organizational public IPs indexed by Shodan/Censys
+  attack-surface feeds.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1596/005/
+falsepositives:
+- Intentional new public service launches not yet added to the external asset baseline.
+tags:
+- attack.t1596.005
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_asm:
+    log|contains: CTI_SCAN_DB_EXPOSURE
+  selection_new:
+    log|contains: baseline_approved=false
+  condition: selection_asm and selection_new
+mitre:
+  id: T1596.005
+  name: Scan Databases
+required_fields:
+- log
+severity_rationale:
+- Newly exposed management ports (RDP, SSH, Docker API) in public scan databases are rapidly discovered and exploited
+  by attackers.
+benign_explanations:
+- Newly provisioned public web load balancers before baseline update.
+tuning:
+- Maintain an approved external port/IP baseline in the ASM poller.
+known_evasions:
+- Short-lived exposures that appear and disappear between Shodan/Censys crawl intervals.
+test_events:
+  positive: phase3.5951.positive
+  negative: phase3.5951.negative
+confidence_rationale: High precision against an approved external asset baseline.

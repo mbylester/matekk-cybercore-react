@@ -157,7 +157,7 @@ pipeline:
     - name: grep
       match: windows.security
       regex:
-        - EventID ^(4624|4625|4648|4657|4662|4663|4672|4688|4697|4698|4702|4719|4720|4722|4728|4732|4733|4756|4768|4769|4771|4776|5140|5145|6416|1102)$
+        - EventID ^(4624|4625|4648|4657|4662|4663|4672|4688|4697|4698|4702|4719|4720|4722|4728|4732|4733|4756|4768|4769|4771|4776|5140|5145|5152|5157|6416|1102)$
 
     - name: grep
       match: windows.powershell
@@ -195,6 +195,7 @@ pipeline:
       match: windows.*
       record:
         - platform windows
+        - host_ip ${HOST_IP}
 
     - name: record_modifier
       match: events.fim
@@ -207,6 +208,11 @@ pipeline:
       record:
         - source process
         - platform windows
+
+    - name: record_modifier
+      match: events.*
+      record:
+        - host_ip ${HOST_IP}
 
     - name: grep
       match: events.suricata_dns

@@ -559,6 +559,7 @@ def compile_sigma_rule(data: dict[str, Any], path: Path) -> dict[str, Any]:
 
     return {
         "id": data["rule_id"],
+        "tags": data.get("tags", []),
         "level": level,
         "source": source,
         "platform": platform,

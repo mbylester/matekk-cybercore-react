@@ -1,0 +1,15 @@
+[Unit]
+Description=CyberCore Network Device / SNMP / Hardware Syslog Watcher
+After=network-online.target rsyslog.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/cybercore/collectors.env
+WorkingDirectory=/opt/cybercore
+ExecStart=/usr/bin/python3 /opt/cybercore/collector/watch_network_device_snmp.py --log-file /var/log/syslog
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

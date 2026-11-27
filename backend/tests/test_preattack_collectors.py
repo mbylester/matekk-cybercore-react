@@ -132,3 +132,13 @@ def test_firmware_supplychain_dlp_parser_and_sample_events():
     assert ev["channel"] == "firewall"
     assert "bootkit_detected=true" in ev["log"]
     assert len(watch_firmware_supplychain_dlp.sample_events()) == 19
+
+
+def test_macos_endpoint_parser_and_sample_events():
+    import watch_macos_endpoint
+
+    ev = watch_macos_endpoint.parse_macos_line("xattr -d com.apple.quarantine /tmp/payload.app")
+    assert ev is not None
+    assert ev["channel"] == "firewall"
+    assert "gatekeeper_bypass=true" in ev["log"]
+    assert len(watch_macos_endpoint.sample_events()) == 17

@@ -2153,3 +2153,54 @@ rules:
   6100:
     positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
     negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  6101:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  6102:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  6103:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  6104:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  6105:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  6106:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  6107:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  6108:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  6109:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  6110:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  6111:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  6112:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  6113:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  6114:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  6115:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  6116:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  6117:
+    positive: test_phase3_sigma_rules_match_positive_and_reject_negative_events
+    negative: test_phase3_sigma_rules_match_positive_and_reject_negative_events

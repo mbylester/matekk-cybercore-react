@@ -361,3 +361,12 @@ rules:
     group_by: hostname
     level: 15
     mitre: [T1195.001, T1601]
+  - id: 9242
+    type: sequence
+    title: macOS Gatekeeper bypass followed by Launch Agent persistence
+    description: Correlates macOS Gatekeeper quarantine bypass with Launch Agent plist creation within 20 minutes.
+    stages: [6110, 6103]
+    within_seconds: 1200
+    group_by: hostname
+    level: 14
+    mitre: [T1553.001, T1543.001]

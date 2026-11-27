@@ -5125,3 +5125,156 @@ techniques:
   - channel: firewall
     event_ids:
     - '*'
+- id: T1037.002
+  name: Login Hook
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1037.005
+  name: Startup Items
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1543.001
+  name: Launch Agent
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1543.004
+  name: Launch Daemon
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1546.006
+  name: LC_LOAD_DYLIB Addition
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1546.014
+  name: Emond
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1547.007
+  name: Re-opened Applications
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1547.015
+  name: Login Items
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1548.004
+  name: Elevated Execution with Prompt
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1553.001
+  name: Gatekeeper Bypass
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1564.009
+  name: Resource Forking
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1574.004
+  name: Dylib Hijacking
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1647
+  name: Plist File Modification
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1059.002
+  name: AppleScript
+  tactic: execution
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1559.003
+  name: XPC Services
+  tactic: execution
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1569.001
+  name: Launchctl
+  tactic: execution
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1555.001
+  name: Keychain
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'

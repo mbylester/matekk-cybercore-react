@@ -13,7 +13,6 @@ T1003.008,/etc/passwd and /etc/shadow,credential-access,true,true,false,partial,
 T1110.004,Credential Stuffing,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Containers; Linux; Windows; macOS
 T1552.003,Bash History,credential-access,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1552.004,Private Keys,credential-access,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; Network; Windows; macOS
-T1555.001,Keychain,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1556.003,Pluggable Authentication Modules,credential-access,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1556.006,Multi-Factor Authentication,credential-access,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Cloud; Linux; Windows; macOS
 T1556.007,Hybrid Identity,credential-access,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Cloud; Windows
@@ -37,17 +36,13 @@ T1222.002,Linux and Mac File and Directory Permissions Modification,defense-evas
 T1548,Abuse Elevation Control Mechanism,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Cloud; Linux; Windows; macOS
 T1548.001,Setuid and Setgid,defense-evasion,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1548.003,Sudo and Sudo Caching,defense-evasion,true,true,false,partial,linux-auth EventID *: not configured in selected profile,Linux; macOS
-T1548.004,Elevated Execution with Prompt,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
-T1553.001,Gatekeeper Bypass,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1553.003,SIP and Trust Provider Hijacking,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
 T1562.012,Disable or Modify Linux Audit System,defense-evasion,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux
 T1564.002,Hidden Users,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Linux; Windows; macOS
 T1564.008,Email Hiding Rules,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Cloud; Linux; Windows; macOS
-T1564.009,Resource Forking,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1564.010,Process Argument Spoofing,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
 T1574.001,DLL Search Order Hijacking,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
 T1574.002,DLL Side-Loading,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
-T1574.004,Dylib Hijacking,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1574.006,Dynamic Linker Hijacking,defense-evasion,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1574.007,Path Interception by PATH Environment Variable,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Linux; Windows; macOS
 T1574.008,Path Interception by Search Order Hijacking,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
@@ -55,13 +50,9 @@ T1574.010,Services File Permissions Weakness,defense-evasion,true,true,false,par
 T1574.011,Services Registry Permissions Weakness,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
 T1574.012,COR_PROFILER,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
 T1574.013,KernelCallbackTable,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
-T1647,Plist File Modification,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1053.003,Cron,execution,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1053.006,Systemd Timers,execution,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux
-T1059.002,AppleScript,execution,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1059.004,Unix Shell,execution,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
-T1559.003,XPC Services,execution,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
-T1569.001,Launchctl,execution,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1567,Exfiltration Over Web Service,exfiltration,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Cloud; Linux; Windows; macOS
 T1491,Defacement,impact,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Cloud; Linux; Windows; macOS
 T1491.001,Internal Defacement,impact,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Linux; Windows; macOS
@@ -74,9 +65,7 @@ T1566.004,Spearphishing Voice,initial-access,false,false,false,gap,Unassessed: n
 T1021.004,SSH,lateral-movement,true,true,false,partial,linux-auth EventID *: not configured in selected profile,Linux; macOS
 T1563.001,SSH Hijacking,lateral-movement,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1037,Boot or Logon Initialization Scripts,persistence,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Linux; Windows; macOS
-T1037.002,Login Hook,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1037.004,RC Scripts,persistence,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
-T1037.005,Startup Items,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1098.004,SSH Authorized Keys,persistence,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Cloud; Linux; Network; macOS
 T1137,Office Application Startup,persistence,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Cloud; Windows
 T1137.001,Office Template Macros,persistence,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Cloud; Windows
@@ -89,30 +78,24 @@ T1505.001,SQL Stored Procedures,persistence,true,true,false,partial,Microsoft-Wi
 T1505.002,Transport Agent,persistence,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Linux; Windows
 T1505.005,Terminal Services DLL,persistence,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
 T1543,Create or Modify System Process,persistence,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Linux; Windows; macOS
-T1543.001,Launch Agent,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1543.002,Systemd Service,persistence,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux
-T1543.004,Launch Daemon,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1546,Event Triggered Execution,persistence,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Cloud; Linux; Windows; macOS
 T1546.002,Screensaver,persistence,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
 T1546.004,Unix Shell Configuration Modification,persistence,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1546.005,Trap,persistence,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
-T1546.006,LC_LOAD_DYLIB Addition,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1546.008,Accessibility Features,persistence,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
 T1546.009,AppCert DLLs,persistence,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
 T1546.012,Image File Execution Options Injection,persistence,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
 T1546.013,PowerShell Profile,persistence,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
-T1546.014,Emond,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1547,Boot or Logon Autostart Execution,persistence,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Linux; Windows; macOS
 T1547.002,Authentication Package,persistence,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
 T1547.003,Time Providers,persistence,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
 T1547.005,Security Support Provider,persistence,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
 T1547.006,Kernel Modules and Extensions,persistence,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
-T1547.007,Re-opened Applications,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1547.008,LSASS Driver,persistence,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
 T1547.010,Port Monitors,persistence,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
 T1547.012,Print Processors,persistence,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
 T1547.013,XDG Autostart Entries,persistence,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux
-T1547.015,Login Items,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1611,Escape to Host,privilege-escalation,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Containers; Linux; Windows
 T1589,Gather Victim Identity Information,reconnaissance,false,false,false,not applicable,Passive victim identity research uses external sources and is not observable in this organization's endpoint or configured collector logs.,Out of telemetry scope
 T1589.001,Credentials,reconnaissance,true,false,false,not applicable,Passive victim identity research uses external sources and is not observable in this organization's endpoint or configured collector logs.,Out of telemetry scope

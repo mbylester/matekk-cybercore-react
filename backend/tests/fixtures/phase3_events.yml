@@ -9833,6 +9833,312 @@ events:
     channel: firewall
     hostname: integrity-collector
     log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6101.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: MACOS_AUDIT_ALERT login_hook_modified=true host=macbook-pro-01
+  phase3.6101.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6102.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: MACOS_AUDIT_ALERT startup_item_added=true host=macbook-pro-01
+  phase3.6102.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6103.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: MACOS_AUDIT_ALERT launch_agent_created=true host=macbook-pro-01
+  phase3.6103.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6104.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: MACOS_AUDIT_ALERT launch_daemon_created=true host=macbook-pro-01
+  phase3.6104.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6105.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: MACOS_AUDIT_ALERT lc_load_dylib_added=true host=macbook-pro-01
+  phase3.6105.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6106.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: MACOS_AUDIT_ALERT emond_rule_added=true host=macbook-pro-01
+  phase3.6106.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6107.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: MACOS_AUDIT_ALERT reopened_app_tamper=true host=macbook-pro-01
+  phase3.6107.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6108.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: MACOS_AUDIT_ALERT login_item_added=true host=macbook-pro-01
+  phase3.6108.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6109.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: MACOS_AUDIT_ALERT elevated_prompt_exec=true host=macbook-pro-01
+  phase3.6109.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6110.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: MACOS_AUDIT_ALERT gatekeeper_bypass=true host=macbook-pro-01
+  phase3.6110.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6111.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: MACOS_AUDIT_ALERT resource_fork_payload=true host=macbook-pro-01
+  phase3.6111.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6112.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: MACOS_AUDIT_ALERT dylib_hijack=true host=macbook-pro-01
+  phase3.6112.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6113.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: MACOS_AUDIT_ALERT plist_modified=true host=macbook-pro-01
+  phase3.6113.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6114.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: MACOS_AUDIT_ALERT applescript_exec=true host=macbook-pro-01
+  phase3.6114.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6115.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: MACOS_AUDIT_ALERT xpc_service_abuse=true host=macbook-pro-01
+  phase3.6115.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6116.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: MACOS_AUDIT_ALERT launchctl_exec=true host=macbook-pro-01
+  phase3.6116.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6117.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: MACOS_AUDIT_ALERT keychain_dump=true host=macbook-pro-01
+  phase3.6117.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: macos-endpoint
+    log: HEALTHCHECK_OK status=200 service=firewall
 version: 1
 description: Synthetic normalized events for Sigma unit tests, including benign 
   near misses; not attack-validation evidence.

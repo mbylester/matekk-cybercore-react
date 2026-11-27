@@ -6274,6 +6274,159 @@
       ]
     },
     {
+      "id": 6101,
+      "name": "macOS Login Hook Persistence",
+      "mitre": "T1037.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6102,
+      "name": "macOS StartupItems Persistence",
+      "mitre": "T1037.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6103,
+      "name": "macOS Launch Agent Plist Creation",
+      "mitre": "T1543.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6104,
+      "name": "macOS Launch Daemon Plist Creation",
+      "mitre": "T1543.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6105,
+      "name": "macOS Mach-O LC_LOAD_DYLIB Injection",
+      "mitre": "T1546.006",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6106,
+      "name": "macOS Emond Event Monitor Persistence",
+      "mitre": "T1546.014",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6107,
+      "name": "macOS Re-opened Applications Persistence",
+      "mitre": "T1547.007",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6108,
+      "name": "macOS Login Items Persistence",
+      "mitre": "T1547.015",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6109,
+      "name": "macOS Elevated Execution with User Prompt",
+      "mitre": "T1548.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6110,
+      "name": "macOS Gatekeeper Quarantine Bypass",
+      "mitre": "T1553.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6111,
+      "name": "macOS Resource Fork Hidden Payload",
+      "mitre": "T1564.009",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6112,
+      "name": "macOS DYLD_INSERT_LIBRARIES Dylib Hijacking",
+      "mitre": "T1574.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6113,
+      "name": "macOS Security or System Plist Modification",
+      "mitre": "T1647",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6114,
+      "name": "macOS AppleScript Execution via osascript",
+      "mitre": "T1059.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6115,
+      "name": "macOS XPC Service Abuse",
+      "mitre": "T1559.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6116,
+      "name": "macOS Launchctl Service Load or Bootstrap",
+      "mitre": "T1569.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6117,
+      "name": "macOS Keychain Credential Dumping",
+      "mitre": "T1555.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
       "id": 9201,
       "name": "Office execution followed by download and scheduled task",
       "mitre": "T1053.005",
@@ -7178,21 +7331,39 @@
       "fields": [
         "log"
       ]
+    },
+    {
+      "id": 9242,
+      "name": "macOS Gatekeeper bypass followed by Launch Agent persistence",
+      "mitre": "T1543.001",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9242,
+      "name": "macOS Gatekeeper bypass followed by Launch Agent persistence",
+      "mitre": "T1553.001",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
     }
   ],
   "summary": {
-    "total_rules": 677,
-    "unique_techniques": 552,
+    "total_rules": 695,
+    "unique_techniques": 569,
     "total_techniques": 625,
-    "mapped_rules": 675,
+    "mapped_rules": 693,
     "unmapped_rules": 2,
     "invalid_mappings": [],
-    "covered": 424,
+    "covered": 441,
     "telemetry_only": 0,
     "neither": 0,
-    "claimed_covered": 524,
-    "test_referenced_covered": 424,
-    "validated_covered": 424,
+    "claimed_covered": 541,
+    "test_referenced_covered": 441,
+    "validated_covered": 441,
     "attack_validated": 0,
     "independently_validated_covered": 0,
     "out_of_scope": 80,
@@ -7201,17 +7372,17 @@
       "telemetry_only": 0,
       "rule_without_test": 1,
       "partial": 99,
-      "covered": 424,
-      "telemetry_unassessed": 21,
+      "covered": 441,
+      "telemetry_unassessed": 4,
       "not_applicable": 80
     },
     "by_status": {
-      "fully_covered": 424,
+      "fully_covered": 441,
       "partial": 99,
       "rule_only": 0,
       "telemetry_only": 0,
       "test_missing": 1,
-      "gap": 21,
+      "gap": 4,
       "not_applicable": 80
     },
     "by_tactic": {
@@ -7235,17 +7406,17 @@
         "total": 64,
         "out_of_scope": 0,
         "in_scope_total": 64,
-        "claimed_covered": 62,
-        "validated_covered": 54,
-        "fully_covered_percentage": 84.4
+        "claimed_covered": 63,
+        "validated_covered": 55,
+        "fully_covered_percentage": 85.9
       },
       "defense-evasion": {
         "total": 191,
         "out_of_scope": 0,
         "in_scope_total": 191,
-        "claimed_covered": 186,
-        "validated_covered": 149,
-        "fully_covered_percentage": 78.0
+        "claimed_covered": 191,
+        "validated_covered": 154,
+        "fully_covered_percentage": 80.6
       },
       "discovery": {
         "total": 46,
@@ -7259,9 +7430,9 @@
         "total": 36,
         "out_of_scope": 0,
         "in_scope_total": 36,
-        "claimed_covered": 33,
-        "validated_covered": 30,
-        "fully_covered_percentage": 83.3
+        "claimed_covered": 36,
+        "validated_covered": 33,
+        "fully_covered_percentage": 91.7
       },
       "exfiltration": {
         "total": 19,
@@ -7299,17 +7470,17 @@
         "total": 115,
         "out_of_scope": 0,
         "in_scope_total": 115,
-        "claimed_covered": 106,
-        "validated_covered": 57,
-        "fully_covered_percentage": 49.6
+        "claimed_covered": 115,
+        "validated_covered": 66,
+        "fully_covered_percentage": 57.4
       },
       "privilege-escalation": {
         "total": 104,
         "out_of_scope": 0,
         "in_scope_total": 104,
-        "claimed_covered": 94,
-        "validated_covered": 48,
-        "fully_covered_percentage": 46.2
+        "claimed_covered": 104,
+        "validated_covered": 58,
+        "fully_covered_percentage": 55.8
       },
       "reconnaissance": {
         "total": 44,

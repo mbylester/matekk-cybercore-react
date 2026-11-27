@@ -1,0 +1,45 @@
+title: Cloud Console Dashboard Reconnaissance
+id: 60400000-0000-4000-8000-000000006040
+rule_id: 6040
+description: Detects Cloud Service Dashboard (T1538) from CloudTrail / Azure / 
+  GCP / SaaS audit telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1538/
+falsepositives:
+- Authorized cloud automation or scheduled compliance audits.
+tags:
+- attack.t1538
+level: low
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: CLOUD_AUDIT_ALERT
+  selection_ind:
+    log|contains: console_dashboard_access=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1538
+  name: Cloud Service Dashboard
+required_fields:
+- log
+severity_rationale:
+- Cloud Service Dashboard (T1538) indicates suspicious cloud control-plane or 
+  SaaS audit activity.
+benign_explanations:
+- Approved DevOps or Terraform CI/CD pipeline execution.
+tuning:
+- Exclude approved CI/CD service principal ARNs.
+known_evasions:
+- Splitting API calls across multiple source accounts or regions.
+test_events:
+  positive: phase3.6040.positive
+  negative: phase3.6040.negative
+confidence_rationale: High precision on structured CloudTrail and SaaS audit log
+  events.

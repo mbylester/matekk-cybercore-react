@@ -4549,3 +4549,174 @@ techniques:
   - channel: firewall
     event_ids:
     - '*'
+- id: T1069.003
+  name: Cloud Groups
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1087.004
+  name: Cloud Account
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1526
+  name: Cloud Service Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1538
+  name: Cloud Service Dashboard
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1580
+  name: Cloud Infrastructure Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1619
+  name: Cloud Storage Object Discovery
+  tactic: discovery
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1098.001
+  name: Additional Cloud Credentials
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1098.003
+  name: Additional Cloud Roles
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1136.003
+  name: Cloud Account
+  tactic: persistence
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1059.009
+  name: Cloud API
+  tactic: execution
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1648
+  name: Serverless Execution
+  tactic: execution
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1651
+  name: Cloud Administration Command
+  tactic: execution
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1021.007
+  name: Cloud Services
+  tactic: lateral-movement
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1021.008
+  name: Direct Cloud VM Connections
+  tactic: lateral-movement
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1535
+  name: Unused/Unsupported Cloud Regions
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1548.005
+  name: Temporary Elevated Cloud Access
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1213.001
+  name: Confluence
+  tactic: collection
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1213.003
+  name: Code Repositories
+  tactic: collection
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1606
+  name: Forge Web Credentials
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'

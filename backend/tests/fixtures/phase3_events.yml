@@ -8639,6 +8639,366 @@ events:
     source: firewall
     source_type: firewall
     log: FRAUD_CHECK_OK unauthorized_wire_change=false
+  phase3.6037.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: CLOUD_AUDIT_ALERT action=ListGroups 
+      actor=arn:aws:iam::123456789012:user/test
+  phase3.6037.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6038.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: CLOUD_AUDIT_ALERT action=ListUsers 
+      actor=arn:aws:iam::123456789012:user/test
+  phase3.6038.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6039.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: CLOUD_AUDIT_ALERT action=DescribeRegions 
+      actor=arn:aws:iam::123456789012:user/test
+  phase3.6039.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6040.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: CLOUD_AUDIT_ALERT console_dashboard_access=true 
+      actor=arn:aws:iam::123456789012:user/test
+  phase3.6040.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6041.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: CLOUD_AUDIT_ALERT action=DescribeInstances 
+      actor=arn:aws:iam::123456789012:user/test
+  phase3.6041.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6042.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: CLOUD_AUDIT_ALERT action=ListObjects 
+      actor=arn:aws:iam::123456789012:user/test
+  phase3.6042.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6043.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: CLOUD_AUDIT_ALERT action=CreateAccessKey 
+      actor=arn:aws:iam::123456789012:user/test
+  phase3.6043.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6044.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: CLOUD_AUDIT_ALERT action=AttachUserPolicy 
+      actor=arn:aws:iam::123456789012:user/test
+  phase3.6044.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6045.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: CLOUD_AUDIT_ALERT action=CreateUser 
+      actor=arn:aws:iam::123456789012:user/test
+  phase3.6045.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6046.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: CLOUD_AUDIT_ALERT api_automation_burst=true 
+      actor=arn:aws:iam::123456789012:user/test
+  phase3.6046.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6047.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: CLOUD_AUDIT_ALERT action=InvokeFunction 
+      actor=arn:aws:iam::123456789012:user/test
+  phase3.6047.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6048.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: CLOUD_AUDIT_ALERT action=SendCommand 
+      actor=arn:aws:iam::123456789012:user/test
+  phase3.6048.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6049.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: CLOUD_AUDIT_ALERT action=StartSession 
+      actor=arn:aws:iam::123456789012:user/test
+  phase3.6049.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6050.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: CLOUD_AUDIT_ALERT action=SendSSHPublicKey 
+      actor=arn:aws:iam::123456789012:user/test
+  phase3.6050.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6051.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: CLOUD_AUDIT_ALERT unused_region=true 
+      actor=arn:aws:iam::123456789012:user/test
+  phase3.6051.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6052.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: CLOUD_AUDIT_ALERT action=AssumeRole 
+      actor=arn:aws:iam::123456789012:user/test
+  phase3.6052.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6053.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: SAAS_AUDIT_ALERT app=confluence 
+      actor=arn:aws:iam::123456789012:user/test
+  phase3.6053.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6054.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: SAAS_AUDIT_ALERT app=github actor=arn:aws:iam::123456789012:user/test
+  phase3.6054.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6055.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: SAAS_AUDIT_ALERT forged_saml_assertion=true 
+      actor=arn:aws:iam::123456789012:user/test
+  phase3.6055.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cloud-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
 version: 1
 description: Synthetic normalized events for Sigma unit tests, including benign 
   near misses; not attack-validation evidence.

@@ -325,3 +325,12 @@ rules:
     group_by: hostname
     level: 14
     mitre: [T1659, T1565.003]
+  - id: 9238
+    type: sequence
+    title: Cloud access key creation followed by remote admin command
+    description: Correlates persistent cloud access key creation with remote instance administration command within 20 minutes.
+    stages: [6043, 6048]
+    within_seconds: 1200
+    group_by: hostname
+    level: 14
+    mitre: [T1098.001, T1651]

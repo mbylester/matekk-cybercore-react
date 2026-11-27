@@ -3,8 +3,6 @@ T1074,Data Staged,collection,true,true,false,partial,"Microsoft-Windows-Sysmon/O
 T1074.001,Local Data Staging,collection,true,true,false,partial,"Microsoft-Windows-Sysmon/Operational EventID 11: configured but rule-incompatible; Security EventID 4663,5145: configured but rule-incompatible",Linux; Windows; macOS
 T1123,Audio Capture,collection,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Linux; Windows; macOS
 T1125,Video Capture,collection,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Linux; Windows; macOS
-T1213.001,Confluence,collection,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
-T1213.003,Code Repositories,collection,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1557.002,ARP Cache Poisoning,collection,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; Windows; macOS
 T1560,Archive Collected Data,collection,true,false,false,test missing,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1560.002,Archive via Library,collection,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Linux; Windows; macOS
@@ -26,7 +24,6 @@ T1556.003,Pluggable Authentication Modules,credential-access,true,true,false,par
 T1556.004,Network Device Authentication,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Network
 T1556.006,Multi-Factor Authentication,credential-access,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Cloud; Linux; Windows; macOS
 T1556.007,Hybrid Identity,credential-access,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Cloud; Windows
-T1606,Forge Web Credentials,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
 T1006,Direct Volume Access,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
 T1014,Rootkit,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Linux; Windows; macOS
 T1027,Obfuscated Files or Information,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Linux; Windows; macOS
@@ -49,7 +46,6 @@ T1134.003,Make and Impersonate Token,defense-evasion,true,true,false,partial,Sec
 T1211,Exploitation for Defense Evasion,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
 T1221,Template Injection,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
 T1222.002,Linux and Mac File and Directory Permissions Modification,defense-evasion,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
-T1535,Unused/Unsupported Cloud Regions,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1542,Pre-OS Boot,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Network; Windows; macOS
 T1542.001,System Firmware,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
 T1542.002,Component Firmware,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
@@ -60,7 +56,6 @@ T1548,Abuse Elevation Control Mechanism,defense-evasion,true,true,false,partial,
 T1548.001,Setuid and Setgid,defense-evasion,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1548.003,Sudo and Sudo Caching,defense-evasion,true,true,false,partial,linux-auth EventID *: not configured in selected profile,Linux; macOS
 T1548.004,Elevated Execution with Prompt,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
-T1548.005,Temporary Elevated Cloud Access,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1550.004,Web Session Cookie,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1553.001,Gatekeeper Bypass,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1553.003,SIP and Trust Provider Hijacking,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
@@ -96,22 +91,13 @@ T1601.001,Patch System Image,defense-evasion,false,false,false,gap,Unassessed: n
 T1601.002,Downgrade System Image,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Network
 T1647,Plist File Modification,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1656,Impersonation,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
-T1069.003,Cloud Groups,discovery,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
-T1087.004,Cloud Account,discovery,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
-T1526,Cloud Service Discovery,discovery,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
-T1538,Cloud Service Dashboard,discovery,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
-T1580,Cloud Infrastructure Discovery,discovery,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
-T1619,Cloud Storage Object Discovery,discovery,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1053.003,Cron,execution,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1053.006,Systemd Timers,execution,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux
 T1059.002,AppleScript,execution,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1059.004,Unix Shell,execution,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1059.008,Network Device CLI,execution,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Network
-T1059.009,Cloud API,execution,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1559.003,XPC Services,execution,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1569.001,Launchctl,execution,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
-T1648,Serverless Execution,execution,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
-T1651,Cloud Administration Command,execution,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1011,Exfiltration Over Other Network Medium,exfiltration,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1011.001,Exfiltration Over Bluetooth,exfiltration,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1020.001,Traffic Duplication,exfiltration,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Network
@@ -131,17 +117,12 @@ T1566,Phishing,initial-access,true,true,false,partial,Microsoft-Windows-Sysmon/O
 T1566.001,Spearphishing Attachment,initial-access,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Linux; Windows; macOS
 T1566.004,Spearphishing Voice,initial-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
 T1021.004,SSH,lateral-movement,true,true,false,partial,linux-auth EventID *: not configured in selected profile,Linux; macOS
-T1021.007,Cloud Services,lateral-movement,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
-T1021.008,Direct Cloud VM Connections,lateral-movement,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1563.001,SSH Hijacking,lateral-movement,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1037,Boot or Logon Initialization Scripts,persistence,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Linux; Windows; macOS
 T1037.002,Login Hook,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1037.004,RC Scripts,persistence,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1037.005,Startup Items,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
-T1098.001,Additional Cloud Credentials,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
-T1098.003,Additional Cloud Roles,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1098.004,SSH Authorized Keys,persistence,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Cloud; Linux; Network; macOS
-T1136.003,Cloud Account,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1137,Office Application Startup,persistence,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Cloud; Windows
 T1137.001,Office Template Macros,persistence,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Cloud; Windows
 T1137.002,Office Test,persistence,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Cloud; Windows

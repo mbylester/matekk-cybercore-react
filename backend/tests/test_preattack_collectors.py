@@ -100,3 +100,15 @@ def test_modsec_parser_entropy_and_sample_events():
     assert "941100" in ev["log"]
     assert watch_pcap_tls_waf.shannon_entropy(bytes(range(256))) > 7.9
     assert len(watch_pcap_tls_waf.sample_events()) == 11
+
+
+def test_cloud_saas_parser_and_sample_events():
+    import watch_cloud_saas
+
+    cloudtrail = '{"eventName":"CreateAccessKey","awsRegion":"us-east-1","sourceIPAddress":"198.51.100.20","userIdentity":{"arn":"arn:aws:iam::123456789012:user/dev"}}'
+    ev = watch_cloud_saas.parse_cloud_audit_line(cloudtrail)
+    assert ev is not None
+    assert ev["channel"] == "firewall"
+    assert "CLOUD_AUDIT_ALERT" in ev["log"]
+    assert "action=CreateAccessKey" in ev["log"]
+    assert len(watch_cloud_saas.sample_events()) == 19

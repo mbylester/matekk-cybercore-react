@@ -5692,6 +5692,177 @@
       ]
     },
     {
+      "id": 6037,
+      "name": "Cloud IAM Group Enumeration",
+      "mitre": "T1069.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6038,
+      "name": "Cloud IAM User and Account Enumeration",
+      "mitre": "T1087.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6039,
+      "name": "Cloud Service and Region Discovery",
+      "mitre": "T1526",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6040,
+      "name": "Cloud Console Dashboard Reconnaissance",
+      "mitre": "T1538",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6041,
+      "name": "Cloud Infrastructure Resource Enumeration",
+      "mitre": "T1580",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6042,
+      "name": "Cloud Object Storage Bucket Listing",
+      "mitre": "T1619",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6043,
+      "name": "Cloud Additional Access Key Creation",
+      "mitre": "T1098.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6044,
+      "name": "Cloud Privileged Role or Policy Attachment",
+      "mitre": "T1098.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6045,
+      "name": "Cloud IAM Account Creation",
+      "mitre": "T1136.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6046,
+      "name": "Cloud API Automated Scripted Execution",
+      "mitre": "T1059.009",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6047,
+      "name": "Cloud Serverless Function Invocation",
+      "mitre": "T1648",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6048,
+      "name": "Cloud Instance Remote Administration Command",
+      "mitre": "T1651",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6049,
+      "name": "Cloud Managed Session Lateral Movement",
+      "mitre": "T1021.007",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6050,
+      "name": "Direct Cloud VM SSH Key Injection",
+      "mitre": "T1021.008",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6051,
+      "name": "Activity in Unused or Unsupported Cloud Region",
+      "mitre": "T1535",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6052,
+      "name": "Temporary Elevated Cloud Role Assumption",
+      "mitre": "T1548.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6053,
+      "name": "Confluence Bulk Space or Page Export",
+      "mitre": "T1213.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6054,
+      "name": "Code Repository Mass Clone Burst",
+      "mitre": "T1213.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6055,
+      "name": "Forged SAML or OIDC Web Credential Assertion",
+      "mitre": "T1606",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
       "id": 9201,
       "name": "Office execution followed by download and scheduled task",
       "mitre": "T1053.005",
@@ -6524,21 +6695,39 @@
       "fields": [
         "log"
       ]
+    },
+    {
+      "id": 9238,
+      "name": "Cloud access key creation followed by remote admin command",
+      "mitre": "T1098.001",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9238,
+      "name": "Cloud access key creation followed by remote admin command",
+      "mitre": "T1651",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
     }
   ],
   "summary": {
-    "total_rules": 609,
-    "unique_techniques": 488,
+    "total_rules": 629,
+    "unique_techniques": 507,
     "total_techniques": 625,
-    "mapped_rules": 607,
+    "mapped_rules": 627,
     "unmapped_rules": 2,
     "invalid_mappings": [],
-    "covered": 360,
+    "covered": 379,
     "telemetry_only": 0,
     "neither": 0,
-    "claimed_covered": 460,
-    "test_referenced_covered": 360,
-    "validated_covered": 360,
+    "claimed_covered": 479,
+    "test_referenced_covered": 379,
+    "validated_covered": 379,
     "attack_validated": 0,
     "independently_validated_covered": 0,
     "out_of_scope": 80,
@@ -6547,17 +6736,17 @@
       "telemetry_only": 0,
       "rule_without_test": 1,
       "partial": 99,
-      "covered": 360,
-      "telemetry_unassessed": 85,
+      "covered": 379,
+      "telemetry_unassessed": 66,
       "not_applicable": 80
     },
     "by_status": {
-      "fully_covered": 360,
+      "fully_covered": 379,
       "partial": 99,
       "rule_only": 0,
       "telemetry_only": 0,
       "test_missing": 1,
-      "gap": 85,
+      "gap": 66,
       "not_applicable": 80
     },
     "by_tactic": {
@@ -6565,9 +6754,9 @@
         "total": 37,
         "out_of_scope": 0,
         "in_scope_total": 37,
-        "claimed_covered": 32,
-        "validated_covered": 24,
-        "fully_covered_percentage": 64.9
+        "claimed_covered": 34,
+        "validated_covered": 26,
+        "fully_covered_percentage": 70.3
       },
       "command-and-control": {
         "total": 40,
@@ -6581,33 +6770,33 @@
         "total": 64,
         "out_of_scope": 0,
         "in_scope_total": 64,
-        "claimed_covered": 58,
-        "validated_covered": 50,
-        "fully_covered_percentage": 78.1
+        "claimed_covered": 59,
+        "validated_covered": 51,
+        "fully_covered_percentage": 79.7
       },
       "defense-evasion": {
         "total": 191,
         "out_of_scope": 0,
         "in_scope_total": 191,
-        "claimed_covered": 155,
-        "validated_covered": 118,
-        "fully_covered_percentage": 61.8
+        "claimed_covered": 157,
+        "validated_covered": 120,
+        "fully_covered_percentage": 62.8
       },
       "discovery": {
         "total": 46,
         "out_of_scope": 0,
         "in_scope_total": 46,
-        "claimed_covered": 40,
-        "validated_covered": 40,
-        "fully_covered_percentage": 87.0
+        "claimed_covered": 46,
+        "validated_covered": 46,
+        "fully_covered_percentage": 100.0
       },
       "execution": {
         "total": 36,
         "out_of_scope": 0,
         "in_scope_total": 36,
-        "claimed_covered": 29,
-        "validated_covered": 26,
-        "fully_covered_percentage": 72.2
+        "claimed_covered": 32,
+        "validated_covered": 29,
+        "fully_covered_percentage": 80.6
       },
       "exfiltration": {
         "total": 19,
@@ -6637,25 +6826,25 @@
         "total": 23,
         "out_of_scope": 0,
         "in_scope_total": 23,
-        "claimed_covered": 20,
-        "validated_covered": 18,
-        "fully_covered_percentage": 78.3
+        "claimed_covered": 22,
+        "validated_covered": 20,
+        "fully_covered_percentage": 87.0
       },
       "persistence": {
         "total": 115,
         "out_of_scope": 0,
         "in_scope_total": 115,
-        "claimed_covered": 96,
-        "validated_covered": 47,
-        "fully_covered_percentage": 40.9
+        "claimed_covered": 99,
+        "validated_covered": 50,
+        "fully_covered_percentage": 43.5
       },
       "privilege-escalation": {
         "total": 104,
         "out_of_scope": 0,
         "in_scope_total": 104,
-        "claimed_covered": 87,
-        "validated_covered": 41,
-        "fully_covered_percentage": 39.4
+        "claimed_covered": 90,
+        "validated_covered": 44,
+        "fully_covered_percentage": 42.3
       },
       "reconnaissance": {
         "total": 44,

@@ -1,0 +1,45 @@
+title: Temporary Elevated Cloud Role Assumption
+id: 60520000-0000-4000-8000-000000006052
+rule_id: 6052
+description: Detects Temporary Elevated Cloud Access (T1548.005) from CloudTrail
+  / Azure / GCP / SaaS audit telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1548/005/
+falsepositives:
+- Authorized cloud automation or scheduled compliance audits.
+tags:
+- attack.t1548.005
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: CLOUD_AUDIT_ALERT
+  selection_ind:
+    log|contains: action=AssumeRole
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1548.005
+  name: Temporary Elevated Cloud Access
+required_fields:
+- log
+severity_rationale:
+- Temporary Elevated Cloud Access (T1548.005) indicates suspicious cloud 
+  control-plane or SaaS audit activity.
+benign_explanations:
+- Approved DevOps or Terraform CI/CD pipeline execution.
+tuning:
+- Exclude approved CI/CD service principal ARNs.
+known_evasions:
+- Splitting API calls across multiple source accounts or regions.
+test_events:
+  positive: phase3.6052.positive
+  negative: phase3.6052.negative
+confidence_rationale: High precision on structured CloudTrail and SaaS audit log
+  events.

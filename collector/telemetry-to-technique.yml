@@ -4450,3 +4450,102 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
+- id: T1001
+  name: Data Obfuscation
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1001.001
+  name: Junk Data
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1001.002
+  name: Steganography
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1001.003
+  name: Protocol Impersonation
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1659
+  name: Content Injection
+  tactic: initial-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1111
+  name: Multi-Factor Authentication Interception
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1565
+  name: Data Manipulation
+  tactic: impact
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1565.001
+  name: Stored Data Manipulation
+  tactic: impact
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1565.002
+  name: Transmitted Data Manipulation
+  tactic: impact
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1565.003
+  name: Runtime Data Manipulation
+  tactic: impact
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1657
+  name: Financial Theft
+  tactic: impact
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'

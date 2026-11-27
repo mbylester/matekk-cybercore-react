@@ -316,3 +316,12 @@ rules:
     group_by: hostname
     level: 14
     mitre: [T1189, T1185]
+  - id: 9237
+    type: sequence
+    title: Inline TLS content injection followed by WAF runtime data manipulation
+    description: Correlates mitmproxy inline TLS content injection with ModSecurity WAF runtime payload tampering within 20 minutes.
+    stages: [6030, 6035]
+    within_seconds: 1200
+    group_by: hostname
+    level: 14
+    mitre: [T1659, T1565.003]

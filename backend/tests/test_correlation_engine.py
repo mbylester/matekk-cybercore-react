@@ -165,9 +165,10 @@ def test_checked_in_correlation_rules_validate():
         9234,
         9235,
         9236,
+        9237,
     }
     by_id = {rule["id"]: rule for rule in rules}
-    for rid in (9203, 9204, 9205, 9206, 9207, 9208, 9209, 9210, 9211, 9212, 9213, 9214, 9216, 9217, 9218, 9219, 9220, 9221, 9222, 9223, 9224, 9225, 9226, 9227, 9228, 9229, 9230, 9231, 9232, 9233, 9234, 9235, 9236):
+    for rid in (9203, 9204, 9205, 9206, 9207, 9208, 9209, 9210, 9211, 9212, 9213, 9214, 9216, 9217, 9218, 9219, 9220, 9221, 9222, 9223, 9224, 9225, 9226, 9227, 9228, 9229, 9230, 9231, 9232, 9233, 9234, 9235, 9236, 9237):
         assert by_id[rid]["within_seconds"] == 1200
 
 
@@ -267,3 +268,8 @@ def test_collection_read_then_stage_sequences_9224_9225_9226():
     signals_9236 = engine.observe_rule(6007, "WKSTN-21", 13120, _event("hijack"), synthetic=False)
     assert [s.rule_id for s in signals_9236] == [9236]
     assert signals_9236[0].mitre == ("T1189", "T1185")
+
+    engine.observe_rule(6030, "WAF-01", 14000, _event("tls_inj"), synthetic=False)
+    signals_9237 = engine.observe_rule(6035, "WAF-01", 14120, _event("waf_tamper"), synthetic=False)
+    assert [s.rule_id for s in signals_9237] == [9237]
+    assert signals_9237[0].mitre == ("T1659", "T1565.003")

@@ -8507,6 +8507,138 @@ events:
     source: firewall
     source_type: firewall
     log: FALCO_EDR rule='Normal Exit' signal_trap_evasion=false
+  phase3.6026.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: PCAP_ENTROPY_ALERT high_entropy_c2=true mitre=T1001
+  phase3.6026.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: PCAP_FLOW_OK high_entropy_c2=false
+  phase3.6027.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: PCAP_JUNK_DATA junk_padding=true mitre=T1001.001
+  phase3.6027.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: PCAP_STREAM_OK junk_padding=false
+  phase3.6028.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: PCAP_STEGO_DETECTED image_overlay_stego=true mitre=T1001.002
+  phase3.6028.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: PCAP_IMG_CLEAN image_overlay_stego=false
+  phase3.6029.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: PCAP_PROTO_IMPERSONATION protocol_mismatch=true mitre=T1001.003
+  phase3.6029.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: PCAP_TLS_OK protocol_mismatch=false
+  phase3.6030.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: MITM_TLS_ALERT content_injection=true mitre=T1659
+  phase3.6030.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: MITM_TLS_OK content_injection=false
+  phase3.6031.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: MITM_TLS_ALERT aitm_mfa_intercept=true mitre=T1111
+  phase3.6031.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: MITM_AUTH_OK aitm_mfa_intercept=false
+  phase3.6032.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: APP_DATA_MANIPULATION data_tamper=true mitre=T1565
+  phase3.6032.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: APP_AUDIT_OK data_tamper=false
+  phase3.6033.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: PGAUDIT_ALERT stored_data_tamper=true mitre=T1565.001
+  phase3.6033.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: PGAUDIT_QUERY_OK stored_data_tamper=false
+  phase3.6034.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: MITM_TLS_ALERT body_tampered=true mitre=T1565.002
+  phase3.6034.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: MITM_RESP_OK body_tampered=false
+  phase3.6035.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: MODSEC_WAF_ALERT runtime_tamper=true mitre=T1565.003
+  phase3.6035.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: MODSEC_HEALTH_OK runtime_tamper=false
+  phase3.6036.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: FRAUD_WEBHOOK_ALERT unauthorized_wire_change=true mitre=T1657
+  phase3.6036.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    log: FRAUD_CHECK_OK unauthorized_wire_change=false
 version: 1
 description: Synthetic normalized events for Sigma unit tests, including benign 
   near misses; not attack-validation evidence.

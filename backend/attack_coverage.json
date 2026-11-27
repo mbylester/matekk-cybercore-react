@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-26",
+  "generated_at": "2026-11-27",
   "attack_version": "16",
   "domain": "enterprise-attack",
   "description": "Rule mappings from the live rule catalog. Coverage state also requires referenced tests and configured collector telemetry.",
@@ -5593,6 +5593,105 @@
       ]
     },
     {
+      "id": 6026,
+      "name": "PCAP High-Entropy Obfuscated C2 Payload",
+      "mitre": "T1001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6027,
+      "name": "PCAP Junk-Data Padding in C2 Stream",
+      "mitre": "T1001.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6028,
+      "name": "PCAP Extracted Media Steganography Overlay",
+      "mitre": "T1001.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6029,
+      "name": "PCAP Protocol Impersonation Header Mismatch",
+      "mitre": "T1001.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6030,
+      "name": "Inline TLS Unauthorized Script or Content Injection",
+      "mitre": "T1659",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6031,
+      "name": "Inline TLS AiTM MFA Session or OTP Interception",
+      "mitre": "T1111",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6032,
+      "name": "Application or Database Unauthorized Data Manipulation",
+      "mitre": "T1565",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6033,
+      "name": "Database Stored Data Unauthorized Modification",
+      "mitre": "T1565.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6034,
+      "name": "Inline TLS In-Flight HTTP Response Tampering",
+      "mitre": "T1565.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6035,
+      "name": "ModSecurity WAF or RASP Runtime Payload Tampering",
+      "mitre": "T1565.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6036,
+      "name": "ERP or Payment Unauthorized Transfer Beneficiary Change",
+      "mitre": "T1657",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
       "id": 9201,
       "name": "Office execution followed by download and scheduled task",
       "mitre": "T1053.005",
@@ -6407,21 +6506,39 @@
       "fields": [
         "log"
       ]
+    },
+    {
+      "id": 9237,
+      "name": "Inline TLS content injection followed by WAF runtime data manipulation",
+      "mitre": "T1565.003",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9237,
+      "name": "Inline TLS content injection followed by WAF runtime data manipulation",
+      "mitre": "T1659",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
     }
   ],
   "summary": {
-    "total_rules": 597,
-    "unique_techniques": 477,
+    "total_rules": 609,
+    "unique_techniques": 488,
     "total_techniques": 625,
-    "mapped_rules": 595,
+    "mapped_rules": 607,
     "unmapped_rules": 2,
     "invalid_mappings": [],
-    "covered": 349,
+    "covered": 360,
     "telemetry_only": 0,
     "neither": 0,
-    "claimed_covered": 449,
-    "test_referenced_covered": 349,
-    "validated_covered": 349,
+    "claimed_covered": 460,
+    "test_referenced_covered": 360,
+    "validated_covered": 360,
     "attack_validated": 0,
     "independently_validated_covered": 0,
     "out_of_scope": 80,
@@ -6430,17 +6547,17 @@
       "telemetry_only": 0,
       "rule_without_test": 1,
       "partial": 99,
-      "covered": 349,
-      "telemetry_unassessed": 96,
+      "covered": 360,
+      "telemetry_unassessed": 85,
       "not_applicable": 80
     },
     "by_status": {
-      "fully_covered": 349,
+      "fully_covered": 360,
       "partial": 99,
       "rule_only": 0,
       "telemetry_only": 0,
       "test_missing": 1,
-      "gap": 96,
+      "gap": 85,
       "not_applicable": 80
     },
     "by_tactic": {
@@ -6456,17 +6573,17 @@
         "total": 40,
         "out_of_scope": 0,
         "in_scope_total": 40,
-        "claimed_covered": 34,
-        "validated_covered": 33,
-        "fully_covered_percentage": 82.5
+        "claimed_covered": 39,
+        "validated_covered": 38,
+        "fully_covered_percentage": 95.0
       },
       "credential-access": {
         "total": 64,
         "out_of_scope": 0,
         "in_scope_total": 64,
-        "claimed_covered": 57,
-        "validated_covered": 49,
-        "fully_covered_percentage": 76.6
+        "claimed_covered": 58,
+        "validated_covered": 50,
+        "fully_covered_percentage": 78.1
       },
       "defense-evasion": {
         "total": 191,
@@ -6504,17 +6621,17 @@
         "total": 27,
         "out_of_scope": 0,
         "in_scope_total": 27,
-        "claimed_covered": 22,
-        "validated_covered": 18,
-        "fully_covered_percentage": 66.7
+        "claimed_covered": 27,
+        "validated_covered": 23,
+        "fully_covered_percentage": 85.2
       },
       "initial-access": {
         "total": 21,
         "out_of_scope": 0,
         "in_scope_total": 21,
-        "claimed_covered": 13,
-        "validated_covered": 8,
-        "fully_covered_percentage": 38.1
+        "claimed_covered": 14,
+        "validated_covered": 9,
+        "fully_covered_percentage": 42.9
       },
       "lateral-movement": {
         "total": 23,

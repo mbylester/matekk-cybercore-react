@@ -10,6 +10,7 @@ import poll_container_audit  # noqa: E402
 import poll_preattack_cti  # noqa: E402
 import watch_canary_honeypot  # noqa: E402
 import watch_falco  # noqa: E402
+import watch_pcap_tls_waf  # noqa: E402
 
 
 def test_lookalike_domain_excludes_official_domains():
@@ -89,3 +90,13 @@ def test_falco_parser_and_sample_events():
     assert ev["platform"] == "generic"
     assert "FALCO_EDR" in ev["log"]
     assert len(watch_falco.sample_events()) == 3
+
+
+def test_modsec_parser_entropy_and_sample_events():
+    modsec_json = '{"transaction":{"messages":[{"message":"XSS Attack Detected via libinjection.","details":{"ruleId":"941100"}}]}}'
+    ev = watch_pcap_tls_waf.parse_modsec_line(modsec_json)
+    assert ev is not None
+    assert "MODSEC_WAF_ALERT" in ev["log"]
+    assert "941100" in ev["log"]
+    assert watch_pcap_tls_waf.shannon_entropy(bytes(range(256))) > 7.9
+    assert len(watch_pcap_tls_waf.sample_events()) == 11

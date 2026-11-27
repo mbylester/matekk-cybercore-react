@@ -21,3 +21,6 @@ severity_rationale:
   - Shell-to-network patterns are high risk but can be used in authorized diagnostics.
 benign_explanations: [Approved network testing and troubleshooting.]
 tuning: [Review ancestry, user, destination, and shell/network process relationship.]
+test_events:
+  positive: phase3.4001.positive
+  negative: phase3.4001.negative

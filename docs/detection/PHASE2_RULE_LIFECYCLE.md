@@ -1,5 +1,24 @@
 # Phase 2 — Sigma rule lifecycle
 
+> **Correction (2026-11-27):** This document preserves the initial Phase 2
+> rollout. Current lifecycle defaults are: `dev` enables experimental, testing,
+> and stable rules; `test` enables testing and stable rules; `prod` enables only
+> stable rules; deprecated and unknown/missing statuses default to disabled.
+> Persisted per-environment state overrides those defaults. `GET
+> /api/detection/rules/state` uses the machine API key; rule-state mutations
+> require an OIDC administrator. Current catalog validation covers 525 YAML
+> files with zero errors and reports 436/248/55 runnable rules in the
+> default/Windows-lab/Linux profiles. Current Fluent Bit profiles share
+> `collector/fluent-bit-windows-filters.yaml` and
+> `collector/fluent-bit-delivery.yaml`, and Linux collection is configured in
+> `collector/fluent-bit-linux.yaml`. Scan rules `5211` and `5212` are under
+> `backend/app/rules/sigma/discovery/`. Collector environment precedence is
+> `collector/.env`, then `backend/.env`, with existing process variables
+> winning; EVE JSON is ignored runtime data, and Windows/Docker sensors tail
+> `*eve.json`, including `collector/data/eve.json`. Use
+> [the current rule lifecycle guide](../../backend/docs/rule_lifecycle.md) for
+> operational behavior.
+
 ## Canonical rule source
 
 Detection rules are maintained as YAML under `backend/app/rules/sigma/`.

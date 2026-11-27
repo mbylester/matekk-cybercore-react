@@ -44,6 +44,8 @@ FIXTURE_BASELINE_PATH = REPO_ROOT / "reports" / "fixture_match_baseline.json"
 PHASE2_BASELINE_PATH = BACKEND_ROOT / "tools" / "migrate" / "phase2_baseline.json"
 PHASE5_BASELINE_PATH = BACKEND_ROOT / "tools" / "migrate" / "phase5_promotion.json"
 PHASE5_FIXTURE_BASELINE_PATH = REPO_ROOT / "reports" / "phase5_fixture_match_baseline.json"
+PHASE6_BASELINE_PATH = BACKEND_ROOT / "tools" / "migrate" / "phase6_closure.json"
+PHASE6_FIXTURE_BASELINE_PATH = REPO_ROOT / "reports" / "phase6_fixture_match_baseline.json"
 
 CANONICAL_KEYS = (
     "title",
@@ -213,9 +215,26 @@ def _phase5_state() -> dict[str, Any] | None:
     return json.loads(PHASE5_BASELINE_PATH.read_text(encoding="utf-8"))
 
 
-def _verify_fixture_snapshot(post_promotion: bool = False) -> str:
-    baseline = _phase5_state() if post_promotion else None
-    path = PHASE5_FIXTURE_BASELINE_PATH if baseline else FIXTURE_BASELINE_PATH
+def _phase6_state() -> dict[str, Any] | None:
+    if not PHASE6_BASELINE_PATH.exists():
+        return None
+    return json.loads(PHASE6_BASELINE_PATH.read_text(encoding="utf-8"))
+
+
+def _verify_fixture_snapshot(
+    post_promotion: bool = False, post_phase6: bool = False
+) -> str:
+    phase6 = _phase6_state() if post_phase6 else None
+    phase5 = _phase5_state() if post_promotion else None
+    if post_phase6 and phase6 is None:
+        raise RuntimeError(f"missing Phase 6 baseline: {PHASE6_BASELINE_PATH}")
+    path = (
+        PHASE6_FIXTURE_BASELINE_PATH
+        if phase6
+        else PHASE5_FIXTURE_BASELINE_PATH
+        if phase5
+        else FIXTURE_BASELINE_PATH
+    )
     if not path.exists():
         raise RuntimeError(f"missing fixture baseline: {path}")
     expected = json.loads(path.read_text(encoding="utf-8"))
@@ -223,7 +242,12 @@ def _verify_fixture_snapshot(post_promotion: bool = False) -> str:
     if actual != expected:
         raise RuntimeError("fixture match snapshot changed during schema normalization")
     text = json.dumps(actual, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    if phase6:
+        expected_hash = phase6.get("fixture_baseline", {}).get("sha256")
+        if digest != expected_hash:
+            raise RuntimeError("Phase 6 fixture match snapshot changed")
+    return digest
 
 
 def _gaps(current: dict[int, tuple[Path, dict[str, Any]]]) -> dict[str, Any]:
@@ -428,9 +452,19 @@ def main() -> int:
             "Phase 5 baseline."
         ),
     )
+    parser.add_argument(
+        "--post-phase6",
+        action="store_true",
+        help=(
+            "In check mode, verify fixtures against the Phase 6 baseline while "
+            "preserving Phase 5 promotion checks."
+        ),
+    )
     args = parser.parse_args()
-    if args.post_promotion and not args.check:
-        raise RuntimeError("--post-promotion is only valid with --check")
+    if (args.post_promotion or args.post_phase6) and not args.check:
+        raise RuntimeError("promotion/Phase 6 modes are only valid with --check")
+    if args.post_phase6:
+        args.post_promotion = True
 
     phase5 = _phase5_state() if args.post_promotion else None
     if args.post_promotion and phase5 is None:
@@ -537,7 +571,9 @@ def main() -> int:
     stats["loaded"] = len(load_sigma_rules())
     if stats["loaded"] != stats["rules"]:
         raise RuntimeError(f"loader returned {stats['loaded']} rules, expected {stats['rules']}")
-    fixture_hash = _verify_fixture_snapshot(post_promotion=args.post_promotion)
+    fixture_hash = _verify_fixture_snapshot(
+        post_promotion=args.post_promotion, post_phase6=args.post_phase6
+    )
 
     if not args.check:
         if PHASE2_BASELINE_PATH.exists():

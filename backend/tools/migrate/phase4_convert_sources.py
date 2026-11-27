@@ -39,12 +39,15 @@ from tools.migrate.phase3_source_inventory import (  # noqa: E402
     YAML_CORRELATIONS_PATH,
     PHASE5_BASELINE_PATH,
     PHASE5_FIXTURE_BASELINE_PATH,
+    PHASE6_BASELINE_PATH,
+    PHASE6_FIXTURE_BASELINE_PATH,
     _assigned_names,
     _call_name,
     _call_values,
     _json_text,
     _literal,
     _phase5_state,
+    _phase6_state,
     _repo_rel,
     _source_hashes,
     _verify_sigma_baseline,
@@ -833,7 +836,9 @@ def _verify_runtime(payload: dict[str, Any], phase5: dict[str, Any] | None = Non
 
 
 def _verify_artifacts(
-    payload: dict[str, Any], phase5: dict[str, Any] | None = None
+    payload: dict[str, Any],
+    phase5: dict[str, Any] | None = None,
+    phase6: dict[str, Any] | None = None,
 ) -> None:
     specs = payload["specs"]
     actual_files = {
@@ -871,25 +876,32 @@ def _verify_artifacts(
         expected_reconciliation = _strip_phase_section(
             _reconciliation_text(payload), "phase5"
         )
+        actual_reconciliation = _strip_phase_section(actual_reconciliation, "phase6")
+        expected_reconciliation = _strip_phase_section(
+            expected_reconciliation, "phase6"
+        )
         if actual_reconciliation.rstrip("\n") != expected_reconciliation.rstrip("\n"):
             raise RuntimeError("stale Phase 4 reconciliation section")
     elif reconciliation != _reconciliation_text(payload):
         raise RuntimeError("stale Phase 4 reconciliation section")
     _verify_reconciliation(reconciliation)
 
-    if phase5:
-        fixture_path = PHASE5_FIXTURE_BASELINE_PATH
+    if phase5 or phase6:
+        state = phase6 or phase5
+        fixture_path = (
+            PHASE6_FIXTURE_BASELINE_PATH if phase6 else PHASE5_FIXTURE_BASELINE_PATH
+        )
         if not fixture_path.exists():
-            raise RuntimeError(f"missing Phase 5 fixture baseline: {fixture_path}")
+            raise RuntimeError(f"missing fixture baseline: {fixture_path}")
         fixture_text = fixture_path.read_text(encoding="utf-8")
-        if _sha256_text(fixture_text) != phase5.get("fixture_baseline", {}).get(
+        if _sha256_text(fixture_text) != state.get("fixture_baseline", {}).get(
             "sha256"
         ):
-            raise RuntimeError("Phase 5 fixture baseline changed")
+            raise RuntimeError("fixture baseline changed")
         snapshot = build_snapshot()
         if json.loads(fixture_text) != snapshot:
             raise RuntimeError("fixture match baseline is stale")
-        if _sha256_json(snapshot) != phase5.get("sigma_baseline", {}).get(
+        if _sha256_json(snapshot) != state.get("sigma_baseline", {}).get(
             "fixture_match_sha256"
         ):
             raise RuntimeError("fixture match snapshot changed")
@@ -901,10 +913,12 @@ def _verify_artifacts(
             raise RuntimeError("fixture match snapshot changed")
 
     sigma_counts, fixture_hash, loaded = _verify_sigma_baseline(
-        post_promotion=bool(phase5)
+        post_promotion=bool(phase5), post_phase6=bool(phase6)
     )
     expected_sigma = dict(
-        phase5["sigma_baseline"] if phase5 else payload["sigma_baseline"]
+        (phase6 or phase5)["sigma_baseline"]
+        if (phase6 or phase5)
+        else payload["sigma_baseline"]
     )
     if expected_sigma.pop("fixture_match_sha256", None) != fixture_hash:
         raise RuntimeError("fixture baseline changed since the Phase 4 snapshot")
@@ -929,6 +943,14 @@ def main() -> int:
         ),
     )
     parser.add_argument(
+        "--post-phase6",
+        action="store_true",
+        help=(
+            "With --post-promotion, verify fixtures against the Phase 6 baseline "
+            "while preserving the frozen Phase 4 conversion."
+        ),
+    )
+    parser.add_argument(
         "--accept-source-changes",
         action="store_true",
         help=(
@@ -937,11 +959,16 @@ def main() -> int:
         ),
     )
     args = parser.parse_args()
-    if args.post_promotion and not args.check:
-        raise RuntimeError("--post-promotion is only valid with --check")
+    if (args.post_promotion or args.post_phase6) and not args.check:
+        raise RuntimeError("promotion/Phase 6 modes are only valid with --check")
+    if args.post_phase6:
+        args.post_promotion = True
     phase5 = _phase5_state() if args.post_promotion else None
     if args.post_promotion and phase5 is None:
         raise RuntimeError(f"missing Phase 5 baseline: {PHASE5_BASELINE_PATH}")
+    phase6 = _phase6_state() if args.post_phase6 else None
+    if args.post_phase6 and phase6 is None:
+        raise RuntimeError(f"missing Phase 6 baseline: {PHASE6_BASELINE_PATH}")
 
     current_hashes = _source_hashes()
     if phase5:
@@ -987,7 +1014,7 @@ def main() -> int:
             payload["source_hashes_after"] = current_hashes
 
     if args.check:
-        _verify_artifacts(payload, phase5)
+        _verify_artifacts(payload, phase5, phase6)
         prefix = "phase4-check"
         files_changed = 0
         artifacts_changed = 0

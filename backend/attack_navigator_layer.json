@@ -227,9 +227,9 @@
     },
     {
       "techniqueID": "T1557.003",
-      "score": 20,
+      "score": 40,
       "color": "#f1c40f",
-      "comment": "Rules: 5865; tests: present; configured telemetry: missing; not independently validated",
+      "comment": "Rules: 5865; tests: present; configured telemetry: present; not independently validated",
       "enabled": true
     },
     {
@@ -325,23 +325,23 @@
     },
     {
       "techniqueID": "T1071.001",
-      "score": 20,
+      "score": 40,
       "color": "#f1c40f",
-      "comment": "Rules: 5857; tests: present; configured telemetry: missing; not independently validated",
+      "comment": "Rules: 5857; tests: present; configured telemetry: present; not independently validated",
       "enabled": true
     },
     {
       "techniqueID": "T1071.002",
-      "score": 20,
+      "score": 40,
       "color": "#f1c40f",
-      "comment": "Rules: 5910; tests: present; configured telemetry: missing; not independently validated",
+      "comment": "Rules: 5910; tests: present; configured telemetry: present; not independently validated",
       "enabled": true
     },
     {
       "techniqueID": "T1071.003",
-      "score": 20,
+      "score": 40,
       "color": "#f1c40f",
-      "comment": "Rules: 5911; tests: present; configured telemetry: missing; not independently validated",
+      "comment": "Rules: 5911; tests: present; configured telemetry: present; not independently validated",
       "enabled": true
     },
     {
@@ -367,23 +367,23 @@
     },
     {
       "techniqueID": "T1090.002",
-      "score": 20,
+      "score": 40,
       "color": "#f1c40f",
-      "comment": "Rules: 5863; tests: present; configured telemetry: missing; not independently validated",
+      "comment": "Rules: 5863; tests: present; configured telemetry: present; not independently validated",
       "enabled": true
     },
     {
       "techniqueID": "T1090.003",
-      "score": 20,
+      "score": 40,
       "color": "#f1c40f",
-      "comment": "Rules: 5864; tests: present; configured telemetry: missing; not independently validated",
+      "comment": "Rules: 5864; tests: present; configured telemetry: present; not independently validated",
       "enabled": true
     },
     {
       "techniqueID": "T1090.004",
-      "score": 20,
+      "score": 40,
       "color": "#f1c40f",
-      "comment": "Rules: 5913; tests: present; configured telemetry: missing; not independently validated",
+      "comment": "Rules: 5913; tests: present; configured telemetry: present; not independently validated",
       "enabled": true
     },
     {
@@ -395,16 +395,16 @@
     },
     {
       "techniqueID": "T1095",
-      "score": 20,
+      "score": 40,
       "color": "#f1c40f",
-      "comment": "Rules: 5912; tests: present; configured telemetry: missing; not independently validated",
+      "comment": "Rules: 5912; tests: present; configured telemetry: present; not independently validated",
       "enabled": true
     },
     {
       "techniqueID": "T1102",
-      "score": 20,
+      "score": 40,
       "color": "#f1c40f",
-      "comment": "Rules: 5909; tests: present; configured telemetry: missing; not independently validated",
+      "comment": "Rules: 5909; tests: present; configured telemetry: present; not independently validated",
       "enabled": true
     },
     {
@@ -521,9 +521,9 @@
     },
     {
       "techniqueID": "T1571",
-      "score": 20,
+      "score": 40,
       "color": "#f1c40f",
-      "comment": "Rules: 5862; tests: present; configured telemetry: missing; not independently validated",
+      "comment": "Rules: 5862; tests: present; configured telemetry: present; not independently validated",
       "enabled": true
     },
     {
@@ -542,16 +542,16 @@
     },
     {
       "techniqueID": "T1573.001",
-      "score": 20,
+      "score": 40,
       "color": "#f1c40f",
-      "comment": "Rules: 5858; tests: present; configured telemetry: missing; not independently validated",
+      "comment": "Rules: 5858; tests: present; configured telemetry: present; not independently validated",
       "enabled": true
     },
     {
       "techniqueID": "T1573.002",
-      "score": 20,
+      "score": 40,
       "color": "#f1c40f",
-      "comment": "Rules: 5859; tests: present; configured telemetry: missing; not independently validated",
+      "comment": "Rules: 5859; tests: present; configured telemetry: present; not independently validated",
       "enabled": true
     },
     {
@@ -738,9 +738,9 @@
     },
     {
       "techniqueID": "T1552.005",
-      "score": 20,
+      "score": 40,
       "color": "#f1c40f",
-      "comment": "Rules: 5921; tests: present; configured telemetry: missing; not independently validated",
+      "comment": "Rules: 5921; tests: present; configured telemetry: present; not independently validated",
       "enabled": true
     },
     {
@@ -1699,7 +1699,7 @@
       "techniqueID": "T1548.003",
       "score": 20,
       "color": "#f1c40f",
-      "comment": "Rules: 2002, 5124; tests: present; configured telemetry: missing; not independently validated",
+      "comment": "Rules: 2001, 2002, 5124; tests: present; configured telemetry: missing; not independently validated",
       "enabled": true
     },
     {
@@ -2259,7 +2259,7 @@
       "techniqueID": "T1046",
       "score": 40,
       "color": "#f1c40f",
-      "comment": "Rules: 5141, 6007; tests: present; configured telemetry: present; not independently validated",
+      "comment": "Rules: 5141, 5211, 5212, 6007; tests: present; configured telemetry: present; not independently validated",
       "enabled": true
     },
     {
@@ -2789,9 +2789,9 @@
     },
     {
       "techniqueID": "T1048.002",
-      "score": 20,
+      "score": 40,
       "color": "#f1c40f",
-      "comment": "Rules: 5866; tests: present; configured telemetry: missing; not independently validated",
+      "comment": "Rules: 5866; tests: present; configured telemetry: present; not independently validated",
       "enabled": true
     },
     {
@@ -3309,7 +3309,7 @@
       "techniqueID": "T1098",
       "score": 40,
       "color": "#f1c40f",
-      "comment": "Rules: 4202, 5106, 5855, 6002, 6003; tests: present; configured telemetry: present; not independently validated",
+      "comment": "Rules: 3002, 4202, 5106, 5855, 6002, 6003; tests: present; configured telemetry: present; not independently validated",
       "enabled": true
     },
     {

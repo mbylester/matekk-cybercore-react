@@ -88,3 +88,19 @@ in = migrated + merged + quarantined
 - Details: `reports/phase5_promotion.md`
 - Baseline: `backend/tools/migrate/phase5_promotion.json`
 <!-- phase5:end -->
+
+<!-- phase6:start -->
+
+## Phase 6 remaining decision closure
+
+- in = 16
+- migrated = 16
+- merged = 0
+- quarantined = 0
+- Mode: no rule-state change; 16 curated rules gain test references and fixtures
+- 5009 and YARA mirrors 5922-5926 remain merged with de-duplicated exports
+- Redis/fakeredis and Lua source-type profile gaps closed
+- Fixture match snapshot: `b79921585b94551e161bc0a0eaeef63841ae2f12ad8e6afa7e75986151712860`
+- Details: `reports/phase6_closure.md`
+- Baseline: `backend/tools/migrate/phase6_closure.json`
+<!-- phase6:end -->

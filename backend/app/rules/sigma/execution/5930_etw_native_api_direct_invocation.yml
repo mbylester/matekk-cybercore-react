@@ -15,9 +15,9 @@ tags:
   - attack.execution
 level: high
 logsource:
-  product: generic
-  service: firewall
-  category: web_access
+  product: windows
+  service: windows_etw
+  category: audit
 detection:
   selection_etw:
     log|contains:

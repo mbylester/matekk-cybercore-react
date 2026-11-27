@@ -1,7 +1,7 @@
 title: Inbound firewall source scans multiple destination IP addresses
 id: 52090000-0000-4000-8000-000000000009
 rule_id: 5209
-description: Detects one remote source connecting to nine or more distinct destination IP addresses within five minutes. Only inbound connections are counted.
+description: Detects one remote source connecting to nine or more distinct destination IP addresses within five minutes. Only blocked or verdict-less inbound connections are counted.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
@@ -23,6 +23,7 @@ detection:
     DestinationIp|re: '.+'
     DestinationPort|re: '.+'
     Direction: RECEIVE
+    FirewallActionClass|re: '^(blocked|unknown)$'
   remote_source:
     SourceIp|re: '^(?!127\.)(?!::1$).+'
   condition: selection and remote_source
@@ -39,13 +40,14 @@ required_fields:
   - DestinationIp
   - DestinationPort
   - Direction
+  - FirewallActionClass
 severity_rationale:
   - A source contacting many distinct destination IPs is consistent with scanning but may represent authorized inventory or monitoring.
 benign_explanations:
   - Approved network discovery, vulnerability scans, service monitoring, and load balancer health checks.
 tuning:
   - Tune the distinct destination threshold and five-minute window to the network baseline and authorized scanner inventory.
-  - Requires normalized firewall events with source_type firewall, inbound Direction=RECEIVE, and source/destination IP and destination port fields.
+  - Requires normalized firewall events with source_type firewall, inbound Direction=RECEIVE, blocked or unknown firewall action, and source/destination IP and destination port fields.
 known_evasions:
   - Scans distributed across source addresses or stretched beyond the time window may not reach the threshold.
 test_events:

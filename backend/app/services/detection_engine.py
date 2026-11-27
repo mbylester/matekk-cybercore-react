@@ -686,6 +686,8 @@ def _analyze_event(
     alert_sink: Callable[..., None] | None = None,
 ) -> int:
     """Run one event through the rules and correlation windows."""
+    if not getattr(ev, "alert_eligible", True):
+        return 0
     save = alert_sink or save_alert
     threat_intel_matches = match_event_indicators(ev)
     intel_fired = 0
@@ -725,10 +727,7 @@ def _analyze_event(
                 threat_intel_matches=threat_intel_matches,
                 alert_confidence=matched_level["id"],
             )
-    window_fired = _correlate_windows_logon(batch, ev, alert_sink=save)
-    if window_fired:
-        return intel_fired + window_fired
-    fired = intel_fired
+    fired = intel_fired + _correlate_windows_logon(batch, ev, alert_sink=save)
 
     for rule in RULES:
         if not rule_repository.is_enabled(rule["id"]):

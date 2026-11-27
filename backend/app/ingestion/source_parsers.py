@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from datetime import datetime, timezone
 from typing import Any
@@ -177,6 +178,141 @@ def _windows_firewall_time(date: Any, time: Any) -> float | None:
         return parsed.replace(tzinfo=timezone.utc).timestamp()
     except ValueError:
         return None
+
+
+def parse_suricata_record(record: dict[str, Any], message: str) -> dict[str, Any]:
+    """Normalize Suricata EVE JSON and records already flattened by the Lua filter."""
+    fields = _record_fields(record)
+    event_data = record.get("EventData")
+    if isinstance(event_data, dict):
+        fields.update(_record_fields(event_data))
+    alert = record.get("alert") if isinstance(record.get("alert"), dict) else {}
+    dns = record.get("dns") if isinstance(record.get("dns"), dict) else {}
+    flow = record.get("flow") if isinstance(record.get("flow"), dict) else {}
+    event_type = str(_pick(fields, "event_type", "EventType") or "").casefold()
+    declared_source_type = str(_pick(fields, "source_type") or "").casefold()
+    if declared_source_type in {"suricata_alert", "suricata_flow"}:
+        event_type = declared_source_type.removeprefix("suricata_")
+    elif event_type == "alert" or _pick(fields, "AlertSignature", "alert_signature"):
+        event_type = "alert"
+    elif event_type == "flow" or _pick(fields, "FlowState", "flow_state"):
+        event_type = "flow"
+    elif event_type == "dns" or _pick(fields, "DNSQuery", "dns_query"):
+        event_type = "dns"
+    source_type = {
+        "alert": "suricata_alert",
+        "flow": "suricata_flow",
+        "dns": "dns",
+    }.get(event_type, "suricata")
+    src_ip = _pick(
+        fields, "src_ip", "source_ip", "SourceIp", "src_ip_orig", "id.orig_h"
+    )
+    dst_ip = _pick(
+        fields, "dst_ip", "dest_ip", "destination_ip", "DestinationIp", "dest_ip_resp", "id.resp_h"
+    )
+    src_port = _int_or_none(
+        _pick(fields, "src_port", "source_port", "SourcePort", "id.orig_p")
+    )
+    dst_port = _int_or_none(
+        _pick(fields, "dst_port", "dest_port", "destination_port", "DestinationPort", "id.resp_p")
+    )
+    signature = _pick(
+        fields, "AlertSignature", "alert_signature", "signature"
+    ) or alert.get("signature")
+    category = _pick(
+        fields, "AlertCategory", "alert_category", "category"
+    ) or alert.get("category")
+    action = _pick(
+        fields, "AlertAction", "alert_action", "action"
+    ) or alert.get("action")
+    query = _pick(fields, "DNSQuery", "dns_query", "query") or dns.get("query")
+    values = {
+        "message": signature or message or f"suricata {event_type or 'event'}",
+        "event_time": _pick(fields, "timestamp", "event_time", "ts"),
+        "hostname": _pick(fields, "hostname", "host"),
+        "source_type": source_type,
+        "parser_name": "suricata_eve",
+        "event_type": event_type or None,
+        "SourceIp": src_ip,
+        "DestinationIp": dst_ip,
+        "SourcePort": src_port,
+        "DestinationPort": dst_port,
+        "Protocol": _pick(fields, "Protocol", "protocol", "proto"),
+        "AlertSignature": signature,
+        "AlertCategory": category,
+        "AlertSeverity": _pick(fields, "AlertSeverity", "alert_severity", "severity") or alert.get("severity"),
+        "AlertAction": action,
+        "AlertSignatureId": _pick(fields, "AlertSignatureId", "signature_id") or alert.get("signature_id"),
+        "DNSQuery": query,
+        "DNSQueryType": _pick(fields, "DNSQueryType", "qtype_name", "rrname") or dns.get("qtype_name"),
+        "DNSAnswer": _pick(fields, "DNSAnswer", "answers", "answer") or dns.get("answers"),
+        "FlowState": _pick(fields, "FlowState", "flow_state", "state") or flow.get("state"),
+        "FlowReason": _pick(fields, "FlowReason", "flow_reason", "reason") or flow.get("reason"),
+        "src_ip": src_ip,
+        "dst_ip": dst_ip,
+        "src_port": src_port,
+        "dst_port": dst_port,
+        "protocol": _pick(fields, "protocol", "proto"),
+        "action": action,
+        "alert_signature": signature,
+        "alert_category": category,
+        "level": _pick(fields, "level") or ("warning" if event_type == "alert" else "info"),
+    }
+    return {key: value for key, value in values.items() if value not in (None, "")}
+
+
+def parse_zeek_record(record: dict[str, Any], message: str) -> dict[str, Any]:
+    """Normalize Zeek JSON logs while retaining protocol-specific fields."""
+    fields = _record_fields(record)
+    service = _pick(fields, "service", "proto") or "network"
+    src_ip = _pick(fields, "id.orig_h", "src_ip", "source_ip")
+    dst_ip = _pick(fields, "id.resp_h", "dst_ip", "destination_ip")
+    src_port = _int_or_none(_pick(fields, "id.orig_p", "src_port", "source_port"))
+    dst_port = _int_or_none(_pick(fields, "id.resp_p", "dst_port", "destination_port"))
+    raw = json.dumps(record, separators=(",", ":"), default=str)
+    summary = message if message.casefold().startswith("zeek ") else f"zeek {service} raw={raw}"
+    values = {
+        "message": summary,
+        "event_time": _pick(fields, "ts", "timestamp", "event_time"),
+        "hostname": _pick(fields, "hostname", "host"),
+        "source_type": "zeek",
+        "parser_name": "zeek_json",
+        "service": service,
+        "SourceIp": src_ip,
+        "DestinationIp": dst_ip,
+        "SourcePort": src_port,
+        "DestinationPort": dst_port,
+        "Protocol": _pick(fields, "proto", "protocol"),
+        "DNSQuery": _pick(fields, "query"),
+        "DNSQueryType": _pick(fields, "qtype_name", "qtype"),
+        "DNSAnswer": _pick(fields, "answers"),
+        "HTTPHost": _pick(fields, "host"),
+        "URL": _pick(fields, "uri"),
+        "HTTPMethod": _pick(fields, "method"),
+        "HTTPStatus": _int_or_none(_pick(fields, "status_code", "status")),
+        "UserAgent": _pick(fields, "user_agent"),
+        "ServerName": _pick(fields, "server_name"),
+        "JA3": _pick(fields, "ja3"),
+        "JA3S": _pick(fields, "ja3s"),
+        "TLSCipher": _pick(fields, "cipher"),
+        "TLSVersion": _pick(fields, "version"),
+        "CertValidationStatus": _pick(fields, "validation_status"),
+        "CertSubject": _pick(fields, "subject"),
+        "ConnectionState": _pick(fields, "conn_state", "state"),
+        "OrigBytes": _int_or_none(_pick(fields, "orig_bytes")),
+        "RespBytes": _int_or_none(_pick(fields, "resp_bytes")),
+        "src_ip": src_ip,
+        "dst_ip": dst_ip,
+        "src_port": src_port,
+        "dst_port": dst_port,
+        "protocol": _pick(fields, "proto", "protocol"),
+        "server_name": _pick(fields, "server_name"),
+        "ja3": _pick(fields, "ja3"),
+        "ja3s": _pick(fields, "ja3s"),
+        "validation_status": _pick(fields, "validation_status"),
+        "level": "info",
+    }
+    return {key: value for key, value in values.items() if value not in (None, "")}
 
 
 def parse_firewall_record(record: dict[str, Any], message: str) -> dict[str, Any]:

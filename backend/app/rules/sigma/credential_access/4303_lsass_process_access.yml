@@ -45,3 +45,6 @@ benign_explanations:
 tuning:
   - Validate source image signature and path, user, granted access, call trace, and approved security software.
   - Confirm Sysmon ProcessAccess (Event ID 10) is enabled and fields are present.
+test_events:
+  positive: phase3.4303.positive
+  negative: phase3.4303.negative

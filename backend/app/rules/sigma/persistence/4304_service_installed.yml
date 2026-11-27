@@ -36,3 +36,6 @@ benign_explanations:
   - Approved software installation, driver updates, and endpoint management create services.
 tuning:
   - Review service image path, signer, service account, installer, host role, and change records.
+test_events:
+  positive: phase3.4304.positive
+  negative: phase3.4304.negative

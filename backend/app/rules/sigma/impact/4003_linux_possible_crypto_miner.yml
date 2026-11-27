@@ -21,3 +21,6 @@ severity_rationale:
   - Known miner strings are suspicious but can occur in authorized labs.
 benign_explanations: [Dedicated security research and benchmark environments.]
 tuning: [Confirm executable hash/signature, parent, network destinations, and host role.]
+test_events:
+  positive: phase3.4003.positive
+  negative: phase3.4003.negative

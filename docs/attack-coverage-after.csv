@@ -1,15 +1,14 @@
 ﻿technique_id,name,tactic,has_rule,has_test,has_telemetry,status,data_source_needed,platform
 T1074.002,Remote Data Staging,collection,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
-T1114.002,Remote Email Collection,collection,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Windows
-T1114.003,Email Forwarding Rule,collection,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
+T1114.002,Remote Email Collection,collection,true,true,false,partial,m365_audit EventID *: not configured in selected profile,Cloud; Windows
+T1114.003,Email Forwarding Rule,collection,true,true,false,partial,m365_audit EventID *: not configured in selected profile,Cloud; Linux; Windows; macOS
 T1185,Browser Session Hijacking,collection,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
 T1213,Data from Information Repositories,collection,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
 T1213.001,Confluence,collection,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
-T1213.002,Sharepoint,collection,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Windows
+T1213.002,Sharepoint,collection,true,true,false,partial,m365_audit EventID *: not configured in selected profile,Cloud; Windows
 T1213.003,Code Repositories,collection,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
-T1530,Data from Cloud Storage,collection,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
+T1530,Data from Cloud Storage,collection,true,true,false,partial,aws_cloudtrail EventID *: not configured in selected profile,Cloud
 T1557.002,ARP Cache Poisoning,collection,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; Windows; macOS
-T1557.003,DHCP Spoofing,collection,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1560,Archive Collected Data,collection,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1602,Data from Configuration Repository,collection,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Network
 T1602.001,SNMP (MIB Dump),collection,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Network
@@ -19,15 +18,7 @@ T1001.001,Junk Data,command-and-control,false,false,false,gap,Unassessed: no tec
 T1001.002,Steganography,command-and-control,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1001.003,Protocol Impersonation,command-and-control,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1008,Fallback Channels,command-and-control,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1071.001,Web Protocols,command-and-control,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1071.002,File Transfer Protocols,command-and-control,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1071.003,Mail Protocols,command-and-control,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1090.002,External Proxy,command-and-control,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1090.003,Multi-hop Proxy,command-and-control,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Network; Windows; macOS
-T1090.004,Domain Fronting,command-and-control,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1092,Communication Through Removable Media,command-and-control,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1095,Non-Application Layer Protocol,command-and-control,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Network; Windows; macOS
-T1102,Web Service,command-and-control,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1102.001,Dead Drop Resolver,command-and-control,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1102.002,Bidirectional Communication,command-and-control,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1102.003,One-Way Communication,command-and-control,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
@@ -40,10 +31,7 @@ T1205.001,Port Knocking,command-and-control,false,false,false,gap,Unassessed: no
 T1205.002,Socket Filters,command-and-control,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1568,Dynamic Resolution,command-and-control,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1568.003,DNS Calculation,command-and-control,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1571,Non-Standard Port,command-and-control,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1573,Encrypted Channel,command-and-control,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1573.001,Symmetric Cryptography,command-and-control,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1573.002,Asymmetric Cryptography,command-and-control,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1659,Content Injection,command-and-control,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1003.007,Proc Filesystem,credential-access,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux
 T1003.008,/etc/passwd and /etc/shadow,credential-access,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux
@@ -53,25 +41,24 @@ T1212,Exploitation for Credential Access,credential-access,false,false,false,gap
 T1528,Steal Application Access Token,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Containers
 T1552.003,Bash History,credential-access,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1552.004,Private Keys,credential-access,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; Network; Windows; macOS
-T1552.005,Cloud Instance Metadata API,credential-access,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1552.007,Container API,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Containers
 T1552.008,Chat Messages,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1555.001,Keychain,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1555.002,Securityd Memory,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; macOS
-T1555.006,Cloud Secrets Management Stores,credential-access,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
+T1555.006,Cloud Secrets Management Stores,credential-access,true,true,false,partial,aws_cloudtrail EventID *: not configured in selected profile,Cloud
 T1556.003,Pluggable Authentication Modules,credential-access,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1556.004,Network Device Authentication,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Network
 T1606,Forge Web Credentials,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
 T1606.001,Web Cookies,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
-T1606.002,SAML Tokens,credential-access,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Windows
-T1621,Multi-Factor Authentication Request Generation,credential-access,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
-T1027.001,Binary Padding,defense-evasion,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1027.002,Software Packing,defense-evasion,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1027.003,Steganography,defense-evasion,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
+T1606.002,SAML Tokens,credential-access,true,true,false,partial,m365_audit EventID *: not configured in selected profile,Cloud; Windows
+T1621,Multi-Factor Authentication Request Generation,credential-access,true,true,false,partial,m365_audit EventID *: not configured in selected profile,Cloud; Linux; Windows; macOS
+T1027.001,Binary Padding,defense-evasion,true,true,false,partial,yara EventID *: not configured in selected profile,Linux; Windows; macOS
+T1027.002,Software Packing,defense-evasion,true,true,false,partial,yara EventID *: not configured in selected profile,Linux; Windows; macOS
+T1027.003,Steganography,defense-evasion,true,true,false,partial,yara EventID *: not configured in selected profile,Linux; Windows; macOS
 T1027.005,Indicator Removal from Tools,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1027.007,Dynamic API Resolution,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
-T1027.008,Stripped Payloads,defense-evasion,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1027.009,Embedded Payloads,defense-evasion,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
+T1027.008,Stripped Payloads,defense-evasion,true,true,false,partial,yara EventID *: not configured in selected profile,Linux; Windows; macOS
+T1027.009,Embedded Payloads,defense-evasion,true,true,false,partial,yara EventID *: not configured in selected profile,Linux; Windows; macOS
 T1027.012,LNK Icon Smuggling,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
 T1036.006,Space after Filename,defense-evasion,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1036.008,Masquerade File Type,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
@@ -87,7 +74,7 @@ T1055.015,ListPlanting,defense-evasion,false,false,false,gap,Unassessed: no tech
 T1070.002,Clear Linux or Mac System Logs,defense-evasion,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1070.008,Clear Mailbox Data,defense-evasion,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
 T1078.002,Domain Accounts,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1078.004,Cloud Accounts,defense-evasion,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
+T1078.004,Cloud Accounts,defense-evasion,true,true,false,partial,aws_cloudtrail EventID *: not configured in selected profile,Cloud
 T1207,Rogue Domain Controller,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
 T1211,Exploitation for Defense Evasion,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
 T1222.002,Linux and Mac File and Directory Permissions Modification,defense-evasion,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
@@ -111,8 +98,8 @@ T1550.001,Application Access Token,defense-evasion,false,false,false,gap,Unasses
 T1550.004,Web Session Cookie,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1553.001,Gatekeeper Bypass,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1553.002,Code Signing,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Windows; macOS
-T1562.007,Disable or Modify Cloud Firewall,defense-evasion,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
-T1562.008,Disable or Modify Cloud Logs,defense-evasion,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
+T1562.007,Disable or Modify Cloud Firewall,defense-evasion,true,true,false,partial,aws_cloudtrail EventID *: not configured in selected profile,Cloud
+T1562.008,Disable or Modify Cloud Logs,defense-evasion,true,true,false,partial,aws_cloudtrail EventID *: not configured in selected profile,Cloud
 T1562.011,Spoof Security Alerting,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1562.012,Disable or Modify Linux Audit System,defense-evasion,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux
 T1564.007,VBA Stomping,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
@@ -158,8 +145,8 @@ T1059.004,Unix Shell,execution,true,true,false,partial,linux-auditd EventID *: n
 T1059.008,Network Device CLI,execution,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Network
 T1059.009,Cloud API,execution,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1072,Software Deployment Tools,execution,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Network; Windows; macOS
-T1106,Native API,execution,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1203,Exploitation for Client Execution,execution,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
+T1106,Native API,execution,true,true,false,partial,windows-silketw EventID *: not configured in selected profile,Linux; Windows; macOS
+T1203,Exploitation for Client Execution,execution,true,true,false,partial,Microsoft-Windows-Windows Defender/Operational EventID *: not configured in selected profile; windows-silketw EventID *: not configured in selected profile,Linux; Windows; macOS
 T1204.003,Malicious Image,execution,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Containers; Cloud
 T1559.003,XPC Services,execution,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1569.001,Launchctl,execution,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
@@ -172,9 +159,8 @@ T1020.001,Traffic Duplication,exfiltration,false,false,false,gap,Unassessed: no 
 T1029,Scheduled Transfer,exfiltration,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1030,Data Transfer Size Limits,exfiltration,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1048.001,Exfiltration Over Symmetric Encrypted Non-C2 Protocol,exfiltration,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1048.002,Exfiltration Over Asymmetric Encrypted Non-C2 Protocol,exfiltration,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1052,Exfiltration Over Physical Medium,exfiltration,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1537,Transfer Data to Cloud Account,exfiltration,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
+T1537,Transfer Data to Cloud Account,exfiltration,true,true,false,partial,aws_cloudtrail EventID *: not configured in selected profile,Cloud
 T1496,Resource Hijacking,impact,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Containers; Cloud; Linux; Windows; macOS
 T1498.001,Direct Network Flood,impact,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
 T1498.002,Reflection Amplification,impact,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
@@ -202,16 +188,16 @@ T1566.004,Spearphishing Voice,initial-access,false,false,false,gap,Unassessed: n
 T1021.004,SSH,lateral-movement,true,true,false,partial,linux-auth EventID *: not configured in selected profile,Linux; macOS
 T1021.007,Cloud Services,lateral-movement,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1021.008,Direct Cloud VM Connections,lateral-movement,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
-T1534,Internal Spearphishing,lateral-movement,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
+T1534,Internal Spearphishing,lateral-movement,true,true,false,partial,m365_audit EventID *: not configured in selected profile,Cloud; Linux; Windows; macOS
 T1563.001,SSH Hijacking,lateral-movement,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1037.002,Login Hook,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1037.004,RC Scripts,persistence,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1037.005,Startup Items,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1098.001,Additional Cloud Credentials,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
-T1098.002,Additional Email Delegate Permissions,persistence,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Windows
+T1098.002,Additional Email Delegate Permissions,persistence,true,true,false,partial,m365_audit EventID *: not configured in selected profile,Cloud; Windows
 T1098.003,Additional Cloud Roles,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1098.004,SSH Authorized Keys,persistence,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Cloud; Linux; Network; macOS
-T1098.005,Device Registration,persistence,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Windows
+T1098.005,Device Registration,persistence,true,true,false,partial,m365_audit EventID *: not configured in selected profile,Cloud; Windows
 T1098.006,Additional Container Cluster Roles,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Containers
 T1136.003,Cloud Account,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1137.003,Outlook Forms,persistence,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Windows
@@ -231,7 +217,7 @@ T1547.007,Re-opened Applications,persistence,false,false,false,gap,Unassessed: n
 T1547.013,XDG Autostart Entries,persistence,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux
 T1547.015,Login Items,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1554,Compromise Client Software Binary,persistence,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1068,Exploitation for Privilege Escalation,privilege-escalation,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Containers; Linux; Windows; macOS
+T1068,Exploitation for Privilege Escalation,privilege-escalation,true,true,false,partial,Microsoft-Windows-Windows Defender/Operational EventID *: not configured in selected profile; windows-silketw EventID *: not configured in selected profile,Containers; Linux; Windows; macOS
 T1611,Escape to Host,privilege-escalation,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Containers; Linux; Windows
 T1589,Gather Victim Identity Information,reconnaissance,false,false,false,not applicable,Passive victim identity research uses external sources and is not observable in this organization's endpoint or configured collector logs.,Out of telemetry scope
 T1589.001,Credentials,reconnaissance,false,false,false,not applicable,Passive victim identity research uses external sources and is not observable in this organization's endpoint or configured collector logs.,Out of telemetry scope

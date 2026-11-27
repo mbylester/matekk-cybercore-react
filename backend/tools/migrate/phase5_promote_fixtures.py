@@ -50,6 +50,8 @@ from tools.migrate.snapshot_fixture_matches import build_snapshot  # noqa: E402
 BASELINE_PATH = BACKEND_ROOT / "tools" / "migrate" / "phase5_promotion.json"
 REPORT_PATH = REPO_ROOT / "reports" / "phase5_promotion.md"
 FIXTURE_BASELINE_PATH = REPO_ROOT / "reports" / "phase5_fixture_match_baseline.json"
+PHASE6_BASELINE_PATH = BACKEND_ROOT / "tools" / "migrate" / "phase6_closure.json"
+PHASE6_FIXTURE_BASELINE_PATH = REPO_ROOT / "reports" / "phase6_fixture_match_baseline.json"
 FIXTURES_PATH = BACKEND_ROOT / "tests" / "fixtures" / "phase3_events.yml"
 MANIFEST_PATH = BACKEND_ROOT / "tests" / "rule_fixture_manifest.yml"
 API_TEST_PATH = BACKEND_ROOT / "tests" / "test_api.py"
@@ -153,7 +155,7 @@ NEW_FIXTURES: dict[str, dict[str, Any]] = {
     "phase3.5212.positive": {
         "synthetic": True,
         "timestamp": 1800000000,
-        "source_type": "firewall",
+        "source_type": "suricata_alert",
         "AlertSignature": "ET SCAN Nmap SYN",
         "AlertCategory": "Scan",
         "SourceIp": "203.0.113.9",
@@ -168,7 +170,7 @@ NEW_FIXTURES: dict[str, dict[str, Any]] = {
     "phase3.5212.negative": {
         "synthetic": True,
         "timestamp": 1800000000,
-        "source_type": "firewall",
+        "source_type": "suricata_alert",
         "AlertSignature": "ET POLITY routine traffic",
         "AlertCategory": "Informational",
         "SourceIp": "203.0.113.9",
@@ -202,6 +204,12 @@ def _write_json_if_changed(path: Path, payload: dict[str, Any]) -> bool:
     return _write_if_changed(path, _json_text(payload))
 
 
+def _phase6_state() -> dict[str, Any] | None:
+    if not PHASE6_BASELINE_PATH.exists():
+        return None
+    return json.loads(PHASE6_BASELINE_PATH.read_text(encoding="utf-8"))
+
+
 def _git_mv(source_rel: str, target_rel: str) -> bool:
     source = REPO_ROOT / source_rel
     target = REPO_ROOT / target_rel
@@ -231,7 +239,7 @@ def _threat_intel_yaml() -> dict[str, Any]:
         "tags": [],
         "level": "informational",
         "severity_override": 0,
-        "logsource": {"product": "generic", "service": "firewall", "category": "network_connection"},
+        "logsource": {"product": "generic", "service": "threat_intel", "category": "audit"},
         "detection": {"selection": {"log|re": "."}, "condition": "selection"},
         "mitre": None,
         "required_fields": ["log"],
@@ -601,7 +609,8 @@ def _reconciliation_text(baseline: dict[str, Any]) -> str:
     if start in text and end in text:
         prefix, remainder = text.split(start, 1)
         _old, suffix = remainder.split(end, 1)
-        return prefix + section + "\n" + suffix.lstrip("\n")
+        suffix = suffix.lstrip("\n")
+        return prefix + section + "\n" + ("\n" + suffix if suffix else "")
     return text.rstrip("\n") + "\n\n" + section + "\n"
 
 
@@ -675,7 +684,9 @@ def _verify_runtime(baseline: dict[str, Any]) -> None:
         raise RuntimeError("converted threat-intel default confidence changed")
 
 
-def _verify_artifacts(baseline: dict[str, Any]) -> None:
+def _verify_artifacts(
+    baseline: dict[str, Any], phase6: dict[str, Any] | None = None
+) -> None:
     converted_path = REPO_ROOT / THREAT_INTEL_REL
     if not converted_path.is_file():
         raise RuntimeError(f"missing converted threat-intel rule: {THREAT_INTEL_REL}")
@@ -699,15 +710,17 @@ def _verify_artifacts(baseline: dict[str, Any]) -> None:
     for name, record in NEW_FIXTURES.items():
         if events.get(name) != record:
             raise RuntimeError(f"fixture {name} changed or is missing")
-    if not FIXTURE_BASELINE_PATH.is_file():
-        raise RuntimeError(f"missing Phase 5 fixture baseline: {FIXTURE_BASELINE_PATH}")
-    expected_fixture_hash = baseline["fixture_baseline"]["sha256"]
-    if _sha256_text(FIXTURE_BASELINE_PATH.read_text(encoding="utf-8")) != expected_fixture_hash:
-        raise RuntimeError("Phase 5 fixture baseline changed")
+    fixture_path = PHASE6_FIXTURE_BASELINE_PATH if phase6 else FIXTURE_BASELINE_PATH
+    if not fixture_path.is_file():
+        raise RuntimeError(f"missing fixture baseline: {fixture_path}")
+    state = phase6 or baseline
+    expected_fixture_hash = state["fixture_baseline"]["sha256"]
+    if _sha256_text(fixture_path.read_text(encoding="utf-8")) != expected_fixture_hash:
+        raise RuntimeError("fixture baseline changed")
     snapshot = build_snapshot()
-    if _sha256_json(snapshot) != baseline["sigma_baseline"]["fixture_match_sha256"]:
+    if _sha256_json(snapshot) != state["sigma_baseline"]["fixture_match_sha256"]:
         raise RuntimeError("fixture match snapshot changed")
-    expected_snapshot = json.loads(FIXTURE_BASELINE_PATH.read_text(encoding="utf-8"))
+    expected_snapshot = json.loads(fixture_path.read_text(encoding="utf-8"))
     if expected_snapshot != snapshot:
         raise RuntimeError("fixture match baseline is stale")
     manifest = _load_yaml(MANIFEST_PATH).get("rules", {})
@@ -739,13 +752,23 @@ def main() -> int:
         action="store_true",
         help="Verify Phase 5 artifacts without rewriting files.",
     )
+    parser.add_argument(
+        "--post-phase6",
+        action="store_true",
+        help="In check mode, verify fixtures against the Phase 6 baseline.",
+    )
     args = parser.parse_args()
+    if args.post_phase6 and not args.check:
+        raise RuntimeError("--post-phase6 is only valid with --check")
 
     if args.check:
         if not BASELINE_PATH.is_file():
             raise RuntimeError(f"missing Phase 5 baseline: {BASELINE_PATH}")
         baseline = json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
-        _verify_artifacts(baseline)
+        phase6 = _phase6_state() if args.post_phase6 else None
+        if args.post_phase6 and phase6 is None:
+            raise RuntimeError(f"missing Phase 6 baseline: {PHASE6_BASELINE_PATH}")
+        _verify_artifacts(baseline, phase6)
         prefix = "phase5-check"
         files_changed = 0
         artifacts_changed = 0

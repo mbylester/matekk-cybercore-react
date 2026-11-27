@@ -53,6 +53,7 @@ transformations:
       DestinationPort: dst_port
       dst_port: dst_port
       Direction: direction
+      FirewallActionClass: firewall_action_class
       TargetFilename: file_path
       ObjectName: object_name
       ObjectType: object_type

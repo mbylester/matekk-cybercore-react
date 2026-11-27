@@ -59,8 +59,23 @@ attribution are documented in `backend/app/rules/SIGMAHQ_ATTRIBUTION.md`.
 - `stable`: passed the project's declared telemetry, fixture, and evaluation
   gates for its intended deployment profile. This status alone is not a promise
   of universal precision or recall.
-- `deprecated`: retained for history/compatibility but should not be enabled in
-  a new environment.
+- `deprecated`: retained for history/compatibility but disabled by default in
+  every environment.
+
+Default enablement is explicit and environment-aware:
+
+| Status | dev | test | prod |
+| --- | --- | --- | --- |
+| `experimental` | enabled | disabled | disabled |
+| `testing` | enabled | enabled | disabled |
+| `stable` | enabled | enabled | enabled |
+| `deprecated` | disabled | disabled | disabled |
+| unknown/missing | disabled | disabled | disabled |
+
+A persisted per-environment `enabled` value always overrides the lifecycle
+default, including an administrator's explicit decision to enable a deprecated
+rule. The rules-state API reports `status`, `default_enabled`, `overridden`, and
+the effective `enabled` value so the reason for activation is visible.
 
 Every rule needs at least one positive and one benign negative fixture, indexed
 in `backend/tests/rule_fixture_manifest.yml`; Phase 3 also stores the
@@ -104,15 +119,16 @@ negative fixture tests remain the behavior gate for each rule ID.
 
 Enabled state, environment overrides, and tuning payloads are durably stored in
 the existing PostgreSQL-backed `application_state` record and exposed through
-the API-key-protected `/api/detection/rules/state` and
-`PUT /api/detection/rules/{rule_id}/state` routes. Runtime enablement is cached
-for at most five seconds per environment. State changes are also recorded in
-the existing audit log. Suppressions (including reason and expiry) are stored
-in the same persistent state document. The evaluator applies allowlists by
-normalized event field and `threshold` / `window_seconds` overrides to
-correlation rules. Allowlists map a field name to string values; a matching
-value suppresses that rule for the event. Threshold and window settings are
-validated as integers and apply only where the rule has correlation state.
+`GET /api/detection/rules/state` (machine API key) and
+`PUT /api/detection/rules/{rule_id}/state` (OIDC administrator). Runtime
+enablement is cached for at most five seconds per environment. State changes
+are also recorded in the existing audit log. Suppressions (including reason
+and expiry) are stored in the same persistent state document. The evaluator
+applies allowlists by normalized event field and `threshold` / `window_seconds`
+overrides to correlation rules. Allowlists map a field name to string values;
+a matching value suppresses that rule for the event. Threshold and window
+settings are validated as integers and apply only where the rule has
+correlation state.
 
 ## Alert explainability
 

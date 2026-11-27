@@ -1,12 +1,25 @@
-# Merge this outputs section into the active Suricata configuration.
-# Start Suricata with the repository root as its working directory so the
-# relative output path matches collector/fluent-bit.yaml.
+# Suricata EVE output snippet for CyberCore.
+# Merge into your active suricata.yaml, or use as reference.
+# Run Suricata from the repository root so the relative path resolves to
+# collector/data/suricata-eve.json, which Fluent Bit tails.
 outputs:
   - eve-log:
       enabled: yes
       filetype: regular
       filename: collector/data/suricata-eve.json
+      community-id: true
       types:
+        - alert:
+            tagged-packets: no
         - dns:
             query: yes
             answer: yes
+        - http:
+            extended: yes
+        - tls:
+            extended: yes
+        - flow
+        - stats:
+            totals: yes
+            threads: no
+            deltas: no

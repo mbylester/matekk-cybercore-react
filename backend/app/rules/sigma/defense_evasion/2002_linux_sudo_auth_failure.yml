@@ -21,3 +21,6 @@ severity_rationale:
   - A failed sudo authentication attempt can indicate attempted privilege escalation but is not conclusive.
 benign_explanations: [Routine user errors and expired credentials.]
 tuning: [Correlate repeated failures with subsequent sudo success and account context.]
+test_events:
+  positive: phase3.2002.positive
+  negative: phase3.2002.negative

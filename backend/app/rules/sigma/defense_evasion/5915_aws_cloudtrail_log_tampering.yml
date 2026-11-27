@@ -16,8 +16,8 @@ tags:
 level: critical
 logsource:
   product: generic
-  service: firewall
-  category: web_access
+  service: aws_cloudtrail
+  category: audit
 detection:
   selection_ct:
     log|contains: cloudtrail.amazonaws.com

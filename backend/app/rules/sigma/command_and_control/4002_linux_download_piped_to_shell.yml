@@ -21,3 +21,6 @@ severity_rationale:
   - Streaming remote content into a shell removes normal review and should be investigated.
 benign_explanations: [Approved image bootstrap and installation workflows may use this pattern.]
 tuning: [Review URL reputation locally, parent process, user, and approved provisioning scripts.]
+test_events:
+  positive: phase3.4002.positive
+  negative: phase3.4002.negative

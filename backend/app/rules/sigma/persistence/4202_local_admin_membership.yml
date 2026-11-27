@@ -40,3 +40,6 @@ benign_explanations:
 tuning:
   - Validate the initiating subject, member, device role, and approved change ticket.
   - Match the built-in group SID to avoid dependence on localized group names.
+test_events:
+  positive: phase3.4202.positive
+  negative: phase3.4202.negative

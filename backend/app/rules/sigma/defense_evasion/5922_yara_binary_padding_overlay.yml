@@ -16,8 +16,8 @@ tags:
 level: high
 logsource:
   product: generic
-  service: firewall
-  category: web_access
+  service: yara
+  category: audit
 detection:
   selection_yara:
     log|contains:

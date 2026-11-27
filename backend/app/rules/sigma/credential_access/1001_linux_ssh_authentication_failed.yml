@@ -21,5 +21,8 @@ severity_rationale:
   - A single failed login is a weak indicator and should be treated as low priority.
 benign_explanations: [Mistyped credentials and routine internet scanning generate failures.]
 tuning: [Correlate repeated failures by source and account; baseline approved probes.]
+test_events:
+  positive: phase3.1001.positive
+  negative: phase3.1001.negative
 group: ssh_fail
 group_regex: 'from (?P<ip>[0-9a-fA-F.:]+)'

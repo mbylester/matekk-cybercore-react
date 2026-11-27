@@ -288,19 +288,20 @@ def list_detection_rule_state(environment: str | None = None):
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     states = rule_repository.get_states(selected)
     rules = [*RULES, *PARENT_ROLLUPS, *CORRELATION.values(), *CUSTOM_CORRELATION_RULES, THREAT_INTEL_RULE]
-    return [
-        {
+    response = []
+    for rule in rules:
+        lifecycle = rule_repository.lifecycle_state(rule["id"], selected)
+        response.append({
             "rule_id": rule["id"],
-            "title": rule.get("desc"),
+            "title": rule.get("desc") or rule.get("title"),
             "source": rule.get("source"),
             "platform": rule.get("platform"),
-            "enabled": states.get(str(rule["id"]), {}).get("enabled", True),
+            **lifecycle,
             "tuning": states.get(str(rule["id"]), {}).get("tuning", {}),
             "environment": selected,
             "metadata": rule.get("metadata", {}),
-        }
-        for rule in rules
-    ]
+        })
+    return response
 
 
 @router.put("/detection/rules/{rule_id}/state")

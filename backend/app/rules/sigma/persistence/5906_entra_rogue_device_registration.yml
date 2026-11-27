@@ -16,8 +16,8 @@ tags:
 level: medium
 logsource:
   product: generic
-  service: firewall
-  category: web_access
+  service: m365_audit
+  category: audit
 detection:
   selection_aad:
     log|contains:

@@ -664,6 +664,37 @@ def test_repeated_windows_failures_followed_by_same_user_success_alerts(monkeypa
     assert "4625 failure 1 at 2027-01-15T08:00:00.000000Z" in saved[0][7]
 
 
+def test_windows_logon_correlation_does_not_skip_ordinary_rule_matches(monkeypatch):
+    for index in range(5):
+        count, saved = _analyze(
+            monkeypatch,
+            _windows_logon(
+                4625,
+                1_800_000_000 + index * 10,
+                LogonType="10",
+                IpAddress="198.51.100.55",
+                TargetUserName="Administrator",
+            ),
+        )
+        assert count == 0
+        assert saved == []
+
+    count, saved = _analyze(
+        monkeypatch,
+        _windows_logon(
+            4624,
+            1_800_000_060,
+            LogonType="10",
+            IpAddress="198.51.100.55",
+            TargetUserName="Administrator",
+        ),
+    )
+
+    assert count == 2
+    # Rule 5899 remains the first ordinary match even though 5101 also matches.
+    assert [alert[3] for alert in saved] == [1201, 5899]
+
+
 def test_few_mistyped_passwords_and_admin_logon_are_benign(monkeypatch):
     for index in range(3):
         count, saved = _analyze(

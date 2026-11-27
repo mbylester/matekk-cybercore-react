@@ -21,5 +21,8 @@ severity_rationale:
   - Invalid-user attempts are low-confidence reconnaissance or guessing signals.
 benign_explanations: [Routine scanning and mistyped account names.]
 tuning: [Correlate with failures and successful logons from the same source.]
+test_events:
+  positive: phase3.1002.positive
+  negative: phase3.1002.negative
 group: ssh_fail
 group_regex: 'from (?P<ip>[0-9a-fA-F.:]+)'

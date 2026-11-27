@@ -16,7 +16,11 @@ tags:
 level: medium
 logsource:
   product: generic
-  service: firewall
+  service:
+    - suricata
+    - suricata_alert
+    - suricata_flow
+    - zeek
   category: web_access
 detection:
   selection_mail:

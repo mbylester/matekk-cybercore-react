@@ -648,13 +648,77 @@ def test_normalize_firewall_json_and_w3c_records():
     assert structured["src_ip"] == "192.0.2.10"
     assert structured["dst_port"] == 443
     assert structured["action"] == "blocked"
+    assert structured["firewall_action_class"] == "blocked"
+    assert structured["alert_eligible"] is True
     assert structured["level"] == "warning"
     assert structured["parser_name"] == "firewall_json"
     assert w3c["parser_name"] == "windows_firewall_w3c"
+    assert w3c["firewall_action_class"] == "allowed"
+    assert w3c["alert_eligible"] is True
     assert w3c["src_port"] == 51000
     assert w3c["event_time"] == datetime(2026, 10, 24, 10, tzinfo=timezone.utc).timestamp()
     assert key_value["action"] == "BLOCK"
     assert key_value["dst_ip"] == "198.51.100.21"
+
+
+@pytest.mark.parametrize(
+    ("src_ip", "dst_ip"),
+    [
+        ("127.0.0.1", "127.0.0.1"),
+        ("0.0.0.0", "255.255.255.255"),
+        ("192.0.2.10", "224.0.0.251"),
+        ("fe80::1", "ff02::fb"),
+        ("::ffff:127.0.0.1", "::ffff:192.0.2.20"),
+    ],
+)
+def test_normalize_firewall_keeps_benign_endpoints_but_marks_them_non_alerting(
+    src_ip, dst_ip
+):
+    event = normalize_event(
+        {
+            "source": "firewall",
+            "timestamp": "2026-10-24T10:00:00Z",
+            "src_ip": src_ip,
+            "dst_ip": dst_ip,
+            "src_port": 51000,
+            "dst_port": 5353,
+            "protocol": "UDP",
+            "action": "DROP",
+        }
+    )
+
+    assert event["source_type"] == "firewall"
+    assert event["src_ip"] == src_ip
+    assert event["dst_ip"] == dst_ip
+    assert event["alert_eligible"] is False
+
+
+@pytest.mark.parametrize(
+    ("src_ip", "dst_ip", "expected"),
+    [
+        ("192.0.2.91", "192.0.2.10", True),
+        ("127.0.0.1", "192.0.2.10", False),
+        ("192.0.2.91", "224.0.0.251", False),
+    ],
+)
+def test_normalize_wfp_events_use_the_same_benign_endpoint_filter(
+    src_ip, dst_ip, expected
+):
+    event = normalize_event(
+        {
+            "EventID": 5157,
+            "Channel": "Security",
+            "timestamp": "2026-10-24T10:00:00Z",
+            "EventData": {
+                "SourceIp": src_ip,
+                "DestinationIp": dst_ip,
+                "DestinationPort": 445,
+            },
+            "Message": "Windows Filtering Platform blocked a connection.",
+        }
+    )
+
+    assert event["alert_eligible"] is expected
 
 
 def test_normalize_linux_kernel_firewall_logs_for_inbound_scan_detection():
@@ -680,6 +744,8 @@ def test_normalize_linux_kernel_firewall_logs_for_inbound_scan_detection():
     assert event["dst_port"] == 443
     assert event["protocol"] == "TCP"
     assert event["direction"] == "RECEIVE"
+    assert event["firewall_action_class"] == "unknown"
+    assert event["alert_eligible"] is True
 
 
 def test_normalize_linux_ufw_kernel_firewall_log():

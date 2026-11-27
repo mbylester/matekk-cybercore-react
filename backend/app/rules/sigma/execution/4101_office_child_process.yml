@@ -59,3 +59,6 @@ benign_explanations:
   - Approved Office add-ins or enterprise automation macros.
 tuning:
   - Allowlist signed add-in parent command lines and known administrative document templates.
+test_events:
+  positive: phase3.4101.positive
+  negative: phase3.4101.negative

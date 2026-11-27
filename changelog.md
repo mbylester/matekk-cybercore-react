@@ -4,6 +4,54 @@ Notable project changes are recorded here. This changelog describes the current
 backend, database, and related UI changes; it is not an exhaustive history of
 every frontend change.
 
+## 2026-11-27
+
+### Rule architecture, collector operations, and coverage
+
+- Unified the detection catalog behind the Sigma-backed loader, shared field
+  mapping, portable compiler, and lifecycle policy. The validator catalog now
+  contains 525 YAML files (473 curated and 52 converted), while the exported
+  coverage inventory contains 523 unique, fully mapped runtime rules.
+- Removed the duplicate compiler and unused loader/repository/route stubs,
+  fixed ordinary detection processing after Windows logon correlation, and
+  made missing lifecycle status default to disabled. Per-environment persisted
+  state still overrides lifecycle defaults and is audited.
+- Consolidated repeated Fluent Bit policy into shared Windows filter and
+  delivery configuration, aligned Windows and Linux/Docker Suricata EVE paths,
+  and documented separate Windows/Linux profiles and launcher behavior.
+- Added atomic durable checkpoints for cloud and YARA producers. SQLite
+  offsets and filesystem queues survive collector restarts; Windows event
+  deduplication remains bounded and non-durable.
+- Preserved native Suricata, Zeek, cloud, YARA, ETW, and Defender producer
+  metadata instead of labeling those events as generic firewall traffic.
+- Separated searchable firewall/WFP telemetry from alert eligibility. Benign
+  endpoints remain available for investigation but cannot create alerts;
+  allowed firewall traffic is excluded from scan correlations, and resolver
+  retries no longer inflate distinct-query DNS thresholds.
+- Documented external scan detection as rule 5209 (nine distinct destination
+  IPs per source in five minutes), rule 5210 (four distinct destination ports
+  per source in five minutes), rule 5211 (five distinct blocked WFP ports per
+  source in two minutes), and rule 5212 (Suricata scan signatures). Visibility
+  depends on monitored interfaces and targets, and slow or distributed scans
+  can evade the thresholds.
+- Regenerated ATT&CK Enterprise v14.1 coverage exports from the working-tree
+  catalog and collector profiles. The exports contain 384 techniques with any
+  mapped rule, 378 in-scope claimed techniques, and 321 techniques meeting the
+  rule/test/configured-telemetry condition. Independent attack-validation
+  evidence remains zero.
+- Updated operational, setup, telemetry, lifecycle, gap, and coverage
+  documentation; retained dated correction notes on historical snapshots.
+- Added ignore rules for generated collector JSON/JSONL, Suricata logs, and
+  collector logs so runtime evidence is not accidentally committed.
+- Validation on 2026-11-27 passed 861 backend tests with 2 skipped on an
+  isolated temporary SQLite database, 525-rule catalog validation with zero
+  errors, Phase 6 closure/fixture checks, Python compilation, PowerShell
+  parsing, native Fluent Bit 3.2.10 dry-runs for all three Windows profiles,
+  and base/NDR/combined Compose configuration. Docker/PostgreSQL
+  runtime checks and the frontend build were unavailable in this session;
+  Suricata's installed ruleset also requires operator remediation for an
+  unsupported `file.magic` keyword and a missing rule file.
+
 ## 2026-11-04
 
 ### Detection processing and analyst workflow
@@ -23,6 +71,10 @@ every frontend change.
   raw event search in Search (SIEM).
 - Updated backend and Windows collector guidance for event-versus-alert
   semantics, database migrations, and dead-letter recovery.
+
+> **Correction (2026-11-27):** Rule 5210 uses **four** distinct destination
+> ports per source within five minutes, not five ports. The original entry is
+> retained above as historical text.
 
 ## 2026-10-23
 

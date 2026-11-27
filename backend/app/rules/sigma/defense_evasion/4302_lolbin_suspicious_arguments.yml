@@ -67,3 +67,6 @@ benign_explanations:
 tuning:
   - Validate process signer, parent, target URL or file, user, and approved software deployment tools.
   - Enable Security process creation auditing and command-line inclusion.
+test_events:
+  positive: phase3.4302.positive
+  negative: phase3.4302.negative

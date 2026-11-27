@@ -515,6 +515,7 @@ def test_sigma_count_correlation_uses_field_host_and_time_window(monkeypatch):
     }
     test_rule = compile_sigma_rule(definition, Path("correlation-test.yml"))
     monkeypatch.setattr(detection_engine, "RULES", [test_rule])
+    monkeypatch.setattr(detection_engine.rule_repository, "is_enabled", lambda _rule_id: True)
 
     first, first_alerts = _analyze(
         monkeypatch,
@@ -672,6 +673,72 @@ def test_rule_5203_dns_high_volume_negative(monkeypatch):
         assert count == 0
         assert saved == []
     assert alerts == []
+
+
+def test_rule_5203_dns_high_volume_ignores_repeated_identical_queries(monkeypatch):
+    for index in range(30):
+        count, saved = _analyze(
+            monkeypatch,
+            {
+                "source_type": "dns",
+                "platform": "generic",
+                "timestamp": 1_800_200_100 + index,
+                "EventData": {
+                    "SourceIp": "198.51.100.24",
+                    "DNSQuery": "update.example.org",
+                },
+                "Message": "DNS query update.example.org",
+            },
+            hostname="dns-test-01",
+        )
+        assert count == 0
+        assert saved == []
+
+
+def test_rule_5203_dns_high_volume_counts_distinct_names_despite_retries(monkeypatch):
+    alerts = []
+    timestamp = 1_800_200_200
+    for _ in range(3):
+        for index in range(11):
+            count, saved = _analyze(
+                monkeypatch,
+                {
+                    "source_type": "dns",
+                    "platform": "generic",
+                    "timestamp": timestamp,
+                    "EventData": {
+                        "SourceIp": "198.51.100.24",
+                        "DNSQuery": f"host-{index}.example.org",
+                    },
+                    "Message": f"DNS query host-{index}.example.org",
+                },
+                hostname="dns-test-01",
+            )
+            timestamp += 1
+            alerts.extend(saved)
+            assert count == 0
+            assert saved == []
+
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "source_type": "dns",
+            "platform": "generic",
+            "timestamp": timestamp,
+            "EventData": {
+                "SourceIp": "198.51.100.24",
+                "DNSQuery": "host-11.example.org",
+            },
+            "Message": "DNS query host-11.example.org",
+        },
+        hostname="dns-test-01",
+    )
+    alerts.extend(saved)
+
+    assert count == 1
+    assert len(alerts) == 1
+    assert saved[0][3] == 5203
+    assert "DistinctCount=12" in saved[0][7]
 
 
 @pytest.mark.parametrize(
@@ -838,6 +905,81 @@ def test_recon_port_sweep_rule_ignores_outbound_connections(monkeypatch):
     assert saved == []
 
 
+def test_recon_firewall_scan_rules_ignore_allowed_connections(monkeypatch):
+    for index in range(12):
+        count, saved = _analyze(
+            monkeypatch,
+            {
+                "source_type": "firewall",
+                "platform": "generic",
+                "source_ip": "192.0.2.91",
+                "destination_ip": f"192.0.2.{index + 1}",
+                "destination_port": 1000 + index,
+                "direction": "RECEIVE",
+                "action": "ALLOW",
+                "timestamp": 1_800_000_500 + index,
+                "Message": "Allowed inbound firewall connection.",
+            },
+            hostname="windows-host-01",
+        )
+        assert count == 0
+        assert saved == []
+
+
+def test_recon_firewall_scan_rules_ignore_broadcast_destinations(monkeypatch):
+    for index in range(12):
+        count, saved = _analyze(
+            monkeypatch,
+            {
+                "source_type": "firewall",
+                "platform": "generic",
+                "source_ip": "192.0.2.91",
+                "destination_ip": f"224.0.0.{index + 1}",
+                "destination_port": 1000 + index,
+                "direction": "RECEIVE",
+                "action": "DROP",
+                "timestamp": 1_800_000_600 + index,
+                "Message": "Blocked broadcast firewall connection.",
+            },
+            hostname="windows-host-01",
+        )
+        assert count == 0
+        assert saved == []
+
+
+@pytest.mark.parametrize(
+    ("destination_ip", "expected_alerts"),
+    [("192.0.2.10", 1), ("224.0.0.251", 0)],
+)
+def test_wfp_port_scan_only_alerts_for_remote_unicast_destinations(
+    monkeypatch, destination_ip, expected_alerts
+):
+    alerts = []
+    for index, port in enumerate([22, 23, 25, 53, 80, 445, 3389]):
+        count, saved = _analyze(
+            monkeypatch,
+            {
+                "EventID": 5157,
+                "Channel": "Security",
+                "platform": "windows",
+                "timestamp": 1_800_000_700 + index,
+                "EventData": {
+                    "SourceIp": "192.0.2.91",
+                    "DestinationIp": destination_ip,
+                    "DestinationPort": port,
+                },
+                "Message": "Windows Filtering Platform blocked a connection.",
+            },
+            hostname="windows-host-01",
+        )
+        alerts.extend(saved)
+
+    assert len(alerts) == expected_alerts
+    if alerts:
+        assert alerts[0][3] == 5211
+        assert "DistinctCount=5" in alerts[0][7]
+
+
 def test_sigma_subset_rejects_unsupported_condition_syntax():
     definition = {
         "title": "Unsupported condition",
@@ -886,6 +1028,82 @@ def test_field_mapping_pipeline_drives_runtime_normalization():
     )
 
 
+def test_native_producer_metadata_and_fixtures_do_not_impersonate_firewall():
+    from ruamel.yaml import YAML
+
+    root = Path(__file__).resolve().parents[1]
+    yaml = YAML(typ="safe")
+    rules = {}
+    for path in (root / "app/rules/sigma").rglob("*.yml"):
+        rule = yaml.load(path)
+        rules[rule["rule_id"]] = rule
+    fixtures = yaml.load(root / "tests/fixtures/phase3_events.yml")["events"]
+
+    ndr_ids = {
+        5857, 5858, 5859, 5862, 5863, 5864, 5865, 5866,
+        5869, 5877, 5889, 5909, 5910, 5911, 5912, 5913,
+    }
+    for rule_id in ndr_ids:
+        assert rules[rule_id]["logsource"]["service"] == [
+            "suricata", "suricata_alert", "suricata_flow", "zeek"
+        ]
+    for rule_id in (5860, 5861):
+        assert rules[rule_id]["logsource"]["service"] == [
+            "dns", "suricata", "suricata_alert", "zeek"
+        ]
+    for rule_id in {5902, 5903, 5904, 5905, 5906, 5907, 5908, 5914}:
+        assert rules[rule_id]["logsource"]["service"] == "m365_audit"
+        assert rules[rule_id]["logsource"]["category"] == "audit"
+    for rule_id in range(5915, 5921):
+        assert rules[rule_id]["logsource"]["service"] == "aws_cloudtrail"
+        assert rules[rule_id]["logsource"]["category"] == "audit"
+    for rule_id in range(5922, 5927):
+        assert rules[rule_id]["logsource"]["service"] == "yara"
+        assert rules[rule_id]["logsource"]["category"] == "audit"
+    assert rules[5212]["logsource"]["service"] == "suricata_alert"
+    assert rules[5930]["logsource"]["service"] == "windows_etw"
+    for rule_id in (5931, 5932):
+        assert rules[rule_id]["logsource"]["service"] == ["windows_etw", "defender"]
+        assert rules[rule_id]["logsource"]["product"] == "windows"
+    for rule_id in (5209, 5210):
+        assert rules[rule_id]["logsource"]["service"] == "firewall"
+        assert rules[rule_id]["logsource"]["category"] == "network_connection"
+
+    expected_sources = {
+        **{rule_id: {"suricata_alert", "zeek"} for rule_id in ndr_ids},
+        **{rule_id: {"m365_audit"} for rule_id in range(5902, 5909)},
+        5914: {"m365_audit"},
+        **{rule_id: {"aws_cloudtrail"} for rule_id in range(5915, 5921)},
+        **{rule_id: {"yara"} for rule_id in range(5922, 5927)},
+        5212: {"suricata_alert"},
+    }
+    for rule_id, allowed in expected_sources.items():
+        for polarity in ("positive", "negative"):
+            fixture_name = rules[rule_id]["test_events"][polarity]
+            event = Batch(
+                agent_id="metadata-fixture",
+                hostname="metadata-lab",
+                events=[normalize_event(fixtures[fixture_name])],
+            ).events[0]
+            assert event.source_type in allowed, (rule_id, polarity, event.source_type)
+
+    for rule_id, channel in {
+        5930: "windows-silketw",
+        5931: "Microsoft-Windows-Windows Defender/Operational",
+        5932: "Microsoft-Windows-Windows Defender/Operational",
+    }.items():
+        for polarity in ("positive", "negative"):
+            fixture_name = rules[rule_id]["test_events"][polarity]
+            event = Batch(
+                agent_id="metadata-fixture",
+                hostname="metadata-lab",
+                events=[normalize_event(fixtures[fixture_name])],
+            ).events[0]
+            assert event.platform == "windows"
+            assert event.channel == channel
+            assert event.source_type != "firewall"
+
+
 def test_rule_availability_covers_approved_windows_and_linux_profiles():
     from tools.validate_rules import read_profiles, validate
 
@@ -898,6 +1116,11 @@ def test_rule_availability_covers_approved_windows_and_linux_profiles():
     assert "*" in profiles["default"]["firewall"]
     assert "*" in profiles["linux"]["linux-auth"]
     assert "*" in profiles["linux"]["linux-auditd"]
+    assert {"suricata", "suricata_alert", "suricata_flow", "zeek"} <= set(profiles["ndr"])
+    assert {"aws_cloudtrail", "m365_audit"} <= set(profiles["cloud"])
+    assert "yara" in profiles["yara"]
+    assert "windows-silketw" in profiles["windows_etw"]
+    assert "threat-intel" in profiles["threat_intel"]
 
     report = validate()
     assert report["errors"] == []
@@ -922,6 +1145,28 @@ def test_rule_availability_covers_approved_windows_and_linux_profiles():
         for error in report["errors"]
     )
     assert rules[4001]["cannot_run_reason"] is not None
+    assert all(
+        "ndr" in rules[rule_id]["runnable_profiles"]
+        for rule_id in (
+            5857, 5858, 5859, 5860, 5861, 5862, 5863, 5864,
+            5865, 5866, 5869, 5877, 5889, 5909, 5910, 5911,
+            5912, 5913, 5921, 5212,
+        )
+    )
+    assert all(
+        "cloud" in rules[rule_id]["runnable_profiles"]
+        for rule_id in (*range(5902, 5909), 5914, *range(5915, 5921))
+    )
+    assert all(
+        "yara" in rules[rule_id]["runnable_profiles"]
+        for rule_id in range(5922, 5927)
+    )
+    assert "windows_etw" in rules[5930]["runnable_profiles"]
+    assert all(
+        "windows_etw" in rules[rule_id]["runnable_profiles"]
+        for rule_id in (5931, 5932)
+    )
+    assert "threat_intel" in rules[9301]["runnable_profiles"]
 
 
 def test_covered_cross_platform_techniques_include_linux_telemetry():

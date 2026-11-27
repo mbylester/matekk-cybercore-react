@@ -42,3 +42,6 @@ benign_explanations:
 tuning:
   - Scope this detection to Windows member servers, not domain controllers.
   - Validate the initiating subject and target against approved provisioning/change records.
+test_events:
+  positive: phase3.4201.positive
+  negative: phase3.4201.negative

@@ -21,3 +21,6 @@ severity_rationale:
   - Setting special permission bits can grant elevated execution and merits review.
 benign_explanations: [Package managers and approved administrators may set these bits.]
 tuning: [Collect process attribution and resulting file path/mode from auditd or FIM.]
+test_events:
+  positive: phase3.4004.positive
+  negative: phase3.4004.negative

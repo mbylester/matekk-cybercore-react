@@ -15,8 +15,8 @@ level: informational
 severity_override: 0
 logsource:
   product: generic
-  service: firewall
-  category: network_connection
+  service: threat_intel
+  category: audit
 detection:
   selection:
     log|re: .

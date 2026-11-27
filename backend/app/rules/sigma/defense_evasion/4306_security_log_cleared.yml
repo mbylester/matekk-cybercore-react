@@ -34,3 +34,6 @@ benign_explanations:
   - An authorized administrator may clear logs during approved maintenance or incident response.
 tuning:
   - Preserve the event immediately in remote storage and validate the initiating account and maintenance record.
+test_events:
+  positive: phase3.4306.positive
+  negative: phase3.4306.negative

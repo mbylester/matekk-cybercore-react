@@ -1,6 +1,10 @@
 from datetime import datetime, timezone
 
-from app.services.operations_dashboard import _source_health
+from app.services.operations_dashboard import (
+    _DEFAULT_EXPECTED_SOURCES,
+    _SOURCE_DEFINITIONS,
+    _source_health,
+)
 from app.services.operational_metrics import record_detection, runtime_snapshot
 
 
@@ -86,6 +90,42 @@ def test_source_health_marks_field_quality_degraded_only_after_minimum_sample(
         min_field_sample_count=10,
     )
     assert below_minimum["sources"][0]["status"] == "healthy"
+
+
+def test_source_health_supports_optional_native_collectors(monkeypatch):
+    source_ids = {
+        "ndr-suricata": {"source_type": "suricata_alert"},
+        "ndr-zeek": {"source_type": "zeek"},
+        "aws-cloudtrail": {"source_type": "aws_cloudtrail"},
+        "m365-audit": {"source_type": "m365_audit"},
+        "yara": {"source_type": "yara"},
+        "windows-silketw": {"channel": "windows-silketw"},
+        "windows-defender": {
+            "channel": "Microsoft-Windows-Windows Defender/Operational"
+        },
+    }
+    assert set(source_ids).isdisjoint(_DEFAULT_EXPECTED_SOURCES)
+    monkeypatch.setenv("DETECTION_EXPECTED_SOURCES", ",".join(source_ids))
+    now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    sample = [
+        {
+            "received_at": now,
+            "event": {
+                "hostname": "host-1",
+                "event_time": now.isoformat(),
+                "log": "synthetic native collector event",
+                **fields,
+            },
+        }
+        for fields in source_ids.values()
+    ]
+
+    result = _source_health(sample, len(sample), now=now, stale_after_minutes=15)
+
+    assert {item["source_id"] for item in result["sources"]} == set(source_ids)
+    assert all(item["status"] == "healthy" for item in result["sources"])
+    assert all(item["events_sampled_24h"] == 1 for item in result["sources"])
+    assert set(source_ids) <= set(_SOURCE_DEFINITIONS)
 
 
 def test_runtime_metrics_exclude_synthetic_events():

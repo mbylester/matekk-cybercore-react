@@ -16,7 +16,11 @@ tags:
 level: high
 logsource:
   product: generic
-  service: dns
+  service:
+    - dns
+    - suricata
+    - suricata_alert
+    - zeek
   category: dns_query
 detection:
   selection_dga_alert:

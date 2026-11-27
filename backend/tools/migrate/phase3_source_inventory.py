@@ -42,6 +42,8 @@ INVENTORY_REPORT_PATH = REPO_ROOT / "reports" / "source_inventory.md"
 FIXTURE_BASELINE_PATH = REPO_ROOT / "reports" / "fixture_match_baseline.json"
 PHASE5_BASELINE_PATH = BACKEND_ROOT / "tools" / "migrate" / "phase5_promotion.json"
 PHASE5_FIXTURE_BASELINE_PATH = REPO_ROOT / "reports" / "phase5_fixture_match_baseline.json"
+PHASE6_BASELINE_PATH = BACKEND_ROOT / "tools" / "migrate" / "phase6_closure.json"
+PHASE6_FIXTURE_BASELINE_PATH = REPO_ROOT / "reports" / "phase6_fixture_match_baseline.json"
 
 PYTHON_RULES_PATH = BACKEND_ROOT / "app" / "rules" / "rule.py"
 YAML_CORRELATIONS_PATH = BACKEND_ROOT / "app" / "rules" / "correlation_rules.yml"
@@ -535,7 +537,15 @@ def _phase5_state() -> dict[str, Any] | None:
     return json.loads(PHASE5_BASELINE_PATH.read_text(encoding="utf-8"))
 
 
-def _verify_sigma_baseline(post_promotion: bool = False) -> tuple[dict[str, int], str, int]:
+def _phase6_state() -> dict[str, Any] | None:
+    if not PHASE6_BASELINE_PATH.exists():
+        return None
+    return json.loads(PHASE6_BASELINE_PATH.read_text(encoding="utf-8"))
+
+
+def _verify_sigma_baseline(
+    post_promotion: bool = False, post_phase6: bool = False
+) -> tuple[dict[str, int], str, int]:
     if not BASELINE_PATH.exists():
         raise RuntimeError(f"missing Phase 1 baseline: {BASELINE_PATH}")
     baseline = json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
@@ -545,6 +555,9 @@ def _verify_sigma_baseline(post_promotion: bool = False) -> tuple[dict[str, int]
     phase5 = _phase5_state() if post_promotion else None
     if post_promotion and phase5 is None:
         raise RuntimeError(f"missing Phase 5 baseline: {PHASE5_BASELINE_PATH}")
+    phase6 = _phase6_state() if post_phase6 else None
+    if post_phase6 and phase6 is None:
+        raise RuntimeError(f"missing Phase 6 baseline: {PHASE6_BASELINE_PATH}")
     current = _current_rules()
     if set(current) != set(baseline_by_id):
         raise RuntimeError("curated Sigma rule ID set changed since Phase 1")
@@ -580,27 +593,32 @@ def _verify_sigma_baseline(post_promotion: bool = False) -> tuple[dict[str, int]
                 f"Sigma rule {rule_id}: path {actual_path} != {expected_rel}"
             )
 
+    state = phase6 or phase5
     fixture_path = (
-        PHASE5_FIXTURE_BASELINE_PATH if phase5 else FIXTURE_BASELINE_PATH
+        PHASE6_FIXTURE_BASELINE_PATH
+        if phase6
+        else PHASE5_FIXTURE_BASELINE_PATH
+        if phase5
+        else FIXTURE_BASELINE_PATH
     )
     if not fixture_path.exists():
         raise RuntimeError(f"missing fixture baseline: {fixture_path}")
     fixture_text = fixture_path.read_text(encoding="utf-8")
-    if phase5:
-        expected_fixture_hash = phase5.get("fixture_baseline", {}).get("sha256")
+    if state:
+        expected_fixture_hash = state.get("fixture_baseline", {}).get("sha256")
         if _sha256_text(fixture_text) != expected_fixture_hash:
-            raise RuntimeError("Phase 5 fixture baseline changed")
+            raise RuntimeError(f"fixture baseline changed: {_repo_rel(fixture_path)}")
     expected_snapshot = json.loads(fixture_text)
     snapshot = build_snapshot()
     if snapshot != expected_snapshot:
         raise RuntimeError("fixture match snapshot changed during Phase 3")
     fixture_hash = _sha256_json(snapshot)
-    if phase5:
-        expected_sigma = phase5.get("sigma_baseline", {})
+    if state:
+        expected_sigma = state.get("sigma_baseline", {})
         if {key: expected_sigma.get(key) for key in sigma_counts} != sigma_counts:
-            raise RuntimeError("Phase 5 Sigma baseline counts changed")
+            raise RuntimeError("Sigma baseline counts changed")
         if expected_sigma.get("fixture_match_sha256") != fixture_hash:
-            raise RuntimeError("Phase 5 fixture match snapshot changed")
+            raise RuntimeError("fixture match snapshot changed")
 
     from app.rules.sigma_loader import load_sigma_rules  # noqa: PLC0415
 
@@ -608,8 +626,8 @@ def _verify_sigma_baseline(post_promotion: bool = False) -> tuple[dict[str, int]
     loaded = len(load_sigma_rules())
     if loaded != len(current):
         raise RuntimeError(f"loader returned {loaded} rules, expected {len(current)}")
-    if phase5 and phase5.get("sigma_baseline", {}).get("loaded") != loaded:
-        raise RuntimeError("Phase 5 curated rule load count changed")
+    if state and state.get("sigma_baseline", {}).get("loaded") != loaded:
+        raise RuntimeError("fixture baseline curated rule load count changed")
     return sigma_counts, fixture_hash, loaded
 
 
@@ -873,11 +891,22 @@ def main() -> int:
             "de-duplicated the original runtime sources."
         ),
     )
+    parser.add_argument(
+        "--post-phase6",
+        action="store_true",
+        help=(
+            "With --post-conversion, verify fixtures against the Phase 6 baseline "
+            "while preserving the archived Phase 3/Phase 5 checks."
+        ),
+    )
     args = parser.parse_args()
 
     if args.post_conversion:
         if not args.check:
             raise RuntimeError("--post-conversion is only valid with --check")
+        if args.post_phase6:
+            if not PHASE6_BASELINE_PATH.exists():
+                raise RuntimeError(f"missing Phase 6 baseline: {PHASE6_BASELINE_PATH}")
         if not INVENTORY_PATH.exists():
             raise RuntimeError(f"missing Phase 3 inventory baseline: {INVENTORY_PATH}")
         previous = json.loads(INVENTORY_PATH.read_text(encoding="utf-8"))
@@ -892,16 +921,19 @@ def main() -> int:
         if phase5 is None:
             raise RuntimeError(f"missing Phase 5 baseline: {PHASE5_BASELINE_PATH}")
         sigma_counts, fixture_hash, loaded = _verify_sigma_baseline(
-            post_promotion=True
+            post_promotion=True, post_phase6=args.post_phase6
         )
         archived_sigma = dict(previous.get("sigma_baseline", {}))
         if {key: archived_sigma.get(key) for key in sigma_counts} != sigma_counts:
             raise RuntimeError("archived Phase 3 Sigma counts changed")
         if archived_sigma.get("loaded") != loaded:
             raise RuntimeError("archived Phase 3 curated load count changed")
-        expected_sigma = dict(phase5.get("sigma_baseline", {}))
+        state = _phase6_state() if args.post_phase6 else phase5
+        if state is None:
+            raise RuntimeError("missing fixture baseline state")
+        expected_sigma = dict(state.get("sigma_baseline", {}))
         if expected_sigma.pop("fixture_match_sha256", None) != fixture_hash:
-            raise RuntimeError("Phase 5 fixture baseline changed")
+            raise RuntimeError("fixture baseline changed")
         if expected_sigma != {**sigma_counts, "loaded": loaded}:
             raise RuntimeError("curated Sigma baseline changed after promotion")
         for path, text in (

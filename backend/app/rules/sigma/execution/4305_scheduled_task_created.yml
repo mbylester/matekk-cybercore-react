@@ -36,3 +36,6 @@ benign_explanations:
   - Windows, management agents, and business applications create scheduled tasks.
 tuning:
   - Review task author, action executable, arguments, trigger, user, and approved software baseline.
+test_events:
+  positive: phase3.4305.positive
+  negative: phase3.4305.negative

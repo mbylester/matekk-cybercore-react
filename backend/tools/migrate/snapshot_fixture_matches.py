@@ -93,7 +93,12 @@ def main() -> int:
     with output.open("w", encoding="utf-8", newline="") as handle:
         handle.write(text)
     digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
-    print(f"wrote {output.relative_to(REPO_ROOT).as_posix()} sha256={digest}")
+    display_path = (
+        output.relative_to(REPO_ROOT).as_posix()
+        if output.is_relative_to(REPO_ROOT)
+        else output.as_posix()
+    )
+    print(f"wrote {display_path} sha256={digest}")
     return 0
 
 

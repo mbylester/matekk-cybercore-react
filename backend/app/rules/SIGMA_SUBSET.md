@@ -1,18 +1,23 @@
 # Detection rule catalog and reviewed Windows rules
 
-The backend loads `sigma/<tactic>/*.yml` recursively at startup. This is a deliberately small,
-Sigma-inspired subset, not a general Sigma implementation. Invalid YAML,
-unsupported operators or condition syntax, invalid correlation configuration,
-and duplicate rule IDs raise `SigmaRuleError` with the source file path; rules
-are not silently skipped.
+The backend loads curated `sigma/<tactic>/*.yml` files recursively and the
+project-specific models under `sigma_converted/`. `sigma_loader.py` is the
+catalog facade; `rule.py` exposes the runtime rule collection. Curated rules
+use a deliberately limited, portable Sigma subset validated with pySigma and
+compiled by the project compiler. Converted rules support matcher, count-group,
+event-transition, sequence, first-seen, heartbeat, and threat-intelligence
+models. Invalid curated YAML, unsupported operators or conditions, invalid
+correlation configuration, and duplicate rule IDs fail catalog validation
+rather than being silently skipped.
 
 ## Supported rule format
 
-- `logsource` supports `product: windows` with configured Windows services, or
-  `product: linux` with `auth`, `auditd`, `process`, or `fim`; each also
-  requires a supported `category`. The Linux profile forwards auth journal
-  entries and raw auditd records; process rules use auditd `EXECVE` and
-  `SYSCALL` messages when the host process-execution rules are loaded.
+- Curated `logsource` supports `product: windows` with configured Windows
+  services, or `product: linux` with `auth`, `auditd`, `process`, or `fim`;
+  each also requires a supported `category`. The Linux profile forwards auth
+  journal entries and raw auditd records. Command-based Linux rules inspect
+  those raw messages when the host audit rules record the relevant activity;
+  the current profile does not emit normalized `linux-process` events.
 - Each detection selector is a mapping of event field names to scalar values
   or scalar lists. Fields in a selector are ANDed; a scalar list is ORed.
   A list of selector mappings is ORed.
@@ -84,19 +89,19 @@ evidence of real-world precision or recall.
 The deterministic Linux rules require an explicit `platform: linux` label.
 The rules are triage heuristics, not conclusions about malicious intent.
 Rule IDs, severity, source, platform, required input, and optional ATT&CK
-metadata are declared with each rule (`rule.py` for built-in patterns and
-correlation rules, YAML for Sigma-subset rules). ATT&CK coverage is derived
-from those loaded mappings; unmapped patterns are intentionally not counted
-as technique coverage.
+metadata are declared with each YAML rule; converted runtime models are
+validated by their project-specific schema. ATT&CK coverage is derived from
+loaded mappings; unmapped patterns are intentionally not counted as technique
+coverage.
 
 | Rule | Required source and match | Benign explanations / expected false positives | ATT&CK mapping |
 | --- | --- | --- | --- |
 | 1001 | Linux log containing an SSH `Failed password` record with user and source IP. | Mistyped passwords, health checks, and authorized remote administration. | No technique mapping by itself; individual failures are not proof of password guessing. |
 | 1002 | Linux log containing `Invalid user` and source IP. | Internet background scans and administrator typos. | No technique mapping by itself. |
 | 1003 | Linux log reporting an accepted SSH login for `root`. | Authorized break-glass or legacy administration. Treat as high-priority review, not proof of compromise. | T1021.004, SSH. |
-| 2001 | Linux log with `sudo:` and `COMMAND=`. | Every routine sudo command can match; this is intentionally a broad audit signal. Reviewers should not treat it as an attack alert. | Unmapped: command use alone does not establish abuse. |
+| 2001 | Linux log with `sudo:` and `COMMAND=`. | Every routine sudo command can match; this is intentionally a broad audit signal. Reviewers should not treat it as proof of abuse. | T1548.003, Sudo and Sudo Caching; mapped for investigation context, not confirmed abuse. |
 | 2002 | Linux log with a sudo authentication failure or incorrect password. | Mistyped credentials and normal privilege elevation attempts. | Unmapped: a failed sudo authentication alone does not establish abuse of elevation. |
-| 3002 | FIM event changing `/etc/passwd`, `/etc/shadow`, `/etc/sudoers`, or `/etc/ssh/sshd_config`. | Package upgrades, configuration management, account administration, and approved hardening. Baseline authorized writers and change windows. | Unmapped: the same broad file-change rule spans distinct benign and security-relevant changes. |
+| 3002 | FIM event changing `/etc/passwd`, `/etc/shadow`, `/etc/sudoers`, or `/etc/ssh/sshd_config`. | Package upgrades, configuration management, account administration, and approved hardening. Baseline authorized writers and change windows. | T1098, Account Manipulation; broad file changes require review and are not proof of tampering. |
 | 4001 | Linux process command line contains `/dev/tcp/`, `nc`/`ncat -e`, or `socat ... exec:`. | Authorized network diagnostics and lab tooling can use similar shell features. Validate parent, user, destination, and host role. | T1059.004, Unix Shell. |
 | 4002 | Linux process command line pipes `curl` or `wget` output to `sh`, `bash`, or `zsh`. | Controlled bootstrap and deployment scripts can use this pattern. Prefer reviewed local artifacts and verify source, parent, and user. | T1105, Ingress Tool Transfer. |
 | 4003 | Linux process command line contains `xmrig`, `minerd`, or `cpuminer`. | Authorized, explicitly approved mining workloads or test samples. Verify executable identity and workload owner. | T1496, Resource Hijacking. |

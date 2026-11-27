@@ -1,7 +1,7 @@
 # Backend Guide
 
 This guide describes how to configure, run, and exercise the FastAPI backend
-locally. It also documents what is and is not yet connected to Supabase.
+locally. PostgreSQL is the authoritative datastore; Supabase is not required.
 
 ## What the backend does
 
@@ -25,15 +25,18 @@ locally. It also documents what is and is not yet connected to Supabase.
   actions remain simulated.
 
 The prototype uses Keycloak OIDC for analyst sign-in and requires analyst or
-admin roles on dashboard and detection APIs. It does not yet provide
-identity-attributed audit logging or fine-grained permissions. Do not expose
-the development configuration to an untrusted network. The API key remains
-separate and is used only for machine event ingestion.
+admin roles on dashboard and detection APIs. Case, alert, evidence, and recovery
+workflow actions record the authenticated subject. Production SSO hardening,
+fine-grained authorization, and audit retention/tamper protection remain
+outstanding. Do not expose the development configuration to an untrusted
+network. The API key remains separate and is used only for machine event
+ingestion.
 
 ## Requirements and environment
 
-Use Python 3.10 or newer and a PostgreSQL database such as Supabase. From the
-repository root, install the backend dependencies:
+Use Python 3.10 or newer and PostgreSQL. The local Compose stack publishes
+PostgreSQL on host port `5433`; direct non-container runs can use any configured
+PostgreSQL endpoint. From the repository root, install the backend dependencies:
 
 ```powershell
 python -m pip install -r backend\requirements.txt
@@ -46,11 +49,12 @@ DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:PORT/postgres
 SIEM_KEY=replace-with-a-long-random-secret
 ```
 
-Use the exact database host, port, username, and database from your Supabase
-connection settings. URL-encode special characters in the password. Keep this
-database URL private. The backend loads this `.env` file relative to its own
-configuration module, so the working directory does not determine which file
-is read.
+Use the exact database host, port, username, and database from your PostgreSQL
+configuration. For the local Compose service from the host, the URL is typically
+`postgresql+psycopg://matekk:matekk@127.0.0.1:5433/cybercore`. URL-encode special
+characters in the password. Keep this database URL private. The backend loads
+this `.env` file relative to its own configuration module, so the working
+directory does not determine which file is read.
 
 The binary psycopg driver is included in the requirements. If installing or
 updating it separately, use:
@@ -211,13 +215,23 @@ attacker. The alert detail view presents structured matched fields and
 correlation context, with the original evidence available in an expandable
 section. Search (SIEM) remains the place to inspect retained raw events.
 
-The firewall scan correlations use inbound events normalized with
-`Direction=RECEIVE`: rule 5209 requires nine distinct destination IPs from one
-source within five minutes, and rule 5210 requires four distinct destination
-ports. These thresholds indicate scan-like activity, not a confirmed attack;
-they require target-side firewall logs to be collected and forwarded. Rule
-5141 detects `nmap.exe` process creation on a monitored Windows endpoint from
-Sysmon Event ID 1 or Security Event ID 4688. It does not detect a phone's
+Firewall and WFP telemetry is retained even when it is not alert-eligible.
+Routine allowed/benign endpoint traffic is marked `alert_eligible=false` and
+excluded from alert creation and scan correlations; blocked or unknown WFP
+activity can remain eligible for review. Security events 5156/5157 are normalized
+with `firewall_action_class`, so an allow decision is not mistaken for a block.
+This preserves searchable network context without turning every endpoint flow
+into an alert.
+
+The firewall scan correlations use inbound, alert-eligible events normalized
+with `Direction=RECEIVE`: rule 5209 requires nine distinct destination IPs from
+one source within five minutes, rule 5210 requires four distinct destination
+ports, and rule 5211 requires five distinct blocked WFP ports within two
+minutes. Rule 5212 consumes Suricata scan signatures. These thresholds indicate
+scan-like activity, not a confirmed attack; they require target-side
+firewall/WFP logs or mirrored sensor traffic to be collected and forwarded.
+Rule 5141 detects `nmap.exe` process creation on a monitored Windows endpoint
+from Sysmon Event ID 1 or Security Event ID 4688. It does not detect a phone's
 remote scan merely because that scan targets the endpoint.
 
 Example request for the previous 24 hours:
@@ -260,8 +274,9 @@ health is the stream's total retained entries, not the number still waiting.
 Use the consumer group's `lag` and `pending` values to assess outstanding work.
 
 The Compose Redis service is a local development instance without
-authentication or a persistent data volume. Do not expose it publicly or rely
-on it for production durability.
+authentication. It enables append-only persistence in the named `redisdata`
+volume mounted at `/data`; this survives container recreation but is not a
+substitute for backups, monitoring, or a production queue design.
 
 Failed event batches can be retried and eventually moved to the event
 dead-letter stream. A schema fix or API restart does not automatically replay
@@ -319,19 +334,21 @@ Invoke-RestMethod "http://localhost:8000/api/detection/agents"
 Invoke-RestMethod "http://localhost:8000/api/detection/alerts"
 ```
 
-These detection read endpoints currently have no analyst authentication. Keep
-them on a trusted development network until analyst authentication and
-authorization are implemented.
+These detection read endpoints require an analyst/admin Keycloak Bearer token,
+like the dashboard APIs. Keep the development deployment on a trusted network
+and configure production authorization before exposing it more broadly.
 
 ## Install and run the Fluent Bit collector (Windows)
 
 Fluent Bit collects records and forwards them to FastAPI; detection and alert
-persistence happen in the backend. The checked-in configuration is
-`collector\fluent-bit.yaml`. It uses `winlog` for the Windows `Application`,
-`Setup`, `Windows PowerShell`, `Security`, `System`, and PowerShell Operational
-channels, and `winevtlog` for `Microsoft-Windows-Sysmon/Operational`. Security,
-System, and PowerShell Operational are filtered to the event IDs required by
-the current rules. It can also tail FIM and process JSONL files. By default, it sends records to
+persistence happen in the backend. The Windows entry point is
+`collector\fluent-bit.yaml`; shared policy lives in
+`collector\fluent-bit-windows-filters.yaml` and shared delivery/storage settings
+in `collector\fluent-bit-delivery.yaml`. It uses `winlog` for Windows event logs
+and `winevtlog` for Sysmon, with primary Sysmon input unfiltered and the isolated
+lab profile using an allowlist. Security, System, and PowerShell Operational are
+filtered to the event IDs required by current rules. It can also tail FIM,
+process, and `*eve.json` sensor files. By default, it sends records to
 `http://127.0.0.1:8000/api/events/fluent-bit` on the same computer.
 
 For a beginner-friendly walkthrough, including multi-computer setup, see
@@ -378,20 +395,36 @@ on another computer:
 powershell -ExecutionPolicy Bypass -File "C:\path\to\matekk-cybercore-react\collector\Start-FluentBit.ps1"
 ```
 
-The launcher sets the repository root, hostname, and default backend host,
-prompts for a non-blank key if it is not already set, prints the number of
-matching FIM JSONL files, and starts Fluent Bit. The process-scoped execution
-policy bypass above does not change the machine's policy. To start Fluent Bit
-manually:
+The launcher sets the repository root and hostname, imports
+`collector\.env` and then `backend\.env` without replacing variables already set
+in the process, prints the number of matching FIM JSONL files, and starts Fluent
+Bit. If no ingestion key is configured, it prompts securely without echoing it.
+The process-scoped execution policy bypass above does not change the machine's
+policy.
+
+For a new endpoint, run the elevated setup script first; it configures Sysmon,
+audit policy, firewall telemetry, and starts Fluent Bit in the foreground:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "C:\path\to\matekk-cybercore-react\collector\Setup-WindowsCollector.ps1"
+```
+
+Use the elevated restart script after configuration changes or a failed service
+start:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "C:\path\to\matekk-cybercore-react\collector\Restart-FluentBit.ps1"
+```
+
+To start Fluent Bit manually, load the same environment files and run:
 
 ```powershell
 Set-Location "C:\path\to\matekk-cybercore-react"
-$env:MATEKK_ROOT = (Get-Location).Path
-$env:HOSTNAME = $env:COMPUTERNAME
-$env:SIEM_HOST = "127.0.0.1"
-$secureKey = Read-Host "Enter the same SIEM_KEY as the backend" -AsSecureString
-$env:SIEM_KEY = [System.Net.NetworkCredential]::new("", $secureKey).Password
-& "C:\Program Files\fluent-bit\bin\fluent-bit.exe" -c "$PWD\collector\fluent-bit.yaml"
+. .\collector\FluentBit.Common.ps1
+$root = Get-MatekkRepositoryRoot
+Set-MatekkCollectorEnvironment -RepositoryRoot $root
+$fluentBit = Resolve-FluentBitPath
+& $fluentBit -c (Resolve-FluentBitConfigPath -RepositoryRoot $root)
 ```
 
 Keep Fluent Bit in the foreground while testing. It sends to
@@ -418,6 +451,48 @@ durable queue. Rejected chunks are kept under the storage directory for
 investigation. Restart Fluent Bit after changing the configuration, and retain
 the `collector\storage` directory and the input SQLite state files between
 restarts.
+
+### Network detection with Suricata and Zeek
+
+Suricata contributes signature-based network detection; Zeek contributes
+protocol metadata and connection context. They only see traffic on their capture
+interface. Detecting scans against other LAN hosts requires a mirrored/SPAN
+interface, a network TAP, or equivalent firewall/flow logs from those hosts.
+
+On Windows, use the checked-in elevated scripts to install/configure Npcap and
+Suricata, select the capture interface, and enable scan telemetry:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\collector\Install-SuricataWindows.ps1
+powershell -ExecutionPolicy Bypass -File .\collector\Configure-SuricataWindows.ps1
+powershell -ExecutionPolicy Bypass -File .\collector\Enable-NetworkScanTelemetry.ps1
+```
+
+The Windows collector tails `collector\data\*eve.json`; the Lua filter preserves
+Suricata alert, flow, and DNS fields before delivery. Fluent Bit health and
+metrics remain on `127.0.0.1:2020`.
+
+For Linux, run the optional Docker sensor and NDR collector. The base Compose
+sensor is profiled, so include `network-sensor` when combining it with the NDR
+override:
+
+```bash
+SIEM_HOST=127.0.0.1 SIEM_KEY=your-local-test-key docker compose \
+  -f docker-compose.yml -f docker-compose.ndr.yml \
+  --profile network-sensor up -d
+```
+
+The standalone `docker-compose.ndr.yml` can also run Zeek, Suricata, and Fluent
+Bit with host networking. Docker Suricata writes `collector/data/eve.json`, which
+the Linux collector mounts read-only and tails. EVE JSON and other generated
+sensor logs are runtime data and are ignored by Git.
+
+Suricata scan signatures can satisfy rule 5212; firewall/WFP correlations 5209,
+5210, and 5211 require their own telemetry. Sensor visibility, dropped packets,
+encryption, slow scans, and distributed sources all limit detection. Treat a
+scan alert as an indicator for investigation, not proof of malicious intent.
+The HTTP ingestion path uses `SIEM_KEY` over plain HTTP and must stay on a trusted
+network or loopback; use an authenticated TLS transport for untrusted networks.
 
 ### Verify Windows Event Log delivery
 
@@ -503,10 +578,12 @@ docker compose --profile identity --profile monitoring --profile collector up -d
 ```
 
 The collector uses read-only mounts for the journal and `/var/log/audit`, and
-persists its journal/audit cursors. It needs a local-only `collector/.env`
-containing `SIEM_KEY` equal to the backend's key. General file-integrity
-telemetry is not collected by this setup. Review auditd's status and Fluent
-Bit's `HTTP status=200` logs before relying on coverage.
+persists its journal/audit cursors. A local-only `collector/.env` may contain
+`SIEM_KEY` equal to the backend's key. The Windows launcher imports
+`collector/.env` and then `backend/.env` without replacing existing process
+variables. General file-integrity telemetry is not collected by this setup.
+Review auditd's status and Fluent Bit's `HTTP status=200` logs before relying
+on coverage.
 
 Run Fluent Bit on a Linux host with the required environment variables set
 through the host's secret/service manager: `SIEM_HOST`, `SIEM_KEY`, and
@@ -540,9 +617,10 @@ integrity monitor.
 
 The normalized event envelope includes `event_time`, `source_type`,
 `hostname`, `event_id`, `user`, `src_ip`, `dst_ip`, and `action` when available,
-plus `parser_name`, `parser_version`, and the original JSON record in
-`raw_event`. ISO timestamps without an explicit timezone are interpreted as
-UTC. The parser metadata identifies this normalizer as version `1.1.0`.
+plus `alert_eligible` and `firewall_action_class` for firewall/WFP policy,
+`parser_name`, `parser_version`, and the original JSON record in `raw_event`.
+ISO timestamps without an explicit timezone are interpreted as UTC. The parser
+metadata identifies this normalizer as version `1.1.0`.
 
 ### Additional log parsers
 
@@ -555,15 +633,17 @@ which parser handled each event:
 | --- | --- | --- |
 | `syslog` (also `rfc3164`, `rfc5424`) | RFC 5424, RFC 3164, or structured JSON | Timestamp, hostname, application, process ID, message ID, facility, severity, message |
 | `firewall` (also `fw`, `windows_firewall`) | Structured JSON/key-value records; Windows W3C records with `field_names` and `values` arrays; the Fluent Bit Windows collector also parses the standard `pfirewall.log` row format | Action, source/destination IP and port, protocol, direction, rule, timestamp |
+| `suricata`, `suricata_alert`, `suricata_flow` | Suricata EVE JSON, including nested `alert`, `dns`, and `flow` objects, or records flattened by the Lua filter | Event type, source/destination IP and ports, protocol, signature/category/severity/action, DNS query/answer, flow state/reason |
+| `zeek` | Zeek JSON logs for connection, DNS, HTTP, TLS, and other supported protocols | Source/destination IP and ports, protocol/service, DNS fields, HTTP fields, TLS/JA3/JA3S/certificate fields, connection state and byte counts |
 | `web_server` (also `web-server`, `apache`, `nginx`, `http_access`) | Apache/Nginx combined access lines, IIS W3C rows with `field_names` and `values`, or structured JSON | Client IP, user, method, URI, protocol, status, bytes, referer, user agent, timestamp |
 
 These parsers retain the complete input in `raw_event` and set a source-specific
 `parser_name` plus normalizer `parser_version`. Generic syslog maps to the OCSF
 Base Event (`0`) because syslog is a transport format and its message may
-describe many different event classes. Firewall events map to Network Activity
-(`4001`), and web-server access events map to HTTP Activity (`4002`). These are
-source-level mappings; vendor-specific formats outside the listed shapes need
-a source adapter or preprocessing before ingestion.
+describe many different event classes. Firewall, Suricata, and Zeek events map to
+Network Activity (`4001`), and web-server access events map to HTTP Activity
+(`4002`). These are source-level mappings; vendor-specific formats outside the
+listed shapes need a source adapter or preprocessing before ingestion.
 
 ### OCSF output and retained events
 
@@ -797,10 +877,12 @@ not provide exactly-once processing or replace database backups.
 This direct HTTP pipeline is a development integration with bounded local
 filesystem buffering; it is not an unlimited or transactional queue. The
 SQLite `db` files in the Fluent Bit configuration store input offsets; they
-are not the event or alert database. Events accepted by FastAPI are processed
-synchronously, and matching alerts are persisted using the backend's
-configured PostgreSQL database. Queue overflow, unrecoverable output errors,
-disk failure, and lost responses can still cause loss or duplicates.
+are not the event or alert database. With `REDIS_EVENT_QUEUE_ENABLED=false`,
+FastAPI processes accepted events synchronously. With the optional Redis Streams
+queue enabled, HTTP acceptance means the batch was queued and a background
+worker performs detection and PostgreSQL persistence. In either mode, queue
+overflow, unrecoverable output errors, disk failure, and lost responses can
+still cause loss or duplicates.
 
 ## Useful endpoints
 
@@ -884,15 +966,16 @@ return HTTP 410 and do not change app state.
 
 ## Persistence and security notes
 
-- Detection agents, alerts, and cases are stored in PostgreSQL. Dashboard
-  analytics and other prototype fixtures remain in process memory and reset
-  when the backend restarts.
-- RLS is enabled on the application tables in the current Supabase database.
-  Confirm the database role used by the backend: privileged roles may bypass
-  RLS. RLS does not replace application authentication or authorization.
+- Detection agents, alerts, cases, retained events, and mutable dashboard
+  application state are stored in PostgreSQL. Some dashboard analytics and
+  reference content remain seeded sample data; they are not the authoritative
+  event or alert store.
+- Migration `c1a6f9b27d40` enables row-level security on `ingested_events`.
+  Confirm the database role used by the backend because privileged roles may
+  bypass RLS. Other application tables rely on API authorization and database
+  permissions; RLS does not replace application authentication or authorization.
 - Do not expose `DATABASE_URL` or `SIEM_KEY` to the frontend, logs, screenshots,
-  or source control.
-- The frontend must not use a Supabase service-role key.
+  or source control. The frontend must never contain database credentials.
 - Analyst API actions record the authenticated Keycloak subject and username
   for case creation/changes, alert status changes, case links, notes, and
   evidence references. Per-case authorization, audit retention/tamper
@@ -909,6 +992,10 @@ Set-Location backend
 ..\.venv\Scripts\python.exe -m pytest tests -q -p no:cacheprovider
 ```
 
-The tests exercise API behavior and persisted CRUD using an isolated SQLite
-test database; they do not prove every request path works against the live
-Supabase database.
+The tests exercise API behavior and persisted CRUD using the configured test
+database (PostgreSQL in the current workspace), plus rule compilation, fixture
+polarity, lifecycle, collector, queue, coverage, and migration checks. Point
+`DATABASE_URL` at a disposable test database before running the suite; do not
+use production data. Passing tests do not prove every request path works
+against a deployed PostgreSQL environment, so run migration and readiness
+checks against the intended environment as part of deployment validation.

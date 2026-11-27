@@ -502,7 +502,7 @@ Transcript: `C:\Users\MGKKPC08\AppData\Local\Temp\opencode\batch10_transcript.tx
 
 The seven cleanup executions were four initial cleanups for `T1120`, `T1007`, `T1059.003`, and `T1083`, plus three corrected re-runs for `T1007`, `T1059.003`, and `T1083` with the same input overrides used during execution. No payload files were fetched.
 
-At the end of the post-closure extension the position was **41 techniques executed**: 35 PASS, 6 PARTIAL, 0 FAILED. Batches 11-14 below each added ten more previously unexecuted techniques; Batch 15 added ten tests spanning seven unique technique IDs; Batch 16 added ten tests spanning nine unique technique IDs. The current total is 101 test executions across 97 unique techniques: 87 PASS, 13 PARTIAL, 1 BLOCKED, 0 other FAILED. The Priority-50 register still has 19 not executed; Batches 10-16 are additional to that cohort.
+At the end of the post-closure extension the position was **41 techniques executed**: 35 PASS, 6 PARTIAL, 0 FAILED. Batches 11-14 below each added ten more previously unexecuted techniques; Batch 15 added ten tests spanning seven unique technique IDs; Batches 16 and 17 added ten tests each spanning nine and ten unique technique IDs respectively. The current total is 111 test executions across 107 unique techniques: 96 PASS, 13 PARTIAL, 1 BLOCKED, 1 TIMEOUT, 0 other FAILED. The Priority-50 register still has 19 not executed; Batches 10-17 are additional to that cohort.
 
 ### Batch 10 post-run verification
 
@@ -968,17 +968,85 @@ Post-run source health at `2026-11-27T07:07:49Z` reported `windows-sysmon` healt
 
 Batch 16 adds **one technique with real mapped rule-backed alerts (T1217 / rule 5851)** and eight techniques with synthetic matcher evidence. T1071.001 was blocked by endpoint protection before its payload could execute, so its synthetic pass must not be treated as execution validation.
 
+## Batch 17 — user-hive persistence, clipboard, IPC, LOLBins, and local compilers — 2026-11-27
+
+Batch 17 ran ten payload-free atomic tests covering **ten unique technique IDs**. Every missing source/payload was replaced with a locally created inert stub; no `-GetPrereqs`, downloads, third-party binaries, or elevation were used.
+
+Pre-run baseline at `2026-11-27T07:32:18Z`: 1,000 non-synthetic alerts, max ID `14992`, latest event `07:09:26Z`. Execution ran `07:34:00Z`–`07:42:18Z` including three bounded retries.
+
+Transcript: `C:\Users\MGKKPC08\AppData\Local\Temp\opencode\batch17_transcript.txt`. Retry transcripts: `batch17_retry_transcript.txt`, `batch17_retry2_transcript.txt`, `batch17_retry3_transcript.txt`. Specs/results: `batch17_spec.json`, `batch17_results.json`, `batch17_retry*.json`. Exact inputs: `batch17_inputs.txt`. Alert evidence: `batch17_all_window_alerts.json`. Synthetic checks: `batch17_synthetic_checks.json`. Source health: `batch17_source_health_pre.json`, `batch17_source_health_post.json`.
+
+| # | Technique | Atomic test / GUID | Final result | Notes |
+|---:|---|---|---|---|
+| 121 | T1546 | HKCU Command Processor AutoRun — `36b8dbf9-59b1-4e9b-a3bb-36e80563ef01` | PASS | Benign `whoami.exe` value; cleanup removed `AutoRun`; post-check confirmed absence. |
+| 122 | T1115 | Clipboard store/execute — `0cd14633-58d4-4422-9ede-daa2c9474ae7` | PASS | Clipboard saved before, restored after; temp text removed. |
+| 123 | T1559 | Create Named Pipe — `17521690-2183-460f-a182-5dfd6f9f0a7f` | PASS | In-memory named pipe held 30 s then disposed; no artifact. |
+| 124 | T1218 | Gpscript logon option — `5bcda9cd-8e85-48fa-861d-b5a85d91d48c` | PASS | Built-in `gpscript.exe /logon`; no assigned logon scripts on this WORKGROUP host. |
+| 125 | T1505.003 | Web Shell Written to Disk — `0a2ce662-1efa-496f-a472-2fe7b080db16` | PARTIAL → PASS after absolute-path retry | Three inert text stubs copied to temp drop dir; both dirs removed. |
+| 126 | T1091 | USB Malware Spread Simulation — `d44b7297-622c-4be8-ad88-ec40d7563c75` | PASS | No removable drives present, so no file was written; exit code 0. |
+| 127 | T1218.008 | Odbcconf Load Response File — `331ce274-f9c9-440b-9f8c-a1006e1fce0b` | TIMEOUT | Inert empty RSP caused `odbcconf.exe` to hang for the full 90 s on both attempts. The runner misclassified this as PASS (exit `-1` does not match its failure regex); it is recorded here as TIMEOUT, not a successful execution. Rule 5661 still fired on the process create. |
+| 128 | T1127 | Jsc.exe compile JavaScript — `1ec1c269-d6bd-49e7-b71b-a461f7fa7bc8` | PARTIAL → PASS after third bounded retry | Needed a JScript.NET stub (`import System; Console.WriteLine(...)`); two earlier stubs failed to compile. Generated EXE was not executed by the atomic. |
+| 129 | T1010 | List Process Main Windows via C# — `fe94a1c3-3e22-4dc9-9fdf-3a8bdbc10dc4` | PARTIAL → PASS after absolute-path retry | Benign `EnumWindows` stub compiled and ran, printing only window titles. |
+| 130 | T1106 | CreateProcess via API — `99be2089-c52d-4a4a-b5c3-261ee42c8b62` | PARTIAL → PASS after absolute-path retry | Benign stub compiled and launched `hostname.exe`; no leftover process. |
+
+### Batch 17 summary
+
+| Measure | Count |
+|---:|---:|
+| Atomic tests in batch | 10 |
+| Unique technique IDs | 10 |
+| PASS | 9 |
+| TIMEOUT | 1 |
+| PARTIAL / FAILED after retry | 0 |
+
+Updated overall position after Batch 17: **111 atomic test executions** across **107 unique technique IDs**: 96 PASS, 13 PARTIAL, 1 BLOCKED, 1 TIMEOUT, 0 other FAILED. The Priority-50 register still has 19 not executed; Batches 10–17 are additional to that cohort.
+
+### Batch 17 post-run verification
+
+- All stub files, compiled EXEs, copied JS files, web-shell src/drop directories, and the ODBCCONF RSP were absent after cleanup/post steps.
+- Registry `AutoRun` value absent. Clipboard restored. No jobs and no test-started processes remained.
+
+### Batch 17 detection validation
+
+The window `07:33:00Z`–`07:45:00Z` returned 74 new non-synthetic alerts, IDs `14993`–`15066`, all from `DESKTOP-ICPB9V9`:
+
+| Rule | Technique | Count | Assessment |
+|---|---|---:|---|
+| 5011 | T1087 | 58 | Generic discovery burst, not mapped to Batch 17 tests. |
+| 5661 | T1218.008 | 4 | **Real mapped hit from its own test.** Matched `Image=C:\Windows\System32\odbcconf.exe; CommandLine=odbcconf.exe -f "ART_B17_T1218_008.rsp"` under parent `run_batch17.ps1`. |
+| 5675 | T1027.004 | 6 | Incidental mapped hit from `csc.exe` compiling stubs in the user-writable temp path during T1010/T1106. T1027.004 was not an executed technique in this batch, so this is not promoted as T1027.004 coverage. |
+| 5843 | T1027 | 6 | Incidental parent roll-up on the same `csc.exe` process creates. |
+
+Synthetic matcher/fixture checks:
+
+| Technique | Overall | Rule detail |
+|---|---|---|
+| T1546 | passed | 5764 passed |
+| T1115 | partial | 5852 passed, 9222 not_testable |
+| T1559 | passed | 5831 passed |
+| T1218 | not_testable | 4302 no_fixtures, 9202 not_testable |
+| T1505.003 | passed | 5692 passed |
+| T1091 | passed | 5992 passed, 6052 passed |
+| T1218.008 | passed | 5661 passed |
+| T1127 | partial | 5754 passed, 9209 not_testable |
+| T1010 | passed | 5999 passed |
+| T1106 | passed | 5930 passed |
+
+Post-run source health at `2026-11-27T07:42:28Z` reported `windows-sysmon` healthy with 8,772 sampled events and `windows-events` healthy with 1,228; Security, PowerShell Operational, and System remained unverified.
+
+Batch 17 adds **one technique with real mapped rule-backed alerts from its own test (T1218.008 / 5661)** and nine techniques with synthetic matcher evidence. The T1027.x alerts were genuine but incidental to local compiler use and are not promoted.
+
 ## Revised summary, problems, and gaps — 2026-11-27
 
 ### What this work actually shows
 
-This campaign began as a broad execution record and now includes partial detection validation. Across the Priority-50 work and the Batch 10-16 extensions, **101 atomic tests were executed** across **97 unique technique IDs**: 87 PASS, 13 PARTIAL, 1 BLOCKED, and 0 other FAILED. The Priority-50 cohort itself remains closed at **31 executed**, 25 PASS, 6 PARTIAL, and 19 not executed. Batch 10 added ten new payload-free Windows discovery/command tests outside the original Priority-50 register; Batches 11–13 added ten each and captured live alerts for subsets; Batches 14 and 15 produced only generic alerts; Batch 16 added ten more and regained a real mapped rule hit (T1217 / 5851) while one test was blocked by Windows Defender.
+This campaign began as a broad execution record and now includes partial detection validation. Across the Priority-50 work and the Batch 10-17 extensions, **111 atomic tests were executed** across **107 unique technique IDs**: 96 PASS, 13 PARTIAL, 1 BLOCKED, 1 TIMEOUT, and 0 other FAILED. The Priority-50 cohort itself remains closed at **31 executed**, 25 PASS, 6 PARTIAL, and 19 not executed. Batch 10 added ten new payload-free Windows discovery/command tests outside the original Priority-50 register; Batches 11–13 added ten each and captured live alerts for subsets; Batches 14 and 15 produced only generic alerts; Batch 16 regained a real mapped rule hit (T1217 / 5851) while one test was blocked by Windows Defender; Batch 17 added ten more with a mapped hit for T1218.008 / 5661 and one timeout.
 
 The strongest result is operational: most selected atomics ran to completion, cleanup was checked, endpoint-blocking and missing-prerequisite cases were recorded, and unsafe tests were not forced through. The analytic result is now partial but real: Sysmon/Fluent Bit ingestion, backend alert creation, named rule hits, and synthetic fixtures were verified for specific techniques in Batches 11–13. Batch 14 is a useful negative case: all ten atomics executed cleanly, but only generic rules fired and no mapped rule hit. PASS still means the atomic framework completed the selected command with an acceptable exit status; it does not by itself mean the behavior was fully reproduced or that a detection fired.
 
 ### Main problems found
 
-1. **Execution is not detection coverage.** Batch 10 remained execution-only, the follow-up plus Batches 11–13 and Batch 16 established rule hits for only a subset, and Batches 14–15 produced none. The log must not be read as "101 covered detections."
+1. **Execution is not detection coverage.** Batch 10 remained execution-only, the follow-up plus Batches 11–13, 16, and 17 established rule hits for only a subset, and Batches 14–15 produced none. The log must not be read as "111 covered detections."
 2. **Some PASS/partial results are misleading without caveats.** `T1574.001` exited 0 but did not demonstrate the intended startup-hook side-load because no .NET SDK is installed. `T1021.003` completed at the framework level but the COM call failed with `800702e4`. `T1546.008` wrote registry state but returned exit 1. `T1562.002` returned access denied and changed nothing.
 3. **Cleanup fidelity was inconsistent.** Some atomics restore fixed values rather than the exact pre-test state. `T1562.003` had to be manually restored to the original absent registry value. In Batch 10, `T1007`, `T1059.003`, and `T1083` cleanup first ran without the same input overrides used for execution, leaving temp files behind; corrected override-based cleanup removed them.
 4. **Payload handling reduced repeatability.** Payloads were fetched, hash-verified, used, and then deleted at the user’s request. The tests cannot be rerun without refetching. `T1218.001.chm` was blocked by endpoint protection, and `calc.cpl` appears to have been quarantined after the test.
@@ -988,9 +1056,9 @@ The strongest result is operational: most selected atomics ran to completion, cl
 
 ### What is still lacking
 
-- Sysmon/Fluent Bit/backend/rule/alert verification now exists for a subset in the detection validation follow-up, Batches 11–13, and Batch 16, but not for every batch or every technique. Batches 14 and 15 had alert ingestion but no mapped rule hits. Batch 16's T1055 alerts were incidental to a blocked diagnostic retry and are not counted.
-- Rule IDs and fixtures are now mapped for 66 synthetically checked techniques (46 through Batch 13, eight in Batch 14, four in Batch 15, eight more in Batch 16), but real alert-backed evidence is still limited to a subset.
-- Long inline PowerShell command lines appear truncated in the stored alert log, which is a plausible contributor to Batch 14's mapped-rule misses and needs separate verification.
+- Sysmon/Fluent Bit/backend/rule/alert verification now exists for a subset in the detection validation follow-up, Batches 11–13, 16, and 17, but not for every batch or every technique. Batches 14 and 15 had alert ingestion but no mapped rule hits. Batch 16's T1055 alerts and Batch 17's T1027.x alerts were incidental side effects and are not counted as coverage.
+- Rule IDs and fixtures are now mapped for 75 synthetically checked techniques (46 through Batch 13, eight in Batch 14, four in Batch 15, eight in Batch 16, nine more in Batch 17), but real alert-backed evidence is still limited to a subset.
+- Long inline PowerShell command lines appear truncated in the stored alert log. Source inspection found that matched-field values are clipped only when alerts are serialized (`correlation_engine.py:61`, 72 chars; `database.py:820`, 1000-char log clip), not in the Sigma matcher itself, which receives full normalized field values (`detection_engine.py:290-294`). Ingestion-side truncation remains unverified because `/api/events/normalized` returned 503 during this window; Batch 14 misses should therefore be investigated as rule-condition mismatches first.
 - Elevated tests were not run in Batches 12–14 because the executing session is not an administrator; no UAC bypass was attempted.
 - No proof that the intended adversary behavior occurred for the PARTIAL cases and the `T1574.001` exit-0 caveat.
 - No exact-before/after state capture for every test that touched registry, logs, or services.
@@ -1000,7 +1068,7 @@ The strongest result is operational: most selected atomics ran to completion, cl
 
 ### Honest conclusion
 
-The work is a controlled atomic-execution exercise with strong safety discipline and documented limitations. The detection validation follow-up, Batches 11–13, and Batch 16 add partial end-to-end evidence for a subset, but not full validated coverage. Batches 14 and 15 add execution evidence only, plus matcher evidence for eight and four techniques respectively; three Batch 15 techniques have no rule mapping at all. Batch 16 adds one real mapped alert (T1217 / 5851), eight matcher-checked techniques, one Defender-blocked test, and one technique with no rule mapping. The remaining work is to align rule conditions with the executed commands, verify the remaining sources, investigate inline-script command-line truncation, add missing rule mappings, and map real alerts to named rules and fixtures before promoting techniques in the coverage register.
+The work is a controlled atomic-execution exercise with strong safety discipline and documented limitations. The detection validation follow-up, Batches 11–13, 16, and 17 add partial end-to-end evidence for a subset, but not full validated coverage. Batches 14 and 15 add execution evidence only, plus matcher evidence for eight and four techniques respectively; three Batch 15 techniques have no rule mapping at all. Batch 16 adds one real mapped alert (T1217 / 5851), eight matcher-checked techniques, one Defender-blocked test, and one unmapped technique. Batch 17 adds one real mapped alert from its own test (T1218.008 / 5661), nine matcher-checked techniques, and one timeout with incidental compiler alerts. The remaining work is to align rule conditions with the executed commands, verify the remaining sources, finish narrowing the truncation check to ingestion and export paths, add missing rule mappings, and map real alerts to named rules and fixtures before promoting techniques in the coverage register.
 
 ## Detection validation follow-up — 2026-11-27
 
@@ -1100,4 +1168,4 @@ Not established:
 - Security 4688, PowerShell Operational, and System sources were not verified from sampled events, so rules depending on those sources remain unvalidated on this host.
 - OpenSearch contained no application indices; detection evidence came from the API/database layer.
 
-Status after the original follow-up: **partial end-to-end validation**, not full validated coverage. Six techniques had real rule-backed alerts, 16 had matcher/fixture validation, and the intake pipeline was proven. Batch 11 extended this to 26 synthetically checked techniques and three additional real mapped rule-backed alerts (T1135, T1140, T1547.001). Batch 12 extended it to 36 synthetically checked techniques and six more real mapped rule-backed alerts (T1201, T1652, T1497.001, T1202, T1036.005, T1036.003). Batch 13 extended it to 46 synthetically checked techniques and four more real mapped rule-backed alerts (T1036.007, T1127.001, T1216.001, T1222.001). Batch 14 added eight synthetically checked techniques with no mapped alerts; Batch 15 added four more with no mapped alerts and found three techniques with no rule mapping at all. Batch 16 added eight more synthetically checked techniques and one real mapped rule-backed alert (T1217 / 5851), while finding T1680 unmapped and T1071.001 blocked by Windows Defender. Overall status remains partial validation. The remaining gaps are rule-condition mismatches, missing mappings, inline-script command-line truncation, unverified sources, endpoint-protection blocks, and techniques whose atomic behavior was not observable by the mapped rule.
+Status after the original follow-up: **partial end-to-end validation**, not full validated coverage. Six techniques had real rule-backed alerts, 16 had matcher/fixture validation, and the intake pipeline was proven. Batch 11 extended this to 26 synthetically checked techniques and three additional real mapped rule-backed alerts (T1135, T1140, T1547.001). Batch 12 extended it to 36 synthetically checked techniques and six more real mapped rule-backed alerts (T1201, T1652, T1497.001, T1202, T1036.005, T1036.003). Batch 13 extended it to 46 synthetically checked techniques and four more real mapped rule-backed alerts (T1036.007, T1127.001, T1216.001, T1222.001). Batch 14 added eight synthetically checked techniques with no mapped alerts; Batch 15 added four more with no mapped alerts and found three techniques with no rule mapping at all. Batch 16 added eight more synthetically checked techniques and one real mapped rule-backed alert (T1217 / 5851), while finding T1680 unmapped and T1071.001 blocked by Windows Defender. Batch 17 added nine more synthetically checked techniques and one real mapped rule-backed alert from its own test (T1218.008 / 5661), plus incidental T1027.x compiler alerts and one ODBCCONF timeout. Overall status remains partial validation. The remaining gaps are rule-condition mismatches, missing mappings, inline-script command-line truncation, unverified sources, endpoint-protection blocks, and techniques whose atomic behavior was not observable by the mapped rule.

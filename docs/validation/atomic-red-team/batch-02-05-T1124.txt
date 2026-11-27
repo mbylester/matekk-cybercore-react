@@ -1,0 +1,22 @@
+batch: 2
+technique_id: T1124
+test: System Time Discovery - PowerShell
+guid: 1d5711d6-655c-4a47-ae9c-6503c74fa877
+executor: powershell
+command:
+Get-Date
+resolved_command:
+Get-Date
+started_at: 2026-11-27T05:45:51.259505+00:00
+duration_seconds: 0.231
+exit_code: 0
+timed_out: False
+
+stdout:
+
+Friday, November 27, 2026 1:45:51 PM
+
+
+
+
+stderr:

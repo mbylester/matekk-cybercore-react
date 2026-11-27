@@ -1,0 +1,22 @@
+batch: 10
+technique_id: T1018
+test: Remote System Discovery - nltest
+guid: 52ab5108-3f6f-42fb-8ba3-73bc054f22c8
+executor: command_prompt
+command:
+nltest.exe /dclist:#{target_domain}
+
+resolved_command:
+nltest.exe /dclist:%userdnsdomain%
+
+started_at: 2026-11-27T06:46:44.031490+00:00
+duration_seconds: 0.051
+exit_code: 0
+timed_out: False
+
+stdout:
+The command completed successfully
+
+
+stderr:
+Cannot find DC to get DC list from.Status = 1355 0x54b ERROR_NO_SUCH_DOMAIN

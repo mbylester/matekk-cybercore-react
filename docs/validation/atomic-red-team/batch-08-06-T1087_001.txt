@@ -1,0 +1,22 @@
+batch: 8
+technique_id: T1087.001
+test: Enumerate logged on users via CMD (Local)
+guid: a138085e-bfe5-46ba-a242-74a6fb884af3
+executor: command_prompt
+command:
+query user
+
+resolved_command:
+query user
+
+started_at: 2026-11-27T06:20:08.541476+00:00
+duration_seconds: 0.051
+exit_code: 1
+timed_out: False
+
+stdout:
+ USERNAME              SESSIONNAME        ID  STATE   IDLE TIME  LOGON TIME
+>matekkpc02            console             9  Active      22:22  11/27/2026 10:46 AM
+
+
+stderr:

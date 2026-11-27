@@ -1,0 +1,24 @@
+batch: 5
+technique_id: T1082
+test: Discover OS Product Name via Registry
+guid: be3b5fe3-a575-4fb8-83f6-ad4a68dd5ce7
+executor: command_prompt
+command:
+reg query "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion" /v ProductName
+
+resolved_command:
+reg query "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion" /v ProductName
+
+started_at: 2026-11-27T06:01:00.789369+00:00
+duration_seconds: 0.032
+exit_code: 0
+timed_out: False
+
+stdout:
+
+HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion
+    ProductName    REG_SZ    Windows 10 Pro
+
+
+
+stderr:

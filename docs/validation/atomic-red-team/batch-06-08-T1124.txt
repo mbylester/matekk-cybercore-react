@@ -1,0 +1,25 @@
+batch: 6
+technique_id: T1124
+test: System Time Discovery W32tm as a Delay
+guid: d5d5a6b0-0f92-42d8-985d-47aafa2dd4db
+executor: command_prompt
+command:
+W32tm /stripchart /computer:localhost /period:5 /dataonly /samples:2
+
+resolved_command:
+W32tm /stripchart /computer:localhost /period:5 /dataonly /samples:2
+
+started_at: 2026-11-27T06:03:31.791822+00:00
+duration_seconds: 7.076
+exit_code: 0
+timed_out: False
+
+stdout:
+Tracking localhost [[::1]:123].
+Collecting 2 samples.
+The current time is 11/27/2026 2:03:31 PM.
+14:03:31, error: 0x800705B4
+14:03:37, error: 0x800705B4
+
+
+stderr:

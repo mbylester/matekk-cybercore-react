@@ -1,0 +1,22 @@
+batch: 11
+technique_id: T1555
+test: Enumerate credentials from Windows Credential Manager using vaultcmd.exe [Windows Credentials]
+guid: 36753ded-e5c4-4eb5-bc3c-e8fba236878d
+executor: powershell
+command:
+vaultcmd /listcreds:"Windows Credentials" /all
+
+resolved_command:
+vaultcmd /listcreds:"Windows Credentials" /all
+
+started_at: 2026-11-27T06:55:11.431400+00:00
+duration_seconds: 0.199
+exit_code: 0
+timed_out: False
+
+stdout:
+Credentials in vault: Windows Credentials
+No credentials
+
+
+stderr:

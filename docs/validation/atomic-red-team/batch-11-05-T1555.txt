@@ -1,0 +1,38 @@
+batch: 11
+technique_id: T1555
+test: Enumerate credentials from Windows Credential Manager using vaultcmd.exe [Web Credentials]
+guid: bc071188-459f-44d5-901a-f8f2625b2d2e
+executor: powershell
+command:
+vaultcmd /listcreds:"Web Credentials" /all
+
+resolved_command:
+vaultcmd /listcreds:"Web Credentials" /all
+
+started_at: 2026-11-27T06:55:11.637025+00:00
+duration_seconds: 0.188
+exit_code: 0
+timed_out: False
+
+stdout:
+Credentials in vault: Web Credentials
+
+Credential schema: Windows Web Password Credential
+Resource: SnapshotEncryptionKey
+Identity: MicrosoftStore-Installs
+Package Sid: S-1-15-2-2246242352-370130666-2593524754-1827188282-2313440240-2317694540-2761805292
+Saved By: 
+Hidden: No
+Roaming: Yes
+
+Credential schema: Windows Web Password Credential
+Resource: SnapshotEncryptionIV
+Identity: MicrosoftStore-Installs
+Package Sid: S-1-15-2-2246242352-370130666-2593524754-1827188282-2313440240-2317694540-2761805292
+Saved By: 
+Hidden: No
+Roaming: Yes
+
+
+
+stderr:

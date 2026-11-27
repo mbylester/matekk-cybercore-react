@@ -1,0 +1,20 @@
+batch: 5
+technique_id: T1082
+test: Check OS version via "ver" command
+guid: f6ecb109-df24-4303-8d85-1987dbae6160
+executor: command_prompt
+command:
+ver
+resolved_command:
+ver
+started_at: 2026-11-27T06:01:00.745449+00:00
+duration_seconds: 0.019
+exit_code: 0
+timed_out: False
+
+stdout:
+
+Microsoft Windows [Version 10.0.26200.9974]
+
+
+stderr:

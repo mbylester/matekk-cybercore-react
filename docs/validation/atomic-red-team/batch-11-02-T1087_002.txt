@@ -1,0 +1,27 @@
+batch: 11
+technique_id: T1087.002
+test: Suspicious LAPS Attributes Query with Get-ADComputer ms-Mcs-AdmPwd property
+guid: 6e85bdf9-7bc4-4259-ac0f-f0cb39964443
+executor: powershell
+command:
+Get-ADComputer #{hostname} -Properties ms-Mcs-AdmPwd, ms-Mcs-AdmPwdExpirationTime
+resolved_command:
+Get-ADComputer $env:computername -Properties ms-Mcs-AdmPwd, ms-Mcs-AdmPwdExpirationTime
+started_at: 2026-11-27T06:55:10.821524+00:00
+duration_seconds: 0.272
+exit_code: 1
+timed_out: False
+
+stdout:
+
+
+stderr:
+Get-ADComputer : The term 'Get-ADComputer' is not recognized as the name of a cmdlet, function, script file, or 
+operable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try 
+again.
+At line:1 char:1
++ Get-ADComputer $env:computername -Properties ms-Mcs-AdmPwd, ms-Mcs-Ad ...
++ ~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (Get-ADComputer:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 

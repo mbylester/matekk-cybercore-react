@@ -1,0 +1,22 @@
+batch: 2
+technique_id: T1012
+test: Inspect SystemStartOptions Value in Registry
+guid: 96257079-cdc1-4aba-8705-3146e94b6dce
+executor: command_prompt
+command:
+reg.exe query HKLM\SYSTEM\CurrentControlSet\Control /v SystemStartOptions
+resolved_command:
+reg.exe query HKLM\SYSTEM\CurrentControlSet\Control /v SystemStartOptions
+started_at: 2026-11-27T05:45:51.561003+00:00
+duration_seconds: 0.031
+exit_code: 0
+timed_out: False
+
+stdout:
+
+HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control
+    SystemStartOptions    REG_SZ     NOEXECUTE=OPTIN  HYPERVISORLAUNCHTYPE=AUTO  VSMLAUNCHTYPE=OFF  FVEBOOT=2666496  NOVGA
+
+
+
+stderr:

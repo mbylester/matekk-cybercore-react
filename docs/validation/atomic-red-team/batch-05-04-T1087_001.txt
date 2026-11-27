@@ -1,0 +1,531 @@
+batch: 5
+technique_id: T1087.001
+test: Enumerate all accounts via PowerShell (Local)
+guid: ae4b6361-b5f8-46cb-a3f9-9cf108ccfe7b
+executor: powershell
+command:
+net user
+get-localuser
+get-localgroupmember -group Users
+cmdkey.exe /list
+ls C:/Users
+get-childitem C:\Users\
+dir C:\Users\
+get-localgroup
+net localgroup
+
+resolved_command:
+net user
+get-localuser
+get-localgroupmember -group Users
+cmdkey.exe /list
+ls C:/Users
+get-childitem C:\Users\
+dir C:\Users\
+get-localgroup
+net localgroup
+
+started_at: 2026-11-27T06:01:00.829795+00:00
+duration_seconds: 0.425
+exit_code: 0
+timed_out: False
+
+stdout:
+
+User accounts for \\DESKTOP-QPVSHTP
+
+-------------------------------------------------------------------------------
+Administrator            DefaultAccount           Guest                    
+MATEKKPC02               WDAGUtilityAccount       
+The command completed successfully.
+
+
+
+Currently stored credentials:
+
+    Target: MicrosoftAccount:target=SSO_POP_Device
+    Type: Generic 
+    User: 02czkeujkemncdor
+    Saved for this logon only
+    
+    Target: LegacyGeneric:target=https://index.docker.io/v1/access-token
+    Type: Generic 
+    User: mjsngn
+    Local machine persistence
+    
+    Target: LegacyGeneric:target=git:https://github.com
+    Type: Generic 
+    User: mjsngn
+    Local machine persistence
+    
+    Target: LegacyGeneric:target=https://index.docker.io/v1/refresh-token
+    Type: Generic 
+    User: mjsngn
+    Local machine persistence
+    
+    Target: WindowsLive:target=virtualapp/didlogical
+    Type: Generic 
+    User: 02czkeujkemncdor
+    Local machine persistence
+    
+    Target: LegacyGeneric:target=https://index.docker.io/v1/
+    Type: Generic 
+    User: mjsngn
+    Local machine persistence
+    
+
+Aliases for \\DESKTOP-QPVSHTP
+
+-------------------------------------------------------------------------------
+*__vmware__
+*Access Control Assistance Operators
+*Administrators
+*Agent Users
+*Backup Operators
+*Cryptographic Operators
+*Device Owners
+*Distributed COM Users
+*docker-users
+*Event Log Readers
+*Guests
+*Hyper-V Administrators
+*IIS_IUSRS
+*Network Configuration Operators
+*OpenSSH Users
+*Performance Log Users
+*Performance Monitor Users
+*Power Users
+*Remote Desktop Users
+*Remote Management Users
+*Replicator
+*System Managed Accounts Group
+*User Mode Hardware Operators
+*Users
+The command completed successfully.
+
+Name               Enabled Description                                                                                 
+----               ------- -----------                                                                                 
+Administrator      False   Built-in account for administering the computer/domain                                      
+DefaultAccount     False   A user account managed by the system.                                                       
+Guest              False   Built-in account for guest access to the computer/domain                                    
+MATEKKPC02         True                                                                                                
+WDAGUtilityAccount False   A user account managed and used by the system for Windows Defender Application Guard scen...
+
+Name            : NT AUTHORITY\Authenticated Users
+SID             : S-1-5-11
+PrincipalSource : Unknown
+ObjectClass     : Group
+
+
+Name            : NT AUTHORITY\INTERACTIVE
+SID             : S-1-5-4
+PrincipalSource : Unknown
+ObjectClass     : Group
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\Users\CCNA-CCNP-09
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\Users
+PSChildName       : CCNA-CCNP-09
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : CCNA-CCNP-09
+FullName          : C:\Users\CCNA-CCNP-09
+Parent            : Users
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 4/19/2026 4:03:39 PM
+CreationTimeUtc   : 4/19/2026 8:03:39 AM
+LastAccessTime    : 11/27/2026 1:05:21 PM
+LastAccessTimeUtc : 11/27/2026 5:05:21 AM
+LastWriteTime     : 4/19/2026 4:03:39 PM
+LastWriteTimeUtc  : 4/19/2026 8:03:39 AM
+Attributes        : Directory
+Mode              : d-----
+BaseName          : CCNA-CCNP-09
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\Users\MGKKPC09
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\Users
+PSChildName       : MGKKPC09
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : MGKKPC09
+FullName          : C:\Users\MGKKPC09
+Parent            : Users
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 11/21/2025 7:00:31 PM
+CreationTimeUtc   : 11/21/2025 11:00:31 AM
+LastAccessTime    : 11/27/2026 1:59:55 PM
+LastAccessTimeUtc : 11/27/2026 5:59:55 AM
+LastWriteTime     : 11/9/2026 11:06:24 AM
+LastWriteTimeUtc  : 11/9/2026 3:06:24 AM
+Attributes        : Directory
+Mode              : d-----
+BaseName          : MGKKPC09
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\Users\Public
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\Users
+PSChildName       : Public
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : Public
+FullName          : C:\Users\Public
+Parent            : Users
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 4/1/2024 3:26:06 PM
+CreationTimeUtc   : 4/1/2024 7:26:06 AM
+LastAccessTime    : 11/27/2026 1:57:20 PM
+LastAccessTimeUtc : 11/27/2026 5:57:20 AM
+LastWriteTime     : 1/19/2026 1:37:25 PM
+LastWriteTimeUtc  : 1/19/2026 5:37:25 AM
+Attributes        : ReadOnly, Directory
+Mode              : d-r---
+BaseName          : Public
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\Users\CCNA-CCNP-09
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\Users
+PSChildName       : CCNA-CCNP-09
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : CCNA-CCNP-09
+FullName          : C:\Users\CCNA-CCNP-09
+Parent            : Users
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 4/19/2026 4:03:39 PM
+CreationTimeUtc   : 4/19/2026 8:03:39 AM
+LastAccessTime    : 11/27/2026 1:05:21 PM
+LastAccessTimeUtc : 11/27/2026 5:05:21 AM
+LastWriteTime     : 4/19/2026 4:03:39 PM
+LastWriteTimeUtc  : 4/19/2026 8:03:39 AM
+Attributes        : Directory
+Mode              : d-----
+BaseName          : CCNA-CCNP-09
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\Users\MGKKPC09
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\Users
+PSChildName       : MGKKPC09
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : MGKKPC09
+FullName          : C:\Users\MGKKPC09
+Parent            : Users
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 11/21/2025 7:00:31 PM
+CreationTimeUtc   : 11/21/2025 11:00:31 AM
+LastAccessTime    : 11/27/2026 1:59:55 PM
+LastAccessTimeUtc : 11/27/2026 5:59:55 AM
+LastWriteTime     : 11/9/2026 11:06:24 AM
+LastWriteTimeUtc  : 11/9/2026 3:06:24 AM
+Attributes        : Directory
+Mode              : d-----
+BaseName          : MGKKPC09
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\Users\Public
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\Users
+PSChildName       : Public
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : Public
+FullName          : C:\Users\Public
+Parent            : Users
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 4/1/2024 3:26:06 PM
+CreationTimeUtc   : 4/1/2024 7:26:06 AM
+LastAccessTime    : 11/27/2026 1:57:20 PM
+LastAccessTimeUtc : 11/27/2026 5:57:20 AM
+LastWriteTime     : 1/19/2026 1:37:25 PM
+LastWriteTimeUtc  : 1/19/2026 5:37:25 AM
+Attributes        : ReadOnly, Directory
+Mode              : d-r---
+BaseName          : Public
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\Users\CCNA-CCNP-09
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\Users
+PSChildName       : CCNA-CCNP-09
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : CCNA-CCNP-09
+FullName          : C:\Users\CCNA-CCNP-09
+Parent            : Users
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 4/19/2026 4:03:39 PM
+CreationTimeUtc   : 4/19/2026 8:03:39 AM
+LastAccessTime    : 11/27/2026 1:05:21 PM
+LastAccessTimeUtc : 11/27/2026 5:05:21 AM
+LastWriteTime     : 4/19/2026 4:03:39 PM
+LastWriteTimeUtc  : 4/19/2026 8:03:39 AM
+Attributes        : Directory
+Mode              : d-----
+BaseName          : CCNA-CCNP-09
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\Users\MGKKPC09
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\Users
+PSChildName       : MGKKPC09
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : MGKKPC09
+FullName          : C:\Users\MGKKPC09
+Parent            : Users
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 11/21/2025 7:00:31 PM
+CreationTimeUtc   : 11/21/2025 11:00:31 AM
+LastAccessTime    : 11/27/2026 1:59:55 PM
+LastAccessTimeUtc : 11/27/2026 5:59:55 AM
+LastWriteTime     : 11/9/2026 11:06:24 AM
+LastWriteTimeUtc  : 11/9/2026 3:06:24 AM
+Attributes        : Directory
+Mode              : d-----
+BaseName          : MGKKPC09
+Target            : {}
+LinkType          : 
+
+
+PSPath            : Microsoft.PowerShell.Core\FileSystem::C:\Users\Public
+PSParentPath      : Microsoft.PowerShell.Core\FileSystem::C:\Users
+PSChildName       : Public
+PSDrive           : C
+PSProvider        : Microsoft.PowerShell.Core\FileSystem
+PSIsContainer     : True
+Name              : Public
+FullName          : C:\Users\Public
+Parent            : Users
+Exists            : True
+Root              : C:\
+Extension         : 
+CreationTime      : 4/1/2024 3:26:06 PM
+CreationTimeUtc   : 4/1/2024 7:26:06 AM
+LastAccessTime    : 11/27/2026 1:57:20 PM
+LastAccessTimeUtc : 11/27/2026 5:57:20 AM
+LastWriteTime     : 1/19/2026 1:37:25 PM
+LastWriteTimeUtc  : 1/19/2026 5:37:25 AM
+Attributes        : ReadOnly, Directory
+Mode              : d-r---
+BaseName          : Public
+Target            : {}
+LinkType          : 
+
+
+Description     : Members of this group can access features exposed by the Docker Desktop service (such as Windows 
+                  Containers and the Hyper-V backend).
+Name            : docker-users
+SID             : S-1-5-21-4244309237-410512200-960577063-1015
+PrincipalSource : Local
+ObjectClass     : Group
+
+
+Description     : VMware User Group
+Name            : __vmware__
+SID             : S-1-5-21-4244309237-410512200-960577063-1008
+PrincipalSource : Local
+ObjectClass     : Group
+
+
+Description     : Members of this group can remotely query authorization attributes and permissions for resources on 
+                  this computer.
+Name            : Access Control Assistance Operators
+SID             : S-1-5-32-579
+PrincipalSource : Local
+ObjectClass     : Group
+
+
+Description     : Administrators have complete and unrestricted access to the computer/domain
+Name            : Administrators
+SID             : S-1-5-32-544
+PrincipalSource : Local
+ObjectClass     : Group
+
+
+Description     : Members of this group are non-human agentic users.
+Name            : Agent Users
+SID             : S-1-5-32-586
+PrincipalSource : Local
+ObjectClass     : Group
+
+
+Description     : Backup Operators can override security restrictions for the sole purpose of backing up or restoring 
+                  files
+Name            : Backup Operators
+SID             : S-1-5-32-551
+PrincipalSource : Local
+ObjectClass     : Group
+
+
+Description     : Members are authorized to perform cryptographic operations.
+Name            : Cryptographic Operators
+SID             : S-1-5-32-569
+PrincipalSource : Local
+ObjectClass     : Group
+
+
+Description     : Members of this group can change system-wide settings.
+Name            : Device Owners
+SID             : S-1-5-32-583
+PrincipalSource : Local
+ObjectClass     : Group
+
+
+Description     : Members are allowed to launch, activate and use Distributed COM objects on this machine.
+Name            : Distributed COM Users
+SID             : S-1-5-32-562
+PrincipalSource : Local
+ObjectClass     : Group
+
+
+Description     : Members of this group can read event logs from local machine
+Name            : Event Log Readers
+SID             : S-1-5-32-573
+PrincipalSource : Local
+ObjectClass     : Group
+
+
+Description     : Guests have the same access as members of the Users group by default, except for the Guest account 
+                  which is further restricted
+Name            : Guests
+SID             : S-1-5-32-546
+PrincipalSource : Local
+ObjectClass     : Group
+
+
+Description     : Members of this group have complete and unrestricted access to all features of Hyper-V.
+Name            : Hyper-V Administrators
+SID             : S-1-5-32-578
+PrincipalSource : Local
+ObjectClass     : Group
+
+
+Description     : Built-in group used by Internet Information Services.
+Name            : IIS_IUSRS
+SID             : S-1-5-32-568
+PrincipalSource : Local
+ObjectClass     : Group
+
+
+Description     : Members in this group can have some administrative privileges to manage configuration of networking 
+                  features
+Name            : Network Configuration Operators
+SID             : S-1-5-32-556
+PrincipalSource : Local
+ObjectClass     : Group
+
+
+Description     : Members of this group may connect to this computer using SSH.
+Name            : OpenSSH Users
+SID             : S-1-5-32-585
+PrincipalSource : Local
+ObjectClass     : Group
+
+
+Description     : Members of this group may schedule logging of performance counters, enable trace providers, and 
+                  collect event traces both locally and via remote access to this computer
+Name            : Performance Log Users
+SID             : S-1-5-32-559
+PrincipalSource : Local
+ObjectClass     : Group
+
+
+Description     : Members of this group can access performance counter data locally and remotely
+Name            : Performance Monitor Users
+SID             : S-1-5-32-558
+PrincipalSource : Local
+ObjectClass     : Group
+
+
+Description     : Power Users are included for backwards compatibility and possess limited administrative powers
+Name            : Power Users
+SID             : S-1-5-32-547
+PrincipalSource : Local
+ObjectClass     : Group
+
+
+Description     : Members in this group are granted the right to logon remotely
+Name            : Remote Desktop Users
+SID             : S-1-5-32-555
+PrincipalSource : Local
+ObjectClass     : Group
+
+
+Description     : Members of this group can access WMI resources over management protocols (such as WS-Management via 
+                  the Windows Remote Management service). This applies only to WMI namespaces that grant access to the 
+                  user.
+Name            : Remote Management Users
+SID             : S-1-5-32-580
+PrincipalSource : Local
+ObjectClass     : Group
+
+
+Description     : Supports file replication in a domain
+Name            : Replicator
+SID             : S-1-5-32-552
+PrincipalSource : Local
+ObjectClass     : Group
+
+
+Description     : Members of this group are managed by the system.
+Name            : System Managed Accounts Group
+SID             : S-1-5-32-581
+PrincipalSource : Local
+ObjectClass     : Group
+
+
+Description     : Members of this group may operate hardware from user mode.
+Name            : User Mode Hardware Operators
+SID             : S-1-5-32-584
+PrincipalSource : Local
+ObjectClass     : Group
+
+
+Description     : Users are prevented from making accidental or intentional system-wide changes and can run most 
+                  applications
+Name            : Users
+SID             : S-1-5-32-545
+PrincipalSource : Local
+ObjectClass     : Group
+
+
+
+
+
+stderr:

@@ -1,0 +1,9 @@
+﻿Batch	Tests	Result
+01	10	10 passed, 3 warnings in 0.17s
+02	10	10 passed, 3 warnings in 0.18s
+03	10	10 passed, 3 warnings in 0.06s
+04	10	10 passed, 3 warnings in 0.70s
+05	10	10 passed, 3 warnings in 1.91s
+06	10	10 passed, 3 warnings in 0.95s
+07	10	10 passed, 3 warnings in 0.59s
+08	1	1 passed, 3 warnings in 0.14s

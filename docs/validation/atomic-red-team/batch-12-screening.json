@@ -1,0 +1,97 @@
+{
+  "batch": 12,
+  "status": "not_executed",
+  "screened_at": "2026-11-27T07:13:50.435548+00:00",
+  "reason": "No unused Atomic Red Team test remained that was Windows, non-elevated, dependency-free, and safe to run under the established constraints.",
+  "constraints": [
+    "benign, local, non-elevated, dependency-free",
+    "no file or registry writes",
+    "no downloads or external payloads",
+    "no destructive verbs or privilege changes",
+    "no code execution through COM, Add-Type, encoded commands, or IEX",
+    "no active scans of other hosts or external DNS/HTTP traffic",
+    "no credential dumps, brute force, or password spray"
+  ],
+  "counts": {
+    "unused_catalog_candidates_prefiltered": 389,
+    "pinned_unused_windows_tests": 138,
+    "pinned_non_elevated_dependency_free": 67,
+    "strict_read_only_candidates": 0,
+    "heuristic_catalog_candidates": 11,
+    "broad_readonly_candidates": 6,
+    "executed_tests": 0
+  },
+  "rejected_examples": [
+    {
+      "guid": "6dc74eb1-c9d6-4c53-b3b5-6f50ae339673",
+      "technique_id": "T1021.003",
+      "reason": "COM object code execution / lateral movement"
+    },
+    {
+      "guid": "8b3f4ed6-077b-4bdd-891c-2d237f19410f",
+      "technique_id": "T1027",
+      "reason": "obfuscated in-process code execution"
+    },
+    {
+      "guid": "05df2a79-dba6-4088-a804-9ca0802ca8e4",
+      "technique_id": "T1046",
+      "reason": "active /24 port scan"
+    },
+    {
+      "guid": "1700f5d6-5a44-487b-84de-bc66f507b0a6",
+      "technique_id": "T1071.004",
+      "reason": "external DNS query volume"
+    },
+    {
+      "guid": "c2969434-672b-4ec8-8df0-bbb91f40e250",
+      "technique_id": "T1110.001",
+      "reason": "brute-force credential guessing"
+    },
+    {
+      "guid": "f14d956a-5b6e-4a93-847f-0c415142f07d",
+      "technique_id": "T1110.003",
+      "reason": "password spray"
+    },
+    {
+      "guid": "44315fb0-f78d-4cef-b10f-cf21c1fe2c75",
+      "technique_id": "T1496",
+      "reason": "CPU-load resource abuse"
+    },
+    {
+      "guid": "752191b1-7c71-445c-9dbe-21bb031b18eb",
+      "technique_id": "T1546.015",
+      "reason": "COM object code execution"
+    },
+    {
+      "guid": "f8431722-3973-4a60-8da8-a53939b19872",
+      "technique_id": "T1555.005",
+      "reason": "writes a KeePass test database before discovery"
+    },
+    {
+      "guid": "88d05800-a5e4-407e-9b53-ece4174f197f",
+      "technique_id": "T1686",
+      "reason": "disables Microsoft Defender Firewall"
+    },
+    {
+      "guid": "d9841bf8-f161-4c73-81e9-fd773a5ff8c1",
+      "technique_id": "T1686",
+      "reason": "changes Microsoft Defender Firewall rules"
+    },
+    {
+      "guid": "0e56bf29-ff49-4ea5-9af4-3b81283fd513",
+      "technique_id": "T1552.001",
+      "reason": "searches files for passwords"
+    },
+    {
+      "guid": "1d103cba-6f51-4246-b984-3e6c90ecef70",
+      "technique_id": "T1685.003",
+      "reason": "writes registry values"
+    },
+    {
+      "guid": "c9c6f10e-fc1b-419d-83e1-311eea1540bd",
+      "technique_id": "T1685.003",
+      "reason": "writes registry values"
+    }
+  ],
+  "pinned_rejection_summary": "The 67 pinned non-elevated, dependency-free tests all write files or registry values, download or execute payloads, use wmic, contact external DNS/network targets, dump credentials, or launch processes; none met the read-only requirement."
+}

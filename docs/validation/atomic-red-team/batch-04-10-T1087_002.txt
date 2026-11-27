@@ -1,0 +1,38 @@
+batch: 4
+technique_id: T1087.002
+test: Enumerate Active Directory Users with ADSISearcher
+guid: 02e8be5a-3065-4e54-8cc8-a14d138834d3
+executor: powershell
+command:
+([adsisearcher]"objectcategory=user").FindAll(); ([adsisearcher]"objectcategory=user").FindOne()
+
+resolved_command:
+([adsisearcher]"objectcategory=user").FindAll(); ([adsisearcher]"objectcategory=user").FindOne()
+
+started_at: 2026-11-27T05:57:20.487396+00:00
+duration_seconds: 0.334
+exit_code: 1
+timed_out: False
+
+stdout:
+
+
+stderr:
+Exception calling "FindAll" with "0" argument(s): "The specified domain either does not exist or could not be 
+contacted.
+"
+At line:1 char:1
++ ([adsisearcher]"objectcategory=user").FindAll(); ([adsisearcher]"obje ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : COMException
+ 
+Exception calling "FindOne" with "0" argument(s): "The specified domain either does not exist or could not be 
+contacted.
+"
+At line:1 char:50
++ ... ory=user").FindAll(); ([adsisearcher]"objectcategory=user").FindOne()
++                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : COMException
+ 

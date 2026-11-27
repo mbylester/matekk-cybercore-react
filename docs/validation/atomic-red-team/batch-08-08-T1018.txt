@@ -1,0 +1,26 @@
+batch: 8
+technique_id: T1018
+test: Remote System Discovery - net
+guid: 85321a9c-897f-4a60-9f20-29788e50bccd
+executor: command_prompt
+command:
+net view /domain
+net view
+
+resolved_command:
+net view /domain
+net view
+
+started_at: 2026-11-27T06:20:14.258374+00:00
+duration_seconds: 53.175
+exit_code: 2
+timed_out: False
+
+stdout:
+
+
+stderr:
+System error 6118 has occurred.
+
+The list of servers for this workgroup is not currently available
+

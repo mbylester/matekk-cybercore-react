@@ -1,0 +1,77 @@
+{
+  "batch": 7,
+  "source": "Atomic Red Team (pinned local YAML definitions under atomics/)",
+  "safety_note": "Only reviewed, read-only discovery commands with no dependencies, downloads, file writes, privilege changes, or external scans were selected.",
+  "tests": [
+    {
+      "technique_id": "T1003.005",
+      "name": "Cached Credential Dump via Cmdkey",
+      "guid": "56506854-89d6-46a3-9804-b7fde90791f9",
+      "executor": "command_prompt",
+      "command": "cmdkey /list\n"
+    },
+    {
+      "technique_id": "T1614.001",
+      "name": "Discover System Language by Registry Query",
+      "guid": "631d4cf1-42c9-4209-8fe9-6bd4de9421be",
+      "executor": "command_prompt",
+      "command": "reg query HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Nls\\Language\n"
+    },
+    {
+      "technique_id": "T1614.001",
+      "name": "Discover System Language with chcp",
+      "guid": "d91473ca-944e-477a-b484-0e80217cd789",
+      "executor": "command_prompt",
+      "command": "chcp\n"
+    },
+    {
+      "technique_id": "T1614.001",
+      "name": "Discover System Language with Powershell",
+      "guid": "1f23bfe8-36d4-49ce-903a-19a1e8c6631b",
+      "executor": "powershell",
+      "command": "$info = @{\n  UILanguage     = Get-WinUILanguageOverride\n  UserLanguages  = (Get-WinUserLanguageList).LanguageTag -join ', '\n  SystemLocale   = Get-WinSystemLocale\n  CurrentCulture = [System.Globalization.CultureInfo]::CurrentCulture.Name\n  CurrentUICulture = [System.Globalization.CultureInfo]::CurrentUICulture.Name\n  TimeZone       = (Get-TimeZone).Id\n}\n$info.GetEnumerator() | ForEach-Object { \"$($_.Name): $($_.Value)\" }"
+    },
+    {
+      "technique_id": "T1652",
+      "name": "Device Driver Discovery",
+      "guid": "235b30a2-e5b1-441f-9705-be6231c88ddd",
+      "executor": "powershell",
+      "command": "driverquery /v /fo list\ndriverquery /si /fo list\n"
+    },
+    {
+      "technique_id": "T1654",
+      "name": "Enumerate Windows Security Log via WevtUtil",
+      "guid": "fef0ace1-3550-4bf1-a075-9fea55a778dd",
+      "executor": "command_prompt",
+      "command": "wevtutil enum-logs"
+    },
+    {
+      "technique_id": "T1574.011",
+      "name": "Service Registry Permissions Weakness",
+      "guid": "f7536d63-7fd4-466f-89da-7e48d550752a",
+      "executor": "powershell",
+      "command": "get-acl REGISTRY::HKLM\\SYSTEM\\CurrentControlSet\\Services\\* |FL\nget-acl REGISTRY::HKLM\\SYSTEM\\CurrentControlSet\\Services\\#{weak_service_name} |FL\n"
+    },
+    {
+      "technique_id": "T1082",
+      "name": "BIOS Information Discovery through Registry",
+      "guid": "f2f91612-d904-49d7-87c2-6c165d23bead",
+      "executor": "command_prompt",
+      "command": "reg query HKEY_LOCAL_MACHINE\\HARDWARE\\DESCRIPTION\\System /v SystemBiosVersion\nreg query HKEY_LOCAL_MACHINE\\HARDWARE\\DESCRIPTION\\System /v VideoBiosVersion\n"
+    },
+    {
+      "technique_id": "T1518",
+      "name": "Find and Display Internet Explorer Browser Version",
+      "guid": "68981660-6670-47ee-a5fa-7e74806420a4",
+      "executor": "command_prompt",
+      "command": "reg query \"HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Internet Explorer\" /v svcVersion\n"
+    },
+    {
+      "technique_id": "T1217",
+      "name": "List Google Chrome / Edge Chromium Bookmarks on Windows with command prompt",
+      "guid": "76f71e2f-480e-4bed-b61e-398fe17499d5",
+      "executor": "command_prompt",
+      "command": "where /R C:\\Users\\ Bookmarks\n"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+batch: 3
+technique_id: T1087.002
+test: Enumerate logged on users via CMD (Domain)
+guid: 161dcd85-d014-4f5e-900c-d3eaae82a0f7
+executor: command_prompt
+command:
+query user /SERVER:#{computer_name}
+
+resolved_command:
+query user /SERVER:%COMPUTERNAME%
+
+started_at: 2026-11-27T05:53:07.282746+00:00
+duration_seconds: 0.06
+exit_code: 1
+timed_out: False
+
+stdout:
+ USERNAME              SESSIONNAME        ID  STATE   IDLE TIME  LOGON TIME
+ matekkpc02            console             9  Active      21:55  11/27/2026 10:46 AM
+
+
+stderr:

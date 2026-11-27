@@ -1,0 +1,94 @@
+batch: 6
+technique_id: T1082
+test: Environment variables discovery on windows
+guid: f400d1c0-1804-4ff8-b069-ef5ddd2adbf3
+executor: command_prompt
+command:
+set
+
+resolved_command:
+set
+
+started_at: 2026-11-27T06:03:30.172183+00:00
+duration_seconds: 0.02
+exit_code: 0
+timed_out: False
+
+stdout:
+AGENT=1
+AI_AGENT=opencode
+ALLUSERSPROFILE=C:\ProgramData
+APPDATA=C:\Users\MGKKPC09\AppData\Roaming
+BUNDLED_DEBUGPY_PATH=c:\Users\MGKKPC09\.vscode\extensions\ms-python.debugpy-2026.6.0-win32-x64\bundled\libs\debugpy
+CHROME_CRASHPAD_PIPE_NAME=\\.\pipe\crashpad_11432_EPFEOKELRNHTMLVF
+COLORTERM=truecolor
+CommonProgramFiles=C:\Program Files\Common Files
+CommonProgramFiles(x86)=C:\Program Files (x86)\Common Files
+CommonProgramW6432=C:\Program Files\Common Files
+COMPUTERNAME=DESKTOP-QPVSHTP
+ComSpec=C:\WINDOWS\system32\cmd.exe
+COPILOT_DEBUG_NONCE=804eaea7314cf97ec3f525312eb115bd
+DriverData=C:\Windows\System32\Drivers\DriverData
+EFC_10672_1262719628=1
+EFC_10672_1592913036=1
+EFC_10672_2283032206=1
+EFC_10672_3789132940=1
+EFC_10672_4126798990=1
+FPS_BROWSER_APP_PROFILE_STRING=Internet Explorer
+FPS_BROWSER_USER_PROFILE_STRING=Default
+GIT_ASKPASS=c:\Users\MGKKPC09\AppData\Roaming\Code\User\globalStorage\vscode.git\askpass\70789581cae28aa7\askpass.sh
+HOMEDRIVE=C:
+HOMEPATH=\Users\MGKKPC09
+LANG=en_US.UTF-8
+LOCALAPPDATA=C:\Users\MGKKPC09\AppData\Local
+LOGONSERVER=\\DESKTOP-QPVSHTP
+NO_PROXY=127.0.0.1,localhost,::1
+NUMBER_OF_PROCESSORS=12
+OneDrive=C:\Users\MGKKPC09\OneDrive
+OPENCODE=1
+OPENCODE_SESSION_ID=ses_de49b37bbffem5pWdyYsN91M5V
+OPENCODE_TERMINAL=1
+OS=Windows_NT
+Path=C:\Users\MGKKPC09\Downloads\BLUETEAM SOC TOOL\matekk-cybercore-react\.venv\Scripts;C:\Program Files (x86)\VMware\VMware Workstation\bin\;C:\Program Files\VanDyke Software\Clients\;C:\WINDOWS\system32;C:\WINDOWS;C:\WINDOWS\System32\Wbem;C:\WINDOWS\System32\WindowsPowerShell\v1.0\;C:\WINDOWS\System32\OpenSSH\;C:\Users\CCNA-CCNP-09\;C:\Program Files\dotnet\;C:\Program Files\CrowdSec\;C:\Program Files\Git\cmd;C:\Program Files\nodejs\;C:\Program Files\Docker\Docker\resources\bin;C:\Program Files\WSL\;C:\Users\MGKKPC09\AppData\Local\Programs\Python\Launcher\;C:\Users\MGKKPC09\AppData\Local\Microsoft\WindowsApps;C:\Program Files (x86)\Nmap;C:\Program Files (x86)\Nmap;C:\Users\MGKKPC09\AppData\Local\Programs\Microsoft VS Code\bin;C:\Users\MGKKPC09\AppData\Local\Python\bin;C:\Users\MGKKPC09\AppData\Roaming\npm;C:\Users\MGKKPC09\AppData\Local\Programs\Microsoft VS Code\bin\copilot-shim;c:\Users\MGKKPC09\.vscode\extensions\ms-python.debugpy-2026.6.0-win32-x64\bundled\scripts\noConfigScripts;c:\Users\MGKKPC09\AppData\Roaming\Code\User\globalStorage\github.copilot-chat\debugCommand;C:\Users\MGKKPC09\AppData\Local\Programs\Microsoft VS Code\bin\copilot-shim
+PATHEXT=.COM;.EXE;.BAT;.CMD;.VBS;.VBE;.JS;.JSE;.WSF;.WSH;.MSC;.CPL
+PROCESSOR_ARCHITECTURE=AMD64
+PROCESSOR_IDENTIFIER=AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD
+PROCESSOR_LEVEL=25
+PROCESSOR_REVISION=5000
+ProgramData=C:\ProgramData
+ProgramFiles=C:\Program Files
+ProgramFiles(x86)=C:\Program Files (x86)
+ProgramW6432=C:\Program Files
+PROMPT=$P$G
+PSExecutionPolicyPreference=RemoteSigned
+PSModulePath=C:\Users\MGKKPC09\Documents\WindowsPowerShell\Modules;C:\Program Files\WindowsPowerShell\Modules;C:\WINDOWS\system32\WindowsPowerShell\v1.0\Modules
+PT8HOME=C:\Users\CCNA-CCNP-09\Installed\Cisco Packet Tracer 9.0.0
+PUBLIC=C:\Users\Public
+PYDEVD_DISABLE_FILE_VALIDATION=1
+PYTHONSTARTUP=c:\Users\MGKKPC09\AppData\Roaming\Code\User\workspaceStorage\2d04c2c76fd544e67f58f8d551166ca0\ms-python.python\pythonrc.py
+SESSIONNAME=Console
+SystemDrive=C:
+SystemRoot=C:\WINDOWS
+TEMP=C:\Users\MGKKPC09\AppData\Local\Temp
+TERM=xterm-256color
+TERM_PROGRAM=vscode
+TERM_PROGRAM_VERSION=1.148.0
+TMP=C:\Users\MGKKPC09\AppData\Local\Temp
+USERDOMAIN=DESKTOP-QPVSHTP
+USERDOMAIN_ROAMINGPROFILE=DESKTOP-QPVSHTP
+USERNAME=MATEKKPC02
+USERPROFILE=C:\Users\MGKKPC09
+VIRTUAL_ENV=C:\Users\MGKKPC09\Downloads\BLUETEAM SOC TOOL\matekk-cybercore-react\.venv
+VIRTUAL_ENV_PROMPT=.venv
+VSCODE_DEBUGPY_ADAPTER_ENDPOINTS=c:\Users\MGKKPC09\.vscode\extensions\ms-python.debugpy-2026.6.0-win32-x64\.noConfigDebugAdapterEndpoints\endpoint-853c8d1c24dfd97e.txt
+VSCODE_GIT_ASKPASS_EXTRA_ARGS=
+VSCODE_GIT_ASKPASS_MAIN=c:\Users\MGKKPC09\AppData\Roaming\Code\User\globalStorage\vscode.git\askpass\70789581cae28aa7\askpass-main.js
+VSCODE_GIT_ASKPASS_NODE=C:\Users\MGKKPC09\AppData\Local\Programs\Microsoft VS Code\Code.exe
+VSCODE_GIT_IPC_HANDLE=\\.\pipe\vscode-git-dcb3c1ea68-sock
+VSCODE_INJECTION=1
+VSCODE_PYTHON_AUTOACTIVATE_GUARD=1
+windir=C:\WINDOWS
+_OLD_VIRTUAL_PATH=C:\Program Files (x86)\VMware\VMware Workstation\bin\;C:\Program Files\VanDyke Software\Clients\;C:\WINDOWS\system32;C:\WINDOWS;C:\WINDOWS\System32\Wbem;C:\WINDOWS\System32\WindowsPowerShell\v1.0\;C:\WINDOWS\System32\OpenSSH\;C:\Users\CCNA-CCNP-09\;C:\Program Files\dotnet\;C:\Program Files\CrowdSec\;C:\Program Files\Git\cmd;C:\Program Files\nodejs\;C:\Program Files\Docker\Docker\resources\bin;C:\Program Files\WSL\;C:\Users\MGKKPC09\AppData\Local\Programs\Python\Launcher\;C:\Users\MGKKPC09\AppData\Local\Microsoft\WindowsApps;C:\Program Files (x86)\Nmap;C:\Program Files (x86)\Nmap;C:\Users\MGKKPC09\AppData\Local\Programs\Microsoft VS Code\bin;C:\Users\MGKKPC09\AppData\Local\Python\bin;C:\Users\MGKKPC09\AppData\Roaming\npm;C:\Users\MGKKPC09\AppData\Local\Programs\Microsoft VS Code\bin\copilot-shim;c:\Users\MGKKPC09\.vscode\extensions\ms-python.debugpy-2026.6.0-win32-x64\bundled\scripts\noConfigScripts;c:\Users\MGKKPC09\AppData\Roaming\Code\User\globalStorage\github.copilot-chat\debugCommand;C:\Users\MGKKPC09\AppData\Local\Programs\Microsoft VS Code\bin\copilot-shim
+
+
+stderr:

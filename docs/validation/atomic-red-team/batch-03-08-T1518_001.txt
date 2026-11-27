@@ -1,0 +1,39 @@
+batch: 3
+technique_id: T1518.001
+test: Security Software Discovery - powershell
+guid: 7f566051-f033-49fb-89de-b6bacab730f0
+executor: powershell
+command:
+get-process | ?{$_.Description -like "*virus*"}
+get-process | ?{$_.Description -like "*carbonblack*"}
+get-process | ?{$_.Description -like "*defender*"}
+get-process | ?{$_.Description -like "*cylance*"}
+get-process | ?{$_.Description -like "*mc*"}
+get-process | ?{$_.ProcessName -like "*mc*"}
+get-process | Where-Object { $_.ProcessName -eq "Sysmon" }
+
+resolved_command:
+get-process | ?{$_.Description -like "*virus*"}
+get-process | ?{$_.Description -like "*carbonblack*"}
+get-process | ?{$_.Description -like "*defender*"}
+get-process | ?{$_.Description -like "*cylance*"}
+get-process | ?{$_.Description -like "*mc*"}
+get-process | ?{$_.ProcessName -like "*mc*"}
+get-process | Where-Object { $_.ProcessName -eq "Sysmon" }
+
+started_at: 2026-11-27T05:53:07.854295+00:00
+duration_seconds: 1.472
+exit_code: 0
+timed_out: False
+
+stdout:
+
+Handles  NPM(K)    PM(K)      WS(K)     CPU(s)     Id  SI ProcessName                                                  
+-------  ------    -----      -----     ------     --  -- -----------                                                  
+     73       6     1144       6268       0.06  18936   9 computer-use-mcp                                             
+    215      12     3120      16084              8824   0 vmcompute                                                    
+
+
+
+
+stderr:

@@ -1,0 +1,22 @@
+batch: 11
+technique_id: T1555.004
+test: Access Saved Credentials via VaultCmd
+guid: 9c2dd36d-5c8b-4b29-8d72-a11b0d5d7439
+executor: command_prompt
+command:
+vaultcmd /listcreds:"Windows Credentials"
+
+resolved_command:
+vaultcmd /listcreds:"Windows Credentials"
+
+started_at: 2026-11-27T06:55:11.827635+00:00
+duration_seconds: 0.033
+exit_code: 0
+timed_out: False
+
+stdout:
+Credentials in vault: Windows Credentials
+No credentials
+
+
+stderr:

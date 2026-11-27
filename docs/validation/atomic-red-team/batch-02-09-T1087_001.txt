@@ -1,0 +1,34 @@
+batch: 2
+technique_id: T1087.001
+test: Enumerate all accounts on Windows (Local)
+guid: 80887bec-5a9b-4efc-a81d-f83eb2eb32ab
+executor: command_prompt
+command:
+net user
+dir c:\Users\
+cmdkey.exe /list
+net localgroup "Users"
+net localgroup
+resolved_command:
+net user
+dir c:\Users\
+cmdkey.exe /list
+net localgroup "Users"
+net localgroup
+started_at: 2026-11-27T05:45:51.681342+00:00
+duration_seconds: 0.052
+exit_code: 0
+timed_out: False
+
+stdout:
+
+User accounts for \\DESKTOP-QPVSHTP
+
+-------------------------------------------------------------------------------
+Administrator            DefaultAccount           Guest                    
+MATEKKPC02               WDAGUtilityAccount       
+The command completed successfully.
+
+
+
+stderr:

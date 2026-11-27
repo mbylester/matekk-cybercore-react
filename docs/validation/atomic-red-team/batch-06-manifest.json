@@ -1,0 +1,77 @@
+{
+  "batch": 6,
+  "source": "Atomic Red Team (pinned local YAML definitions under atomics/)",
+  "safety_note": "Only reviewed, read-only discovery commands with no dependencies, downloads, file writes, privilege changes, or external scans were selected.",
+  "tests": [
+    {
+      "technique_id": "T1082",
+      "name": "Windows MachineGUID Discovery",
+      "guid": "224b4daf-db44-404e-b6b2-f4d1f0126ef8",
+      "executor": "command_prompt",
+      "command": "REG QUERY HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Cryptography /v MachineGuid\n"
+    },
+    {
+      "technique_id": "T1082",
+      "name": "Environment variables discovery on windows",
+      "guid": "f400d1c0-1804-4ff8-b069-ef5ddd2adbf3",
+      "executor": "command_prompt",
+      "command": "set\n"
+    },
+    {
+      "technique_id": "T1082",
+      "name": "Check computer location",
+      "guid": "96be6002-9200-47db-94cb-c3e27de1cb36",
+      "executor": "command_prompt",
+      "command": "reg query \"HKEY_CURRENT_USER\\Control Panel\\International\\Geo\"\n"
+    },
+    {
+      "technique_id": "T1082",
+      "name": "operating system discovery ",
+      "guid": "70e13ef4-5a74-47e4-9d16-760b41b0e2db",
+      "executor": "powershell",
+      "command": "Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, ServicePackMajorVersion, OSArchitecture, CSName, WindowsDirectory | Out-null"
+    },
+    {
+      "technique_id": "T1082",
+      "name": "Enumerate Available Drives via gdr",
+      "guid": "c187c9bc-4511-40b3-aa10-487b2c70b6a5",
+      "executor": "command_prompt",
+      "command": "powershell.exe -c \"gdr -PSProvider 'FileSystem'\"\n"
+    },
+    {
+      "technique_id": "T1069.001",
+      "name": "WMIObject Group Discovery",
+      "guid": "69119e58-96db-4110-ad27-954e48f3bb13",
+      "executor": "powershell",
+      "command": "Get-WMIObject Win32_Group\n"
+    },
+    {
+      "technique_id": "T1124",
+      "name": "System Time Discovery",
+      "guid": "20aba24b-e61f-4b26-b4ce-4784f763ca20",
+      "executor": "command_prompt",
+      "command": "net time \\\\#{computer_name}\nw32tm /tz\n"
+    },
+    {
+      "technique_id": "T1124",
+      "name": "System Time Discovery W32tm as a Delay",
+      "guid": "d5d5a6b0-0f92-42d8-985d-47aafa2dd4db",
+      "executor": "command_prompt",
+      "command": "W32tm /stripchart /computer:localhost /period:5 /dataonly /samples:2\n"
+    },
+    {
+      "technique_id": "T1082",
+      "name": "Discover OS Build Number via Registry",
+      "guid": "acfcd709-0013-4f1e-b9ee-bc1e7bafaaec",
+      "executor": "command_prompt",
+      "command": "reg query \"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\" /v CurrentBuildNumber\n"
+    },
+    {
+      "technique_id": "T1135",
+      "name": "Network Share Discovery via dir command",
+      "guid": "13daa2cf-195a-43df-a8bd-7dd5ffb607b5",
+      "executor": "command_prompt",
+      "command": "dir \\\\#{computer_ip}\\c$\ndir \\\\#{computer_ip}\\admin$\ndir \\\\#{computer_ip}\\IPC$\n"
+    }
+  ]
+}

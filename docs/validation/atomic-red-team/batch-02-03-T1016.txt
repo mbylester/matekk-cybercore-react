@@ -1,0 +1,133 @@
+batch: 2
+technique_id: T1016
+test: System Network Configuration Discovery on Windows
+guid: 970ab6a1-0157-4f3f-9a73-ec4166754b23
+executor: command_prompt
+command:
+ipconfig /all
+netsh interface show interface
+arp -a
+nbtstat -n
+net config
+resolved_command:
+ipconfig /all
+netsh interface show interface
+arp -a
+nbtstat -n
+net config
+started_at: 2026-11-27T05:45:50.832371+00:00
+duration_seconds: 0.044
+exit_code: 0
+timed_out: False
+
+stdout:
+
+Windows IP Configuration
+
+   Host Name . . . . . . . . . . . . : DESKTOP-QPVSHTP
+   Primary Dns Suffix  . . . . . . . : 
+   Node Type . . . . . . . . . . . . : Hybrid
+   IP Routing Enabled. . . . . . . . : No
+   WINS Proxy Enabled. . . . . . . . : No
+
+Ethernet adapter Ethernet:
+
+   Media State . . . . . . . . . . . : Media disconnected
+   Connection-specific DNS Suffix  . : 
+   Description . . . . . . . . . . . : Realtek Gaming 2.5GbE Family Controller
+   Physical Address. . . . . . . . . : 34-5A-60-F3-51-D8
+   DHCP Enabled. . . . . . . . . . . : No
+   Autoconfiguration Enabled . . . . : Yes
+
+Wireless LAN adapter Local Area Connection* 11:
+
+   Media State . . . . . . . . . . . : Media disconnected
+   Connection-specific DNS Suffix  . : 
+   Description . . . . . . . . . . . : Microsoft Wi-Fi Direct Virtual Adapter #3
+   Physical Address. . . . . . . . . : 6E-D5-52-7A-16-A9
+   DHCP Enabled. . . . . . . . . . . : Yes
+   Autoconfiguration Enabled . . . . : Yes
+
+Wireless LAN adapter Local Area Connection* 12:
+
+   Media State . . . . . . . . . . . : Media disconnected
+   Connection-specific DNS Suffix  . : 
+   Description . . . . . . . . . . . : Microsoft Wi-Fi Direct Virtual Adapter #4
+   Physical Address. . . . . . . . . : 6C-D5-52-7A-16-A9
+   DHCP Enabled. . . . . . . . . . . : Yes
+   Autoconfiguration Enabled . . . . : Yes
+
+Ethernet adapter VMware Network Adapter VMnet1:
+
+   Connection-specific DNS Suffix  . : 
+   Description . . . . . . . . . . . : VMware Virtual Ethernet Adapter for VMnet1
+   Physical Address. . . . . . . . . : 00-50-56-C0-00-01
+   DHCP Enabled. . . . . . . . . . . : Yes
+   Autoconfiguration Enabled . . . . : Yes
+   Link-local IPv6 Address . . . . . : fe80::de9f:d8fc:468a:b29d%23(Preferred) 
+   IPv4 Address. . . . . . . . . . . : 192.168.254.1(Preferred) 
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Lease Obtained. . . . . . . . . . : Friday, November 27, 2026 10:46:05 AM
+   Lease Expires . . . . . . . . . . : Friday, November 27, 2026 2:01:03 PM
+   Default Gateway . . . . . . . . . : 
+   DHCP Server . . . . . . . . . . . : 192.168.254.254
+   DHCPv6 IAID . . . . . . . . . . . : 352342102
+   DHCPv6 Client DUID. . . . . . . . : 00-01-00-01-2D-9C-11-06-34-5A-60-F3-51-D8
+   NetBIOS over Tcpip. . . . . . . . : Enabled
+
+Ethernet adapter VMware Network Adapter VMnet8:
+
+   Connection-specific DNS Suffix  . : 
+   Description . . . . . . . . . . . : VMware Virtual Ethernet Adapter for VMnet8
+   Physical Address. . . . . . . . . : 00-50-56-C0-00-08
+   DHCP Enabled. . . . . . . . . . . : Yes
+   Autoconfiguration Enabled . . . . : Yes
+   Link-local IPv6 Address . . . . . : fe80::d5c8:4aaf:f0ba:45b8%31(Preferred) 
+   IPv4 Address. . . . . . . . . . . : 192.168.197.1(Preferred) 
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Lease Obtained. . . . . . . . . . : Friday, November 27, 2026 10:46:05 AM
+   Lease Expires . . . . . . . . . . : Friday, November 27, 2026 2:01:03 PM
+   Default Gateway . . . . . . . . . : 
+   DHCP Server . . . . . . . . . . . : 192.168.197.254
+   DHCPv6 IAID . . . . . . . . . . . : 402673750
+   DHCPv6 Client DUID. . . . . . . . : 00-01-00-01-2D-9C-11-06-34-5A-60-F3-51-D8
+   Primary WINS Server . . . . . . . : 192.168.197.2
+   NetBIOS over Tcpip. . . . . . . . : Enabled
+
+Wireless LAN adapter Wi-Fi 2:
+
+   Connection-specific DNS Suffix  . : 
+   Description . . . . . . . . . . . : Realtek RTL8188FTV Wireless LAN 802.11n USB 2.0 Network Adapter #2
+   Physical Address. . . . . . . . . : 6C-D5-52-7A-16-A9
+   DHCP Enabled. . . . . . . . . . . : Yes
+   Autoconfiguration Enabled . . . . : Yes
+   Link-local IPv6 Address . . . . . : fe80::9cb7:c736:beeb:e3b0%27(Preferred) 
+   IPv4 Address. . . . . . . . . . . : 172.20.203.233(Preferred) 
+   Subnet Mask . . . . . . . . . . . : 255.255.252.0
+   Lease Obtained. . . . . . . . . . : Friday, November 27, 2026 10:48:49 AM
+   Lease Expires . . . . . . . . . . : Friday, November 27, 2026 1:54:37 PM
+   Default Gateway . . . . . . . . . : 172.20.200.1
+   DHCP Server . . . . . . . . . . . : 172.20.200.1
+   DHCPv6 IAID . . . . . . . . . . . : 292345170
+   DHCPv6 Client DUID. . . . . . . . : 00-01-00-01-2D-9C-11-06-34-5A-60-F3-51-D8
+   DNS Servers . . . . . . . . . . . : 192.168.1.1
+                                       8.8.8.8
+   NetBIOS over Tcpip. . . . . . . . : Enabled
+
+Ethernet adapter vEthernet (WSL (Hyper-V firewall)):
+
+   Connection-specific DNS Suffix  . : 
+   Description . . . . . . . . . . . : Hyper-V Virtual Ethernet Adapter
+   Physical Address. . . . . . . . . : 00-15-5D-20-D8-95
+   DHCP Enabled. . . . . . . . . . . : No
+   Autoconfiguration Enabled . . . . : Yes
+   Link-local IPv6 Address . . . . . : fe80::99ce:5878:de40:7cba%70(Preferred) 
+   IPv4 Address. . . . . . . . . . . : 172.31.96.1(Preferred) 
+   Subnet Mask . . . . . . . . . . . : 255.255.240.0
+   Default Gateway . . . . . . . . . : 
+   DHCPv6 IAID . . . . . . . . . . . : 1174410589
+   DHCPv6 Client DUID. . . . . . . . : 00-01-00-01-2D-9C-11-06-34-5A-60-F3-51-D8
+   NetBIOS over Tcpip. . . . . . . . : Enabled
+
+
+stderr:

@@ -1,0 +1,26 @@
+batch: 7
+technique_id: T1082
+test: BIOS Information Discovery through Registry
+guid: f2f91612-d904-49d7-87c2-6c165d23bead
+executor: command_prompt
+command:
+reg query HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System /v SystemBiosVersion
+reg query HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System /v VideoBiosVersion
+
+resolved_command:
+reg query HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System /v SystemBiosVersion
+reg query HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System /v VideoBiosVersion
+
+started_at: 2026-11-27T06:08:30.971715+00:00
+duration_seconds: 0.032
+exit_code: 0
+timed_out: False
+
+stdout:
+
+HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System
+    SystemBiosVersion    REG_MULTI_SZ    ALASKA - 1072009\0A.40\0American Megatrends - 50011
+
+
+
+stderr:

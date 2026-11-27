@@ -1,0 +1,73 @@
+batch: 9
+technique_id: T1680
+test: Local Storage Discovery via PSDrive
+guid: 3a4d51bd-b0f5-4249-821c-ba8997c42c00
+executor: powershell
+command:
+Get-PSDrive -PSProvider FileSystem
+Get-Volume
+resolved_command:
+Get-PSDrive -PSProvider FileSystem
+Get-Volume
+started_at: 2026-11-27T06:34:04.768316+00:00
+duration_seconds: 2.063
+exit_code: 0
+timed_out: False
+
+stdout:
+
+Name           Used (GB)     Free (GB) Provider      Root                                               CurrentLocation
+----           ---------     --------- --------      ----                                               ---------------
+C                 370.07        105.79 FileSystem    C:\                                 ...TOOL\matekk-cybercore-react
+D                                      FileSystem    D:\                                                               
+
+ObjectId             : {1}\\DESKTOP-QPVSHTP\root/Microsoft/Windows/Storage/Providers_v2\WSP_Volume.ObjectId="{199ad1c8-
+                       effc-11ee-9def-806e6f6e6963}:VO:\\?\Volume{05f2e99e-43ec-4453-8157-a717400cdb9a}\"
+PassThroughClass     : 
+PassThroughIds       : 
+PassThroughNamespace : 
+PassThroughServer    : 
+UniqueId             : \\?\Volume{05f2e99e-43ec-4453-8157-a717400cdb9a}\
+AllocationUnitSize   : 4096
+DedupMode            : NotAvailable
+DriveLetter          : 
+DriveType            : Fixed
+FileSystem           : NTFS
+FileSystemLabel      : 
+FileSystemType       : NTFS
+HealthStatus         : Healthy
+OperationalStatus    : OK
+Path                 : \\?\Volume{05f2e99e-43ec-4453-8157-a717400cdb9a}\
+ReFSDedupMode        : NotAvailable
+Size                 : 931131392
+SizeRemaining        : 129064960
+PSComputerName       : 
+
+
+ObjectId             : {1}\\DESKTOP-QPVSHTP\root/Microsoft/Windows/Storage/Providers_v2\WSP_Volume.ObjectId="{199ad1c8-
+                       effc-11ee-9def-806e6f6e6963}:VO:\\?\Volume{3705c85d-9836-4e3d-a9ba-7c4ca10a52f1}\"
+PassThroughClass     : 
+PassThroughIds       : 
+PassThroughNamespace : 
+PassThroughServer    : 
+UniqueId             : \\?\Volume{3705c85d-9836-4e3d-a9ba-7c4ca10a52f1}\
+AllocationUnitSize   : 4096
+DedupMode            : NotAvailable
+DriveLetter          : C
+DriveType            : Fixed
+FileSystem           : NTFS
+FileSystemLabel      : 
+FileSystemType       : NTFS
+HealthStatus         : Healthy
+OperationalStatus    : OK
+Path                 : \\?\Volume{3705c85d-9836-4e3d-a9ba-7c4ca10a52f1}\
+ReFSDedupMode        : NotAvailable
+Size                 : 510950109184
+SizeRemaining        : 113588154368
+PSComputerName       : 
+
+
+
+
+
+stderr:

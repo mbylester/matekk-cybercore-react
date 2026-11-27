@@ -1,0 +1,21 @@
+batch: 5
+technique_id: T1082
+test: Hostname Discovery (Windows)
+guid: 85cfbf23-4a1e-4342-8792-007e004b975f
+executor: command_prompt
+command:
+hostname
+
+resolved_command:
+hostname
+
+started_at: 2026-11-27T06:01:00.682585+00:00
+duration_seconds: 0.038
+exit_code: 0
+timed_out: False
+
+stdout:
+DESKTOP-QPVSHTP
+
+
+stderr:

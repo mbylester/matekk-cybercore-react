@@ -1,0 +1,26 @@
+batch: 6
+technique_id: T1124
+test: System Time Discovery
+guid: 20aba24b-e61f-4b26-b4ce-4784f763ca20
+executor: command_prompt
+command:
+net time \\#{computer_name}
+w32tm /tz
+
+resolved_command:
+net time \\localhost
+w32tm /tz
+
+started_at: 2026-11-27T06:03:31.730959+00:00
+duration_seconds: 0.055
+exit_code: 0
+timed_out: False
+
+stdout:
+Current time at \\localhost is 11/27/2026 2:03:31 PM
+
+The command completed successfully.
+
+
+
+stderr:

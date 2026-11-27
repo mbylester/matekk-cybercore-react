@@ -1,0 +1,28 @@
+batch: 10
+technique_id: T1069.002
+test: Enumerate Active Directory Groups with Get-AdGroup
+guid: 3d1fcd2a-e51c-4cbe-8d84-9a843bad8dc8
+executor: powershell
+command:
+Get-AdGroup -Filter *
+
+resolved_command:
+Get-AdGroup -Filter *
+
+started_at: 2026-11-27T06:46:45.360740+00:00
+duration_seconds: 0.267
+exit_code: 1
+timed_out: False
+
+stdout:
+
+
+stderr:
+Get-AdGroup : The term 'Get-AdGroup' is not recognized as the name of a cmdlet, function, script file, or operable 
+program. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
+At line:1 char:1
++ Get-AdGroup -Filter *
++ ~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (Get-AdGroup:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 

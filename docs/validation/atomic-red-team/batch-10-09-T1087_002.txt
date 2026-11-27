@@ -1,0 +1,29 @@
+batch: 10
+technique_id: T1087.002
+test: Enumerate Linked Policies In ADSISearcher Discovery
+guid: 7ab0205a-34e4-4a44-9b04-e1541d1a57be
+executor: powershell
+command:
+(([adsisearcher]'(objectcategory=organizationalunit)').FindAll()).Path | %{if(([ADSI]"$_").gPlink){Write-Host "[+] OU Path:"([ADSI]"$_").Path;$a=((([ADSI]"$_").gplink) -replace "[[;]" -split "]");for($i=0;$i -lt $a.length;$i++){if($a[$i]){Write-Host "Policy Path[$i]:"([ADSI]($a[$i]).Substring(0,$a[$i].length-1)).Path;Write-Host "Policy Name[$i]:"([ADSI]($a[$i]).Substring(0,$a[$i].length-1)).DisplayName} };Write-Output "`n" }}
+
+resolved_command:
+(([adsisearcher]'(objectcategory=organizationalunit)').FindAll()).Path | %{if(([ADSI]"$_").gPlink){Write-Host "[+] OU Path:"([ADSI]"$_").Path;$a=((([ADSI]"$_").gplink) -replace "[[;]" -split "]");for($i=0;$i -lt $a.length;$i++){if($a[$i]){Write-Host "Policy Path[$i]:"([ADSI]($a[$i]).Substring(0,$a[$i].length-1)).Path;Write-Host "Policy Name[$i]:"([ADSI]($a[$i]).Substring(0,$a[$i].length-1)).DisplayName} };Write-Output "`n" }}
+
+started_at: 2026-11-27T06:46:46.043191+00:00
+duration_seconds: 2.287
+exit_code: 1
+timed_out: False
+
+stdout:
+
+
+stderr:
+Exception calling "FindAll" with "0" argument(s): "The specified domain either does not exist or could not be 
+contacted.
+"
+At line:1 char:1
++ (([adsisearcher]'(objectcategory=organizationalunit)').FindAll()).Pat ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : COMException
+ 

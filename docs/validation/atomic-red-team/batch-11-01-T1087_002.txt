@@ -1,0 +1,27 @@
+batch: 11
+technique_id: T1087.002
+test: Suspicious LAPS Attributes Query with Get-ADComputer all properties
+guid: 394012d9-2164-4d4f-b9e5-acf30ba933fe
+executor: powershell
+command:
+Get-ADComputer #{hostname} -Properties *
+resolved_command:
+Get-ADComputer $env:computername -Properties *
+started_at: 2026-11-27T06:55:10.540524+00:00
+duration_seconds: 0.258
+exit_code: 1
+timed_out: False
+
+stdout:
+
+
+stderr:
+Get-ADComputer : The term 'Get-ADComputer' is not recognized as the name of a cmdlet, function, script file, or 
+operable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try 
+again.
+At line:1 char:1
++ Get-ADComputer $env:computername -Properties *
++ ~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (Get-ADComputer:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 

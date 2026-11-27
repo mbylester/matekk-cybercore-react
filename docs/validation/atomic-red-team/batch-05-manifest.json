@@ -1,0 +1,77 @@
+{
+  "batch": 5,
+  "source": "Atomic Red Team (pinned local YAML definitions under atomics/)",
+  "safety_note": "Only reviewed, read-only discovery commands with no dependencies, downloads, file writes, privilege changes, or external scans were selected.",
+  "tests": [
+    {
+      "technique_id": "T1082",
+      "name": "Hostname Discovery (Windows)",
+      "guid": "85cfbf23-4a1e-4342-8792-007e004b975f",
+      "executor": "command_prompt",
+      "command": "hostname\n"
+    },
+    {
+      "technique_id": "T1082",
+      "name": "Check OS version via \"ver\" command",
+      "guid": "f6ecb109-df24-4303-8d85-1987dbae6160",
+      "executor": "command_prompt",
+      "command": "ver"
+    },
+    {
+      "technique_id": "T1082",
+      "name": "Discover OS Product Name via Registry",
+      "guid": "be3b5fe3-a575-4fb8-83f6-ad4a68dd5ce7",
+      "executor": "command_prompt",
+      "command": "reg query \"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\" /v ProductName\n"
+    },
+    {
+      "technique_id": "T1087.001",
+      "name": "Enumerate all accounts via PowerShell (Local)",
+      "guid": "ae4b6361-b5f8-46cb-a3f9-9cf108ccfe7b",
+      "executor": "powershell",
+      "command": "net user\nget-localuser\nget-localgroupmember -group Users\ncmdkey.exe /list\nls C:/Users\nget-childitem C:\\Users\\\ndir C:\\Users\\\nget-localgroup\nnet localgroup\n"
+    },
+    {
+      "technique_id": "T1069.001",
+      "name": "Permission Groups Discovery PowerShell (Local)",
+      "guid": "a580462d-2c19-4bc7-8b9a-57a41b7d3ba4",
+      "executor": "powershell",
+      "command": "get-localgroup\nGet-LocalGroupMember -Name \"Administrators\"\n"
+    },
+    {
+      "technique_id": "T1049",
+      "name": "System Network Connections Discovery with PowerShell",
+      "guid": "f069f0f1-baad-4831-aa2b-eddac4baac4a",
+      "executor": "powershell",
+      "command": "Get-NetTCPConnection\n"
+    },
+    {
+      "technique_id": "T1049",
+      "name": "System Network Connections Discovery via PowerShell (Process Mapping)",
+      "guid": "b52c8233-8f71-4bd7-9928-49fec8215cf5",
+      "executor": "powershell",
+      "command": "Get-NetTCPConnection | ForEach-Object {\n  $p = Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue\n  [pscustomobject]@{\n    Local   = \"$($_.LocalAddress):$($_.LocalPort)\"\n    Remote  = \"$($_.RemoteAddress):$($_.RemotePort)\"\n    State   = $_.State\n    PID     = $_.OwningProcess\n    Process = if ($p) { $p.ProcessName } else { $null }\n  }\n} | Sort-Object State,Process | Format-Table -AutoSize\n"
+    },
+    {
+      "technique_id": "T1016",
+      "name": "List Windows Firewall Rules",
+      "guid": "038263cb-00f4-4b0a-98ae-0696c67e1752",
+      "executor": "command_prompt",
+      "command": "netsh advfirewall firewall show rule name=all\n"
+    },
+    {
+      "technique_id": "T1124",
+      "name": "Discover System Time Zone via Registry",
+      "guid": "25c5d1f1-a24b-494a-a6c5-5f50a1ae7f47",
+      "executor": "command_prompt",
+      "command": "reg query \"HKLM\\SYSTEM\\CurrentControlSet\\Control\\TimeZoneInformation\" /v TimeZoneKeyName\n"
+    },
+    {
+      "technique_id": "T1135",
+      "name": "Network Share Discovery command prompt",
+      "guid": "20f1097d-81c1-405c-8380-32174d493bbb",
+      "executor": "command_prompt",
+      "command": "net view \\\\#{computer_name}\n"
+    }
+  ]
+}

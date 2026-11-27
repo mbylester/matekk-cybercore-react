@@ -1,0 +1,77 @@
+{
+  "batch": 8,
+  "source": "Atomic Red Team (pinned local YAML definitions under atomics/)",
+  "safety_note": "Only reviewed, non-elevated, read-only discovery/enumeration commands with no dependencies, downloads, file writes, privilege changes, or external network scans were selected.",
+  "tests": [
+    {
+      "technique_id": "T1025",
+      "name": "Identify Documents on USB and Removable Media via PowerShell",
+      "guid": "0b29f7e3-a050-44b7-bf05-9fb86af1ec2e",
+      "executor": "command_prompt",
+      "command": "powershell.exe -c \"Get-Volume | Where-Object {$_.DriveType -eq 'Removable'} | ForEach-Object { Get-ChildItem -Path ($_.DriveLetter + ':\\*') -Recurse -Include '*.doc*','*.xls*','*.txt','*.pdf' -ErrorAction SilentlyContinue | ForEach-Object {Write-Output $_.FullName} } ; if (-not (Get-Volume | Where-Object {$_.DriveType -eq 'Removable'})) { Write-Output 'No removable media.' }\"\n"
+    },
+    {
+      "technique_id": "T1083",
+      "name": "File and Directory Discovery (PowerShell)",
+      "guid": "2158908e-b7ef-4c21-8a83-3ce4dd05a924",
+      "executor": "powershell",
+      "command": "ls -recurse\nget-childitem -recurse\ngci -recurse\n"
+    },
+    {
+      "technique_id": "T1555",
+      "name": "Warzone/AveMaria RAT Style Credential Theft via Outlook Registry",
+      "guid": "4a16a770-c1fc-494a-8131-022a0b147b3a",
+      "executor": "powershell",
+      "command": "$hexId = \"9375CFF0413111d3B88A00104B2A6676\"\nGet-ChildItem \"HKCU:\\Software\\Microsoft\\Office\\*\\Profiles\\*\" -Recurse -Force -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -eq $hexId } | ForEach-Object{Get-ItemProperty -Path $_.FullName}\nif(Test-Path -Path \"HKCU:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Windows Messaging Subsystem\\Profiles\\Outlook\\$hexId\"){\n  Get-ItemProperty -Path \"HKCU:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Windows Messaging Subsystem\\Profiles\\Outlook\\$hexId\"\n}\nif(Test-Path -Path \"HKCU:\\Software\\Microsoft\\Windows Messaging Subsystem\\Profiles\\$hexId\"){\n  Get-ItemProperty -Path \"HKCU:\\Software\\Microsoft\\Windows Messaging Subsystem\\Profiles\\$hexId\"\n}\n"
+    },
+    {
+      "technique_id": "T1552.002",
+      "name": "Enumeration for Credentials in Registry",
+      "guid": "b6ec082c-7384-46b3-a111-9a9b8b14e5e7",
+      "executor": "command_prompt",
+      "command": "reg query HKLM /f password /t REG_SZ /s\nreg query HKCU /f password /t REG_SZ /s\n"
+    },
+    {
+      "technique_id": "T1552.002",
+      "name": "Enumeration for PuTTY Credentials in Registry",
+      "guid": "af197fd7-e868-448e-9bd5-05d1bcd9d9e5",
+      "executor": "command_prompt",
+      "command": "reg query HKCU\\Software\\SimonTatham\\PuTTY\\Sessions /t REG_SZ /s\n"
+    },
+    {
+      "technique_id": "T1087.001",
+      "name": "Enumerate logged on users via CMD (Local)",
+      "guid": "a138085e-bfe5-46ba-a242-74a6fb884af3",
+      "executor": "command_prompt",
+      "command": "query user\n"
+    },
+    {
+      "technique_id": "T1217",
+      "name": "List Mozilla Firefox bookmarks on Windows with command prompt",
+      "guid": "4312cdbc-79fc-4a9c-becc-53d49c734bc5",
+      "executor": "command_prompt",
+      "command": "where /R C:\\Users\\ places.sqlite\n"
+    },
+    {
+      "technique_id": "T1018",
+      "name": "Remote System Discovery - net",
+      "guid": "85321a9c-897f-4a60-9f20-29788e50bccd",
+      "executor": "command_prompt",
+      "command": "net view /domain\nnet view\n"
+    },
+    {
+      "technique_id": "T1201",
+      "name": "Examine domain password policy - Windows",
+      "guid": "46c2c362-2679-4ef5-aec9-0e958e135be4",
+      "executor": "command_prompt",
+      "command": "net accounts /domain\n"
+    },
+    {
+      "technique_id": "T1016",
+      "name": "System Network Configuration Discovery (TrickBot Style)",
+      "guid": "dafaf052-5508-402d-bf77-51e0700c02e2",
+      "executor": "command_prompt",
+      "command": "ipconfig /all\nnet config workstation\nnet view /all /domain\nnltest /domain_trusts\n"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+batch: 9
+technique_id: T1018
+test: Remote System Discovery - net group Domain Computers
+guid: f1bf6c8f-9016-4edf-aff9-80b65f5d711f
+executor: command_prompt
+command:
+net group "Domain Computers" /domain
+
+resolved_command:
+net group "Domain Computers" /domain
+
+started_at: 2026-11-27T06:34:07.385089+00:00
+duration_seconds: 0.041
+exit_code: 2
+timed_out: False
+
+stdout:
+The request will be processed at a domain controller for domain WORKGROUP.
+
+
+
+stderr:
+System error 1355 has occurred.
+
+The specified domain either does not exist or could not be contacted.
+

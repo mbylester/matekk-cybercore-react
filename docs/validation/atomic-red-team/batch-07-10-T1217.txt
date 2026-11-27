@@ -1,0 +1,27 @@
+batch: 7
+technique_id: T1217
+test: List Google Chrome / Edge Chromium Bookmarks on Windows with command prompt
+guid: 76f71e2f-480e-4bed-b61e-398fe17499d5
+executor: command_prompt
+command:
+where /R C:\Users\ Bookmarks
+
+resolved_command:
+where /R C:\Users\ Bookmarks
+
+started_at: 2026-11-27T06:08:31.052439+00:00
+duration_seconds: 5.322
+exit_code: 0
+timed_out: False
+
+stdout:
+C:\Users\MGKKPC09\AppData\Local\Google\Chrome\User Data\Default\Bookmarks
+C:\Users\MGKKPC09\AppData\Local\Microsoft\Edge\User Data\Guest Profile\Bookmarks
+C:\Users\MGKKPC09\AppData\Local\Microsoft\Edge\User Data\Profile 1\Bookmarks
+C:\Users\MGKKPC09\Downloads\BLUETEAM SOC TOOL\matekk-cybercore-react\frontend\node_modules\@mui\icons-material\Bookmarks.js
+C:\Users\MGKKPC09\Downloads\BLUETEAM SOC TOOL\matekk-cybercore-react\frontend\node_modules\@mui\icons-material\esm\Bookmarks.js
+C:\Users\MGKKPC09\Downloads\BRY SOC COPY\matekk-cybercore-react\frontend\node_modules\@mui\icons-material\Bookmarks.js
+C:\Users\MGKKPC09\Downloads\BRY SOC COPY\matekk-cybercore-react\frontend\node_modules\@mui\icons-material\esm\Bookmarks.js
+
+
+stderr:

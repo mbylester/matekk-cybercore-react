@@ -1,0 +1,49 @@
+{
+  "batch": 11,
+  "source": "Atomic Red Team (pinned local YAML definitions under atomics/)",
+  "safety_note": "Reduced six-test batch: no further safe unused tests were found to reach ten without downloads, writes, elevation, dependencies, destructive commands, code execution, external scans, or credential dumps. This batch contains only reviewed, non-elevated, dependency-free, read-only AD attribute and credential-target enumeration commands. They list attributes/targets only; they do not decrypt or dump passwords. Environment-dependent failures are recorded without interpretation.",
+  "tests": [
+    {
+      "technique_id": "T1087.002",
+      "name": "Suspicious LAPS Attributes Query with Get-ADComputer all properties",
+      "guid": "394012d9-2164-4d4f-b9e5-acf30ba933fe",
+      "executor": "powershell",
+      "command": "Get-ADComputer #{hostname} -Properties *"
+    },
+    {
+      "technique_id": "T1087.002",
+      "name": "Suspicious LAPS Attributes Query with Get-ADComputer ms-Mcs-AdmPwd property",
+      "guid": "6e85bdf9-7bc4-4259-ac0f-f0cb39964443",
+      "executor": "powershell",
+      "command": "Get-ADComputer #{hostname} -Properties ms-Mcs-AdmPwd, ms-Mcs-AdmPwdExpirationTime"
+    },
+    {
+      "technique_id": "T1087.002",
+      "name": "Suspicious LAPS Attributes Query with Get-ADComputer all properties and SearchScope",
+      "guid": "ffbcfd62-15d6-4989-a21a-80bfc8e58bb5",
+      "executor": "powershell",
+      "command": "Get-adcomputer -SearchScope subtree -filter \"name -like '*'\" -Properties *"
+    },
+    {
+      "technique_id": "T1555",
+      "name": "Enumerate credentials from Windows Credential Manager using vaultcmd.exe [Windows Credentials]",
+      "guid": "36753ded-e5c4-4eb5-bc3c-e8fba236878d",
+      "executor": "powershell",
+      "command": "vaultcmd /listcreds:\"Windows Credentials\" /all\n"
+    },
+    {
+      "technique_id": "T1555",
+      "name": "Enumerate credentials from Windows Credential Manager using vaultcmd.exe [Web Credentials]",
+      "guid": "bc071188-459f-44d5-901a-f8f2625b2d2e",
+      "executor": "powershell",
+      "command": "vaultcmd /listcreds:\"Web Credentials\" /all\n"
+    },
+    {
+      "technique_id": "T1555.004",
+      "name": "Access Saved Credentials via VaultCmd",
+      "guid": "9c2dd36d-5c8b-4b29-8d72-a11b0d5d7439",
+      "executor": "command_prompt",
+      "command": "vaultcmd /listcreds:\"Windows Credentials\"\n"
+    }
+  ]
+}

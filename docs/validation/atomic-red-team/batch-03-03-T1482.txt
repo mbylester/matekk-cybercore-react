@@ -1,0 +1,22 @@
+batch: 3
+technique_id: T1482
+test: Windows - Discover domain trusts with dsquery
+guid: 4700a710-c821-4e17-a3ec-9e4c81d6845f
+executor: command_prompt
+command:
+dsquery * -filter "(objectClass=trustedDomain)" -attr *
+
+resolved_command:
+dsquery * -filter "(objectClass=trustedDomain)" -attr *
+
+started_at: 2026-11-27T05:53:06.307894+00:00
+duration_seconds: 0.019
+exit_code: 1
+timed_out: False
+
+stdout:
+
+
+stderr:
+'dsquery' is not recognized as an internal or external command,
+operable program or batch file.

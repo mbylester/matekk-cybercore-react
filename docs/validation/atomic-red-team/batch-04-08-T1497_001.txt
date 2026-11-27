@@ -1,0 +1,25 @@
+batch: 4
+technique_id: T1497.001
+test: Detect Virtualization Environment (Windows)
+guid: 502a7dc4-9d6f-4d28-abf2-f0e84692562d
+executor: powershell
+command:
+$error.clear()
+Get-WmiObject -Query "SELECT * FROM MSAcpi_ThermalZoneTemperature" -ErrorAction SilentlyContinue
+if($error) {echo "Virtualization Environment detected"}
+
+resolved_command:
+$error.clear()
+Get-WmiObject -Query "SELECT * FROM MSAcpi_ThermalZoneTemperature" -ErrorAction SilentlyContinue
+if($error) {echo "Virtualization Environment detected"}
+
+started_at: 2026-11-27T05:56:40.726651+00:00
+duration_seconds: 0.31
+exit_code: 0
+timed_out: False
+
+stdout:
+Virtualization Environment detected
+
+
+stderr:

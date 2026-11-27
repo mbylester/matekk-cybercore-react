@@ -1,0 +1,25 @@
+batch: 3
+technique_id: T1497.001
+test: Detect Virtualization Environment via WMI Manufacturer/Model Listing (Windows)
+guid: 4a41089a-48e0-47aa-82cb-5b81a463bc78
+executor: powershell
+command:
+$Manufacturer = Get-WmiObject -Class Win32_ComputerSystem | select-object -expandproperty "Manufacturer"
+$Model = Get-WmiObject -Class Win32_ComputerSystem | select-object -expandproperty "Model"
+if((($Manufacturer.ToLower() -eq "microsoft corporation") -and ($Model.ToLower().contains("virtual"))) -or ($Manufacturer.ToLower().contains("vmware")) -or ($Model.ToLower() -eq "virtualbox")) {write-host "Virtualization environment detected!"} else {write-host "No virtualization environment detected!"}
+
+resolved_command:
+$Manufacturer = Get-WmiObject -Class Win32_ComputerSystem | select-object -expandproperty "Manufacturer"
+$Model = Get-WmiObject -Class Win32_ComputerSystem | select-object -expandproperty "Model"
+if((($Manufacturer.ToLower() -eq "microsoft corporation") -and ($Model.ToLower().contains("virtual"))) -or ($Manufacturer.ToLower().contains("vmware")) -or ($Model.ToLower() -eq "virtualbox")) {write-host "Virtualization environment detected!"} else {write-host "No virtualization environment detected!"}
+
+started_at: 2026-11-27T05:53:06.961689+00:00
+duration_seconds: 0.298
+exit_code: 0
+timed_out: False
+
+stdout:
+No virtualization environment detected!
+
+
+stderr:

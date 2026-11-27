@@ -1,0 +1,48 @@
+batch: 6
+technique_id: T1135
+test: Network Share Discovery via dir command
+guid: 13daa2cf-195a-43df-a8bd-7dd5ffb607b5
+executor: command_prompt
+command:
+dir \\#{computer_ip}\c$
+dir \\#{computer_ip}\admin$
+dir \\#{computer_ip}\IPC$
+
+resolved_command:
+dir \\127.0.0.1\c$
+dir \\127.0.0.1\admin$
+dir \\127.0.0.1\IPC$
+
+started_at: 2026-11-27T06:03:38.937696+00:00
+duration_seconds: 0.029
+exit_code: 0
+timed_out: False
+
+stdout:
+ Volume in drive \\127.0.0.1\c$ has no label.
+ Volume Serial Number is 0022-32B5
+
+ Directory of \\127.0.0.1\c$
+
+03/03/2026  02:23 PM    <DIR>          $WINDOWS.~BT
+11/21/2025  07:17 PM    <DIR>          AMD
+11/27/2026  11:28 AM    <DIR>          AtomicRedTeam
+01/20/2026  08:50 AM    <DIR>          Autodesk
+09/30/2026  11:12 AM    <DIR>          Day 14 CCNP-Route-Student-Lab-Guide.pdf
+03/03/2026  02:30 PM    <DIR>          ESD
+10/12/2025  12:25 AM    <DIR>          inetpub
+03/13/2026  05:35 PM         2,195,488 matek bg.png
+04/01/2024  03:26 PM    <DIR>          PerfLogs
+11/26/2026  02:44 PM    <DIR>          Program Files
+07/11/2026  07:30 PM    <DIR>          Program Files (x86)
+07/11/2026  07:30 PM    <DIR>          softphones
+04/10/2026  08:55 AM    <DIR>          Sysmon
+04/19/2026  04:03 PM    <DIR>          Users
+03/09/2026  12:16 PM    <DIR>          VAPT
+12/05/2025  08:16 PM    <DIR>          WCH.CN
+11/26/2026  02:44 PM    <DIR>          Windows
+               1 File(s)      2,195,488 bytes
+              16 Dir(s)  113,896,321,024 bytes free
+
+
+stderr:

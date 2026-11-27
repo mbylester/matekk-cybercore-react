@@ -1,0 +1,77 @@
+{
+  "batch": 10,
+  "source": "Atomic Red Team (pinned local YAML definitions under atomics/)",
+  "safety_note": "Only reviewed, non-elevated, read-only discovery/enumeration commands with no dependencies, downloads, file writes, privilege changes, or external network scans were selected. Several commands query local domain/Active Directory state; their environment-dependent failures are recorded without interpretation. Explicit LAPS credential-attribute queries, brute-force/password-spray tests, firewall changes, code execution via COM, port scans, and external DNS/HTTP tests were rejected.",
+  "tests": [
+    {
+      "technique_id": "T1018",
+      "name": "Remote System Discovery - nltest",
+      "guid": "52ab5108-3f6f-42fb-8ba3-73bc054f22c8",
+      "executor": "command_prompt",
+      "command": "nltest.exe /dclist:#{target_domain}\n"
+    },
+    {
+      "technique_id": "T1018",
+      "name": "Enumerate Active Directory Computers with Get-AdComputer",
+      "guid": "97e89d9e-e3f5-41b5-a90f-1e0825df0fdf",
+      "executor": "powershell",
+      "command": "Get-AdComputer -Filter *\n"
+    },
+    {
+      "technique_id": "T1018",
+      "name": "Enumerate Active Directory Computers with ADSISearcher",
+      "guid": "64ede6ac-b57a-41c2-a7d1-32c6cd35397d",
+      "executor": "powershell",
+      "command": "([adsisearcher]\"objectcategory=computer\").FindAll(); ([adsisearcher]\"objectcategory=computer\").FindOne()\n"
+    },
+    {
+      "technique_id": "T1018",
+      "name": "Get-WmiObject to Enumerate Domain Controllers",
+      "guid": "e3cf5123-f6c9-4375-bdf2-1bb3ba43a1ad",
+      "executor": "powershell",
+      "command": "try { get-wmiobject -class ds_computer -namespace root\\directory\\ldap -ErrorAction Stop }\ncatch { $_; exit $_.Exception.HResult }\n"
+    },
+    {
+      "technique_id": "T1069.002",
+      "name": "Permission Groups Discovery PowerShell (Domain)",
+      "guid": "6d5d8c96-3d2a-4da9-9d6d-9a9d341899a7",
+      "executor": "powershell",
+      "command": "get-ADPrincipalGroupMembership #{user} | select name\n"
+    },
+    {
+      "technique_id": "T1069.002",
+      "name": "Elevated group enumeration using net group (Domain)",
+      "guid": "0afb5163-8181-432e-9405-4322710c0c37",
+      "executor": "command_prompt",
+      "command": "net groups \"Account Operators\" /domain\nnet groups \"Exchange Organization Management\" /domain\nnet group \"BUILTIN\\Backup Operators\" /domain\nnet group \"Domain Admins\" /domain\n"
+    },
+    {
+      "technique_id": "T1069.002",
+      "name": "Enumerate Active Directory Groups with Get-AdGroup",
+      "guid": "3d1fcd2a-e51c-4cbe-8d84-9a843bad8dc8",
+      "executor": "powershell",
+      "command": "Get-AdGroup -Filter *\n"
+    },
+    {
+      "technique_id": "T1087.002",
+      "name": "Enumerate all accounts via PowerShell (Domain)",
+      "guid": "8b8a6449-be98-4f42-afd2-dedddc7453b2",
+      "executor": "powershell",
+      "command": "net user /domain\nget-localgroupmember -group Users\nget-aduser -filter *\n"
+    },
+    {
+      "technique_id": "T1087.002",
+      "name": "Enumerate Linked Policies In ADSISearcher Discovery",
+      "guid": "7ab0205a-34e4-4a44-9b04-e1541d1a57be",
+      "executor": "powershell",
+      "command": "(([adsisearcher]'(objectcategory=organizationalunit)').FindAll()).Path | %{if(([ADSI]\"$_\").gPlink){Write-Host \"[+] OU Path:\"([ADSI]\"$_\").Path;$a=((([ADSI]\"$_\").gplink) -replace \"[[;]\" -split \"]\");for($i=0;$i -lt $a.length;$i++){if($a[$i]){Write-Host \"Policy Path[$i]:\"([ADSI]($a[$i]).Substring(0,$a[$i].length-1)).Path;Write-Host \"Policy Name[$i]:\"([ADSI]($a[$i]).Substring(0,$a[$i].length-1)).DisplayName} };Write-Output \"`n\" }}\n"
+    },
+    {
+      "technique_id": "T1087.002",
+      "name": "Enumerate Root Domain linked policies Discovery",
+      "guid": "00c652e2-0750-4ca6-82ff-0204684a6fe4",
+      "executor": "powershell",
+      "command": "(([adsisearcher]'').SearchRooT).Path | %{if(([ADSI]\"$_\").gPlink){Write-Host \"[+] Domain Path:\"([ADSI]\"$_\").Path;$a=((([ADSI]\"$_\").gplink) -replace \"[[;]\" -split \"]\");for($i=0;$i -lt $a.length;$i++){if($a[$i]){Write-Host \"Policy Path[$i]:\"([ADSI]($a[$i]).Substring(0,$a[$i].length-1)).Path;Write-Host \"Policy Name[$i]:\"([ADSI]($a[$i]).Substring(0,$a[$i].length-1)).DisplayName} };Write-Output \"`n\" }}\n"
+    }
+  ]
+}

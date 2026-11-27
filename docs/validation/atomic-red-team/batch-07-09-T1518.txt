@@ -1,0 +1,24 @@
+batch: 7
+technique_id: T1518
+test: Find and Display Internet Explorer Browser Version
+guid: 68981660-6670-47ee-a5fa-7e74806420a4
+executor: command_prompt
+command:
+reg query "HKEY_LOCAL_MACHINE\Software\Microsoft\Internet Explorer" /v svcVersion
+
+resolved_command:
+reg query "HKEY_LOCAL_MACHINE\Software\Microsoft\Internet Explorer" /v svcVersion
+
+started_at: 2026-11-27T06:08:31.009620+00:00
+duration_seconds: 0.033
+exit_code: 0
+timed_out: False
+
+stdout:
+
+HKEY_LOCAL_MACHINE\Software\Microsoft\Internet Explorer
+    svcVersion    REG_SZ    11.1882.26100.0
+
+
+
+stderr:

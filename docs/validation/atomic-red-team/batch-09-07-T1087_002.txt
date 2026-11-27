@@ -1,0 +1,26 @@
+batch: 9
+technique_id: T1087.002
+test: Enumerate Default Domain Admin Details (Domain)
+guid: c70ab9fd-19e2-4e02-a83c-9cfa8eaa8fef
+executor: command_prompt
+command:
+net user administrator /domain
+
+resolved_command:
+net user administrator /domain
+
+started_at: 2026-11-27T06:34:06.983154+00:00
+duration_seconds: 0.045
+exit_code: 2
+timed_out: False
+
+stdout:
+The request will be processed at a domain controller for domain WORKGROUP.
+
+
+
+stderr:
+System error 1355 has occurred.
+
+The specified domain either does not exist or could not be contacted.
+

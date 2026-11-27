@@ -1,0 +1,97 @@
+batch: 2
+technique_id: T1082
+test: System Information Discovery
+guid: 66703791-c902-4560-8770-42b8a91f7667
+executor: command_prompt
+command:
+systeminfo
+reg query HKLM\SYSTEM\CurrentControlSet\Services\Disk\Enum
+resolved_command:
+systeminfo
+reg query HKLM\SYSTEM\CurrentControlSet\Services\Disk\Enum
+started_at: 2026-11-27T05:45:48.013287+00:00
+duration_seconds: 2.81
+exit_code: 0
+timed_out: False
+
+stdout:
+
+Host Name:                     DESKTOP-QPVSHTP
+OS Name:                       Microsoft Windows 11 Pro
+OS Version:                    10.0.26200 N/A Build 26200
+OS Manufacturer:               Microsoft Corporation
+OS Configuration:              Standalone Workstation
+OS Build Type:                 Multiprocessor Free
+Registered Owner:              MGKKPC09
+Registered Organization:       N/A
+Product ID:                    00330-80000-00000-AA116
+Original Install Date:         4/1/2024, 2:49:57 PM
+System Boot Time:              11/13/2026, 10:36:59 AM
+System Manufacturer:           Micro-Star International Co., Ltd.
+System Model:                  MS-7C52
+System Type:                   x64-based PC
+Processor(s):                  1 Processor(s) Installed.
+                               [01]: AMD64 Family 25 Model 80 Stepping 0 AuthenticAMD ~3600 Mhz
+BIOS Version:                  American Megatrends International, LLC. A.40, 4/14/2025
+Windows Directory:             C:\WINDOWS
+System Directory:              C:\WINDOWS\system32
+Boot Device:                   \Device\HarddiskVolume1
+System Locale:                 en-us;English (United States)
+Input Locale:                  en-us;English (United States)
+Time Zone:                     (UTC+08:00) Kuala Lumpur, Singapore
+Total Physical Memory:         32,149 MB
+Available Physical Memory:     16,385 MB
+Virtual Memory: Max Size:      34,197 MB
+Virtual Memory: Available:     12,349 MB
+Virtual Memory: In Use:        21,848 MB
+Page File Location(s):         C:\pagefile.sys
+Domain:                        WORKGROUP
+Logon Server:                  \\DESKTOP-QPVSHTP
+Hotfix(s):                     4 Hotfix(s) Installed.
+                               [01]: KB5127690
+                               [02]: KB5054156
+                               [03]: KB5132061
+                               [04]: KB5132688
+Network Card(s):               4 NIC(s) Installed.
+                               [01]: Realtek Gaming 2.5GbE Family Controller
+                                     Connection Name: Ethernet
+                                     Status:          Media disconnected
+                               [02]: VMware Virtual Ethernet Adapter for VMnet1
+                                     Connection Name: VMware Network Adapter VMnet1
+                                     DHCP Enabled:    Yes
+                                     DHCP Server:     192.168.254.254
+                                     IP address(es)
+                                     [01]: 192.168.254.1
+                                     [02]: fe80::de9f:d8fc:468a:b29d
+                               [03]: VMware Virtual Ethernet Adapter for VMnet8
+                                     Connection Name: VMware Network Adapter VMnet8
+                                     DHCP Enabled:    Yes
+                                     DHCP Server:     192.168.197.254
+                                     IP address(es)
+                                     [01]: 192.168.197.1
+                                     [02]: fe80::d5c8:4aaf:f0ba:45b8
+                               [04]: Realtek RTL8188FTV Wireless LAN 802.11n USB 2.0 Network Adapter
+                                     Connection Name: Wi-Fi 2
+                                     DHCP Enabled:    Yes
+                                     DHCP Server:     172.20.200.1
+                                     IP address(es)
+                                     [01]: 172.20.203.233
+                                     [02]: fe80::9cb7:c736:beeb:e3b0
+Virtualization-based security: Status: Running
+                               Required Security Properties:
+                               Available Security Properties:
+                                     Base Virtualization Support
+                                     Secure Boot
+                                     DMA Protection
+                                     UEFI Code Readonly
+                                     SMM Security Mitigations 1.0
+                                     Mode Based Execution Control
+                               Services Configured:
+                               Services Running:
+                               App Control for Business policy: Enforced
+                               App Control for Business user mode policy: Off
+                               Security Features Enabled:
+Hyper-V Requirements:          A hypervisor has been detected. Features required for Hyper-V will not be displayed.
+
+
+stderr:

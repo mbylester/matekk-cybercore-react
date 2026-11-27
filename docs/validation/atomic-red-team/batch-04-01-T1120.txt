@@ -1,0 +1,20 @@
+batch: 4
+technique_id: T1120
+test: Peripheral Device Discovery via fsutil
+guid: 424e18fd-48b8-4201-8d3a-bf591523a686
+executor: command_prompt
+command:
+fsutil fsinfo drives
+resolved_command:
+fsutil fsinfo drives
+started_at: 2026-11-27T05:56:34.683989+00:00
+duration_seconds: 0.044
+exit_code: 0
+timed_out: False
+
+stdout:
+
+Drives: C:\ D:\ 
+
+
+stderr:

@@ -1,0 +1,320 @@
+batch: 8
+technique_id: T1552.002
+test: Enumeration for PuTTY Credentials in Registry
+guid: af197fd7-e868-448e-9bd5-05d1bcd9d9e5
+executor: command_prompt
+command:
+reg query HKCU\Software\SimonTatham\PuTTY\Sessions /t REG_SZ /s
+
+resolved_command:
+reg query HKCU\Software\SimonTatham\PuTTY\Sessions /t REG_SZ /s
+
+started_at: 2026-11-27T06:20:08.432687+00:00
+duration_seconds: 0.1
+exit_code: 0
+timed_out: False
+
+stdout:
+
+HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions\30001
+    HostName    REG_SZ    172.20.200.91
+    LogHost    REG_SZ    
+    ProxyExcludeList    REG_SZ    
+    ProxyHost    REG_SZ    proxy
+    ProxyUsername    REG_SZ    
+    ProxyPassword    REG_SZ    
+    ProxyTelnetCommand    REG_SZ    connect %host %port\n
+    RemoteCommand    REG_SZ    
+    RekeyBytes    REG_SZ    1G
+    PublicKeyFile    REG_SZ    
+    DetachedCertificate    REG_SZ    
+    AuthPlugin    REG_SZ    
+    TerminalType    REG_SZ    xterm
+    TerminalSpeed    REG_SZ    38400,38400
+    UserName    REG_SZ    
+    LocalUserName    REG_SZ    
+    SerialLine    REG_SZ    COM1
+    SUPDUPLocation    REG_SZ    The Internet
+    WinTitle    REG_SZ    
+    BellWaveFile    REG_SZ    
+    Font    REG_SZ    Consolas
+    LogFileName    REG_SZ    putty.log
+    Answerback    REG_SZ    PuTTY
+    Printer    REG_SZ    
+    LineCodePage    REG_SZ    
+    X11Display    REG_SZ    
+    X11AuthFile    REG_SZ    
+    BoldFont    REG_SZ    
+    WideFont    REG_SZ    
+    WideBoldFont    REG_SZ    
+    WindowClass    REG_SZ    
+    Protocol    REG_SZ    ssh
+    TerminalModes    REG_SZ    CS7=A,CS8=A,DISCARD=A,DSUSP=A,ECHO=A,ECHOCTL=A,ECHOE=A,ECHOK=A,ECHOKE=A,ECHONL=A,EOF=A,EOL=A,EOL2=A,ERASE=A,FLUSH=A,ICANON=A,ICRNL=A,IEXTEN=A,IGNCR=A,IGNPAR=A,IMAXBEL=A,INLCR=A,INPCK=A,INTR=A,ISIG=A,ISTRIP=A,IUCLC=A,IUTF8=A,IXANY=A,IXOFF=A,IXON=A,KILL=A,LNEXT=A,NOFLSH=A,OCRNL=A,OLCUC=A,ONLCR=A,ONLRET=A,ONOCR=A,OPOST=A,PARENB=A,PARMRK=A,PARODD=A,PENDIN=A,QUIT=A,REPRINT=A,START=A,STATUS=A,STOP=A,SUSP=A,SWTCH=A,TOSTOP=A,WERASE=A,XCASE=A
+    Environment    REG_SZ    
+    Cipher    REG_SZ    aes,chacha20,aesgcm,blowfish,3des,arcfour,des,WARN
+    KEX    REG_SZ    ntru-curve25519,mlkem-curve25519,mlkem-nist,ecdh,dh-gex-sha1,dh-group16-sha512,dh-group17-sha512,dh-group18-sha512,dh-group15-sha512,dh-group14-sha1,rsa,dh-group1-sha1,WARN
+    HostKey    REG_SZ    ed448,ed25519,ecdsa,rsa,dsa,WARN
+    GSSLibs    REG_SZ    gssapi32,sspi,custom
+    GSSCustom    REG_SZ    
+    Colour0    REG_SZ    255,190,27
+    Colour1    REG_SZ    255,255,255
+    Colour2    REG_SZ    51,51,51
+    Colour3    REG_SZ    85,85,85
+    Colour4    REG_SZ    0,0,0
+    Colour5    REG_SZ    0,255,0
+    Colour6    REG_SZ    0,0,0
+    Colour7    REG_SZ    85,85,85
+    Colour8    REG_SZ    187,0,0
+    Colour9    REG_SZ    255,85,85
+    Colour10    REG_SZ    0,187,0
+    Colour11    REG_SZ    85,255,85
+    Colour12    REG_SZ    187,187,0
+    Colour13    REG_SZ    255,255,85
+    Colour14    REG_SZ    0,0,187
+    Colour15    REG_SZ    85,85,255
+    Colour16    REG_SZ    187,0,187
+    Colour17    REG_SZ    255,85,255
+    Colour18    REG_SZ    0,187,187
+    Colour19    REG_SZ    85,255,255
+    Colour20    REG_SZ    187,187,187
+    Colour21    REG_SZ    255,255,255
+    Wordness0    REG_SZ    0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+    Wordness32    REG_SZ    0,1,2,1,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,2,2,2,2,2,1,1,1,1,1,1
+    Wordness64    REG_SZ    1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,1,1,1,2
+    Wordness96    REG_SZ    1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,1,1,1,1
+    Wordness128    REG_SZ    1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
+    Wordness160    REG_SZ    1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
+    Wordness192    REG_SZ    2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2
+    Wordness224    REG_SZ    2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2
+    MousePaste    REG_SZ    explicit
+    CtrlShiftIns    REG_SZ    explicit
+    CtrlShiftCV    REG_SZ    none
+    PortForwardings    REG_SZ    
+    SSHManualHostKeys    REG_SZ    
+
+HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions\Default%20Settings
+    HostName    REG_SZ    
+    LogFileName    REG_SZ    putty.log
+    Protocol    REG_SZ    ssh
+    TerminalType    REG_SZ    xterm
+    TerminalSpeed    REG_SZ    38400,38400
+    TerminalModes    REG_SZ    CS7=A,CS8=A,DISCARD=A,DSUSP=A,ECHO=A,ECHOCTL=A,ECHOE=A,ECHOK=A,ECHOKE=A,ECHONL=A,EOF=A,EOL=A,EOL2=A,ERASE=A,FLUSH=A,ICANON=A,ICRNL=A,IEXTEN=A,IGNCR=A,IGNPAR=A,IMAXBEL=A,INLCR=A,INPCK=A,INTR=A,ISIG=A,ISTRIP=A,IUCLC=A,IUTF8=A,IXANY=A,IXOFF=A,IXON=A,KILL=A,LNEXT=A,NOFLSH=A,OCRNL=A,OLCUC=A,ONLCR=A,ONLRET=A,ONOCR=A,OPOST=A,PARENB=A,PARMRK=A,PARODD=A,PENDIN=A,QUIT=A,REPRINT=A,START=A,STATUS=A,STOP=A,SUSP=A,SWTCH=A,TOSTOP=A,WERASE=A,XCASE=A
+    ProxyExcludeList    REG_SZ    
+    ProxyHost    REG_SZ    proxy
+    ProxyUsername    REG_SZ    
+    ProxyPassword    REG_SZ    
+    ProxyTelnetCommand    REG_SZ    connect %host %port\n
+    Environment    REG_SZ    
+    UserName    REG_SZ    
+    LocalUserName    REG_SZ    
+    Cipher    REG_SZ    aes,chacha20,blowfish,3des,arcfour,des,WARN
+    KEX    REG_SZ    ecdh,dh-gex-sha1,dh-group14-sha1,rsa,dh-group1-sha1,WARN
+    HostKey    REG_SZ    ed25519,ecdsa,rsa,dsa,WARN
+    RekeyBytes    REG_SZ    1G
+    GSSLibs    REG_SZ    gssapi32,sspi,custom
+    GSSCustom    REG_SZ    
+    LogHost    REG_SZ    
+    PublicKeyFile    REG_SZ    
+    RemoteCommand    REG_SZ    
+    Answerback    REG_SZ    PuTTY
+    BellWaveFile    REG_SZ    
+    WinTitle    REG_SZ    
+    Font    REG_SZ    Consolas
+    Colour0    REG_SZ    255,190,27
+    Colour1    REG_SZ    255,255,255
+    Colour2    REG_SZ    51,51,51
+    Colour3    REG_SZ    85,85,85
+    Colour4    REG_SZ    0,0,0
+    Colour5    REG_SZ    0,255,0
+    Colour6    REG_SZ    0,0,0
+    Colour7    REG_SZ    85,85,85
+    Colour8    REG_SZ    187,0,0
+    Colour9    REG_SZ    255,85,85
+    Colour10    REG_SZ    0,187,0
+    Colour11    REG_SZ    85,255,85
+    Colour12    REG_SZ    187,187,0
+    Colour13    REG_SZ    255,255,85
+    Colour14    REG_SZ    0,0,187
+    Colour15    REG_SZ    85,85,255
+    Colour16    REG_SZ    187,0,187
+    Colour17    REG_SZ    255,85,255
+    Colour18    REG_SZ    0,187,187
+    Colour19    REG_SZ    85,255,255
+    Colour20    REG_SZ    187,187,187
+    Colour21    REG_SZ    255,255,255
+    Wordness0    REG_SZ    0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+    Wordness32    REG_SZ    0,1,2,1,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,2,2,2,2,2,1,1,1,1,1,1
+    Wordness64    REG_SZ    1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,1,1,1,2
+    Wordness96    REG_SZ    1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,1,1,1,1
+    Wordness128    REG_SZ    1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
+    Wordness160    REG_SZ    1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
+    Wordness192    REG_SZ    2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2
+    Wordness224    REG_SZ    2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2
+    LineCodePage    REG_SZ    
+    Printer    REG_SZ    
+    X11Display    REG_SZ    
+    X11AuthFile    REG_SZ    
+    PortForwardings    REG_SZ    
+    BoldFont    REG_SZ    
+    WideFont    REG_SZ    
+    WideBoldFont    REG_SZ    
+    SerialLine    REG_SZ    COM1
+    WindowClass    REG_SZ    
+    SSHManualHostKeys    REG_SZ    
+
+HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions\gns3
+    HostName    REG_SZ    172.20.202.23
+    LogHost    REG_SZ    
+    ProxyExcludeList    REG_SZ    
+    ProxyHost    REG_SZ    proxy
+    ProxyUsername    REG_SZ    
+    ProxyPassword    REG_SZ    
+    ProxyTelnetCommand    REG_SZ    connect %host %port\n
+    RemoteCommand    REG_SZ    
+    RekeyBytes    REG_SZ    1G
+    PublicKeyFile    REG_SZ    
+    DetachedCertificate    REG_SZ    
+    AuthPlugin    REG_SZ    
+    TerminalType    REG_SZ    xterm
+    TerminalSpeed    REG_SZ    38400,38400
+    UserName    REG_SZ    
+    LocalUserName    REG_SZ    
+    SerialLine    REG_SZ    COM1
+    SUPDUPLocation    REG_SZ    The Internet
+    WinTitle    REG_SZ    
+    BellWaveFile    REG_SZ    
+    Font    REG_SZ    Consolas
+    LogFileName    REG_SZ    putty.log
+    Answerback    REG_SZ    PuTTY
+    Printer    REG_SZ    
+    LineCodePage    REG_SZ    
+    X11Display    REG_SZ    
+    X11AuthFile    REG_SZ    
+    BoldFont    REG_SZ    
+    WideFont    REG_SZ    
+    WideBoldFont    REG_SZ    
+    WindowClass    REG_SZ    
+    Protocol    REG_SZ    ssh
+    TerminalModes    REG_SZ    CS7=A,CS8=A,DISCARD=A,DSUSP=A,ECHO=A,ECHOCTL=A,ECHOE=A,ECHOK=A,ECHOKE=A,ECHONL=A,EOF=A,EOL=A,EOL2=A,ERASE=A,FLUSH=A,ICANON=A,ICRNL=A,IEXTEN=A,IGNCR=A,IGNPAR=A,IMAXBEL=A,INLCR=A,INPCK=A,INTR=A,ISIG=A,ISTRIP=A,IUCLC=A,IUTF8=A,IXANY=A,IXOFF=A,IXON=A,KILL=A,LNEXT=A,NOFLSH=A,OCRNL=A,OLCUC=A,ONLCR=A,ONLRET=A,ONOCR=A,OPOST=A,PARENB=A,PARMRK=A,PARODD=A,PENDIN=A,QUIT=A,REPRINT=A,START=A,STATUS=A,STOP=A,SUSP=A,SWTCH=A,TOSTOP=A,WERASE=A,XCASE=A
+    Environment    REG_SZ    
+    Cipher    REG_SZ    aes,chacha20,aesgcm,blowfish,3des,arcfour,des,WARN
+    KEX    REG_SZ    ntru-curve25519,mlkem-curve25519,mlkem-nist,ecdh,dh-gex-sha1,dh-group16-sha512,dh-group17-sha512,dh-group18-sha512,dh-group15-sha512,dh-group14-sha1,rsa,dh-group1-sha1,WARN
+    HostKey    REG_SZ    ed448,ed25519,ecdsa,rsa,dsa,WARN
+    GSSLibs    REG_SZ    gssapi32,sspi,custom
+    GSSCustom    REG_SZ    
+    Colour0    REG_SZ    255,190,27
+    Colour1    REG_SZ    255,255,255
+    Colour2    REG_SZ    51,51,51
+    Colour3    REG_SZ    85,85,85
+    Colour4    REG_SZ    0,0,0
+    Colour5    REG_SZ    0,255,0
+    Colour6    REG_SZ    0,0,0
+    Colour7    REG_SZ    85,85,85
+    Colour8    REG_SZ    187,0,0
+    Colour9    REG_SZ    255,85,85
+    Colour10    REG_SZ    0,187,0
+    Colour11    REG_SZ    85,255,85
+    Colour12    REG_SZ    187,187,0
+    Colour13    REG_SZ    255,255,85
+    Colour14    REG_SZ    0,0,187
+    Colour15    REG_SZ    85,85,255
+    Colour16    REG_SZ    187,0,187
+    Colour17    REG_SZ    255,85,255
+    Colour18    REG_SZ    0,187,187
+    Colour19    REG_SZ    85,255,255
+    Colour20    REG_SZ    187,187,187
+    Colour21    REG_SZ    255,255,255
+    Wordness0    REG_SZ    0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+    Wordness32    REG_SZ    0,1,2,1,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,2,2,2,2,2,1,1,1,1,1,1
+    Wordness64    REG_SZ    1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,1,1,1,2
+    Wordness96    REG_SZ    1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,1,1,1,1
+    Wordness128    REG_SZ    1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
+    Wordness160    REG_SZ    1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
+    Wordness192    REG_SZ    2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2
+    Wordness224    REG_SZ    2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2
+    MousePaste    REG_SZ    explicit
+    CtrlShiftIns    REG_SZ    explicit
+    CtrlShiftCV    REG_SZ    none
+    PortForwardings    REG_SZ    
+    SSHManualHostKeys    REG_SZ    
+
+HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions\PNET
+    HostName    REG_SZ    172.20.200.91
+    LogHost    REG_SZ    
+    ProxyExcludeList    REG_SZ    
+    ProxyHost    REG_SZ    proxy
+    ProxyUsername    REG_SZ    
+    ProxyPassword    REG_SZ    
+    ProxyTelnetCommand    REG_SZ    connect %host %port\n
+    RemoteCommand    REG_SZ    
+    RekeyBytes    REG_SZ    1G
+    PublicKeyFile    REG_SZ    
+    DetachedCertificate    REG_SZ    
+    AuthPlugin    REG_SZ    
+    TerminalType    REG_SZ    xterm
+    TerminalSpeed    REG_SZ    38400,38400
+    UserName    REG_SZ    
+    LocalUserName    REG_SZ    
+    SerialLine    REG_SZ    COM1
+    SUPDUPLocation    REG_SZ    The Internet
+    WinTitle    REG_SZ    
+    BellWaveFile    REG_SZ    
+    Font    REG_SZ    Consolas
+    LogFileName    REG_SZ    putty.log
+    Answerback    REG_SZ    PuTTY
+    Printer    REG_SZ    
+    LineCodePage    REG_SZ    
+    X11Display    REG_SZ    
+    X11AuthFile    REG_SZ    
+    BoldFont    REG_SZ    
+    WideFont    REG_SZ    
+    WideBoldFont    REG_SZ    
+    WindowClass    REG_SZ    
+    Protocol    REG_SZ    telnet
+    TerminalModes    REG_SZ    CS7=A,CS8=A,DISCARD=A,DSUSP=A,ECHO=A,ECHOCTL=A,ECHOE=A,ECHOK=A,ECHOKE=A,ECHONL=A,EOF=A,EOL=A,EOL2=A,ERASE=A,FLUSH=A,ICANON=A,ICRNL=A,IEXTEN=A,IGNCR=A,IGNPAR=A,IMAXBEL=A,INLCR=A,INPCK=A,INTR=A,ISIG=A,ISTRIP=A,IUCLC=A,IUTF8=A,IXANY=A,IXOFF=A,IXON=A,KILL=A,LNEXT=A,NOFLSH=A,OCRNL=A,OLCUC=A,ONLCR=A,ONLRET=A,ONOCR=A,OPOST=A,PARENB=A,PARMRK=A,PARODD=A,PENDIN=A,QUIT=A,REPRINT=A,START=A,STATUS=A,STOP=A,SUSP=A,SWTCH=A,TOSTOP=A,WERASE=A,XCASE=A
+    Environment    REG_SZ    
+    Cipher    REG_SZ    aes,chacha20,aesgcm,blowfish,3des,arcfour,des,WARN
+    KEX    REG_SZ    ntru-curve25519,mlkem-curve25519,mlkem-nist,ecdh,dh-gex-sha1,dh-group16-sha512,dh-group17-sha512,dh-group18-sha512,dh-group15-sha512,dh-group14-sha1,rsa,dh-group1-sha1,WARN
+    HostKey    REG_SZ    ed448,ed25519,ecdsa,rsa,dsa,WARN
+    GSSLibs    REG_SZ    gssapi32,sspi,custom
+    GSSCustom    REG_SZ    
+    Colour0    REG_SZ    255,190,27
+    Colour1    REG_SZ    255,255,255
+    Colour2    REG_SZ    51,51,51
+    Colour3    REG_SZ    85,85,85
+    Colour4    REG_SZ    0,0,0
+    Colour5    REG_SZ    0,255,0
+    Colour6    REG_SZ    0,0,0
+    Colour7    REG_SZ    85,85,85
+    Colour8    REG_SZ    187,0,0
+    Colour9    REG_SZ    255,85,85
+    Colour10    REG_SZ    0,187,0
+    Colour11    REG_SZ    85,255,85
+    Colour12    REG_SZ    187,187,0
+    Colour13    REG_SZ    255,255,85
+    Colour14    REG_SZ    0,0,187
+    Colour15    REG_SZ    85,85,255
+    Colour16    REG_SZ    187,0,187
+    Colour17    REG_SZ    255,85,255
+    Colour18    REG_SZ    0,187,187
+    Colour19    REG_SZ    85,255,255
+    Colour20    REG_SZ    187,187,187
+    Colour21    REG_SZ    255,255,255
+    Wordness0    REG_SZ    0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+    Wordness32    REG_SZ    0,1,2,1,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,2,2,2,2,2,1,1,1,1,1,1
+    Wordness64    REG_SZ    1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,1,1,1,2
+    Wordness96    REG_SZ    1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,1,1,1,1
+    Wordness128    REG_SZ    1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
+    Wordness160    REG_SZ    1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
+    Wordness192    REG_SZ    2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2
+    Wordness224    REG_SZ    2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2
+    MousePaste    REG_SZ    explicit
+    CtrlShiftIns    REG_SZ    explicit
+    CtrlShiftCV    REG_SZ    none
+    PortForwardings    REG_SZ    
+    SSHManualHostKeys    REG_SZ    
+
+End of search: 290 match(es) found.
+
+
+stderr:

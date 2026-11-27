@@ -6103,6 +6103,177 @@
       ]
     },
     {
+      "id": 6082,
+      "name": "Pre-OS Boot Integrity Violation",
+      "mitre": "T1542",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6083,
+      "name": "Unverified System UEFI or BIOS Firmware Flash",
+      "mitre": "T1542.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6084,
+      "name": "Peripheral Component Firmware Modification",
+      "mitre": "T1542.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6085,
+      "name": "MBR or VBR Bootkit and TPM PCR0 Mismatch",
+      "mitre": "T1542.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6086,
+      "name": "Host or Gateway Encryption Policy Weakened",
+      "mitre": "T1600",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6087,
+      "name": "Cryptographic Key Space Reduction or Export Cipher",
+      "mitre": "T1600.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6088,
+      "name": "Hardware Cryptographic Offload or HSM Bypass",
+      "mitre": "T1600.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6089,
+      "name": "Unauthorized OS or Firmware System Image Modification",
+      "mitre": "T1601",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6090,
+      "name": "Unsigned Livepatch or System Image Patching",
+      "mitre": "T1601.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6091,
+      "name": "Unauthorized OS or Firmware Image Downgrade",
+      "mitre": "T1601.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6092,
+      "name": "Supply Chain Build or SBOM Attestation Failure",
+      "mitre": "T1195",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6093,
+      "name": "Compromised Software Dependency or Typosquatted Package",
+      "mitre": "T1195.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6094,
+      "name": "Signed Release Artifact Checksum Mismatch",
+      "mitre": "T1195.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6095,
+      "name": "Hardware Supply Chain Serial or BMC Tampering",
+      "mitre": "T1195.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6096,
+      "name": "Third-Party Vendor or MSP Trusted Relationship Abuse",
+      "mitre": "T1199",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6097,
+      "name": "Executive or Trusted Identity Impersonation",
+      "mitre": "T1656",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6098,
+      "name": "Bulk Chat Message Scraping for Embedded Credentials",
+      "mitre": "T1552.008",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6099,
+      "name": "Exfiltration Over Out-of-Band Cellular or Secondary Medium",
+      "mitre": "T1011",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6100,
+      "name": "Bulk File Exfiltration Over Bluetooth OBEX",
+      "mitre": "T1011.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
       "id": 9201,
       "name": "Office execution followed by download and scheduled task",
       "mitre": "T1053.005",
@@ -6989,21 +7160,39 @@
       "fields": [
         "log"
       ]
+    },
+    {
+      "id": 9241,
+      "name": "Compromised software dependency followed by system image modification",
+      "mitre": "T1195.001",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9241,
+      "name": "Compromised software dependency followed by system image modification",
+      "mitre": "T1601",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
     }
   ],
   "summary": {
-    "total_rules": 657,
-    "unique_techniques": 533,
+    "total_rules": 677,
+    "unique_techniques": 552,
     "total_techniques": 625,
-    "mapped_rules": 655,
+    "mapped_rules": 675,
     "unmapped_rules": 2,
     "invalid_mappings": [],
-    "covered": 405,
+    "covered": 424,
     "telemetry_only": 0,
     "neither": 0,
-    "claimed_covered": 505,
-    "test_referenced_covered": 405,
-    "validated_covered": 405,
+    "claimed_covered": 524,
+    "test_referenced_covered": 424,
+    "validated_covered": 424,
     "attack_validated": 0,
     "independently_validated_covered": 0,
     "out_of_scope": 80,
@@ -7012,17 +7201,17 @@
       "telemetry_only": 0,
       "rule_without_test": 1,
       "partial": 99,
-      "covered": 405,
-      "telemetry_unassessed": 40,
+      "covered": 424,
+      "telemetry_unassessed": 21,
       "not_applicable": 80
     },
     "by_status": {
-      "fully_covered": 405,
+      "fully_covered": 424,
       "partial": 99,
       "rule_only": 0,
       "telemetry_only": 0,
       "test_missing": 1,
-      "gap": 40,
+      "gap": 21,
       "not_applicable": 80
     },
     "by_tactic": {
@@ -7046,17 +7235,17 @@
         "total": 64,
         "out_of_scope": 0,
         "in_scope_total": 64,
-        "claimed_covered": 61,
-        "validated_covered": 53,
-        "fully_covered_percentage": 82.8
+        "claimed_covered": 62,
+        "validated_covered": 54,
+        "fully_covered_percentage": 84.4
       },
       "defense-evasion": {
         "total": 191,
         "out_of_scope": 0,
         "in_scope_total": 191,
-        "claimed_covered": 175,
-        "validated_covered": 138,
-        "fully_covered_percentage": 72.3
+        "claimed_covered": 186,
+        "validated_covered": 149,
+        "fully_covered_percentage": 78.0
       },
       "discovery": {
         "total": 46,
@@ -7078,9 +7267,9 @@
         "total": 19,
         "out_of_scope": 0,
         "in_scope_total": 19,
-        "claimed_covered": 17,
-        "validated_covered": 16,
-        "fully_covered_percentage": 84.2
+        "claimed_covered": 19,
+        "validated_covered": 18,
+        "fully_covered_percentage": 94.7
       },
       "impact": {
         "total": 27,
@@ -7094,9 +7283,9 @@
         "total": 21,
         "out_of_scope": 0,
         "in_scope_total": 21,
-        "claimed_covered": 15,
-        "validated_covered": 10,
-        "fully_covered_percentage": 47.6
+        "claimed_covered": 20,
+        "validated_covered": 15,
+        "fully_covered_percentage": 71.4
       },
       "lateral-movement": {
         "total": 23,
@@ -7110,9 +7299,9 @@
         "total": 115,
         "out_of_scope": 0,
         "in_scope_total": 115,
-        "claimed_covered": 102,
-        "validated_covered": 53,
-        "fully_covered_percentage": 46.1
+        "claimed_covered": 106,
+        "validated_covered": 57,
+        "fully_covered_percentage": 49.6
       },
       "privilege-escalation": {
         "total": 104,

@@ -169,6 +169,7 @@ def test_checked_in_correlation_rules_validate():
         9238,
         9239,
         9240,
+        9241,
     }
     by_id = {rule["id"]: rule for rule in rules}
     for rid in (9203, 9204, 9205, 9206, 9207, 9208, 9209, 9210, 9211, 9212, 9213, 9214, 9216, 9217, 9218, 9219, 9220, 9221, 9222, 9223, 9224, 9225, 9226, 9227, 9228, 9229, 9230, 9231, 9232, 9233, 9234, 9235, 9236, 9237):
@@ -291,3 +292,8 @@ def test_collection_read_then_stage_sequences_9224_9225_9226():
     signals_9240 = engine.observe_rule(6074, "RTR-01", 17120, _event("cfg_dump"), synthetic=False)
     assert [s.rule_id for s in signals_9240] == [9240]
     assert signals_9240[0].mitre == ("T1059.008", "T1602.002")
+
+    engine.observe_rule(6093, "BUILD-01", 18000, _event("dep"), synthetic=False)
+    signals_9241 = engine.observe_rule(6089, "BUILD-01", 18120, _event("img"), synthetic=False)
+    assert [s.rule_id for s in signals_9241] == [9241]
+    assert signals_9241[0].mitre == ("T1195.001", "T1601")

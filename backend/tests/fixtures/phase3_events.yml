@@ -9491,6 +9491,348 @@ events:
       TargetImage: C:\Windows\System32\RuntimeBroker.exe
       CallTrace: ntdll.dll+RtlUserThreadStart+0x21
     Message: Sanitized synthetic Windows event for rule fixture.
+  phase3.6082.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: INTEGRITY_ALERT pre_os_boot_tamper=true host=prod-node-01
+  phase3.6082.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6083.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: INTEGRITY_ALERT system_firmware_tamper=true host=prod-node-01
+  phase3.6083.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6084.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: INTEGRITY_ALERT component_firmware_tamper=true host=prod-node-01
+  phase3.6084.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6085.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: INTEGRITY_ALERT bootkit_detected=true host=prod-node-01
+  phase3.6085.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6086.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: INTEGRITY_ALERT weaken_encryption=true host=prod-node-01
+  phase3.6086.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6087.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: INTEGRITY_ALERT reduce_key_space=true host=prod-node-01
+  phase3.6087.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6088.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: INTEGRITY_ALERT disable_crypto_hw=true host=prod-node-01
+  phase3.6088.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6089.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: INTEGRITY_ALERT modify_system_image=true host=prod-node-01
+  phase3.6089.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6090.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: INTEGRITY_ALERT patch_system_image=true host=prod-node-01
+  phase3.6090.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6091.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: INTEGRITY_ALERT downgrade_system_image=true host=prod-node-01
+  phase3.6091.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6092.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: SUPPLY_CHAIN_ALERT supply_chain_compromise=true host=prod-node-01
+  phase3.6092.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6093.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: SUPPLY_CHAIN_ALERT dev_dependency_compromise=true host=prod-node-01
+  phase3.6093.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6094.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: SUPPLY_CHAIN_ALERT software_supply_chain=true host=prod-node-01
+  phase3.6094.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6095.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: SUPPLY_CHAIN_ALERT hardware_supply_chain=true host=prod-node-01
+  phase3.6095.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6096.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: SUPPLY_CHAIN_ALERT trusted_relationship_abuse=true host=prod-node-01
+  phase3.6096.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6097.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: DLP_OOB_ALERT impersonation_detected=true host=prod-node-01
+  phase3.6097.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6098.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: DLP_OOB_ALERT chat_credential_scrape=true host=prod-node-01
+  phase3.6098.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6099.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: DLP_OOB_ALERT oob_network_exfil=true host=prod-node-01
+  phase3.6099.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6100.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: DLP_OOB_ALERT bluetooth_exfil=true host=prod-node-01
+  phase3.6100.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: integrity-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
 version: 1
 description: Synthetic normalized events for Sigma unit tests, including benign 
   near misses; not attack-validation evidence.

@@ -122,3 +122,13 @@ def test_netdev_snmp_parser_and_sample_events():
     assert ev["channel"] == "firewall"
     assert "snmp_mib_dump=true" in ev["log"]
     assert len(watch_network_device_snmp.sample_events()) == 12
+
+
+def test_firmware_supplychain_dlp_parser_and_sample_events():
+    import watch_firmware_supplychain_dlp
+
+    ev = watch_firmware_supplychain_dlp.parse_integrity_line("TPM_PCR0_MISMATCH host=node1")
+    assert ev is not None
+    assert ev["channel"] == "firewall"
+    assert "bootkit_detected=true" in ev["log"]
+    assert len(watch_firmware_supplychain_dlp.sample_events()) == 19

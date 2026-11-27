@@ -352,3 +352,12 @@ rules:
     group_by: hostname
     level: 14
     mitre: [T1059.008, T1602.002]
+  - id: 9241
+    type: sequence
+    title: Compromised software dependency followed by system image modification
+    description: Correlates supply-chain dependency compromise with unauthorized OS or firmware system image modification within 20 minutes.
+    stages: [6093, 6089]
+    within_seconds: 1200
+    group_by: hostname
+    level: 15
+    mitre: [T1195.001, T1601]

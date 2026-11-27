@@ -13,7 +13,6 @@ T1003.008,/etc/passwd and /etc/shadow,credential-access,true,true,false,partial,
 T1110.004,Credential Stuffing,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Containers; Linux; Windows; macOS
 T1552.003,Bash History,credential-access,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1552.004,Private Keys,credential-access,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; Network; Windows; macOS
-T1552.008,Chat Messages,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud
 T1555.001,Keychain,credential-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1556.003,Pluggable Authentication Modules,credential-access,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1556.006,Multi-Factor Authentication,credential-access,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Cloud; Linux; Windows; macOS
@@ -35,10 +34,6 @@ T1078.003,Local Accounts,defense-evasion,true,true,false,partial,Security EventI
 T1134.003,Make and Impersonate Token,defense-evasion,true,true,false,partial,Security EventID 4688: configured but rule-incompatible; Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
 T1221,Template Injection,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
 T1222.002,Linux and Mac File and Directory Permissions Modification,defense-evasion,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
-T1542,Pre-OS Boot,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Network; Windows; macOS
-T1542.001,System Firmware,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
-T1542.002,Component Firmware,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1542.003,Bootkit,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows
 T1548,Abuse Elevation Control Mechanism,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Cloud; Linux; Windows; macOS
 T1548.001,Setuid and Setgid,defense-evasion,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1548.003,Sudo and Sudo Caching,defense-evasion,true,true,false,partial,linux-auth EventID *: not configured in selected profile,Linux; macOS
@@ -60,33 +55,19 @@ T1574.010,Services File Permissions Weakness,defense-evasion,true,true,false,par
 T1574.011,Services Registry Permissions Weakness,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
 T1574.012,COR_PROFILER,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
 T1574.013,KernelCallbackTable,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
-T1600,Weaken Encryption,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Network
-T1600.001,Reduce Key Space,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Network
-T1600.002,Disable Crypto Hardware,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Network
-T1601,Modify System Image,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Network
-T1601.001,Patch System Image,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Network
-T1601.002,Downgrade System Image,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Network
 T1647,Plist File Modification,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
-T1656,Impersonation,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
 T1053.003,Cron,execution,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1053.006,Systemd Timers,execution,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux
 T1059.002,AppleScript,execution,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1059.004,Unix Shell,execution,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1559.003,XPC Services,execution,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1569.001,Launchctl,execution,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
-T1011,Exfiltration Over Other Network Medium,exfiltration,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1011.001,Exfiltration Over Bluetooth,exfiltration,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1567,Exfiltration Over Web Service,exfiltration,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Cloud; Linux; Windows; macOS
 T1491,Defacement,impact,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Cloud; Linux; Windows; macOS
 T1491.001,Internal Defacement,impact,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Linux; Windows; macOS
 T1491.002,External Defacement,impact,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Cloud; Linux; Windows; macOS
 T1496,Resource Hijacking,impact,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Containers; Cloud; Linux; Windows; macOS
 T1133,External Remote Services,initial-access,true,true,false,partial,Security EventID 4688: configured but rule-incompatible,Containers; Linux; Windows; macOS
-T1195,Supply Chain Compromise,initial-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1195.001,Compromise Software Dependencies and Development Tools,initial-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1195.002,Compromise Software Supply Chain,initial-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1195.003,Compromise Hardware Supply Chain,initial-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
-T1199,Trusted Relationship,initial-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
 T1566,Phishing,initial-access,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Cloud; Linux; Windows; macOS
 T1566.001,Spearphishing Attachment,initial-access,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Linux; Windows; macOS
 T1566.004,Spearphishing Voice,initial-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS

@@ -111,4 +111,14 @@ def test_cloud_saas_parser_and_sample_events():
     assert ev["channel"] == "firewall"
     assert "CLOUD_AUDIT_ALERT" in ev["log"]
     assert "action=CreateAccessKey" in ev["log"]
-    assert len(watch_cloud_saas.sample_events()) == 19
+    assert len(watch_cloud_saas.sample_events()) == 27
+
+
+def test_netdev_snmp_parser_and_sample_events():
+    import watch_network_device_snmp
+
+    ev = watch_network_device_snmp.parse_netdev_line("SNMP_BULK_WALK oid=1.3.6.1.2.1 src=198.51.100.70")
+    assert ev is not None
+    assert ev["channel"] == "firewall"
+    assert "snmp_mib_dump=true" in ev["log"]
+    assert len(watch_network_device_snmp.sample_events()) == 12

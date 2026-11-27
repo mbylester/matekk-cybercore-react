@@ -5863,6 +5863,246 @@
       ]
     },
     {
+      "id": 6056,
+      "name": "Cloud Compute Infrastructure Modification",
+      "mitre": "T1578",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6057,
+      "name": "Cloud Volume or Instance Snapshot Creation",
+      "mitre": "T1578.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6058,
+      "name": "Unauthorized Cloud Compute Instance Creation",
+      "mitre": "T1578.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6059,
+      "name": "Cloud Compute Instance Deletion",
+      "mitre": "T1578.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6060,
+      "name": "Cloud Compute Instance Revert or Restore",
+      "mitre": "T1578.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6061,
+      "name": "Cloud Compute Configuration or Security Group Change",
+      "mitre": "T1578.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6062,
+      "name": "Stolen Web Session Cookie Replay",
+      "mitre": "T1550.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6063,
+      "name": "Security Alerting Suppression or Spoofing",
+      "mitre": "T1562.011",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6064,
+      "name": "Thread Execution Hijacking via Suspend and SetThreadContext",
+      "mitre": "T1055.003",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "CallTrace"
+      ]
+    },
+    {
+      "id": 6065,
+      "name": "Thread Local Storage Callback Code Injection",
+      "mitre": "T1055.005",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "CallTrace"
+      ]
+    },
+    {
+      "id": 6066,
+      "name": "Extra Window Memory Injection via SetWindowLong",
+      "mitre": "T1055.011",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "CallTrace"
+      ]
+    },
+    {
+      "id": 6067,
+      "name": "ListPlanting Injection via LVM_SETITEMPOSITION",
+      "mitre": "T1055.015",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "CallTrace"
+      ]
+    },
+    {
+      "id": 6068,
+      "name": "Exploitation of Security Software for Defense Evasion",
+      "mitre": "T1211",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "CallTrace"
+      ]
+    },
+    {
+      "id": 6069,
+      "name": "Exploitation of Authentication Service for Credentials",
+      "mitre": "T1212",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "CallTrace"
+      ]
+    },
+    {
+      "id": 6070,
+      "name": "Network Device CLI Administrative Execution",
+      "mitre": "T1059.008",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6071,
+      "name": "Network Device TACACS or RADIUS Auth Tampering",
+      "mitre": "T1556.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6072,
+      "name": "Configuration Repository Bulk Export",
+      "mitre": "T1602",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6073,
+      "name": "SNMP Bulk MIB Walk Reconnaissance",
+      "mitre": "T1602.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6074,
+      "name": "Network Device Running Configuration Dump",
+      "mitre": "T1602.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6075,
+      "name": "Network Boundary Bridging Across Segmented Interfaces",
+      "mitre": "T1599",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6076,
+      "name": "Network Address Translation Traversal Tunnel",
+      "mitre": "T1599.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6077,
+      "name": "SPAN or ERSPAN Mirror Traffic Duplication",
+      "mitre": "T1020.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6078,
+      "name": "Network Device ROMMONkit Bootloader Tampering",
+      "mitre": "T1542.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6079,
+      "name": "Network Device TFTP Boot Image Override",
+      "mitre": "T1542.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6080,
+      "name": "Command and Control Through Removable Media",
+      "mitre": "T1092",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6081,
+      "name": "Unauthorized Rogue Hardware or USB Gadget Addition",
+      "mitre": "T1200",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
       "id": 9201,
       "name": "Office execution followed by download and scheduled task",
       "mitre": "T1053.005",
@@ -6713,21 +6953,57 @@
       "fields": [
         "log"
       ]
+    },
+    {
+      "id": 9239,
+      "name": "Cloud snapshot creation followed by unauthorized instance launch",
+      "mitre": "T1578.001",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9239,
+      "name": "Cloud snapshot creation followed by unauthorized instance launch",
+      "mitre": "T1578.002",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9240,
+      "name": "Network device CLI execution followed by running configuration dump",
+      "mitre": "T1059.008",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9240,
+      "name": "Network device CLI execution followed by running configuration dump",
+      "mitre": "T1602.002",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
     }
   ],
   "summary": {
-    "total_rules": 629,
-    "unique_techniques": 507,
+    "total_rules": 657,
+    "unique_techniques": 533,
     "total_techniques": 625,
-    "mapped_rules": 627,
+    "mapped_rules": 655,
     "unmapped_rules": 2,
     "invalid_mappings": [],
-    "covered": 379,
+    "covered": 405,
     "telemetry_only": 0,
     "neither": 0,
-    "claimed_covered": 479,
-    "test_referenced_covered": 379,
-    "validated_covered": 379,
+    "claimed_covered": 505,
+    "test_referenced_covered": 405,
+    "validated_covered": 405,
     "attack_validated": 0,
     "independently_validated_covered": 0,
     "out_of_scope": 80,
@@ -6736,17 +7012,17 @@
       "telemetry_only": 0,
       "rule_without_test": 1,
       "partial": 99,
-      "covered": 379,
-      "telemetry_unassessed": 66,
+      "covered": 405,
+      "telemetry_unassessed": 40,
       "not_applicable": 80
     },
     "by_status": {
-      "fully_covered": 379,
+      "fully_covered": 405,
       "partial": 99,
       "rule_only": 0,
       "telemetry_only": 0,
       "test_missing": 1,
-      "gap": 66,
+      "gap": 40,
       "not_applicable": 80
     },
     "by_tactic": {
@@ -6754,33 +7030,33 @@
         "total": 37,
         "out_of_scope": 0,
         "in_scope_total": 37,
-        "claimed_covered": 34,
-        "validated_covered": 26,
-        "fully_covered_percentage": 70.3
+        "claimed_covered": 37,
+        "validated_covered": 29,
+        "fully_covered_percentage": 78.4
       },
       "command-and-control": {
         "total": 40,
         "out_of_scope": 0,
         "in_scope_total": 40,
-        "claimed_covered": 39,
-        "validated_covered": 38,
-        "fully_covered_percentage": 95.0
+        "claimed_covered": 40,
+        "validated_covered": 39,
+        "fully_covered_percentage": 97.5
       },
       "credential-access": {
         "total": 64,
         "out_of_scope": 0,
         "in_scope_total": 64,
-        "claimed_covered": 59,
-        "validated_covered": 51,
-        "fully_covered_percentage": 79.7
+        "claimed_covered": 61,
+        "validated_covered": 53,
+        "fully_covered_percentage": 82.8
       },
       "defense-evasion": {
         "total": 191,
         "out_of_scope": 0,
         "in_scope_total": 191,
-        "claimed_covered": 157,
-        "validated_covered": 120,
-        "fully_covered_percentage": 62.8
+        "claimed_covered": 175,
+        "validated_covered": 138,
+        "fully_covered_percentage": 72.3
       },
       "discovery": {
         "total": 46,
@@ -6794,17 +7070,17 @@
         "total": 36,
         "out_of_scope": 0,
         "in_scope_total": 36,
-        "claimed_covered": 32,
-        "validated_covered": 29,
-        "fully_covered_percentage": 80.6
+        "claimed_covered": 33,
+        "validated_covered": 30,
+        "fully_covered_percentage": 83.3
       },
       "exfiltration": {
         "total": 19,
         "out_of_scope": 0,
         "in_scope_total": 19,
-        "claimed_covered": 16,
-        "validated_covered": 15,
-        "fully_covered_percentage": 78.9
+        "claimed_covered": 17,
+        "validated_covered": 16,
+        "fully_covered_percentage": 84.2
       },
       "impact": {
         "total": 27,
@@ -6818,33 +7094,33 @@
         "total": 21,
         "out_of_scope": 0,
         "in_scope_total": 21,
-        "claimed_covered": 14,
-        "validated_covered": 9,
-        "fully_covered_percentage": 42.9
+        "claimed_covered": 15,
+        "validated_covered": 10,
+        "fully_covered_percentage": 47.6
       },
       "lateral-movement": {
         "total": 23,
         "out_of_scope": 0,
         "in_scope_total": 23,
-        "claimed_covered": 22,
-        "validated_covered": 20,
-        "fully_covered_percentage": 87.0
+        "claimed_covered": 23,
+        "validated_covered": 21,
+        "fully_covered_percentage": 91.3
       },
       "persistence": {
         "total": 115,
         "out_of_scope": 0,
         "in_scope_total": 115,
-        "claimed_covered": 99,
-        "validated_covered": 50,
-        "fully_covered_percentage": 43.5
+        "claimed_covered": 102,
+        "validated_covered": 53,
+        "fully_covered_percentage": 46.1
       },
       "privilege-escalation": {
         "total": 104,
         "out_of_scope": 0,
         "in_scope_total": 104,
-        "claimed_covered": 90,
-        "validated_covered": 44,
-        "fully_covered_percentage": 42.3
+        "claimed_covered": 94,
+        "validated_covered": 48,
+        "fully_covered_percentage": 46.2
       },
       "reconnaissance": {
         "total": 44,

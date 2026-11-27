@@ -8999,6 +8999,498 @@ events:
     channel: firewall
     hostname: cloud-collector
     log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6056.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: CLOUD_AUDIT_ALERT modify_compute_infra=true src_ip=198.51.100.70
+  phase3.6056.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6057.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: CLOUD_AUDIT_ALERT action=CreateSnapshot src_ip=198.51.100.70
+  phase3.6057.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6058.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: CLOUD_AUDIT_ALERT action=RunInstances src_ip=198.51.100.70
+  phase3.6058.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6059.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: CLOUD_AUDIT_ALERT action=TerminateInstances src_ip=198.51.100.70
+  phase3.6059.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6060.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: CLOUD_AUDIT_ALERT action=RestoreFromSnapshot src_ip=198.51.100.70
+  phase3.6060.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6061.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: CLOUD_AUDIT_ALERT action=ModifyInstanceAttribute src_ip=198.51.100.70
+  phase3.6061.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6062.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: SAAS_AUDIT_ALERT cookie_replay=true src_ip=198.51.100.70
+  phase3.6062.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6063.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: CLOUD_AUDIT_ALERT spoof_security_alert=true src_ip=198.51.100.70
+  phase3.6063.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6070.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: NETDEV_SYSLOG_ALERT netdev_cli_exec=true src_ip=198.51.100.70
+  phase3.6070.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6071.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: NETDEV_SYSLOG_ALERT netdev_auth_tamper=true src_ip=198.51.100.70
+  phase3.6071.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6072.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: NETDEV_SYSLOG_ALERT config_repo_dump=true src_ip=198.51.100.70
+  phase3.6072.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6073.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: NETDEV_SYSLOG_ALERT snmp_mib_dump=true src_ip=198.51.100.70
+  phase3.6073.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6074.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: NETDEV_SYSLOG_ALERT netdev_config_dump=true src_ip=198.51.100.70
+  phase3.6074.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6075.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: NETDEV_SYSLOG_ALERT network_boundary_bridging=true src_ip=198.51.100.70
+  phase3.6075.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6076.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: NETDEV_SYSLOG_ALERT nat_traversal_abuse=true src_ip=198.51.100.70
+  phase3.6076.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6077.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: NETDEV_SYSLOG_ALERT traffic_duplication=true src_ip=198.51.100.70
+  phase3.6077.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6078.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: NETDEV_SYSLOG_ALERT rommonkit_boot=true src_ip=198.51.100.70
+  phase3.6078.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6079.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: NETDEV_SYSLOG_ALERT tftp_boot_override=true src_ip=198.51.100.70
+  phase3.6079.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6080.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: NETDEV_SYSLOG_ALERT removable_media_c2=true src_ip=198.51.100.70
+  phase3.6080.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6081.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: NETDEV_SYSLOG_ALERT rogue_hardware_added=true src_ip=198.51.100.70
+  phase3.6081.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: netdev-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6064.positive:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Microsoft-Windows-Sysmon/Operational
+    EventID: '8'
+    hostname: WKSTN-INJ
+    EventData:
+      SourceImage: C:\Users\Public\loader.exe
+      TargetImage: C:\Windows\System32\svchost.exe
+      CallTrace: ntdll.dll+SetThreadContext+0x1a
+    Message: Sanitized synthetic Windows event for rule fixture.
+  phase3.6064.negative:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Microsoft-Windows-Sysmon/Operational
+    EventID: '8'
+    hostname: WKSTN-INJ
+    EventData:
+      SourceImage: C:\Windows\System32\svchost.exe
+      TargetImage: C:\Windows\System32\RuntimeBroker.exe
+      CallTrace: ntdll.dll+RtlUserThreadStart+0x21
+    Message: Sanitized synthetic Windows event for rule fixture.
+  phase3.6065.positive:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Microsoft-Windows-Sysmon/Operational
+    EventID: '8'
+    hostname: WKSTN-INJ
+    EventData:
+      SourceImage: C:\Users\Public\loader.exe
+      TargetImage: C:\Windows\System32\svchost.exe
+      CallTrace: ntdll.dll+TlsCallback+0x1a
+    Message: Sanitized synthetic Windows event for rule fixture.
+  phase3.6065.negative:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Microsoft-Windows-Sysmon/Operational
+    EventID: '8'
+    hostname: WKSTN-INJ
+    EventData:
+      SourceImage: C:\Windows\System32\svchost.exe
+      TargetImage: C:\Windows\System32\RuntimeBroker.exe
+      CallTrace: ntdll.dll+RtlUserThreadStart+0x21
+    Message: Sanitized synthetic Windows event for rule fixture.
+  phase3.6066.positive:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Microsoft-Windows-Sysmon/Operational
+    EventID: '8'
+    hostname: WKSTN-INJ
+    EventData:
+      SourceImage: C:\Users\Public\loader.exe
+      TargetImage: C:\Windows\System32\svchost.exe
+      CallTrace: ntdll.dll+SetWindowLong+0x1a
+    Message: Sanitized synthetic Windows event for rule fixture.
+  phase3.6066.negative:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Microsoft-Windows-Sysmon/Operational
+    EventID: '8'
+    hostname: WKSTN-INJ
+    EventData:
+      SourceImage: C:\Windows\System32\svchost.exe
+      TargetImage: C:\Windows\System32\RuntimeBroker.exe
+      CallTrace: ntdll.dll+RtlUserThreadStart+0x21
+    Message: Sanitized synthetic Windows event for rule fixture.
+  phase3.6067.positive:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Microsoft-Windows-Sysmon/Operational
+    EventID: '8'
+    hostname: WKSTN-INJ
+    EventData:
+      SourceImage: C:\Users\Public\loader.exe
+      TargetImage: C:\Windows\System32\svchost.exe
+      CallTrace: ntdll.dll+ListPlanting+0x1a
+    Message: Sanitized synthetic Windows event for rule fixture.
+  phase3.6067.negative:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Microsoft-Windows-Sysmon/Operational
+    EventID: '8'
+    hostname: WKSTN-INJ
+    EventData:
+      SourceImage: C:\Windows\System32\svchost.exe
+      TargetImage: C:\Windows\System32\RuntimeBroker.exe
+      CallTrace: ntdll.dll+RtlUserThreadStart+0x21
+    Message: Sanitized synthetic Windows event for rule fixture.
+  phase3.6068.positive:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Microsoft-Windows-Sysmon/Operational
+    EventID: '10'
+    hostname: WKSTN-INJ
+    EventData:
+      SourceImage: C:\Users\Public\loader.exe
+      TargetImage: C:\Windows\System32\svchost.exe
+      CallTrace: ntdll.dll+exploit_evasion+0x1a
+    Message: Sanitized synthetic Windows event for rule fixture.
+  phase3.6068.negative:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Microsoft-Windows-Sysmon/Operational
+    EventID: '10'
+    hostname: WKSTN-INJ
+    EventData:
+      SourceImage: C:\Windows\System32\svchost.exe
+      TargetImage: C:\Windows\System32\RuntimeBroker.exe
+      CallTrace: ntdll.dll+RtlUserThreadStart+0x21
+    Message: Sanitized synthetic Windows event for rule fixture.
+  phase3.6069.positive:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Microsoft-Windows-Sysmon/Operational
+    EventID: '10'
+    hostname: WKSTN-INJ
+    EventData:
+      SourceImage: C:\Users\Public\loader.exe
+      TargetImage: C:\Windows\System32\svchost.exe
+      CallTrace: ntdll.dll+exploit_cred+0x1a
+    Message: Sanitized synthetic Windows event for rule fixture.
+  phase3.6069.negative:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Microsoft-Windows-Sysmon/Operational
+    EventID: '10'
+    hostname: WKSTN-INJ
+    EventData:
+      SourceImage: C:\Windows\System32\svchost.exe
+      TargetImage: C:\Windows\System32\RuntimeBroker.exe
+      CallTrace: ntdll.dll+RtlUserThreadStart+0x21
+    Message: Sanitized synthetic Windows event for rule fixture.
 version: 1
 description: Synthetic normalized events for Sigma unit tests, including benign 
   near misses; not attack-validation evidence.

@@ -4720,3 +4720,237 @@ techniques:
   - channel: firewall
     event_ids:
     - '*'
+- id: T1578
+  name: Modify Cloud Compute Infrastructure
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1578.001
+  name: Create Snapshot
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1578.002
+  name: Create Cloud Instance
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1578.003
+  name: Delete Cloud Instance
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1578.004
+  name: Revert Cloud Instance
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1578.005
+  name: Modify Cloud Compute Configurations
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1550.004
+  name: Web Session Cookie
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1562.011
+  name: Spoof Security Alerting
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1055.003
+  name: Thread Execution Hijacking
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '8'
+- id: T1055.005
+  name: Thread Local Storage
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '8'
+- id: T1055.011
+  name: Extra Window Memory Injection
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '8'
+- id: T1055.015
+  name: ListPlanting
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '8'
+- id: T1211
+  name: Exploitation for Defense Evasion
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '10'
+- id: T1212
+  name: Exploitation for Credential Access
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '10'
+- id: T1059.008
+  name: Network Device CLI
+  tactic: execution
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1556.004
+  name: Network Device Authentication
+  tactic: credential-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1602
+  name: Data from Configuration Repository
+  tactic: collection
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1602.001
+  name: SNMP (MIB Dump)
+  tactic: collection
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1602.002
+  name: Network Device Configuration Dump
+  tactic: collection
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1599
+  name: Network Boundary Bridging
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1599.001
+  name: Network Address Translation Traversal
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1020.001
+  name: Traffic Duplication
+  tactic: exfiltration
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1542.004
+  name: ROMMONkit
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1542.005
+  name: TFTP Boot
+  tactic: defense-evasion
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1092
+  name: Communication Through Removable Media
+  tactic: command-and-control
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1200
+  name: Hardware Additions
+  tactic: initial-access
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'

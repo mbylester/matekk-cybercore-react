@@ -334,3 +334,21 @@ rules:
     group_by: hostname
     level: 14
     mitre: [T1098.001, T1651]
+  - id: 9239
+    type: sequence
+    title: Cloud snapshot creation followed by unauthorized instance launch
+    description: Correlates cloud volume/instance snapshot creation with new cloud compute instance launch within 20 minutes.
+    stages: [6057, 6058]
+    within_seconds: 1200
+    group_by: hostname
+    level: 13
+    mitre: [T1578.001, T1578.002]
+  - id: 9240
+    type: sequence
+    title: Network device CLI execution followed by running configuration dump
+    description: Correlates administrative CLI execution on a network device with configuration dump within 20 minutes.
+    stages: [6070, 6074]
+    within_seconds: 1200
+    group_by: hostname
+    level: 14
+    mitre: [T1059.008, T1602.002]

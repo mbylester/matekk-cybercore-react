@@ -38,6 +38,11 @@ CLOUD_ACTION_TAGS: dict[str, tuple[str, str]] = {
     "StartSession": ("T1021.007", "action=StartSession"),
     "SendSSHPublicKey": ("T1021.008", "action=SendSSHPublicKey"),
     "AssumeRole": ("T1548.005", "action=AssumeRole"),
+    "CreateSnapshot": ("T1578.001", "action=CreateSnapshot"),
+    "RunInstances": ("T1578.002", "action=RunInstances"),
+    "TerminateInstances": ("T1578.003", "action=TerminateInstances"),
+    "RestoreFromSnapshot": ("T1578.004", "action=RestoreFromSnapshot"),
+    "ModifyInstanceAttribute": ("T1578.005", "action=ModifyInstanceAttribute"),
 }
 
 
@@ -70,6 +75,12 @@ def parse_cloud_audit_line(line: str, hostname: str = "cloud-collector") -> dict
         msg = f"SAAS_AUDIT_ALERT app=github repo_clone_burst=true actor={actor} src_ip={src_ip}"
     elif obj.get("forged_saml_assertion"):
         msg = f"SAAS_AUDIT_ALERT forged_saml_assertion=true actor={actor} src_ip={src_ip}"
+    elif obj.get("modify_compute_infra"):
+        msg = f"CLOUD_AUDIT_ALERT modify_compute_infra=true actor={actor} region={region} src_ip={src_ip}"
+    elif obj.get("cookie_replay"):
+        msg = f"SAAS_AUDIT_ALERT cookie_replay=true actor={actor} src_ip={src_ip}"
+    elif obj.get("spoof_security_alert"):
+        msg = f"CLOUD_AUDIT_ALERT spoof_security_alert=true actor={actor} region={region} src_ip={src_ip}"
     else:
         return None
 
@@ -108,6 +119,14 @@ def sample_events() -> list[dict[str, Any]]:
         "SAAS_AUDIT_ALERT app=confluence bulk_export=true space=SECOPS actor=jdoe@corp.local src_ip=198.51.100.57",
         "SAAS_AUDIT_ALERT app=github repo_clone_burst=true count=34 actor=deploy-token src_ip=198.51.100.58",
         "SAAS_AUDIT_ALERT forged_saml_assertion=true issuer=sts.corp.local actor=admin@corp.local src_ip=198.51.100.59",
+        "CLOUD_AUDIT_ALERT modify_compute_infra=true resource=ec2-prod actor=unknown-admin src_ip=198.51.100.60",
+        "CLOUD_AUDIT_ALERT action=CreateSnapshot volume=vol-0123abcd src_ip=198.51.100.60",
+        "CLOUD_AUDIT_ALERT action=RunInstances image=ami-rogue-01 count=4 src_ip=198.51.100.60",
+        "CLOUD_AUDIT_ALERT action=TerminateInstances instance=i-prod-db01 src_ip=198.51.100.60",
+        "CLOUD_AUDIT_ALERT action=RestoreFromSnapshot snapshot=snap-0999 src_ip=198.51.100.60",
+        "CLOUD_AUDIT_ALERT action=ModifyInstanceAttribute disableApiTermination=false src_ip=198.51.100.60",
+        "SAAS_AUDIT_ALERT cookie_replay=true session_id=sess-9981 src_ip=198.51.100.61",
+        "CLOUD_AUDIT_ALERT spoof_security_alert=true detector=guardduty-suppressed src_ip=198.51.100.61",
     ]
     return [
         {

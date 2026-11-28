@@ -1,0 +1,15 @@
+[Unit]
+Description=CyberCore Falco eBPF Watcher
+After=network-online.target falco.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/cybercore/collectors.env
+WorkingDirectory=/opt/cybercore
+ExecStart=/usr/bin/python3 /opt/cybercore/collector/watch_falco.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,42 @@
+title: Abused Software Deployment Tool Spawning Shell
+id: 60050000-0000-4000-8000-000000006005
+rule_id: 6005
+description: Detects Software Deployment Tools (T1072) from live CyberCore endpoint/AD/M365 telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1072/
+falsepositives:
+- Authorized administrative or testing activity matching the telemetry pattern.
+tags:
+- attack.t1072
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: DEPLOY_TOOL_EXEC
+  selection_ind:
+    log|contains: unexpected_shell_spawn=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1072
+  name: Software Deployment Tools
+required_fields:
+- log
+severity_rationale:
+- 'Software Deployment Tools (T1072) indicates active adversarial tradecraft.'
+benign_explanations:
+- Authorized red-team or administrative maintenance.
+tuning:
+- Exclude approved maintenance hosts or authorized testing tools.
+known_evasions:
+- Low-and-slow execution below detection thresholds.
+test_events:
+  positive: phase3.6005.positive
+  negative: phase3.6005.negative
+confidence_rationale: 'High precision when paired with structured endpoint/AD telemetry markers.'

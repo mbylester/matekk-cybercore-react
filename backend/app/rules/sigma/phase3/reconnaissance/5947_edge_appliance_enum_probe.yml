@@ -1,0 +1,42 @@
+title: External Firewall or VPN Appliance Enumeration Probe
+id: 59470000-0000-4000-8000-000000005947
+rule_id: 5947
+description: Detects non-allowlisted external probing targeting VPN portals, firewall management interfaces, or WAF endpoints.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1590/006/
+falsepositives:
+- Authorized external penetration testing or red-team exercises.
+tags:
+- attack.t1590.006
+level: medium
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_probe:
+    log|contains: APPLIANCE_ENUM_PROBE
+  selection_untrusted:
+    log|contains: allowlisted=false
+  condition: selection_probe and selection_untrusted
+mitre:
+  id: T1590.006
+  name: Network Security Appliances
+required_fields:
+- log
+severity_rationale:
+- Targeted probing of SSL-VPN and firewall management endpoints often precedes edge-appliance CVE exploitation.
+benign_explanations:
+- Scheduled external vulnerability scans.
+tuning:
+- Allowlist authorized scanner and monitoring IPs.
+known_evasions:
+- Low-rate probing distributed across residential proxies.
+test_events:
+  positive: phase3.5947.positive
+  negative: phase3.5947.negative
+confidence_rationale: 'High precision on targeted VPN/firewall management path probing.'

@@ -45,6 +45,14 @@ pipeline:
       storage.type: filesystem
 
     - name: winevtlog
+      tag: windows.codeintegrity
+      channels: Microsoft-Windows-CodeIntegrity/Operational
+      interval_sec: 1
+      db: codeintegrity-lab.sqlite
+      read_existing_events: false
+      storage.type: filesystem
+
+    - name: winevtlog
       tag: windows.wmi
       channels: Microsoft-Windows-WMI-Activity/Operational
       interval_sec: 1
@@ -72,7 +80,12 @@ pipeline:
     - name: grep
       match: windows.sysmon
       regex:
-        - EventID ^(1|3|7|8|10|11|12|13|14|22)$
+        - EventID ^(1|3|6|7|8|10|11|12|13|14|22|25)$
+
+    - name: grep
+      match: windows.codeintegrity
+      regex:
+        - EventID ^(3076|3077)$
 
     - name: grep
       match: windows.security

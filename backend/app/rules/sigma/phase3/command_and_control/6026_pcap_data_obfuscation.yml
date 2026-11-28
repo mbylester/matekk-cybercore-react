@@ -1,0 +1,42 @@
+title: PCAP High-Entropy Obfuscated C2 Payload
+id: 60260000-0000-4000-8000-000000006026
+rule_id: 6026
+description: Detects Data Obfuscation (T1001) from Full PCAP, mitmproxy inline TLS, ModSecurity WAF, and DB audit telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1001/
+falsepositives:
+- Authorized penetration testing or synthetic canary traffic.
+tags:
+- attack.t1001
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: PCAP_ENTROPY_ALERT
+  selection_ind:
+    log|contains: high_entropy_c2=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1001
+  name: Data Obfuscation
+required_fields:
+- log
+severity_rationale:
+- 'Data Obfuscation (T1001) indicates active payload obfuscation, in-flight injection, or integrity tampering.'
+benign_explanations:
+- Authorized red-team or QA testing against ModSecurity/mitmproxy.
+tuning:
+- Exclude approved QA/scanner IPs.
+known_evasions:
+- Low-volume steganography below entropy thresholds.
+test_events:
+  positive: phase3.6026.positive
+  negative: phase3.6026.negative
+confidence_rationale: 'High precision on ModSecurity CRS, mitmproxy, and PCAP entropy detections.'

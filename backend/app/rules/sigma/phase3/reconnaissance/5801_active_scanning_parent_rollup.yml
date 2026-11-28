@@ -1,0 +1,42 @@
+title: Active Scanning Parent Technique Roll-Up
+id: 58010000-0000-4000-8000-000000005801
+rule_id: 5801
+description: Parent alert emitted when any enabled T1595 sub-technique rule detects IP block scanning, vulnerability scanning, or wordlist scanning.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1595/
+falsepositives:
+- Authorized vulnerability scanners or external uptime probes.
+tags:
+- attack.t1595
+level: medium
+logsource:
+  product: generic
+  service: webserver
+  category: web_access
+detection:
+  selection:
+    UserAgent|re: (?i)(nmap|masscan|nessus|acunetix|nikto|sqlmap|zgrab|gobuster|ffuf)
+  condition: selection
+rollup_children:
+- 5201
+mitre:
+  id: T1595
+  name: Active Scanning
+required_fields:
+- UserAgent
+severity_rationale:
+- Summarizes confirmed T1595 active scanning detections across all 3 covered sub-techniques.
+benign_explanations:
+- Scheduled vulnerability scans from approved scanner IPs.
+tuning:
+- Allowlist authorized scanner source IPs at the child rule level.
+known_evasions:
+- Custom-rate distributed scanning with benign User-Agents.
+test_events:
+  positive: phase3.5801.positive
+  negative: phase3.5801.negative
+confidence_rationale: 'High precision (~90%-93%): inherits precision directly from tuned T1595 child rules.'

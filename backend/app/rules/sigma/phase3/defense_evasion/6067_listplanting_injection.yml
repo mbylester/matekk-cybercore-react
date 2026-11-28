@@ -1,0 +1,45 @@
+title: ListPlanting Injection via LVM_SETITEMPOSITION
+id: 60670000-0000-4000-8000-000000006067
+rule_id: 6067
+description: Detects ListPlanting (T1055.015) via Windows Sysmon telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1055/015/
+falsepositives:
+- Legitimate accessibility tools, debuggers, or EDR hooks.
+tags:
+- attack.t1055.015
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: create_remote_thread
+detection:
+  selection_eid:
+    EventID: '8'
+  selection_ind:
+    CallTrace|contains: ListPlanting
+  condition: selection_eid and selection_ind
+mitre:
+  id: T1055.015
+  name: ListPlanting
+required_fields:
+- EventID
+- CallTrace
+severity_rationale:
+- ListPlanting (T1055.015) indicates advanced in-memory injection or local 
+  exploitation.
+benign_explanations:
+- Signed vendor diagnostic or accessibility software.
+tuning:
+- Exclude signed EDR and debugger binaries.
+known_evasions:
+- Direct syscall invocation bypassing user-mode hooks.
+test_events:
+  positive: phase3.6067.positive
+  negative: phase3.6067.negative
+confidence_rationale: High precision on Sysmon EventID 8/10 injection and 
+  exploit telemetry.

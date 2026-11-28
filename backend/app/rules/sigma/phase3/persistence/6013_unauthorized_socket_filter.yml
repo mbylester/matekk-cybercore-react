@@ -1,0 +1,42 @@
+title: Unauthorized eBPF or Raw-Socket Packet Filter Loaded
+id: 60130000-0000-4000-8000-000000006013
+rule_id: 6013
+description: Detects Socket Filters (T1205.002) from live CyberCore endpoint/AD/M365 telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1205/002/
+falsepositives:
+- Authorized administrative or testing activity matching the telemetry pattern.
+tags:
+- attack.t1205.002
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: SOCKET_FILTER_LOAD
+  selection_ind:
+    log|contains: unauthorized_bpf=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1205.002
+  name: Socket Filters
+required_fields:
+- log
+severity_rationale:
+- 'Socket Filters (T1205.002) indicates active adversarial tradecraft.'
+benign_explanations:
+- Authorized red-team or administrative maintenance.
+tuning:
+- Exclude approved maintenance hosts or authorized testing tools.
+known_evasions:
+- Low-and-slow execution below detection thresholds.
+test_events:
+  positive: phase3.6013.positive
+  negative: phase3.6013.negative
+confidence_rationale: 'High precision when paired with structured endpoint/AD telemetry markers.'

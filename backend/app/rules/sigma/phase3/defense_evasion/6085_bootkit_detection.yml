@@ -1,0 +1,45 @@
+title: MBR or VBR Bootkit and TPM PCR0 Mismatch
+id: 60850000-0000-4000-8000-000000006085
+rule_id: 6085
+description: Detects Bootkit (T1542.003) from firmware/TPM, supply-chain SBOM, 
+  and DLP/OOB telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1542/003/
+falsepositives:
+- Authorized BIOS/firmware updates or approved CI/CD rebuilds.
+tags:
+- attack.t1542.003
+level: critical
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: INTEGRITY_ALERT
+  selection_ind:
+    log|contains: bootkit_detected=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1542.003
+  name: Bootkit
+required_fields:
+- log
+severity_rationale:
+- Bootkit (T1542.003) indicates firmware, supply-chain, or out-of-band 
+  exfiltration risk.
+benign_explanations:
+- Approved vendor maintenance or scheduled image upgrade.
+tuning:
+- Exclude signed vendor maintenance windows.
+known_evasions:
+- Offline flashing without host telemetry.
+test_events:
+  positive: phase3.6085.positive
+  negative: phase3.6085.negative
+confidence_rationale: High precision on structured integrity, SBOM, and DLP 
+  alert tokens.

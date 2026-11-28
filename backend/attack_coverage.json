@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-14",
+  "generated_at": "2026-11-27",
   "attack_version": "16",
   "domain": "enterprise-attack",
   "description": "Rule mappings from the live rule catalog. Coverage state also requires referenced tests and configured collector telemetry.",
@@ -3011,6 +3011,3422 @@
       ]
     },
     {
+      "id": 5758,
+      "name": "Hijack Execution Flow Parent Technique Roll-Up",
+      "mitre": "T1574",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5759,
+      "name": "Boot or Logon Initialization Scripts Parent Technique Roll-Up",
+      "mitre": "T1037",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5760,
+      "name": "Create Account Parent Technique Roll-Up",
+      "mitre": "T1136",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5761,
+      "name": "Office Application Startup Parent Technique Roll-Up",
+      "mitre": "T1137",
+      "source": "windows fim",
+      "fields": [
+        "EventID",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 5762,
+      "name": "Server Software Component Parent Technique Roll-Up",
+      "mitre": "T1505",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "ParentImage",
+        "Image"
+      ]
+    },
+    {
+      "id": 5763,
+      "name": "Create or Modify System Process Parent Technique Roll-Up",
+      "mitre": "T1543",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject",
+        "Details"
+      ]
+    },
+    {
+      "id": 5764,
+      "name": "Event Triggered Execution Parent Technique Roll-Up",
+      "mitre": "T1546",
+      "source": "windows fim",
+      "fields": [
+        "EventID",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 5765,
+      "name": "Boot or Logon Autostart Execution Parent Technique Roll-Up",
+      "mitre": "T1547",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5766,
+      "name": "Process Argument Spoofing / Tampering (Sysmon 25)",
+      "mitre": "T1564.010",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5767,
+      "name": "Untrusted Kernel Driver Load (Sysmon 6)",
+      "mitre": "T1014",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ImageLoaded"
+      ]
+    },
+    {
+      "id": 5768,
+      "name": "KernelCallbackTable GUI Process Memory Write (Sysmon 10)",
+      "mitre": "T1574.013",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetImage",
+        "SourceImage",
+        "GrantedAccess"
+      ]
+    },
+    {
+      "id": 5769,
+      "name": "Make and Impersonate Token Abuse (LogonType 9 / Explicit Creds)",
+      "mitre": "T1134.003",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ProcessName"
+      ]
+    },
+    {
+      "id": 5770,
+      "name": "Scripted Archive Staging in User-Writable Directory",
+      "mitre": "T1560.002",
+      "source": "windows fim",
+      "fields": [
+        "EventID",
+        "Image",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 5771,
+      "name": "Outbound Network Connection from Scripting Engine or Curl",
+      "mitre": "T1041",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "Image",
+        "DestinationIp"
+      ]
+    },
+    {
+      "id": 5772,
+      "name": "Remote Service Session Hijacking Parent Technique Roll-Up",
+      "mitre": "T1563",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5773,
+      "name": "Indicator Blocking via ETW, Audit Policy, or Trace Stopping",
+      "mitre": "T1562.006",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5774,
+      "name": "Suspicious Forced System Shutdown or Reboot",
+      "mitre": "T1529",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine",
+        "ParentImage"
+      ]
+    },
+    {
+      "id": 5775,
+      "name": "Clear Persistence Artifacts (Tasks, Services, or Run Keys)",
+      "mitre": "T1070.009",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine",
+        "ParentImage"
+      ]
+    },
+    {
+      "id": 5776,
+      "name": "VNC Execution from Untrusted Path or Suspicious Parent",
+      "mitre": "T1021.005",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5777,
+      "name": "Headless Virtual Machine or WSL Instance Evasion",
+      "mitre": "T1564.006",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5778,
+      "name": "Hidden File System / Loopback or VHD Mount from Untrusted Path",
+      "mitre": "T1564.005",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5779,
+      "name": "PATH Environment Variable Hijack via Registry or setx",
+      "mitre": "T1574.007",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject",
+        "Details"
+      ]
+    },
+    {
+      "id": 5780,
+      "name": "Service Binary Overwrite in Program Files by Non-Installer",
+      "mitre": "T1574.010",
+      "source": "windows fim",
+      "fields": [
+        "EventID",
+        "Image",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 5781,
+      "name": "Search Order Hijack Binary Dropped or Loaded from Writable Directory",
+      "mitre": "T1574.008",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ImageLoaded"
+      ]
+    },
+    {
+      "id": 5782,
+      "name": "Internal Defacement via Desktop Wallpaper or Web Root Modification",
+      "mitre": "T1491.001",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5783,
+      "name": "External Website Defacement Integrity Hash Mismatch",
+      "mitre": "T1491.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5784,
+      "name": "Defacement Parent Technique Roll-Up",
+      "mitre": "T1491",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject",
+        "Image"
+      ]
+    },
+    {
+      "id": 5785,
+      "name": "Clear Mailbox Data via Exchange or Workspace Audit Log",
+      "mitre": "T1070.008",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5786,
+      "name": "Email Hiding Inbox Rules via Exchange or Workspace Audit Log",
+      "mitre": "T1564.008",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5787,
+      "name": "Outlook Forms Persistence via Office Registry or Exchange Audit",
+      "mitre": "T1137.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5788,
+      "name": "Malicious Outlook Rules Persistence (Client/Audit)",
+      "mitre": "T1137.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5789,
+      "name": "Exchange Transport Agent Installation Persistence",
+      "mitre": "T1505.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5790,
+      "name": "Parent PID Spoofing (EDR Creator Mismatch or Impossible Parent)",
+      "mitre": "T1134.004",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "ParentImage"
+      ]
+    },
+    {
+      "id": 5791,
+      "name": "Custom Archive or Encrypted Blob Staging in User-Writable Path",
+      "mitre": "T1560.003",
+      "source": "windows fim",
+      "fields": [
+        "EventID",
+        "Image",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 5792,
+      "name": "Windows Network Provider DLL Registry Persistence",
+      "mitre": "T1556.008",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5793,
+      "name": "PubPrn.vbs System Script Proxy Execution",
+      "mitre": "T1216.001",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5794,
+      "name": "Verclsid.exe COM Object Proxy Execution",
+      "mitre": "T1218.012",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5795,
+      "name": "Active Directory Group Policy Object (GPO) Abuse",
+      "mitre": "T1484.001",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5796,
+      "name": "DLL Side-Loading from User-Writable Directory (Sysmon 7)",
+      "mitre": "T1574.002",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "Image",
+        "ImageLoaded"
+      ]
+    },
+    {
+      "id": 5797,
+      "name": "Office Application Outbound Template Injection Connection (Sysmon 3)",
+      "mitre": "T1221",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "Image",
+        "DestinationIp"
+      ]
+    },
+    {
+      "id": 5798,
+      "name": "OS Credential Dumping Parent Technique Roll-Up",
+      "mitre": "T1003",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5799,
+      "name": "Brute Force Parent Technique Roll-Up",
+      "mitre": "T1110",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5800,
+      "name": "Steal or Forge Kerberos Tickets Parent Technique Roll-Up",
+      "mitre": "T1558",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5801,
+      "name": "Active Scanning Parent Technique Roll-Up",
+      "mitre": "T1595",
+      "source": "generic log",
+      "fields": [
+        "UserAgent"
+      ]
+    },
+    {
+      "id": 5802,
+      "name": "Indicator Removal Parent Technique Roll-Up",
+      "mitre": "T1070",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5803,
+      "name": "Impair Defenses Parent Technique Roll-Up",
+      "mitre": "T1562",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5804,
+      "name": "Hide Artifacts Parent Technique Roll-Up",
+      "mitre": "T1564",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5805,
+      "name": "Unsecured Credentials Parent Technique Roll-Up",
+      "mitre": "T1552",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5806,
+      "name": "Subvert Trust Controls Parent Technique Roll-Up",
+      "mitre": "T1553",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5807,
+      "name": "Modify Authentication Process Parent Technique Roll-Up",
+      "mitre": "T1556",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5808,
+      "name": "Use Alternate Authentication Material Parent Technique Roll-Up",
+      "mitre": "T1550",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5809,
+      "name": "Permission Groups Discovery Parent Technique Roll-Up",
+      "mitre": "T1069",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5810,
+      "name": "User Execution Parent Technique Roll-Up",
+      "mitre": "T1204",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "ParentImage",
+        "Image"
+      ]
+    },
+    {
+      "id": 5811,
+      "name": "Phishing Parent Technique Roll-Up",
+      "mitre": "T1566",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5812,
+      "name": "Credentials from Password Stores Parent Technique Roll-Up",
+      "mitre": "T1555",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5813,
+      "name": "System Script Proxy Execution Parent Technique Roll-Up",
+      "mitre": "T1216",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5814,
+      "name": "Domain Policy Modification Parent Technique Roll-Up",
+      "mitre": "T1484",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5815,
+      "name": "System Services Parent Technique Roll-Up",
+      "mitre": "T1569",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5816,
+      "name": "Double File Extension Masquerading Execution",
+      "mitre": "T1036.007",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5817,
+      "name": "Process Hollowing Detection via Sysmon ProcessTampering",
+      "mitre": "T1055.012",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5818,
+      "name": "Exfiltration Over Webhook Services (Discord / Telegram / Slack)",
+      "mitre": "T1567.004",
+      "source": "windows log",
+      "fields": [
+        "EventID"
+      ]
+    },
+    {
+      "id": 5819,
+      "name": "Exfiltration to Text Storage Sites (Pastebin / Transfer.sh / Gist)",
+      "mitre": "T1567.003",
+      "source": "windows log",
+      "fields": [
+        "EventID"
+      ]
+    },
+    {
+      "id": 5820,
+      "name": "Microsoft Office DDEAUTO / Dynamic Data Exchange Execution",
+      "mitre": "T1559.002",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5821,
+      "name": "Active Directory Domain Trust Modification",
+      "mitre": "T1484.002",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5822,
+      "name": "Active Directory Reversible Password Encryption Enabled",
+      "mitre": "T1556.005",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5823,
+      "name": "Rename or Copy System Utilities to User-Writable Path",
+      "mitre": "T1036.003",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5824,
+      "name": "Asynchronous Procedure Call (APC) Process Injection (Sysmon 10)",
+      "mitre": "T1055.004",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "CallTrace",
+        "SourceImage"
+      ]
+    },
+    {
+      "id": 5825,
+      "name": "Windows File and Directory Permissions Modification (icacls / takeown)",
+      "mitre": "T1222.001",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5826,
+      "name": "Linux File and Directory Permissions Modification in Staging Paths",
+      "mitre": "T1222.002",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5827,
+      "name": "Clear Network Connection History and ARP/DNS Cache",
+      "mitre": "T1070.007",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine",
+        "ParentImage"
+      ]
+    },
+    {
+      "id": 5828,
+      "name": "File and Directory Permissions Modification Parent Roll-Up",
+      "mitre": "T1222",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5829,
+      "name": "Exfiltration Over Web Service Parent Technique Roll-Up",
+      "mitre": "T1567",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "DNSQuery"
+      ]
+    },
+    {
+      "id": 5830,
+      "name": "Masquerading Parent Technique Roll-Up",
+      "mitre": "T1036",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5831,
+      "name": "Inter-Process Communication Parent Technique Roll-Up",
+      "mitre": "T1559",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "ParentImage",
+        "Image"
+      ]
+    },
+    {
+      "id": 5832,
+      "name": "Right-to-Left Override (RLO) Unicode Filename Masquerading",
+      "mitre": "T1036.002",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5833,
+      "name": "System Binary Masquerading in User-Writable Location",
+      "mitre": "T1036.005",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5834,
+      "name": "Process Doppelganging / Transaction Tampering (Sysmon 25)",
+      "mitre": "T1055.013",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5835,
+      "name": "Azure AD Connect (miiserver.exe) Credential Access (Sysmon 10)",
+      "mitre": "T1556.007",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetImage",
+        "SourceImage"
+      ]
+    },
+    {
+      "id": 5836,
+      "name": "ARP Cache Poisoning Tool Execution (Linux auditd)",
+      "mitre": "T1557.002",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5837,
+      "name": "Local Email Store (.ost / .pst) Collection via CLI or Script",
+      "mitre": "T1114.001",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5838,
+      "name": "Masquerade Scheduled Task or Service Name with Untrusted Path",
+      "mitre": "T1036.004",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5839,
+      "name": "Linux /proc/*/mem Process Memory Injection or Dumping",
+      "mitre": "T1055.009",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5840,
+      "name": "PowerShell Command Obfuscation (Char Array / Join / Base64 IEX)",
+      "mitre": "T1027.010",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5841,
+      "name": "Linux Execution with Trailing Space After Filename",
+      "mitre": "T1036.006",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5842,
+      "name": "Adversary-in-the-Middle Parent Technique Roll-Up",
+      "mitre": "T1557",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5843,
+      "name": "Obfuscated Files or Information Parent Technique Roll-Up",
+      "mitre": "T1027",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5844,
+      "name": "Software Discovery Parent Technique Roll-Up",
+      "mitre": "T1518",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5845,
+      "name": "Proxy Parent Technique Roll-Up",
+      "mitre": "T1090",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5846,
+      "name": "Application Layer Protocol Parent Technique Roll-Up",
+      "mitre": "T1071",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5847,
+      "name": "Exfiltration Over Alternative Protocol Parent Technique Roll-Up",
+      "mitre": "T1048",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5848,
+      "name": "PowerShell Component Object Model (COM) Instantiation Abuse",
+      "mitre": "T1559.001",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5849,
+      "name": "Unauthorized Remote Access Software from User-Writable Path",
+      "mitre": "T1219",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 5850,
+      "name": "PowerShell Screen Capture via CopyFromScreen",
+      "mitre": "T1113",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5851,
+      "name": "Browser History and Bookmarks Discovery via CLI or Script",
+      "mitre": "T1217",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5852,
+      "name": "PowerShell Clipboard Data Harvesting",
+      "mitre": "T1115",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5853,
+      "name": "Group Policy Discovery via gpresult or PowerView Get-GPO",
+      "mitre": "T1615",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine",
+        "ParentImage"
+      ]
+    },
+    {
+      "id": 5854,
+      "name": "IdP / Keycloak Multi-Factor Authentication (TOTP) Tampering",
+      "mitre": "T1556.006",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5855,
+      "name": "IdP / Keycloak Privileged Account Role Manipulation",
+      "mitre": "T1098",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5856,
+      "name": "Email Collection Parent Technique Roll-Up",
+      "mitre": "T1114",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5857,
+      "name": "NDR Web Protocol C2 Beacon Indicators (Zeek HTTP / Suricata)",
+      "mitre": "T1071.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5858,
+      "name": "NDR Encrypted Channel Symmetric / Weak C2 Cipher (Zeek SSL / Suricata)",
+      "mitre": "T1573.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5859,
+      "name": "NDR Self-Signed or Untrusted External TLS Certificate (Zeek SSL / Suricata)",
+      "mitre": "T1573.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5860,
+      "name": "NDR Fast Flux DNS Short-TTL Multi-IP Response (Zeek DNS / Suricata)",
+      "mitre": "T1568.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5861,
+      "name": "NDR Domain Generation Algorithm (DGA) NXDOMAIN Anomaly (Zeek DNS / Suricata)",
+      "mitre": "T1568.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5862,
+      "name": "NDR Non-Standard Port Protocol C2 (Zeek Conn / Suricata)",
+      "mitre": "T1571",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5863,
+      "name": "NDR External Proxy / Tunneling Service (Zeek / Suricata)",
+      "mitre": "T1090.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5864,
+      "name": "NDR Multi-Hop Proxy / Tor Network Traffic (Zeek / Suricata)",
+      "mitre": "T1090.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5865,
+      "name": "NDR Rogue DHCP Server / DHCP Spoofing (Zeek DHCP / Suricata)",
+      "mitre": "T1557.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5866,
+      "name": "NDR Encrypted Non-C2 Protocol Exfiltration (Zeek SSH/FTPS / Suricata)",
+      "mitre": "T1048.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5867,
+      "name": "Keylogger Hook Injection into Interactive Session Processes",
+      "mitre": "T1056.001",
+      "source": "windows log",
+      "fields": [
+        "EventID"
+      ]
+    },
+    {
+      "id": 5868,
+      "name": "GUI Input Capture or Credential Prompt Spoofing",
+      "mitre": "T1056.002",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5869,
+      "name": "NDR Web Portal Credential Capture / Phishing Exfiltration",
+      "mitre": "T1056.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5870,
+      "name": "Credential API Hooking via Browser or LSASS Injection",
+      "mitre": "T1056.004",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "SourceImage",
+        "TargetImage"
+      ]
+    },
+    {
+      "id": 5871,
+      "name": "Non-Browser Access or Copy of Browser Session Cookies",
+      "mitre": "T1539",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5872,
+      "name": "Unauthorized Process Access to Password Manager Vaults",
+      "mitre": "T1555.005",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5873,
+      "name": "Netsh WLAN Cleartext Wi-Fi Key Discovery",
+      "mitre": "T1016.002",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5874,
+      "name": "External IP and Internet Connectivity Discovery via Lookup Services",
+      "mitre": "T1016.001",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5875,
+      "name": "Sensitive Registry Credential and Persistence Key Enumeration",
+      "mitre": "T1012",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5876,
+      "name": "Malicious Browser Extension Force-Install Registry Persistence",
+      "mitre": "T1176",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "Image",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5877,
+      "name": "NDR Exploitation of Remote Services (SMB / RDP / Netlogon)",
+      "mitre": "T1210",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5878,
+      "name": "Network Share Enumeration via Net or PowerShell",
+      "mitre": "T1135",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5879,
+      "name": "Security and PowerShell Event Log Enumeration",
+      "mitre": "T1654",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5880,
+      "name": "Domain and System Time Discovery via Net Time or W32tm",
+      "mitre": "T1124",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5881,
+      "name": "Loaded Device Driver Enumeration via Driverquery or PowerShell",
+      "mitre": "T1652",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5882,
+      "name": "Peripheral and Drive Discovery via Fsutil or PnP Queries",
+      "mitre": "T1120",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5883,
+      "name": "Power Settings Tampering via Powercfg to Prevent Sleep",
+      "mitre": "T1653",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5884,
+      "name": "Suspicious Data Exfiltration to Public Code Repository APIs",
+      "mitre": "T1567.001",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5885,
+      "name": "Archive or Sensitive File Copy to Removable USB Drive Letter",
+      "mitre": "T1052.001",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5886,
+      "name": "Account Deletion or Disablement via Net or PowerShell",
+      "mitre": "T1531",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5887,
+      "name": "Disk Content Wipe or Secure Deletion Tool Execution",
+      "mitre": "T1561.001",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5888,
+      "name": "Suspicious Shortcut or Payload Dropped on Network Share",
+      "mitre": "T1080",
+      "source": "windows fim",
+      "fields": [
+        "EventID",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 5889,
+      "name": "NDR Network Denial of Service / Flood Detection",
+      "mitre": "T1498",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5890,
+      "name": "Fileless Payload Storage in Registry or WMI via PowerShell",
+      "mitre": "T1027.011",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5891,
+      "name": "System Service Enumeration via Sc.exe or Net Start",
+      "mitre": "T1007",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5892,
+      "name": "Automated Recursive File Collection and Archiving via PowerShell",
+      "mitre": "T1119",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5893,
+      "name": "Disk Structure or Boot Sector Wipe Execution",
+      "mitre": "T1561.002",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5894,
+      "name": "HTML Smuggling Payload Drop from Browser Process",
+      "mitre": "T1027.006",
+      "source": "windows fim",
+      "fields": [
+        "EventID",
+        "Image",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 5895,
+      "name": "Invalid Code Signature Detected on Loaded Image",
+      "mitre": "T1036.001",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "log"
+      ]
+    },
+    {
+      "id": 5896,
+      "name": "Reflective .NET Assembly or PE Loading via PowerShell",
+      "mitre": "T1620",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 5897,
+      "name": "Virtualization or Sandbox System Check Enumeration",
+      "mitre": "T1497.001",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5898,
+      "name": "Built-in Default Account Logon or Brute-Force Activity",
+      "mitre": "T1078.001",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetUserName"
+      ]
+    },
+    {
+      "id": 5899,
+      "name": "Remote Network or RDP Logon Using Built-in Local Administrator",
+      "mitre": "T1078.003",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "LogonType",
+        "TargetUserName"
+      ]
+    },
+    {
+      "id": 5900,
+      "name": "System Language or Locale Discovery for Geofencing",
+      "mitre": "T1614.001",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5901,
+      "name": "Msiexec Executing Installer Package from User-Writable Path",
+      "mitre": "T1574.005",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "Image",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5902,
+      "name": "M365 Exchange Suspicious Inbox Forwarding Rule Created",
+      "mitre": "T1114.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5903,
+      "name": "M365 Remote Email Collection via MailItemsAccessed or EWS/IMAP",
+      "mitre": "T1114.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5904,
+      "name": "M365 SharePoint or OneDrive File Download Collection",
+      "mitre": "T1213.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5905,
+      "name": "M365 Exchange Mailbox Delegate Permission Added",
+      "mitre": "T1098.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5906,
+      "name": "Entra ID Rogue Device Registration or Owner Addition",
+      "mitre": "T1098.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5907,
+      "name": "M365 Internal Spearphishing or SendAs Spoofing Activity",
+      "mitre": "T1534",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5908,
+      "name": "Entra ID Federation Trust Tampering or Forged SAML Token Indicators",
+      "mitre": "T1606.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5909,
+      "name": "C2 or Exfiltration via Public Web Service APIs (Discord / Telegram / Pastebin)",
+      "mitre": "T1102",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5910,
+      "name": "NDR File Transfer Protocol (FTP) C2 or Cleartext Exfiltration",
+      "mitre": "T1071.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5911,
+      "name": "NDR Anomalous Outbound Mail Protocol (SMTP / IMAP / POP3) C2",
+      "mitre": "T1071.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5912,
+      "name": "NDR Non-Application Layer Protocol (ICMP Tunnel / Raw Socket C2)",
+      "mitre": "T1095",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5913,
+      "name": "NDR Domain Fronting via TLS SNI and HTTP Host Mismatch",
+      "mitre": "T1090.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5914,
+      "name": "Entra ID MFA Fatigue or Repeated Push Denial Activity",
+      "mitre": "T1621",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5915,
+      "name": "AWS CloudTrail Logging Disabled or Tampered",
+      "mitre": "T1562.008",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5916,
+      "name": "AWS S3 Bucket Public Access Exposure or Policy Weakening",
+      "mitre": "T1530",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5917,
+      "name": "AWS Root Account or MFA-Less Console Login",
+      "mitre": "T1078.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5918,
+      "name": "AWS Cross-Account EBS Snapshot, AMI, or S3 Replication Sharing",
+      "mitre": "T1537",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5919,
+      "name": "AWS Security Group Opened to World (0.0.0.0/0)",
+      "mitre": "T1562.007",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5920,
+      "name": "AWS Secrets Manager or SSM Parameter Secret Retrieval",
+      "mitre": "T1555.006",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5921,
+      "name": "Cloud Instance Metadata API (IMDS) Credential Access",
+      "mitre": "T1552.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5922,
+      "name": "YARA Binary Padding or Large Overlay Detected",
+      "mitre": "T1027.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5923,
+      "name": "YARA Packed Executable (UPX / MPRESS / PyInstaller) in Staging Path",
+      "mitre": "T1027.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5924,
+      "name": "YARA Steganography Payload Embedded in Image File",
+      "mitre": "T1027.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5925,
+      "name": "YARA Reflective Loader or Stripped PE Payload Detected",
+      "mitre": "T1027.008",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5926,
+      "name": "YARA Embedded Base64 PE Payload in Script or Container File",
+      "mitre": "T1027.009",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5927,
+      "name": "Non-Packaged Process Accessing Windows Microphone ConsentStore",
+      "mitre": "T1123",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5928,
+      "name": "Non-Packaged Process Accessing Windows Webcam ConsentStore",
+      "mitre": "T1125",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "TargetObject"
+      ]
+    },
+    {
+      "id": 5929,
+      "name": "Firmware Flashing or TPM Destruction Tool Execution",
+      "mitre": "T1495",
+      "source": "windows process",
+      "fields": [
+        "EventID",
+        "CommandLine"
+      ]
+    },
+    {
+      "id": 5930,
+      "name": "ETW or SilkETW Direct Native Win32/NTAPI Invocation",
+      "mitre": "T1106",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5931,
+      "name": "EDR or ETW-TI Local Privilege Escalation Exploitation",
+      "mitre": "T1068",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5932,
+      "name": "EDR or Exploit Guard Client Execution Exploitation",
+      "mitre": "T1203",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5933,
+      "name": "Lookalike or Typosquat Domain Registered Targeting Brand",
+      "mitre": "T1583.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5934,
+      "name": "Certificate Transparency TLS Cert Issued for Lookalike Domain",
+      "mitre": "T1596.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5935,
+      "name": "Passive DNS MX Record Weaponization on Lookalike Domain",
+      "mitre": "T1596.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5936,
+      "name": "Newly Registered Domain Accessed via RDAP Age Check",
+      "mitre": "T1596.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5937,
+      "name": "Compromised or URLhaus-Flagged Domain Infrastructure Hit",
+      "mitre": "T1584.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5938,
+      "name": "Staged Phishing or Malware Link Target Detected",
+      "mitre": "T1608.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5939,
+      "name": "Exposed Secret or API Key Detected in Public Code Repository",
+      "mitre": "T1593.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5940,
+      "name": "External DNS Zone Transfer or ANY Query Enumeration Probe",
+      "mitre": "T1590.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5941,
+      "name": "Non-Allowlisted External Perimeter IP or Port Sweep",
+      "mitre": "T1590.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5942,
+      "name": "Honeypot or WAF Client-Configuration Fingerprinting Hit",
+      "mitre": "T1592.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5943,
+      "name": "Inbound Pretext or Information-Harvesting Phishing Link",
+      "mitre": "T1598.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5944,
+      "name": "Inbound Pretext or Reconnaissance Phishing Attachment",
+      "mitre": "T1598.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5945,
+      "name": "Leaked Organizational Credential Detected in Breach or Stealer Feed",
+      "mitre": "T1589.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5946,
+      "name": "Unauthorized Domain Property or SPF/DMARC Record Modification",
+      "mitre": "T1590.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5947,
+      "name": "External Firewall or VPN Appliance Enumeration Probe",
+      "mitre": "T1590.006",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5948,
+      "name": "External Edge Appliance Firmware Version Enumeration Probe",
+      "mitre": "T1592.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5949,
+      "name": "Automated Google-Dork or Sensitive-Path Web Scraping Detected",
+      "mitre": "T1593.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5950,
+      "name": "Dangling CDN CNAME or Subdomain Takeover Risk Detected",
+      "mitre": "T1596.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5951,
+      "name": "New External Exposure Observed in Public Scan Database Feed",
+      "mitre": "T1596.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5952,
+      "name": "Rogue or Newly Created Authoritative DNS Server for Lookalike Domain",
+      "mitre": "T1583.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5953,
+      "name": "Brand-Impersonating Phishing or C2 Hosted on Cloud Web Service",
+      "mitre": "T1583.006",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5954,
+      "name": "Brand-Targeted Malware Payload Uploaded to External Staging Host",
+      "mitre": "T1608.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5955,
+      "name": "Drive-by or Web-Skimmer Script Injection Detected on Perimeter Web Asset",
+      "mitre": "T1608.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5956,
+      "name": "Brand or Installer SEO-Poisoning Redirect URL Detected",
+      "mitre": "T1608.006",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5957,
+      "name": "Privileged or Host-Namespace Container Deployed",
+      "mitre": "T1610",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5958,
+      "name": "Container Image Built Locally on Host",
+      "mitre": "T1612",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5959,
+      "name": "Container and Cluster Resource Discovery Command",
+      "mitre": "T1613",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5960,
+      "name": "Suspicious Container Orchestration Job or CronJob Created",
+      "mitre": "T1053.007",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5961,
+      "name": "Container Started from Untrusted Registry Image",
+      "mitre": "T1204.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5962,
+      "name": "Interactive Shell or Admin Command Executed Inside Container",
+      "mitre": "T1609",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5963,
+      "name": "Running Container Committed or Implanted into Internal Image",
+      "mitre": "T1525",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5964,
+      "name": "Privileged Container ClusterRoleBinding or RBAC Role Assigned",
+      "mitre": "T1098.006",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5965,
+      "name": "Container Runtime Socket or Kubernetes ServiceAccount API Access",
+      "mitre": "T1552.007",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5966,
+      "name": "Container or Workload Application Access Token Stolen",
+      "mitre": "T1528",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5967,
+      "name": "Stolen Container or Workload Application Access Token Reused",
+      "mitre": "T1550.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5968,
+      "name": "Container Endpoint Denial of Service or OOM Resource Exhaustion",
+      "mitre": "T1499",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5969,
+      "name": "NDR Direct Network SYN or UDP Flood",
+      "mitre": "T1498.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5970,
+      "name": "NDR DNS NTP or SSDP Reflection Amplification Flood",
+      "mitre": "T1498.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5971,
+      "name": "NDR Out-of-Band Traffic Signaling Sequence",
+      "mitre": "T1205",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5972,
+      "name": "NDR Sequential Closed-Port Knocking Detected",
+      "mitre": "T1205.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5973,
+      "name": "NDR Fast-Flux or Dynamic C2 DNS Resolution",
+      "mitre": "T1568",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5974,
+      "name": "NDR High-Entropy DGA DNS Calculation Query",
+      "mitre": "T1568.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5975,
+      "name": "NDR Anomalous Non-Standard Port TLS or Self-Signed JA3 Channel",
+      "mitre": "T1573",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5976,
+      "name": "NDR C2 Dead-Drop Resolver Lookup",
+      "mitre": "T1102.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5977,
+      "name": "NDR Bidirectional C2 via Legitimate Web API",
+      "mitre": "T1102.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5978,
+      "name": "NDR One-Way Web Service C2 Beacon",
+      "mitre": "T1102.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5979,
+      "name": "NDR C2 Fallback Channel Switch Detected",
+      "mitre": "T1008",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5980,
+      "name": "NDR Multi-Stage C2 Channel Escalation",
+      "mitre": "T1104",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5981,
+      "name": "NDR Periodic Scheduled Outbound Data Transfer",
+      "mitre": "T1029",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5982,
+      "name": "NDR Fixed-Chunk Split Outbound Exfiltration",
+      "mitre": "T1030",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5983,
+      "name": "NDR Symmetric Encrypted Exfiltration Over Non-C2 Protocol",
+      "mitre": "T1048.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5984,
+      "name": "NDR Encoded C2 Payload in Network Traffic",
+      "mitre": "T1132",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5985,
+      "name": "NDR Standard Base64 or Hex Encoded C2 Beacon",
+      "mitre": "T1132.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5986,
+      "name": "NDR Custom XOR or Non-Standard Encoded C2 Beacon",
+      "mitre": "T1132.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5987,
+      "name": "LNK Shortcut Icon Smuggling Referencing LOLBin or UNC",
+      "mitre": "T1027.012",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5988,
+      "name": "File Magic-Bytes vs Extension Masquerade Detected",
+      "mitre": "T1036.008",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5989,
+      "name": "Parent-PID Spoofing or Broken Process Tree Detected",
+      "mitre": "T1036.009",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5990,
+      "name": "Stripped or Patched Offensive Tool Binary Detected",
+      "mitre": "T1027.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5991,
+      "name": "Dynamic GetProcAddress or LoadLibrary API Resolution",
+      "mitre": "T1027.007",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5992,
+      "name": "Executable or Autorun Dropped on Removable Media",
+      "mitre": "T1091",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5993,
+      "name": "Bulk Sensitive File Copy to Physical USB Medium",
+      "mitre": "T1052",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5994,
+      "name": "Sensitive Archive Staged to Remote UNC or SSH Share",
+      "mitre": "T1074.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5995,
+      "name": "Endpoint Raw Disk Wipe Utility Executed",
+      "mitre": "T1561",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5996,
+      "name": "OS Fork-Bomb or File-Descriptor Exhaustion Flood",
+      "mitre": "T1499.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5997,
+      "name": "Service Crash-Loop or Connection Exhaustion Flood",
+      "mitre": "T1499.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5998,
+      "name": "Application Worker Pool or Heap Exhaustion Flood",
+      "mitre": "T1499.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 5999,
+      "name": "Application Window Enumeration via GetWindowText or EnumWindows",
+      "mitre": "T1010",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6000,
+      "name": "System Geo-IP or Locale Location Discovery",
+      "mitre": "T1614",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6001,
+      "name": "Portable Executable Injection or Process Hollowing",
+      "mitre": "T1055.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6002,
+      "name": "Anti-Debug IsDebuggerPresent or CheckRemoteDebuggerPresent Check",
+      "mitre": "T1622",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6003,
+      "name": "Anomalous Domain Account Logon Activity",
+      "mitre": "T1078.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6004,
+      "name": "Rogue Domain Controller or DCShadow Replication",
+      "mitre": "T1207",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6005,
+      "name": "Abused Software Deployment Tool Spawning Shell",
+      "mitre": "T1072",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6006,
+      "name": "Bulk Email Account Enumeration via Exchange or M365",
+      "mitre": "T1087.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6007,
+      "name": "Browser Remote-Debugging or Session Hijack Attempt",
+      "mitre": "T1185",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6008,
+      "name": "Drive-by Compromise Browser Spawning Payload",
+      "mitre": "T1189",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6009,
+      "name": "Bulk Export from Information Repository or Wiki",
+      "mitre": "T1213",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6010,
+      "name": "Malicious Post-Install Script in DEB RPM or MSI Package",
+      "mitre": "T1546.016",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6011,
+      "name": "Client Software Binary Hash Mismatch Detected by FIM",
+      "mitre": "T1554",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6012,
+      "name": "Self-Signed or Tampered Code-Signing Certificate Abuse",
+      "mitre": "T1553.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6013,
+      "name": "Unauthorized eBPF or Raw-Socket Packet Filter Loaded",
+      "mitre": "T1205.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6014,
+      "name": "Hypervisor or Sandbox Artifact Enumeration",
+      "mitre": "T1497",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6015,
+      "name": "User-Activity Idle Check Sandbox Evasion",
+      "mitre": "T1497.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6016,
+      "name": "Extended Sleep or RDTSC Time-Delta Sandbox Evasion",
+      "mitre": "T1497.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6017,
+      "name": "Office VBA Stomping or P-Code Source Mismatch Detected",
+      "mitre": "T1564.007",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6018,
+      "name": "Application or System Crash-Exploit DoS Signature",
+      "mitre": "T1499.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6019,
+      "name": "Forged or Anomalous Web Session Cookie Replay",
+      "mitre": "T1606.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6020,
+      "name": "External Phishing Lure Delivered via Collaboration Service",
+      "mitre": "T1566.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6021,
+      "name": "Payload Execution Guardrail Condition Check",
+      "mitre": "T1480",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6022,
+      "name": "Environmental Keying to Target Domain Hostname or MAC",
+      "mitre": "T1480.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6023,
+      "name": "Falco eBPF VDSO Memory Hijacking Detected",
+      "mitre": "T1055.014",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6024,
+      "name": "Falco eBPF Securityd or Keyring Process Memory Credential Read",
+      "mitre": "T1555.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6025,
+      "name": "Falco eBPF Process Signal Interrupt Evasion Detected",
+      "mitre": "T1564.011",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6026,
+      "name": "PCAP High-Entropy Obfuscated C2 Payload",
+      "mitre": "T1001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6027,
+      "name": "PCAP Junk-Data Padding in C2 Stream",
+      "mitre": "T1001.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6028,
+      "name": "PCAP Extracted Media Steganography Overlay",
+      "mitre": "T1001.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6029,
+      "name": "PCAP Protocol Impersonation Header Mismatch",
+      "mitre": "T1001.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6030,
+      "name": "Inline TLS Unauthorized Script or Content Injection",
+      "mitre": "T1659",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6031,
+      "name": "Inline TLS AiTM MFA Session or OTP Interception",
+      "mitre": "T1111",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6032,
+      "name": "Application or Database Unauthorized Data Manipulation",
+      "mitre": "T1565",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6033,
+      "name": "Database Stored Data Unauthorized Modification",
+      "mitre": "T1565.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6034,
+      "name": "Inline TLS In-Flight HTTP Response Tampering",
+      "mitre": "T1565.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6035,
+      "name": "ModSecurity WAF or RASP Runtime Payload Tampering",
+      "mitre": "T1565.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6036,
+      "name": "ERP or Payment Unauthorized Transfer Beneficiary Change",
+      "mitre": "T1657",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6037,
+      "name": "Cloud IAM Group Enumeration",
+      "mitre": "T1069.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6038,
+      "name": "Cloud IAM User and Account Enumeration",
+      "mitre": "T1087.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6039,
+      "name": "Cloud Service and Region Discovery",
+      "mitre": "T1526",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6040,
+      "name": "Cloud Console Dashboard Reconnaissance",
+      "mitre": "T1538",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6041,
+      "name": "Cloud Infrastructure Resource Enumeration",
+      "mitre": "T1580",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6042,
+      "name": "Cloud Object Storage Bucket Listing",
+      "mitre": "T1619",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6043,
+      "name": "Cloud Additional Access Key Creation",
+      "mitre": "T1098.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6044,
+      "name": "Cloud Privileged Role or Policy Attachment",
+      "mitre": "T1098.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6045,
+      "name": "Cloud IAM Account Creation",
+      "mitre": "T1136.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6046,
+      "name": "Cloud API Automated Scripted Execution",
+      "mitre": "T1059.009",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6047,
+      "name": "Cloud Serverless Function Invocation",
+      "mitre": "T1648",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6048,
+      "name": "Cloud Instance Remote Administration Command",
+      "mitre": "T1651",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6049,
+      "name": "Cloud Managed Session Lateral Movement",
+      "mitre": "T1021.007",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6050,
+      "name": "Direct Cloud VM SSH Key Injection",
+      "mitre": "T1021.008",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6051,
+      "name": "Activity in Unused or Unsupported Cloud Region",
+      "mitre": "T1535",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6052,
+      "name": "Temporary Elevated Cloud Role Assumption",
+      "mitre": "T1548.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6053,
+      "name": "Confluence Bulk Space or Page Export",
+      "mitre": "T1213.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6054,
+      "name": "Code Repository Mass Clone Burst",
+      "mitre": "T1213.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6055,
+      "name": "Forged SAML or OIDC Web Credential Assertion",
+      "mitre": "T1606",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6056,
+      "name": "Cloud Compute Infrastructure Modification",
+      "mitre": "T1578",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6057,
+      "name": "Cloud Volume or Instance Snapshot Creation",
+      "mitre": "T1578.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6058,
+      "name": "Unauthorized Cloud Compute Instance Creation",
+      "mitre": "T1578.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6059,
+      "name": "Cloud Compute Instance Deletion",
+      "mitre": "T1578.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6060,
+      "name": "Cloud Compute Instance Revert or Restore",
+      "mitre": "T1578.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6061,
+      "name": "Cloud Compute Configuration or Security Group Change",
+      "mitre": "T1578.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6062,
+      "name": "Stolen Web Session Cookie Replay",
+      "mitre": "T1550.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6063,
+      "name": "Security Alerting Suppression or Spoofing",
+      "mitre": "T1562.011",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6064,
+      "name": "Thread Execution Hijacking via Suspend and SetThreadContext",
+      "mitre": "T1055.003",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "CallTrace"
+      ]
+    },
+    {
+      "id": 6065,
+      "name": "Thread Local Storage Callback Code Injection",
+      "mitre": "T1055.005",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "CallTrace"
+      ]
+    },
+    {
+      "id": 6066,
+      "name": "Extra Window Memory Injection via SetWindowLong",
+      "mitre": "T1055.011",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "CallTrace"
+      ]
+    },
+    {
+      "id": 6067,
+      "name": "ListPlanting Injection via LVM_SETITEMPOSITION",
+      "mitre": "T1055.015",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "CallTrace"
+      ]
+    },
+    {
+      "id": 6068,
+      "name": "Exploitation of Security Software for Defense Evasion",
+      "mitre": "T1211",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "CallTrace"
+      ]
+    },
+    {
+      "id": 6069,
+      "name": "Exploitation of Authentication Service for Credentials",
+      "mitre": "T1212",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "CallTrace"
+      ]
+    },
+    {
+      "id": 6070,
+      "name": "Network Device CLI Administrative Execution",
+      "mitre": "T1059.008",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6071,
+      "name": "Network Device TACACS or RADIUS Auth Tampering",
+      "mitre": "T1556.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6072,
+      "name": "Configuration Repository Bulk Export",
+      "mitre": "T1602",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6073,
+      "name": "SNMP Bulk MIB Walk Reconnaissance",
+      "mitre": "T1602.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6074,
+      "name": "Network Device Running Configuration Dump",
+      "mitre": "T1602.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6075,
+      "name": "Network Boundary Bridging Across Segmented Interfaces",
+      "mitre": "T1599",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6076,
+      "name": "Network Address Translation Traversal Tunnel",
+      "mitre": "T1599.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6077,
+      "name": "SPAN or ERSPAN Mirror Traffic Duplication",
+      "mitre": "T1020.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6078,
+      "name": "Network Device ROMMONkit Bootloader Tampering",
+      "mitre": "T1542.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6079,
+      "name": "Network Device TFTP Boot Image Override",
+      "mitre": "T1542.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6080,
+      "name": "Command and Control Through Removable Media",
+      "mitre": "T1092",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6081,
+      "name": "Unauthorized Rogue Hardware or USB Gadget Addition",
+      "mitre": "T1200",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6082,
+      "name": "Pre-OS Boot Integrity Violation",
+      "mitre": "T1542",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6083,
+      "name": "Unverified System UEFI or BIOS Firmware Flash",
+      "mitre": "T1542.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6084,
+      "name": "Peripheral Component Firmware Modification",
+      "mitre": "T1542.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6085,
+      "name": "MBR or VBR Bootkit and TPM PCR0 Mismatch",
+      "mitre": "T1542.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6086,
+      "name": "Host or Gateway Encryption Policy Weakened",
+      "mitre": "T1600",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6087,
+      "name": "Cryptographic Key Space Reduction or Export Cipher",
+      "mitre": "T1600.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6088,
+      "name": "Hardware Cryptographic Offload or HSM Bypass",
+      "mitre": "T1600.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6089,
+      "name": "Unauthorized OS or Firmware System Image Modification",
+      "mitre": "T1601",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6090,
+      "name": "Unsigned Livepatch or System Image Patching",
+      "mitre": "T1601.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6091,
+      "name": "Unauthorized OS or Firmware Image Downgrade",
+      "mitre": "T1601.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6092,
+      "name": "Supply Chain Build or SBOM Attestation Failure",
+      "mitre": "T1195",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6093,
+      "name": "Compromised Software Dependency or Typosquatted Package",
+      "mitre": "T1195.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6094,
+      "name": "Signed Release Artifact Checksum Mismatch",
+      "mitre": "T1195.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6095,
+      "name": "Hardware Supply Chain Serial or BMC Tampering",
+      "mitre": "T1195.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6096,
+      "name": "Third-Party Vendor or MSP Trusted Relationship Abuse",
+      "mitre": "T1199",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6097,
+      "name": "Executive or Trusted Identity Impersonation",
+      "mitre": "T1656",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6098,
+      "name": "Bulk Chat Message Scraping for Embedded Credentials",
+      "mitre": "T1552.008",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6099,
+      "name": "Exfiltration Over Out-of-Band Cellular or Secondary Medium",
+      "mitre": "T1011",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6100,
+      "name": "Bulk File Exfiltration Over Bluetooth OBEX",
+      "mitre": "T1011.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6101,
+      "name": "macOS Login Hook Persistence",
+      "mitre": "T1037.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6102,
+      "name": "macOS StartupItems Persistence",
+      "mitre": "T1037.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6103,
+      "name": "macOS Launch Agent Plist Creation",
+      "mitre": "T1543.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6104,
+      "name": "macOS Launch Daemon Plist Creation",
+      "mitre": "T1543.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6105,
+      "name": "macOS Mach-O LC_LOAD_DYLIB Injection",
+      "mitre": "T1546.006",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6106,
+      "name": "macOS Emond Event Monitor Persistence",
+      "mitre": "T1546.014",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6107,
+      "name": "macOS Re-opened Applications Persistence",
+      "mitre": "T1547.007",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6108,
+      "name": "macOS Login Items Persistence",
+      "mitre": "T1547.015",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6109,
+      "name": "macOS Elevated Execution with User Prompt",
+      "mitre": "T1548.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6110,
+      "name": "macOS Gatekeeper Quarantine Bypass",
+      "mitre": "T1553.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6111,
+      "name": "macOS Resource Fork Hidden Payload",
+      "mitre": "T1564.009",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6112,
+      "name": "macOS DYLD_INSERT_LIBRARIES Dylib Hijacking",
+      "mitre": "T1574.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6113,
+      "name": "macOS Security or System Plist Modification",
+      "mitre": "T1647",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6114,
+      "name": "macOS AppleScript Execution via osascript",
+      "mitre": "T1059.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6115,
+      "name": "macOS XPC Service Abuse",
+      "mitre": "T1559.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6116,
+      "name": "macOS Launchctl Service Load or Bootstrap",
+      "mitre": "T1569.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6117,
+      "name": "macOS Keychain Credential Dumping",
+      "mitre": "T1555.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
       "id": 9201,
       "name": "Office execution followed by download and scheduled task",
       "mitre": "T1053.005",
@@ -3279,40 +6695,694 @@
       "fields": [
         "EventID"
       ]
+    },
+    {
+      "id": 9213,
+      "name": "Scripted archive staging followed by outbound transfer",
+      "mitre": "T1041",
+      "source": "correlation",
+      "fields": [
+        "DestinationIp",
+        "EventID",
+        "Image",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 9213,
+      "name": "Scripted archive staging followed by outbound transfer",
+      "mitre": "T1560.002",
+      "source": "correlation",
+      "fields": [
+        "DestinationIp",
+        "EventID",
+        "Image",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 9214,
+      "name": "Token impersonation followed by indirect LOLBin execution",
+      "mitre": "T1134.003",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image",
+        "ProcessName"
+      ]
+    },
+    {
+      "id": 9214,
+      "name": "Token impersonation followed by indirect LOLBin execution",
+      "mitre": "T1202",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image",
+        "ProcessName"
+      ]
+    },
+    {
+      "id": 9216,
+      "name": "Defense evasion followed by forced system shutdown/reboot",
+      "mitre": "T1529",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image",
+        "ParentImage"
+      ]
+    },
+    {
+      "id": 9216,
+      "name": "Defense evasion followed by forced system shutdown/reboot",
+      "mitre": "T1562.002",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image",
+        "ParentImage"
+      ]
+    },
+    {
+      "id": 9217,
+      "name": "Indirect LOLBin execution followed by clearing persistence",
+      "mitre": "T1070.009",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image",
+        "ParentImage"
+      ]
+    },
+    {
+      "id": 9217,
+      "name": "Indirect LOLBin execution followed by clearing persistence",
+      "mitre": "T1202",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "Image",
+        "ParentImage"
+      ]
+    },
+    {
+      "id": 9218,
+      "name": "Token impersonation followed by untrusted VNC lateral movement",
+      "mitre": "T1021.005",
+      "source": "correlation",
+      "fields": [
+        "EventID",
+        "Image",
+        "ProcessName"
+      ]
+    },
+    {
+      "id": 9218,
+      "name": "Token impersonation followed by untrusted VNC lateral movement",
+      "mitre": "T1134.003",
+      "source": "correlation",
+      "fields": [
+        "EventID",
+        "Image",
+        "ProcessName"
+      ]
+    },
+    {
+      "id": 9219,
+      "name": "Custom encrypted blob staging followed by outbound transfer",
+      "mitre": "T1041",
+      "source": "correlation",
+      "fields": [
+        "DestinationIp",
+        "EventID",
+        "Image",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 9219,
+      "name": "Custom encrypted blob staging followed by outbound transfer",
+      "mitre": "T1560.003",
+      "source": "correlation",
+      "fields": [
+        "DestinationIp",
+        "EventID",
+        "Image",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 9220,
+      "name": "Office outbound template fetch followed by suspicious child execution",
+      "mitre": "T1204.002",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "DestinationIp",
+        "EventID",
+        "Image",
+        "ParentCommandLine",
+        "ParentImage",
+        "ParentProcessGuid",
+        "ParentProcessId",
+        "ProcessGuid",
+        "ProcessId",
+        "User"
+      ]
+    },
+    {
+      "id": 9220,
+      "name": "Office outbound template fetch followed by suspicious child execution",
+      "mitre": "T1221",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "DestinationIp",
+        "EventID",
+        "Image",
+        "ParentCommandLine",
+        "ParentImage",
+        "ParentProcessGuid",
+        "ParentProcessId",
+        "ProcessGuid",
+        "ProcessId",
+        "User"
+      ]
+    },
+    {
+      "id": 9221,
+      "name": "System utility masquerade copy followed by network history clearing",
+      "mitre": "T1036.003",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "ParentImage"
+      ]
+    },
+    {
+      "id": 9221,
+      "name": "System utility masquerade copy followed by network history clearing",
+      "mitre": "T1070.007",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "ParentImage"
+      ]
+    },
+    {
+      "id": 9222,
+      "name": "Clipboard data harvesting followed by outbound script connection",
+      "mitre": "T1041",
+      "source": "correlation",
+      "fields": [
+        "DestinationIp",
+        "EventID",
+        "Image",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 9222,
+      "name": "Clipboard data harvesting followed by outbound script connection",
+      "mitre": "T1115",
+      "source": "correlation",
+      "fields": [
+        "DestinationIp",
+        "EventID",
+        "Image",
+        "ScriptBlockText"
+      ]
+    },
+    {
+      "id": 9223,
+      "name": "Group Policy discovery followed by GPO abuse",
+      "mitre": "T1484.001",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "ParentImage"
+      ]
+    },
+    {
+      "id": 9223,
+      "name": "Group Policy discovery followed by GPO abuse",
+      "mitre": "T1615",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "EventID",
+        "ParentImage"
+      ]
+    },
+    {
+      "id": 9224,
+      "name": "Bulk local file read followed by local data staging",
+      "mitre": "T1005",
+      "source": "correlation",
+      "fields": [
+        "AccessMask",
+        "EventID",
+        "Image",
+        "ObjectName",
+        "ObjectType",
+        "ProcessGuid",
+        "ProcessName",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 9224,
+      "name": "Bulk local file read followed by local data staging",
+      "mitre": "T1074.001",
+      "source": "correlation",
+      "fields": [
+        "AccessMask",
+        "EventID",
+        "Image",
+        "ObjectName",
+        "ObjectType",
+        "ProcessGuid",
+        "ProcessName",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 9225,
+      "name": "Removable media access followed by data staging",
+      "mitre": "T1025",
+      "source": "correlation",
+      "fields": [
+        "AccessMask",
+        "EventID",
+        "Image",
+        "ObjectName",
+        "ProcessGuid",
+        "ProcessName",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 9225,
+      "name": "Removable media access followed by data staging",
+      "mitre": "T1074",
+      "source": "correlation",
+      "fields": [
+        "AccessMask",
+        "EventID",
+        "Image",
+        "ObjectName",
+        "ProcessGuid",
+        "ProcessName",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 9226,
+      "name": "Network share access followed by local data staging",
+      "mitre": "T1039",
+      "source": "correlation",
+      "fields": [
+        "EventID",
+        "Image",
+        "ProcessGuid",
+        "RelativeTargetName",
+        "ShareName",
+        "SubjectUserName",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 9226,
+      "name": "Network share access followed by local data staging",
+      "mitre": "T1074.001",
+      "source": "correlation",
+      "fields": [
+        "EventID",
+        "Image",
+        "ProcessGuid",
+        "RelativeTargetName",
+        "ShareName",
+        "SubjectUserName",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 9227,
+      "name": "Keylogger hook injection followed by local data staging",
+      "mitre": "T1056.001",
+      "source": "correlation",
+      "fields": [
+        "EventID",
+        "Image",
+        "ProcessGuid",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 9227,
+      "name": "Keylogger hook injection followed by local data staging",
+      "mitre": "T1074.001",
+      "source": "correlation",
+      "fields": [
+        "EventID",
+        "Image",
+        "ProcessGuid",
+        "TargetFilename"
+      ]
+    },
+    {
+      "id": 9228,
+      "name": "Credential API hooking followed by outbound script connection",
+      "mitre": "T1041",
+      "source": "correlation",
+      "fields": [
+        "DestinationIp",
+        "EventID",
+        "Image",
+        "SourceImage",
+        "TargetImage"
+      ]
+    },
+    {
+      "id": 9228,
+      "name": "Credential API hooking followed by outbound script connection",
+      "mitre": "T1056.004",
+      "source": "correlation",
+      "fields": [
+        "DestinationIp",
+        "EventID",
+        "Image",
+        "SourceImage",
+        "TargetImage"
+      ]
+    },
+    {
+      "id": 9229,
+      "name": "Browser session cookie theft followed by outbound transfer",
+      "mitre": "T1041",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "DestinationIp",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 9229,
+      "name": "Browser session cookie theft followed by outbound transfer",
+      "mitre": "T1539",
+      "source": "correlation",
+      "fields": [
+        "CommandLine",
+        "DestinationIp",
+        "EventID",
+        "Image"
+      ]
+    },
+    {
+      "id": 9230,
+      "name": "YARA packed binary dropped followed by outbound C2 transfer",
+      "mitre": "T1027.002",
+      "source": "correlation",
+      "fields": [
+        "DestinationIp",
+        "EventID",
+        "Image",
+        "log"
+      ]
+    },
+    {
+      "id": 9230,
+      "name": "YARA packed binary dropped followed by outbound C2 transfer",
+      "mitre": "T1041",
+      "source": "correlation",
+      "fields": [
+        "DestinationIp",
+        "EventID",
+        "Image",
+        "log"
+      ]
+    },
+    {
+      "id": 9231,
+      "name": "External perimeter IP sweep followed by remote service exploit or auth attack",
+      "mitre": "T1210",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9231,
+      "name": "External perimeter IP sweep followed by remote service exploit or auth attack",
+      "mitre": "T1590.005",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9232,
+      "name": "Lookalike TLS certificate issuance followed by inbound recon phishing link",
+      "mitre": "T1596.003",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9232,
+      "name": "Lookalike TLS certificate issuance followed by inbound recon phishing link",
+      "mitre": "T1598.001",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9233,
+      "name": "Privileged container deployed followed by container admin exec",
+      "mitre": "T1609",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9233,
+      "name": "Privileged container deployed followed by container admin exec",
+      "mitre": "T1610",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9234,
+      "name": "Sequential port knocking followed by encrypted C2 channel",
+      "mitre": "T1205.001",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9234,
+      "name": "Sequential port knocking followed by encrypted C2 channel",
+      "mitre": "T1573",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9235,
+      "name": "Remote data staging followed by fixed-chunk exfiltration",
+      "mitre": "T1030",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9235,
+      "name": "Remote data staging followed by fixed-chunk exfiltration",
+      "mitre": "T1074.002",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9236,
+      "name": "Drive-by compromise followed by browser session hijacking",
+      "mitre": "T1185",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9236,
+      "name": "Drive-by compromise followed by browser session hijacking",
+      "mitre": "T1189",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9237,
+      "name": "Inline TLS content injection followed by WAF runtime data manipulation",
+      "mitre": "T1565.003",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9237,
+      "name": "Inline TLS content injection followed by WAF runtime data manipulation",
+      "mitre": "T1659",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9238,
+      "name": "Cloud access key creation followed by remote admin command",
+      "mitre": "T1098.001",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9238,
+      "name": "Cloud access key creation followed by remote admin command",
+      "mitre": "T1651",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9239,
+      "name": "Cloud snapshot creation followed by unauthorized instance launch",
+      "mitre": "T1578.001",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9239,
+      "name": "Cloud snapshot creation followed by unauthorized instance launch",
+      "mitre": "T1578.002",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9240,
+      "name": "Network device CLI execution followed by running configuration dump",
+      "mitre": "T1059.008",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9240,
+      "name": "Network device CLI execution followed by running configuration dump",
+      "mitre": "T1602.002",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9241,
+      "name": "Compromised software dependency followed by system image modification",
+      "mitre": "T1195.001",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9241,
+      "name": "Compromised software dependency followed by system image modification",
+      "mitre": "T1601",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9242,
+      "name": "macOS Gatekeeper bypass followed by Launch Agent persistence",
+      "mitre": "T1543.001",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9242,
+      "name": "macOS Gatekeeper bypass followed by Launch Agent persistence",
+      "mitre": "T1553.001",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
     }
   ],
   "summary": {
-    "total_rules": 306,
-    "unique_techniques": 217,
+    "total_rules": 695,
+    "unique_techniques": 569,
     "total_techniques": 625,
-    "mapped_rules": 304,
+    "mapped_rules": 693,
     "unmapped_rules": 2,
     "invalid_mappings": [],
-    "covered": 74,
+    "covered": 441,
     "telemetry_only": 0,
     "neither": 0,
-    "claimed_covered": 211,
-    "test_referenced_covered": 74,
-    "validated_covered": 74,
+    "claimed_covered": 541,
+    "test_referenced_covered": 441,
+    "validated_covered": 441,
     "attack_validated": 0,
     "independently_validated_covered": 0,
     "out_of_scope": 80,
     "by_state": {
       "neither": 0,
       "telemetry_only": 0,
-      "rule_without_test": 115,
-      "partial": 22,
-      "covered": 74,
-      "telemetry_unassessed": 334,
+      "rule_without_test": 1,
+      "partial": 99,
+      "covered": 441,
+      "telemetry_unassessed": 4,
       "not_applicable": 80
     },
     "by_status": {
-      "fully_covered": 74,
-      "partial": 22,
+      "fully_covered": 441,
+      "partial": 99,
       "rule_only": 0,
       "telemetry_only": 0,
-      "test_missing": 115,
-      "gap": 334,
+      "test_missing": 1,
+      "gap": 4,
       "not_applicable": 80
     },
     "by_tactic": {
@@ -3320,105 +7390,105 @@
         "total": 37,
         "out_of_scope": 0,
         "in_scope_total": 37,
-        "claimed_covered": 13,
-        "validated_covered": 0,
-        "fully_covered_percentage": 0.0
+        "claimed_covered": 37,
+        "validated_covered": 29,
+        "fully_covered_percentage": 78.4
       },
       "command-and-control": {
         "total": 40,
         "out_of_scope": 0,
         "in_scope_total": 40,
-        "claimed_covered": 4,
-        "validated_covered": 1,
-        "fully_covered_percentage": 2.5
+        "claimed_covered": 40,
+        "validated_covered": 39,
+        "fully_covered_percentage": 97.5
       },
       "credential-access": {
         "total": 64,
         "out_of_scope": 0,
         "in_scope_total": 64,
-        "claimed_covered": 36,
-        "validated_covered": 25,
-        "fully_covered_percentage": 39.1
+        "claimed_covered": 63,
+        "validated_covered": 55,
+        "fully_covered_percentage": 85.9
       },
       "defense-evasion": {
         "total": 191,
         "out_of_scope": 0,
         "in_scope_total": 191,
-        "claimed_covered": 66,
-        "validated_covered": 20,
-        "fully_covered_percentage": 10.5
+        "claimed_covered": 191,
+        "validated_covered": 154,
+        "fully_covered_percentage": 80.6
       },
       "discovery": {
         "total": 46,
         "out_of_scope": 0,
         "in_scope_total": 46,
-        "claimed_covered": 17,
-        "validated_covered": 5,
-        "fully_covered_percentage": 10.9
+        "claimed_covered": 46,
+        "validated_covered": 46,
+        "fully_covered_percentage": 100.0
       },
       "execution": {
         "total": 36,
         "out_of_scope": 0,
         "in_scope_total": 36,
-        "claimed_covered": 17,
-        "validated_covered": 9,
-        "fully_covered_percentage": 25.0
+        "claimed_covered": 36,
+        "validated_covered": 33,
+        "fully_covered_percentage": 91.7
       },
       "exfiltration": {
         "total": 19,
         "out_of_scope": 0,
         "in_scope_total": 19,
-        "claimed_covered": 4,
-        "validated_covered": 0,
-        "fully_covered_percentage": 0.0
+        "claimed_covered": 19,
+        "validated_covered": 18,
+        "fully_covered_percentage": 94.7
       },
       "impact": {
         "total": 27,
         "out_of_scope": 0,
         "in_scope_total": 27,
-        "claimed_covered": 5,
-        "validated_covered": 3,
-        "fully_covered_percentage": 11.1
+        "claimed_covered": 27,
+        "validated_covered": 23,
+        "fully_covered_percentage": 85.2
       },
       "initial-access": {
         "total": 21,
         "out_of_scope": 0,
         "in_scope_total": 21,
-        "claimed_covered": 5,
-        "validated_covered": 1,
-        "fully_covered_percentage": 4.8
+        "claimed_covered": 20,
+        "validated_covered": 15,
+        "fully_covered_percentage": 71.4
       },
       "lateral-movement": {
         "total": 23,
         "out_of_scope": 0,
         "in_scope_total": 23,
-        "claimed_covered": 11,
-        "validated_covered": 3,
-        "fully_covered_percentage": 13.0
+        "claimed_covered": 23,
+        "validated_covered": 21,
+        "fully_covered_percentage": 91.3
       },
       "persistence": {
         "total": 115,
         "out_of_scope": 0,
         "in_scope_total": 115,
-        "claimed_covered": 59,
-        "validated_covered": 19,
-        "fully_covered_percentage": 16.5
+        "claimed_covered": 115,
+        "validated_covered": 66,
+        "fully_covered_percentage": 57.4
       },
       "privilege-escalation": {
         "total": 104,
         "out_of_scope": 0,
         "in_scope_total": 104,
-        "claimed_covered": 55,
-        "validated_covered": 16,
-        "fully_covered_percentage": 15.4
+        "claimed_covered": 104,
+        "validated_covered": 58,
+        "fully_covered_percentage": 55.8
       },
       "reconnaissance": {
         "total": 44,
         "out_of_scope": 35,
         "in_scope_total": 9,
-        "claimed_covered": 4,
-        "validated_covered": 0,
-        "fully_covered_percentage": 0.0
+        "claimed_covered": 7,
+        "validated_covered": 3,
+        "fully_covered_percentage": 33.3
       },
       "resource-development": {
         "total": 45,

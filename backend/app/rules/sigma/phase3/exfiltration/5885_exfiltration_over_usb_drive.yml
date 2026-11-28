@@ -1,0 +1,57 @@
+title: Archive or Sensitive File Copy to Removable USB Drive Letter
+id: 58850000-0000-4000-8000-000000005885
+rule_id: 5885
+description: Detects robocopy, xcopy, copy, or PowerShell Copy-Item transferring archives (.zip, .7z, .rar) to non-system drive letters (D:\ through H:\).
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1052/001/
+falsepositives:
+- Legitimate user backups to secondary data partitions or external drives.
+tags:
+- attack.t1052.001
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: process_creation
+detection:
+  selection_tool:
+    EventID: '1'
+    CommandLine|contains:
+    - robocopy
+    - xcopy
+    - Copy-Item
+    - ' copy '
+  selection_archive:
+    CommandLine|contains:
+    - .zip
+    - .7z
+    - .rar
+  selection_drive:
+    CommandLine|contains:
+    - ' E:\'
+    - ' F:\'
+    - ' G:\'
+    - ' H:\'
+  condition: selection_tool and selection_archive and selection_drive
+mitre:
+  id: T1052.001
+  name: Exfiltration over USB
+required_fields:
+- EventID
+- CommandLine
+severity_rationale:
+- Copying staged archives to external drive letters indicates physical-medium data exfiltration.
+benign_explanations:
+- Authorized offline backups to external USB drives.
+tuning:
+- Exclude known backup drives or scripts if E:\-H:\ are permanent local partitions.
+known_evasions:
+- Drag-and-drop file copy via Explorer GUI without CLI tools.
+test_events:
+  positive: phase3.5885.positive
+  negative: phase3.5885.negative
+confidence_rationale: 'Medium-high precision: CLI archive transfers to external drive letters E:\-H:\ are uncommon in automated enterprise workflows.'

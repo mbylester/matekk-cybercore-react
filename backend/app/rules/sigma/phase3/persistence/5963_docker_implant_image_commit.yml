@@ -1,0 +1,44 @@
+title: Running Container Committed or Implanted into Internal Image
+id: 59630000-0000-4000-8000-000000005963
+rule_id: 5963
+description: Detects docker commit events creating a modified image from a running container, indicating potential internal image implant persistence.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1525/
+falsepositives:
+- Ad-hoc developer snapshots on local sandbox hosts.
+tags:
+- attack.t1525
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_docker:
+    log|contains: DOCKER_AUDIT
+  selection_commit:
+    log|contains:
+    - action=commit
+    - implant_commit=true
+  condition: selection_docker and selection_commit
+mitre:
+  id: T1525
+  name: Implant Internal Image
+required_fields:
+- log
+severity_rationale:
+- Committing a modified container back to an image persists backdoors across future container redeploys.
+benign_explanations:
+- Local developer debugging snapshots.
+tuning:
+- Exclude non-production developer workstations.
+known_evasions:
+- Modifying image layers offline in a separate CI pipeline.
+test_events:
+  positive: phase3.5963.positive
+  negative: phase3.5963.negative
+confidence_rationale: 'High precision: docker commit should never occur in production runtime environments.'

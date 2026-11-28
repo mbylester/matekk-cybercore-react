@@ -572,6 +572,7 @@ def test_analyst_routes_require_bearer_token_and_realm_role(
             raise HTTPException(status_code=401, detail="Invalid or expired access token")
         return identities[token]
 
+    monkeypatch.setattr(oidc, "_demo_auth_enabled", lambda: False)
     monkeypatch.setattr(oidc, "verify_access_token", verify_token)
     endpoint = "/api/detection/coverage"
 

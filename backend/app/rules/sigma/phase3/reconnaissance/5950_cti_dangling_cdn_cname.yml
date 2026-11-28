@@ -1,0 +1,42 @@
+title: Dangling CDN CNAME or Subdomain Takeover Risk Detected
+id: 59500000-0000-4000-8000-000000005950
+rule_id: 5950
+description: Detects external ASM/CTI checks identifying dangling CNAME records pointing to unclaimed CDN or cloud web-service endpoints.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1596/004/
+falsepositives:
+- Temporary DNS CNAME provisioning before cloud endpoint activation.
+tags:
+- attack.t1596.004
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_cdn:
+    log|contains: CTI_DANGLING_CDN_CNAME
+  selection_state:
+    log|contains: unclaimed_origin=true
+  condition: selection_cdn and selection_state
+mitre:
+  id: T1596.004
+  name: CDNs
+required_fields:
+- log
+severity_rationale:
+- Unclaimed CDN/cloud CNAME targets allow attackers to hijack organizational subdomains for phishing and cookie theft.
+benign_explanations:
+- In-flight Terraform DNS provisioning.
+tuning:
+- Alert only when dangling CNAME persists beyond provisioning windows.
+known_evasions:
+- Attacker claiming the subdomain immediately before scheduled ASM polling.
+test_events:
+  positive: phase3.5950.positive
+  negative: phase3.5950.negative
+confidence_rationale: 'High precision: unclaimed CNAMEs returning cloud 404 takeover signatures are deterministic.'

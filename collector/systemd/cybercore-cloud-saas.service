@@ -1,0 +1,15 @@
+[Unit]
+Description=CyberCore Cloud & SaaS Audit JSONL Watcher
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/cybercore/collectors.env
+WorkingDirectory=/opt/cybercore
+ExecStart=/usr/bin/python3 /opt/cybercore/collector/watch_cloud_saas.py --log-file /var/log/cloud-audit.jsonl
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

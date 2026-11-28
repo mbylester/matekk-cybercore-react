@@ -1,0 +1,45 @@
+title: Cloud Serverless Function Invocation
+id: 60470000-0000-4000-8000-000000006047
+rule_id: 6047
+description: Detects Serverless Execution (T1648) from CloudTrail / Azure / GCP 
+  / SaaS audit telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1648/
+falsepositives:
+- Authorized cloud automation or scheduled compliance audits.
+tags:
+- attack.t1648
+level: medium
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: CLOUD_AUDIT_ALERT
+  selection_ind:
+    log|contains: action=InvokeFunction
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1648
+  name: Serverless Execution
+required_fields:
+- log
+severity_rationale:
+- Serverless Execution (T1648) indicates suspicious cloud control-plane or SaaS 
+  audit activity.
+benign_explanations:
+- Approved DevOps or Terraform CI/CD pipeline execution.
+tuning:
+- Exclude approved CI/CD service principal ARNs.
+known_evasions:
+- Splitting API calls across multiple source accounts or regions.
+test_events:
+  positive: phase3.6047.positive
+  negative: phase3.6047.negative
+confidence_rationale: High precision on structured CloudTrail and SaaS audit log
+  events.

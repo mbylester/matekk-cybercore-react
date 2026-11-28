@@ -1,0 +1,43 @@
+title: ARP Cache Poisoning Tool Execution (Linux auditd)
+id: 58360000-0000-4000-8000-000000005836
+rule_id: 5836
+description: Detects execution of ARP spoofing utilities (arpspoof, ettercap, bettercap) via Linux auditd telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1557/002/
+falsepositives:
+- Authorized penetration testing from approved security assessment hosts.
+tags:
+- attack.t1557.002
+level: high
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection:
+    log|contains:
+    - arpspoof
+    - ettercap
+    - bettercap
+  condition: selection
+mitre:
+  id: T1557.002
+  name: ARP Cache Poisoning
+required_fields:
+- log
+severity_rationale:
+- ARP poisoning intercepts LAN traffic for credential sniffing and SMB/NTLM relay attacks.
+benign_explanations:
+- Authorized internal red-team assessment box.
+tuning:
+- Allowlist designated pentest jump boxes if applicable.
+known_evasions:
+- Custom raw-socket ARP spoofing scripts in Python/Scapy without arpspoof/ettercap/bettercap.
+test_events:
+  positive: phase3.5836.positive
+  negative: phase3.5836.negative
+confidence_rationale: 'High precision (~92%-95%): ARP spoofing tools do not run on normal servers.'

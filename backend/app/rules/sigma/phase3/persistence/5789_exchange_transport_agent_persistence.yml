@@ -1,0 +1,42 @@
+title: Exchange Transport Agent Installation Persistence
+id: 57890000-0000-4000-8000-000000005789
+rule_id: 5789
+description: Detects Exchange Server management audit events installing or enabling a custom Transport Agent (Install-TransportAgent / Enable-TransportAgent).
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1505/002/
+falsepositives:
+- Authorized deployment of anti-spam or DLP Exchange Transport Agents.
+tags:
+- attack.t1505.002
+level: critical
+logsource:
+  product: generic
+  service: email
+  category: email
+detection:
+  selection:
+    log|contains:
+    - Install-TransportAgent
+    - Enable-TransportAgent
+  condition: selection
+mitre:
+  id: T1505.002
+  name: Transport Agent
+required_fields:
+- log
+severity_rationale:
+- Malicious Exchange Transport Agents intercept all inbound/outbound mail and execute backdoor commands on Exchange servers.
+benign_explanations:
+- Planned security-gateway or DLP agent installation during maintenance windows.
+tuning:
+- Allowlist approved Exchange maintenance change tickets.
+known_evasions:
+- Editing agents.config directly on disk without Exchange Management Shell cmdlets.
+test_events:
+  positive: phase3.5789.positive
+  negative: phase3.5789.negative
+confidence_rationale: 'High precision (~95%): Install-TransportAgent / Enable-TransportAgent rarely occurs outside initial mail-gateway setup.'

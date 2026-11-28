@@ -1,0 +1,42 @@
+title: NDR Periodic Scheduled Outbound Data Transfer
+id: 59810000-0000-4000-8000-000000005981
+rule_id: 5981
+description: Detects Scheduled Transfer (T1029) from live CyberCore NDR/endpoint telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1029/
+falsepositives:
+- Authorized administrative or testing activity matching the telemetry pattern.
+tags:
+- attack.t1029
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: NDR_EXFIL_SCHED
+  selection_ind:
+    log|contains: periodic_beacon=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1029
+  name: Scheduled Transfer
+required_fields:
+- log
+severity_rationale:
+- 'Scheduled Transfer (T1029) indicates active adversarial tradecraft.'
+benign_explanations:
+- Authorized red-team or administrative maintenance.
+tuning:
+- Exclude approved maintenance hosts or authorized testing tools.
+known_evasions:
+- Low-and-slow execution below detection thresholds.
+test_events:
+  positive: phase3.5981.positive
+  negative: phase3.5981.negative
+confidence_rationale: 'High precision when paired with structured NDR/endpoint telemetry markers.'

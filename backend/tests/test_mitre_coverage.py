@@ -41,12 +41,12 @@ def test_coverage_marks_covered_only_when_rule_test_and_telemetry_exist():
     assert telemetry_only["covered"] is True
     assert telemetry_only["coverage_state"] == "covered"
 
-    neither = techniques["T1562.002"]
-    assert neither["has_rule"] is True
-    assert neither["has_tests"] is True
-    assert neither["has_telemetry"] is True
-    assert neither["covered"] is True
-    assert neither["coverage_state"] == "covered"
+    newly_covered = techniques["T1562.002"]
+    assert newly_covered["has_rule"] is True
+    assert newly_covered["has_tests"] is True
+    assert newly_covered["has_telemetry"] is True
+    assert newly_covered["covered"] is True
+    assert newly_covered["coverage_state"] == "covered"
     assert coverage["profile_name"] == "windows"
 
 
@@ -87,27 +87,33 @@ def test_coverage_preserves_collection_gaps_and_generic_dns_telemetry():
     coverage = get_mitre_coverage()
     techniques = {item["id"]: item for item in coverage["techniques"]}
 
-    expected_rules = {
-        "T1005": 5501,
-        "T1025": 5502,
-        "T1039": 5503,
-        "T1056": 5504,
-        "T1056.001": 5505,
-        "T1056.002": 5506,
-        "T1056.003": 5507,
-        "T1056.004": 5508,
-        "T1074": 5509,
-        "T1074.001": 5510,
+    expected_covered = {
+        "T1005": [5501, 9224],
+        "T1025": [5502, 9225],
+        "T1039": [5503, 9226],
+        "T1056": [5504],
+        "T1056.001": [5505, 5867, 9227],
+        "T1056.002": [5506, 5868],
+        "T1056.003": [5507, 5869],
+        "T1056.004": [5508, 5870, 9228],
     }
-    for technique_id, rule_id in expected_rules.items():
+    for technique_id, rule_ids in expected_covered.items():
         technique = techniques[technique_id]
-        assert technique["rule_ids"] == [rule_id]
+        assert technique["rule_ids"] == rule_ids
+        assert technique["has_tests"] is True
+        assert technique["coverage_state"] == "covered"
+        assert technique["telemetry_gaps"] == []
+        assert technique["status"] == "fully_covered"
+
+    for technique_id, rule_ids in {
+        "T1074": [5509, 9225],
+        "T1074.001": [5510, 9224, 9226, 9227],
+    }.items():
+        technique = techniques[technique_id]
+        assert technique["rule_ids"] == rule_ids
         assert technique["has_tests"] is True
         assert technique["coverage_state"] == "partial"
-        assert technique["telemetry_gaps"]
-        assert technique["status"] == "partial"
 
-    assert techniques["T1056.004"]["telemetry_status"] == "no"
     assert techniques["T1074.001"]["parent"] == "T1074"
     assert COLLECTED_GENERIC_SOURCES["dns"] == {"*"}
 
@@ -119,7 +125,8 @@ def test_coverage_preserves_collection_gaps_and_generic_dns_telemetry():
     ]
     assert dns["has_telemetry"] is True
     assert dns["covered"] is True
-    assert techniques["T1590.002"]["rule_ids"] == []
+    assert techniques["T1590.002"]["rule_ids"] == [5940]
+    assert techniques["T1590.003"]["rule_ids"] == []
 
 
 def test_coverage_uses_only_the_selected_profile_and_required_source_fields():

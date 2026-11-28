@@ -1,0 +1,59 @@
+services:
+  zeek:
+    image: zeek/zeek:latest
+    container_name: cybercore-zeek
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    working_dir: /logs/zeek
+    command:
+      - zeek
+      - -i
+      - ${NDR_INTERFACE:-ens192}
+      - -C
+      - local
+      - LogAscii::use_json=T
+    volumes:
+      - ./ndr-logs/zeek:/logs/zeek
+    restart: unless-stopped
+
+  suricata:
+    image: jasonish/suricata:latest
+    container_name: cybercore-suricata
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    command:
+      - -i
+      - ${NDR_INTERFACE:-ens192}
+      - -l
+      - /logs/suricata
+    volumes:
+      - ./ndr-logs/suricata:/logs/suricata
+    restart: unless-stopped
+
+  fluent-bit-ndr:
+    image: fluent/fluent-bit:latest
+    container_name: cybercore-fluent-bit-ndr
+    depends_on:
+      - zeek
+      - suricata
+    environment:
+      SIEM_HOST: ${SIEM_HOST:?Set SIEM_HOST to your MATEKK CyberCore backend IP}
+      SIEM_PORT: ${SIEM_PORT:-8000}
+      SIEM_KEY: ${SIEM_KEY:-dev-ingest-key}
+      HOSTNAME: ${NDR_SENSOR_HOST:-ndr-sensor-01}
+    volumes:
+      - ./collector/fluent-bit-ndr.yaml:/fluent-bit/etc/fluent-bit.yaml:ro
+      - ./ndr-logs:/logs:ro
+      - ndr-fb-storage:/var/lib/fluent-bit
+    command:
+      - /fluent-bit/bin/fluent-bit
+      - -c
+      - /fluent-bit/etc/fluent-bit.yaml
+    restart: unless-stopped
+
+volumes:
+  ndr-fb-storage:

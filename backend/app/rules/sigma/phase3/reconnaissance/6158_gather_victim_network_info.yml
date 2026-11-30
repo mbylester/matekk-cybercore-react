@@ -1,0 +1,45 @@
+title: External Victim Network Reconnaissance Hit
+id: 61580000-0000-4000-8000-000000006158
+rule_id: 6158
+description: Detects Gather Victim Network Information (T1590) from live Shodan 
+  / Censys external attack-surface telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1590/
+falsepositives:
+- Expected public-facing services or authorized external scanners.
+tags:
+- attack.t1590
+level: medium
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: CTI_RECON_ALERT
+  selection_ind:
+    log|contains: victim_network_recon=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1590
+  name: Gather Victim Network Information
+required_fields:
+- log
+severity_rationale:
+- Gather Victim Network Information (T1590) indicates exposed external attack 
+  surface indexed by Shodan/Censys.
+benign_explanations:
+- Intentionally exposed public web or VPN gateway.
+tuning:
+- Allowlist expected public ports (e.g. 80/443).
+known_evasions:
+- Recently exposed hosts not yet re-indexed by Shodan.
+test_events:
+  positive: phase3.6158.positive
+  negative: phase3.6158.negative
+confidence_rationale: Live Shodan and Censys external exposure lookup 
+  indicators.

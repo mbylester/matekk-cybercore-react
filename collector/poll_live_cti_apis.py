@@ -68,6 +68,12 @@ CTI_SPECS: list[tuple[str, str, str]] = [
     ("T1597", "CTI_RECON_ALERT", "closed_source_intel=true"),
     ("T1597.001", "CTI_RECON_ALERT", "ti_vendor_leak_hit=true"),
     ("T1597.002", "CTI_RECON_ALERT", "purchased_tech_data=true"),
+    ("T1590", "CTI_RECON_ALERT", "victim_network_recon=true"),
+    ("T1590.003", "CTI_RECON_ALERT", "network_trust_enum=true"),
+    ("T1590.004", "CTI_RECON_ALERT", "network_topology_enum=true"),
+    ("T1592", "CTI_RECON_ALERT", "victim_host_recon=true"),
+    ("T1592.001", "CTI_RECON_ALERT", "host_hardware_enum=true"),
+    ("T1596", "CTI_RECON_ALERT", "open_tech_db_query=true"),
 ]
 _BY_TECHNIQUE = {tid: (evt_tok, ind_tok) for tid, evt_tok, ind_tok in CTI_SPECS}
 
@@ -157,6 +163,37 @@ def poll_virustotal_ip(api_key: str, target_ip: str, hostname: str) -> list[dict
     return []
 
 
+def poll_shodan_host(api_key: str, target_ip: str, hostname: str) -> list[dict[str, Any]]:
+    if not api_key:
+        return []
+    ip = target_ip.strip()
+    if not ip:
+        req = urllib.request.Request("https://api.ipify.org?format=json", method="GET")
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            ip = str(json.loads(resp.read().decode("utf-8")).get("ip") or "")
+    if not ip:
+        return []
+    try:
+        data = _http_get_json(
+            f"https://api.shodan.io/shodan/host/{urllib.parse.quote(ip)}?key={urllib.parse.quote(api_key)}",
+            {},
+        )
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return []
+        raise
+    ports = data.get("ports") or []
+    org = str(data.get("org") or "unknown")
+    if not ports:
+        return []
+    port_str = ",".join(str(p) for p in ports[:10])
+    return [
+        _make_event("T1590", "shodan", f"{ip}(ports={port_str})", hostname),
+        _make_event("T1592", "shodan", f"{ip}(org={org},ports={port_str})", hostname),
+        _make_event("T1596", "shodan", f"{ip}(shodan_exposed_ports={len(ports)})", hostname),
+    ]
+
+
 def sample_events() -> list[dict[str, Any]]:
     host = socket.gethostname()
     return [_make_event(tid, "sample-cti", f"sample-{tid}", host) for tid, _, _ in CTI_SPECS]
@@ -184,6 +221,7 @@ def main() -> int:
     parser.add_argument("--once", action="store_true", help="Run one live poll cycle and exit.")
     parser.add_argument("--interval", type=int, default=300, help="Poll interval in seconds (default 300).")
     parser.add_argument("--vt-check-ip", default="", help="Optional external IP to check on VirusTotal.")
+    parser.add_argument("--shodan-check-ip", default=os.environ.get("SHODAN_TARGET_IP", ""), help="External IP to check on Shodan (defaults to public IP).")
     parser.add_argument("--ingest-url", default=DEFAULT_INGEST_URL)
     parser.add_argument("--api-key", default=DEFAULT_API_KEY)
     args = parser.parse_args()
@@ -197,6 +235,7 @@ def main() -> int:
     otx_key = os.environ.get("OTX_API_KEY", "").strip()
     abuse_key = os.environ.get("ABUSEIPDB_API_KEY", "").strip()
     vt_key = os.environ.get("VT_API_KEY", "").strip()
+    shodan_key = os.environ.get("SHODAN_API_KEY", "").strip()
     host = socket.gethostname()
 
     while True:
@@ -205,6 +244,7 @@ def main() -> int:
             (lambda: poll_otx(otx_key, host), "OTX"),
             (lambda: poll_abuseipdb(abuse_key, host), "AbuseIPDB"),
             (lambda: poll_virustotal_ip(vt_key, args.vt_check_ip, host), "VirusTotal"),
+            (lambda: poll_shodan_host(shodan_key, args.shodan_check_ip, host), "Shodan"),
         ):
             try:
                 batch.extend(fn())

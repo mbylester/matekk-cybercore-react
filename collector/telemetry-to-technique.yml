@@ -5638,3 +5638,57 @@ techniques:
   - channel: firewall
     event_ids:
     - '*'
+- id: T1590
+  name: Gather Victim Network Information
+  tactic: reconnaissance
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1590.003
+  name: Network Trust Dependencies
+  tactic: reconnaissance
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1590.004
+  name: Network Topology
+  tactic: reconnaissance
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1592
+  name: Gather Victim Host Information
+  tactic: reconnaissance
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1592.001
+  name: Hardware
+  tactic: reconnaissance
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'
+- id: T1596
+  name: Search Open Technical Databases
+  tactic: reconnaissance
+  test_cases:
+  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
+  telemetry_alternatives:
+  - channel: firewall
+    event_ids:
+    - '*'

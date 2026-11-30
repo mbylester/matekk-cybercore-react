@@ -126,7 +126,7 @@ def test_coverage_preserves_collection_gaps_and_generic_dns_telemetry():
     assert dns["has_telemetry"] is True
     assert dns["covered"] is True
     assert techniques["T1590.002"]["rule_ids"] == [5940]
-    assert techniques["T1590.003"]["rule_ids"] == []
+    assert techniques["T1590.003"]["rule_ids"] == [6159]
 
 
 def test_coverage_uses_only_the_selected_profile_and_required_source_fields():

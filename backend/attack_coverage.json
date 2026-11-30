@@ -6787,6 +6787,60 @@
       ]
     },
     {
+      "id": 6158,
+      "name": "External Victim Network Reconnaissance Hit",
+      "mitre": "T1590",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6159,
+      "name": "External Enumeration of Network Trust Dependencies",
+      "mitre": "T1590.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6160,
+      "name": "External Enumeration of Network Topology",
+      "mitre": "T1590.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6161,
+      "name": "External Victim Host Exposure Hit",
+      "mitre": "T1592",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6162,
+      "name": "External Host Hardware Fingerprinting",
+      "mitre": "T1592.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6163,
+      "name": "Open Technical Database Exposure Hit",
+      "mitre": "T1596",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
       "id": 9201,
       "name": "Office execution followed by download and scheduled task",
       "mitre": "T1053.005",
@@ -7730,10 +7784,10 @@
     }
   ],
   "summary": {
-    "total_rules": 736,
-    "unique_techniques": 609,
+    "total_rules": 742,
+    "unique_techniques": 615,
     "total_techniques": 625,
-    "mapped_rules": 734,
+    "mapped_rules": 740,
     "unmapped_rules": 2,
     "invalid_mappings": [],
     "covered": 441,

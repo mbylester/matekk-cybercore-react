@@ -3806,7 +3806,7 @@
       "techniqueID": "T1590",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: Passive victim network research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
+      "comment": "Rules: 6158; tests: present; configured telemetry: present; not applicable: Passive victim network research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
       "enabled": false
     },
     {
@@ -3827,14 +3827,14 @@
       "techniqueID": "T1590.003",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: Passive victim network research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
+      "comment": "Rules: 6159; tests: present; configured telemetry: present; not applicable: Passive victim network research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
       "enabled": false
     },
     {
       "techniqueID": "T1590.004",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: Passive victim network research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
+      "comment": "Rules: 6160; tests: present; configured telemetry: present; not applicable: Passive victim network research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
       "enabled": false
     },
     {
@@ -3890,14 +3890,14 @@
       "techniqueID": "T1592",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: Passive victim host research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
+      "comment": "Rules: 6161; tests: present; configured telemetry: present; not applicable: Passive victim host research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
       "enabled": false
     },
     {
       "techniqueID": "T1592.001",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: Passive victim host research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
+      "comment": "Rules: 6162; tests: present; configured telemetry: present; not applicable: Passive victim host research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
       "enabled": false
     },
     {
@@ -3988,7 +3988,7 @@
       "techniqueID": "T1596",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: Searching external technical databases is outside this organization's configured telemetry.",
+      "comment": "Rules: 6163; tests: present; configured telemetry: present; not applicable: Searching external technical databases is outside this organization's configured telemetry.",
       "enabled": false
     },
     {

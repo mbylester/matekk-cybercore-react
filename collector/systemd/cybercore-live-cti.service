@@ -11,7 +11,6 @@ ExecStart=/usr/bin/python3 /opt/cybercore/collector/poll_live_cti_apis.py --inte
 Restart=always
 RestartSec=15
 
-DynamicUser=yes
 PrivateTmp=true
 ProtectSystem=strict
 NoNewPrivileges=true

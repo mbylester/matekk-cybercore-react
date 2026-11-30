@@ -121,3 +121,15 @@ For phase-specific implementation boundaries, see
 [Phase 5 threat intelligence](./PHASE5_THREAT_INTELLIGENCE.md),
 [Phase 6 validation](./PHASE6_VALIDATION.md), and
 [Phase 7 operations](./PHASE7_OPERATIONS.md).
+
+### Progress note — end-to-end T1082 evidence (2026-11-30)
+
+A read-only Atomic T1082-1 system-information test returned exit code 0 and produced two persisted alerts from mapped rule 5601. Two additional T1087 discovery-burst alerts were incidental and are not credited to T1082. This proves execution → Fluent Bit/API ingestion → persisted mapped alert for this test on this host. It is not an independent efficacy evaluation or broad technique validation. See Batch 18 in `ATOMIC_RED_TEAM_TEST_LOG.md`.
+
+### Progress note — T1033 whoami mapping correction (2026-11-30)
+
+Rule 5604 now covers `whoami.exe` process creation in addition to `quser.exe`; generic rule 5011 no longer maps `whoami` to T1087. The two focused matcher/alert-mapping tests pass, and the rebuilt backend reports ready. A live Atomic rerun is still required to establish that T1033 activity reaches the running collector and creates a persisted T1033 alert. See the T1033 follow-up in `ATOMIC_RED_TEAM_TEST_LOG.md`.
+
+### Progress note — T1069.001 local group mapping correction (2026-11-30)
+
+Rule 5607 now covers `net.exe` and `net1.exe` localgroup enumeration; generic rule 5011 no longer takes those events as T1087. The Phase 3 fixture and alert-mapping checks pass (546 passed). The API is currently unreachable because Docker Engine stopped during the attempted rebuild. Restore Docker, rebuild the backend, and perform a live Atomic rerun before marking end-to-end detection as confirmed. See the T1069.001 follow-up in `ATOMIC_RED_TEAM_TEST_LOG.md`.

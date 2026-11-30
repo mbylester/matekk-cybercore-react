@@ -1,8 +1,8 @@
-title: Logged-on user session discovery via quser
+title: Local user and session discovery via whoami or quser
 id: 56040000-0000-4000-8000-000000005604
 rule_id: 5604
-description: Detects execution of quser.exe to enumerate active and disconnected
-  user sessions on a host.
+description: Detects whoami.exe identity discovery and quser.exe enumeration of
+  active and disconnected user sessions on a host.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
@@ -21,12 +21,15 @@ logsource:
   - sysmon
   category: process_creation
 detection:
-  selection:
+  selection_event:
     EventID:
     - '4688'
     - '1'
-    Image|endswith: \quser.exe
-  condition: selection
+  selection_image:
+    Image|endswith:
+    - \quser.exe
+    - \whoami.exe
+  condition: selection_event and selection_image
 mitre:
   id: T1033
   name: System Owner/User Discovery

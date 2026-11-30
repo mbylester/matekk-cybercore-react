@@ -3,6 +3,32 @@ $ErrorActionPreference = "Stop"
 $repositoryRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 Set-Location -LiteralPath $repositoryRoot
 
+# Windows Security and several Operational channels require an elevated token.
+# Reopen this launcher visibly as Administrator instead of letting Fluent Bit
+# fail later with an opaque "cannot open Security" input initialization error.
+if ($IsWindows -or $env:OS -eq "Windows_NT") {
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $principal = [Security.Principal.WindowsPrincipal]::new($identity)
+    if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        $powershell = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
+        $arguments = @(
+            "-NoProfile"
+            "-ExecutionPolicy"
+            "Bypass"
+            "-File"
+            ('"{0}"' -f $PSCommandPath)
+        )
+        Write-Host "Administrator access is required for Windows Security event collection. Requesting elevation..."
+        try {
+            Start-Process -FilePath $powershell -ArgumentList $arguments `
+                -WorkingDirectory $repositoryRoot -Verb RunAs | Out-Null
+        } catch {
+            throw "Fluent Bit was not started. Approve the Windows administrator prompt and run this script again. $($_.Exception.Message)"
+        }
+        return
+    }
+}
+
 $env:MATEKK_ROOT = $repositoryRoot
 $env:HOSTNAME = $env:COMPUTERNAME
 $defaultRoute = Get-NetIPConfiguration -ErrorAction SilentlyContinue |

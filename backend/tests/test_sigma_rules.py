@@ -1001,6 +1001,18 @@ def test_phase3_sigma_rules_match_positive_and_reject_negative_events(
         assert rule["matcher"](event) is expected
 
 
+def test_t1033_rule_matches_whoami_atomic_behavior(phase3_rule_fixtures, phase3_sigma_rules):
+    rule = phase3_sigma_rules[5604]
+    event = Batch(
+        agent_id="phase3-fixture",
+        hostname="phase3-lab",
+        events=[normalize_event(phase3_rule_fixtures["phase3.5604.whoami_positive"])],
+    ).events[0]
+
+    assert event.synthetic is True
+    assert rule["matcher"](event) is True
+
+
 def test_windows_password_spray_requires_five_distinct_accounts(monkeypatch):
     for _ in range(5):
         _, saved = _analyze(

@@ -1578,6 +1578,15 @@ events:
       Image: C:\Windows\System32\quser.exe
       CommandLine: quser.exe /server:192.0.2.15
     Message: Sanitized synthetic Windows event for rule fixture.
+  phase3.5604.whoami_positive:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Microsoft-Windows-Sysmon/Operational
+    EventID: '1'
+    EventData:
+      Image: C:\Windows\System32\whoami.exe
+      CommandLine: whoami.exe /all
+    Message: Sanitized synthetic Windows event for rule fixture.
   phase3.5604.negative:
     synthetic: true
     timestamp: 1800000000
@@ -1629,8 +1638,8 @@ events:
     Channel: Security
     EventID: '4688'
     EventData:
-      Image: C:\Windows\System32\net1.exe
-      CommandLine: net1.exe localgroup administrators
+      Image: C:\Windows\System32\net.exe
+      CommandLine: net.exe localgroup
     Message: Sanitized synthetic Windows event for rule fixture.
   phase3.5607.negative:
     synthetic: true
@@ -1638,8 +1647,8 @@ events:
     Channel: Security
     EventID: '4688'
     EventData:
-      Image: C:\Windows\System32\net1.exe
-      CommandLine: net1.exe localgroup Users
+      Image: C:\Windows\System32\net.exe
+      CommandLine: net.exe user analyst
     Message: Sanitized synthetic Windows event for rule fixture.
   phase3.5608.positive:
     synthetic: true

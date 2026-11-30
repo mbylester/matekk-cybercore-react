@@ -1,0 +1,49 @@
+title: Msiexec Executing Installer Package from User-Writable Path
+id: 59010000-0000-4000-8000-000000005901
+rule_id: 5901
+description: Detects msiexec.exe executing .msi packages from user-writable directories (Temp, Users\Public, ProgramData, AppData) typical of installer permission hijacking or malicious MSI execution.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1574/005/
+falsepositives:
+- Users running legitimate downloaded .msi installers from AppData\Local\Temp.
+tags:
+- attack.t1574.005
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: process_creation
+detection:
+  selection_msiexec:
+    EventID: '1'
+    Image|endswith: \msiexec.exe
+  selection_path:
+    CommandLine|contains:
+    - \Users\Public\
+    - \ProgramData\
+    - \Windows\Temp\
+    - \Temp\
+  condition: selection_msiexec and selection_path
+mitre:
+  id: T1574.005
+  name: Executable Installer File Permissions Weakness
+required_fields:
+- EventID
+- Image
+- CommandLine
+severity_rationale:
+- Executing writable MSI packages from public or temp paths enables privilege escalation when installers repair or run with SYSTEM privileges.
+benign_explanations:
+- Self-extracting software updaters unpacking an MSI into Temp.
+tuning:
+- Exclude signed vendor updater parent processes if noisy.
+known_evasions:
+- Replacing an already-installed MSI inside C:\Windows\Installer without Temp paths.
+test_events:
+  positive: phase3.5901.positive
+  negative: phase3.5901.negative
+confidence_rationale: 'Medium-high precision: msiexec running from \Users\Public\ or \ProgramData\ is uncommon outside attacks or non-standard installers.'

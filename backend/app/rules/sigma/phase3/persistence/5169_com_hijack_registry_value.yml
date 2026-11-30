@@ -1,0 +1,44 @@
+title: COM server registration changed under Classes
+id: c159ed48-80dc-457f-8db9-4c12e8524d65
+rule_id: 5169
+description: Detects Sysmon registry SetValue events registering a COM server under a CLSID InprocServer32 key.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1546/015/
+falsepositives:
+  - Approved application installation and COM component registration.
+tags:
+  - attack.t1546.015
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection:
+    EventID: '13'
+    TargetObject|contains: \Software\Classes\CLSID\
+  inproc_server:
+    TargetObject|contains: \InprocServer32
+  condition: selection and inproc_server
+mitre:
+  id: T1546.015
+  name: Component Object Model Hijacking
+required_fields:
+  - EventID
+  - TargetObject
+severity_rationale:
+  - COM server registration can redirect COM activation to an attacker-controlled DLL.
+benign_explanations:
+  - Approved application installation may register COM components.
+tuning:
+  - Review the server path, initiating process, signer, and installation authorization.
+known_evasions:
+  - COM registrations outside Sysmon coverage are not detected.
+test_events:
+  positive: phase5.5169.positive
+  negative: phase5.5169.negative
+confidence_rationale: Medium confidence because the CLSID server path is specific, but approved installers also use it.

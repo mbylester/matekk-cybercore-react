@@ -1,0 +1,129 @@
+# Phase 7 — Operations and quality
+
+Status: **Complete**
+
+## Dashboard and health checks
+
+`GET /api/detection/operations` provides production-only alert activity, enabled
+rules with no hits in the selected window, noisy-rule ranking, source health,
+evaluation status, analyst feedback, runtime metrics, and ATT&CK coverage.
+Analyst access is required. The dashboard is computed when requested; a
+separate scheduled monitor evaluates source health and persists alert
+transitions for the Operations page.
+
+Source health inspects the newest 10,000 non-synthetic events received in the
+preceding 24 hours. It reports the latest receipt time, events in the last hour,
+and completeness of each source's required fields. A source absent from a
+truncated sample is `unverified_sample_limit`, not `silent`. A scheduled monitor
+checks health every 60 seconds by default and stores active conditions and
+transitions for the Operations page. Stale and silent sources raise alerts;
+field completeness below the configured threshold raises a degraded-source
+alert only after the minimum sample count is reached. Alerts resolve when a
+subsequent check is healthy. An unverified sample does not open or resolve an
+alert. Transition history is retained for 90 days.
+
+`DETECTION_SOURCE_HEALTH_INTERVAL_SECONDS` accepts 15–3600 seconds.
+`DETECTION_SOURCE_MIN_FIELD_COMPLETENESS` defaults to 0.95 and accepts values
+in (0, 1]; `DETECTION_SOURCE_MIN_FIELD_SAMPLE_COUNT` defaults to 10 and accepts
+1–10,000. The default stale threshold is 15 minutes and can be set with
+`DETECTION_SOURCE_STALE_MINUTES` (1–1440). `DETECTION_EXPECTED_SOURCES` should
+list only sources deployed in the environment; otherwise an intentionally
+unused default source can appear silent.
+
+The noisy-rule list includes only rules with production alerts or false-positive
+feedback in the selected window. Feedback is ranked before alert volume. A
+zero-hit rule is listed separately and is not classified as noisy merely
+because it is enabled.
+
+## Feedback, tuning, and audit
+
+Analysts can submit true-positive or false-positive feedback with a required
+reason. Synthetic alerts are rejected. False positives enter a review queue;
+review and submission are audited, and feedback never automatically disables
+or suppresses a rule. Rule state changes remain environment-scoped and use the
+existing lifecycle audit/history.
+
+## Coverage and validation status
+
+Runtime snapshot: **2026-11-26**, Windows collector profile, pinned ATT&CK
+Enterprise v14.1 reference. “In scope” excludes techniques explicitly marked
+not applicable; test-referenced is catalog evidence, not independent efficacy
+evidence.
+
+| Measure | Current result |
+|---|---:|
+| ATT&CK catalog techniques | 625 |
+| Not applicable / out of scope | 80 |
+| In-scope techniques | 545 |
+| Loaded runtime rule IDs | 617 |
+| Rule IDs mapped to valid v14.1 techniques | 615 |
+| Rule IDs without a valid mapping | 2 |
+| Rule-mapped techniques (claimed) | 447 / 545 (82.0%) |
+| Test-referenced: rule + named test + compatible configured telemetry | 345 / 545 (63.3%) |
+| Independently validated by reviewed evaluation evidence | 0 / 545 |
+| In-scope techniques marked telemetry-unassessed | 98 |
+| Rule-bearing techniques without named test references | 2 |
+
+Rule-mapped means at least one valid ATT&CK rule mapping. Test-referenced means
+the rule has named test references and at least one compatible telemetry
+alternative is configured. Neither proves tests passed, live collection, or
+detection efficacy. No representative, labeled, non-synthetic dataset has
+produced per-rule or per-technique precision, recall, false-positive rate, or
+time-to-detect metrics. The Phase 6 synthetic ingestion smoke test is not
+efficacy evidence. Phase 1's generated coverage matrix and Navigator layer
+remain pinned to the original baseline; consult the live coverage endpoint for
+the current catalog. For API compatibility, `summary.covered` and
+`summary.validated_covered` still alias the test-referenced count; new consumers
+should use `summary.test_referenced_covered`. See the [Detection Capability Gap
+Register](./DETECTION_GAP_REGISTER.md) for evidence requirements and roadmap.
+
+The Sigma catalog validator and profile-runnable figures are a separate
+inventory from runtime rule IDs. Do not compare those counts as if they were
+the same rule set.
+
+## Runtime metrics and performance limits
+
+Runtime measurements are process-local. Synthetic events are excluded. The
+dashboard reports detection-evaluation EPS over the preceding 60 seconds,
+latency percentiles over up to 10,000 retained production evaluation samples,
+and a shallow estimate of in-memory correlation state. Metrics are neither
+aggregated across workers nor persisted. The state estimate is not worker RSS,
+and the latency measurement does not include ingestion, alert delivery, or
+downstream SOAR processing.
+
+| Performance target | Status |
+|---|---|
+| Sustained 5,000 events/sec | Not load-tested |
+| Rule evaluation p99 below 50 ms | Instrumented, not certified under representative load |
+| Worker state below 2 GB | Not measured as process memory; only bounded state counts and shallow estimate reported |
+| Alert delivery below 5 seconds | Not measured end to end |
+
+These targets remain unclaimed until a production-like, multi-worker load test
+measures the full Redis Streams-to-alert path, worker memory, and delivery
+latency. Current state caps and process-local metrics are documented in
+[PHASE4_CORRELATION.md](./PHASE4_CORRELATION.md).
+
+## Verified behavior
+
+Focused operations tests cover synthetic-event exclusion, source-health
+sampling and missing-field counts, dashboard noisy-rule ranking, feedback
+handling, and evaluation verification. A prior full workspace run completed
+with 353 passed and 2 skipped. These are regression and catalog-integrity
+results, not independent evidence of detection efficacy; they do not change the
+independently validated count above.
+
+## Next-quarter roadmap
+
+1. Establish reviewed Windows/Sysmon and Linux/auditd collection baselines,
+   configure expected sources per environment, and add alerts for stale sources
+   and required-field degradation.
+2. Run isolated, labeled benign and ATT&CK-aligned evaluations through the
+   normal ingestion path; publish per-rule and per-technique TP/FP/FN,
+   precision, recall, and time-to-detect with sample counts.
+3. Add a representative multi-worker load test for Redis Streams, database
+   persistence, rule evaluation, alert delivery, and worker RSS; gate releases
+   against the stated SLOs only after baselines are reliable.
+4. Refresh the coverage and Navigator exports from the current catalog while
+   retaining the original Phase 1 baseline as a historical comparison.
+5. Review the false-positive tuning queue and zero-hit rules on a scheduled
+   cadence; preserve analyst approval and rule-change audit history.

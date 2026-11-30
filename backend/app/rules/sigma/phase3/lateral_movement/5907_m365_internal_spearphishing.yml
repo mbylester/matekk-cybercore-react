@@ -1,0 +1,46 @@
+title: M365 Internal Spearphishing or SendAs Spoofing Activity
+id: 59070000-0000-4000-8000-000000005907
+rule_id: 5907
+description: Detects M365 Exchange SendAs, SendOnBehalf, or Defender for Office internal phishing/spoof alerts indicating compromised internal spearphishing.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1534/
+falsepositives:
+- Authorized executive assistants sending on behalf of managers.
+tags:
+- attack.t1534
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_phish:
+    log|contains:
+    - SendAs
+    - SendOnBehalf
+    - IntraOrgPhish
+    - InternalPhishing
+  selection_exch:
+    log|contains: Exchange
+  condition: selection_phish and selection_exch
+mitre:
+  id: T1534
+  name: Internal Spearphishing
+required_fields:
+- log
+severity_rationale:
+- Compromised internal accounts sending phishing or spoofed SendAs messages bypass external email perimeter filters.
+benign_explanations:
+- Delegated executive assistant email workflows.
+tuning:
+- Exclude known executive-assistant delegation pairs.
+known_evasions:
+- Sending directly from the compromised user's own mailbox without SendAs.
+test_events:
+  positive: phase3.5907.positive
+  negative: phase3.5907.negative
+confidence_rationale: 'Medium-high precision: IntraOrgPhish alerts and unauthorized SendAs in Exchange audit logs are strong internal-phishing signals.'

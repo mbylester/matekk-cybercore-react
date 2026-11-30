@@ -1,0 +1,49 @@
+title: PowerShell profile script creation or modification
+id: 56900000-0000-4000-8000-000000005690
+rule_id: 5690
+description: Detects Sysmon EventID 11 file creation or overwrite of PowerShell profile
+  scripts that execute automatically whenever PowerShell starts.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1546/013/
+falsepositives:
+- PowerShell developers customizing their local prompt or module imports.
+tags:
+- attack.t1546.013
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: file_event
+detection:
+  selection_file:
+    EventID: '11'
+    TargetFilename|endswith:
+    - \Microsoft.PowerShell_profile.ps1
+    - \Microsoft.PowerShellISE_profile.ps1
+    - \WindowsPowerShell\profile.ps1
+    - \PowerShell\profile.ps1
+  condition: selection_file
+mitre:
+  id: T1546.013
+  name: PowerShell Profile
+required_fields:
+- EventID
+- TargetFilename
+severity_rationale:
+- PowerShell profile scripts run automatically on every interactive PowerShell session
+  start.
+benign_explanations:
+- Developers or admins customizing their personal PowerShell prompt.
+tuning:
+- Review the creating process and contents of modified profile scripts.
+known_evasions:
+- Modifying AllUsersAllHosts profile via hidden ADS or non-standard host profiles.
+test_events:
+  positive: phase3.5690.positive
+  negative: phase3.5690.negative
+confidence_rationale: 'High confidence: PowerShell profile writes on non-developer endpoints
+  are strong persistence indicators.'

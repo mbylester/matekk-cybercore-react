@@ -1,0 +1,58 @@
+title: Lateral tool transfer to remote ADMIN$ or C$ share via robocopy or xcopy
+id: 56670000-0000-4000-8000-000000005667
+rule_id: 5667
+description: Detects robocopy.exe or xcopy.exe copying files to a remote host's 
+  hidden ADMIN$ or C$ administrative share.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1570/
+falsepositives:
+- Administrative deployment scripts copying packages to remote servers.
+tags:
+- attack.t1570
+level: high
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: process_creation
+detection:
+  selection_img:
+    EventID:
+    - '4688'
+    - '1'
+    Image|endswith:
+    - \robocopy.exe
+    - \xcopy.exe
+  selection_unc:
+    CommandLine|contains: \\
+  selection_admin:
+    CommandLine|contains:
+    - \ADMIN$
+    - \C$
+  condition: selection_img and selection_unc and selection_admin
+mitre:
+  id: T1570
+  name: Lateral Tool Transfer
+required_fields:
+- EventID
+- Image
+- CommandLine
+severity_rationale:
+- Adversaries stage beacons, ransomware binaries, and credential dumpers onto 
+  remote hosts via ADMIN$ and C$ before executing them via WMI or SCM.
+benign_explanations:
+- IT deployment script.
+tuning:
+- Exclude known management jump hosts.
+known_evasions:
+- PowerShell Copy-Item -ToSession over WinRM.
+test_events:
+  positive: phase3.5667.positive
+  negative: phase3.5667.negative
+confidence_rationale: 'Medium confidence: robocopy/xcopy to remote ADMIN$ or C$ shares
+  from non-admin workstations indicates lateral staging.'

@@ -1,0 +1,63 @@
+title: DCOM lateral movement via mmc.exe or dllhost.exe spawning shell
+id: 56930000-0000-4000-8000-000000005693
+rule_id: 5693
+description: Detects DCOM-activated mmc.exe (-Embedding) or dllhost.exe (/Processid:)
+  spawning command interpreters or LOLBins for lateral movement.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1021/003/
+falsepositives:
+- Very rare legitimate administrative COM automation scripts.
+tags:
+- attack.t1021.003
+level: high
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: process_creation
+detection:
+  selection_parent:
+    EventID:
+    - '4688'
+    - '1'
+    ParentImage|endswith:
+    - \mmc.exe
+    - \dllhost.exe
+    ParentCommandLine|contains:
+    - '-Embedding'
+    - '/Processid:'
+  selection_child:
+    Image|endswith:
+    - \cmd.exe
+    - \powershell.exe
+    - \pwsh.exe
+    - \rundll32.exe
+    - \mshta.exe
+  condition: selection_parent and selection_child
+mitre:
+  id: T1021.003
+  name: Distributed Component Object Model
+required_fields:
+- EventID
+- ParentImage
+- ParentCommandLine
+- Image
+severity_rationale:
+- Remote DCOM execution via MMC20.Application or ShellWindows is a common lateral movement
+  technique.
+benign_explanations:
+- Rare automated management console integrations.
+tuning:
+- Exclude known benign COM server CLSIDs if present.
+known_evasions:
+- Using Outlook.Application or Excel.Application DCOM objects instead of MMC/ShellWindows.
+test_events:
+  positive: phase3.5693.positive
+  negative: phase3.5693.negative
+confidence_rationale: 'High confidence: DCOM-embedded mmc.exe or dllhost.exe spawning
+  shells is strongly anomalous.'

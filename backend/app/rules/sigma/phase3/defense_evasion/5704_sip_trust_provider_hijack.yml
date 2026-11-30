@@ -1,0 +1,47 @@
+title: SIP and Trust Provider Hijacking via Cryptography OID registry
+id: 57040000-0000-4000-8000-000000005704
+rule_id: 5704
+description: Detects Sysmon EventID 13 modifications to Cryptography\OID\EncodingType
+  CryptSIPDll* entries used to subvert Authenticode signature verification.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1553/003/
+falsepositives:
+- None expected on standard endpoints outside specialized cryptographic provider installs.
+tags:
+- attack.t1553.003
+level: critical
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection_oid:
+    EventID: '13'
+    TargetObject|contains: \Cryptography\OID\EncodingType
+  selection_sip:
+    TargetObject|contains: \CryptSIPDll
+  condition: selection_oid and selection_sip
+mitre:
+  id: T1553.003
+  name: SIP and Trust Provider Hijacking
+required_fields:
+- EventID
+- TargetObject
+severity_rationale:
+- Hijacking Subject Interface Package (SIP) DLLs allows unsigned malware to pass Authenticode
+  validation and persist in Trust Providers.
+benign_explanations:
+- Rare custom PKI/smartcard cryptographic provider installations.
+tuning:
+- Exclude signed vendor PKI providers if deployed.
+known_evasions:
+- Modifying WinTrust policy flags directly instead of CryptSIPDll entries.
+test_events:
+  positive: phase3.5704.positive
+  negative: phase3.5704.negative
+confidence_rationale: 'High confidence (>=95% precision): CryptSIPDll registry writes
+  are virtually non-existent in normal operations.'

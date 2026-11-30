@@ -1,0 +1,53 @@
+title: NTFS Alternate Data Stream payload write or execution via PowerShell
+id: 56600000-0000-4000-8000-000000005660
+rule_id: 5660
+description: Detects PowerShell script blocks using the -Stream parameter with 
+  Set-Content, Add-Content, or Invoke-CimMethod to hide or execute payloads in 
+  NTFS Alternate Data Streams.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1564/004/
+falsepositives:
+- Rare administrative scripts modifying Zone.Identifier streams.
+tags:
+- attack.t1564.004
+level: high
+logsource:
+  product: windows
+  service: powershell
+  category: ps_script
+detection:
+  selection_event:
+    EventID: '4104'
+  selection_cmdlet:
+    ScriptBlockText|contains:
+    - Set-Content
+    - Add-Content
+  selection_stream:
+    ScriptBlockText|contains: '-Stream '
+  condition: selection_event and selection_cmdlet and selection_stream
+mitre:
+  id: T1564.004
+  name: NTFS File Attributes
+required_fields:
+- EventID
+- ScriptBlockText
+severity_rationale:
+- Writing executables or scripts into custom NTFS Alternate Data Streams 
+  conceals payloads inside benign-looking host files.
+benign_explanations:
+- Unblocking downloaded files via Unblock-File (which does not use Set-Content 
+  -Stream).
+tuning:
+- Inspect stream name; Zone.Identifier reads are benign, whereas Set-Content 
+  -Stream evil.exe is malicious.
+known_evasions:
+- cmd.exe type payload.exe > benign.txt:payload.exe.
+test_events:
+  positive: phase3.5660.positive
+  negative: phase3.5660.negative
+confidence_rationale: 'High confidence: Set-Content/Add-Content with -Stream writes
+  hidden data into an NTFS Alternate Data Stream.'

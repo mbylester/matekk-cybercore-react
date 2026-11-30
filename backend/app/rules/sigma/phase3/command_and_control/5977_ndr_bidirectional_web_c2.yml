@@ -1,0 +1,42 @@
+title: NDR Bidirectional C2 via Legitimate Web API
+id: 59770000-0000-4000-8000-000000005977
+rule_id: 5977
+description: Detects Bidirectional Communication (T1102.002) from live CyberCore NDR/endpoint telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1102/002/
+falsepositives:
+- Authorized administrative or testing activity matching the telemetry pattern.
+tags:
+- attack.t1102.002
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: NDR_WEB_C2
+  selection_ind:
+    log|contains: c2_pattern=bidirectional_api
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1102.002
+  name: Bidirectional Communication
+required_fields:
+- log
+severity_rationale:
+- 'Bidirectional Communication (T1102.002) indicates active adversarial tradecraft.'
+benign_explanations:
+- Authorized red-team or administrative maintenance.
+tuning:
+- Exclude approved maintenance hosts or authorized testing tools.
+known_evasions:
+- Low-and-slow execution below detection thresholds.
+test_events:
+  positive: phase3.5977.positive
+  negative: phase3.5977.negative
+confidence_rationale: 'High precision when paired with structured NDR/endpoint telemetry markers.'

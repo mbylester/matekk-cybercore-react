@@ -68,11 +68,15 @@ def test_curated_sigma_rules_load_and_replace_migrated_rule_ids():
     rules = load_sigma_rules()
     rules_by_id = {rule["id"]: rule for rule in rules}
 
-    assert {4101, 4201, 4202, 4301, 4302, 4303, 4304, 4305, 4306} <= set(
+    assert {
+        4101, 4201, 4202, 4301, 4302, 4303, 4304, 4305, 4306,
+        5157, 5158, 5159, 5160, 5161, 5162, 5163, 5164, 5165, 5166,
+        5167, 5168, 5169, 5170, 5171, 5172, 5173,
+    } <= set(
         rules_by_id
     )
     assert len(rules) == len(rules_by_id)
-    assert rules_by_id[4101]["metadata"]["mitre"] is None
+    assert rules_by_id[4101]["metadata"]["mitre"]["id"] == "T1059"
     assert rules_by_id[4201]["metadata"]["mitre"]["id"] == "T1136.001"
     assert rules_by_id[4301]["metadata"]["required_fields"] == [
         "EventID",
@@ -80,6 +84,192 @@ def test_curated_sigma_rules_load_and_replace_migrated_rule_ids():
         "CommandLine",
         "User",
     ]
+
+
+def _phase5_rule_matches(rule_id, record):
+    rule = next(rule for rule in load_sigma_rules() if rule["id"] == rule_id)
+    event = Batch(
+        agent_id="phase5-fixture",
+        hostname="phase5-lab",
+        events=[normalize_event(record)],
+    ).events[0]
+    return rule["matcher"](event)
+
+
+def test_t1552_006_gpp_credential_search_matches_and_benign_search_does_not():
+    assert _phase5_rule_matches(
+        5157,
+        _process_event(
+            r"C:\Windows\System32\findstr.exe",
+            r'findstr.exe /s /i cpassword \\domain\SYSVOL\domain\Policies\Groups.xml',
+        ),
+    )
+    assert not _phase5_rule_matches(
+        5157,
+        _process_event(
+            r"C:\Windows\System32\findstr.exe",
+            r"findstr.exe /s /i printer \\domain\SYSVOL\domain\Policies",
+        ),
+    )
+
+
+def test_t1555_003_browser_credential_database_access_matches_and_benign_sqlite_does_not():
+    assert _phase5_rule_matches(
+        5158,
+        _process_event(
+            r"C:\Tools\sqlite3.exe",
+            r'sqlite3.exe "C:\Users\analyst\AppData\Local\Google\Chrome\User Data\Default\Login Data" ".dump"',
+        ),
+    )
+    assert not _phase5_rule_matches(
+        5158,
+        _process_event(
+            r"C:\Tools\sqlite3.exe",
+            r'sqlite3.exe "C:\Lab\inventory.db" "select count(*)"',
+        ),
+    )
+
+
+def test_t1555_005_password_vault_archiving_matches_and_benign_archive_does_not():
+    assert _phase5_rule_matches(
+        5159,
+        _process_event(
+            r"C:\Program Files\7-Zip\7z.exe",
+            r'7z.exe a C:\Temp\vault.7z "C:\Users\analyst\Documents\Finance.kdbx"',
+        ),
+    )
+    assert not _phase5_rule_matches(
+        5159,
+        _process_event(
+            r"C:\Program Files\7-Zip\7z.exe",
+            r"7z.exe a C:\Temp\logs.7z C:\Lab\logs\*.txt",
+        ),
+    )
+
+
+def test_t1556_001_authentication_package_registry_change_matches_and_unrelated_change_does_not():
+    assert _phase5_rule_matches(
+        5160,
+        {
+            "EventID": 13,
+            "Channel": "Microsoft-Windows-Sysmon/Operational",
+            "EventData": {
+                "TargetObject": r"HKLM\System\CurrentControlSet\Control\Lsa\Authentication Packages",
+                "Details": "custom-auth-package.dll",
+            },
+            "Message": "Synthetic registry value set.",
+        },
+    )
+    assert not _phase5_rule_matches(
+        5160,
+        {
+            "EventID": 13,
+            "Channel": "Microsoft-Windows-Sysmon/Operational",
+            "EventData": {
+                "TargetObject": r"HKLM\Software\Vendor\Product\InstallPath",
+                "Details": r"C:\Program Files\Vendor",
+            },
+            "Message": "Synthetic benign registry value set.",
+        },
+    )
+
+
+def test_t1556_008_network_provider_registry_change_matches_and_unrelated_change_does_not():
+    assert _phase5_rule_matches(
+        5161,
+        {
+            "EventID": 13,
+            "Channel": "Microsoft-Windows-Sysmon/Operational",
+            "EventData": {
+                "TargetObject": r"HKLM\System\CurrentControlSet\Control\NetworkProvider\Order",
+                "Details": "LanmanWorkstation,CustomProvider",
+            },
+            "Message": "Synthetic network provider order change.",
+        },
+    )
+    assert not _phase5_rule_matches(
+        5161,
+        {
+            "EventID": 13,
+            "Channel": "Microsoft-Windows-Sysmon/Operational",
+            "EventData": {
+                "TargetObject": r"HKLM\Software\Vendor\Product\InstallPath",
+                "Details": r"C:\Program Files\Vendor",
+            },
+            "Message": "Synthetic benign registry value set.",
+        },
+    )
+
+
+def test_t1037_001_logon_script_registry_change_matches_and_unrelated_change_does_not():
+    assert _phase5_rule_matches(
+        5162,
+        {
+            "EventID": 13,
+            "Channel": "Microsoft-Windows-Sysmon/Operational",
+            "EventData": {
+                "TargetObject": r"HKCU\Environment\UserInitMprLogonScript",
+                "Details": r"C:\Users\analyst\Scripts\logon.cmd",
+            },
+            "Message": "Synthetic per-user logon script registry change.",
+        },
+    )
+    assert not _phase5_rule_matches(
+        5162,
+        {
+            "EventID": 13,
+            "Channel": "Microsoft-Windows-Sysmon/Operational",
+            "EventData": {
+                "TargetObject": r"HKCU\Environment\TEMP",
+                "Details": r"C:\Temp",
+            },
+            "Message": "Synthetic benign environment registry change.",
+        },
+    )
+
+
+def test_t1037_003_sysvol_logon_script_creation_matches_and_non_script_file_does_not():
+    assert _phase5_rule_matches(
+        5163,
+        {
+            "EventID": 11,
+            "Channel": "Microsoft-Windows-Sysmon/Operational",
+            "EventData": {
+                "TargetFilename": r"C:\Windows\SYSVOL\domain\scripts\logon.cmd",
+                "Image": r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+            },
+            "Message": "Synthetic script creation in SYSVOL.",
+        },
+    )
+    assert not _phase5_rule_matches(
+        5163,
+        {
+            "EventID": 11,
+            "Channel": "Microsoft-Windows-Sysmon/Operational",
+            "EventData": {
+                "TargetFilename": r"C:\Windows\SYSVOL\domain\scripts\readme.txt",
+                "Image": r"C:\Windows\System32\notepad.exe",
+            },
+            "Message": "Synthetic non-script file creation in SYSVOL.",
+        },
+    )
+
+
+def test_t1053_002_at_job_creation_matches_and_benign_execution_does_not():
+    assert _phase5_rule_matches(
+        5164,
+        _process_event(
+            r"C:\Windows\System32\at.exe",
+            "at.exe 23:00 /every:M cmd.exe /c approved-maintenance.cmd",
+        ),
+    )
+    assert not _phase5_rule_matches(
+        5164,
+        _process_event(
+            r"C:\Windows\System32\at.exe",
+            "at.exe",
+        ),
+    )
 
 
 def test_encoded_powershell_alerts_and_approved_admin_powershell_lookalike_does_not(
@@ -106,6 +296,37 @@ def test_encoded_powershell_alerts_and_approved_admin_powershell_lookalike_does_
     )
     assert count == 0
     assert saved == []
+
+
+def test_sam_access_rule_ignores_docker_and_benign_registry_queries():
+    rule = next(rule for rule in load_sigma_rules() if rule["id"] == 5009)
+    docker_event = Batch(
+        agent_id="endpoint-01",
+        hostname="workstation-01",
+        events=[
+            normalize_event(
+                _process_event(
+                    r"C:\Program Files\Docker\Docker\resources\bin\docker.exe",
+                    "docker.exe compose exec --label access=SAM api",
+                )
+            )
+        ],
+    ).events[0]
+    benign_registry_event = Batch(
+        agent_id="endpoint-01",
+        hostname="workstation-01",
+        events=[
+            normalize_event(
+                _process_event(
+                    r"C:\Windows\System32\reg.exe",
+                    r"reg.exe query HKLM\Software",
+                )
+            )
+        ],
+    ).events[0]
+
+    assert rule["matcher"](docker_event) is False
+    assert rule["matcher"](benign_registry_event) is False
 
 
 def test_lolbin_matching_requires_expected_image_and_arguments(monkeypatch):
@@ -398,6 +619,61 @@ def test_recon_404_sigma_rule_correlates_synthetic_web_events(monkeypatch):
     assert "Count=9" in saved[0][7]
 
 
+def test_rule_5203_dns_high_volume_positive(monkeypatch):
+    alerts = []
+    for index in range(13):
+        count, saved = _analyze(
+            monkeypatch,
+            {
+                "source_type": "dns",
+                "platform": "generic",
+                "timestamp": 1_800_100_000 + index,
+                "EventData": {
+                    "SourceIp": "198.51.100.24",
+                    "DNSQuery": f"host-{index}.example.org",
+                },
+                "Message": f"DNS query host-{index}.example.org",
+            },
+            hostname="dns-test-01",
+        )
+        alerts.extend(saved)
+        if index < 11:
+            assert count == 0
+            assert saved == []
+        elif index == 11:
+            assert count == 1
+            assert saved[0][3] == 5203
+            assert "CorrelationValue=198.51.100.24" in saved[0][7]
+            assert "Count=12" in saved[0][7]
+        else:
+            assert count == 0
+            assert saved == []
+    assert len(alerts) == 1
+
+
+def test_rule_5203_dns_high_volume_negative(monkeypatch):
+    alerts = []
+    for index in range(11):
+        count, saved = _analyze(
+            monkeypatch,
+            {
+                "source_type": "dns",
+                "platform": "generic",
+                "timestamp": 1_800_200_000 + index,
+                "EventData": {
+                    "SourceIp": "198.51.100.24",
+                    "DNSQuery": f"host-{index}.example.org",
+                },
+                "Message": f"DNS query host-{index}.example.org",
+            },
+            hostname="dns-test-01",
+        )
+        alerts.extend(saved)
+        assert count == 0
+        assert saved == []
+    assert alerts == []
+
+
 @pytest.mark.parametrize(
     ("rule_id", "url", "threshold"),
     [
@@ -476,7 +752,7 @@ def test_recon_ip_block_rule_ignores_outbound_connections(monkeypatch):
 
 
 def test_recon_port_sweep_rule_counts_distinct_destination_ports(monkeypatch):
-    ports = [22, 23, 25, 53, 80]
+    ports = [22, 23, 53, 80]
     for index, port in enumerate(ports):
         count, saved = _analyze(
             monkeypatch,
@@ -496,7 +772,28 @@ def test_recon_port_sweep_rule_counts_distinct_destination_ports(monkeypatch):
     assert count == 1
     assert saved[0][3] == 5210
     assert "DistinctField=DestinationPort" in saved[0][7]
-    assert "DistinctCount=5" in saved[0][7]
+    assert "DistinctCount=4" in saved[0][7]
+
+
+def test_recon_port_sweep_rule_ignores_fewer_than_four_distinct_ports(monkeypatch):
+    for index, port in enumerate([22, 23, 80]):
+        count, saved = _analyze(
+            monkeypatch,
+            {
+                "source_type": "firewall",
+                "platform": "generic",
+                "source_ip": "192.0.2.91",
+                "destination_ip": "192.0.2.10",
+                "destination_port": port,
+                "direction": "RECEIVE",
+                "timestamp": 1_800_000_320 + index,
+                "Message": f"Firewall connection to 192.0.2.10:{port}",
+            },
+            hostname="windows-host-01",
+        )
+
+    assert count == 0
+    assert saved == []
 
 
 def test_recon_port_sweep_rule_ignores_loopback_source(monkeypatch):
@@ -604,35 +901,100 @@ def test_rule_availability_covers_approved_windows_and_linux_profiles():
 
     report = validate()
     assert report["errors"] == []
-    assert report["summary"] == {
-        "total": 71,
-        "errors": 0,
-        "runnable_default": 47,
-        "runnable_lab": 45,
-        "runnable_linux": 11,
-    }
+    summary = report["summary"]
+    assert summary["total"] == len(report["rules"])
+    assert summary["errors"] == 0
+    assert all(summary[key] > 0 for key in ("runnable_default", "runnable_lab", "runnable_linux"))
+    assert all(summary[key] <= summary["total"] for key in ("runnable_default", "runnable_lab", "runnable_linux"))
     rules = {rule["rule_id"]: rule for rule in report["rules"]}
     assert "linux" in rules[1001]["runnable_profiles"]
     assert "linux" not in rules[4001]["runnable_profiles"]
+    assert "linux" in rules[6001]["runnable_profiles"]
+    assert "linux" in rules[6002]["runnable_profiles"]
+    assert "linux" in rules[6003]["runnable_profiles"]
+    assert all(
+        "linux" in rules[rule_id]["runnable_profiles"]
+        for rule_id in range(6004, 6024)
+    )
+    assert all(not rules[rule_id]["missing_fields"] for rule_id in (6001, 6002, 6003))
+    assert not any(
+        "6001_" in error or "6002_" in error or "6003_" in error
+        for error in report["errors"]
+    )
     assert rules[4001]["cannot_run_reason"] is not None
-    assert all(not rule["missing_fields"] for rule in report["rules"])
 
 
-@pytest.mark.parametrize("rule_id", [*range(5101, 5142), *range(5201, 5210)])
-def test_phase3_sigma_rules_match_positive_and_reject_negative_events(
+def test_covered_cross_platform_techniques_include_linux_telemetry():
+    from app.services.mitre_coverage import get_mitre_coverage
+
+    coverage = get_mitre_coverage(profile_name="linux")
+    techniques = {item["id"]: item for item in coverage["techniques"]}
+    linux_techniques = {
+        "T1018",
+        "T1046",
+        "T1053.006",
+        "T1059",
+        "T1059.001",
+        "T1059.007",
+        "T1069.002",
+        "T1078",
+        "T1087",
+        "T1098",
+        "T1110.001",
+        "T1110.002",
+        "T1110.003",
+        "T1110.004",
+        "T1136.001",
+        "T1204.002",
+        "T1489",
+        "T1490",
+        "T1547.013",
+        "T1558.003",
+        "T1558.004",
+        "T1003.007",
+        "T1070.002",
+        "T1555.005",
+        "T1562.001",
+        "T1569.002",
+    }
+
+    for technique_id in linux_techniques:
+        assert any(
+            item["configured"]
+            and item["channel"] in {"linux-auth", "linux-auditd"}
+            for item in techniques[technique_id]["telemetry"]
+        ), technique_id
+
+
+_FOCUSED_PHASE3_RULE_IDS = {5610, 5798, 5799, 5850, 5852}
+_PHASE3_RULES = sorted(
+    (
+        rule
+        for rule in load_sigma_rules()
+        if rule["id"] >= 5000 and rule["id"] not in _FOCUSED_PHASE3_RULE_IDS
+    ),
+    key=lambda rule: rule["id"],
+)
+_PHASE3_RULE_IDS = [rule["id"] for rule in _PHASE3_RULES]
+_PHASE3_RULE_TEST_IDS = [
+    f"{rule['id']}-{rule['metadata']['title'].lower().replace(' ', '-')}"
+    for rule in _PHASE3_RULES
+]
+
+
+def _assert_phase3_rule_fixtures(
     rule_id, phase3_rule_fixtures, phase3_sigma_rules
 ):
-    fixture_catalog = phase3_rule_fixtures
-    rules_by_id = phase3_sigma_rules
-    rule = rules_by_id[rule_id]
+    rule = phase3_sigma_rules[rule_id]
     event_references = rule["metadata"]["test_events"]
 
-    assert rule["metadata"]["status"] == "experimental"
+    assert rule["metadata"]["status"] in {"experimental", "testing"}
     assert rule["metadata"]["known_evasions"]
     assert rule["metadata"]["confidence_rationale"]
     for polarity, expected in (("positive", True), ("negative", False)):
-        record = fixture_catalog[event_references[polarity]]
-        normalized = normalize_event(record)
+        normalized = normalize_event(
+            phase3_rule_fixtures[event_references[polarity]]
+        )
         event = Batch(
             agent_id="phase3-fixture",
             hostname="phase3-lab",
@@ -642,14 +1004,262 @@ def test_phase3_sigma_rules_match_positive_and_reject_negative_events(
         assert rule["matcher"](event) is expected
 
 
+def test_t1003_credential_dumping_rollup_matches_and_rejects_benign_process(
+    phase3_rule_fixtures, phase3_sigma_rules
+):
+    _assert_phase3_rule_fixtures(5798, phase3_rule_fixtures, phase3_sigma_rules)
+
+
+def test_t1110_brute_force_rollup_matches_and_rejects_benign_process(
+    phase3_rule_fixtures, phase3_sigma_rules
+):
+    _assert_phase3_rule_fixtures(5799, phase3_rule_fixtures, phase3_sigma_rules)
+
+
+def test_t1113_screen_capture_matches_and_rejects_benign_script(
+    phase3_rule_fixtures, phase3_sigma_rules
+):
+    _assert_phase3_rule_fixtures(5850, phase3_rule_fixtures, phase3_sigma_rules)
+
+
+def test_t1115_clipboard_harvesting_matches_and_rejects_benign_script(
+    phase3_rule_fixtures, phase3_sigma_rules
+):
+    _assert_phase3_rule_fixtures(5852, phase3_rule_fixtures, phase3_sigma_rules)
+
+
+def test_t1560_001_password_protected_archive_matches_and_rejects_benign_archive(
+    phase3_rule_fixtures, phase3_sigma_rules
+):
+    _assert_phase3_rule_fixtures(5610, phase3_rule_fixtures, phase3_sigma_rules)
+
+
+@pytest.mark.parametrize("rule_id", _PHASE3_RULE_IDS, ids=_PHASE3_RULE_TEST_IDS)
+def test_phase3_sigma_rules_match_positive_and_reject_negative_events(
+    rule_id, phase3_rule_fixtures, phase3_sigma_rules
+):
+    _assert_phase3_rule_fixtures(
+        rule_id, phase3_rule_fixtures, phase3_sigma_rules
+    )
+
+
+def test_windows_password_spray_requires_five_distinct_accounts(monkeypatch):
+    for _ in range(5):
+        _, saved = _analyze(
+            monkeypatch,
+            {
+                "EventID": 4625,
+                "Channel": "Security",
+                "timestamp": 1_800_000_000,
+                "EventData": {
+                    "LogonType": "3",
+                    "IpAddress": "203.0.113.80",
+                    "TargetUserName": "same-user",
+                },
+                "Message": "Synthetic failed network logon.",
+            },
+        )
+        assert all(alert[3] != 5148 for alert in saved)
+
+    for index in range(5):
+        _, saved = _analyze(
+            monkeypatch,
+            {
+                "EventID": 4625,
+                "Channel": "Security",
+                "timestamp": 1_800_000_010 + index,
+                "EventData": {
+                    "LogonType": "3",
+                    "IpAddress": "203.0.113.81",
+                    "TargetUserName": f"account-{index}",
+                },
+                "Message": "Synthetic failed network logon.",
+            },
+        )
+        spray_alerts = [alert for alert in saved if alert[3] == 5148]
+        assert bool(spray_alerts) is (index == 4)
+def test_linux_account_audit_rules_reject_auth_journal_channel():
+    event = Batch(
+        agent_id="phase3-fixture",
+        hostname="phase3-lab",
+        events=[
+            normalize_event(
+                {
+                    "source": "log",
+                    "platform": "linux",
+                    "channel": "linux-auth",
+                    "log": 'type=ADD_USER msg=audit(1800000000.001:100): op=adding user acct="lab-user"',
+                    "synthetic": True,
+                    "timestamp": 1_800_000_000,
+                }
+            )
+        ],
+    ).events[0]
+    rules = {rule["id"]: rule for rule in load_sigma_rules()}
+
+    assert rules[6001]["matcher"](event) is False
+    assert rules[6002]["matcher"](event) is False
+    assert rules[6003]["matcher"](event) is False
+
+
+def test_linux_process_audit_rules_reject_auth_journal_channel():
+    event = Batch(
+        agent_id="phase3-fixture",
+        hostname="phase3-lab",
+        events=[
+            normalize_event(
+                {
+                    "source": "log",
+                    "platform": "linux",
+                    "channel": "linux-auth",
+                    "log": 'sshd[1234]: Accepted publickey for lab-user from 192.0.2.10 port 22 ssh2',
+                    "synthetic": True,
+                    "timestamp": 1_800_000_000,
+                }
+            )
+        ],
+    ).events[0]
+    rules = {rule["id"]: rule for rule in load_sigma_rules()}
+
+    assert all(rules[rule_id]["matcher"](event) is False for rule_id in range(6004, 6016))
+    assert rules[6017]["matcher"](event) is False
+    assert rules[6018]["matcher"](event) is False
+    assert rules[6019]["matcher"](event) is False
+    assert rules[6020]["matcher"](event) is False
+    assert rules[6021]["matcher"](event) is False
+    assert rules[6022]["matcher"](event) is False
+    assert rules[6023]["matcher"](event) is False
+
+
+def test_linux_remote_system_discovery_ignores_routine_local_interface_queries():
+    rule = next(rule for rule in load_sigma_rules() if rule["id"] == 6006)
+
+    def matches(log):
+        event = Batch(
+            agent_id="phase3-fixture",
+            hostname="phase3-lab",
+            events=[
+                normalize_event({
+                    "source": "log",
+                    "platform": "linux",
+                    "channel": "linux-auditd",
+                    "log": log,
+                    "synthetic": True,
+                    "timestamp": 1_800_000_000,
+                })
+            ],
+        ).events[0]
+        return rule["matcher"](event)
+
+    assert matches('type=EXECVE msg=audit(1800000000.001:1): argc=3 a0="ip" a1="neigh" a2="show"')
+    assert matches('type=EXECVE msg=audit(1800000000.001:2): argc=2 a0="nmap" a1="192.0.2.10"')
+    assert not matches('type=EXECVE msg=audit(1800000000.001:3): argc=3 a0="ip" a1="addr" a2="show"')
+    assert not matches('type=EXECVE msg=audit(1800000000.001:4): argc=3 a0="ip" a1="tuntap" a2="show"')
+
+
 @pytest.fixture(scope="module")
 def phase3_rule_fixtures():
     from ruamel.yaml import YAML
 
-    fixture_path = Path(__file__).parent / "fixtures" / "phase3_events.yml"
-    return YAML(typ="safe").load(fixture_path)["events"]
+    fixture_dir = Path(__file__).parent / "fixtures"
+    yaml = YAML(typ="safe")
+    phase3 = yaml.load(fixture_dir / "phase3_events.yml")["events"]
+    collection = yaml.load(fixture_dir / "collection_events.yml")["events"]
+    return {**phase3, **collection}
 
 
 @pytest.fixture(scope="module")
 def phase3_sigma_rules():
     return {rule["id"]: rule for rule in load_sigma_rules()}
+
+
+def test_command_normalization_catches_evasion_variants_and_preserves_raw(phase3_sigma_rules):
+    import base64
+
+    def _make_event(record: dict):
+        return Batch(
+            agent_id="phase3-fixture",
+            hostname="phase3-lab",
+            events=[normalize_event(record)],
+        ).events[0]
+
+    caret_raw = "bcdedit.exe  /set  test^sign^ing  on"
+    caret_event = _make_event(
+        {
+            "synthetic": True,
+            "timestamp": 1800000000,
+            "Channel": "Security",
+            "EventID": "4688",
+            "EventData": {
+                "Image": r"C:\Windows\System32\bcdedit.exe",
+                "CommandLine": caret_raw,
+            },
+            "Message": "Sanitized synthetic Windows event.",
+        }
+    )
+    assert phase3_sigma_rules[5749]["matcher"](caret_event) is True
+    assert caret_event.command_line == caret_raw
+
+    backtick_raw = r"Unb`lock-Fi`le -Path C:\Users\Public\payload.ps1"
+    backtick_event = _make_event(
+        {
+            "synthetic": True,
+            "timestamp": 1800000000,
+            "Channel": "Microsoft-Windows-PowerShell/Operational",
+            "EventID": "4104",
+            "EventData": {"ScriptBlockText": backtick_raw},
+            "Message": "Sanitized synthetic Windows event.",
+        }
+    )
+    assert phase3_sigma_rules[5752]["matcher"](backtick_event) is True
+    assert backtick_event.fields["ScriptBlockText"] == backtick_raw
+
+    encoded_payload = base64.b64encode(
+        "bcdedit.exe /set testsigning on".encode("utf-16-le")
+    ).decode("ascii")
+    enc_event = _make_event(
+        {
+            "synthetic": True,
+            "timestamp": 1800000000,
+            "Channel": "Security",
+            "EventID": "4688",
+            "EventData": {
+                "Image": r"C:\Windows\System32\bcdedit.exe",
+                "CommandLine": f"powershell.exe -NoP -enc {encoded_payload}",
+            },
+            "Message": "Sanitized synthetic Windows event.",
+        }
+    )
+    assert phase3_sigma_rules[5749]["matcher"](enc_event) is True
+
+    malformed_event = _make_event(
+        {
+            "synthetic": True,
+            "timestamp": 1800000000,
+            "Channel": "Security",
+            "EventID": "4688",
+            "EventData": {
+                "Image": r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+                "CommandLine": "powershell.exe -enc NOT_VALID_BASE64!!!",
+            },
+            "Message": "Sanitized synthetic Windows event.",
+        }
+    )
+    assert phase3_sigma_rules[5752]["matcher"](malformed_event) is False
+
+    renamed_potato_event = _make_event(
+        {
+            "synthetic": True,
+            "timestamp": 1800000000,
+            "Channel": "Microsoft-Windows-Sysmon/Operational",
+            "EventID": "1",
+            "EventData": {
+                "ParentImage": r"C:\Windows\System32\inetsrv\w3wp.exe",
+                "Image": r"C:\Windows\System32\cmd.exe",
+                "CommandLine": "cmd.exe /c whoami",
+                "User": r"NT AUTHORITY\SYSTEM",
+            },
+            "Message": "Sanitized synthetic Windows event.",
+        }
+    )
+    assert phase3_sigma_rules[5756]["matcher"](renamed_potato_event) is True

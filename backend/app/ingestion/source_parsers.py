@@ -30,6 +30,17 @@ _WINDOWS_FIREWALL_FIELDS = (
 _KEY_VALUE = re.compile(
     r'(?P<key>[A-Za-z][\w.-]*)=(?:"(?P<quoted>[^"]*)"|(?P<value>[^\s,]+))'
 )
+_SSH_AUTH = re.compile(
+    r"\b(?:Failed|Accepted)\s+\S+.*?\sfor\s+"
+    r"(?:invalid user\s+)?(?P<user>[^\s]+)\s+from\s+"
+    r"(?P<src_ip>[0-9A-Fa-f:.]+)\s+port\b",
+    re.IGNORECASE,
+)
+_SSH_INVALID_USER = re.compile(
+    r"\bInvalid user\s+(?P<user>[^\s]+)\s+from\s+"
+    r"(?P<src_ip>[0-9A-Fa-f:.]+)(?:\s|$)",
+    re.IGNORECASE,
+)
 
 _SYSLOG_LEVELS = {
     0: "critical",
@@ -60,6 +71,13 @@ def _syslog_time(value: str, *, rfc3164: bool) -> float | None:
         return None
 
 
+def _ssh_auth_fields(message: str) -> dict[str, str]:
+    match = _SSH_AUTH.search(message) or _SSH_INVALID_USER.search(message)
+    if not match:
+        return {}
+    return {"user": match.group("user"), "src_ip": match.group("src_ip")}
+
+
 def parse_syslog_record(record: dict[str, Any], message: str) -> dict[str, Any]:
     """Parse RFC 5424, RFC 3164, or a structured syslog JSON record."""
     match = _RFC5424.match(message)
@@ -86,6 +104,7 @@ def parse_syslog_record(record: dict[str, Any], message: str) -> dict[str, Any]:
             "level": _SYSLOG_LEVELS[severity_id],
             "parser_name": parser_name,
         }
+        result.update(_ssh_auth_fields(message))
         return {key: value for key, value in result.items() if value is not None}
 
     structured = record.get("fields") if isinstance(record.get("fields"), dict) else record
@@ -112,6 +131,7 @@ def parse_syslog_record(record: dict[str, Any], message: str) -> dict[str, Any]:
         "event_time": structured.get("timestamp") or structured.get("time"),
         "parser_name": "syslog_json",
     }
+    result.update(_ssh_auth_fields(message))
     return {key: value for key, value in result.items() if value not in (None, "")}
 
 
@@ -181,12 +201,37 @@ def parse_firewall_record(record: dict[str, Any], message: str) -> dict[str, Any
                   for match in _KEY_VALUE.finditer(message)}
         fields.update({_normalized_key(key): value for key, value in tokens.items()})
     action = _pick(fields, "action", "event_action", "decision", "verdict", "disposition")
+    if action is None:
+        if "[UFW BLOCK]" in message:
+            action = "blocked"
+        elif "[UFW ALLOW]" in message:
+            action = "allowed"
     action_text = str(action or "").lower()
     level = "warning" if action_text in {"block", "blocked", "deny", "denied", "drop", "dropped"} else "info"
     timestamp = _pick(fields, "timestamp", "event_time", "time_created")
     if timestamp is None:
         timestamp = _windows_firewall_time(_pick(fields, "date"), _pick(fields, "time"))
-    parser_name = "windows_firewall_w3c" if w3c else "firewall_json"
+    linux_kernel_log = (
+        not w3c
+        and (
+            "CYBERCORE_SCAN" in message
+            or "[UFW BLOCK]" in message
+            or "[UFW ALLOW]" in message
+        )
+    )
+    direction = _pick(fields, "direction", "path")
+    if direction is None:
+        if _pick(fields, "in") and not _pick(fields, "out"):
+            direction = "RECEIVE"
+        elif _pick(fields, "out") and not _pick(fields, "in"):
+            direction = "SEND"
+    parser_name = (
+        "windows_firewall_w3c"
+        if w3c
+        else "linux_firewall_kernel"
+        if linux_kernel_log
+        else "firewall_json"
+    )
     values = {
         "message": message or str(record),
         "event_time": timestamp,
@@ -200,14 +245,14 @@ def parse_firewall_record(record: dict[str, Any], message: str) -> dict[str, Any
             "destination_address", "dest_ip", "target_ip",
         ),
         "src_port": _int_or_none(
-            _pick(fields, "src_port", "source_port", "src-port", "sourcePort")
+            _pick(fields, "src_port", "source_port", "src-port", "sourcePort", "spt")
         ),
         "dst_port": _int_or_none(
-            _pick(fields, "dst_port", "destination_port", "dst-port", "destPort")
+            _pick(fields, "dst_port", "destination_port", "dst-port", "destPort", "dpt")
         ),
         "protocol": _pick(fields, "protocol", "proto"),
         "action": action,
-        "direction": _pick(fields, "direction", "path"),
+        "direction": direction,
         "path": _pick(fields, "path"),
         "rule_name": _pick(fields, "rule", "rule_name", "policy"),
         "level": _pick(fields, "level") or level,

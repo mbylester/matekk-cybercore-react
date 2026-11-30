@@ -3,13 +3,15 @@ from datetime import datetime, timedelta, timezone
 import math
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from ..models.database_models import (
     Agent,
     DetectionAlert,
     DetectionEvaluationRun,
     DetectionFeedback,
+    DetectionSourceHealthEvent,
+    DetectionSourceHealthState,
     IngestedEvent,
 )
 from . import database
@@ -279,6 +281,10 @@ def verify_evaluation_run(
         report = record.report
         if not isinstance(report, dict) or report.get("validation_status") != "metrics_available":
             raise ValueError("evaluation report does not meet its labeled-sample minimum")
+        if report.get("synthetic_records_included") is True:
+            raise ValueError(
+                "evaluation reports that include synthetic records cannot validate techniques"
+            )
         attack_count = report.get("labeled_attack_events")
         if type(attack_count) is not int or attack_count < minimum_samples:
             raise ValueError("evaluation report has too few labeled attack events")
@@ -444,6 +450,15 @@ def get_source_health_events(
     *,
     limit: int = 10_000,
 ) -> tuple[list[dict[str, Any]], int]:
+    normalized_event = IngestedEvent.normalized_event
+    channel = func.coalesce(
+        normalized_event["channel"].as_string(),
+        normalized_event["fields"]["Channel"].as_string(),
+    )
+    event_id = func.coalesce(
+        normalized_event["event_id"].as_string(),
+        normalized_event["fields"]["EventID"].as_string(),
+    )
     with database.SessionLocal() as session:
         total = session.scalar(
             select(func.count(IngestedEvent.id)).where(
@@ -456,7 +471,10 @@ def get_source_health_events(
                 IngestedEvent.received_at,
                 IngestedEvent.source_type,
                 IngestedEvent.hostname,
-                IngestedEvent.normalized_event,
+                IngestedEvent.event_time,
+                channel,
+                event_id,
+                normalized_event["log"].as_string(),
             )
             .where(
                 IngestedEvent.received_at >= since,
@@ -466,17 +484,143 @@ def get_source_health_events(
             .limit(limit)
         ).all()
     events = []
-    for received_at, source_type, hostname, normalized_event in rows:
-        event = normalized_event or {}
-        if event.get("synthetic"):
-            continue
+    for received_at, source_type, hostname, event_time, channel, event_id, log in rows:
         events.append({
             "received_at": received_at,
             "source_type": source_type,
             "hostname": hostname,
-            "event": event,
+            "event": {
+                "hostname": hostname,
+                "event_time": event_time,
+                "channel": channel,
+                "event_id": event_id,
+                "log": log,
+            },
         })
     return events, int(total)
+
+
+def record_source_health_statuses(
+    sources: list[dict[str, Any]],
+    *,
+    evaluated_at: datetime,
+) -> list[dict[str, Any]]:
+    """Persist health transitions while retaining unknown samples as unknown."""
+    transitions = []
+    active_statuses = {"degraded", "silent", "stale"}
+    with database.SessionLocal() as session:
+        for source in sources:
+            status = source["status"]
+            if status == "unverified_sample_limit":
+                continue
+            if status not in active_statuses | {"healthy"}:
+                raise ValueError(f"unsupported source health status: {status}")
+            state = session.scalar(
+                select(DetectionSourceHealthState)
+                .where(DetectionSourceHealthState.source_id == source["source_id"])
+                .with_for_update()
+            )
+            previous_status = state.status if state is not None else None
+            if state is None:
+                state = DetectionSourceHealthState(
+                    source_id=source["source_id"],
+                    status=status,
+                    details=source,
+                    status_since=evaluated_at,
+                    last_evaluated_at=evaluated_at,
+                )
+                session.add(state)
+            else:
+                state.status = status
+                state.details = source
+                state.last_evaluated_at = evaluated_at
+                if status != previous_status:
+                    state.status_since = evaluated_at
+
+            if status == previous_status:
+                continue
+            if status in active_statuses:
+                event_type = "opened" if previous_status not in active_statuses else "changed"
+            elif previous_status in active_statuses:
+                event_type = "recovered"
+            else:
+                continue
+            event = DetectionSourceHealthEvent(
+                source_id=source["source_id"],
+                event_type=event_type,
+                previous_status=previous_status,
+                status=status,
+                details=source,
+                occurred_at=evaluated_at,
+            )
+            session.add(event)
+            transitions.append({
+                "source_id": source["source_id"],
+                "event_type": event_type,
+                "previous_status": previous_status,
+                "status": status,
+            })
+        session.execute(
+            delete(DetectionSourceHealthEvent).where(
+                DetectionSourceHealthEvent.occurred_at
+                < evaluated_at - timedelta(days=90)
+            )
+        )
+        session.commit()
+    return transitions
+
+
+def get_source_health_alerts(
+    source_ids: list[str],
+    *,
+    history_limit: int = 25,
+) -> dict[str, Any]:
+    if not source_ids:
+        return {"active": [], "history": []}
+    active_statuses = {"degraded", "silent", "stale"}
+    with database.SessionLocal() as session:
+        states = session.scalars(
+            select(DetectionSourceHealthState)
+            .where(
+                DetectionSourceHealthState.source_id.in_(source_ids),
+                DetectionSourceHealthState.status.in_(active_statuses),
+            )
+            .order_by(DetectionSourceHealthState.status_since.desc())
+        ).all()
+        events = session.scalars(
+            select(DetectionSourceHealthEvent)
+            .where(DetectionSourceHealthEvent.source_id.in_(source_ids))
+            .order_by(
+                DetectionSourceHealthEvent.occurred_at.desc(),
+                DetectionSourceHealthEvent.id.desc(),
+            )
+            .limit(history_limit)
+        ).all()
+    return {
+        "active": [
+            {
+                "source_id": state.source_id,
+                "status": state.status,
+                "severity": "error" if state.status == "silent" else "warning",
+                "details": state.details,
+                "status_since": state.status_since.isoformat(),
+                "last_evaluated_at": state.last_evaluated_at.isoformat(),
+            }
+            for state in states
+        ],
+        "history": [
+            {
+                "id": event.id,
+                "source_id": event.source_id,
+                "event_type": event.event_type,
+                "previous_status": event.previous_status,
+                "status": event.status,
+                "details": event.details,
+                "occurred_at": event.occurred_at.isoformat(),
+            }
+            for event in events
+        ],
+    }
 
 
 def get_evaluation_activity() -> dict[str, Any] | None:

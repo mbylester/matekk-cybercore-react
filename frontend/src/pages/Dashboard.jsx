@@ -23,6 +23,7 @@ import Panel from "../components/Panel.jsx";
 import { Bar, riskColor } from "../components/DataGrid.jsx";
 import { colors } from "../theme.js";
 import { useConsoleSettings } from "../context/ConsoleSettings.jsx";
+import { groupDuplicateAlerts } from "../utils/selectors.js";
 
 export default function Dashboard({ onOpenPalette }) {
   const [alerts, setAlerts] = useState([]);
@@ -42,6 +43,7 @@ export default function Dashboard({ onOpenPalette }) {
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState(null);
   const refreshInFlight = useRef(false);
+  const operationsRefreshInFlight = useRef(false);
   const { settings } = useConsoleSettings();
 
   async function refreshDashboard() {
@@ -51,7 +53,7 @@ export default function Dashboard({ onOpenPalette }) {
     try {
       const results = await Promise.allSettled([
         detectionAgentApi.readiness(), detectionAgentApi.agents(),
-        detectionAgentApi.alerts(), api.cases(), api.detectionOperations()
+        detectionAgentApi.alerts(), api.cases()
       ]);
       results.forEach((result, index) => {
         if (index === 0) {
@@ -59,14 +61,7 @@ export default function Dashboard({ onOpenPalette }) {
           setFastApiConnected(result.status === "fulfilled" && result.value.ready === true);
         } else if (result.status === "fulfilled") {
           const setter = [null, setAgents, setAlerts, setCases][index];
-          if (index === 4) {
-            setOperations(result.value);
-            setOperationsError("");
-          } else {
-            setter(index === 2 ? result.value.map(toDashboardAlert) : result.value);
-          }
-        } else if (index === 4) {
-          setOperationsError(result.reason instanceof Error ? result.reason.message : "Operational metrics unavailable.");
+          setter(index === 2 ? result.value.map(toDashboardAlert) : result.value);
         }
       });
       setUpdatedAt(new Date());
@@ -76,11 +71,32 @@ export default function Dashboard({ onOpenPalette }) {
     }
   }
 
+  async function refreshOperations() {
+    if (operationsRefreshInFlight.current) return;
+    operationsRefreshInFlight.current = true;
+    try {
+      setOperations(await api.detectionOperations());
+      setOperationsError("");
+    } catch (error) {
+      setOperationsError(error instanceof Error ? error.message : "Operational metrics unavailable.");
+    } finally {
+      operationsRefreshInFlight.current = false;
+    }
+  }
+
   useEffect(() => {
     refreshDashboard();
+    refreshOperations();
     if (!settings.refreshSeconds) return undefined;
-    const timer = window.setInterval(refreshDashboard, settings.refreshSeconds * 1000);
-    return () => window.clearInterval(timer);
+    const dashboardTimer = window.setInterval(refreshDashboard, settings.refreshSeconds * 1000);
+    const operationsTimer = window.setInterval(
+      refreshOperations,
+      Math.max(settings.refreshSeconds, 30) * 1000
+    );
+    return () => {
+      window.clearInterval(dashboardTimer);
+      window.clearInterval(operationsTimer);
+    };
   }, [settings.refreshSeconds]);
 
   useEffect(() => {
@@ -121,12 +137,12 @@ export default function Dashboard({ onOpenPalette }) {
       connected={fastApiConnected} onOpenPalette={onOpenPalette} topRight={(
         <Stack direction="row" alignItems="center" gap={0.75}>
           <Typography sx={{ display: { xs: "none", lg: "block" }, fontSize: 11, color: colors.textFaint, mr: 0.5 }}>
-            {updatedAt ? `Updated ${updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "Loading dashboard"}
+            {updatedAt ? `Updated ${updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}` : "Loading dashboard"}
           </Typography>
           <Button aria-label="Export alerts" size="small" onClick={exportAlerts} disabled={!alerts.length} startIcon={<DownloadIcon />} sx={{ minWidth: { xs: 34, sm: "auto" }, px: { xs: 0.7, sm: 1.2 }, border: `1px solid ${colors.panelBorder}`, color: colors.textDim }}>
             <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>Export</Box>
           </Button>
-          <Button aria-label="Refresh dashboard" size="small" onClick={refreshDashboard} disabled={refreshing} startIcon={refreshing ? <CircularProgress size={14} /> : <RefreshIcon />} sx={{ minWidth: { xs: 34, sm: "auto" }, px: { xs: 0.7, sm: 1.2 }, bgcolor: colors.accent, color: colors.onAccent, "&:hover": { bgcolor: colors.accent, filter: "brightness(1.08)" } }}>
+          <Button aria-label="Refresh dashboard" size="small" onClick={() => { refreshDashboard(); refreshOperations(); }} disabled={refreshing} startIcon={refreshing ? <CircularProgress size={14} /> : <RefreshIcon />} sx={{ minWidth: { xs: 34, sm: "auto" }, px: { xs: 0.7, sm: 1.2 }, bgcolor: colors.accent, color: colors.onAccent, "&:hover": { bgcolor: colors.accent, filter: "brightness(1.08)" } }}>
             <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>{refreshing ? "Refreshing" : "Refresh"}</Box>
           </Button>
         </Stack>
@@ -184,7 +200,8 @@ export default function Dashboard({ onOpenPalette }) {
             ["Malicious IOCs", ov.mini.iocMatches, colors.crit, "/threat-intel"],
             ["Auto-resolved", `${ov.mini.autoResolvedPct}%`, colors.accent, "/playbooks"],
             ["SLA breaches", ov.mini.slaBreaches, colors.warn, "/cases"],
-            ["Unique attackers", ov.mini.uniqueAttackers, colors.accent2, "/threat-map"]
+            ["Unique attackers", ov.mini.uniqueAttackers, colors.accent2, "/threat-map"],
+            ["Overdue case tasks", ov.caseManagement?.overdueTasks ?? 0, colors.warn, "/cases"]
           ].map(([l, v, c, to]) => (
             <Grid item xs={6} sm={4} md={2} key={l}>
               <Paper onClick={() => navigate(to)} sx={{ p: "12px 14px", borderRadius: "12px", cursor: "pointer", "&:hover": { transform: "translateY(-2px)" }, transition: "transform .15s" }}>
@@ -304,12 +321,12 @@ export default function Dashboard({ onOpenPalette }) {
           </Panel>
         </Grid>
         <Grid item xs={12} md={6}>
-          <Panel title="Rule-backed ATT&CK coverage" meta={coverage ? `${coverage.summary.covered} fully covered · ${coverage.techniques.filter(item => item.has_rule).length} rule-backed` : "Coverage unavailable"}>
+          <Panel title="ATT&CK coverage evidence" meta={coverage ? `${coverage.summary.test_referenced_covered}/${coverage.summary.in_scope_techniques} test-referenced · ${coverage.summary.claimed_covered}/${coverage.summary.in_scope_techniques} rule-mapped` : "Coverage unavailable"}>
             {topTech.map(t => (
               <Box key={t.id} onClick={() => navigate("/mitre")} sx={{ display: "grid", gridTemplateColumns: "60px 1fr 140px", alignItems: "center", gap: 1.5, mb: 1, p: "6px 8px", borderRadius: "8px", cursor: "pointer", "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.07)" } }}>
                 <Typography sx={{ fontSize: 12, fontFamily: "ui-monospace, Consolas, monospace", color: colors.accent, fontWeight: 700 }}>{t.id}</Typography>
                 <Box><Typography sx={{ fontSize: 13, fontWeight: 600 }}>{t.name}</Typography><Typography sx={{ fontSize: 11, color: colors.textFaint }}>Rules {t.rule_ids.join(", ")}</Typography></Box>
-                <Typography sx={{ fontSize: 11, fontWeight: 700, textAlign: "right", color: t.covered ? colors.ok : colors.textDim, textTransform: "capitalize" }}>{t.coverage_state.replaceAll("_", " ")}</Typography>
+                <Typography sx={{ fontSize: 11, fontWeight: 700, textAlign: "right", color: t.attack_validated ? colors.ok : t.covered ? colors.accent : colors.textDim, textTransform: "capitalize" }}>{t.status === "fully_covered" ? "test-referenced" : t.coverage_state.replaceAll("_", " ")}</Typography>
               </Box>
             ))}
             {coverage && topTech.length === 0 && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>No rule-backed ATT&CK techniques are available.</Typography>}
@@ -317,6 +334,40 @@ export default function Dashboard({ onOpenPalette }) {
           </Panel>
         </Grid>
       </Grid>
+
+      {ov?.caseManagement && (
+        <Grid container spacing={2} sx={{ mb: 2.5 }}>
+          <Grid item xs={12} md={6}>
+            <Panel title="Cases by Analyst" meta="Open and investigating cases">
+              {ov.caseManagement.casesByAnalyst.length ? ov.caseManagement.casesByAnalyst.map(analyst => (
+                <Box key={analyst.name} onClick={() => navigate("/cases")} sx={{ display: "grid", gridTemplateColumns: "minmax(100px, 150px) 1fr 82px", alignItems: "center", gap: 1.2, mb: 1.1, p: "6px 8px", borderRadius: "8px", cursor: "pointer", "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.07)" } }}>
+                  <Typography sx={{ fontSize: 12.5, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{analyst.name}</Typography>
+                  <Bar value={analyst.total} max={Math.max(...ov.caseManagement.casesByAnalyst.map(item => item.total), 1)} color={colors.accent} />
+                  <Typography sx={{ fontSize: 10.5, color: colors.textFaint, textAlign: "right" }}>{analyst.open} open · {analyst.investigating} active</Typography>
+                </Box>
+              )) : (
+                <Typography sx={{ fontSize: 12, color: colors.textFaint }}>No active cases assigned.</Typography>
+              )}
+            </Panel>
+          </Grid>
+          <Grid item xs={12} md={6}>
+            <Panel title="Case Resolutions" meta="Cases closed per day · last 7 days">
+              <Box sx={{ height: 122, display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", alignItems: "end", gap: 1, pt: 1 }}>
+                {ov.caseManagement.resolutions.map(day => {
+                  const peak = Math.max(...ov.caseManagement.resolutions.map(item => item.count), 1);
+                  return (
+                    <Box key={day.day} title={`${day.day}: ${day.count} cases closed`} sx={{ display: "flex", height: "100%", flexDirection: "column", justifyContent: "end", alignItems: "center", gap: 0.7 }}>
+                      <Typography sx={{ fontSize: 10.5, color: colors.textDim }}>{day.count}</Typography>
+                      <Box sx={{ width: "min(100%, 28px)", height: `${Math.max(day.count ? 12 : 4, (day.count / peak) * 74)}px`, borderRadius: "5px 5px 2px 2px", bgcolor: day.count ? colors.ok : colors.panelBorder, opacity: day.count ? 0.9 : 0.6 }} />
+                      <Typography sx={{ fontSize: 10, color: colors.textFaint }}>{day.label}</Typography>
+                    </Box>
+                  );
+                })}
+              </Box>
+            </Panel>
+          </Grid>
+        </Grid>
+      )}
 
       {ov && (
         <Panel title="Sample alert activity heatmap" meta="Bundled reference data · UTC" sx={{ mb: 2.5 }}>
@@ -340,8 +391,15 @@ export default function Dashboard({ onOpenPalette }) {
       )}
 
       <Paper sx={{ p: "20px 22px", borderRadius: "16px", mb: 2.5, background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
-        <PanelHead title="Recent backend detections" meta={`${alerts.length} latest records returned`} />
-        <AlertsTable data={alerts.slice(0, 6)} onRowClick={setSelected} />
+        <PanelHead title="Recent backend detections" meta={`${groupDuplicateAlerts(alerts).length} alert groups · ${alerts.length} latest events`} />
+        <AlertsTable
+          data={groupDuplicateAlerts(alerts).slice(0, 6).map(group => ({
+            ...group.alert,
+            occurrenceCount: group.events.length,
+            firstSeen: group.events[group.events.length - 1]?.time || group.alert.time
+          }))}
+          onRowClick={setSelected}
+        />
       </Paper>
 
       <Paper sx={{ p: "20px 22px", borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
@@ -432,7 +490,7 @@ function OperationsSummary({ data, error, onRefresh }) {
         </Grid>
         <Grid item xs={6} md={2}>
           <OperationMetric label="Claimed coverage" value={coverage.claimed_covered ?? 0}
-            detail={`Attack validated: ${coverage.attack_validated ?? 0}`} />
+            detail={`Independently validated: ${coverage.attack_validated ?? 0}`} />
         </Grid>
         <Grid item xs={6} md={2}>
           <OperationMetric label="Events / second" value={runtime.events_per_second ?? 0}
@@ -560,9 +618,13 @@ function toDashboardAlert(alert) {
   return {
     id: String(alert.id),
     title: alert.description,
-    classification: `Rule #${alert.rule_id} · ${alert.agent_id}`,
+    classification: `Rule #${alert.rule_id}`,
+    ruleId: alert.rule_id,
+    agentId: alert.agent_id,
     attacker: alert.source_ip || "Unknown",
+    sourceIp: alert.source_ip,
     target: alert.hostname || "Unknown",
+    hostname: alert.hostname,
     severity,
     status: alert.status || "new",
     source: "FastAPI detection",

@@ -1,0 +1,49 @@
+title: System Services Parent Technique Roll-Up
+id: 58150000-0000-4000-8000-000000005815
+rule_id: 5815
+description: Parent alert emitted when any enabled T1569 sub-technique rule detects malicious service execution (PsExec / SMBExec / sc start).
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1569/
+falsepositives:
+- Authorized IT software deployment via PsExec.
+tags:
+- attack.t1569
+level: high
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: process_creation
+detection:
+  selection:
+    EventID:
+    - '4688'
+    - '1'
+    Image|endswith: \services.exe
+    CommandLine|contains: PSEXESVC
+  condition: selection
+rollup_children:
+- 5134
+mitre:
+  id: T1569
+  name: System Services
+required_fields:
+- EventID
+- CommandLine
+severity_rationale:
+- Summarizes confirmed T1569 service execution detections.
+benign_explanations:
+- Authorized PsExec administration.
+tuning:
+- Tune or allowlist at the child rule level.
+known_evasions:
+- Custom service names not matching PSEXESVC.
+test_events:
+  positive: phase3.5815.positive
+  negative: phase3.5815.negative
+confidence_rationale: 'High precision (~90%-93%): inherits precision from tuned T1569 child rules.'

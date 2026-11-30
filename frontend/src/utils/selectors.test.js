@@ -42,3 +42,12 @@ test("does not combine alerts across host, user, rule, or synthetic boundary", (
   assert.equal(grouped.length, 5);
   assert.ok(grouped.every(group => group.events.length === 1));
 });
+
+test("does not group alerts from different source IPs", () => {
+  const grouped = groupDuplicateAlerts([
+    alert(1, 1_800_000_000_000, { sourceIp: "192.0.2.10" }),
+    alert(2, 1_800_000_001_000, { sourceIp: "192.0.2.11" })
+  ]);
+
+  assert.equal(grouped.length, 2);
+});

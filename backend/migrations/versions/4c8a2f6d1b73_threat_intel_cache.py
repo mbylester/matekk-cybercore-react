@@ -1,4 +1,4 @@
-"""Persist threat-intelligence lookups.
+﻿"""Persist threat-intelligence lookups.
 
 Revision ID: 4c8a2f6d1b73
 Revises: 9f2b7c4a1d60
@@ -26,7 +26,7 @@ def upgrade() -> None:
         sa.Column(
             "looked_up_at",
             sa.DateTime(timezone=True),
-            server_default=sa.func.now(),
+            server_default=sa.text("CURRENT_TIMESTAMP"),
             nullable=False,
         ),
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
@@ -50,3 +50,4 @@ def downgrade() -> None:
     op.drop_index("ix_threat_intel_lookups_expires_at", table_name="threat_intel_lookups")
     op.drop_index("ix_threat_intel_lookups_indicator", table_name="threat_intel_lookups")
     op.drop_table("threat_intel_lookups")
+

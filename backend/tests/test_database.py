@@ -11,6 +11,8 @@ from app.models.database_models import (
     Base,
     DetectionAlert,
     DetectionIncident,
+    DetectionRuleState,
+    DetectionRuleStateHistory,
     EntityRiskState,
     IngestedEvent,
     ProcessedQueueMessage,
@@ -104,6 +106,72 @@ def test_cleanup_ingested_events_deletes_records_past_retention(monkeypatch):
         engine.dispose()
 
 
+def test_detection_rule_state_and_alert_explainability_persist_per_environment(
+    monkeypatch,
+):
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine)
+    monkeypatch.setattr(database, "SessionLocal", session_factory)
+    actor = {"sub": "admin-1", "preferred_username": "Detection Admin"}
+
+    try:
+        with session_factory() as session:
+            session.add(Agent(agent_id="lifecycle-agent", hostname="lifecycle-host"))
+            session.commit()
+
+        database.set_detection_rule_state(
+            1001, "dev", True, {"allowlist": {"user": ["backup"]}},
+            "Enable for development testing", actor,
+        )
+        database.set_detection_rule_state(
+            1001, "dev", False, {}, "Disable after validation", actor,
+        )
+        dev_states = database.get_detection_rule_states("dev")
+        assert dev_states["1001"]["enabled"] is False
+        assert database.get_detection_rule_states("prod") == {}
+        history = database.get_detection_rule_state_history(1001, "dev")
+        assert len(history) == 2
+        assert history[0]["reason"] == "Disable after validation"
+
+        database.save_alert(
+            "lifecycle-agent",
+            "lifecycle-host",
+            datetime.now(timezone.utc).timestamp(),
+            1001,
+            6,
+            "SSH authentication failed",
+            "192.0.2.10",
+            "Failed password for alice from 192.0.2.10",
+            "auth-1",
+            False,
+            "alice",
+            None,
+            "T1110.001",
+            {"log": "Failed password for alice from 192.0.2.10"},
+            [{"event_id": "auth-1", "hostname": "lifecycle-host"}],
+            "low",
+        )
+        with session_factory() as session:
+            alert = session.query(DetectionAlert).one()
+            assert alert.mitre_technique == "T1110.001"
+            assert alert.matched_fields == {
+                "log": "Failed password for alice from 192.0.2.10"
+            }
+            assert alert.matched_events == [
+                {"event_id": "auth-1", "hostname": "lifecycle-host"}
+            ]
+            assert alert.confidence == "low"
+            assert session.query(DetectionRuleState).count() == 1
+            assert session.query(DetectionRuleStateHistory).count() == 2
+    finally:
+        engine.dispose()
+
+
 def test_persist_queue_message_is_atomic_and_idempotent(monkeypatch):
     engine = create_engine(
         "sqlite://",
@@ -173,7 +241,7 @@ def test_alert_persistence_builds_deduplicated_incident_and_decay_risk(monkeypat
     Base.metadata.create_all(engine)
     session_factory = sessionmaker(bind=engine)
     monkeypatch.setattr(database, "SessionLocal", session_factory)
-    start = datetime(2026, 11, 2, tzinfo=timezone.utc)
+    start = datetime.now(timezone.utc)
 
     with session_factory() as session:
         session.add(Agent(agent_id="risk-agent", hostname="risk-host"))
@@ -206,6 +274,17 @@ def test_alert_persistence_builds_deduplicated_incident_and_decay_risk(monkeypat
             "auth-1", "auth-2"
         ]
         assert incident["mitre_techniques"] == ["T1110.001"]
+        assert [entry["technique_id"] for entry in incident["mitre_chain"]] == [
+            "T1110.001",
+            "T1110.001",
+        ]
+        assert all(
+            entry["tactics"] == ["credential-access"]
+            for entry in incident["mitre_chain"]
+        )
+        assert [
+            entry["id"] for entry in incident["alerts"]
+        ] == [entry["alert_id"] for entry in incident["timeline"]]
         assert incident["risk_score"] > 20
 
         database.save_alert(

@@ -1,0 +1,52 @@
+title: Right-to-Left Override (RLO) Unicode Filename Masquerading
+id: 58320000-0000-4000-8000-000000005832
+rule_id: 5832
+description: Detects process execution or command lines containing the Unicode Right-to-Left Override character (U+202E) used to disguise executable extensions.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1036/002/
+falsepositives:
+- None expected in Windows process paths or command lines.
+tags:
+- attack.t1036.002
+level: critical
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: process_creation
+detection:
+  selection_img:
+    EventID:
+    - '4688'
+    - '1'
+    Image|contains: "\u202e"
+  selection_cmd:
+    EventID:
+    - '4688'
+    - '1'
+    CommandLine|contains: "\u202e"
+  condition: selection_img or selection_cmd
+mitre:
+  id: T1036.002
+  name: Right-to-Left Override
+required_fields:
+- EventID
+- Image
+- CommandLine
+severity_rationale:
+- U+202E reverses displayed filename characters so malicious .exe/.scr payloads appear as benign .pdf/.docx files.
+benign_explanations:
+- None expected in executable filenames.
+tuning:
+- None needed.
+known_evasions:
+- Using literal double extensions without Unicode RLO (covered by T1036.007 / 5816).
+test_events:
+  positive: phase3.5832.positive
+  negative: phase3.5832.negative
+confidence_rationale: 'High precision (~95%): U+202E in executable paths/commands is deterministic.'

@@ -1,25 +1,27 @@
 """HTTP API endpoints."""
 from datetime import datetime, timezone
-from typing import Optional
+from functools import lru_cache
+from typing import Literal, Optional
 
 import time
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
-from ...core.config import OCSF_DEVICE_TYPE_ID
 from ...repositories import database, operations_repository, rule_repository
-from ...rules.rule import CORRELATION, RULES
+from ...rules.rule import CORRELATION, PARENT_ROLLUPS, RULES
 from ...services.detection_engine import THREAT_INTEL_RULE, analyze, Batch
 from ...core.security import require_event_read_key, require_key
 from ...core.oidc import require_admin, require_analyst
 from ...ingestion.normalization import normalize_event
-from ...ingestion.ocsf import to_ocsf
-from ...models.detection import Batch as DetectionBatch
+from ...ingestion.records import event_records as _event_records
 from ...services.mitre_coverage import get_mitre_coverage
+from ...services.detectability_test import run_synthetic_rule_check
 from ...services.correlation_engine import correlation_engine
 from ...services.metrics import record_ingest
+from ...rules.sigma_loader import normalized_field_name
 from .dashboard import router as dashboard_router
+from .attacker_detection import router as attacker_detection_router
 from .soar import router as soar_router
 from .integrations import router as integrations_router
 from .operations import router as operations_router
@@ -34,6 +36,7 @@ from ...queue.redis_stream import (
 
 router = APIRouter(prefix="/api")
 router.include_router(dashboard_router)
+router.include_router(attacker_detection_router)
 router.include_router(soar_router)
 router.include_router(integrations_router)
 router.include_router(operations_router)
@@ -61,33 +64,6 @@ QUEUE_FULL_THRESHOLD_MULTIPLIER = 4
 def _event_queue_is_full(queue: EventQueue) -> bool:
     queue.stream.safe_trim(maxlen=queue.maxlen)
     return queue.length() >= queue.maxlen * QUEUE_FULL_THRESHOLD_MULTIPLIER
-
-
-def _event_records(batch: DetectionBatch) -> list[dict]:
-    """Prepare retained normalized records and OCSF mappings for one batch."""
-    records = []
-    for event in batch.events:
-        normalized = event.model_dump(mode="json", exclude_none=True)
-        normalized["hostname"] = event.hostname or batch.hostname
-        normalized["device_type_id"] = OCSF_DEVICE_TYPE_ID
-        source_type = event.source_type or event.source
-        try:
-            ocsf_event = to_ocsf(normalized)
-        except ValueError:
-            # Keep the normalized source record even when that event variant
-            # cannot be represented by one of the currently supported OCSF maps.
-            ocsf_event = None
-        records.append(
-            {
-                "agent_id": batch.agent_id,
-                "hostname": event.hostname or batch.hostname,
-                "event_time": datetime.fromtimestamp(event.event_time, tz=timezone.utc),
-                "source_type": source_type,
-                "normalized_event": normalized,
-                "ocsf_event": ocsf_event,
-            }
-        )
-    return records
 
 
 @router.post("/events", dependencies=[Depends(require_key)])
@@ -176,6 +152,7 @@ def ingest_fluent_bit(
             for b in batches
             for event in b.events
         )
+        record_ingest(len(events))
         return {"received": len(events), "alerts": alerts}
 
     queue = get_event_queue()
@@ -203,6 +180,7 @@ def ingest_fluent_bit(
     if not message_id:
         raise HTTPException(status_code=503, detail="Redis queue write failed") from last_error
 
+    record_ingest(len(events))
     return {"received": len(events), "queued": True, "message_id": message_id}
 
 
@@ -241,10 +219,7 @@ class DetectionRuleStateRequest(BaseModel):
     def validate_environment(cls, value: str | None):
         if value is None:
             return value
-        value = value.strip()
-        if not value or len(value) > 64:
-            raise ValueError("environment must contain 1 to 64 characters")
-        return value
+        return rule_repository.normalize_environment(value)
 
     @field_validator("tuning")
     @classmethod
@@ -258,11 +233,24 @@ class DetectionRuleStateRequest(BaseModel):
         if unknown:
             raise ValueError(f"unsupported tuning key(s): {', '.join(sorted(unknown))}")
         allowlist = value.get("allowlist", {})
-        if not isinstance(allowlist, dict) or any(
-            not isinstance(values, list) or not all(isinstance(item, str) for item in values)
-            for values in allowlist.values()
-        ):
-            raise ValueError("allowlist must map event fields to string lists")
+        if not isinstance(allowlist, dict):
+            raise ValueError("allowlist must map normalized event fields to string lists")
+        normalized_allowlist = {}
+        for field, values in allowlist.items():
+            normalized_field = normalized_field_name(field)
+            if normalized_field is None:
+                raise ValueError(f"allowlist field {field!r} has no normalized mapping")
+            if not isinstance(values, list) or not values or not all(
+                isinstance(item, str) and item.strip() for item in values
+            ):
+                raise ValueError(
+                    "allowlist values must be non-empty lists of non-empty strings"
+                )
+            normalized_allowlist[normalized_field] = [
+                item.strip() for item in values
+            ]
+        if "allowlist" in value:
+            value = {**value, "allowlist": normalized_allowlist}
         for key, minimum in (("threshold", 2), ("window_seconds", 1)):
             number = value.get(key)
             if number is not None and (
@@ -294,9 +282,12 @@ class DetectionRuleStateRequest(BaseModel):
 
 @router.get("/detection/rules/state", dependencies=[Depends(require_key)])
 def list_detection_rule_state(environment: str | None = None):
-    selected = environment or rule_repository.current_environment()
+    try:
+        selected = rule_repository.normalize_environment(environment)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     states = rule_repository.get_states(selected)
-    rules = [*RULES, *CORRELATION.values(), *CUSTOM_CORRELATION_RULES, THREAT_INTEL_RULE]
+    rules = [*RULES, *PARENT_ROLLUPS, *CORRELATION.values(), *CUSTOM_CORRELATION_RULES, THREAT_INTEL_RULE]
     return [
         {
             "rule_id": rule["id"],
@@ -322,6 +313,7 @@ def update_detection_rule_state(
         int(rule["id"]): rule
         for rule in [
             *RULES,
+            *PARENT_ROLLUPS,
             *CORRELATION.values(),
             *CUSTOM_CORRELATION_RULES,
             THREAT_INTEL_RULE,
@@ -329,6 +321,7 @@ def update_detection_rule_state(
     }
     if rule_id not in rules:
         raise HTTPException(status_code=404, detail="rule not found")
+    rule = rules[rule_id]
     custom_rule = next(
         (rule for rule in correlation_engine.rules if rule["id"] == rule_id),
         None,
@@ -360,12 +353,20 @@ def update_detection_rule_state(
                     + ", ".join(sorted(unsupported_tuning))
                 ),
             )
-    elif "min_confidence" in body.tuning:
-        raise HTTPException(
-            status_code=422,
-            detail="min_confidence tuning is only supported by the threat-intelligence rule",
-        )
-    environment = body.environment or rule_repository.current_environment()
+    else:
+        supported_tuning = {"allowlist"}
+        if rule.get("aggregation") or rule.get("count") is not None:
+            supported_tuning.update({"threshold", "window_seconds"})
+        unsupported_tuning = set(body.tuning) - supported_tuning
+        if unsupported_tuning:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "unsupported tuning key(s) for this rule: "
+                    + ", ".join(sorted(unsupported_tuning))
+                ),
+            )
+    environment = rule_repository.normalize_environment(body.environment)
     saved = rule_repository.set_state(
         rule_id, environment, body.enabled, body.tuning, body.reason, actor
     )
@@ -375,6 +376,35 @@ def update_detection_rule_state(
     ):
         correlation_engine.reset_sequences()
     return saved
+
+
+@router.get("/detection/rules/{rule_id}/history")
+def list_detection_rule_state_history(
+    rule_id: int,
+    environment: str | None = None,
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0, le=10_000),
+    _actor: dict = Depends(require_admin),
+):
+    known_rule_ids = {
+        int(rule["id"])
+        for rule in [
+            *RULES,
+            *PARENT_ROLLUPS,
+            *CORRELATION.values(),
+            *CUSTOM_CORRELATION_RULES,
+            THREAT_INTEL_RULE,
+        ]
+    }
+    if rule_id not in known_rule_ids:
+        raise HTTPException(status_code=404, detail="rule not found")
+    try:
+        selected = rule_repository.normalize_environment(environment)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return database.get_detection_rule_state_history(
+        rule_id, selected, limit=limit, offset=offset
+    )
 
 
 @router.get("/detection/suppressions", dependencies=[Depends(require_key)])
@@ -413,6 +443,57 @@ def list_ingested_events(
     return database.get_ingested_events(limit=limit, agent_id=agent_id)
 
 
+@router.get("/network-inventory", dependencies=[Depends(require_analyst)])
+def get_network_inventory():
+    """Return the latest passive Windows neighbor-table snapshot, if available."""
+    records = database.get_ingested_events(
+        limit=1,
+        source_type="network_inventory",
+    )
+    if not records:
+        return {
+            "available": False,
+            "snapshot_at": None,
+            "collector_hostname": None,
+            "devices": [],
+        }
+
+    record = records[0]
+    event = record.get("normalized_event") or {}
+    fields = event.get("fields") or {}
+    devices = fields.get("neighbors") or []
+    if not isinstance(devices, list):
+        devices = []
+    devices = [
+        {**device, "vendor": _lookup_mac_vendor(str(device.get("mac") or ""))}
+        for device in devices
+        if isinstance(device, dict)
+    ]
+    snapshot_at = record.get("event_time")
+    return {
+        "available": True,
+        "snapshot_at": snapshot_at.isoformat() if snapshot_at else None,
+        "collector_hostname": record.get("hostname"),
+        "devices": devices,
+    }
+
+
+@lru_cache(maxsize=1)
+def _mac_vendor_parser():
+    from manuf import manuf
+
+    return manuf.MacParser()
+
+
+def _lookup_mac_vendor(mac_address: str) -> str | None:
+    if not mac_address:
+        return None
+    try:
+        return _mac_vendor_parser().get_manuf(mac_address)
+    except (TypeError, ValueError):
+        return None
+
+
 @router.get("/recon/telemetry", dependencies=[Depends(require_analyst)])
 def list_recon_telemetry(
     after_id: Optional[int] = Query(default=None, ge=0),
@@ -445,11 +526,44 @@ def list_recon_telemetry(
 @router.get("/detection/alerts", dependencies=[Depends(require_analyst)])
 def list_alerts(
     min_level: int = Query(default=0, ge=0, le=15),
+    max_level: Optional[int] = Query(default=None, ge=0, le=15),
     agent_id: Optional[str] = None,
+    exclude_agent_id: Optional[str] = None,
+    hostname: Optional[str] = Query(default=None, max_length=128),
+    source_ip: Optional[str] = Query(default=None, max_length=45),
+    rule_id: Optional[int] = Query(default=None, ge=1),
+    status: Optional[Literal["new", "acknowledged", "investigating", "closed"]] = None,
+    since: Optional[datetime] = None,
+    until: Optional[datetime] = None,
     limit: int = Query(default=100, ge=1, le=1000),
     synthetic: bool = False,
+    include_synthetic: bool = False,
 ):
-    return database.get_alerts(min_level, agent_id, limit, synthetic)
+    if max_level is not None and min_level > max_level:
+        raise HTTPException(
+            status_code=422,
+            detail="min_level must be less than or equal to max_level",
+        )
+    if since is not None and until is not None and since > until:
+        raise HTTPException(
+            status_code=422,
+            detail="since must be earlier than or equal to until",
+        )
+    return database.get_alerts(
+        min_level,
+        agent_id,
+        limit,
+        synthetic=synthetic,
+        exclude_agent_id=exclude_agent_id,
+        max_level=max_level,
+        hostname=hostname,
+        source_ip=source_ip,
+        rule_id=rule_id,
+        status=status,
+        since=since,
+        until=until,
+        include_synthetic=include_synthetic,
+    )
 
 
 @router.get("/detection/agents", dependencies=[Depends(require_analyst)])
@@ -461,3 +575,18 @@ def list_agents():
 def detection_coverage():
     """Report rule-, test-, and collector-backed ATT&CK coverage."""
     return get_mitre_coverage(operations_repository.get_verified_techniques())
+
+
+@router.post(
+    "/detection/coverage/{technique_id}/test",
+    dependencies=[Depends(require_analyst)],
+)
+def run_detection_coverage_test(technique_id: str):
+    coverage = get_mitre_coverage(operations_repository.get_verified_techniques())
+    technique = next(
+        (item for item in coverage["techniques"] if item["id"] == technique_id),
+        None,
+    )
+    if technique is None:
+        raise HTTPException(status_code=404, detail="ATT&CK technique not found")
+    return run_synthetic_rule_check(technique)

@@ -39,7 +39,9 @@ def upgrade() -> None:
     op.create_index("ix_ingested_events_event_time", "ingested_events", ["event_time"])
     op.create_index("ix_ingested_events_source_type", "ingested_events", ["source_type"])
     op.create_index("ix_ingested_events_received_at", "ingested_events", ["received_at"])
-    op.execute("ALTER TABLE ingested_events ENABLE ROW LEVEL SECURITY")
+    bind = op.get_bind()
+    if bind.dialect.name != "sqlite":
+        op.execute("ALTER TABLE ingested_events ENABLE ROW LEVEL SECURITY")
 
 
 def downgrade() -> None:

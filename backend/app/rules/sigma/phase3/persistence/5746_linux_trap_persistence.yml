@@ -1,0 +1,57 @@
+title: Linux shell trap signal persistence hook
+id: 57460000-0000-4000-8000-000000005746
+rule_id: 5746
+description: Detects Linux auditd shell commands registering trap handlers for EXIT,
+  SIGINT, or SIGTERM to trigger payloads upon shell termination.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1546/005/
+falsepositives:
+- Legitimate shell scripts using trap for temporary file cleanup on EXIT.
+tags:
+- attack.t1546.005
+level: medium
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection_trap:
+    log|contains: 'trap '
+  selection_sig:
+    log|contains:
+    - EXIT
+    - SIGINT
+    - SIGTERM
+    - SIGQUIT
+  selection_susp:
+    log|contains:
+    - /tmp/
+    - /dev/shm/
+    - 'curl '
+    - 'wget '
+    - 'nc '
+    - 'bash -i'
+  condition: selection_trap and selection_sig and selection_susp
+mitre:
+  id: T1546.005
+  name: Trap
+required_fields:
+- log
+severity_rationale:
+- Malicious trap handlers execute hidden persistence/callback payloads when a user
+  exits a shell.
+benign_explanations:
+- Standard shell scripts cleaning up temp files without network/reverse-shell commands.
+tuning:
+- Requires /tmp/, /dev/shm/, curl, wget, nc, or bash -i to keep false positives low.
+known_evasions:
+- Writing trap hooks inside ~/.bashrc without logging inline execution.
+test_events:
+  positive: phase3.5746.positive
+  negative: phase3.5746.negative
+confidence_rationale: 'High precision (>90%): combines trap signal registration with
+  suspicious /tmp/, /dev/shm/, or network payload indicators.'

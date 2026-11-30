@@ -33,7 +33,36 @@ pipeline:
       db: /var/lib/fluent-bit/auditd.sqlite
       storage.type: filesystem
 
+    - name: systemd
+      tag: linux.journal
+      read_from_tail: true
+      db: /var/lib/fluent-bit/journal.sqlite
+      storage.type: filesystem
+
+    - name: tail
+      tag: linux.cron
+      path: /var/log/cron,/var/log/cron.log
+      path_key: log_file
+      refresh_interval: 2
+      read_from_head: false
+      db: /var/lib/fluent-bit/cron.sqlite
+      storage.type: filesystem
+
+    - name: tail
+      tag: linux.syslog
+      path: /var/log/syslog,/var/log/messages
+      path_key: log_file
+      refresh_interval: 2
+      read_from_head: false
+      db: /var/lib/fluent-bit/syslog.sqlite
+      storage.type: filesystem
+
   filters:
+    - name: modify
+      match: linux.*
+      Rename:
+        - MESSAGE message
+
     - name: record_modifier
       match: linux.auth
       record:
@@ -49,11 +78,35 @@ pipeline:
         - platform linux
         - channel linux-auditd
 
+    - name: record_modifier
+      match: linux.journal
+      record:
+        - source log
+        - source_type syslog
+        - platform linux
+        - channel linux-journal
+
+    - name: record_modifier
+      match: linux.cron
+      record:
+        - source log
+        - source_type syslog
+        - platform linux
+        - channel linux-cron
+
+    - name: record_modifier
+      match: linux.syslog
+      record:
+        - source log
+        - source_type syslog
+        - platform linux
+        - channel linux-syslog
+
   outputs:
     - name: http
       match: "*"
       host: ${SIEM_HOST}
-      port: 8000
+      port: ${SIEM_PORT}
       uri: /api/events/fluent-bit
       format: json
       json_date_key: timestamp

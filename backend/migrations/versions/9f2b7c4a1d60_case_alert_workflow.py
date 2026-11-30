@@ -1,4 +1,4 @@
-"""Add case alert links, evidence references, and identity audit history.
+﻿"""Add case alert links, evidence references, and identity audit history.
 
 Revision ID: 9f2b7c4a1d60
 Revises: d42f9a61b307, e43b7a10d629
@@ -22,13 +22,13 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     op.add_column("alerts", sa.Column("case_id", sa.Integer(), nullable=True))
     op.create_index("ix_alerts_case_id", "alerts", ["case_id"])
-    op.create_foreign_key(
-        "fk_alerts_case_id_cases",
-        "alerts",
-        "cases",
-        ["case_id"],
-        ["id"],
-    )
+    with op.batch_alter_table("alerts") as batch_op:
+        batch_op.create_foreign_key(
+            "fk_alerts_case_id_cases",
+            "cases",
+            ["case_id"],
+            ["id"],
+        )
 
     op.create_table(
         "case_evidence",
@@ -42,7 +42,7 @@ def upgrade() -> None:
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
-            server_default=sa.func.now(),
+            server_default=sa.text("CURRENT_TIMESTAMP"),
             nullable=False,
         ),
         sa.ForeignKeyConstraint(["case_id"], ["cases.id"]),
@@ -80,6 +80,8 @@ def downgrade() -> None:
     op.drop_column("audit_logs", "entity_type")
     op.drop_index("ix_case_evidence_case_id", table_name="case_evidence")
     op.drop_table("case_evidence")
-    op.drop_constraint("fk_alerts_case_id_cases", "alerts", type_="foreignkey")
-    op.drop_index("ix_alerts_case_id", table_name="alerts")
-    op.drop_column("alerts", "case_id")
+    with op.batch_alter_table("alerts") as batch_op:
+        batch_op.drop_constraint("fk_alerts_case_id_cases", type_="foreignkey")
+        batch_op.drop_index("ix_alerts_case_id")
+        batch_op.drop_column("case_id")
+

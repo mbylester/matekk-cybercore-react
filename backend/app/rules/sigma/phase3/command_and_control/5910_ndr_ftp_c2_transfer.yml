@@ -1,0 +1,44 @@
+title: NDR File Transfer Protocol (FTP) C2 or Cleartext Exfiltration
+id: 59100000-0000-4000-8000-000000005910
+rule_id: 5910
+description: Detects Zeek ftp.log or Suricata EVE alerts indicating outbound FTP C2 staging or unencrypted file transfers.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1071/002/
+falsepositives:
+- Legacy automated FTP backups or software mirror downloads.
+tags:
+- attack.t1071.002
+level: medium
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_ftp:
+    log|contains:
+    - 'zeek ftp'
+    - 'ET POLICY FTP'
+    - 'command="STOR"'
+    - 'ftp.exe -s:'
+  condition: selection_ftp
+mitre:
+  id: T1071.002
+  name: File Transfer Protocols
+required_fields:
+- log
+severity_rationale:
+- Outbound FTP STOR uploads or scripted ftp.exe sessions are commonly used for legacy C2 staging and exfiltration.
+benign_explanations:
+- Scheduled legacy vendor FTP uploads.
+tuning:
+- Allowlist authorized legacy FTP server IPs.
+known_evasions:
+- Using SFTP over SSH or HTTPS instead of cleartext FTP.
+test_events:
+  positive: phase3.5910.positive
+  negative: phase3.5910.negative
+confidence_rationale: 'Medium-high precision: outbound FTP STOR and scripted ftp.exe are uncommon on modern workstations.'

@@ -1,4 +1,4 @@
-"""Add private object-backed evidence and case access grants.
+﻿"""Add private object-backed evidence and case access grants.
 
 Revision ID: 16b3f09a72cd
 Revises: ce5a927d3014
@@ -28,7 +28,7 @@ def upgrade() -> None:
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
-            server_default=sa.func.now(),
+            server_default=sa.text("CURRENT_TIMESTAMP"),
             nullable=False,
         ),
         sa.ForeignKeyConstraint(["case_id"], ["cases.id"], ondelete="CASCADE"),
@@ -56,7 +56,7 @@ def upgrade() -> None:
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
-            server_default=sa.func.now(),
+            server_default=sa.text("CURRENT_TIMESTAMP"),
             nullable=False,
         ),
         sa.Column("retention_expires_at", sa.DateTime(timezone=True), nullable=False),
@@ -99,3 +99,4 @@ def downgrade() -> None:
     op.drop_table("case_access_grants")
     op.drop_index("ix_cases_owner_sub", table_name="cases")
     op.drop_column("cases", "owner_sub")
+

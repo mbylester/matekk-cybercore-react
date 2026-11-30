@@ -1,0 +1,61 @@
+title: Rename or Copy System Utilities to User-Writable Path
+id: 58230000-0000-4000-8000-000000005823
+rule_id: 5823
+description: Detects copying System32 utilities (cmd.exe, powershell.exe, certutil.exe, rundll32.exe, reg.exe) into user-writable paths or running renamed copies.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1036/003/
+falsepositives:
+- None expected for copying System32 binaries into Public/Temp/ProgramData.
+tags:
+- attack.t1036.003
+level: high
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: process_creation
+detection:
+  selection_sysbin:
+    EventID:
+    - '4688'
+    - '1'
+    CommandLine|contains:
+    - \System32\cmd.exe
+    - \System32\powershell.exe
+    - \System32\certutil.exe
+    - \System32\rundll32.exe
+    - \System32\reg.exe
+  selection_dest:
+    CommandLine|contains:
+    - \Users\Public\
+    - \Temp\
+    - \ProgramData\
+  selection_copy:
+    CommandLine|contains:
+    - 'copy '
+    - 'Copy-Item'
+    - 'xcopy '
+  condition: selection_sysbin and selection_dest and selection_copy
+mitre:
+  id: T1036.003
+  name: Rename System Utilities
+required_fields:
+- EventID
+- CommandLine
+severity_rationale:
+- Copying and renaming System32 utilities into Public/Temp evades filename-based process allowlists and detection rules.
+benign_explanations:
+- None expected.
+tuning:
+- Correlate via 9221 with network history clearing for >92% precision.
+known_evasions:
+- Copying System32 binaries via Explorer GUI or Win32 CopyFile API without CLI copy.
+test_events:
+  positive: phase3.5823.positive
+  negative: phase3.5823.negative
+confidence_rationale: 'High precision (~90%-93%): copying System32 executables to Public/Temp/ProgramData is strongly suspicious.'

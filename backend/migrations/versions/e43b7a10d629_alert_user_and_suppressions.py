@@ -1,4 +1,4 @@
-"""Add alert user context and expiring detection suppressions."""
+﻿"""Add alert user context and expiring detection suppressions."""
 from typing import Sequence, Union
 
 from alembic import op
@@ -23,7 +23,7 @@ def upgrade() -> None:
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
-            server_default=sa.func.now(),
+            server_default=sa.text("CURRENT_TIMESTAMP"),
             nullable=False,
         ),
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
@@ -40,3 +40,4 @@ def downgrade() -> None:
     op.drop_index("ix_detection_suppressions_active_rule", table_name="detection_suppressions")
     op.drop_table("detection_suppressions")
     op.drop_column("alerts", "user_name")
+

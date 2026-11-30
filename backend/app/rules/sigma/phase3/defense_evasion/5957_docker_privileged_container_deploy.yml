@@ -1,0 +1,44 @@
+title: Privileged or Host-Namespace Container Deployed
+id: 59570000-0000-4000-8000-000000005957
+rule_id: 5957
+description: Detects deployment of a privileged container or a container sharing host PID/network/IPC namespaces or docker.sock.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1610/
+falsepositives:
+- Authorized DaemonSet monitoring agents (e.g., node-exporter, Falco) in approved namespaces.
+tags:
+- attack.t1610
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_docker:
+    log|contains: DOCKER_AUDIT
+  selection_priv:
+    log|contains:
+    - privileged=true
+    - host_namespace=true
+  condition: selection_docker and selection_priv
+mitre:
+  id: T1610
+  name: Deploy Container
+required_fields:
+- log
+severity_rationale:
+- Privileged containers and host-namespace mounts allow immediate escape to the underlying Linux host.
+benign_explanations:
+- Approved infrastructure monitoring containers.
+tuning:
+- Allowlist approved system DaemonSet image digests.
+known_evasions:
+- Abusing excessive Linux capabilities (CAP_SYS_ADMIN) without setting --privileged.
+test_events:
+  positive: phase3.5957.positive
+  negative: phase3.5957.negative
+confidence_rationale: 'High precision on explicit privileged/host-namespace container deployments.'

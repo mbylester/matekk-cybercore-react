@@ -1,0 +1,42 @@
+title: NDR Standard Base64 or Hex Encoded C2 Beacon
+id: 59850000-0000-4000-8000-000000005985
+rule_id: 5985
+description: Detects Standard Encoding (T1132.001) from live CyberCore NDR/endpoint telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1132/001/
+falsepositives:
+- Authorized administrative or testing activity matching the telemetry pattern.
+tags:
+- attack.t1132.001
+level: medium
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: NDR_C2_ENCODED
+  selection_ind:
+    log|contains: encoding=base64_hex_c2
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1132.001
+  name: Standard Encoding
+required_fields:
+- log
+severity_rationale:
+- 'Standard Encoding (T1132.001) indicates active adversarial tradecraft.'
+benign_explanations:
+- Authorized red-team or administrative maintenance.
+tuning:
+- Exclude approved maintenance hosts or authorized testing tools.
+known_evasions:
+- Low-and-slow execution below detection thresholds.
+test_events:
+  positive: phase3.5985.positive
+  negative: phase3.5985.negative
+confidence_rationale: 'High precision when paired with structured NDR/endpoint telemetry markers.'

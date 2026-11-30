@@ -1,0 +1,44 @@
+title: Container and Cluster Resource Discovery Command
+id: 59590000-0000-4000-8000-000000005959
+rule_id: 5959
+description: Detects enumeration of running containers, images, or Kubernetes cluster namespaces and pods.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1613/
+falsepositives:
+- Routine DevOps troubleshooting or monitoring scripts.
+tags:
+- attack.t1613
+level: low
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_cli:
+    log|contains: CONTAINER_CLI_DISCOVERY
+  selection_cmd:
+    log|contains:
+    - docker ps
+    - kubectl get pods
+  condition: selection_cli and selection_cmd
+mitre:
+  id: T1613
+  name: Container and Resource Discovery
+required_fields:
+- log
+severity_rationale:
+- Attackers enumerate container runtimes and Kubernetes namespaces to locate high-value workloads or escape paths.
+benign_explanations:
+- Routine administrator CLI checks.
+tuning:
+- Correlate with container exec or token theft events before escalating.
+known_evasions:
+- Querying the Docker Unix socket or Kubernetes API directly with curl.
+test_events:
+  positive: phase3.5959.positive
+  negative: phase3.5959.negative
+confidence_rationale: 'Medium standalone precision; high signal when paired with unexpected container exec or socket access.'

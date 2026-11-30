@@ -4,13 +4,18 @@ import {
   Alert as InlineAlert,
   Box,
   Button,
-  Chip,
   CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   FormControlLabel,
   MenuItem,
   Paper,
   Stack,
   Switch,
+  Tab,
+  Tabs,
   TextField,
   Typography
 } from "@mui/material";
@@ -24,8 +29,58 @@ import { api, detectionAgentApi } from "../api/client.js";
 import { useLiveConnection } from "../context/LiveContext.jsx";
 import { useToast } from "../context/Toast.jsx";
 import { colors } from "../theme.js";
+import { groupDuplicateAlerts } from "../utils/selectors.js";
+
+const SEVERITIES = ["all", "critical", "high", "medium", "low"];
+const STATUSES = ["all", "new", "acknowledged", "investigating", "closed"];
+const CASE_OWNERS = ["Tier 1 Analyst", "Tier 2 Analyst", "Threat Hunter", "Incident Responder"];
+const MAX_CASE_ALERTS = 50;
+const SEVERITY_RANK = { low: 0, medium: 1, high: 2, critical: 3 };
+
+function isValidDateFilter(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function toLocalDateInputValue(value) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function QueueMetric({ label, value, color }) {
+  return (
+    <Paper sx={{ p: 1.6, borderRadius: "12px", background: colors.panel }}>
+      <Typography sx={{ fontSize: 11, color: colors.textFaint, fontWeight: 700 }}>{label}</Typography>
+      <Typography sx={{ mt: 0.4, fontSize: 24, color, fontWeight: 800 }}>{value}</Typography>
+    </Paper>
+  );
+}
 
 function toAlert(detection) {
+  const matchedEvents = Array.isArray(detection.matched_events) ? detection.matched_events : [];
+  const lastMatchedEvent = matchedEvents[matchedEvents.length - 1];
+  const eventContext = lastMatchedEvent && typeof lastMatchedEvent === "object"
+    ? lastMatchedEvent
+    : {};
+  const matchedFields = detection.matched_fields || {};
+  const sourceIp = detection.source_ip
+    || eventContext.source_ip
+    || matchedFields.source_ip
+    || matchedFields.src_ip
+    || null;
+  const targetIp = detection.target_ip
+    || eventContext.target_ip
+    || matchedFields.destination_ip
+    || matchedFields.dst_ip
+    || null;
+  const eventId = detection.event_id || eventContext.event_id || null;
+  const sourceType = detection.source || eventContext.source_type || eventContext.source || null;
+  const eventTime = eventContext.event_time || detection.ts;
   const severity = detection.level >= 12
     ? "critical"
     : detection.level >= 8
@@ -39,34 +94,42 @@ function toAlert(detection) {
     title: detection.description,
     classification: `Rule #${detection.rule_id}`,
     ruleId: detection.rule_id,
+    level: detection.level,
     agentId: detection.agent_id,
-    attacker: detection.source_ip || "Unknown",
-    sourceIp: detection.source_ip || "",
+    attacker: sourceIp || "Unknown source",
+    sourceIp,
+    targetIp,
+    hasSourceIp: Boolean(String(sourceIp || "").trim()),
+    eventId,
+    sourceType,
     target: detection.hostname,
     hostname: detection.hostname,
     severity,
-    level: detection.level,
     status: detection.status,
+    confidence: detection.confidence,
+    mitreTechnique: detection.mitre_technique,
+    matchedFields,
+    matchedEvents,
     caseId: detection.case_id || null,
     synthetic: Boolean(detection.synthetic),
-    source: "Backend detection rules",
-    time: new Date(detection.ts).toISOString(),
+    source: `${sourceType || "Unknown"}${eventId ? ` · E${eventId}` : ""}`,
+    time: new Date(eventTime).toISOString(),
     evidence: detection.log
   };
 }
-
-const STATUSES = ["all", "new", "acknowledged", "investigating", "closed"];
-const SEVERITIES = ["all", "critical", "high", "medium", "low"];
 
 export default function Alerts({ onOpenPalette }) {
   const [alerts, setAlerts] = useState([]);
   const [selected, setSelected] = useState(null);
   const [params, setParams] = useSearchParams();
-  const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [savingStatus, setSavingStatus] = useState(false);
   const [savingCase, setSavingCase] = useState(false);
+  const [creatingCase, setCreatingCase] = useState(false);
   const [caseOptions, setCaseOptions] = useState([]);
+  const [selectedAlertIds, setSelectedAlertIds] = useState(() => new Set());
+  const [createCaseOpen, setCreateCaseOpen] = useState(false);
+  const [caseDraft, setCaseDraft] = useState({ title: "", summary: "", severity: "medium", owner: "Tier 1 Analyst" });
   const [history, setHistory] = useState([]);
   const [historyError, setHistoryError] = useState("");
   const [feedback, setFeedback] = useState(null);
@@ -75,8 +138,17 @@ export default function Alerts({ onOpenPalette }) {
   const [savingFeedback, setSavingFeedback] = useState(false);
   const [error, setError] = useState("");
   const [updatingError, setUpdatingError] = useState("");
+  const [query, setQuery] = useState("");
   const severityFilter = params.get("severity") || "all";
   const statusFilter = params.get("status") || "all";
+  const requestedFromDate = params.get("fromDate") || "";
+  const fromDateFilter = isValidDateFilter(requestedFromDate) ? requestedFromDate : "";
+  const requestedToDate = params.get("toDate") || "";
+  const toDateFilter = isValidDateFilter(requestedToDate) ? requestedToDate : "";
+  const requestedSourceFilter = params.get("source");
+  const sourceFilter = ["unknown", "identified"].includes(requestedSourceFilter)
+    ? requestedSourceFilter
+    : "all";
   const includeSynthetic = params.get("synthetic") === "true";
   const { connected } = useLiveConnection();
   const toast = useToast();
@@ -99,6 +171,35 @@ export default function Alerts({ onOpenPalette }) {
     const interval = setInterval(() => load(false), 5000);
     return () => clearInterval(interval);
   }, [load]);
+
+  useEffect(() => {
+    const selectableIds = new Set(alerts.filter(alert => !alert.caseId).map(alert => alert.id));
+    setSelectedAlertIds(previous => {
+      if ([...previous].every(id => selectableIds.has(id))) return previous;
+      return new Set([...previous].filter(id => selectableIds.has(id)));
+    });
+  }, [alerts]);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("synthetic")) return undefined;
+    let active = true;
+    detectionAgentApi.health()
+      .then(health => {
+        if (!active || !health.simulation?.enabled) return;
+        setParams(current => {
+          if (current.has("synthetic")) return current;
+          const next = new URLSearchParams(current);
+          next.set("synthetic", "true");
+          return next;
+        }, { replace: true });
+      })
+      .catch(err => {
+        if (active) {
+          setError(err instanceof Error ? err.message : "Could not check simulation status.");
+        }
+      });
+    return () => { active = false; };
+  }, [setParams]);
 
   useEffect(() => {
     api.cases()
@@ -144,34 +245,69 @@ export default function Alerts({ onOpenPalette }) {
 
   useEffect(() => {
     const id = params.get("id");
-    if (id && alerts.length) setSelected(alerts.find(alert => alert.id === id) || null);
+    if (!id || !alerts.length) return;
+    const group = groupDuplicateAlerts(alerts).find(item => item.alert.id === id);
+    setSelected(group ? {
+      ...group.alert,
+      occurrenceCount: group.events.length,
+      firstSeen: group.events[group.events.length - 1]?.time || group.alert.time
+    } : null);
   }, [params, alerts]);
 
-  const shown = useMemo(() => {
+  const matchingAlerts = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
     return alerts.filter(alert => {
       const matchesSeverity = severityFilter === "all"
         || (severityFilter === "critical" && ["critical", "high"].includes(alert.severity))
         || alert.severity === severityFilter;
       const matchesStatus = statusFilter === "all" || alert.status === statusFilter;
+      const matchesSource = sourceFilter === "all"
+        || (sourceFilter === "unknown" && !alert.hasSourceIp)
+        || (sourceFilter === "identified" && alert.hasSourceIp);
+      const alertDate = fromDateFilter || toDateFilter ? toLocalDateInputValue(alert.time) : "";
+      const matchesDate = (!fromDateFilter && !toDateFilter)
+        || (alertDate !== ""
+          && (!fromDateFilter || alertDate >= fromDateFilter)
+          && (!toDateFilter || alertDate <= toDateFilter));
       const matchesQuery = !normalizedQuery || [
-        alert.title, alert.classification, alert.sourceIp, alert.hostname, alert.agentId, alert.evidence
+        alert.title, alert.classification, alert.sourceIp, alert.targetIp, alert.sourceType,
+        alert.eventId, alert.hostname, alert.agentId, alert.evidence
       ].some(value => String(value || "").toLowerCase().includes(normalizedQuery));
-      return matchesSeverity && matchesStatus && matchesQuery;
+      return matchesSeverity && matchesStatus && matchesSource && matchesDate && matchesQuery;
     });
-  }, [alerts, query, severityFilter, statusFilter]);
+  }, [alerts, fromDateFilter, query, severityFilter, sourceFilter, statusFilter, toDateFilter]);
 
+  const shown = useMemo(() => groupDuplicateAlerts(matchingAlerts).map(group => ({
+    ...group.alert,
+    occurrenceCount: group.events.length,
+    firstSeen: group.events[group.events.length - 1]?.time || group.alert.time
+  })), [matchingAlerts]);
+
+  const alertGroups = useMemo(() => groupDuplicateAlerts(alerts), [alerts]);
   const counts = useMemo(() => ({
-    open: alerts.filter(alert => alert.status !== "closed").length,
-    critical: alerts.filter(alert => alert.severity === "critical" && alert.status !== "closed").length,
-    investigating: alerts.filter(alert => alert.status === "investigating").length,
-    closed: alerts.filter(alert => alert.status === "closed").length
-  }), [alerts]);
+    open: alertGroups.filter(group => group.alert.status !== "closed").length,
+    critical: alertGroups.filter(group => group.alert.severity === "critical" && group.alert.status !== "closed").length,
+    investigating: alertGroups.filter(group => group.alert.status === "investigating").length,
+    closed: alertGroups.filter(group => group.alert.status === "closed").length,
+    unknownSource: alertGroups.filter(group => !group.alert.hasSourceIp).length,
+    identifiedSource: alertGroups.filter(group => group.alert.hasSourceIp).length
+  }), [alertGroups]);
+  const selectedForCase = useMemo(
+    () => alerts.filter(alert => selectedAlertIds.has(alert.id)),
+    [alerts, selectedAlertIds]
+  );
 
   function setFilter(key, value) {
     const next = new URLSearchParams(params);
     if (!value || value === "all") next.delete(key);
     else next.set(key, value);
+    setParams(next);
+  }
+
+  function clearDateFilters() {
+    const next = new URLSearchParams(params);
+    next.delete("fromDate");
+    next.delete("toDate");
     setParams(next);
   }
 
@@ -219,6 +355,79 @@ export default function Alerts({ onOpenPalette }) {
     }
   }
 
+  function toggleAlertSelection(ids, checked) {
+    const additions = checked
+      ? ids.filter(id => !selectedAlertIds.has(id) && alerts.some(alert => alert.id === id && !alert.caseId))
+      : [];
+    if (selectedAlertIds.size + additions.length > MAX_CASE_ALERTS) {
+      toast(`A case can include at most ${MAX_CASE_ALERTS} alerts.`, { severity: "warning" });
+    }
+    setSelectedAlertIds(previous => {
+      const next = new Set(previous);
+      if (!checked) {
+        ids.forEach(id => next.delete(id));
+        return next;
+      }
+      for (const id of ids) {
+        if (next.size >= MAX_CASE_ALERTS) break;
+        if (alerts.some(alert => alert.id === id && !alert.caseId)) next.add(id);
+      }
+      return next;
+    });
+  }
+
+  function openCreateCaseDialog() {
+    if (!selectedForCase.length) return;
+    const severity = selectedForCase.reduce(
+      (highest, alert) => SEVERITY_RANK[alert.severity] > SEVERITY_RANK[highest] ? alert.severity : highest,
+      "low"
+    );
+    const summary = selectedForCase.map(alert => (
+      `#${alert.id} · ${alert.severity} · ${alert.title} · host ${alert.hostname || "unknown"} · rule ${alert.ruleId || "—"}`
+    )).join("\n").slice(0, 10000);
+    setCaseDraft({
+      title: selectedForCase.length === 1
+        ? `Investigate alert #${selectedForCase[0].id}`
+        : `Investigate ${selectedForCase.length} selected alerts`,
+      summary,
+      severity,
+      owner: "Tier 1 Analyst"
+    });
+    setCreateCaseOpen(true);
+  }
+
+  async function createCaseFromSelection() {
+    if (!caseDraft.title.trim() || !selectedForCase.length || creatingCase) return;
+    const alertIds = selectedForCase.map(alert => alert.id);
+    setCreatingCase(true);
+    setUpdatingError("");
+    try {
+      const created = await api.createCaseFromAlerts({
+        alert_ids: alertIds,
+        title: caseDraft.title.trim(),
+        summary: caseDraft.summary.trim() || null,
+        severity: caseDraft.severity,
+        owner: caseDraft.owner
+      });
+      setCaseOptions(previous => [created, ...previous.filter(item => item.id !== created.id)]);
+      setAlerts(previous => previous.map(alert => (
+        alertIds.includes(alert.id) ? { ...alert, caseId: created.id } : alert
+      )));
+      setSelected(previous => previous && alertIds.includes(previous.id)
+        ? { ...previous, caseId: created.id }
+        : previous);
+      setSelectedAlertIds(new Set());
+      setCreateCaseOpen(false);
+      toast(`${created.id} created with ${alertIds.length} linked alerts.`);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not create a case from the selected alerts.";
+      setUpdatingError(message);
+      toast("Case was not created; the selected alerts were not changed.", { severity: "error" });
+    } finally {
+      setCreatingCase(false);
+    }
+  }
+
   async function submitFeedback(verdict) {
     if (!selected) return;
     setSavingFeedback(true);
@@ -241,21 +450,17 @@ export default function Alerts({ onOpenPalette }) {
   }
 
   function exportCsv() {
-    const cols = ["id", "title", "classification", "attacker", "target", "severity", "status", "source", "time"];
+    const cols = ["id", "title", "classification", "attacker", "target", "targetIp", "severity", "status", "source", "time"];
     const esc = value => `"${String(value ?? "").replace(/"/g, '""')}"`;
     const csv = [cols.join(","), ...shown.map(alert => cols.map(column => esc(alert[column])).join(","))].join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
-    link.href = url;
-    link.download = `alerts-${statusFilter}-${severityFilter}-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+    link.href = url; link.download = `alerts-${sourceFilter}-${severityFilter}-${new Date().toISOString().slice(0, 10)}.csv`; link.click();
     URL.revokeObjectURL(url);
   }
 
   return (
-    <Layout title="Alert triage" subtitle="Review the latest 100 detections, investigate evidence, and record analyst disposition"
+    <Layout title="Alerts" subtitle="Detection alerts reported by connected agents"
       connected={connected} onOpenPalette={onOpenPalette}
       topRight={(
         <Stack direction="row" gap={0.8} alignItems="center">
@@ -268,13 +473,46 @@ export default function Alerts({ onOpenPalette }) {
       {updatingError && <InlineAlert severity="error" onClose={() => setUpdatingError("")} sx={{ mb: 2 }}>{updatingError}</InlineAlert>}
 
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(4, minmax(0, 1fr))" }, gap: 1.2, mb: 2 }}>
-        <QueueMetric label="Open alerts" value={counts.open} color={colors.accent} />
-        <QueueMetric label="Open critical" value={counts.critical} color={colors.crit} />
-        <QueueMetric label="Investigating" value={counts.investigating} color={colors.warn} />
-        <QueueMetric label="Closed" value={counts.closed} color={colors.textDim} />
+        <QueueMetric label="Open alert groups" value={counts.open} color={colors.accent} />
+        <QueueMetric label="Open critical groups" value={counts.critical} color={colors.crit} />
+        <QueueMetric label="Investigating groups" value={counts.investigating} color={colors.warn} />
+        <QueueMetric label="Closed groups" value={counts.closed} color={colors.textDim} />
       </Box>
 
       <Paper sx={{ p: { xs: 1.5, sm: 2.2 }, borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
+        <InlineAlert severity="info" sx={{ mb: 1.5 }}>
+          These are rule matches, not confirmed attacks or every collected log. Verify the rule title and ATT&CK mapping against event evidence. "Unknown source" means no source IP was recorded; it does not by itself mean the activity is malicious. Raw events remain available in Search (SIEM).
+        </InlineAlert>
+        <Tabs
+          value={sourceFilter}
+          onChange={(_, value) => setFilter("source", value)}
+          variant="scrollable"
+          allowScrollButtonsMobile
+          sx={{ mb: 1.5, borderBottom: `1px solid ${colors.panelBorder}` }}
+        >
+          <Tab value="all" label={`All groups (${alertGroups.length})`} />
+          <Tab value="unknown" label={`Unknown source (${counts.unknownSource})`} />
+          <Tab value="identified" label={`Identified source (${counts.identifiedSource})`} />
+        </Tabs>
+        {selectedForCase.length > 0 && (
+          <Stack
+            direction={{ xs: "column", sm: "row" }}
+            gap={1}
+            alignItems={{ sm: "center" }}
+            justifyContent="space-between"
+            sx={{ mb: 1.5, p: 1.2, borderRadius: "10px", bgcolor: "rgba(var(--accent-rgb),0.07)", border: `1px solid ${colors.panelBorder}` }}
+          >
+            <Typography sx={{ fontSize: 12, color: colors.textDim }}>
+              {selectedForCase.length}/{MAX_CASE_ALERTS} unlinked alerts selected for a new case
+            </Typography>
+            <Stack direction="row" gap={1}>
+              <Button size="small" onClick={() => setSelectedAlertIds(new Set())}>Clear selection</Button>
+              <Button size="small" variant="contained" onClick={openCreateCaseDialog}>
+                Create case from alerts
+              </Button>
+            </Stack>
+          </Stack>
+        )}
         <Stack direction={{ xs: "column", lg: "row" }} gap={1} alignItems={{ lg: "center" }} justifyContent="space-between" sx={{ mb: 1.5 }}>
           <Stack direction="row" gap={1} flexWrap="wrap">
             <TextField select size="small" label="Severity" value={severityFilter} onChange={event => setFilter("severity", event.target.value)} sx={{ minWidth: 145 }}>
@@ -294,6 +532,29 @@ export default function Alerts({ onOpenPalette }) {
               label="Include synthetic test alerts"
               sx={{ ml: 0.25, color: colors.textDim, "& .MuiFormControlLabel-label": { fontSize: 12 } }}
             />
+            <TextField
+              size="small"
+              type="date"
+              label="From date"
+              value={fromDateFilter}
+              onChange={event => setFilter("fromDate", event.target.value)}
+              InputLabelProps={{ shrink: true }}
+              inputProps={{ "aria-label": "Filter alerts from date", max: toDateFilter || undefined }}
+              sx={{ width: 165 }}
+            />
+            <TextField
+              size="small"
+              type="date"
+              label="To date"
+              value={toDateFilter}
+              onChange={event => setFilter("toDate", event.target.value)}
+              InputLabelProps={{ shrink: true }}
+              inputProps={{ "aria-label": "Filter alerts to date", min: fromDateFilter || undefined }}
+              sx={{ width: 165 }}
+            />
+            {(fromDateFilter || toDateFilter) && (
+              <Button size="small" onClick={clearDateFilters}>Clear dates</Button>
+            )}
           </Stack>
           <TextField
             size="small"
@@ -308,7 +569,7 @@ export default function Alerts({ onOpenPalette }) {
 
         <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ pb: 1.2 }}>
           <Typography sx={{ color: colors.textDim, fontSize: 12.5 }}>
-            Showing {shown.length} of {alerts.length} latest backend detections
+            Showing {shown.length} alert groups from {matchingAlerts.length} matching events ({alerts.length} recent events loaded)
           </Typography>
           {loading && <CircularProgress size={16} />}
         </Stack>
@@ -316,7 +577,12 @@ export default function Alerts({ onOpenPalette }) {
         {loading && alerts.length === 0
           ? <Box sx={{ py: 5, textAlign: "center" }}><CircularProgress size={24} /></Box>
           : shown.length
-            ? <Box sx={{ overflowX: "auto" }}><AlertsTable data={shown} onRowClick={alert => { setSelected(alert); setParams(previous => { const next = new URLSearchParams(previous); next.set("id", alert.id); return next; }); }} /></Box>
+            ? <Box sx={{ overflowX: "auto" }}><AlertsTable
+                data={shown}
+                selectedIds={selectedAlertIds}
+                onToggleSelection={toggleAlertSelection}
+                onRowClick={alert => { setSelected(alert); setParams(previous => { const next = new URLSearchParams(previous); next.set("id", alert.id); return next; }); }}
+              /></Box>
             : <Typography sx={{ py: 5, color: colors.textFaint, fontSize: 13, textAlign: "center" }}>
                 {alerts.length ? "No alerts match these filters." : "No backend detections have been recorded yet."}
               </Typography>}
@@ -339,15 +605,71 @@ export default function Alerts({ onOpenPalette }) {
         onClose={() => { setSelected(null); setParams(previous => { const next = new URLSearchParams(previous); next.delete("id"); return next; }); }}
         onStatusChange={updateStatus}
       />
-    </Layout>
-  );
-}
 
-function QueueMetric({ label, value, color }) {
-  return (
-    <Paper sx={{ p: "13px 16px", borderRadius: "12px", minWidth: 0 }}>
-      <Typography sx={{ fontSize: 10.5, color: colors.textFaint, textTransform: "uppercase", letterSpacing: ".07em", fontWeight: 700 }}>{label}</Typography>
-      <Typography sx={{ mt: 0.35, fontSize: 24, lineHeight: 1.15, fontWeight: 800, color }}>{value}</Typography>
-    </Paper>
+      <Dialog
+        open={createCaseOpen}
+        onClose={() => { if (!creatingCase) setCreateCaseOpen(false); }}
+        fullWidth
+        maxWidth="sm"
+      >
+        <DialogTitle>Create case from selected alerts</DialogTitle>
+        <DialogContent>
+          <Stack gap={1.5} sx={{ pt: 1 }}>
+            <InlineAlert severity="info">
+              {selectedForCase.length} alerts will be linked in the same transaction. If an alert was linked elsewhere meanwhile, the case will not be created.
+            </InlineAlert>
+            {selectedForCase.some(alert => alert.synthetic) && (
+              <InlineAlert severity="warning">
+                Synthetic/test alerts are included. Keep them separate from real incident investigations.
+              </InlineAlert>
+            )}
+            <TextField
+              autoFocus
+              label="Case title"
+              value={caseDraft.title}
+              onChange={event => setCaseDraft(previous => ({ ...previous, title: event.target.value }))}
+              inputProps={{ maxLength: 128 }}
+            />
+            <TextField
+              multiline
+              minRows={3}
+              maxRows={8}
+              label="Summary"
+              value={caseDraft.summary}
+              onChange={event => setCaseDraft(previous => ({ ...previous, summary: event.target.value }))}
+              inputProps={{ maxLength: 10000 }}
+            />
+            <TextField
+              select
+              label="Severity"
+              value={caseDraft.severity}
+              onChange={event => setCaseDraft(previous => ({ ...previous, severity: event.target.value }))}
+            >
+              {["low", "medium", "high", "critical"].map(value => (
+                <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value}</MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              select
+              label="Owner"
+              value={caseDraft.owner}
+              onChange={event => setCaseDraft(previous => ({ ...previous, owner: event.target.value }))}
+            >
+              {CASE_OWNERS.map(owner => <MenuItem key={owner} value={owner}>{owner}</MenuItem>)}
+            </TextField>
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ p: 2 }}>
+          <Button onClick={() => setCreateCaseOpen(false)} disabled={creatingCase}>Cancel</Button>
+          <Button
+            variant="contained"
+            onClick={createCaseFromSelection}
+            disabled={!caseDraft.title.trim() || !selectedForCase.length || creatingCase}
+          >
+            {creatingCase ? <CircularProgress size={18} /> : "Create and link"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Layout>
   );
 }

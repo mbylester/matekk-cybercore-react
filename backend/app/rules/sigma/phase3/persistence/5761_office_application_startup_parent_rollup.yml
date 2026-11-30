@@ -1,0 +1,51 @@
+title: Office Application Startup Parent Technique Roll-Up
+id: 57610000-0000-4000-8000-000000005761
+rule_id: 5761
+description: Parent alert emitted when any enabled T1137 sub-technique rule detects Office template, Office Test, Outlook Home Page, or Add-in persistence.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1137/
+falsepositives:
+- Authorized Office add-in or corporate template deployments.
+tags:
+- attack.t1137
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: file_event
+detection:
+  selection:
+    EventID: '11'
+    TargetFilename|contains: \Microsoft\Templates\
+    TargetFilename|endswith:
+    - .dotm
+    - .potm
+    - .xlam
+  condition: selection
+rollup_children:
+- 5705
+- 5706
+- 5735
+- 5736
+mitre:
+  id: T1137
+  name: Office Application Startup
+required_fields:
+- EventID
+- TargetFilename
+severity_rationale:
+- Summarizes a confirmed T1137 child-rule detection across Office startup persistence vectors.
+benign_explanations:
+- Approved enterprise Office template or add-in updates.
+tuning:
+- Tune or allowlist at the specific child rule level; this parent rolls up child detections.
+known_evasions:
+- Outlook Forms (T1137.003) and Outlook Rules (T1137.005) when M365 Exchange audit logs are not ingested.
+test_events:
+  positive: phase3.5761.positive
+  negative: phase3.5761.negative
+confidence_rationale: 'High precision (~92%-95%): inherits precision directly from tuned T1137 child rules.'

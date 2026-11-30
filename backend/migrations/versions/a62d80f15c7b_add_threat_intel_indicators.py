@@ -1,4 +1,4 @@
-"""Add local threat-intelligence indicators and enrichment fields.
+﻿"""Add local threat-intelligence indicators and enrichment fields.
 
 Revision ID: a62d80f15c7b
 Revises: f4c2b9d1e8a7
@@ -32,7 +32,7 @@ def upgrade() -> None:
         sa.Column(
             "updated_at",
             sa.DateTime(timezone=True),
-            server_default=sa.func.now(),
+            server_default=sa.text("CURRENT_TIMESTAMP"),
             nullable=False,
         ),
         sa.PrimaryKeyConstraint("id"),
@@ -79,3 +79,4 @@ def downgrade() -> None:
         "ix_threat_intel_indicator_lookup", table_name="threat_intel_indicators"
     )
     op.drop_table("threat_intel_indicators")
+

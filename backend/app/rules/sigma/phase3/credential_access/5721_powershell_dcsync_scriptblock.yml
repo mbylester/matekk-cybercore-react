@@ -1,0 +1,47 @@
+title: PowerShell ScriptBlock DCSync replication attack
+id: 57210000-0000-4000-8000-000000005721
+rule_id: 5721
+description: Detects PowerShell EventID 4104 script blocks executing Invoke-Mimikatz
+  lsadump::dcsync or DSInternals Get-ADReplAccount for DCSync.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1003/006/
+falsepositives:
+- Authorized red-team or purple-team exercises.
+tags:
+- attack.t1003.006
+level: critical
+logsource:
+  product: windows
+  service: powershell
+  category: ps_script
+detection:
+  selection_dcsync:
+    EventID: '4104'
+    ScriptBlockText|contains:
+    - lsadump::dcsync
+    - Get-ADReplAccount
+    - Invoke-DCSync
+  condition: selection_dcsync
+mitre:
+  id: T1003.006
+  name: DCSync
+required_fields:
+- EventID
+- ScriptBlockText
+severity_rationale:
+- In-memory PowerShell DCSync replicates domain NTLM hashes without touching disk.
+benign_explanations:
+- Authorized purple-team validation.
+tuning:
+- None needed in production environments.
+known_evasions:
+- Compiled C# SharpKatz/Mimikatz over DRSUAPI.
+test_events:
+  positive: phase3.5721.positive
+  negative: phase3.5721.negative
+confidence_rationale: 'High confidence (>=99% precision): DCSync PowerShell cmdlets
+  never appear in normal operations.'

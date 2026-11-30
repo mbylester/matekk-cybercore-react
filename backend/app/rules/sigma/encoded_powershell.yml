@@ -49,3 +49,6 @@ benign_explanations:
 tuning:
   - Review signer, parent process, account, script-block telemetry, and approved management tooling.
   - Enable Security process creation auditing and command-line inclusion.
+test_events:
+  positive: phase3.4301.positive
+  negative: phase3.4301.negative

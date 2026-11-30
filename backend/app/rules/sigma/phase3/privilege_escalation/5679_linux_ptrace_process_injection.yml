@@ -1,0 +1,48 @@
+title: Linux ptrace system call or gdb process injection
+id: 56790000-0000-4000-8000-000000005679
+rule_id: 5679
+description: Detects Linux auditd records of ptrace system call attachment or gdb
+  attaching to running processes for memory injection or inspection.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1055/008/
+falsepositives:
+- Interactive debugging by developers on non-production systems.
+tags:
+- attack.t1055.008
+level: high
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection_ptrace:
+    log|contains:
+    - SYSCALL=ptrace
+    - PTRACE_ATTACH
+    - PTRACE_POKETEXT
+    - gdb -p
+    - gdb --pid
+  condition: selection_ptrace
+mitre:
+  id: T1055.008
+  name: Ptrace System Calls
+required_fields:
+- log
+severity_rationale:
+- Adversaries use ptrace injection on Linux to execute shellcode inside trusted running
+  daemons without spawning new processes.
+benign_explanations:
+- Active application debugging on dev hosts.
+tuning:
+- Alert at high severity on production servers where gdb/ptrace is disallowed.
+known_evasions:
+- process_vm_writev syscall injection.
+test_events:
+  positive: phase3.5679.positive
+  negative: phase3.5679.negative
+confidence_rationale: 'High confidence: ptrace attachment on production Linux systems
+  is unusual and strongly indicates injection or tampering.'

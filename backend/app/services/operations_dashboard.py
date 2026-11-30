@@ -101,6 +101,8 @@ def _source_health(
     *,
     now: datetime,
     stale_after_minutes: int,
+    min_field_completeness: float = 0.95,
+    min_field_sample_count: int = 10,
 ) -> dict[str, Any]:
     sampled = total_events > len(events)
     normalized_events = [
@@ -134,10 +136,24 @@ def _source_health(
             if latest is not None
             else None
         )
+        completeness = {
+            field: (
+                round(1 - count / len(matched), 4) if matched else None
+            )
+            for field, count in missing_counts.items()
+        }
         if latest is None:
             status = "unverified_sample_limit" if sampled else "silent"
         elif age_seconds > stale_after_minutes * 60:
             status = "stale"
+        elif (
+            len(matched) >= min_field_sample_count
+            and any(
+                value is not None and value < min_field_completeness
+                for value in completeness.values()
+            )
+        ):
+            status = "degraded"
         else:
             status = "healthy"
         source_rows.append({
@@ -151,12 +167,7 @@ def _source_health(
             "stale_after_minutes": stale_after_minutes,
             "required_fields": list(definition["required_fields"]),
             "missing_field_counts_sampled": missing_counts,
-            "field_completeness_sampled": {
-                field: (
-                    round(1 - count / len(matched), 4) if matched else None
-                )
-                for field, count in missing_counts.items()
-            },
+            "field_completeness_sampled": completeness,
         })
     return {
         "lookback_hours": 24,
@@ -165,6 +176,8 @@ def _source_health(
         "total_events": total_events,
         "sample_truncated": sampled,
         "stale_after_minutes": stale_after_minutes,
+        "min_field_completeness": min_field_completeness,
+        "min_field_sample_count": min_field_sample_count,
         "sources": source_rows,
         "note": (
             "Counts and field completeness are based on a bounded sample. "
@@ -197,12 +210,61 @@ def _rule_inventory() -> list[dict[str, Any]]:
     return list(inventory.values())
 
 
-def get_operations_dashboard(*, window_days: int = 30) -> dict[str, Any]:
-    now = datetime.now(timezone.utc)
-    cutoff = now - timedelta(days=window_days)
+def _source_health_thresholds() -> tuple[int, float, int]:
     stale_after_minutes = int(os.getenv("DETECTION_SOURCE_STALE_MINUTES", "15"))
     if not 1 <= stale_after_minutes <= 1440:
         raise ValueError("DETECTION_SOURCE_STALE_MINUTES must be in 1..1440")
+    try:
+        min_field_completeness = float(
+            os.getenv("DETECTION_SOURCE_MIN_FIELD_COMPLETENESS", "0.95")
+        )
+    except ValueError as exc:
+        raise ValueError(
+            "DETECTION_SOURCE_MIN_FIELD_COMPLETENESS must be a number in (0, 1]"
+        ) from exc
+    if not 0 < min_field_completeness <= 1:
+        raise ValueError(
+            "DETECTION_SOURCE_MIN_FIELD_COMPLETENESS must be in (0, 1]"
+        )
+    try:
+        min_field_sample_count = int(
+            os.getenv("DETECTION_SOURCE_MIN_FIELD_SAMPLE_COUNT", "10")
+        )
+    except ValueError as exc:
+        raise ValueError(
+            "DETECTION_SOURCE_MIN_FIELD_SAMPLE_COUNT must be in 1..10000"
+        ) from exc
+    if not 1 <= min_field_sample_count <= 10_000:
+        raise ValueError(
+            "DETECTION_SOURCE_MIN_FIELD_SAMPLE_COUNT must be in 1..10000"
+        )
+    return stale_after_minutes, min_field_completeness, min_field_sample_count
+
+
+def run_source_health_check(*, now: datetime | None = None) -> list[dict[str, Any]]:
+    checked_at = now or datetime.now(timezone.utc)
+    stale_after_minutes, min_completeness, min_samples = _source_health_thresholds()
+    events, total_events = operations_repository.get_source_health_events(
+        checked_at - timedelta(hours=24)
+    )
+    snapshot = _source_health(
+        events,
+        total_events,
+        now=checked_at,
+        stale_after_minutes=stale_after_minutes,
+        min_field_completeness=min_completeness,
+        min_field_sample_count=min_samples,
+    )
+    return operations_repository.record_source_health_statuses(
+        snapshot["sources"],
+        evaluated_at=checked_at,
+    )
+
+
+def get_operations_dashboard(*, window_days: int = 30) -> dict[str, Any]:
+    now = datetime.now(timezone.utc)
+    cutoff = now - timedelta(days=window_days)
+    stale_after_minutes, min_completeness, min_samples = _source_health_thresholds()
 
     activity = operations_repository.get_alert_activity(cutoff)
     feedback = operations_repository.get_feedback_snapshot(since=cutoff)
@@ -231,7 +293,12 @@ def get_operations_dashboard(*, window_days: int = 30) -> dict[str, Any]:
         item for item in enabled_rules if item["alert_count_window"] == 0
     ]
     noisy_rules = sorted(
-        rule_metrics,
+        (
+            item
+            for item in rule_metrics
+            if item["false_positive_feedback_window"] > 0
+            or item["alert_count_window"] > 0
+        ),
         key=lambda item: (
             item["false_positive_feedback_window"],
             item["alert_count_window"],
@@ -239,14 +306,6 @@ def get_operations_dashboard(*, window_days: int = 30) -> dict[str, Any]:
         reverse=True,
     )[:10]
     coverage = get_mitre_coverage(operations_repository.get_verified_techniques())
-    for technique in coverage["techniques"]:
-        technique["claimed_covered"] = technique["covered"]
-    coverage["summary"]["attack_validated"] = sum(
-        item["attack_validated"] for item in coverage["techniques"]
-    )
-    coverage["summary"]["claimed_covered"] = sum(
-        item["claimed_covered"] for item in coverage["techniques"]
-    )
     return {
         "generated_at": now.isoformat(),
         "window_days": window_days,
@@ -270,6 +329,11 @@ def get_operations_dashboard(*, window_days: int = 30) -> dict[str, Any]:
             total_ingested,
             now=now,
             stale_after_minutes=stale_after_minutes,
+            min_field_completeness=min_completeness,
+            min_field_sample_count=min_samples,
+        ),
+        "source_alerts": operations_repository.get_source_health_alerts(
+            _expected_sources()
         ),
         "evaluation": operations_repository.get_evaluation_activity(),
         "feedback": feedback,

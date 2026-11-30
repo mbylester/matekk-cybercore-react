@@ -1,0 +1,40 @@
+title: Linux systemd timer enabled
+id: cbefddf8-07a1-44ed-98cd-b92cd7608455
+rule_id: 6008
+description: Detects commands that enable a Linux systemd timer.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1053/006/
+falsepositives:
+  - System administration and package installation frequently schedule jobs.
+tags:
+  - attack.t1053.006
+level: medium
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection:
+    log|re: 'type=EXECVE.*a0="systemctl".*a1="enable".*a[0-9]+="[^"]+\.timer"'
+  condition: selection
+mitre:
+  id: T1053.006
+  name: Systemd Timers
+required_fields:
+  - log
+severity_rationale:
+  - Enabling a timer can establish recurring execution and should be reviewed in context.
+benign_explanations:
+  - Administrators and packages create or enable systemd timers.
+tuning:
+  - Inspect the timer and associated service unit, user, and recent file changes.
+known_evasions:
+  - Direct unit-file edits and non-systemd schedulers are not covered by this command rule.
+test_events:
+  positive: phase3.6008.positive
+  negative: phase3.6008.negative
+confidence_rationale: 'Low confidence: timer enablement is visible, but legitimate scheduling is common.'

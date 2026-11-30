@@ -2,6 +2,13 @@ import pytest
 
 from app.core.oidc import require_analyst
 from app.main import app
+from app.models.database_models import Base
+from app.repositories.database import engine
+
+
+@pytest.fixture(autouse=True, scope="session")
+def setup_test_database():
+    Base.metadata.create_all(bind=engine)
 
 
 @pytest.fixture(autouse=True)

@@ -2,6 +2,11 @@
   "realm": "cybercore",
   "enabled": true,
   "displayName": "Matekk CyberCore (Local)",
+  "eventsEnabled": true,
+  "eventsExpiration": 86400,
+  "eventsListeners": ["jboss-logging"],
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": true,
   "roles": {
     "realm": [
       {
@@ -22,6 +27,69 @@
       }
     ]
   },
+  "users": [
+    {
+      "username": "admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "SOC",
+      "lastName": "Admin",
+      "email": "admin@cybercore.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "CyberCore2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "admin",
+        "analyst",
+        "approver",
+        "viewer"
+      ]
+    },
+    {
+      "username": "analyst",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "analyst@localhost",
+      "firstName": "CyberCore",
+      "lastName": "Analyst",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "matekk-local-2026",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "analyst",
+        "admin"
+      ]
+    },
+    {
+      "username": "newblue",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "newblue@cybercore.local",
+      "firstName": "New",
+      "lastName": "Blue",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "matekk@123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "viewer",
+        "analyst",
+        "approver",
+        "admin"
+      ]
+    }
+  ],
   "clients": [
     {
       "clientId": "cybercore-web",
@@ -37,13 +105,17 @@
         "http://localhost:5173/*",
         "http://127.0.0.1:5173/*",
         "http://localhost:5174/*",
-        "http://127.0.0.1:5174/*"
+        "http://127.0.0.1:5174/*",
+        "http://localhost:4173/*",
+        "http://127.0.0.1:4173/*"
       ],
       "webOrigins": [
         "http://localhost:5173",
         "http://127.0.0.1:5173",
         "http://localhost:5174",
-        "http://127.0.0.1:5174"
+        "http://127.0.0.1:5174",
+        "http://localhost:4173",
+        "http://127.0.0.1:4173"
       ],
       "protocolMappers": [
         {

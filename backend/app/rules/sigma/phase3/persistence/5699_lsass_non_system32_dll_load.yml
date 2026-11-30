@@ -1,0 +1,48 @@
+title: Non-System32 DLL loaded into LSASS (LSASS Driver persistence)
+id: 56990000-0000-4000-8000-000000005699
+rule_id: 5699
+description: Detects Sysmon EventID 7 image loads into lsass.exe from outside C:\Windows\System32\,
+  indicating a malicious LSASS driver/plugin DLL.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1547/008/
+falsepositives:
+- Signed third-party smartcard or MFA credential DLLs in Program Files.
+tags:
+- attack.t1547.008
+level: critical
+logsource:
+  product: windows
+  service: sysmon
+  category: image_load
+detection:
+  selection_lsass:
+    EventID: '7'
+    Image|endswith: \lsass.exe
+  filter_system32:
+    ImageLoaded|startswith: C:\Windows\System32\
+  condition: selection_lsass and not filter_system32
+mitre:
+  id: T1547.008
+  name: LSASS Driver
+required_fields:
+- EventID
+- Image
+- ImageLoaded
+severity_rationale:
+- Arbitrary DLLs loaded into lsass.exe run as SYSTEM with full access to in-memory
+  credentials.
+benign_explanations:
+- Signed enterprise smartcard middleware installed in Program Files.
+tuning:
+- Exclude verified signed MFA DLLs in Program Files if deployed.
+known_evasions:
+- Placing the malicious DLL inside System32 (requires admin write to System32).
+test_events:
+  positive: phase3.5699.positive
+  negative: phase3.5699.negative
+confidence_rationale: 'High confidence (>=95% precision): lsass.exe loading DLLs outside
+  System32 is strongly anomalous.'

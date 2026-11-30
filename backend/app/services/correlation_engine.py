@@ -177,6 +177,9 @@ class CorrelationEngine:
         self._watermarks: dict[tuple[str, bool], float] = {}
         self._first_seen: OrderedDict[tuple[str, str, bool], float] = OrderedDict()
         self._emitted_sequences: OrderedDict[tuple[Any, ...], None] = OrderedDict()
+        self._telemetry_last_seen: OrderedDict[str, float] = OrderedDict()
+        self._heartbeat_last_seen: OrderedDict[str, float] = OrderedDict()
+        self._silence_alerted: set[str] = set()
         self._active_sequence_ids: tuple[int, ...] | None = None
         self._sequence_number = 0
         self._lock = RLock()
@@ -187,6 +190,9 @@ class CorrelationEngine:
             self._watermarks.clear()
             self._first_seen.clear()
             self._emitted_sequences.clear()
+            self._telemetry_last_seen.clear()
+            self._heartbeat_last_seen.clear()
+            self._silence_alerted.clear()
             self._active_sequence_ids = None
             self._sequence_number = 0
 
@@ -195,6 +201,9 @@ class CorrelationEngine:
             self._observations.clear()
             self._watermarks.clear()
             self._emitted_sequences.clear()
+            self._telemetry_last_seen.clear()
+            self._heartbeat_last_seen.clear()
+            self._silence_alerted.clear()
             self._active_sequence_ids = None
 
     def state_usage(self) -> dict[str, int]:
@@ -454,6 +463,57 @@ class CorrelationEngine:
                 )
             )
         return signals
+
+    def record_telemetry(self, hostname: str, timestamp: float) -> None:
+        """Record latest endpoint telemetry timestamp and clear any silence latch."""
+        key = hostname.strip().casefold()
+        if not key:
+            return
+        with self._lock:
+            if key not in self._telemetry_last_seen and len(self._telemetry_last_seen) >= self.max_host_states:
+                evicted, _ = self._telemetry_last_seen.popitem(last=False)
+                self._silence_alerted.discard(evicted)
+            self._telemetry_last_seen[key] = float(timestamp)
+            self._telemetry_last_seen.move_to_end(key)
+            self._silence_alerted.discard(key)
+
+    def check_heartbeat(
+        self,
+        hostname: str,
+        now_ts: float,
+        *,
+        silence_threshold: float = 600.0,
+        heartbeat_max_age: float = 120.0,
+    ) -> CorrelationSignal | None:
+        """Emit T1562.006 signal only when host heartbeat is active but telemetry went silent."""
+        key = hostname.strip().casefold()
+        if not key:
+            return None
+        with self._lock:
+            if key not in self._heartbeat_last_seen and len(self._heartbeat_last_seen) >= self.max_host_states:
+                self._heartbeat_last_seen.popitem(last=False)
+            prev_hb = self._heartbeat_last_seen.get(key)
+            self._heartbeat_last_seen[key] = float(now_ts)
+            self._heartbeat_last_seen.move_to_end(key)
+            last_tel = self._telemetry_last_seen.get(key)
+            if last_tel is None or prev_hb is None:
+                return None
+            if (now_ts - prev_hb) > heartbeat_max_age:
+                return None
+            silence_seconds = now_ts - last_tel
+            if silence_seconds < silence_threshold or key in self._silence_alerted:
+                return None
+            self._silence_alerted.add(key)
+            return CorrelationSignal(
+                rule_id=9215,
+                title="Heartbeat-gated telemetry silence (possible ETW/Sysmon blinding)",
+                level=13,
+                evidence=(
+                    f"Watchdog=9215; Host={hostname}; SilenceSeconds={int(silence_seconds)}; "
+                    f"HeartbeatAge={int(now_ts - prev_hb)}"
+                ),
+                mitre=("T1562.006",),
+            )
 
 
 correlation_engine = CorrelationEngine()

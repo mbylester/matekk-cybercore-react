@@ -22,6 +22,7 @@ from app.models.database_models import (
     IngestedEvent,
 )
 from app.repositories import database
+from app.repositories import operations_repository
 from app.main import app
 from app.api.routes.dashboard import _stream_clients, broadcast
 
@@ -93,13 +94,31 @@ def test_dashboard_read_routes_keep_frontend_shapes(supabase_test_database):
         else:
             assert expected_key in payload, path
 
-    assert set(client.get("/api/network").json()) == {"nodes", "links"}
+    network = client.get("/api/network").json()
+    assert set(network) == {"nodes", "links"}
+    assert {node["label"].casefold() for node in network["nodes"]}.isdisjoint({"splunk", "iris"})
+    assert all(
+        node_id in {node["id"] for node in network["nodes"]}
+        for link in network["links"]
+        for node_id in link
+    )
     assert client.get("/api/health").json()["ok"] is True
 
 
 def test_synthetic_alert_is_separate_from_operational_dashboard(supabase_test_database):
     with database.SessionLocal() as session:
         session.add(Agent(agent_id="lab-agent", hostname="lab-host"))
+        session.add(
+            DetectionAlert(
+                agent_id="lab-agent",
+                hostname="lab-host",
+                rule_id=1001,
+                level=6,
+                description="Operational detection",
+                source_ip="192.0.2.10",
+                log="Operational event",
+            )
+        )
         session.add(
             DetectionAlert(
                 agent_id="lab-agent",
@@ -115,12 +134,17 @@ def test_synthetic_alert_is_separate_from_operational_dashboard(supabase_test_da
         )
         session.commit()
 
-    assert client.get("/api/detection/alerts").json() == []
+    operational = client.get("/api/detection/alerts").json()
+    assert len(operational) == 1
+    assert operational[0]["synthetic"] is False
     synthetic = client.get("/api/detection/alerts?synthetic=true").json()
     assert len(synthetic) == 1
     assert synthetic[0]["synthetic"] is True
     assert synthetic[0]["event_id"] == "1"
-    assert client.get("/api/alerts").json() == []
+    all_alerts = client.get("/api/detection/alerts?include_synthetic=true").json()
+    assert len(all_alerts) == 2
+    assert {alert["synthetic"] for alert in all_alerts} == {False, True}
+    assert len(client.get("/api/alerts").json()) == 1
 
 
 def test_incident_and_entity_risk_routes_exclude_synthetic_by_default(
@@ -197,13 +221,71 @@ def test_detection_coverage_endpoint_reports_rules_tests_and_collection_state(
     response = client.get("/api/detection/coverage")
 
     assert response.status_code == 200
-    coverage = {item["id"]: item for item in response.json()["techniques"]}
+    report = response.json()
+    coverage = {item["id"]: item for item in report["techniques"]}
+    summary = report["summary"]
+    assert summary["in_scope_techniques"] == (
+        summary["total_techniques"] - summary["out_of_scope"]
+    )
+    assert summary["independently_validated_covered"] == summary["attack_validated"]
     assert coverage["T1059.001"]["covered"] is True
-    assert coverage["T1059.001"]["rule_ids"] == [4102, 4301, 9201]
-    assert coverage["T1059.003"]["coverage_state"] == "telemetry_only"
-    assert coverage["T1562.002"]["coverage_state"] == "neither"
+    assert coverage["T1059.001"]["rule_ids"] == [
+        4102,
+        4301,
+        5695,
+        5696,
+        6017,
+        9201,
+        9205,
+    ]
+    assert coverage["T1059.003"]["coverage_state"] == "covered"
+    assert coverage["T1562.002"]["coverage_state"] == "covered"
+    assert 5170 in coverage["T1562.002"]["rule_ids"]
+    assert coverage["T1562.002"]["has_tests"] is True
     assert "count" not in coverage["T1059.001"]
-    assert "does not prove" in response.json()["note"]
+    assert "Test references are not run-result evidence" in report["note"]
+
+
+def test_controlled_detectability_check_reports_synthetic_rule_matches(
+    supabase_test_database,
+):
+    response = client.post("/api/detection/coverage/T1059.001/test")
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["technique_id"] == "T1059.001"
+    assert result["alert_created"] is False
+    assert result["summary"]["tested_rules"] >= 5
+    assert "collector delivery" in result["scope"]
+    assert any(rule["status"] == "passed" for rule in result["rules"])
+    correlation_results = [
+        rule for rule in result["rules"] if rule["rule_id"] in {9201, 9205}
+    ]
+    assert correlation_results
+    assert all(rule["status"] == "not_testable" for rule in correlation_results)
+    assert all("multi-event sequence" in rule["reason"] for rule in correlation_results)
+    assert all(rule["title"] for rule in correlation_results)
+    newly_fixture_backed_rules = [
+        rule for rule in result["rules"] if rule["rule_id"] in {4102, 4301}
+    ]
+    assert len(newly_fixture_backed_rules) == 2
+    assert all(rule["status"] == "passed" for rule in newly_fixture_backed_rules)
+    assert all(
+        rule["positive"]["matched"] and not rule["negative"]["matched"]
+        for rule in newly_fixture_backed_rules
+    )
+    for rule in result["rules"]:
+        if rule["status"] == "passed":
+            assert rule["positive"]["matched"] is True
+            assert rule["negative"]["matched"] is False
+
+
+def test_controlled_detectability_check_rejects_unknown_technique(
+    supabase_test_database,
+):
+    response = client.post("/api/detection/coverage/T0000/test")
+
+    assert response.status_code == 404
 
 
 def test_detection_operations_dashboard_excludes_synthetic_activity(supabase_test_database):
@@ -243,6 +325,22 @@ def test_detection_operations_dashboard_excludes_synthetic_activity(supabase_tes
         session.add(
             IngestedEvent(
                 agent_id="test-agent",
+                hostname="host-1",
+                event_time=datetime.now(timezone.utc),
+                source_type="log",
+                normalized_event={
+                    "hostname": "host-1",
+                    "event_time": datetime.now(timezone.utc).isoformat(),
+                    "fields": {"EventID": "4625", "Channel": "Security"},
+                    "log": "nested event fields",
+                    "synthetic": False,
+                },
+                received_at=datetime.now(timezone.utc),
+            )
+        )
+        session.add(
+            IngestedEvent(
+                agent_id="test-agent",
                 hostname="lab-host",
                 event_time=datetime.now(timezone.utc),
                 source_type="log",
@@ -265,14 +363,71 @@ def test_detection_operations_dashboard_excludes_synthetic_activity(supabase_tes
     assert response.status_code == 200
     metrics = response.json()
     assert metrics["alerts"]["total"] == 1
-    assert metrics["sources"]["total_events"] == 1
+    assert [
+        rule["rule_id"] for rule in metrics["rules"]["top_noisy"]
+    ] == [1001]
+    assert metrics["sources"]["total_events"] == 2
+    assert metrics["source_alerts"] == {"active": [], "history": []}
     security_source = next(
         source for source in metrics["sources"]["sources"]
         if source["source_id"] == "windows-security"
     )
     assert security_source["status"] == "healthy"
-    assert security_source["events_sampled_24h"] == 1
+    assert security_source["events_sampled_24h"] == 2
+    assert security_source["missing_field_counts_sampled"]["event_id"] == 0
     assert metrics["coverage"]["summary"]["attack_validated"] == 0
+    coverage = metrics["coverage"]
+    assert coverage["summary"]["claimed_covered"] == sum(
+        technique["claimed_covered"] for technique in coverage["techniques"]
+    )
+    assert coverage["summary"]["claimed_covered"] > coverage["summary"]["covered"]
+
+
+def test_source_health_alerts_are_idempotent_and_recover(supabase_test_database):
+    now = datetime(2026, 11, 21, tzinfo=timezone.utc)
+    stale_source = {
+        "source_id": "windows-sysmon",
+        "status": "stale",
+        "events_sampled_24h": 3,
+    }
+
+    opened = operations_repository.record_source_health_statuses(
+        [stale_source],
+        evaluated_at=now,
+    )
+    repeated = operations_repository.record_source_health_statuses(
+        [stale_source],
+        evaluated_at=now + timedelta(minutes=1),
+    )
+    unknown_sample = operations_repository.record_source_health_statuses(
+        [{**stale_source, "status": "unverified_sample_limit"}],
+        evaluated_at=now + timedelta(minutes=2),
+    )
+    active = operations_repository.get_source_health_alerts(["windows-sysmon"])
+
+    assert opened == [{
+        "source_id": "windows-sysmon",
+        "event_type": "opened",
+        "previous_status": None,
+        "status": "stale",
+    }]
+    assert repeated == []
+    assert unknown_sample == []
+    assert len(active["active"]) == 1
+    assert active["history"][0]["event_type"] == "opened"
+
+    recovered = operations_repository.record_source_health_statuses(
+        [{**stale_source, "status": "healthy"}],
+        evaluated_at=now + timedelta(minutes=3),
+    )
+    result = operations_repository.get_source_health_alerts(["windows-sysmon"])
+
+    assert recovered[0]["event_type"] == "recovered"
+    assert result["active"] == []
+    assert [event["event_type"] for event in result["history"]] == [
+        "recovered",
+        "opened",
+    ]
 
 
 def test_analyst_feedback_and_reviewed_evaluation_gate(supabase_test_database, monkeypatch):
@@ -377,19 +532,31 @@ def test_analyst_feedback_and_reviewed_evaluation_gate(supabase_test_database, m
     assert reviewed.json()["review_status"] == "reviewed"
 
 
-def test_synthetic_fixture_evaluation_cannot_validate_techniques(
-    supabase_test_database, monkeypatch
+@pytest.mark.parametrize(
+    ("dataset_kind", "synthetic_records_included", "expected_error"),
+    [
+        ("synthetic_fixture", False, "attack-capable"),
+        ("atomic_lab", True, "synthetic records"),
+    ],
+)
+def test_synthetic_evaluation_cannot_validate_techniques(
+    supabase_test_database,
+    monkeypatch,
+    dataset_kind,
+    synthetic_records_included,
+    expected_error,
 ):
     submitted = client.post(
         "/api/detection/evaluations",
         json={
             "run_name": "fixture-only run",
             "dataset_name": "local fixture",
-            "dataset_kind": "synthetic_fixture",
+            "dataset_kind": dataset_kind,
             "report": {
                 "validation_status": "metrics_available",
                 "labeled_attack_events": 10,
                 "labeled_benign_events": 10,
+                "synthetic_records_included": synthetic_records_included,
                 "per_technique": {},
             },
             "positive_test_ids": ["fixture-positive"],
@@ -414,7 +581,7 @@ def test_synthetic_fixture_evaluation_cannot_validate_techniques(
     )
     assert response.status_code == 422
     error = response.json().get("detail") or response.json().get("error")
-    assert "attack-capable" in error
+    assert expected_error in error
 
 
 def test_custom_correlation_rules_support_enablement_and_window_tuning(
@@ -432,7 +599,7 @@ def test_custom_correlation_rules_support_enablement_and_window_tuning(
     )
     headers = {"X-API-Key": "phase4-rule-state-key"}
     listed = client.get(
-        "/api/detection/rules/state?environment=phase4-test",
+        "/api/detection/rules/state?environment=test",
         headers=headers,
     )
     assert listed.status_code == 200
@@ -444,7 +611,7 @@ def test_custom_correlation_rules_support_enablement_and_window_tuning(
         "/api/detection/rules/9301/state",
         headers=headers,
         json={
-            "environment": "phase5-test",
+            "environment": "dev",
             "enabled": True,
             "tuning": {"min_confidence": 75},
             "reason": "Set a local indicator confidence floor",
@@ -457,7 +624,7 @@ def test_custom_correlation_rules_support_enablement_and_window_tuning(
         "/api/detection/rules/9201/state",
         headers=headers,
         json={
-            "environment": "phase4-test",
+            "environment": "test",
             "enabled": False,
             "tuning": {"window_seconds": 300},
             "reason": "Validate custom correlation management",
@@ -468,19 +635,24 @@ def test_custom_correlation_rules_support_enablement_and_window_tuning(
     assert updated.json()["tuning"]["window_seconds"] == 300
 
     listed = client.get(
-        "/api/detection/rules/state?environment=phase4-test",
+        "/api/detection/rules/state?environment=test",
         headers=headers,
     )
     correlation = {item["rule_id"]: item for item in listed.json()}
     assert correlation[9201]["enabled"] is False
     assert correlation[9201]["tuning"]["window_seconds"] == 300
+    invalid_environment = client.get(
+        "/api/detection/rules/state?environment=staging",
+        headers=headers,
+    )
+    assert invalid_environment.status_code == 422
 
 
 def test_rule_state_changes_require_admin_and_record_actor_atomically(
     supabase_test_database, monkeypatch
 ):
     request = {
-        "environment": "phase7-audit",
+        "environment": "prod",
         "enabled": False,
         "tuning": {},
         "reason": "Disable during an approved maintenance window",
@@ -500,9 +672,18 @@ def test_rule_state_changes_require_admin_and_record_actor_atomically(
     updated = client.put(endpoint, json=request)
     assert updated.status_code == 200
     assert updated.json()["updated_by_username"] == "reviewing-admin"
+    history = client.get("/api/detection/rules/1001/history?environment=prod")
+    assert history.status_code == 200
+    assert history.json()[0]["reason"] == request["reason"]
+    assert history.json()[0]["changed_by_username"] == "reviewing-admin"
+    invalid_environment = client.put(
+        endpoint,
+        json={**request, "environment": "staging"},
+    )
+    assert invalid_environment.status_code == 422
     audit = database.get_audit_history(
         "detection_rule",
-        "phase7-audit:1001",
+        "prod:1001",
         limit=1,
     )
     assert audit[0]["actorUsername"] == "reviewing-admin"
@@ -525,6 +706,7 @@ def test_analyst_routes_require_bearer_token_and_realm_role(
             raise HTTPException(status_code=401, detail="Invalid or expired access token")
         return identities[token]
 
+    monkeypatch.setattr(oidc, "_demo_auth_enabled", lambda: False)
     monkeypatch.setattr(oidc, "verify_access_token", verify_token)
     endpoint = "/api/detection/coverage"
 
@@ -684,6 +866,7 @@ def test_search_route_returns_filtered_postgresql_records_and_pages(supabase_tes
                     description="SSH authentication failed",
                     source_ip="192.0.2.44",
                     log="Failed password for root",
+                    mitre_technique="T1595",
                     ts=now,
                 ),
             ]
@@ -745,6 +928,20 @@ def test_search_route_returns_filtered_postgresql_records_and_pages(supabase_tes
     assert alert_search["results"][0]["record_type"] == "alert"
     assert alert_search["results"][0]["source_ip"] == "192.0.2.44"
 
+    attack_type_search = client.post(
+        "/api/search",
+        json={
+            "start_time": start,
+            "end_time": end,
+            "attack_types": "recon",
+        },
+    )
+    assert attack_type_search.status_code == 200
+    attack_type_payload = attack_type_search.json()
+    assert attack_type_payload["total"] == 1
+    assert attack_type_payload["results"][0]["record_type"] == "alert"
+    assert attack_type_payload["results"][0]["mitre_tactics"] == ["reconnaissance"]
+
 
 def test_search_route_rejects_unbounded_or_unsupported_requests(supabase_test_database):
     assert client.post(
@@ -765,7 +962,48 @@ def test_search_route_rejects_unbounded_or_unsupported_requests(supabase_test_da
     assert literal_query.status_code == 200
     assert literal_query.json()["total"] == 0
     assert client.post("/api/search", json={"filter": "raw SQL"}).status_code == 422
+    assert client.post("/api/search", json={"attack_types": "unknown"}).status_code == 422
     assert client.post("/api/search", json={"offset": 10001}).status_code == 422
+
+
+def test_alert_api_returns_recorded_endpoint_and_telemetry_context(supabase_test_database):
+    seed_detection_alert()
+    with database.SessionLocal() as session:
+        alert = session.get(DetectionAlert, 1159)
+        alert.matched_fields = {
+            "source_ip": "203.0.113.25",
+            "destination_ip": "192.0.2.10",
+        }
+        alert.matched_events = [
+            {
+                "event_id": "42",
+                "event_time": "2027-01-15T08:00:00.000000Z",
+                "source": "log",
+                "source_type": "firewall",
+                "source_ip": "203.0.113.25",
+                "target_ip": "192.0.2.10",
+            }
+        ]
+        session.commit()
+
+    response = client.get("/api/alerts")
+
+    assert response.status_code == 200
+    alert = response.json()[0]
+    assert alert["source"] == "firewall"
+    assert alert["target_ip"] == "192.0.2.10"
+    assert alert["matched_events"][0]["source_ip"] == "203.0.113.25"
+
+    detection_response = client.get("/api/detection/alerts")
+
+    assert detection_response.status_code == 200
+    detection_alert = detection_response.json()[0]
+    assert detection_alert["source"] == "firewall"
+    assert detection_alert["target_ip"] == "192.0.2.10"
+    assert (
+        detection_alert["matched_events"][0]["event_time"]
+        == "2027-01-15T08:00:00.000000Z"
+    )
 
 
 def test_alert_and_case_mutations_are_persisted(supabase_test_database):
@@ -793,17 +1031,37 @@ def test_alert_and_case_mutations_are_persisted(supabase_test_database):
     assert missing_alert.status_code == 404
     assert missing_alert.json() == {"error": "not found"}
 
-    created = client.post("/api/cases", json={"title": "Test case", "severity": "high"})
+    created = client.post(
+        "/api/cases",
+        json={
+            "title": "Test case",
+            "severity": "high",
+            "summary": "Investigate the suspicious login",
+            "owner": "Threat Hunter",
+        },
+    )
     assert created.status_code == 201
     assert created.json()["id"] == "C-001"
+    assert created.json()["summary"] == "Investigate the suspicious login"
+    assert created.json()["owner"] == "Threat Hunter"
     assert client.get("/api/cases").json()[0]["id"] == "C-001"
 
     updated = client.patch(
         "/api/cases/C-001",
-        json={"status": "investigating", "owner": " Analyst ", "note": "Review event"},
+        json={
+            "status": "investigating",
+            "owner": " Analyst ",
+            "note": "Review event",
+            "title": " Updated test case ",
+            "severity": "critical",
+            "summary": "Updated case summary",
+        },
     )
     assert updated.status_code == 200
     assert updated.json()["owner"] == "Analyst"
+    assert updated.json()["title"] == "Updated test case"
+    assert updated.json()["severity"] == "critical"
+    assert updated.json()["summary"] == "Updated case summary"
     assert updated.json()["notes"][0]["text"] == "Review event"
     assert updated.json()["notes"][0]["author"] == "test-analyst"
     linked_alert = client.patch(
@@ -813,6 +1071,8 @@ def test_alert_and_case_mutations_are_persisted(supabase_test_database):
     assert linked_alert.json()["caseId"] == "C-001"
     case = client.get("/api/cases").json()[0]
     assert case["alerts"][0]["id"] == "1159"
+    assert case["alerts"][0]["rule_id"] == 1001
+    assert case["alerts"][0]["mitre_technique"] is None
     unlinked_alert = client.patch(
         "/api/alerts/1159/case", json={"case_id": None}
     )
@@ -858,7 +1118,216 @@ def test_alert_and_case_mutations_are_persisted(supabase_test_database):
         saved_alert = session.get(DetectionAlert, 1159)
         assert saved_alert.status == "investigating"
     assert client.patch("/api/cases/C-001", json={"status": "invalid"}).status_code == 400
+    assert client.patch("/api/cases/C-001", json={"status": "recovered"}).status_code == 400
+
+
+def test_case_requires_completed_checklist_and_analyst_confirmation(supabase_test_database):
+    created = client.post(
+        "/api/cases",
+        json={"title": "Recovery workflow test", "severity": "medium"},
+    )
+    assert created.status_code == 201
+    no_checklist = client.post(
+        "/api/cases/C-001/recover",
+        json={"confirmed": True},
+    )
+    assert no_checklist.status_code == 409
+    step = {
+        "id": "verify-integrity",
+        "phase": "recovery",
+        "title": "Verify system integrity",
+        "detail": "Confirm the affected system is clean and operating normally.",
+        "technique_ids": ["T1059.001"],
+        "status": "not_started",
+    }
+    saved_checklist = client.put(
+        "/api/cases/C-001/mitigation-checklist",
+        json={"steps": [step]},
+    )
+    assert saved_checklist.status_code == 200
+    assert saved_checklist.json()["recoveryChecklist"] == [step]
+
+    incomplete = client.post(
+        "/api/cases/C-001/recover",
+        json={"confirmed": True},
+    )
+    assert incomplete.status_code == 409
+    assert client.get("/api/cases").json()[0]["status"] == "open"
+
+    assert client.post(
+        "/api/cases/C-001/recover",
+        json={"confirmed": False},
+    ).status_code == 422
+    completed_step = {**step, "status": "done"}
+    completed = client.put(
+        "/api/cases/C-001/mitigation-checklist",
+        json={"steps": [completed_step]},
+    )
+    assert completed.status_code == 200
+
+    recovered = client.post(
+        "/api/cases/C-001/recover",
+        json={"confirmed": True},
+    )
+    assert recovered.status_code == 200
+    assert recovered.json()["status"] == "recovered"
+    history = client.get("/api/cases/C-001/history").json()
+    assert any(
+        item["action"] == "status_changed"
+        and item["details"]["to"] == "recovered"
+        for item in history
+    )
+    assert client.get("/api/stats").json()["casesOpen"] == 0
+    assert client.put(
+        "/api/cases/C-001/mitigation-checklist",
+        json={"steps": [completed_step]},
+    ).status_code == 409
+
+
+def test_bulk_case_creation_links_alerts_atomically(supabase_test_database):
+    seed_detection_alert(1159)
+    with database.SessionLocal() as session:
+        session.add_all(
+            [
+                DetectionAlert(
+                    id=1160,
+                    agent_id="test-agent",
+                    hostname="host-1",
+                    rule_id=1002,
+                    level=8,
+                    description="Suspicious process execution",
+                    source_ip="192.0.2.2",
+                    log="Unexpected process",
+                ),
+                DetectionAlert(
+                    id=1170,
+                    agent_id="test-agent",
+                    hostname="host-1",
+                    rule_id=1003,
+                    level=5,
+                    description="Unusual login",
+                    source_ip="192.0.2.3",
+                    log="Login outside baseline",
+                ),
+            ]
+        )
+        session.commit()
+
+    body = {
+        "alert_ids": ["1159", "1160"],
+        "title": "Related authentication and process alerts",
+        "severity": "high",
+        "summary": "Investigate the related activity.",
+        "owner": "Threat Hunter",
+    }
+    assert client.post(
+        "/api/cases/from-alerts",
+        json={**body, "alert_ids": ["1159", "1159"]},
+    ).status_code == 422
+    assert client.post(
+        "/api/cases/from-alerts",
+        json={**body, "alert_ids": ["999999999999999999999999999999"]},
+    ).status_code == 422
+    assert client.post(
+        "/api/cases/from-alerts",
+        json={**body, "alert_ids": ["1159", "9999"]},
+    ).status_code == 404
+
+    created = client.post("/api/cases/from-alerts", json=body)
+    assert created.status_code == 201
+    assert created.json()["id"] == "C-001"
+    assert created.json()["severity"] == "high"
+    assert created.json()["owner"] == "Threat Hunter"
+    assert {alert["id"] for alert in created.json()["alerts"]} == {"1159", "1160"}
+    assert client.get("/api/alerts/1159/history").json()[0]["action"] == "case_linked"
+    assert client.get("/api/alerts/1160/history").json()[0]["action"] == "case_linked"
+
+    conflict = client.post(
+        "/api/cases/from-alerts",
+        json={**body, "alert_ids": ["1159", "1170"]},
+    )
+    assert conflict.status_code == 409
+    cases = client.get("/api/cases").json()
+    assert len(cases) == 1
+    assert {alert["id"] for alert in cases[0]["alerts"]} == {"1159", "1160"}
+    with database.SessionLocal() as session:
+        assert session.get(DetectionAlert, 1170).case_id is None
     assert client.patch("/api/cases/missing", json={}).status_code == 404
+
+
+def test_detection_alert_hunting_filters(supabase_test_database):
+    from datetime import datetime, timedelta, timezone
+
+    seed_detection_alert()
+    with database.SessionLocal() as session:
+        session.add_all(
+            [
+                DetectionAlert(
+                    id=1160,
+                    agent_id="test-agent",
+                    hostname="PC-06",
+                    ts=datetime.now(timezone.utc),
+                    rule_id=3002,
+                    level=12,
+                    status="investigating",
+                    description="Critical system file changed",
+                    source_ip="192.0.2.55",
+                    log="SIMULATION ONLY: modified /etc/shadow",
+                ),
+                DetectionAlert(
+                    id=1161,
+                    agent_id="test-agent",
+                    hostname="server-02",
+                    ts=datetime.now(timezone.utc),
+                    rule_id=3001,
+                    level=7,
+                    status="new",
+                    description="Monitored file changed",
+                    source_ip="192.0.2.55",
+                    log="modified: /tmp/demo",
+                ),
+            ]
+        )
+        session.commit()
+
+    response = client.get(
+        "/api/detection/alerts",
+        params={
+            "hostname": "pc-06",
+            "source_ip": "192.0.2.55",
+            "rule_id": 3002,
+            "status": "investigating",
+            "min_level": 12,
+            "max_level": 15,
+            "since": (datetime.now(timezone.utc) - timedelta(days=1)).isoformat(),
+            "limit": 1000,
+        },
+    )
+
+    assert response.status_code == 200
+    alerts = response.json()
+    assert len(alerts) == 1
+    assert alerts[0]["id"] == 1160
+
+    live_only = client.get(
+        "/api/detection/alerts",
+        params={"exclude_agent_id": "test-agent"},
+    )
+    assert live_only.status_code == 200
+    assert live_only.json() == []
+
+
+def test_detection_alert_hunting_rejects_reversed_ranges(supabase_test_database):
+    response = client.get(
+        "/api/detection/alerts",
+        params={
+            "since": "2026-10-29T12:00:00Z",
+            "until": "2026-10-28T12:00:00Z",
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"] == "since must be earlier than or equal to until"
 
 
 def test_ingested_detection_alert_is_saved_and_listed(supabase_test_database, monkeypatch):
@@ -909,12 +1378,17 @@ def test_ingested_detection_alert_is_saved_and_listed(supabase_test_database, mo
     assert len(matching_alerts) == 1
     assert matching_alerts[0]["source_ip"] == "192.0.2.44"
     assert matching_alerts[0]["description"] == "SSH authentication failed"
+    assert matching_alerts[0]["mitre_technique"] == "T1110.001"
+    assert matching_alerts[0]["matched_fields"]["log"]
+    assert matching_alerts[0]["matched_events"][0]["hostname"] == "endpoint-1"
 
 
 def test_entity_playbook_and_retired_response_simulations(supabase_test_database):
     entity = client.get("/api/entity/172.16.20.3")
     assert entity.status_code == 200
     assert entity.json()["asset"]["hostname"] == "SRVDC-01"
+    assert entity.json()["ipScope"] == "non_public"
+    assert client.get("/api/entity/8.8.8.8").json()["ipScope"] == "public"
     url_ioc = "hxxp://login-m1crosoft.example/auth"
     assert client.get(f"/api/entity/{quote(url_ioc, safe='')}").json()["ioc"]["value"] == url_ioc
 

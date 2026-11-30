@@ -11007,6 +11007,134 @@ events:
     channel: firewall
     hostname: cti-collector
     log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6164.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cti-collector
+    log: CTI_RECON_ALERT victim_identity_leak=true technique=T1589 feed=urlscan
+  phase3.6164.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cti-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6165.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cti-collector
+    log: CTI_RECON_ALERT victim_org_recon=true technique=T1591 feed=urlscan
+  phase3.6165.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cti-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6166.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cti-collector
+    log: CTI_RECON_ALERT business_tempo_enum=true technique=T1591.003 
+      feed=urlscan
+  phase3.6166.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cti-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6167.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cti-collector
+    log: CTI_RECON_ALERT org_roles_scrape=true technique=T1591.004 feed=urlscan
+  phase3.6167.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cti-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6168.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cti-collector
+    log: CTI_RECON_ALERT open_website_osint=true technique=T1593 feed=urlscan
+  phase3.6168.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cti-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6169.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cti-collector
+    log: CTI_RECON_ALERT social_media_osint=true technique=T1593.001 
+      feed=urlscan
+  phase3.6169.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cti-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6170.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cti-collector
+    log: CTI_RECON_ALERT phishing_for_info=true technique=T1598 feed=urlscan
+  phase3.6170.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: cti-collector
+    log: HEALTHCHECK_OK status=200 service=firewall
 version: 1
 description: Synthetic normalized events for Sigma unit tests, including benign 
   near misses; not attack-validation evidence.

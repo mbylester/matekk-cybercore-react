@@ -3778,7 +3778,7 @@
       "techniqueID": "T1589",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: Passive victim identity research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
+      "comment": "Rules: 6164; tests: present; configured telemetry: present; not applicable: Passive victim identity research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
       "enabled": false
     },
     {
@@ -3855,7 +3855,7 @@
       "techniqueID": "T1591",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: Passive organizational research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
+      "comment": "Rules: 6165; tests: present; configured telemetry: present; not applicable: Passive organizational research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
       "enabled": false
     },
     {
@@ -3876,14 +3876,14 @@
       "techniqueID": "T1591.003",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: Passive organizational research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
+      "comment": "Rules: 6166; tests: present; configured telemetry: present; not applicable: Passive organizational research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
       "enabled": false
     },
     {
       "techniqueID": "T1591.004",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: Passive organizational research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
+      "comment": "Rules: 6167; tests: present; configured telemetry: present; not applicable: Passive organizational research uses external sources and is not observable in this organization's endpoint or configured collector logs.",
       "enabled": false
     },
     {
@@ -3925,14 +3925,14 @@
       "techniqueID": "T1593",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: Searching public websites and repositories from attacker infrastructure is outside this organization's configured telemetry.",
+      "comment": "Rules: 6168; tests: present; configured telemetry: present; not applicable: Searching public websites and repositories from attacker infrastructure is outside this organization's configured telemetry.",
       "enabled": false
     },
     {
       "techniqueID": "T1593.001",
       "score": 0,
       "color": "#808080",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not applicable: Searching public websites and repositories from attacker infrastructure is outside this organization's configured telemetry.",
+      "comment": "Rules: 6169; tests: present; configured telemetry: present; not applicable: Searching public websites and repositories from attacker infrastructure is outside this organization's configured telemetry.",
       "enabled": false
     },
     {
@@ -4049,9 +4049,9 @@
     },
     {
       "techniqueID": "T1598",
-      "score": 0,
-      "color": "#e74c3c",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not independently validated",
+      "score": 40,
+      "color": "#f1c40f",
+      "comment": "Rules: 6170; tests: present; configured telemetry: present; not independently validated",
       "enabled": true
     },
     {

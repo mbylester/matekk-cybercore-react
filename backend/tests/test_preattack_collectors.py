@@ -152,4 +152,4 @@ def test_live_cti_apis_classifier_and_sample_events():
     ev = poll_live_cti_apis._make_event("T1583.003", "abuseipdb", "198.51.100.1", "cti-host")
     assert ev["channel"] == "firewall"
     assert "acquire_vps=true" in ev["log"]
-    assert len(poll_live_cti_apis.sample_events()) == 46
+    assert len(poll_live_cti_apis.sample_events()) == 53

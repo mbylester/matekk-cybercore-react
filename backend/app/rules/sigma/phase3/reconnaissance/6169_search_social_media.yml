@@ -1,0 +1,45 @@
+title: Social Media Targeting or Scraping Hit
+id: 61690000-0000-4000-8000-000000006169
+rule_id: 6169
+description: Detects Social Media (T1593.001) from OTX, URLScan.io, and WAF 
+  org-scraping telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1593/001/
+falsepositives:
+- Normal search-engine indexing or authorized OSINT audits.
+tags:
+- attack.t1593.001
+level: low
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: CTI_RECON_ALERT
+  selection_ind:
+    log|contains: social_media_osint=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1593.001
+  name: Social Media
+required_fields:
+- log
+severity_rationale:
+- Social Media (T1593.001) indicates external OSINT, credential leak, or 
+  org-scraping reconnaissance.
+benign_explanations:
+- Authorized brand-protection or SEO crawler.
+tuning:
+- Allowlist verified search-engine crawlers.
+known_evasions:
+- Low-rate scraping distributed across residential proxies.
+test_events:
+  positive: phase3.6169.positive
+  negative: phase3.6169.negative
+confidence_rationale: Live OTX, URLScan.io, and ModSecurity org-scraping 
+  indicators.

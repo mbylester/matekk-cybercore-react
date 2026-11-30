@@ -6841,6 +6841,69 @@
       ]
     },
     {
+      "id": 6164,
+      "name": "External Credential or Identity Leak Detected",
+      "mitre": "T1589",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6165,
+      "name": "External Victim Organization OSINT Activity",
+      "mitre": "T1591",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6166,
+      "name": "External Profiling of Business Tempo",
+      "mitre": "T1591.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6167,
+      "name": "Automated Scraping of Employee Roles",
+      "mitre": "T1591.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6168,
+      "name": "Open Website or Domain OSINT Monitoring Hit",
+      "mitre": "T1593",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6169,
+      "name": "Social Media Targeting or Scraping Hit",
+      "mitre": "T1593.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6170,
+      "name": "Pretext Phishing for Information Attempt",
+      "mitre": "T1598",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
       "id": 9201,
       "name": "Office execution followed by download and scheduled task",
       "mitre": "T1053.005",
@@ -7784,18 +7847,18 @@
     }
   ],
   "summary": {
-    "total_rules": 742,
-    "unique_techniques": 615,
+    "total_rules": 749,
+    "unique_techniques": 622,
     "total_techniques": 625,
-    "mapped_rules": 740,
+    "mapped_rules": 747,
     "unmapped_rules": 2,
     "invalid_mappings": [],
-    "covered": 441,
+    "covered": 442,
     "telemetry_only": 0,
     "neither": 0,
-    "claimed_covered": 541,
-    "test_referenced_covered": 441,
-    "validated_covered": 441,
+    "claimed_covered": 542,
+    "test_referenced_covered": 442,
+    "validated_covered": 442,
     "attack_validated": 0,
     "independently_validated_covered": 0,
     "out_of_scope": 80,
@@ -7804,17 +7867,17 @@
       "telemetry_only": 0,
       "rule_without_test": 1,
       "partial": 99,
-      "covered": 441,
-      "telemetry_unassessed": 4,
+      "covered": 442,
+      "telemetry_unassessed": 3,
       "not_applicable": 80
     },
     "by_status": {
-      "fully_covered": 441,
+      "fully_covered": 442,
       "partial": 99,
       "rule_only": 0,
       "telemetry_only": 0,
       "test_missing": 1,
-      "gap": 4,
+      "gap": 3,
       "not_applicable": 80
     },
     "by_tactic": {
@@ -7918,9 +7981,9 @@
         "total": 44,
         "out_of_scope": 35,
         "in_scope_total": 9,
-        "claimed_covered": 7,
-        "validated_covered": 3,
-        "fully_covered_percentage": 33.3
+        "claimed_covered": 8,
+        "validated_covered": 4,
+        "fully_covered_percentage": 44.4
       },
       "resource-development": {
         "total": 45,

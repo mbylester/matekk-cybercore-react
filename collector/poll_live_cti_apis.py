@@ -74,6 +74,13 @@ CTI_SPECS: list[tuple[str, str, str]] = [
     ("T1592", "CTI_RECON_ALERT", "victim_host_recon=true"),
     ("T1592.001", "CTI_RECON_ALERT", "host_hardware_enum=true"),
     ("T1596", "CTI_RECON_ALERT", "open_tech_db_query=true"),
+    ("T1589", "CTI_RECON_ALERT", "victim_identity_leak=true"),
+    ("T1591", "CTI_RECON_ALERT", "victim_org_recon=true"),
+    ("T1591.003", "CTI_RECON_ALERT", "business_tempo_enum=true"),
+    ("T1591.004", "CTI_RECON_ALERT", "org_roles_scrape=true"),
+    ("T1593", "CTI_RECON_ALERT", "open_website_osint=true"),
+    ("T1593.001", "CTI_RECON_ALERT", "social_media_osint=true"),
+    ("T1598", "CTI_RECON_ALERT", "phishing_for_info=true"),
 ]
 _BY_TECHNIQUE = {tid: (evt_tok, ind_tok) for tid, evt_tok, ind_tok in CTI_SPECS}
 
@@ -112,6 +119,12 @@ def _classify_otx_pulse(pulse: dict[str, Any]) -> str:
         return "T1588.004"
     if "ransom" in text or "malware" in text or "trojan" in text:
         return "T1588.001"
+    if "phish" in text or "pretext" in text:
+        return "T1598"
+    if "leak" in text or "breach" in text or "credential" in text:
+        return "T1589"
+    if "social" in text or "linkedin" in text:
+        return "T1593.001"
     if "vps" in text or "c2" in text:
         return "T1583.003"
     return "T1597.001"
@@ -194,6 +207,23 @@ def poll_shodan_host(api_key: str, target_ip: str, hostname: str) -> list[dict[s
     ]
 
 
+def poll_urlscan(query: str, hostname: str, limit: int = 5) -> list[dict[str, Any]]:
+    q = query.strip()
+    if not q:
+        return []
+    data = _http_get_json(
+        f"https://urlscan.io/api/v1/search/?q={urllib.parse.quote(q)}&size={limit}",
+        {},
+    )
+    results = data.get("results") or []
+    events: list[dict[str, Any]] = []
+    for item in results[:limit]:
+        page = item.get("page") or {}
+        domain = str(page.get("domain") or page.get("ip") or q)
+        events.append(_make_event("T1593", "urlscan", domain, hostname))
+    return events
+
+
 def sample_events() -> list[dict[str, Any]]:
     host = socket.gethostname()
     return [_make_event(tid, "sample-cti", f"sample-{tid}", host) for tid, _, _ in CTI_SPECS]
@@ -222,6 +252,7 @@ def main() -> int:
     parser.add_argument("--interval", type=int, default=300, help="Poll interval in seconds (default 300).")
     parser.add_argument("--vt-check-ip", default="", help="Optional external IP to check on VirusTotal.")
     parser.add_argument("--shodan-check-ip", default=os.environ.get("SHODAN_TARGET_IP", ""), help="External IP to check on Shodan (defaults to public IP).")
+    parser.add_argument("--urlscan-query", default=os.environ.get("URLSCAN_QUERY", ""), help="Optional URLScan.io search query (e.g. domain:example.com).")
     parser.add_argument("--ingest-url", default=DEFAULT_INGEST_URL)
     parser.add_argument("--api-key", default=DEFAULT_API_KEY)
     args = parser.parse_args()
@@ -245,6 +276,7 @@ def main() -> int:
             (lambda: poll_abuseipdb(abuse_key, host), "AbuseIPDB"),
             (lambda: poll_virustotal_ip(vt_key, args.vt_check_ip, host), "VirusTotal"),
             (lambda: poll_shodan_host(shodan_key, args.shodan_check_ip, host), "Shodan"),
+            (lambda: poll_urlscan(args.urlscan_query, host), "URLScan"),
         ):
             try:
                 batch.extend(fn())

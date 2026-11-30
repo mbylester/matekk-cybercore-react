@@ -79,6 +79,17 @@ def parse_modsec_line(raw_line: str, hostname: str | None = None) -> dict[str, A
             "event_type": "modsec_waf_alert",
             "log": f"MODSEC_WAF_ALERT runtime_tamper=true raw={line[:400]}",
         }
+    if any(tok in line.lower() for tok in ("/org-chart", "/employees", "/team", "/careers")):
+        return {
+            "timestamp": _utc_now(),
+            "source": "firewall",
+            "source_type": "firewall",
+            "platform": "generic",
+            "channel": "firewall",
+            "hostname": hostname or socket.gethostname(),
+            "event_type": "waf_org_scrape",
+            "log": f"CTI_RECON_ALERT org_roles_scrape=true raw={line[:400]}",
+        }
     return None
 
 

@@ -1,0 +1,45 @@
+title: External Victim Organization OSINT Activity
+id: 61650000-0000-4000-8000-000000006165
+rule_id: 6165
+description: Detects Gather Victim Org Information (T1591) from OTX, URLScan.io,
+  and WAF org-scraping telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1591/
+falsepositives:
+- Normal search-engine indexing or authorized OSINT audits.
+tags:
+- attack.t1591
+level: low
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: CTI_RECON_ALERT
+  selection_ind:
+    log|contains: victim_org_recon=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1591
+  name: Gather Victim Org Information
+required_fields:
+- log
+severity_rationale:
+- Gather Victim Org Information (T1591) indicates external OSINT, credential 
+  leak, or org-scraping reconnaissance.
+benign_explanations:
+- Authorized brand-protection or SEO crawler.
+tuning:
+- Allowlist verified search-engine crawlers.
+known_evasions:
+- Low-rate scraping distributed across residential proxies.
+test_events:
+  positive: phase3.6165.positive
+  negative: phase3.6165.negative
+confidence_rationale: Live OTX, URLScan.io, and ModSecurity org-scraping 
+  indicators.

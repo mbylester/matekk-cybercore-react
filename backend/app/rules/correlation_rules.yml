@@ -370,3 +370,12 @@ rules:
     group_by: hostname
     level: 14
     mitre: [T1553.001, T1543.001]
+  - id: 9243
+    type: sequence
+    title: Adversary VPS infrastructure correlated with malware acquisition
+    description: Correlates external adversary VPS infrastructure indicator with commodity malware acquisition within 20 minutes.
+    stages: [6119, 6145]
+    within_seconds: 1200
+    group_by: hostname
+    level: 13
+    mitre: [T1583.003, T1588.001]

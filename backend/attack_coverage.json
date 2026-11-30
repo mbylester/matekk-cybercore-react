@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-27",
+  "generated_at": "2026-11-30",
   "attack_version": "16",
   "domain": "enterprise-attack",
   "description": "Rule mappings from the live rule catalog. Coverage state also requires referenced tests and configured collector telemetry.",
@@ -6427,6 +6427,366 @@
       ]
     },
     {
+      "id": 6118,
+      "name": "Threat Intel Infrastructure Acquisition Indicator",
+      "mitre": "T1583",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6119,
+      "name": "Adversary VPS Infrastructure Indicator",
+      "mitre": "T1583.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6120,
+      "name": "Adversary Dedicated Server Indicator",
+      "mitre": "T1583.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6121,
+      "name": "Botnet Infrastructure Correlation Indicator",
+      "mitre": "T1583.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6122,
+      "name": "Adversary Serverless Infrastructure Indicator",
+      "mitre": "T1583.007",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6123,
+      "name": "Brand Malvertising Campaign Indicator",
+      "mitre": "T1583.008",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6124,
+      "name": "Compromised Third-Party Infrastructure Indicator",
+      "mitre": "T1584",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6125,
+      "name": "Compromised External DNS Server Indicator",
+      "mitre": "T1584.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6126,
+      "name": "Compromised External VPS Relay Indicator",
+      "mitre": "T1584.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6127,
+      "name": "Compromised External Server Relay Indicator",
+      "mitre": "T1584.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6128,
+      "name": "Compromised Botnet Relay Indicator",
+      "mitre": "T1584.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6129,
+      "name": "Compromised External Web Service Indicator",
+      "mitre": "T1584.006",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6130,
+      "name": "Compromised Serverless Relay Indicator",
+      "mitre": "T1584.007",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6131,
+      "name": "Threat Actor Account Creation Indicator",
+      "mitre": "T1585",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6132,
+      "name": "Fake Brand Social Media Account Detected",
+      "mitre": "T1585.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6133,
+      "name": "Lookalike Email Account Infrastructure Detected",
+      "mitre": "T1585.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6134,
+      "name": "Fraudulent Cloud Account Registration Indicator",
+      "mitre": "T1585.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6135,
+      "name": "Compromised External Account Feed Hit",
+      "mitre": "T1586",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6136,
+      "name": "Compromised Brand Social Account Alert",
+      "mitre": "T1586.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6137,
+      "name": "Compromised External Email Account Hit",
+      "mitre": "T1586.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6138,
+      "name": "Compromised Cloud Account Credential Feed Hit",
+      "mitre": "T1586.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6139,
+      "name": "Adversary Capability Development Indicator",
+      "mitre": "T1587",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6140,
+      "name": "Custom Malware Family Targeting Indicator",
+      "mitre": "T1587.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6141,
+      "name": "Fraudulent Code Signing Certificate Indicator",
+      "mitre": "T1587.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6142,
+      "name": "Fraudulent Digital Certificate Indicator",
+      "mitre": "T1587.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6143,
+      "name": "Custom Exploit Development CTI Indicator",
+      "mitre": "T1587.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6144,
+      "name": "Adversary Capability Acquisition Indicator",
+      "mitre": "T1588",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6145,
+      "name": "Commodity Malware Acquisition CTI Hit",
+      "mitre": "T1588.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6146,
+      "name": "Offensive Tool Acquisition CTI Hit",
+      "mitre": "T1588.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6147,
+      "name": "Leaked or Stolen Code Signing Certificate Hit",
+      "mitre": "T1588.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6148,
+      "name": "Leaked or Stolen Digital Certificate Hit",
+      "mitre": "T1588.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6149,
+      "name": "Public Exploit Targeting Organization Stack",
+      "mitre": "T1588.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6150,
+      "name": "Active Vulnerability Exploitation CTI Hit",
+      "mitre": "T1588.006",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6151,
+      "name": "External Capability Staging Indicator",
+      "mitre": "T1608",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6152,
+      "name": "External Offensive Tool Staging Indicator",
+      "mitre": "T1608.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6153,
+      "name": "External Staged TLS Certificate Indicator",
+      "mitre": "T1608.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6154,
+      "name": "Initial Access Broker Listing Targeting Org",
+      "mitre": "T1650",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6155,
+      "name": "Closed-Source Underground Data Reference",
+      "mitre": "T1597",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6156,
+      "name": "Threat Intel Vendor Exposure Match",
+      "mitre": "T1597.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6157,
+      "name": "Purchased Technical Data Exposure Alert",
+      "mitre": "T1597.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
       "id": 9201,
       "name": "Office execution followed by download and scheduled task",
       "mitre": "T1053.005",
@@ -7349,13 +7709,31 @@
       "fields": [
         "log"
       ]
+    },
+    {
+      "id": 9243,
+      "name": "Adversary VPS infrastructure correlated with malware acquisition",
+      "mitre": "T1583.003",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9243,
+      "name": "Adversary VPS infrastructure correlated with malware acquisition",
+      "mitre": "T1588.001",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
     }
   ],
   "summary": {
-    "total_rules": 695,
-    "unique_techniques": 569,
+    "total_rules": 736,
+    "unique_techniques": 609,
     "total_techniques": 625,
-    "mapped_rules": 693,
+    "mapped_rules": 734,
     "unmapped_rules": 2,
     "invalid_mappings": [],
     "covered": 441,

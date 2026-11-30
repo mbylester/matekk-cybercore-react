@@ -1,0 +1,45 @@
+title: Brand Malvertising Campaign Indicator
+id: 61230000-0000-4000-8000-000000006123
+rule_id: 6123
+description: Detects Malvertising (T1583.008) from live AlienVault OTX, 
+  AbuseIPDB, and VirusTotal CTI feeds.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1583/008/
+falsepositives:
+- Benign security researcher infrastructure or stale CTI indicators.
+tags:
+- attack.t1583.008
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: CTI_RESDEV_ALERT
+  selection_ind:
+    log|contains: acquire_malvertising=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1583.008
+  name: Malvertising
+required_fields:
+- log
+severity_rationale:
+- Malvertising (T1583.008) indicates external adversary infrastructure or 
+  capability staging.
+benign_explanations:
+- Authorized red-team or researcher scanning.
+tuning:
+- Filter known researcher ASNs and benign pulse tags.
+known_evasions:
+- Private infrastructure not indexed by public CTI feeds.
+test_events:
+  positive: phase3.6123.positive
+  negative: phase3.6123.negative
+confidence_rationale: Live OTX, AbuseIPDB, and VirusTotal threat-intelligence 
+  indicators.

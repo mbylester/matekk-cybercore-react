@@ -142,3 +142,14 @@ def test_macos_endpoint_parser_and_sample_events():
     assert ev["channel"] == "firewall"
     assert "gatekeeper_bypass=true" in ev["log"]
     assert len(watch_macos_endpoint.sample_events()) == 17
+
+
+def test_live_cti_apis_classifier_and_sample_events():
+    import poll_live_cti_apis
+
+    assert poll_live_cti_apis._classify_otx_pulse({"name": "New Botnet C2", "tags": ["botnet"]}) == "T1583.005"
+    assert poll_live_cti_apis._classify_otx_pulse({"name": "CVE-2026 exploit", "tags": []}) == "T1588.005"
+    ev = poll_live_cti_apis._make_event("T1583.003", "abuseipdb", "198.51.100.1", "cti-host")
+    assert ev["channel"] == "firewall"
+    assert "acquire_vps=true" in ev["log"]
+    assert len(poll_live_cti_apis.sample_events()) == 40

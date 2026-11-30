@@ -1,0 +1,45 @@
+title: External Offensive Tool Staging Indicator
+id: 61520000-0000-4000-8000-000000006152
+rule_id: 6152
+description: Detects Upload Tool (T1608.002) from live AlienVault OTX, 
+  AbuseIPDB, and VirusTotal CTI feeds.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1608/002/
+falsepositives:
+- Benign security researcher infrastructure or stale CTI indicators.
+tags:
+- attack.t1608.002
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: CTI_RESDEV_ALERT
+  selection_ind:
+    log|contains: stage_upload_tool=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1608.002
+  name: Upload Tool
+required_fields:
+- log
+severity_rationale:
+- Upload Tool (T1608.002) indicates external adversary infrastructure or 
+  capability staging.
+benign_explanations:
+- Authorized red-team or researcher scanning.
+tuning:
+- Filter known researcher ASNs and benign pulse tags.
+known_evasions:
+- Private infrastructure not indexed by public CTI feeds.
+test_events:
+  positive: phase3.6152.positive
+  negative: phase3.6152.negative
+confidence_rationale: Live OTX, AbuseIPDB, and VirusTotal threat-intelligence 
+  indicators.

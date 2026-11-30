@@ -11,5 +11,14 @@ ExecStart=/usr/bin/python3 /opt/cybercore/collector/watch_cloud_saas.py --log-fi
 Restart=always
 RestartSec=5
 
+PrivateTmp=true
+ProtectSystem=strict
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
 [Install]
 WantedBy=multi-user.target

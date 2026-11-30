@@ -194,6 +194,9 @@ def poll_shodan_host(api_key: str, target_ip: str, hostname: str) -> list[dict[s
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
             return []
+        if exc.code == 403:
+            print("[info] Shodan host lookup skipped (requires Membership+ plan)")
+            return []
         raise
     ports = data.get("ports") or []
     org = str(data.get("org") or "unknown")

@@ -379,3 +379,12 @@ rules:
     group_by: hostname
     level: 13
     mitre: [T1583.003, T1588.001]
+  - id: 9244
+    type: sequence
+    title: Vishing reconnaissance pretext followed by voice spearphishing
+    description: Correlates external voice pretexting for information with initial-access vishing attempt within 20 minutes.
+    stages: [6172, 6171]
+    within_seconds: 1200
+    group_by: hostname
+    level: 14
+    mitre: [T1598.004, T1566.004]

@@ -1,0 +1,42 @@
+title: Spearphishing Voice for Information Pretext
+id: 61720000-0000-4000-8000-000000006172
+rule_id: 6172
+description: Detects Spearphishing Voice for Information (T1598.004) from VoIP/PBX or helpdesk pretext alerts.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1598/004/
+falsepositives:
+- Authorized vishing awareness testing.
+tags:
+- attack.t1598.004
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: VOIP_FRAUD_ALERT
+  selection_ind:
+    log|contains: vishing_info_gather=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1598.004
+  name: Spearphishing Voice
+required_fields:
+- log
+severity_rationale:
+- Spearphishing Voice (T1598.004) indicates voice pretexting to gather credentials or internal details.
+benign_explanations:
+- Authorized internal IT awareness drill.
+tuning:
+- Exclude internal security-awareness test caller IDs.
+known_evasions:
+- Calls outside monitored PBX/helpdesk channels.
+test_events:
+  positive: phase3.6172.positive
+  negative: phase3.6172.negative
+confidence_rationale: Structured VoIP/PBX and helpdesk vishing alert tokens.

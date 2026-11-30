@@ -61,7 +61,7 @@ T1496,Resource Hijacking,impact,true,true,false,partial,linux-auditd EventID *: 
 T1133,External Remote Services,initial-access,true,true,false,partial,Security EventID 4688: configured but rule-incompatible,Containers; Linux; Windows; macOS
 T1566,Phishing,initial-access,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Cloud; Linux; Windows; macOS
 T1566.001,Spearphishing Attachment,initial-access,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Linux; Windows; macOS
-T1566.004,Spearphishing Voice,initial-access,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
+T1566.004,Spearphishing Voice,initial-access,true,true,false,partial,voip_pbx EventID *: not configured in selected profile,Cloud; Linux; Windows; macOS
 T1021.004,SSH,lateral-movement,true,true,false,partial,linux-auth EventID *: not configured in selected profile,Linux; macOS
 T1563.001,SSH Hijacking,lateral-movement,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1037,Boot or Logon Initialization Scripts,persistence,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Linux; Windows; macOS
@@ -136,7 +136,7 @@ T1597,Search Closed Sources,reconnaissance,true,true,true,not applicable,Searchi
 T1597.001,Threat Intel Vendors,reconnaissance,true,true,true,not applicable,Searching closed-source technical databases is outside this organization's configured telemetry.,Out of telemetry scope
 T1597.002,Purchase Technical Data,reconnaissance,true,true,true,not applicable,Searching closed-source technical databases is outside this organization's configured telemetry.,Out of telemetry scope
 T1598.003,Spearphishing Link,reconnaissance,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Out of telemetry scope
-T1598.004,Spearphishing Voice,reconnaissance,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Out of telemetry scope
+T1598.004,Spearphishing Voice,reconnaissance,true,true,false,partial,voip_pbx EventID *: not configured in selected profile,Out of telemetry scope
 T1583,Acquire Infrastructure,resource-development,true,true,true,not applicable,These pre-compromise activities occur on infrastructure or accounts outside the monitored Windows/Linux lab profiles; local endpoint and log telemetry cannot substantiate them.,Out of telemetry scope
 T1583.001,Domains,resource-development,true,false,false,not applicable,These pre-compromise activities occur on infrastructure or accounts outside the monitored Windows/Linux lab profiles; local endpoint and log telemetry cannot substantiate them.,Out of telemetry scope
 T1583.002,DNS Server,resource-development,true,false,false,not applicable,These pre-compromise activities occur on infrastructure or accounts outside the monitored Windows/Linux lab profiles; local endpoint and log telemetry cannot substantiate them.,Out of telemetry scope

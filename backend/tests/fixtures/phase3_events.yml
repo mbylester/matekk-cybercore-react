@@ -11135,6 +11135,42 @@ events:
     channel: firewall
     hostname: cti-collector
     log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6171.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: voip-pbx
+    log: VOIP_FRAUD_ALERT vishing_initial_access=true caller=+1-555-0199
+  phase3.6171.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: voip-pbx
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6172.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: voip-pbx
+    log: VOIP_FRAUD_ALERT vishing_info_gather=true caller=+1-555-0199
+  phase3.6172.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: voip-pbx
+    log: HEALTHCHECK_OK status=200 service=firewall
 version: 1
 description: Synthetic normalized events for Sigma unit tests, including benign 
   near misses; not attack-validation evidence.

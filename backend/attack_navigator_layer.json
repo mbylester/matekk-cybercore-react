@@ -3146,9 +3146,9 @@
     },
     {
       "techniqueID": "T1566.004",
-      "score": 0,
-      "color": "#e74c3c",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not independently validated",
+      "score": 20,
+      "color": "#f1c40f",
+      "comment": "Rules: 6171, 9244; tests: present; configured telemetry: missing; not independently validated",
       "enabled": true
     },
     {
@@ -4077,9 +4077,9 @@
     },
     {
       "techniqueID": "T1598.004",
-      "score": 0,
-      "color": "#e74c3c",
-      "comment": "Rules: none; tests: missing; configured telemetry: missing; not independently validated",
+      "score": 20,
+      "color": "#f1c40f",
+      "comment": "Rules: 6172, 9244; tests: present; configured telemetry: missing; not independently validated",
       "enabled": true
     },
     {

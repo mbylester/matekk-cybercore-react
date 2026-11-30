@@ -6904,6 +6904,24 @@
       ]
     },
     {
+      "id": 6171,
+      "name": "Spearphishing Voice Vishing Attempt",
+      "mitre": "T1566.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6172,
+      "name": "Spearphishing Voice for Information Pretext",
+      "mitre": "T1598.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
       "id": 9201,
       "name": "Office execution followed by download and scheduled task",
       "mitre": "T1053.005",
@@ -7844,19 +7862,37 @@
       "fields": [
         "log"
       ]
+    },
+    {
+      "id": 9244,
+      "name": "Vishing reconnaissance pretext followed by voice spearphishing",
+      "mitre": "T1566.004",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9244,
+      "name": "Vishing reconnaissance pretext followed by voice spearphishing",
+      "mitre": "T1598.004",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
     }
   ],
   "summary": {
-    "total_rules": 749,
-    "unique_techniques": 622,
+    "total_rules": 752,
+    "unique_techniques": 624,
     "total_techniques": 625,
-    "mapped_rules": 747,
+    "mapped_rules": 750,
     "unmapped_rules": 2,
     "invalid_mappings": [],
     "covered": 442,
     "telemetry_only": 0,
     "neither": 0,
-    "claimed_covered": 542,
+    "claimed_covered": 544,
     "test_referenced_covered": 442,
     "validated_covered": 442,
     "attack_validated": 0,
@@ -7866,18 +7902,18 @@
       "neither": 0,
       "telemetry_only": 0,
       "rule_without_test": 1,
-      "partial": 99,
+      "partial": 101,
       "covered": 442,
-      "telemetry_unassessed": 3,
+      "telemetry_unassessed": 1,
       "not_applicable": 80
     },
     "by_status": {
       "fully_covered": 442,
-      "partial": 99,
+      "partial": 101,
       "rule_only": 0,
       "telemetry_only": 0,
       "test_missing": 1,
-      "gap": 3,
+      "gap": 1,
       "not_applicable": 80
     },
     "by_tactic": {
@@ -7949,7 +7985,7 @@
         "total": 21,
         "out_of_scope": 0,
         "in_scope_total": 21,
-        "claimed_covered": 20,
+        "claimed_covered": 21,
         "validated_covered": 15,
         "fully_covered_percentage": 71.4
       },
@@ -7981,7 +8017,7 @@
         "total": 44,
         "out_of_scope": 35,
         "in_scope_total": 9,
-        "claimed_covered": 8,
+        "claimed_covered": 9,
         "validated_covered": 4,
         "fully_covered_percentage": 44.4
       },

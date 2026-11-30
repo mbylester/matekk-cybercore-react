@@ -153,3 +153,12 @@ def test_live_cti_apis_classifier_and_sample_events():
     assert ev["channel"] == "firewall"
     assert "acquire_vps=true" in ev["log"]
     assert len(poll_live_cti_apis.sample_events()) == 53
+
+
+def test_voip_vishing_parser_and_sample_events():
+    import watch_voip_vishing
+
+    ev = watch_voip_vishing.parse_voip_line("VISHING_MFA_RESET caller=+1-555-0199")
+    assert ev is not None
+    assert "vishing_initial_access=true" in ev["log"]
+    assert len(watch_voip_vishing.sample_events()) == 2

@@ -1,0 +1,42 @@
+title: Spearphishing Voice Vishing Attempt
+id: 61710000-0000-4000-8000-000000006171
+rule_id: 6171
+description: Detects Spearphishing Voice (T1566.004) from VoIP/PBX or helpdesk vishing alerts.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1566/004/
+falsepositives:
+- Authorized helpdesk verification drills or user misclicks.
+tags:
+- attack.t1566.004
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: VOIP_FRAUD_ALERT
+  selection_ind:
+    log|contains: vishing_initial_access=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1566.004
+  name: Spearphishing Voice
+required_fields:
+- log
+severity_rationale:
+- Spearphishing Voice (T1566.004) indicates social engineering over voice channels to gain access or MFA resets.
+benign_explanations:
+- Authorized internal IT awareness drill.
+tuning:
+- Exclude internal security-awareness test caller IDs.
+known_evasions:
+- Calls outside monitored PBX/helpdesk channels.
+test_events:
+  positive: phase3.6171.positive
+  negative: phase3.6171.negative
+confidence_rationale: Structured VoIP/PBX and helpdesk vishing alert tokens.

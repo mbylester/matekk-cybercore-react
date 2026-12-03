@@ -7,7 +7,7 @@ import json
 import hashlib
 import re
 import uuid
-from typing import Any, Callable, Optional, TypeVar
+from typing import Any, Callable, Optional, Sequence, TypeVar
 
 from sqlalchemy import (
     JSON,
@@ -1076,13 +1076,18 @@ def get_ingested_events(
     limit: int = 100,
     agent_id: Optional[str] = None,
     source_type: Optional[str] = None,
+    source_types: Optional[Sequence[str]] = None,
     after_id: Optional[int] = None,
 ) -> list[dict]:
     """Return newest retained normalized events for the authenticated API."""
     stmt = select(IngestedEvent)
     if agent_id:
         stmt = stmt.where(IngestedEvent.agent_id == agent_id)
-    if source_type:
+    if source_types is not None:
+        if not source_types:
+            return []
+        stmt = stmt.where(IngestedEvent.source_type.in_(source_types))
+    elif source_type:
         stmt = stmt.where(IngestedEvent.source_type == source_type)
     if after_id is not None:
         stmt = stmt.where(IngestedEvent.id > after_id).order_by(IngestedEvent.id.asc())
@@ -3134,12 +3139,14 @@ def get_audit_history(
         return [_serialize_audit_entry(entry) for entry in session.scalars(stmt).all()]
 
 
-def get_threat_intel_lookup(indicator: str) -> Optional[dict]:
+def get_threat_intel_lookup(
+    indicator: str, source: str = "AbuseIPDB"
+) -> Optional[dict]:
     stmt = (
         select(ThreatIntelLookup)
         .where(
             ThreatIntelLookup.indicator == indicator,
-            ThreatIntelLookup.source == "AbuseIPDB",
+            ThreatIntelLookup.source == source,
         )
         .order_by(ThreatIntelLookup.id.desc())
         .limit(1)
@@ -3185,11 +3192,13 @@ def is_managed_agent_hostname(hostname: str) -> bool:
 
 def save_threat_intel_lookup(
     indicator: str,
-    confidence: int,
+    confidence: Optional[int],
     looked_up_at: datetime,
     expires_at: datetime,
     evidence: dict,
     actor: dict[str, Any],
+    source: str = "AbuseIPDB",
+    persist_indicator: bool = True,
 ) -> dict:
     username = str(
         actor.get("preferred_username") or actor.get("name") or actor["sub"]
@@ -3197,7 +3206,7 @@ def save_threat_intel_lookup(
     with SessionLocal() as session:
         record = ThreatIntelLookup(
             indicator=indicator,
-            source="AbuseIPDB",
+            source=source,
             confidence=confidence,
             looked_up_at=looked_up_at,
             expires_at=expires_at,
@@ -3206,7 +3215,7 @@ def save_threat_intel_lookup(
             actor_username=username,
         )
         session.add(record)
-        if confidence > 0:
+        if persist_indicator and confidence is not None and confidence > 0:
             _merge_threat_intel_indicator(
                 session,
                 {
@@ -3221,7 +3230,7 @@ def save_threat_intel_lookup(
                     "context": evidence,
                 },
             )
-        else:
+        elif persist_indicator:
             session.execute(
                 delete(ThreatIntelIndicator).where(
                     ThreatIntelIndicator.indicator_type == "ip",
@@ -3236,8 +3245,8 @@ def save_threat_intel_lookup(
             "threat_intel_lookup",
             actor,
             {
-                "source": "AbuseIPDB",
-                "confidence": confidence,
+                "source": source,
+                **({"confidence": confidence} if confidence is not None else {}),
                 "lookedUpAt": looked_up_at.isoformat(),
                 "expiresAt": expires_at.isoformat(),
             },
@@ -3255,7 +3264,7 @@ def save_threat_intel_lookup(
 
 
 def record_threat_intel_external_request(
-    indicator: str, actor: dict[str, Any]
+    indicator: str, actor: dict[str, Any], source: str = "AbuseIPDB"
 ) -> None:
     with SessionLocal() as session:
         _record_audit(
@@ -3264,7 +3273,7 @@ def record_threat_intel_external_request(
             indicator,
             "threat_intel_lookup.requested",
             actor,
-            {"source": "AbuseIPDB", "indicator": indicator},
+            {"source": source, "indicator": indicator},
         )
         session.commit()
 

@@ -1116,102 +1116,30 @@ def _count_by(items, key):
     return counts.most_common()
 
 
-def _random_for(n: int) -> float:
-    value = math.sin(n * 9301 + 49297) * 233280
-    return value - math.floor(value)
-
-
 @router.get("/overview")
 def get_overview():
-    state = database.get_application_state()
-    stats = get_stats()
-    alerts = [_frontend_alert(alert) for alert in database.get_alerts()]
-    geo_by_ip = {item["topIp"]: item for item in state["geo"]}
-    top_attackers = []
-    for ip, count in _count_by(alerts, lambda item: item.get("attacker"))[:5]:
-        location = geo_by_ip.get(ip, {})
-        ioc = next((item for item in state["iocs"] if item["value"] == ip), None)
-        top_attackers.append({
-            "ip": ip,
-            "count": count,
-            "country": location.get("country", "Internal / Unknown"),
-            "type": location.get("type", "Reconnaissance"),
-            "reputation": ioc["score"] if ioc else None,
-            "blocked": False,
-        })
-    top_targets = []
-    for ip, count in _count_by(
-        alerts, lambda item: item.get("target") if item.get("target") != "N/A" else None
-    )[:5]:
-        asset = next((item for item in state["assets"] if item["ip"] == ip), None)
-        top_targets.append({
-            "ip": ip,
-            "count": count,
-            "hostname": asset["hostname"] if asset else ip,
-            "risk": asset["risk"] if asset else 40,
-        })
-    by_source = [{"name": name, "value": count} for name, count in _count_by(alerts, lambda item: item.get("source"))]
-    tactics = state["mitre"]
-
-    def technique_count(names):
-        return sum(
-            technique["count"]
-            for tactic in tactics if tactic["tactic"] in names
-            for technique in tactic["techniques"]
-        )
-
-    kill_chain = [
-        {"stage": "Reconnaissance", "count": technique_count({"Reconnaissance", "Discovery"})},
-        {"stage": "Initial Access", "count": technique_count({"Initial Access"})},
-        {"stage": "Execution", "count": technique_count({"Execution"})},
-        {"stage": "Persistence & PrivEsc", "count": technique_count({"Persistence", "Privilege Esc.", "Defense Evasion"})},
-        {"stage": "Credential Access", "count": technique_count({"Credential Access"})},
-        {"stage": "Lateral Movement", "count": technique_count({"Lateral Movement"})},
-        {"stage": "C2 & Exfiltration", "count": technique_count({"Command & Control", "Exfiltration"})},
-        {"stage": "Impact", "count": technique_count({"Impact"})},
-    ]
-    heatmap = []
-    for day in range(7):
-        row = []
-        for hour in range(24):
-            base = 4 if 8 <= hour <= 18 else 1.2
-            value = base * (0.4 + _random_for(day * 24 + hour) * 1.6)
-            if day == 4 and 2 <= hour <= 4:
-                value += 9
-            row.append(math.floor(value + 0.5))
-        heatmap.append(row)
-    unacked = sum(
-        item["status"] == "new" and item["severity"] in {"critical", "high"}
-        for item in alerts
+    alerts = [_frontend_alert(alert) for alert in database.get_alerts(limit=100)]
+    target_counts = Counter(
+        (alert.get("hostname") or "Unknown host", alert.get("target_ip"))
+        for alert in alerts
+        if alert.get("hostname") or alert.get("target_ip")
     )
-    isolated = sum(item["status"] == "isolated" for item in state["assets"])
     return {
-        "posture": {
-            "level": "CRITICAL" if stats["threatLevel"] >= 80 else "ELEVATED" if stats["threatLevel"] >= 50 else "GUARDED",
-            "score": stats["threatLevel"],
-            "unackedCritical": unacked,
-            "isolated": isolated,
-            "playbookRunsToday": sum(item["id"] != "PB-05" for item in state["playbooks"]) + 9,
-        },
-        "trends": {
-            "casesOpen": {"delta": -8, "good": "down", "spark": [9, 11, 10, 13, 14, 12, 12]},
-            "alertsAssigned": {"delta": 14, "good": "down", "spark": [4, 6, 5, 9, 11, 7, 8]},
-            "mttd": {"delta": -12, "good": "down", "spark": [19, 18, 17, 17, 16, 15, 14]},
-            "mttr": {"delta": -6, "good": "down", "spark": [64, 61, 60, 58, 57, 55, 52]},
-        },
-        "mini": {
-            "blockedToday": 1284 + len(state["blocklist"]),
-            "assetsAtRisk": sum(item["risk"] >= 75 for item in state["assets"]),
-            "iocMatches": sum(item["verdict"] == "malicious" for item in state["iocs"]),
-            "autoResolvedPct": 68,
-            "slaBreaches": 2,
-            "uniqueAttackers": len(state["geo"]) * 14,
-        },
-        "topAttackers": top_attackers,
-        "topTargets": top_targets,
-        "bySource": by_source,
-        "killChain": kill_chain,
-        "heatmap": heatmap,
+        "record_limit": 100,
+        "topAttackers": [
+            {"ip": ip, "count": count}
+            for ip, count in _count_by(alerts, lambda item: item.get("source_ip"))[:5]
+        ],
+        "topTargets": [
+            {"hostname": hostname, "ip": target_ip, "count": count}
+            for (hostname, target_ip), count in target_counts.most_common(5)
+        ],
+        "bySource": [
+            {"name": name, "value": count}
+            for name, count in _count_by(
+                alerts, lambda item: item.get("source") or "Unspecified"
+            )
+        ],
     }
 
 

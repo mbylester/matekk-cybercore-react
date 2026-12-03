@@ -36,12 +36,32 @@ const INITIAL_THRESHOLDS = { distinctIps: 8, distinctPorts: 4, notFound: 8, craw
 const MAX_EVENTS = 5000;
 const MAX_EXTERNAL_OBSERVATIONS = 1000;
 const SCANNER_UA = /nmap|masscan|nessus|acunetix|nikto|sqlmap|zgrab|openvas|burp/i;
+const AUTOMATION_UA = /nmap|masscan|nessus|acunetix|nikto|sqlmap|zgrab|openvas|burp|gobuster|dirbuster|ffuf|feroxbuster|crawler|spider|bot/i;
 const PROBE_PATH = /\/(robots\.txt|\.git|admin|wp-login\.php|\.env|server-status)(\/|$)/i;
 const PATHS = ["/", "/about", "/contact", "/team", "/careers", "/products", "/support", "/login", "/api", "/robots.txt", "/.git/config", "/admin"];
 const HOST_INFO_PATHS = ["/server-info", "/version", "/phpinfo.php", "/api/v1/info"];
 const IDENTITY_PATHS = ["/team", "/staff", "/employees", "/contact"];
 const ORG_INFO_PATHS = ["/locations", "/partners", "/about", "/leadership"];
 const UA = ["Mozilla/5.0 (compatible; Nmap Scripting Engine)", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/123.0.0.0 Safari/537.36", "zgrab/0.x", "Nikto/2.5.0", "Mozilla/5.0 (compatible; AcmeBot/1.0)"];
+const LIVE_SOURCE_LABELS = {
+  firewall: "firewall",
+  web_server: "webserver",
+  dns: "dns",
+  email: "email",
+  suricata: "suricata",
+  suricata_alert: "suricata",
+  suricata_flow: "suricata",
+  zeek: "zeek"
+};
+
+function normalizedPath(value) {
+  if (typeof value !== "string" || !value) return "";
+  try {
+    return new URL(value, "http://localhost").pathname.toLowerCase();
+  } catch {
+    return value.split("?")[0].toLowerCase();
+  }
+}
 
 function makeEvent(now, sourceIp, logSource, techniqueId, overrides = {}) {
   return {
@@ -127,24 +147,38 @@ function createLiveTelemetryAdapter(cursorRef) {
           const records = await api.reconTelemetry(cursorRef.current);
           if (!Array.isArray(records)) throw new Error("Reconnaissance telemetry response was not a list.");
           const batch = records.slice().sort((left, right) => Number(left.id) - Number(right.id)).map(record => {
-            const port = Number(record.dest_port);
             const timestampValue = typeof record.timestamp === "number" ? record.timestamp * 1000 : Date.parse(record.timestamp);
-            if (!record.source_ip || !record.dest_ip || !Number.isInteger(port) || port < 1 || port > 65535 || !Number.isFinite(timestampValue)) return null;
+            const parsedPort = Number(record.dest_port);
+            const port = Number.isInteger(parsedPort) && parsedPort > 0 && parsedPort <= 65535 ? parsedPort : null;
+            const urlPath = [record.url, record.query, record.alert_signature]
+              .find(value => typeof value === "string" && value.trim()) || "";
+            if (!Number.isFinite(timestampValue) || !(record.source_ip || record.dest_ip || port || urlPath || record.action)) return null;
             const blocked = /block|drop|deny/i.test(record.action || "");
+            const severityValue = String(record.severity || "").toLowerCase();
+            const severity = ["critical", "high", "error", "fatal", "1"].includes(severityValue)
+              ? "high"
+              : ["warning", "medium", "2"].includes(severityValue)
+                ? "medium"
+                : severityValue === "3"
+                  ? "low"
+                  : blocked ? "medium" : "low";
             return {
-              id: `firewall-${record.id}`,
+              id: `${record.source_type || "telemetry"}-${record.id}`,
               timestamp: new Date(timestampValue).toISOString(),
-              source_ip: record.source_ip,
-              dest_ip: record.dest_ip,
+              source_ip: record.source_ip || "",
+              dest_ip: record.dest_ip || "",
               dest_port: port,
-              log_source: "firewall",
+              log_source: LIVE_SOURCE_LABELS[record.source_type] || record.source_type || "unknown",
               direction: record.direction || "",
-              user_agent: "",
-              url_path: "",
-              status_code: null,
-              technique_id: "",
+              user_agent: record.user_agent || "",
+              url_path: urlPath,
+              status_code: record.status_code !== null && record.status_code !== undefined && record.status_code !== "" &&
+                Number.isInteger(Number(record.status_code)) ? Number(record.status_code) : null,
+              technique_id: typeof record.technique_id === "string" ? record.technique_id : "",
               confidence: 0.6,
-              severity: blocked ? "medium" : "low",
+              severity,
+              protocol: record.protocol || "",
+              alert_signature: record.alert_signature || "",
               action: record.action || ""
             };
           }).filter(Boolean);
@@ -246,6 +280,10 @@ function detect(events, windowMs, thresholds) {
     // T1595.001: detect one source probing more than the configured number of distinct destination IPs.
     const scanEvents = sourceEvents.filter(event => event.technique_id === "T1595.001");
     if (new Set(scanEvents.map(event => event.dest_ip)).size > thresholds.distinctIps) add("T1595.001", sourceIp, scanEvents, "Distributed IP-block scan", 0.88, "high");
+    const sensorScanEvents = sourceEvents.filter(event =>
+      event.log_source === "suricata" && /scan|sweep/i.test(event.alert_signature || "")
+    );
+    if (sensorScanEvents.length) add("T1595.001", sourceIp, sensorScanEvents, "Sensor-reported network scan", 0.9, "high");
 
     // T1595.001: detect one source probing many distinct ports on a single destination.
     const portsByDestination = new Map();
@@ -260,33 +298,56 @@ function detect(events, windowMs, thresholds) {
     }
 
     // T1595.002: identify known scanner user agents and sensitive service/configuration probes.
-    const scannerEvents = sourceEvents.filter(event => event.technique_id === "T1595.002" && (SCANNER_UA.test(event.user_agent) || PROBE_PATH.test(event.url_path)));
+    const scannerEvents = sourceEvents.filter(event =>
+      (event.technique_id === "T1595.002" || event.log_source === "webserver") &&
+      (SCANNER_UA.test(event.user_agent) || PROBE_PATH.test(normalizedPath(event.url_path)))
+    );
     if (scannerEvents.length) add("T1595.002", sourceIp, scannerEvents, "Vulnerability scanner / probe", 0.91, "high");
 
     // T1595.003: detect a wordlist-style burst of missing paths from a single source.
-    const notFound = sourceEvents.filter(event => event.technique_id === "T1595.003" && event.status_code === 404);
-    if (notFound.length > thresholds.notFound) add("T1595.003", sourceIp, notFound, "Wordlist 404 burst", 0.84, "medium");
+    const notFound = sourceEvents.filter(event =>
+      (event.technique_id === "T1595.003" || event.log_source === "webserver") && event.status_code === 404
+    );
+    if (new Set(notFound.map(event => normalizedPath(event.url_path)).filter(Boolean)).size > thresholds.notFound) {
+      add("T1595.003", sourceIp, notFound, "Wordlist 404 burst", 0.84, "medium");
+    }
 
     // T1598: flag inbound mail with credential-harvest URL or attachment indicators.
-    const phishing = sourceEvents.filter(event => event.technique_id.startsWith("T1598") && event.log_source === "email" &&
-      (/login|verify|password|credential|secure/i.test(event.url_path) || /attachment|macro/i.test(event.user_agent)));
+    const phishing = sourceEvents.filter(event =>
+      event.log_source === "email" &&
+      ((event.technique_id || "").startsWith("T1598") ||
+        /login|verify|password|credential|secure/i.test(event.url_path) ||
+        /attachment|macro/i.test(event.user_agent))
+    );
     if (phishing.length >= thresholds.phishingScore) add("T1598", sourceIp, phishing, "Credential-harvest phishing indicator", 0.94, "high");
 
     // T1594: detect automated enumeration of distinct victim-owned website paths.
-    const crawl = sourceEvents.filter(event => event.technique_id === "T1594");
-    if (new Set(crawl.map(event => event.url_path)).size > thresholds.crawlPaths) add("T1594", sourceIp, crawl, "Victim website path enumeration", 0.73, "medium");
+    const crawl = sourceEvents.filter(event =>
+      event.technique_id === "T1594" ||
+      (event.log_source === "webserver" && AUTOMATION_UA.test(event.user_agent))
+    );
+    if (new Set(crawl.map(event => normalizedPath(event.url_path)).filter(Boolean)).size > thresholds.crawlPaths) add("T1594", sourceIp, crawl, "Victim website path enumeration", 0.73, "medium");
 
     // T1592.002: repeated host software/version endpoint requests are only a partial collection signal.
-    const hostInfo = sourceEvents.filter(event => event.technique_id === "T1592.002");
-    if (new Set(hostInfo.map(event => event.url_path)).size > thresholds.hostInfoPages) add("T1592.002", sourceIp, hostInfo, "Host software information requests (partial)", 0.56, "low");
+    const hostInfo = sourceEvents.filter(event =>
+      event.technique_id === "T1592.002" ||
+      (event.log_source === "webserver" && HOST_INFO_PATHS.includes(normalizedPath(event.url_path)))
+    );
+    if (new Set(hostInfo.map(event => normalizedPath(event.url_path)).filter(Boolean)).size > thresholds.hostInfoPages) add("T1592.002", sourceIp, hostInfo, "Host software information requests (partial)", 0.56, "low");
 
     // T1589.002/.003: directory and contact-page requests expose identity-gathering intent only indirectly.
-    const identityInfo = sourceEvents.filter(event => event.technique_id.startsWith("T1589."));
-    if (new Set(identityInfo.map(event => event.url_path)).size > thresholds.identityPages) add("T1589.003", sourceIp, identityInfo, "Employee/contact directory requests (partial)", 0.58, "low");
+    const identityInfo = sourceEvents.filter(event =>
+      (event.technique_id || "").startsWith("T1589.") ||
+      (event.log_source === "webserver" && AUTOMATION_UA.test(event.user_agent) && IDENTITY_PATHS.includes(normalizedPath(event.url_path)))
+    );
+    if (new Set(identityInfo.map(event => normalizedPath(event.url_path)).filter(Boolean)).size > thresholds.identityPages) add("T1589.003", sourceIp, identityInfo, "Employee/contact directory requests (partial)", 0.58, "low");
 
     // T1591.001/.002: requests for locations and partner pages are indirect organizational research signals.
-    const orgInfo = sourceEvents.filter(event => event.technique_id.startsWith("T1591."));
-    if (new Set(orgInfo.map(event => event.url_path)).size > thresholds.orgInfoPages) add("T1591.001", sourceIp, orgInfo, "Organization information requests (partial)", 0.52, "low");
+    const orgInfo = sourceEvents.filter(event =>
+      (event.technique_id || "").startsWith("T1591.") ||
+      (event.log_source === "webserver" && AUTOMATION_UA.test(event.user_agent) && ORG_INFO_PATHS.includes(normalizedPath(event.url_path)))
+    );
+    if (new Set(orgInfo.map(event => normalizedPath(event.url_path)).filter(Boolean)).size > thresholds.orgInfoPages) add("T1591.001", sourceIp, orgInfo, "Organization information requests (partial)", 0.52, "low");
   }
   return results;
 }
@@ -387,9 +448,10 @@ export default function Reconnaissance({ onOpenPalette }) {
   });
   const eventMatchesTechnique = event => {
     if (techniqueFilter === "all" || event.technique_id === techniqueFilter || event.technique_id.startsWith(`${techniqueFilter}.`)) return true;
-    return (techniqueFilter === "T1595" || techniqueFilter === "T1595.001") &&
-      event.log_source === "firewall" &&
-      filteredDetections.some(detection => detection.technique_id === "T1595.001" && detection.evidence.includes(event));
+    return filteredDetections.some(detection =>
+      (detection.technique_id === techniqueFilter || detection.technique_id.startsWith(`${techniqueFilter}.`)) &&
+      detection.evidence.includes(event)
+    );
   };
   const eventMatchesFilters = event =>
     Date.parse(event.timestamp) >= filterSince &&
@@ -442,7 +504,7 @@ export default function Reconnaissance({ onOpenPalette }) {
             <strong>SIMULATED TELEMETRY</strong> — dashboard events are generated locally for demonstration and testing. They are not real network observations.
           </Alert>
           : <Alert severity={liveStatus === "error" ? "error" : "info"} icon={<SensorsIcon />} sx={{ border: `1px solid ${colors.panelBorder}`, bgcolor: colors.panel, color: colors.textDim, "& .MuiAlert-icon": { color: colors.accent } }}>
-            <strong>LIVE FIREWALL TELEMETRY · {liveStatus.toUpperCase()}</strong> — readings come from authenticated backend events. Enable Windows Firewall logging and configure the Fluent Bit collector to receive real connections.
+            <strong>LIVE SENSOR TELEMETRY · {liveStatus.toUpperCase()}</strong> — authenticated events from configured firewall, web, DNS, email, Suricata, and Zeek sources. Only configured and ingested sources will appear.
             {liveError && <Typography sx={{ mt: .5, fontSize: 12 }}>{liveError}</Typography>}
           </Alert>}
         {externalIntelError && <Alert severity="error" onClose={() => setExternalIntelError("")}>External intelligence feed: {externalIntelError}</Alert>}
@@ -455,13 +517,13 @@ export default function Reconnaissance({ onOpenPalette }) {
           <Grid item xs={12} sm={6} lg={3}><Kpi icon={RadarIcon} label="Techniques triggered" value={`${triggeredParents}/12`} hint="parent techniques with detections" color={colors.ok} /></Grid>
         </Grid>
 
-        <Panel title="Telemetry & detection controls" meta={mode === "simulator" ? "SIMULATOR ACTIVE" : `FIREWALL API ${liveStatus.toUpperCase()}`}>
+        <Panel title="Telemetry & detection controls" meta={mode === "simulator" ? "SIMULATOR ACTIVE" : `LIVE API ${liveStatus.toUpperCase()}`}>
           <Stack direction={{ xs: "column", lg: "row" }} spacing={2} alignItems={{ lg: "center" }} justifyContent="space-between">
             <Stack direction="row" flexWrap="wrap" gap={1} alignItems="center">
               <FormControl size="small" sx={{ minWidth: 150 }}>
                 <InputLabel id="recon-mode-label">Telemetry source</InputLabel>
                 <Select labelId="recon-mode-label" value={mode} label="Telemetry source" onChange={event => setMode(event.target.value)}>
-                  <MenuItem value="simulator">Simulator (labeled)</MenuItem><MenuItem value="live">Live Windows Firewall</MenuItem>
+                  <MenuItem value="simulator">Simulator (labeled)</MenuItem><MenuItem value="live">Live collected events</MenuItem>
                 </Select>
               </FormControl>
               <FormControl size="small" sx={{ minWidth: 128 }}>
@@ -471,7 +533,7 @@ export default function Reconnaissance({ onOpenPalette }) {
                 </Select>
               </FormControl>
               <TextField size="small" type="number" label="Detection window (min)" value={windowMinutes} onChange={event => setWindowMinutes(Math.max(1, Math.min(60, Number(event.target.value) || 1)))} inputProps={{ min: 1, max: 60 }} sx={{ width: 168 }} />
-              <Chip size="small" label={mode === "simulator" ? "SIMULATED · local only" : "NO FEED CONNECTED · stub"} color={mode === "simulator" ? "success" : "default"} variant="outlined" />
+              <Chip size="small" label={mode === "simulator" ? "SIMULATED · local only" : `EVENT API · ${liveStatus.toUpperCase()}`} color={mode === "simulator" ? "success" : "default"} variant="outlined" />
             </Stack>
             <Stack direction="row" gap={1} alignItems="center">
               <Typography sx={{ fontSize: 12, color: colors.textDim }}>Thresholds</Typography>
@@ -487,7 +549,7 @@ export default function Reconnaissance({ onOpenPalette }) {
               ].map(([key, label, fallback]) => <TextField key={key} size="small" type="number" label={label} value={thresholds[key] ?? fallback} onChange={event => updateThreshold(key, event.target.value)} inputProps={{ min: 1 }} sx={{ width: 108 }} />)}
             </Stack>
           </Stack>
-          {mode === "live" && <Typography sx={{ fontSize: 11, color: colors.textFaint, mt: 1.3 }}>Polling the authenticated backend firewall-event feed every {intervalMs / 1000} seconds. The feed stays empty until firewall logs are enabled and delivered by Fluent Bit.</Typography>}
+          {mode === "live" && <Typography sx={{ fontSize: 11, color: colors.textFaint, mt: 1.3 }}>Polling the authenticated backend telemetry feed every {intervalMs / 1000} seconds. Enable and route the corresponding source logs through Fluent Bit or another configured collector.</Typography>}
         </Panel>
 
         <Grid container spacing={2}>
@@ -564,7 +626,7 @@ export default function Reconnaissance({ onOpenPalette }) {
             <Stack direction="row" gap={1} flexWrap="wrap">
               <FormControl size="small" sx={{ minWidth: 120 }}><InputLabel id="recon-time-label">Time range</InputLabel><Select labelId="recon-time-label" value={timeFilter} label="Time range" onChange={event => setTimeFilter(Number(event.target.value))}><MenuItem value={5}>Last 5 min</MenuItem><MenuItem value={15}>Last 15 min</MenuItem><MenuItem value={60}>Last 60 min</MenuItem></Select></FormControl>
               <FormControl size="small" sx={{ minWidth: 112 }}><InputLabel id="recon-severity-label">Severity</InputLabel><Select labelId="recon-severity-label" value={severityFilter} label="Severity" onChange={event => setSeverityFilter(event.target.value)}><MenuItem value="all">All severities</MenuItem>{["high", "medium", "low"].map(value => <MenuItem key={value} value={value}>{value}</MenuItem>)}</Select></FormControl>
-              <FormControl size="small" sx={{ minWidth: 125 }}><InputLabel id="recon-source-label">Log source</InputLabel><Select labelId="recon-source-label" value={sourceFilter} label="Log source" onChange={event => setSourceFilter(event.target.value)}><MenuItem value="all">All sources</MenuItem>{["firewall", "webserver", "dns", "email", "auth"].map(value => <MenuItem key={value} value={value}>{value}</MenuItem>)}</Select></FormControl>
+              <FormControl size="small" sx={{ minWidth: 125 }}><InputLabel id="recon-source-label">Log source</InputLabel><Select labelId="recon-source-label" value={sourceFilter} label="Log source" onChange={event => setSourceFilter(event.target.value)}><MenuItem value="all">All sources</MenuItem>{["firewall", "webserver", "dns", "email", "suricata", "zeek"].map(value => <MenuItem key={value} value={value}>{value}</MenuItem>)}</Select></FormControl>
               <FormControl size="small" sx={{ minWidth: 150 }}><InputLabel id="recon-technique-label">Technique</InputLabel><Select labelId="recon-technique-label" value={techniqueFilter} label="Technique" onChange={event => setTechniqueFilter(event.target.value)}><MenuItem value="all">All techniques</MenuItem>{TECHNIQUES.map(item => <MenuItem key={item.id} value={item.id}>{item.id} · {item.name}</MenuItem>)}</Select></FormControl>
             </Stack>
             <Button size="small" variant="outlined" startIcon={paused ? <PlayArrowIcon /> : <PauseIcon />} onClick={handlePause}>{paused ? "Resume table" : "Pause table"}</Button>
@@ -572,19 +634,19 @@ export default function Reconnaissance({ onOpenPalette }) {
           <Box sx={{ overflowX: "auto" }}>
             <Box sx={{ minWidth: 940 }}>
               <Box sx={{ display: "grid", gridTemplateColumns: "88px 125px 125px 75px 90px 1fr 72px 82px", gap: 1, px: 1, py: .8, borderBottom: `1px solid ${colors.panelBorder}` }}>
-                {["Time", "Source IP", "Destination", "Port", "Log source", "Path / query", "Status", "Technique"].map(label => <Typography key={label} sx={{ fontSize: 9, color: colors.textFaint, textTransform: "uppercase", letterSpacing: ".05em", fontWeight: 800 }}>{label}</Typography>)}
+                {["Time", "Source IP", "Destination", "Port", "Log source", "Path / query / alert", "Status / action", "Technique"].map(label => <Typography key={label} sx={{ fontSize: 9, color: colors.textFaint, textTransform: "uppercase", letterSpacing: ".05em", fontWeight: 800 }}>{label}</Typography>)}
               </Box>
               <Box sx={{ maxHeight: 380, overflowY: "auto" }}>
-                {visibleEvents.length === 0 && <Typography sx={{ p: 2, color: colors.textFaint, fontSize: 12 }}>No events match these filters. Start the simulator to generate labeled demo events.</Typography>}
+                {visibleEvents.length === 0 && <Typography sx={{ p: 2, color: colors.textFaint, fontSize: 12 }}>{mode === "simulator" ? "No events match these filters. Start the simulator to generate labeled demo events." : "No collected events match these filters. Confirm that the relevant source is configured and sending telemetry."}</Typography>}
                 {visibleEvents.slice(0, 100).map((event, index) => <Box key={`${event.timestamp}-${event.source_ip}-${index}`} sx={{ display: "grid", gridTemplateColumns: "88px 125px 125px 75px 90px 1fr 72px 82px", gap: 1, px: 1, py: .8, borderBottom: `1px solid ${colors.panelBorder}`, "&:hover": { bgcolor: colors.panel2 } }}>
                   <Typography sx={{ fontSize: 10, color: colors.textDim, fontFamily: "monospace" }}>{timeLabel(event.timestamp)}</Typography>
-                  <Typography sx={{ fontSize: 10, color: colors.accent, fontFamily: "monospace" }}>{event.source_ip}</Typography>
-                  <Typography sx={{ fontSize: 10, color: colors.textDim, fontFamily: "monospace" }}>{event.dest_ip}</Typography>
-                  <Typography sx={{ fontSize: 10, color: colors.textDim }}>{event.dest_port}</Typography>
+                  <Typography sx={{ fontSize: 10, color: colors.accent, fontFamily: "monospace" }}>{event.source_ip || "—"}</Typography>
+                  <Typography sx={{ fontSize: 10, color: colors.textDim, fontFamily: "monospace" }}>{event.dest_ip || "—"}</Typography>
+                  <Typography sx={{ fontSize: 10, color: colors.textDim }}>{event.dest_port || "—"}</Typography>
                   <Typography sx={{ fontSize: 10, color: colors.textDim }}>{event.log_source}</Typography>
                   <Tooltip title={event.user_agent}><Typography noWrap sx={{ fontSize: 10, color: colors.textDim }}>{event.url_path}</Typography></Tooltip>
-                  <Typography sx={{ fontSize: 10, color: event.status_code >= 400 ? colors.warn : colors.textDim }}>{event.status_code || "—"}</Typography>
-                  <Typography sx={{ fontSize: 10, color: colors.accent, fontFamily: "monospace" }}>{event.technique_id || "noise"}</Typography>
+                  <Typography sx={{ fontSize: 10, color: event.status_code >= 400 ? colors.warn : colors.textDim }}>{event.status_code || event.action || "—"}</Typography>
+                  <Typography sx={{ fontSize: 10, color: colors.accent, fontFamily: "monospace" }}>{event.technique_id || "—"}</Typography>
                 </Box>)}
               </Box>
             </Box>

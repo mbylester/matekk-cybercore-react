@@ -95,7 +95,7 @@ pipeline:
       refresh_interval: 2
       parser: json
       db: fim.sqlite
-      read_from_head: true
+      read_from_head: false
       storage.type: filesystem
 
     - name: tail
@@ -104,7 +104,7 @@ pipeline:
       refresh_interval: 2
       parser: json
       db: process.sqlite
-      read_from_head: true
+      read_from_head: false
       storage.type: filesystem
 
     - name: tail
@@ -113,7 +113,7 @@ pipeline:
       refresh_interval: 30
       parser: json
       db: network-inventory.sqlite
-      read_from_head: true
+      read_from_head: false
       storage.type: filesystem
 
     # Configure Suricata EVE JSON output at this path. Fluent Bit forwards
@@ -124,7 +124,7 @@ pipeline:
       refresh_interval: 2
       parser: json
       db: suricata-eve.sqlite
-      read_from_head: true
+      read_from_head: false
       storage.type: filesystem
 
     - name: tail
@@ -133,7 +133,7 @@ pipeline:
       refresh_interval: 2
       parser: json
       db: web-access.sqlite
-      read_from_head: true
+      read_from_head: false
       storage.type: filesystem
 
     - name: tail
@@ -142,7 +142,7 @@ pipeline:
       refresh_interval: 2
       parser: json
       db: email-gateway.sqlite
-      read_from_head: true
+      read_from_head: false
       storage.type: filesystem
 
     # Synthetic M365 Unified Audit logs for mailbox collection, forwarding, and
@@ -154,7 +154,7 @@ pipeline:
       refresh_interval: 2
       parser: json
       db: m365-audit.sqlite
-      read_from_head: true
+      read_from_head: false
       storage.type: filesystem
 
     - name: tail

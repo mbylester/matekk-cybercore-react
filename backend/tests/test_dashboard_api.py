@@ -90,7 +90,7 @@ def test_dashboard_read_routes_keep_frontend_shapes(supabase_test_database):
         "/api/playbooks": "steps",
         "/api/analysts": "role",
         "/api/geo": "origins",
-        "/api/overview": "heatmap",
+        "/api/overview": "bySource",
         "/api/integrations": "latencyMs",
     }
     for path, expected_key in routes.items():
@@ -101,6 +101,13 @@ def test_dashboard_read_routes_keep_frontend_shapes(supabase_test_database):
             assert expected_key in payload[0], path
         else:
             assert expected_key in payload, path
+
+    overview = client.get("/api/overview").json()
+    assert overview["record_limit"] == 100
+    assert overview["topAttackers"] == [{"ip": "192.0.2.1", "count": 1}]
+    assert overview["topTargets"] == [{"hostname": "host-1", "ip": None, "count": 1}]
+    assert overview["bySource"] == [{"name": "Unspecified", "value": 1}]
+    assert not {"posture", "mini", "killChain", "heatmap"} & overview.keys()
 
     network = client.get("/api/network").json()
     assert set(network) == {"nodes", "links"}
@@ -151,6 +158,10 @@ def test_synthetic_alert_is_separate_from_operational_dashboard(supabase_test_da
     assert synthetic[0]["event_id"] == "1"
     all_alerts = client.get("/api/detection/alerts?include_synthetic=true").json()
     assert len(all_alerts) == 2
+    overview = client.get("/api/overview").json()
+    assert overview["topAttackers"] == [{"ip": "192.0.2.10", "count": 1}]
+    assert overview["topTargets"] == [{"hostname": "lab-host", "ip": None, "count": 1}]
+    assert overview["bySource"] == [{"name": "Unspecified", "value": 1}]
     assert {alert["synthetic"] for alert in all_alerts} == {False, True}
     assert len(client.get("/api/alerts").json()) == 1
 

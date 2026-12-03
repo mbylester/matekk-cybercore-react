@@ -93,14 +93,16 @@ def test_normalized_event_reads_use_separate_secret(monkeypatch):
     assert response.json() == [{"agent_id": "agent-1", "ocsf_event": {"class_uid": 0}}]
 
 
-def test_recon_telemetry_reads_only_firewall_summary_fields(monkeypatch):
-    monkeypatch.setattr(
-        routes.database,
-        "get_ingested_events",
-        lambda **kwargs: [
+def test_recon_telemetry_reads_multiple_sources_without_raw_events(monkeypatch):
+    observed = {}
+
+    def get_events(**kwargs):
+        observed.update(kwargs)
+        return [
             {
                 "id": 14,
                 "event_time": "2026-10-24T10:00:00Z",
+                "source_type": "firewall",
                 "normalized_event": {
                     "src_ip": "192.0.2.91",
                     "dst_ip": "192.0.2.10",
@@ -109,23 +111,109 @@ def test_recon_telemetry_reads_only_firewall_summary_fields(monkeypatch):
                     "level": "warning",
                     "raw_event": {"private": "not returned"},
                 },
-            }
-        ],
+            },
+            {
+                "id": 15,
+                "event_time": "2026-10-24T10:00:01Z",
+                "source_type": "web_server",
+                "normalized_event": {
+                    "src_ip": "192.0.2.92",
+                    "url": "/.env",
+                    "http_status": 403,
+                    "user_agent": "scanner",
+                    "raw_event": {"private": "not returned"},
+                },
+            },
+            {
+                "id": 16,
+                "event_time": "2026-10-24T10:00:02Z",
+                "source_type": "dns",
+                "normalized_event": {
+                    "ip_address": "192.0.2.93",
+                    "fields": {"DNSQuery": "example.org"},
+                },
+            },
+        ]
+
+    monkeypatch.setattr(
+        routes.database,
+        "get_ingested_events",
+        get_events,
     )
 
     response = client.get("/api/recon/telemetry?after_id=9&limit=10")
 
     assert response.status_code == 200
-    assert response.json() == [{
-        "id": 14,
-        "timestamp": "2026-10-24T10:00:00Z",
-        "source_ip": "192.0.2.91",
-        "dest_ip": "192.0.2.10",
-        "dest_port": 445,
-        "action": "DROP",
-        "direction": None,
-        "severity": "warning",
-    }]
+    assert observed == {
+        "limit": 10,
+        "source_types": (
+            "firewall",
+            "web_server",
+            "dns",
+            "email",
+            "suricata",
+            "suricata_alert",
+            "suricata_flow",
+            "zeek",
+        ),
+        "after_id": 9,
+    }
+    assert response.json() == [
+        {
+            "id": 14,
+            "timestamp": "2026-10-24T10:00:00Z",
+            "source_type": "firewall",
+            "source_ip": "192.0.2.91",
+            "dest_ip": "192.0.2.10",
+            "dest_port": 445,
+            "action": "DROP",
+            "direction": None,
+            "severity": "warning",
+            "protocol": None,
+            "url": None,
+            "query": None,
+            "status_code": None,
+            "user_agent": None,
+            "alert_signature": None,
+            "technique_id": None,
+        },
+        {
+            "id": 15,
+            "timestamp": "2026-10-24T10:00:01Z",
+            "source_type": "web_server",
+            "source_ip": "192.0.2.92",
+            "dest_ip": None,
+            "dest_port": None,
+            "action": None,
+            "direction": None,
+            "severity": None,
+            "protocol": None,
+            "url": "/.env",
+            "query": None,
+            "status_code": 403,
+            "user_agent": "scanner",
+            "alert_signature": None,
+            "technique_id": None,
+        },
+        {
+            "id": 16,
+            "timestamp": "2026-10-24T10:00:02Z",
+            "source_type": "dns",
+            "source_ip": "192.0.2.93",
+            "dest_ip": None,
+            "dest_port": None,
+            "action": None,
+            "direction": None,
+            "severity": None,
+            "protocol": None,
+            "url": None,
+            "query": "example.org",
+            "status_code": None,
+            "user_agent": None,
+            "alert_signature": None,
+            "technique_id": None,
+        },
+    ]
 
 
 def test_event_ingestion_requires_key(monkeypatch):

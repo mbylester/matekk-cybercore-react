@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Alert as InlineAlert, Grid, Paper, Box, Typography, Button, Stack, CircularProgress, TextField } from "@mui/material";
 import AgentIcon from "@mui/icons-material/DnsOutlined";
@@ -17,10 +17,9 @@ import CasesTable from "../components/CasesTable.jsx";
 import AlertDetailDrawer from "../components/AlertDetailDrawer.jsx";
 import { api, detectionAgentApi } from "../api/client.js";
 import { useLiveConnection, useLiveEvents } from "../context/LiveContext.jsx";
-import GeoMap from "../components/GeoMap.jsx";
 import { useEntity } from "../context/Entity.jsx";
 import Panel from "../components/Panel.jsx";
-import { Bar, riskColor } from "../components/DataGrid.jsx";
+import { Bar } from "../components/DataGrid.jsx";
 import { colors } from "../theme.js";
 import { useConsoleSettings } from "../context/ConsoleSettings.jsx";
 import { groupDuplicateAlerts } from "../utils/selectors.js";
@@ -29,13 +28,15 @@ import CaseDetectionFeedbackPanel from "../components/CaseDetectionFeedbackPanel
 export default function Dashboard({ onOpenPalette }) {
   const [alerts, setAlerts] = useState([]);
   const [cases, setCases] = useState([]);
-  const [volume, setVolume] = useState([]);
   const [selected, setSelected] = useState(null);
   const navigate = useNavigate();
   const { open: openEntity } = useEntity();
   const [ov, setOv] = useState(null);
-  const [geo, setGeo] = useState({ target: null, origins: [] });
   const [agents, setAgents] = useState([]);
+  const [agentsSource, setAgentsSource] = useState("unavailable");
+  const [alertsSource, setAlertsSource] = useState("unavailable");
+  const [casesSource, setCasesSource] = useState("unavailable");
+  const [overviewSource, setOverviewSource] = useState("unavailable");
   const [fastApiConnected, setFastApiConnected] = useState(false);
   const [serviceHealth, setServiceHealth] = useState(null);
   const [coverage, setCoverage] = useState(null);
@@ -55,22 +56,33 @@ export default function Dashboard({ onOpenPalette }) {
         detectionAgentApi.readiness(), detectionAgentApi.agents(),
         detectionAgentApi.alerts(), api.cases(), api.detectionOperations()
       ]);
-      results.forEach((result, index) => {
-        if (index === 0) {
-          setServiceHealth(result.status === "fulfilled" ? result.value : null);
-          setFastApiConnected(result.status === "fulfilled" && result.value.ready === true);
-        } else if (result.status === "fulfilled") {
-          const setter = [null, setAgents, setAlerts, setCases][index];
-          if (index === 4) {
-            setOperations(result.value);
-            setOperationsError("");
-          } else {
-            setter(index === 2 ? result.value.map(toDashboardAlert) : result.value);
-          }
-        } else if (index === 4) {
-          setOperationsError(result.reason instanceof Error ? result.reason.message : "Operational metrics unavailable.");
-        }
-      });
+      const [health, agentResult, alertResult, caseResult, operationResult] = results;
+      setServiceHealth(health.status === "fulfilled" ? health.value : null);
+      setFastApiConnected(health.status === "fulfilled" && health.value.ready === true);
+      if (agentResult.status === "fulfilled") {
+        setAgents(agentResult.value);
+        setAgentsSource("recorded");
+      } else {
+        setAgentsSource(previous => previous === "recorded" || previous === "stale" ? "stale" : "unavailable");
+      }
+      if (alertResult.status === "fulfilled") {
+        setAlerts(alertResult.value.map(toDashboardAlert));
+        setAlertsSource("recorded");
+      } else {
+        setAlertsSource(previous => previous === "recorded" || previous === "stale" ? "stale" : "unavailable");
+      }
+      if (caseResult.status === "fulfilled") {
+        setCases(caseResult.value);
+        setCasesSource("recorded");
+      } else {
+        setCasesSource(previous => previous === "recorded" || previous === "stale" ? "stale" : "unavailable");
+      }
+      if (operationResult.status === "fulfilled") {
+        setOperations(operationResult.value);
+        setOperationsError("");
+      } else {
+        setOperationsError(operationResult.reason instanceof Error ? operationResult.reason.message : "Operational metrics unavailable.");
+      }
       setUpdatedAt(new Date());
     } finally {
       refreshInFlight.current = false;
@@ -87,11 +99,17 @@ export default function Dashboard({ onOpenPalette }) {
 
   useEffect(() => {
     let active = true;
-    Promise.allSettled([api.volume(), api.overview(), api.geo(), api.detectionCoverage()]).then(results => {
+    Promise.allSettled([api.overview(), api.detectionCoverage()]).then(results => {
       if (!active) return;
-      const setters = [setVolume, setOv, setGeo, setCoverage];
+      const setters = [setOv, setCoverage];
       results.forEach((result, index) => {
-        if (result.status === "fulfilled") setters[index](result.value);
+        if (result.status === "fulfilled") {
+          setters[index](result.value);
+          if (index === 0) setOverviewSource("recorded");
+        } else if (index === 0) {
+          setOv(null);
+          setOverviewSource("unavailable");
+        }
       });
     });
     return () => { active = false; };
@@ -114,10 +132,29 @@ export default function Dashboard({ onOpenPalette }) {
   }
 
   const topTech = (coverage?.techniques || []).filter(item => item.has_rule).slice(0, 5);
+  const volume = useMemo(() => {
+    const today = new Date();
+    const todayUtc = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
+    const dayKeys = Array.from({ length: 7 }, (_, index) => {
+      const day = new Date(todayUtc);
+      day.setUTCDate(day.getUTCDate() - (6 - index));
+      return day.toISOString().slice(0, 10);
+    });
+    const counts = new Map(dayKeys.map(day => [day, 0]));
+    alerts.forEach(alert => {
+      const timestamp = Date.parse(alert.time || "");
+      if (!Number.isFinite(timestamp)) return;
+      const day = new Date(timestamp).toISOString().slice(0, 10);
+      if (counts.has(day)) counts.set(day, counts.get(day) + 1);
+    });
+    return dayKeys.map(day => ({
+      day: new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, { weekday: "short", timeZone: "UTC" }),
+      count: counts.get(day)
+    }));
+  }, [alerts]);
   const onlineAgents = agents.filter(agent => agent.status === "active").length;
   const highSeverityDetections = alerts.filter(alert => alert.severity === "high" || alert.severity === "critical").length;
   const criticalDetections = alerts.filter(alert => alert.severity === "critical").length;
-
   return (
     <Layout title="SOC overview" subtitle="Backend detections, agent inventory, incident records, and service readiness"
       connected={fastApiConnected} onOpenPalette={onOpenPalette} topRight={(
@@ -135,40 +172,21 @@ export default function Dashboard({ onOpenPalette }) {
       )}>
 
       <InlineAlert severity="info" sx={{ mb: 2.5 }}>
-        Live backend data: detections, agents, cases, and service readiness. Threat posture, trend charts, attack origins, ATT&amp;CK counts, and several dashboard indicators use bundled sample data.
+        Counts and charts use persisted, non-synthetic alerts returned by CyberCore; the volume chart is bounded to the newest 100 loaded alerts. Collector freshness is shown separately from stored records.
       </InlineAlert>
-
-      {ov && (
-        <Paper sx={{ p: "14px 20px", mb: 2.5, borderRadius: "16px", display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap",
-          borderColor: ov.posture.level === "CRITICAL" ? colors.crit : ov.posture.level === "ELEVATED" ? colors.warn : colors.ok,
-          background: `linear-gradient(90deg, color-mix(in srgb, ${ov.posture.level === "CRITICAL" ? colors.crit : ov.posture.level === "ELEVATED" ? colors.warn : colors.ok} 12%, transparent), transparent)` }}>
-          <Box>
-            <Typography sx={{ fontSize: 10.5, fontWeight: 800, letterSpacing: "0.1em", color: colors.textFaint }}>SAMPLE SECURITY POSTURE</Typography>
-            <Typography sx={{ fontSize: 22, fontWeight: 800, color: ov.posture.level === "CRITICAL" ? colors.crit : ov.posture.level === "ELEVATED" ? colors.warn : colors.ok }}>{ov.posture.level} · {ov.posture.score}/100</Typography>
-          </Box>
-          <Box sx={{ flex: 1 }} />
-          {[
-            [`${ov.posture.unackedCritical} critical alerts unacknowledged`, "/alerts?severity=critical", colors.crit],
-            [`${ov.posture.isolated} host isolated`, "/assets", colors.warn],
-            [`${ov.posture.playbookRunsToday} playbook runs today`, "/playbooks", colors.accent]
-          ].map(([t, to, c]) => (
-            <Box key={t} onClick={() => navigate(to)} sx={{ px: 1.5, py: 0.7, borderRadius: "20px", fontSize: 12.5, fontWeight: 700, cursor: "pointer", color: c, border: `1px solid ${c}`, "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.08)" } }}>{t}</Box>
-          ))}
-        </Paper>
-      )}
 
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard label="Detection Agents" value={fastApiConnected ? agents.length : "—"} hint={fastApiConnected ? "registered with FastAPI" : "FastAPI unavailable"} icon={<AgentIcon sx={{ fontSize: 16 }} />} tone={colors.accent} glow="rgba(var(--accent-rgb),0.3)" />
+          <StatCard source={agentsSource} label="Detection Agents" value={agents.length} hint={fastApiConnected ? "registered with FastAPI" : "latest loaded inventory"} icon={<AgentIcon sx={{ fontSize: 16 }} />} tone={colors.accent} glow="rgba(var(--accent-rgb),0.3)" />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard to="/detection-agents" label="Detections" value={fastApiConnected ? alerts.length : "—"} hint="latest 100 from FastAPI" icon={<DetectionIcon sx={{ fontSize: 16 }} />} tone={colors.warn} glow="rgba(255,182,72,0.3)" />
+          <StatCard source={alertsSource} to="/detection-agents" label="Detections" value={alerts.length} hint="latest 100 persisted alerts" icon={<DetectionIcon sx={{ fontSize: 16 }} />} tone={colors.warn} glow="rgba(255,182,72,0.3)" />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard to="/detection-agents" label="High / Critical" value={fastApiConnected ? highSeverityDetections : "—"} hint={fastApiConnected ? `${criticalDetections} critical detections` : "waiting for FastAPI"} icon={<SeverityIcon sx={{ fontSize: 16 }} />} tone={colors.crit} glow="rgba(255,92,122,0.3)" />
+          <StatCard source={alertsSource} to="/detection-agents" label="High / Critical" value={highSeverityDetections} hint={`${criticalDetections} critical detections`} icon={<SeverityIcon sx={{ fontSize: 16 }} />} tone={colors.crit} glow="rgba(255,92,122,0.3)" />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard label="Agents Online" value={fastApiConnected ? onlineAgents : "—"} hint={fastApiConnected ? `of ${agents.length} registered` : "waiting for FastAPI"} icon={<OnlineIcon sx={{ fontSize: 16 }} />} tone={colors.ok} glow="rgba(255,92,122,0.3)" />
+          <StatCard source={agentsSource} label="Agents Online" value={onlineAgents} hint={`of ${agents.length} registered`} icon={<OnlineIcon sx={{ fontSize: 16 }} />} tone={colors.ok} glow="rgba(255,92,122,0.3)" />
         </Grid>
       </Grid>
 
@@ -178,46 +196,26 @@ export default function Dashboard({ onOpenPalette }) {
         </Grid>
       </Grid>
 
-      {ov && (
-        <Grid container spacing={1.5} sx={{ mb: 2.5 }}>
-          {[
-            ["Threats blocked today", ov.mini.blockedToday.toLocaleString(), colors.ok, "/threat-map"],
-            ["Assets at risk", ov.mini.assetsAtRisk, colors.crit, "/assets"],
-            ["Malicious IOCs", ov.mini.iocMatches, colors.crit, "/threat-intel"],
-            ["Auto-resolved", `${ov.mini.autoResolvedPct}%`, colors.accent, "/playbooks"],
-            ["SLA breaches", ov.mini.slaBreaches, colors.warn, "/cases"],
-            ["Unique attackers", ov.mini.uniqueAttackers, colors.accent2, "/threat-map"],
-            ["Overdue case tasks", ov.caseManagement?.overdueTasks ?? 0, colors.warn, "/cases"]
-          ].map(([l, v, c, to]) => (
-            <Grid item xs={6} sm={4} md={2} key={l}>
-              <Paper onClick={() => navigate(to)} sx={{ p: "12px 14px", borderRadius: "12px", cursor: "pointer", "&:hover": { transform: "translateY(-2px)" }, transition: "transform .15s" }}>
-                <Typography sx={{ fontSize: 10.5, color: colors.textFaint, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em" }}>{l}</Typography>
-                <Typography sx={{ fontSize: 22, fontWeight: 800, color: c }}>{v}</Typography>
-              </Paper>
-            </Grid>
-          ))}
-        </Grid>
-      )}
-
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} md={7}>
-          <Paper sx={{ p: "20px 22px", borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
-            <PanelHead title="Sample alert volume — last 7 days" meta="Bundled reference data" />
+          <Panel source={alertsSource} title="Recorded alert volume · last 7 days" meta={`Newest ${alerts.length} persisted alerts`}>
             <VolumeChart data={volume} />
-          </Paper>
+            <Typography sx={{ mt: 0.5, fontSize: 10.5, color: colors.textFaint }}>
+              Counts use the newest 100 non-synthetic alerts loaded for this dashboard and may not represent the full historical volume.
+            </Typography>
+          </Panel>
         </Grid>
         <Grid item xs={12} md={5}>
-          <Paper sx={{ p: "20px 22px", borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
-            <PanelHead title="Severity mix" meta="Latest backend detections" />
+          <Panel source={alertsSource} title="Alert severity" meta="Newest persisted detections">
             <SeverityDonut alerts={alerts} />
-          </Paper>
+            {!alerts.length && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>No alerts are available in the current record set.</Typography>}
+          </Panel>
         </Grid>
       </Grid>
 
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} md={5}>
-          <Paper sx={{ p: "20px 22px", borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
-            <PanelHead title="Service readiness" meta="Backend /ready check" />
+          <Panel source="live" title="Service readiness" meta="Backend /ready check">
             <Stack gap={1.1} sx={{ py: 0.5 }}>
               <HealthRow label="FastAPI" ready={serviceHealth !== null} detail={serviceHealth ? "Responding" : "No response"} />
               <HealthRow label="PostgreSQL" ready={serviceHealth?.database_available} detail={serviceHealth?.database_available ? "Available" : serviceHealth ? "Unavailable" : "Unknown"} />
@@ -227,74 +225,52 @@ export default function Dashboard({ onOpenPalette }) {
                 {fastApiConnected ? "Ready to accept and process events" : serviceHealth ? "Not ready — inspect unavailable dependencies" : "Backend is unreachable"}
               </Typography>
             </Stack>
-          </Paper>
+          </Panel>
         </Grid>
         <Grid item xs={12} md={7}>
           <OperationsFeed />
         </Grid>
       </Grid>
 
-      {ov && (<>
-        <Grid container spacing={2} sx={{ mb: 2.5 }}>
-          <Grid item xs={12} md={7}>
-            <Panel title="Sample attack origins" meta="Bundled reference data · not live telemetry">
-              <Box onClick={() => navigate("/threat-map")} sx={{ cursor: "pointer" }}>
-                <GeoMap uid="mini" compact origins={geo.origins} target={geo.target} />
+      <Grid container spacing={2} sx={{ mb: 2.5 }}>
+        <Grid item xs={12} md={4}>
+          <Panel source={overviewSource} title="Observed source IPs" meta="From recorded alerts">
+            {(ov?.topAttackers || []).length ? ov.topAttackers.map(item => (
+              <Box key={item.ip} onClick={() => openEntity(item.ip)} sx={{ display: "grid", gridTemplateColumns: "1fr 90px", alignItems: "center", gap: 1, mb: 1, p: "6px 8px", borderRadius: "8px", cursor: "pointer", "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.07)" } }}>
+                <Typography sx={{ fontSize: 12.5, fontFamily: "ui-monospace, Consolas, monospace", color: colors.accent }}>{item.ip}</Typography>
+                <Bar value={item.count} max={Math.max(...ov.topAttackers.map(source => source.count), 1)} color={colors.crit} />
               </Box>
-            </Panel>
-          </Grid>
-          <Grid item xs={12} md={5}>
-            <Panel title="Sample kill-chain distribution" meta="Bundled reference data">
-              {ov.killChain.map((k, i) => (
-                <Box key={k.stage} onClick={() => navigate("/mitre")} sx={{ display: "grid", gridTemplateColumns: "26px 150px 1fr", alignItems: "center", gap: 1, mb: 1, cursor: "pointer", "&:hover": { opacity: 0.8 } }}>
-                  <Box sx={{ width: 22, height: 22, borderRadius: "50%", bgcolor: "rgba(var(--accent-rgb),0.14)", color: colors.accent, fontSize: 11, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>{i + 1}</Box>
-                  <Typography sx={{ fontSize: 12.5 }}>{k.stage}</Typography>
-                  <Bar value={k.count} max={Math.max(...ov.killChain.map(x => x.count))} color={riskColor(k.count * 6)} />
-                </Box>
-              ))}
-            </Panel>
-          </Grid>
+            )) : <Typography sx={{ fontSize: 12, color: colors.textFaint }}>{ov ? "No source IPs are recorded on current alerts." : "Alert summary is unavailable."}</Typography>}
+          </Panel>
         </Grid>
-
-        <Grid container spacing={2} sx={{ mb: 2.5 }}>
-          <Grid item xs={12} md={4}>
-            <Panel title="Sample top attackers" meta="Bundled reference data">
-              {ov.topAttackers.map(a => (
-                <Box key={a.ip} onClick={() => openEntity(a.ip)} sx={{ display: "grid", gridTemplateColumns: "1fr 90px", alignItems: "center", gap: 1, mb: 1, p: "6px 8px", borderRadius: "8px", cursor: "pointer", "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.07)" } }}>
-                  <Box><Typography sx={{ fontSize: 13, fontWeight: 700, fontFamily: "ui-monospace, Consolas, monospace", color: colors.accent }}>{a.ip}</Typography>
-                  <Typography sx={{ fontSize: 11, color: colors.textFaint }}>{a.country} · {a.type}</Typography></Box>
-                  <Bar value={a.count} max={ov.topAttackers[0].count} color={colors.crit} />
+        <Grid item xs={12} md={4}>
+          <Panel source={overviewSource} title="Observed targets" meta="Recorded host / destination">
+            {(ov?.topTargets || []).length ? ov.topTargets.map((item, index) => (
+              <Box key={`${item.hostname}-${item.ip || "no-ip"}-${index}`} onClick={() => item.ip && openEntity(item.ip)} sx={{ display: "grid", gridTemplateColumns: "1fr 90px", alignItems: "center", gap: 1, mb: 1, p: "6px 8px", borderRadius: "8px", cursor: item.ip ? "pointer" : "default" }}>
+                <Box>
+                  <Typography sx={{ fontSize: 12.5, fontWeight: 600 }}>{item.hostname || "Host not recorded"}</Typography>
+                  <Typography sx={{ fontSize: 10.5, color: colors.textFaint }}>{item.ip || "Destination IP not recorded"}</Typography>
                 </Box>
-              ))}
-            </Panel>
-          </Grid>
-          <Grid item xs={12} md={4}>
-            <Panel title="Sample targeted assets" meta="Bundled reference data">
-              {ov.topTargets.map(a => (
-                <Box key={a.ip} onClick={() => openEntity(a.ip)} sx={{ display: "grid", gridTemplateColumns: "1fr 90px", alignItems: "center", gap: 1, mb: 1, p: "6px 8px", borderRadius: "8px", cursor: "pointer", "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.07)" } }}>
-                  <Box><Typography sx={{ fontSize: 13, fontWeight: 700 }}>{a.hostname}</Typography>
-                  <Typography sx={{ fontSize: 11, color: colors.textFaint }}>{a.ip} · risk {a.risk}</Typography></Box>
-                  <Bar value={a.count} max={ov.topTargets[0].count} color={riskColor(a.risk)} />
-                </Box>
-              ))}
-            </Panel>
-          </Grid>
-          <Grid item xs={12} md={4}>
-            <Panel title="Sample alerts by source" meta="Bundled reference data">
-              {ov.bySource.map(b => (
-                <Box key={b.name} onClick={() => navigate("/alerts")} sx={{ display: "grid", gridTemplateColumns: "90px 1fr", alignItems: "center", gap: 1, mb: 1.4, cursor: "pointer" }}>
-                  <Typography sx={{ fontSize: 13, color: colors.textDim }}>{b.name}</Typography>
-                  <Bar value={b.value} max={ov.bySource[0].value} color={colors.accent2} />
-                </Box>
-              ))}
-            </Panel>
-          </Grid>
+                <Bar value={item.count} max={Math.max(...ov.topTargets.map(target => target.count), 1)} color={colors.accent2} />
+              </Box>
+            )) : <Typography sx={{ fontSize: 12, color: colors.textFaint }}>{ov ? "No target details are recorded on current alerts." : "Alert summary is unavailable."}</Typography>}
+          </Panel>
         </Grid>
-      </>)}
+        <Grid item xs={12} md={4}>
+          <Panel source={overviewSource} title="Alerts by source" meta="Persisted alert attribution">
+            {(ov?.bySource || []).length ? ov.bySource.map(item => (
+              <Box key={item.name} onClick={() => navigate("/alerts")} sx={{ display: "grid", gridTemplateColumns: "minmax(80px, 100px) 1fr", alignItems: "center", gap: 1, mb: 1.2, cursor: "pointer" }}>
+                <Typography sx={{ fontSize: 12, color: colors.textDim }}>{item.name}</Typography>
+                <Bar value={item.value} max={Math.max(...ov.bySource.map(source => source.value), 1)} color={colors.accent2} />
+              </Box>
+            )) : <Typography sx={{ fontSize: 12, color: colors.textFaint }}>{ov ? "No source attribution is recorded." : "Alert summary is unavailable."}</Typography>}
+          </Panel>
+        </Grid>
+      </Grid>
 
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} md={6}>
-          <Panel title="Detection Agent Fleet" meta={fastApiConnected ? `${onlineAgents} active · ${agents.length - onlineAgents} disconnected` : "FastAPI unavailable"}>
+          <Panel source={agentsSource} title="Detection Agent Fleet" meta={fastApiConnected ? `${onlineAgents} active · ${agents.length - onlineAgents} disconnected` : "Latest loaded inventory"}>
             {agents.map(agent => (
               <Box key={agent.agent_id} sx={{ display: "grid", gridTemplateColumns: "1fr 110px 100px", alignItems: "center", gap: 1.5, mb: 1, p: "6px 8px", borderRadius: "8px" }}>
                 <Box><Typography sx={{ fontSize: 13, fontWeight: 600 }}>{agent.hostname}</Typography><Typography sx={{ fontSize: 11, color: colors.textFaint }}>{agent.agent_id}</Typography></Box>
@@ -307,7 +283,7 @@ export default function Dashboard({ onOpenPalette }) {
           </Panel>
         </Grid>
         <Grid item xs={12} md={6}>
-          <Panel title="Rule-backed ATT&CK coverage" meta={coverage ? `${coverage.summary.covered} fully covered · ${coverage.techniques.filter(item => item.has_rule).length} rule-backed` : "Coverage unavailable"}>
+          <Panel source={coverage ? "configured" : "unavailable"} title="Rule-backed ATT&CK coverage" meta={coverage ? `${coverage.summary.covered} fully covered · ${coverage.techniques.filter(item => item.has_rule).length} rule-backed` : "Coverage unavailable"}>
             {topTech.map(t => (
               <Box key={t.id} onClick={() => navigate("/mitre")} sx={{ display: "grid", gridTemplateColumns: "60px 1fr 140px", alignItems: "center", gap: 1.5, mb: 1, p: "6px 8px", borderRadius: "8px", cursor: "pointer", "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.07)" } }}>
                 <Typography sx={{ fontSize: 12, fontFamily: "ui-monospace, Consolas, monospace", color: colors.accent, fontWeight: 700 }}>{t.id}</Typography>
@@ -321,63 +297,7 @@ export default function Dashboard({ onOpenPalette }) {
         </Grid>
       </Grid>
 
-      {ov?.caseManagement && (
-        <Grid container spacing={2} sx={{ mb: 2.5 }}>
-          <Grid item xs={12} md={6}>
-            <Panel title="Cases by Analyst" meta="Open and investigating cases">
-              {ov.caseManagement.casesByAnalyst.length ? ov.caseManagement.casesByAnalyst.map(analyst => (
-                <Box key={analyst.name} onClick={() => navigate("/cases")} sx={{ display: "grid", gridTemplateColumns: "minmax(100px, 150px) 1fr 82px", alignItems: "center", gap: 1.2, mb: 1.1, p: "6px 8px", borderRadius: "8px", cursor: "pointer", "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.07)" } }}>
-                  <Typography sx={{ fontSize: 12.5, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{analyst.name}</Typography>
-                  <Bar value={analyst.total} max={Math.max(...ov.caseManagement.casesByAnalyst.map(item => item.total), 1)} color={colors.accent} />
-                  <Typography sx={{ fontSize: 10.5, color: colors.textFaint, textAlign: "right" }}>{analyst.open} open · {analyst.investigating} active</Typography>
-                </Box>
-              )) : (
-                <Typography sx={{ fontSize: 12, color: colors.textFaint }}>No active cases assigned.</Typography>
-              )}
-            </Panel>
-          </Grid>
-          <Grid item xs={12} md={6}>
-            <Panel title="Case Resolutions" meta="Cases closed per day · last 7 days">
-              <Box sx={{ height: 122, display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", alignItems: "end", gap: 1, pt: 1 }}>
-                {ov.caseManagement.resolutions.map(day => {
-                  const peak = Math.max(...ov.caseManagement.resolutions.map(item => item.count), 1);
-                  return (
-                    <Box key={day.day} title={`${day.day}: ${day.count} cases closed`} sx={{ display: "flex", height: "100%", flexDirection: "column", justifyContent: "end", alignItems: "center", gap: 0.7 }}>
-                      <Typography sx={{ fontSize: 10.5, color: colors.textDim }}>{day.count}</Typography>
-                      <Box sx={{ width: "min(100%, 28px)", height: `${Math.max(day.count ? 12 : 4, (day.count / peak) * 74)}px`, borderRadius: "5px 5px 2px 2px", bgcolor: day.count ? colors.ok : colors.panelBorder, opacity: day.count ? 0.9 : 0.6 }} />
-                      <Typography sx={{ fontSize: 10, color: colors.textFaint }}>{day.label}</Typography>
-                    </Box>
-                  );
-                })}
-              </Box>
-            </Panel>
-          </Grid>
-        </Grid>
-      )}
-
-      {ov && (
-        <Panel title="Sample alert activity heatmap" meta="Bundled reference data · UTC" sx={{ mb: 2.5 }}>
-          <Box sx={{ overflowX: "auto" }}>
-            <Box sx={{ minWidth: 640 }}>
-              <Box sx={{ display: "grid", gridTemplateColumns: "42px repeat(24, 1fr)", gap: "3px", mb: "3px" }}>
-                <span />{Array.from({ length: 24 }, (_, h) => <Typography key={h} sx={{ fontSize: 9.5, color: colors.textFaint, textAlign: "center" }}>{h % 3 === 0 ? String(h).padStart(2, "0") : ""}</Typography>)}
-              </Box>
-              {ov.heatmap.map((row, d) => (
-                <Box key={d} sx={{ display: "grid", gridTemplateColumns: "42px repeat(24, 1fr)", gap: "3px", mb: "3px" }}>
-                  <Typography sx={{ fontSize: 11, color: colors.textFaint }}>{["Fri", "Sat", "Sun", "Mon", "Tue", "Wed", "Thu"][d]}</Typography>
-                  {row.map((v, h) => (
-                    <Box key={h} title={`${v} alerts · ${String(h).padStart(2, "0")}:00`} onClick={() => navigate("/alerts")}
-                      sx={{ height: 20, borderRadius: "4px", cursor: "pointer", bgcolor: `color-mix(in srgb, ${v > 10 ? "var(--crit)" : "var(--accent)"} ${Math.min(95, 8 + v * 8)}%, transparent)`, "&:hover": { outline: `1px solid ${colors.accent}` } }} />
-                  ))}
-                </Box>
-              ))}
-            </Box>
-          </Box>
-        </Panel>
-      )}
-
-      <Paper sx={{ p: "20px 22px", borderRadius: "16px", mb: 2.5, background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
-        <PanelHead title="Recent backend detections" meta={`${groupDuplicateAlerts(alerts).length} alert groups · ${alerts.length} latest events`} />
+      <Panel source={alertsSource} title="Recent backend detections" meta={`${groupDuplicateAlerts(alerts).length} alert groups · ${alerts.length} latest events`} sx={{ mb: 2.5 }}>
         <AlertsTable
           data={groupDuplicateAlerts(alerts).slice(0, 6).map(group => ({
             ...group.alert,
@@ -386,26 +306,16 @@ export default function Dashboard({ onOpenPalette }) {
           }))}
           onRowClick={setSelected}
         />
-      </Paper>
+      </Panel>
 
-      <Paper sx={{ p: "20px 22px", borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
-        <PanelHead title="Case records" meta="Stored by this backend" />
+      <Panel source={casesSource} title="Case records" meta="Stored by this backend">
         <Box sx={{ overflowX: "auto" }}>
           <Box sx={{ minWidth: 450 }}><CasesTable data={cases} /></Box>
         </Box>
-      </Paper>
+      </Panel>
 
       <AlertDetailDrawer alert={selected} onClose={() => setSelected(null)} readOnly />
     </Layout>
-  );
-}
-
-function PanelHead({ title, meta }) {
-  return (
-    <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2 }}>
-      <Typography sx={{ fontSize: 15, fontWeight: 700 }}>{title}</Typography>
-      <Typography sx={{ fontSize: 11.5, color: colors.textFaint }}>{meta}</Typography>
-    </Box>
   );
 }
 
@@ -463,7 +373,7 @@ function OperationsSummary({ data, coverageTechniques = [], error, onRefresh }) 
   }
 
   return (
-    <Panel title="Detection operations & quality" meta={`${data.window_days}-day window · generated ${new Date(data.generated_at).toLocaleTimeString()}`}>
+    <Panel source={error ? "stale" : "recorded"} title="Detection operations & quality" meta={`${data.window_days}-day window · generated ${new Date(data.generated_at).toLocaleTimeString()}`}>
       {error && <InlineAlert severity="warning" sx={{ mb: 1.5 }}>A refresh failed; showing the last successful operations snapshot. {error}</InlineAlert>}
       <Grid container spacing={1.5} sx={{ mb: 2 }}>
         <Grid item xs={6} md={2}>
@@ -596,10 +506,9 @@ function OperationsFeed() {
   const { connected } = useLiveConnection();
   const { lines } = useLiveEvents();
   return (
-    <Paper sx={{ p: "20px 22px", borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
-      <PanelHead title="Console activity feed" meta={connected ? "SSE connected · sample activity" : "SSE disconnected"} />
+    <Panel source={connected ? "live" : "unavailable"} title="Console activity feed" meta={connected ? "SSE connected" : "SSE disconnected"}>
       <LiveFeed lines={lines} />
-    </Paper>
+    </Panel>
   );
 }
 

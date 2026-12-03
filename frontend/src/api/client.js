@@ -211,6 +211,7 @@ export const api = {
   analysts: () => get("/analysts"),
   runPlaybook: (id) => post(`/playbooks/${id}/run`),
   lookupAbuseIPDB: indicator => post("/threat-intel/abuseipdb", { indicator }),
+  lookupVirusTotal: indicator => post("/threat-intel/virustotal", { indicator }),
   executeResponseAction: body => postWithHeaders("/response-actions", body, {
     "Idempotency-Key": globalThis.crypto?.randomUUID?.() || `response-${Date.now()}-${Math.random().toString(16).slice(2)}`
   }),

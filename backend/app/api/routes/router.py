@@ -501,25 +501,52 @@ def list_recon_telemetry(
     after_id: Optional[int] = Query(default=None, ge=0),
     limit: int = Query(default=500, ge=1, le=500),
 ):
-    """Read firewall connection fields for the authenticated reconnaissance dashboard."""
+    """Read network and application telemetry fields for the reconnaissance dashboard."""
     records = database.get_ingested_events(
         limit=limit,
-        source_type="firewall",
+        source_types=(
+            "firewall",
+            "web_server",
+            "dns",
+            "email",
+            "suricata",
+            "suricata_alert",
+            "suricata_flow",
+            "zeek",
+        ),
         after_id=after_id,
     )
     telemetry = []
     for record in records:
         event = record.get("normalized_event") or {}
+        fields = event.get("fields") or {}
+        value = lambda *keys: next(
+            (
+                source[key]
+                for source in (event, fields)
+                for key in keys
+                if source.get(key) is not None and source.get(key) != ""
+            ),
+            None,
+        )
         telemetry.append(
             {
                 "id": record["id"],
                 "timestamp": record.get("event_time"),
-                "source_ip": event.get("src_ip") or event.get("ip_address"),
-                "dest_ip": event.get("dst_ip"),
-                "dest_port": event.get("dst_port"),
-                "action": event.get("action"),
-                "direction": event.get("direction") or (event.get("fields") or {}).get("direction"),
-                "severity": event.get("level"),
+                "source_type": record.get("source_type"),
+                "source_ip": value("src_ip", "ip_address", "source_ip"),
+                "dest_ip": value("dst_ip", "destination_ip", "dest_ip"),
+                "dest_port": value("dst_port", "dest_port", "destination_port"),
+                "action": value("action", "AlertAction"),
+                "direction": value("direction"),
+                "severity": value("level", "alert_severity", "AlertSeverity"),
+                "protocol": value("protocol", "Protocol", "proto"),
+                "url": value("url", "URL", "url_path", "email_url", "EmailURL", "link"),
+                "query": value("DNSQuery", "dns_query", "query"),
+                "status_code": value("http_status", "HTTPStatus", "status_code"),
+                "user_agent": value("user_agent", "UserAgent"),
+                "alert_signature": value("alert_signature", "AlertSignature"),
+                "technique_id": value("technique_id"),
             }
         )
     return telemetry

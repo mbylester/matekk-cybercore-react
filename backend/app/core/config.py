@@ -82,6 +82,7 @@ DEMO_AUTH_GROUPS = tuple(
     if group.strip()
 )
 ABUSEIPDB_API_KEY = os.getenv("ABUSEIPDB_API_KEY", "")
+VIRUSTOTAL_API_KEY = os.getenv("VIRUSTOTAL_API_KEY", "")
 ALERT_CREATED_WORKFLOWS_ENABLED = os.getenv(
     "ALERT_CREATED_WORKFLOWS_ENABLED", "false"
 ).strip().lower() in {"1", "true", "yes", "on"}

@@ -793,7 +793,7 @@ class ThreatIntelLookup(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     indicator: Mapped[str] = mapped_column(String(64), index=True)
     source: Mapped[str] = mapped_column(String(32))
-    confidence: Mapped[int] = mapped_column(Integer)
+    confidence: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     looked_up_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP")
     )

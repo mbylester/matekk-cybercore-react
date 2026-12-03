@@ -16,6 +16,7 @@ from app.models.database_models import (
     Agent,
     Base,
     Case,
+    CaseTask,
     DetectionAlert,
     DetectionIncident,
     EntityRiskState,
@@ -24,7 +25,7 @@ from app.models.database_models import (
 from app.repositories import database
 from app.repositories import operations_repository
 from app.main import app
-from app.api.routes.dashboard import _stream_clients, broadcast
+from app.api.routes.dashboard import _can_deliver_sse_event, _stream_clients, broadcast
 
 client = TestClient(app)
 
@@ -1115,6 +1116,494 @@ def test_alert_and_case_mutations_are_persisted(supabase_test_database):
     assert client.patch("/api/cases/C-001", json={"status": "recovered"}).status_code == 400
 
 
+def test_case_assignment_roster_queues_and_audit(supabase_test_database):
+    roster = client.get("/api/cases/assignees")
+    assert roster.status_code == 200
+    assert roster.json()["users"] == [
+        {"sub": "test-analyst", "username": "test-analyst"}
+    ]
+    assert "Tier 1 Analyst" in roster.json()["teams"]
+
+    created = client.post(
+        "/api/cases",
+        json={
+            "title": "Assignment workflow case",
+            "assignment_type": "team",
+            "team": "Tier 1 Analyst",
+        },
+    )
+    assert created.status_code == 201
+    assert created.json()["owner"] == "Tier 1 Analyst"
+    assert created.json()["ownerSub"] is None
+    assert created.json()["ownerType"] == "team"
+
+    assigned = client.patch(
+        f"/api/cases/{created.json()['id']}/assignment",
+        json={"assignment_type": "user", "assignee_sub": "test-analyst"},
+    )
+    assert assigned.status_code == 200
+    assert assigned.json()["owner"] == "test-analyst"
+    assert assigned.json()["ownerSub"] == "test-analyst"
+    assert assigned.json()["ownerType"] == "user"
+
+    history = client.get(f"/api/cases/{created.json()['id']}/history")
+    assignment_event = next(
+        item for item in history.json() if item["action"] == "assignment_changed"
+    )
+    assert assignment_event["actorSub"] == "test-analyst"
+    assert assignment_event["details"] == {
+        "from": "Tier 1 Analyst",
+        "to": "test-analyst",
+        "from_sub": None,
+        "to_sub": "test-analyst",
+    }
+
+    unassigned = client.patch(
+        f"/api/cases/{created.json()['id']}/assignment",
+        json={"assignment_type": "unassigned"},
+    )
+    assert unassigned.status_code == 200
+    assert unassigned.json()["owner"] == "Unassigned"
+    assert unassigned.json()["ownerType"] == "unassigned"
+
+    unknown_analyst = client.patch(
+        f"/api/cases/{created.json()['id']}/assignment",
+        json={"assignment_type": "user", "assignee_sub": "unknown-analyst"},
+    )
+    unknown_team = client.patch(
+        f"/api/cases/{created.json()['id']}/assignment",
+        json={"assignment_type": "team", "team": "Unknown Team"},
+    )
+    missing_assignee = client.post(
+        "/api/cases",
+        json={"title": "Invalid assignment", "assignment_type": "user"},
+    )
+    assert unknown_analyst.status_code == 422
+    assert unknown_team.status_code == 422
+    assert missing_assignee.status_code == 422
+
+
+def test_keycloak_directory_drives_case_assignment_roster(
+    supabase_test_database,
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        database,
+        "get_keycloak_assignment_directory",
+        lambda: {
+            "users": [{
+                "sub": "keycloak-analyst",
+                "username": "alex",
+                "display_name": "Alex Morgan",
+            }],
+            "teams": ["SOC Tier 1"],
+        },
+    )
+
+    roster = client.get("/api/cases/assignees")
+    assert roster.status_code == 200
+    assert roster.json() == {
+        "users": [{
+            "sub": "keycloak-analyst",
+            "username": "alex",
+            "display_name": "Alex Morgan",
+        }],
+        "teams": ["SOC Tier 1"],
+    }
+
+    created = client.post(
+        "/api/cases",
+        json={
+            "title": "Keycloak directory case",
+            "assignment_type": "team",
+            "team": "SOC Tier 1",
+        },
+    )
+    assert created.status_code == 201
+    assigned = client.patch(
+        f"/api/cases/{created.json()['id']}/assignment",
+        json={"assignment_type": "user", "assignee_sub": "keycloak-analyst"},
+    )
+    assert assigned.status_code == 200
+    assert assigned.json()["owner"] == "alex"
+    assert assigned.json()["ownerSub"] == "keycloak-analyst"
+
+    unavailable_user = client.patch(
+        f"/api/cases/{created.json()['id']}/assignment",
+        json={"assignment_type": "user", "assignee_sub": "inactive-user"},
+    )
+    assert unavailable_user.status_code == 422
+
+
+def test_case_tasks_track_owners_due_dates_status_and_audit(supabase_test_database):
+    created_case = client.post(
+        "/api/cases",
+        json={"title": "Task workflow case"},
+    )
+    assert created_case.status_code == 201
+    case_id = created_case.json()["id"]
+    assert client.get(f"/api/cases/{case_id}/tasks").json() == []
+
+    created_task = client.post(
+        f"/api/cases/{case_id}/tasks",
+        json={
+            "title": "Collect endpoint logs",
+            "description": "Review process and authentication events.",
+            "due_at": "2026-12-10T12:00:00Z",
+            "assignment_type": "user",
+            "assignee_sub": "test-analyst",
+        },
+    )
+    assert created_task.status_code == 201
+    task = created_task.json()
+    assert task["caseId"] == case_id
+    assert task["title"] == "Collect endpoint logs"
+    assert task["description"] == "Review process and authentication events."
+    assert task["assignee"] == "test-analyst"
+    assert task["assigneeSub"] == "test-analyst"
+    assert task["status"] == "not_started"
+    assert task["dueAt"] == "2026-12-10T12:00:00+00:00"
+    assert task["createdBy"] == "test-analyst"
+
+    updated_task = client.patch(
+        f"/api/cases/{case_id}/tasks/{task['id']}",
+        json={
+            "status": "in_progress",
+            "due_at": None,
+            "assignment_type": "team",
+            "team": "Threat Hunter",
+        },
+    )
+    assert updated_task.status_code == 200
+    assert updated_task.json()["status"] == "in_progress"
+    assert updated_task.json()["dueAt"] is None
+    assert updated_task.json()["assignee"] == "Threat Hunter"
+    assert updated_task.json()["assigneeSub"] is None
+
+    history = client.get(f"/api/cases/{case_id}/history")
+    task_events = [
+        item for item in history.json() if item["action"].startswith("task_")
+    ]
+    assert [item["action"] for item in task_events] == [
+        "task_updated",
+        "task_created",
+    ]
+    assert all(item["actorSub"] == "test-analyst" for item in task_events)
+    assert task_events[0]["details"]["task_id"] == task["id"]
+    assert task_events[0]["details"]["changes"]["status"] == {
+        "from": "not_started",
+        "to": "in_progress",
+    }
+    assert task_events[0]["details"]["changes"]["assignee"] == {
+        "from": "test-analyst",
+        "to": "Threat Hunter",
+    }
+    assert client.get(f"/api/cases/{case_id}/tasks").json()[0]["id"] == task["id"]
+
+    invalid_owner = client.patch(
+        f"/api/cases/{case_id}/tasks/{task['id']}",
+        json={"assignment_type": "user", "assignee_sub": "unknown-analyst"},
+    )
+    invalid_due_date = client.post(
+        f"/api/cases/{case_id}/tasks",
+        json={"title": "Invalid time zone", "due_at": "2026-12-10T12:00:00"},
+    )
+    empty_update = client.patch(
+        f"/api/cases/{case_id}/tasks/{task['id']}",
+        json={},
+    )
+    assert invalid_owner.status_code == 422
+    assert invalid_due_date.status_code == 422
+    assert empty_update.status_code == 422
+    assert client.get("/api/cases/C-999/tasks").status_code == 404
+    assert client.patch(f"/api/cases/{case_id}/tasks/999", json={"status": "done"}).status_code == 404
+
+
+def test_case_task_queue_filters_by_owner_team_and_due_time(supabase_test_database):
+    case = client.post(
+        "/api/cases",
+        json={"title": "Task queue investigation"},
+    ).json()
+    now = datetime.now(timezone.utc)
+
+    def create_task(title, *, due_at=None, status="not_started", **assignment):
+        response = client.post(
+            f"/api/cases/{case['id']}/tasks",
+            json={
+                "title": title,
+                "due_at": due_at.isoformat() if due_at else None,
+                "status": status,
+                **assignment,
+            },
+        )
+        assert response.status_code == 201
+        return response.json()
+
+    my_overdue = create_task(
+        "Investigate authentication",
+        due_at=now - timedelta(hours=2),
+        assignment_type="user",
+        assignee_sub="test-analyst",
+    )
+    team_due_soon = create_task(
+        "Review endpoint telemetry",
+        due_at=now + timedelta(hours=12),
+        assignment_type="team",
+        team="Threat Hunter",
+    )
+    unassigned = create_task("Gather related alerts")
+    completed = create_task(
+        "Confirm containment",
+        due_at=now + timedelta(hours=6),
+        status="done",
+        assignment_type="user",
+        assignee_sub="test-analyst",
+    )
+
+    my_queue = client.get("/api/case-tasks", params={"queue": "mine"}).json()
+    team_queue = client.get("/api/case-tasks", params={"queue": "team"}).json()
+    selected_team = client.get(
+        "/api/case-tasks",
+        params={"queue": "team", "team": "Threat Hunter"},
+    ).json()
+    due_soon_queue = client.get(
+        "/api/case-tasks",
+        params={"queue": "due_soon"},
+    ).json()
+    overdue_queue = client.get(
+        "/api/case-tasks",
+        params={"queue": "overdue"},
+    ).json()
+    completed_queue = client.get(
+        "/api/case-tasks",
+        params={"queue": "all", "status": "done"},
+    ).json()
+
+    assert [item["id"] for item in my_queue["items"]] == [my_overdue["id"]]
+    assert {item["id"] for item in team_queue["items"]} == {team_due_soon["id"]}
+    assert [item["id"] for item in selected_team["items"]] == [team_due_soon["id"]]
+    assert [item["id"] for item in due_soon_queue["items"]] == [team_due_soon["id"]]
+    assert [item["id"] for item in overdue_queue["items"]] == [my_overdue["id"]]
+    assert [item["id"] for item in completed_queue["items"]] == [completed["id"]]
+    assert unassigned["id"] not in {
+        item["id"] for item in team_queue["items"]
+    }
+    assert team_queue["items"][0]["caseTitle"] == "Task queue investigation"
+    assert my_queue["summary"] == {
+        "total": 4,
+        "open": 3,
+        "mine": 1,
+        "team": 1,
+        "dueSoon": 1,
+        "overdue": 1,
+    }
+
+
+def test_case_sla_escalations_are_audited_and_deduplicated(supabase_test_database):
+    now = datetime.now(timezone.utc)
+    with database.SessionLocal() as session:
+        session.add_all([
+            Case(
+                id=1,
+                title="Critical response due",
+                status="open",
+                level=13,
+                owner="test-analyst",
+                owner_sub="test-analyst",
+                created_at=now - timedelta(minutes=30),
+            ),
+            Case(
+                id=2,
+                title="Medium response overdue",
+                status="open",
+                level=6,
+                owner="Tier 1 Analyst",
+                created_at=now - timedelta(hours=26),
+            ),
+        ])
+        session.flush()
+        session.add_all([
+            CaseTask(
+                case_id=1,
+                title="Task due soon",
+                assignee="Tier 1 Analyst",
+                status="not_started",
+                due_at=now + timedelta(hours=12),
+                created_by_sub="test-analyst",
+                created_by_username="test-analyst",
+            ),
+            CaseTask(
+                case_id=2,
+                title="Task overdue",
+                assignee="test-analyst",
+                assignee_sub="test-analyst",
+                status="in_progress",
+                due_at=now - timedelta(hours=2),
+                created_by_sub="test-analyst",
+                created_by_username="test-analyst",
+            ),
+        ])
+        session.commit()
+
+    notifications = database.run_case_sla_escalations(now)
+    assert len(notifications) == 4
+    assert sum(item["kind"] == "due_soon" for item in notifications) == 2
+    assert sum(item["kind"] == "overdue" for item in notifications) == 2
+    assert database.run_case_sla_escalations(now) == []
+
+    saved = client.get("/api/case-sla/notifications")
+    assert saved.status_code == 200
+    assert {item["notificationKey"] for item in saved.json()} == {
+        item["notificationKey"] for item in notifications
+    }
+    history = client.get("/api/cases/C-001/history").json()
+    assert {item["action"] for item in history if item["action"].startswith("sla_")} == {
+        "sla_due_soon",
+    }
+    policy = client.get("/api/case-sla/policy")
+    assert policy.status_code == 200
+    assert policy.json()["caseTargetHours"]["critical"] == 1
+    assert policy.json()["taskDueSoonHours"] == 24
+
+
+def test_case_sla_policy_is_admin_managed_persistent_and_audited(
+    supabase_test_database, monkeypatch
+):
+    analyst = {
+        "sub": "analyst-1",
+        "preferred_username": "analyst-one",
+        "realm_access": {"roles": ["analyst"]},
+    }
+    admin = {
+        "sub": "admin-1",
+        "preferred_username": "admin-one",
+        "realm_access": {"roles": ["admin"]},
+    }
+    monkeypatch.setitem(app.dependency_overrides, oidc.require_analyst, lambda: analyst)
+    monkeypatch.setattr(
+        database,
+        "get_case_assignees",
+        lambda actor: {"users": [], "teams": ["Threat Hunter"]},
+    )
+
+    read_only = client.get("/api/case-sla/policy")
+    assert read_only.status_code == 200
+    assert read_only.json()["canEdit"] is False
+    denied = client.put(
+        "/api/case-sla/policy",
+        json={
+            "caseTargetHours": {"critical": 1, "high": 4, "medium": 24, "low": 72},
+            "caseDueSoonHours": 1,
+            "taskDueSoonHours": 24,
+            "escalationTeam": "Threat Hunter",
+        },
+    )
+    assert denied.status_code == 403
+
+    monkeypatch.setitem(app.dependency_overrides, oidc.require_analyst, lambda: admin)
+    invalid = client.put(
+        "/api/case-sla/policy",
+        json={
+            "caseTargetHours": {"critical": 0, "high": 4, "medium": 24, "low": 72},
+            "caseDueSoonHours": 1,
+            "taskDueSoonHours": 24,
+            "escalationTeam": "Threat Hunter",
+        },
+    )
+    assert invalid.status_code == 422, invalid.text
+    invalid_team = client.put(
+        "/api/case-sla/policy",
+        json={
+            "caseTargetHours": {"critical": 2, "high": 6, "medium": 36, "low": 96},
+            "caseDueSoonHours": 2,
+            "taskDueSoonHours": 12,
+            "escalationTeam": "Unknown Team",
+        },
+    )
+    assert invalid_team.status_code == 422
+
+    updated = client.put(
+        "/api/case-sla/policy",
+        json={
+            "caseTargetHours": {"critical": 2, "high": 6, "medium": 36, "low": 96},
+            "caseDueSoonHours": 2,
+            "taskDueSoonHours": 4,
+            "escalationTeam": "Threat Hunter",
+        },
+    )
+    assert updated.status_code == 200
+    assert updated.json()["canEdit"] is True
+    assert updated.json()["caseTargetHours"]["critical"] == 2
+    assert updated.json()["escalationTeam"] == "Threat Hunter"
+    assert database.get_case_sla_policy()["taskDueSoonHours"] == 4
+    now = datetime.now(timezone.utc)
+    with database.SessionLocal() as session:
+        session.add(
+            Case(
+                id=1,
+                title="SLA queue policy test",
+                status="open",
+                level=6,
+                owner="Tier 1 Analyst",
+            )
+        )
+        session.add_all([
+            CaseTask(
+                case_id=1,
+                title="Due inside policy window",
+                due_at=now + timedelta(hours=3),
+                created_by_sub="admin-1",
+                created_by_username="admin-one",
+            ),
+            CaseTask(
+                case_id=1,
+                title="Due outside policy window",
+                due_at=now + timedelta(hours=8),
+                created_by_sub="admin-1",
+                created_by_username="admin-one",
+            ),
+        ])
+        session.commit()
+    due_soon = database.get_case_task_queue(admin, queue="due_soon")
+    assert [item["title"] for item in due_soon["items"]] == [
+        "Due inside policy window"
+    ]
+    audit = database.get_audit_history("settings", "case-sla-policy")
+    assert audit[0]["action"] == "sla_policy_updated"
+    assert audit[0]["actorUsername"] == "admin-one"
+
+
+def test_case_sla_overdue_alerts_include_configured_escalation_team(
+    supabase_test_database,
+):
+    now = datetime.now(timezone.utc)
+    database.update_case_sla_policy(
+        case_target_hours={"critical": 1, "high": 4, "medium": 24, "low": 72},
+        case_due_soon_hours=1,
+        task_due_soon_hours=24,
+        escalation_team="Threat Hunter",
+        actor={"sub": "admin-1", "preferred_username": "admin-one"},
+    )
+    with database.SessionLocal() as session:
+        session.add(
+            Case(
+                id=1,
+                title="Overdue escalation test",
+                status="open",
+                level=13,
+                owner="analyst-one",
+                owner_sub="analyst-1",
+                created_at=now - timedelta(hours=2),
+            )
+        )
+        session.commit()
+
+    notifications = database.run_case_sla_escalations(now)
+    overdue = [item for item in notifications if item["kind"] == "overdue"]
+    assert {item["recipientTeam"] for item in overdue} == {None, "Threat Hunter"}
+    assert len({item["notificationKey"] for item in overdue}) == 2
+
+
 def test_case_requires_completed_checklist_and_analyst_confirmation(supabase_test_database):
     created = client.post(
         "/api/cases",
@@ -1421,3 +1910,19 @@ def test_sse_broadcast_delivers_dashboard_events():
             _stream_clients.discard(queue)
 
     asyncio.run(check_broadcast())
+
+
+def test_sse_filters_direct_sla_notifications_to_assignee():
+    event = {
+        "tag": "SLA",
+        "level": "crit",
+        "recipient_sub": "analyst-1",
+    }
+
+    assert _can_deliver_sse_event("feed", event, {"sub": "analyst-1"})
+    assert not _can_deliver_sse_event("feed", event, {"sub": "analyst-2"})
+    assert _can_deliver_sse_event(
+        "feed",
+        {"tag": "SLA", "recipient_team": "Tier 1 Analyst"},
+        {"sub": "analyst-2"},
+    )

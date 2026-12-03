@@ -188,6 +188,28 @@ Health/readiness remain public. Event ingestion remains protected by `SIEM_KEY`
 and retained normalized event reads by `EVENT_READ_KEY`; do not put those
 machine/read keys in browser code.
 
+### Case and task SLA escalations
+
+The backend periodically checks open cases and active investigation tasks. By
+default, case response targets are 1 hour (critical), 4 hours (high), 24 hours
+(medium), and 72 hours (low); case alerts become due-soon within 1 hour. Tasks
+with due dates alert within 24 hours and again when overdue. Each alert is
+persisted once per deadline, recorded in the case audit timeline, and shown in
+the notification bell. Direct assignments notify the assigned analyst; team
+assignments appear in the shared team notification feed. Administrators can
+change targets, warning windows, and an optional overdue escalation team from
+Settings; changes are persisted and take effect on the next scan without an API
+restart. Policy updates are recorded in the audit log.
+
+The environment variables provide initial defaults and the scan interval. Set
+`CASE_SLA_CRITICAL_HOURS`,
+`CASE_SLA_HIGH_HOURS`, `CASE_SLA_MEDIUM_HOURS`, `CASE_SLA_LOW_HOURS`,
+`CASE_SLA_DUE_SOON_HOURS`, and `TASK_SLA_DUE_SOON_HOURS`. The scan interval is
+`SLA_ESCALATION_SCAN_SECONDS` (default 60). Environment changes require a
+FastAPI restart; runtime policy changes do not. Apply database migrations with
+`alembic upgrade heads` before starting a deployment that has not already
+created the notification table.
+
 ### Search retained events and alerts
 
 The Search page and `POST /api/search` query PostgreSQL directly. PostgreSQL is

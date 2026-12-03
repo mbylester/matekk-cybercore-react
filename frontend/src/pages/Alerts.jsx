@@ -28,15 +28,17 @@ import RadarIcon from "@mui/icons-material/RadarOutlined";
 import Layout from "../components/Layout.jsx";
 import AlertsTable from "../components/AlertsTable.jsx";
 import AlertDetailDrawer from "../components/AlertDetailDrawer.jsx";
+import CaseAssigneeField from "../components/CaseAssigneeField.jsx";
 import { api, detectionAgentApi } from "../api/client.js";
+import { getIdentity } from "../auth/keycloak.js";
 import { useLiveConnection } from "../context/LiveContext.jsx";
 import { useToast } from "../context/Toast.jsx";
 import { colors } from "../theme.js";
 import { groupDuplicateAlerts } from "../utils/selectors.js";
+import { getCaseAssignmentRequest } from "../lib/caseAssignment.js";
 
 const SEVERITIES = ["all", "critical", "high", "medium", "low"];
 const STATUSES = ["all", "new", "acknowledged", "investigating", "closed"];
-const CASE_OWNERS = ["Tier 1 Analyst", "Tier 2 Analyst", "Threat Hunter", "Incident Responder"];
 const MAX_CASE_ALERTS = 50;
 const SEVERITY_RANK = { low: 0, medium: 1, high: 2, critical: 3 };
 
@@ -281,10 +283,13 @@ export default function Alerts({ onOpenPalette }) {
   const [savingCase, setSavingCase] = useState(false);
   const [creatingCase, setCreatingCase] = useState(false);
   const [caseOptions, setCaseOptions] = useState([]);
+  const [assignmentDirectory, setAssignmentDirectory] = useState({ users: [], teams: [] });
+  const [assignmentDirectoryLoading, setAssignmentDirectoryLoading] = useState(true);
+  const [assignmentDirectoryError, setAssignmentDirectoryError] = useState("");
   const [selectedAlertIds, setSelectedAlertIds] = useState(() => new Set());
   const [createCaseOpen, setCreateCaseOpen] = useState(false);
   const [caseAlertIdsDraft, setCaseAlertIdsDraft] = useState(null);
-  const [caseDraft, setCaseDraft] = useState({ title: "", summary: "", severity: "medium", owner: "Tier 1 Analyst" });
+  const [caseDraft, setCaseDraft] = useState({ title: "", summary: "", severity: "medium", assignment: "team:Tier%201%20Analyst" });
   const [history, setHistory] = useState([]);
   const [historyError, setHistoryError] = useState("");
   const [feedback, setFeedback] = useState(null);
@@ -293,6 +298,7 @@ export default function Alerts({ onOpenPalette }) {
   const [savingFeedback, setSavingFeedback] = useState(false);
   const [error, setError] = useState("");
   const [updatingError, setUpdatingError] = useState("");
+  const identity = getIdentity();
   const [query, setQuery] = useState("");
   const severityFilter = params.get("severity") || "all";
   const statusFilter = params.get("status") || "all";
@@ -361,6 +367,10 @@ export default function Alerts({ onOpenPalette }) {
     api.cases()
       .then(setCaseOptions)
       .catch(err => setUpdatingError(err instanceof Error ? err.message : "Could not load cases."));
+    api.caseAssignees()
+      .then(setAssignmentDirectory)
+      .catch(err => setAssignmentDirectoryError(err instanceof Error ? err.message : "Could not load case assignees."))
+      .finally(() => setAssignmentDirectoryLoading(false));
   }, []);
 
   useEffect(() => {
@@ -587,7 +597,7 @@ export default function Alerts({ onOpenPalette }) {
         : `Investigate ${targetAlerts.length} selected alerts`,
       summary,
       severity,
-      owner: "Tier 1 Analyst"
+      assignment: "team:Tier%201%20Analyst"
     });
     setCreateCaseOpen(true);
   }
@@ -610,12 +620,14 @@ export default function Alerts({ onOpenPalette }) {
     setCreatingCase(true);
     setUpdatingError("");
     try {
+      const { assignment, ...caseDetails } = caseDraft;
       const created = await api.createCaseFromAlerts({
+        ...caseDetails,
+        ...getCaseAssignmentRequest(assignment),
         alert_ids: alertIds,
         title: caseDraft.title.trim(),
         summary: caseDraft.summary.trim() || null,
-        severity: caseDraft.severity,
-        owner: caseDraft.owner
+        severity: caseDraft.severity
       });
       setCaseOptions(previous => [created, ...previous.filter(item => item.id !== created.id)]);
       setAlerts(previous => previous.map(alert => (
@@ -902,14 +914,18 @@ export default function Alerts({ onOpenPalette }) {
                 <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value}</MenuItem>
               ))}
             </TextField>
-            <TextField
-              select
-              label="Owner"
-              value={caseDraft.owner}
-              onChange={event => setCaseDraft(previous => ({ ...previous, owner: event.target.value }))}
-            >
-              {CASE_OWNERS.map(owner => <MenuItem key={owner} value={owner}>{owner}</MenuItem>)}
-            </TextField>
+            {assignmentDirectoryError && (
+              <InlineAlert severity="warning">Assignment options could not be loaded: {assignmentDirectoryError}.</InlineAlert>
+            )}
+            <CaseAssigneeField
+              label="Assign to"
+              value={caseDraft.assignment}
+              onChange={assignment => setCaseDraft(previous => ({ ...previous, assignment }))}
+              users={assignmentDirectory.users}
+              teams={assignmentDirectory.teams}
+              currentUserSub={identity.sub}
+              disabled={assignmentDirectoryLoading || Boolean(assignmentDirectoryError)}
+            />
           </Stack>
         </DialogContent>
         <DialogActions sx={{ p: 2 }}>
@@ -917,7 +933,7 @@ export default function Alerts({ onOpenPalette }) {
           <Button
             variant="contained"
             onClick={createCaseFromSelection}
-            disabled={!caseDraft.title.trim() || !caseAlerts.length || creatingCase}
+            disabled={!caseDraft.title.trim() || !caseAlerts.length || creatingCase || assignmentDirectoryLoading || Boolean(assignmentDirectoryError)}
           >
             {creatingCase ? <CircularProgress size={18} /> : "Create and link"}
           </Button>

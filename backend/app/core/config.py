@@ -17,6 +17,13 @@ def _env_int(name: str, default: int) -> int:
     return value
 
 
+def _positive_int(name: str, default: int) -> int:
+    value = _env_int(name, default)
+    if value < 1:
+        raise ValueError(f"{name} must be at least 1")
+    return value
+
+
 backend_dir = Path(__file__).resolve().parents[2]
 BACKEND_ROOT = backend_dir
 load_dotenv(backend_dir / ".env")
@@ -43,6 +50,20 @@ if DETECTION_ENVIRONMENT not in DETECTION_ENVIRONMENTS:
 OIDC_ISSUER_URL = os.getenv("OIDC_ISSUER_URL", "").rstrip("/")
 OIDC_AUDIENCE = os.getenv("OIDC_AUDIENCE", "")
 OIDC_JWKS_URL = os.getenv("OIDC_JWKS_URL", "").strip().rstrip("/")
+KEYCLOAK_DIRECTORY_CLIENT_ID = os.getenv("KEYCLOAK_DIRECTORY_CLIENT_ID", "").strip()
+KEYCLOAK_DIRECTORY_CLIENT_SECRET = os.getenv("KEYCLOAK_DIRECTORY_CLIENT_SECRET", "").strip()
+KEYCLOAK_DIRECTORY_ADMIN_BASE_URL = os.getenv(
+    "KEYCLOAK_DIRECTORY_ADMIN_BASE_URL", ""
+).strip().rstrip("/")
+KEYCLOAK_DIRECTORY_REALM = os.getenv("KEYCLOAK_DIRECTORY_REALM", "").strip()
+KEYCLOAK_DIRECTORY_ROLE_NAMES = tuple(
+    role.strip()
+    for role in os.getenv("KEYCLOAK_DIRECTORY_ROLE_NAMES", "analyst,admin").split(",")
+    if role.strip()
+)
+KEYCLOAK_DIRECTORY_TEAM_GROUP_PREFIX = os.getenv(
+    "KEYCLOAK_DIRECTORY_TEAM_GROUP_PREFIX", ""
+).strip().rstrip("/")
 CORS_ALLOW_ORIGINS = tuple(
     origin.strip()
     for origin in os.getenv("CORS_ALLOW_ORIGINS", "").split(",")
@@ -69,6 +90,15 @@ SOAR_ENCRYPTION_KEY = os.getenv("SOAR_ENCRYPTION_KEY", "")
 SOAR_CALLBACK_SECRET = os.getenv("SOAR_CALLBACK_SECRET", "")
 DB_PATH = os.getenv("DB_PATH", str(BACKEND_ROOT / "cybercore.sqlite"))
 EVENT_RETENTION_DAYS = _env_int("EVENT_RETENTION_DAYS", 30)
+CASE_SLA_TARGET_HOURS = {
+    "critical": _positive_int("CASE_SLA_CRITICAL_HOURS", 1),
+    "high": _positive_int("CASE_SLA_HIGH_HOURS", 4),
+    "medium": _positive_int("CASE_SLA_MEDIUM_HOURS", 24),
+    "low": _positive_int("CASE_SLA_LOW_HOURS", 72),
+}
+CASE_SLA_DUE_SOON_HOURS = _positive_int("CASE_SLA_DUE_SOON_HOURS", 1)
+TASK_SLA_DUE_SOON_HOURS = _positive_int("TASK_SLA_DUE_SOON_HOURS", 24)
+SLA_ESCALATION_SCAN_SECONDS = _positive_int("SLA_ESCALATION_SCAN_SECONDS", 60)
 _simulation_setting = os.getenv(
     "SIMULATED_ATTACKS_ENABLED", "true" if USING_DEFAULT_DATABASE else "false"
 ).strip().lower()

@@ -311,6 +311,65 @@ class Case(Base):
     access_grants: Mapped[list["CaseAccessGrant"]] = relationship(back_populates="case")
 
 
+class CaseTask(Base):
+    __tablename__ = "case_tasks"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('not_started', 'in_progress', 'done', 'blocked')",
+            name="ck_case_tasks_status",
+        ),
+        Index("ix_case_tasks_case_due", "case_id", "due_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    case_id: Mapped[int] = mapped_column(
+        ForeignKey("cases.id", ondelete="CASCADE"), nullable=False
+    )
+    title: Mapped[str] = mapped_column(String(128), nullable=False)
+    description: Mapped[Optional[str]] = mapped_column(Text)
+    assignee: Mapped[str] = mapped_column(String(64), nullable=False, default="Unassigned")
+    assignee_sub: Mapped[Optional[str]] = mapped_column(String(255), index=True)
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="not_started", server_default="not_started"
+    )
+    due_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    created_by_sub: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_by_username: Mapped[str] = mapped_column(String(256), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=text("CURRENT_TIMESTAMP"),
+        onupdate=text("CURRENT_TIMESTAMP"),
+        nullable=False,
+    )
+
+
+class CaseSlaNotification(Base):
+    __tablename__ = "case_sla_notifications"
+    __table_args__ = (
+        Index("ix_case_sla_notifications_user", "recipient_sub", "created_at"),
+        Index("ix_case_sla_notifications_team", "recipient_team", "created_at"),
+    )
+
+    notification_key: Mapped[str] = mapped_column(String(320), primary_key=True)
+    case_id: Mapped[int] = mapped_column(
+        ForeignKey("cases.id", ondelete="CASCADE"), nullable=False
+    )
+    task_id: Mapped[Optional[int]] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    severity: Mapped[str] = mapped_column(String(8), nullable=False)
+    title: Mapped[str] = mapped_column(String(256), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    recipient_sub: Mapped[Optional[str]] = mapped_column(String(255))
+    recipient_team: Mapped[Optional[str]] = mapped_column(String(64))
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"), nullable=False
+    )
+
+
 class CaseAccessGrant(Base):
     __tablename__ = "case_access_grants"
     __table_args__ = (

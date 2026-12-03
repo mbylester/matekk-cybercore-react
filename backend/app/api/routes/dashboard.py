@@ -12,7 +12,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ...repositories import database
-from ...core.oidc import require_analyst
+from ...core.oidc import require_admin, require_analyst
 
 router = APIRouter(dependencies=[Depends(require_analyst)])
 _stream_clients: set[asyncio.Queue] = set()
@@ -52,6 +52,25 @@ class SearchRequest(BaseModel):
         return self
 
 
+def _validate_assignment_target(
+    assignment_type: str | None,
+    assignee_sub: str | None,
+    team: str | None,
+) -> None:
+    if assignment_type is None:
+        if assignee_sub is not None or team is not None:
+            raise ValueError("assignment_type is required with an assignee or team")
+        return
+    if assignment_type == "user" and not (assignee_sub and assignee_sub.strip()):
+        raise ValueError("assignee_sub is required for user assignment")
+    if assignment_type == "team" and not (team and team.strip()):
+        raise ValueError("team is required for team assignment")
+    if assignment_type != "user" and assignee_sub is not None:
+        raise ValueError("assignee_sub is only valid for user assignment")
+    if assignment_type != "team" and team is not None:
+        raise ValueError("team is only valid for team assignment")
+
+
 class CreateCaseRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -59,6 +78,14 @@ class CreateCaseRequest(BaseModel):
     severity: Literal["low", "medium", "high", "critical"] = "medium"
     summary: str | None = Field(default=None, max_length=10000)
     owner: str | None = Field(default=None, max_length=64)
+    assignment_type: Literal["user", "team", "unassigned"] | None = None
+    assignee_sub: str | None = Field(default=None, max_length=255)
+    team: str | None = Field(default=None, max_length=64)
+
+    @model_validator(mode="after")
+    def validate_assignment_fields(self):
+        _validate_assignment_target(self.assignment_type, self.assignee_sub, self.team)
+        return self
 
 
 class CreateCaseFromAlertsRequest(BaseModel):
@@ -69,6 +96,14 @@ class CreateCaseFromAlertsRequest(BaseModel):
     severity: Literal["low", "medium", "high", "critical"] = "medium"
     summary: str | None = Field(default=None, max_length=10000)
     owner: str | None = Field(default=None, max_length=64)
+    assignment_type: Literal["user", "team", "unassigned"] | None = None
+    assignee_sub: str | None = Field(default=None, max_length=255)
+    team: str | None = Field(default=None, max_length=64)
+
+    @model_validator(mode="after")
+    def validate_assignment_fields(self):
+        _validate_assignment_target(self.assignment_type, self.assignee_sub, self.team)
+        return self
 
     @field_validator("alert_ids")
     @classmethod
@@ -101,6 +136,116 @@ class UpdateCaseRequest(BaseModel):
     title: str | None = Field(default=None, max_length=128)
     severity: Literal["low", "medium", "high", "critical"] | None = None
     summary: str | None = Field(default=None, max_length=10000)
+
+
+class AssignCaseRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    assignment_type: Literal["user", "team", "unassigned"]
+    assignee_sub: str | None = Field(default=None, max_length=255)
+    team: str | None = Field(default=None, max_length=64)
+
+    @model_validator(mode="after")
+    def validate_assignment_target(self):
+        _validate_assignment_target(self.assignment_type, self.assignee_sub, self.team)
+        return self
+
+
+def _validate_task_due_at(value: datetime | None) -> datetime | None:
+    if value is not None and (value.tzinfo is None or value.utcoffset() is None):
+        raise ValueError("due_at must include a timezone")
+    return value
+
+
+class CreateCaseTaskRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=128)
+    description: str | None = Field(default=None, max_length=4000)
+    due_at: datetime | None = None
+    status: Literal["not_started", "in_progress", "done", "blocked"] = "not_started"
+    assignment_type: Literal["user", "team", "unassigned"] = "unassigned"
+    assignee_sub: str | None = Field(default=None, max_length=255)
+    team: str | None = Field(default=None, max_length=64)
+
+    @field_validator("title")
+    @classmethod
+    def normalize_task_title(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("title cannot be blank")
+        return normalized
+
+    @field_validator("due_at")
+    @classmethod
+    def validate_task_due_at(cls, value: datetime | None) -> datetime | None:
+        return _validate_task_due_at(value)
+
+    @model_validator(mode="after")
+    def validate_assignment_fields(self):
+        _validate_assignment_target(self.assignment_type, self.assignee_sub, self.team)
+        return self
+
+
+class UpdateCaseTaskRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str | None = Field(default=None, max_length=128)
+    description: str | None = Field(default=None, max_length=4000)
+    due_at: datetime | None = None
+    status: Literal["not_started", "in_progress", "done", "blocked"] | None = None
+    assignment_type: Literal["user", "team", "unassigned"] | None = None
+    assignee_sub: str | None = Field(default=None, max_length=255)
+    team: str | None = Field(default=None, max_length=64)
+
+    @field_validator("due_at")
+    @classmethod
+    def validate_task_due_at(cls, value: datetime | None) -> datetime | None:
+        return _validate_task_due_at(value)
+
+    @model_validator(mode="after")
+    def validate_task_changes(self):
+        fields = self.model_fields_set
+        if not fields:
+            raise ValueError("at least one task field must be provided")
+        if "title" in fields and not (self.title and self.title.strip()):
+            raise ValueError("title cannot be blank")
+        if "status" in fields and self.status is None:
+            raise ValueError("status cannot be null")
+        assignment_fields = {"assignment_type", "assignee_sub", "team"}
+        if fields & assignment_fields:
+            if self.assignment_type is None:
+                raise ValueError("assignment_type is required with an assignee or team")
+            _validate_assignment_target(
+                self.assignment_type,
+                self.assignee_sub,
+                self.team,
+            )
+        return self
+
+
+class CaseSlaTargetHours(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    critical: int = Field(ge=1, le=720)
+    high: int = Field(ge=1, le=720)
+    medium: int = Field(ge=1, le=720)
+    low: int = Field(ge=1, le=720)
+
+
+class CaseSlaPolicyUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    case_target_hours: CaseSlaTargetHours = Field(alias="caseTargetHours")
+    case_due_soon_hours: int = Field(alias="caseDueSoonHours", ge=1, le=720)
+    task_due_soon_hours: int = Field(alias="taskDueSoonHours", ge=1, le=720)
+    escalation_team: str | None = Field(default=None, alias="escalationTeam", max_length=64)
+
+    @field_validator("escalation_team")
+    @classmethod
+    def normalize_escalation_team(cls, value: str | None) -> str | None:
+        normalized = value.strip() if value else ""
+        return normalized or None
 
 
 class CaseMitigationChecklistStep(BaseModel):
@@ -150,6 +295,19 @@ class CreateEvidenceRequest(BaseModel):
 async def broadcast(event: str, data: dict[str, Any]) -> None:
     for queue in tuple(_stream_clients):
         queue.put_nowait((event, data))
+
+
+def _can_deliver_sse_event(
+    event: str,
+    data: dict[str, Any],
+    actor: dict[str, Any],
+) -> bool:
+    recipient_sub = data.get("recipient_sub")
+    return (
+        event != "feed"
+        or not recipient_sub
+        or str(recipient_sub) == str(actor.get("sub", ""))
+    )
 
 
 def _now_iso() -> str:
@@ -279,6 +437,82 @@ def get_cases():
     return database.get_cases()
 
 
+@router.get("/case-tasks")
+def get_case_task_queue(
+    queue: Literal["all", "mine", "team", "due_soon", "overdue"] = "mine",
+    team: str | None = Query(default=None, max_length=64),
+    status: Literal[
+        "all", "open", "not_started", "in_progress", "blocked", "done"
+    ] = "open",
+    q: str = Query(default="", max_length=512),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0, le=10000),
+    actor: dict[str, Any] = Depends(require_analyst),
+):
+    return database.get_case_task_queue(
+        actor,
+        queue=queue,
+        team=team,
+        status=status,
+        query=q,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get("/case-sla/policy")
+def get_case_sla_policy(
+    actor: dict[str, Any] = Depends(require_analyst),
+):
+    policy = database.get_case_sla_policy()
+    try:
+        require_admin(actor)
+    except HTTPException as exc:
+        if exc.status_code != 403:
+            raise
+        policy["canEdit"] = False
+    else:
+        policy["canEdit"] = True
+    return policy
+
+
+@router.put("/case-sla/policy")
+def update_case_sla_policy(
+    body: CaseSlaPolicyUpdate,
+    actor: dict[str, Any] = Depends(require_admin),
+):
+    if body.escalation_team:
+        teams = database.get_case_assignees(actor)["teams"]
+        if body.escalation_team not in teams:
+            raise HTTPException(
+                status_code=422,
+                detail="Selected SLA escalation team is not available.",
+            )
+    policy = database.update_case_sla_policy(
+        case_target_hours=body.case_target_hours.model_dump(),
+        case_due_soon_hours=body.case_due_soon_hours,
+        task_due_soon_hours=body.task_due_soon_hours,
+        escalation_team=body.escalation_team,
+        actor=actor,
+    )
+    return {**policy, "canEdit": True}
+
+
+@router.get("/case-sla/notifications")
+def get_case_sla_notifications(
+    limit: int = Query(default=50, ge=1, le=200),
+    actor: dict[str, Any] = Depends(require_analyst),
+):
+    return database.get_case_sla_notifications(actor, limit=limit)
+
+
+@router.get("/cases/assignees")
+def get_case_assignees(
+    actor: dict[str, Any] = Depends(require_analyst),
+):
+    return database.get_case_assignees(actor)
+
+
 @router.get("/cases/{case_id}")
 def get_case(case_id: str):
     if not case_id.startswith("C-") or not case_id[2:].isdigit():
@@ -287,6 +521,72 @@ def get_case(case_id: str):
         if case["id"] == case_id:
             return case
     raise HTTPException(status_code=404, detail="not found")
+
+
+@router.get("/cases/{case_id}/tasks")
+def get_case_tasks(case_id: str):
+    tasks = database.get_case_tasks(case_id)
+    if tasks is None:
+        raise HTTPException(status_code=404, detail="not found")
+    return tasks
+
+
+@router.post("/cases/{case_id}/tasks", status_code=201)
+async def create_case_task(
+    case_id: str,
+    body: CreateCaseTaskRequest,
+    actor: dict[str, Any] = Depends(require_analyst),
+):
+    try:
+        task = database.create_case_task(
+            case_id,
+            title=body.title,
+            description=body.description,
+            due_at=body.due_at,
+            status=body.status,
+            assignment_type=body.assignment_type,
+            assignee_sub=body.assignee_sub,
+            team=body.team,
+            actor=actor,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if task is None:
+        raise HTTPException(status_code=404, detail="not found")
+    await broadcast("feed", {
+        "tag": "iris",
+        "level": "",
+        "text": f"Task added to case {case_id}: {task['title']}",
+        "ts": _now_iso(),
+    })
+    return task
+
+
+@router.patch("/cases/{case_id}/tasks/{task_id}")
+async def update_case_task(
+    case_id: str,
+    task_id: int,
+    body: UpdateCaseTaskRequest,
+    actor: dict[str, Any] = Depends(require_analyst),
+):
+    try:
+        task = database.update_case_task(
+            case_id,
+            task_id,
+            changes=body.model_dump(exclude_unset=True),
+            actor=actor,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if task is None:
+        raise HTTPException(status_code=404, detail="not found")
+    await broadcast("feed", {
+        "tag": "iris",
+        "level": "",
+        "text": f"Task updated on case {case_id}: {task['title']}",
+        "ts": _now_iso(),
+    })
+    return task
 
 
 @router.get("/incidents")
@@ -352,13 +652,19 @@ async def create_case(
     title = (body.title or "").strip()
     if not title:
         raise HTTPException(status_code=400, detail="title required")
-    case = database.create_case(
-        title,
-        body.severity,
-        actor,
-        summary=body.summary,
-        owner=body.owner.strip() if body.owner else None,
-    )
+    try:
+        case = database.create_case(
+            title,
+            body.severity,
+            actor,
+            summary=body.summary,
+            owner=body.owner.strip() if body.owner else None,
+            assignment_type=body.assignment_type,
+            assignee_sub=body.assignee_sub,
+            team=body.team,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     await broadcast("feed", {
         "tag": "iris", "level": "", "text": f"Case {case['id']} created: {title}", "ts": _now_iso()
     })
@@ -381,15 +687,47 @@ async def create_case_from_alerts(
             actor,
             summary=body.summary,
             owner=body.owner.strip() if body.owner else None,
+            assignment_type=body.assignment_type,
+            assignee_sub=body.assignee_sub,
+            team=body.team,
         )
     except database.CaseAlertConflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     if case is None:
         raise HTTPException(status_code=404, detail="one or more alerts not found")
     await broadcast("feed", {
         "tag": "iris",
         "level": "",
         "text": f"Case {case['id']} created from {len(body.alert_ids)} alerts",
+        "ts": _now_iso(),
+    })
+    return case
+
+
+@router.patch("/cases/{case_id}/assignment")
+async def assign_case(
+    case_id: str,
+    body: AssignCaseRequest,
+    actor: dict[str, Any] = Depends(require_analyst),
+):
+    try:
+        case = database.assign_case(
+            case_id,
+            actor,
+            assignment_type=body.assignment_type,
+            assignee_sub=body.assignee_sub,
+            team=body.team,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if case is None:
+        raise HTTPException(status_code=404, detail="not found")
+    await broadcast("feed", {
+        "tag": "iris",
+        "level": "",
+        "text": f"Case {case['id']} assigned to {case['owner']}",
         "ts": _now_iso(),
     })
     return case
@@ -844,7 +1182,7 @@ def toggle_integration(integration_id: str):
 
 
 @router.get("/stream")
-async def stream():
+async def stream(actor: dict[str, Any] = Depends(require_analyst)):
     async def events():
         import json
 
@@ -880,6 +1218,8 @@ async def stream():
                     if fresh_alerts:
                         last_alert_id = max(int(alert["id"]) for alert in fresh_alerts)
                     yield ": keep-alive\n\n"
+                    continue
+                if not _can_deliver_sse_event(event, data, actor):
                     continue
                 yield f"event: {event}\ndata: {json.dumps(data, separators=(',', ':'))}\n\n"
         finally:

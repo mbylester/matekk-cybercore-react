@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Link as RouterLink } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link as RouterLink, useSearchParams } from "react-router-dom";
 import { Alert, Grid, Chip, Drawer, Box, Typography, Button, Stack, TextField, MenuItem, Dialog, DialogTitle, DialogContent, DialogActions, Checkbox, IconButton, Divider, CircularProgress } from "@mui/material";
 import AddIcon from "@mui/icons-material/AddRounded";
 import DownloadIcon from "@mui/icons-material/DownloadRounded";
@@ -10,6 +10,7 @@ import CasesIcon from "@mui/icons-material/FolderOpenOutlined";
 import CriticalIcon from "@mui/icons-material/WarningAmberOutlined";
 import ActiveIcon from "@mui/icons-material/ManageSearchRounded";
 import ClosedIcon from "@mui/icons-material/TaskAltRounded";
+import RefreshIcon from "@mui/icons-material/RefreshRounded";
 import Layout from "../components/Layout.jsx";
 import CasesTable from "../components/CasesTable.jsx";
 import StatCard from "../components/StatCard.jsx";
@@ -22,9 +23,12 @@ import { getMitigationSteps, getMitreMitigationSteps, mitigationStatuses, MITIGA
 import { useToast } from "../context/Toast.jsx";
 import CaseEvidenceFiles from "../components/CaseEvidenceFiles.jsx";
 import CaseAlertEvidence from "../components/CaseAlertEvidence.jsx";
-import { getCaseSla } from "../lib/caseSla.js";
-
-const OWNERS = ["Tier 1 Analyst", "Tier 2 Analyst", "Threat Hunter", "Incident Responder"];
+import CaseAssigneeField from "../components/CaseAssigneeField.jsx";
+import CaseTasks from "../components/CaseTasks.jsx";
+import { DEFAULT_CASE_SLA_POLICY, getCaseSla } from "../lib/caseSla.js";
+import { matchesCaseSearch } from "../lib/caseSearch.js";
+import { getCaseAssignmentRequest, getCaseAssignmentValue, matchesCaseQueue } from "../lib/caseAssignment.js";
+import { getIdentity } from "../auth/keycloak.js";
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, character => ({
@@ -43,14 +47,22 @@ function reportDate(value) {
 }
 
 export default function Cases({ onOpenPalette }) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedCaseId = searchParams.get("case");
   const [cases, setCases] = useState([]);
+  const [casesLoading, setCasesLoading] = useState(true);
+  const [refreshingCases, setRefreshingCases] = useState(false);
+  const [assignmentDirectory, setAssignmentDirectory] = useState({ users: [], teams: [] });
+  const [assignmentDirectoryLoading, setAssignmentDirectoryLoading] = useState(true);
+  const [assignmentDirectoryError, setAssignmentDirectoryError] = useState("");
   const [selected, setSelected] = useState(null);
   const [query, setQuery] = useState("");
+  const [queueFilter, setQueueFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [slaFilter, setSlaFilter] = useState("all");
   const [clockNow, setClockNow] = useState(() => Date.now());
   const [createOpen, setCreateOpen] = useState(false);
-  const [draft, setDraft] = useState({ title: "", summary: "", severity: "medium", owner: "Tier 1 Analyst" });
+  const [draft, setDraft] = useState({ title: "", summary: "", severity: "medium", assignment: "team:Tier%201%20Analyst" });
   const [note, setNote] = useState("");
   const [history, setHistory] = useState([]);
   const [timelineFilter, setTimelineFilter] = useState("all");
@@ -67,13 +79,50 @@ export default function Cases({ onOpenPalette }) {
   const [alerts, setAlerts] = useState([]);
   const [coverage, setCoverage] = useState(null);
   const [coverageError, setCoverageError] = useState("");
+  const [slaPolicy, setSlaPolicy] = useState(DEFAULT_CASE_SLA_POLICY);
+  const [slaPolicyError, setSlaPolicyError] = useState("");
   const [recoveryConfirmOpen, setRecoveryConfirmOpen] = useState(false);
   const [alertToLink, setAlertToLink] = useState("");
   const attachmentInput = useRef(null);
   const { connected } = useLiveConnection();
   const toast = useToast();
+  const identity = getIdentity();
   const [severityFilter, setSeverityFilter] = useState("all");
   const linkedAlertIds = (selected?.alerts || []).map(alert => String(alert.id)).join(",");
+
+  const refreshCases = useCallback(async () => {
+    setRefreshingCases(true);
+    setLoadError("");
+    try {
+      setCases(await api.cases());
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "Could not load cases.");
+    } finally {
+      setCasesLoading(false);
+      setRefreshingCases(false);
+    }
+  }, []);
+
+  async function refreshCaseHistory(caseId) {
+    try {
+      setHistory(await api.getCaseHistory(caseId));
+      setHistoryError("");
+    } catch (error) {
+      setHistoryError(error instanceof Error ? error.message : "Could not load case history.");
+    }
+  }
+
+  const refreshAssignmentDirectory = useCallback(async () => {
+    setAssignmentDirectoryLoading(true);
+    setAssignmentDirectoryError("");
+    try {
+      setAssignmentDirectory(await api.caseAssignees());
+    } catch (error) {
+      setAssignmentDirectoryError(error instanceof Error ? error.message : "Could not load case assignees.");
+    } finally {
+      setAssignmentDirectoryLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     const timer = setInterval(() => setClockNow(Date.now()), 60000);
@@ -81,9 +130,24 @@ export default function Cases({ onOpenPalette }) {
   }, []);
 
   useEffect(() => {
-    api.cases()
-      .then(setCases)
-      .catch(error => setLoadError(error instanceof Error ? error.message : "Could not load cases."));
+    let active = true;
+    api.caseSlaPolicy()
+      .then(policy => {
+        if (!active) return;
+        setSlaPolicy(policy);
+        setSlaPolicyError("");
+      })
+      .catch(error => {
+        if (active) {
+          setSlaPolicyError(error instanceof Error ? error.message : "Could not load SLA policy.");
+        }
+      });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    refreshCases();
+    refreshAssignmentDirectory();
     api.alerts()
       .then(setAlerts)
       .catch(() => setAlerts([]));
@@ -92,7 +156,17 @@ export default function Cases({ onOpenPalette }) {
       .catch(error => setCoverageError(
         error instanceof Error ? error.message : "Could not load mapped ATT&CK rules."
       ));
-  }, []);
+  }, [refreshAssignmentDirectory, refreshCases]);
+
+  useEffect(() => {
+    if (!requestedCaseId || !cases.length) return;
+    const requestedCase = cases.find(item => item.id === requestedCaseId);
+    if (!requestedCase) return;
+    setSelected(requestedCase);
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("case");
+    setSearchParams(nextParams, { replace: true });
+  }, [cases, requestedCaseId, searchParams, setSearchParams]);
 
   useEffect(() => {
     if (!selected) {
@@ -142,8 +216,7 @@ export default function Cases({ onOpenPalette }) {
   }, [selected?.id, linkedAlertIds]);
 
   const filtered = useMemo(() => cases.filter(item => {
-    const searchable = `${item.id} ${item.title} ${item.owner}`.toLowerCase();
-    const sla = getCaseSla(item, clockNow);
+    const sla = getCaseSla(item, clockNow, slaPolicy);
     return (statusFilter === "all" || item.status === statusFilter)
       && (severityFilter === "all" || item.severity === severityFilter)
       && (slaFilter === "all"
@@ -151,8 +224,9 @@ export default function Cases({ onOpenPalette }) {
         || (slaFilter === "due_soon" && sla.dueSoon)
         || (slaFilter === "responded" && sla.state === "in_progress")
         || (slaFilter === "resolved" && sla.state === "resolved"))
-      && searchable.includes(query.trim().toLowerCase());
-  }), [cases, clockNow, query, severityFilter, slaFilter, statusFilter]);
+      && matchesCaseQueue(item, queueFilter, identity.sub)
+      && matchesCaseSearch(item, query);
+  }), [cases, clockNow, identity.sub, query, queueFilter, severityFilter, slaFilter, slaPolicy, statusFilter]);
   const ruleMappings = useMemo(() => {
     const mappings = new Map();
     for (const technique of coverage?.techniques || []) {
@@ -199,8 +273,19 @@ export default function Cases({ onOpenPalette }) {
     }));
     history.forEach(item => {
       const details = item.details || {};
-      const change = details.from !== undefined || details.to !== undefined ? `${details.from ?? "—"} → ${details.to ?? "—"}` : details.note || details.title || details.owner || "Recorded case activity";
-      push({ id: `case-history-${item.id}`, kind: "case", category: "analyst", title: item.action.replaceAll("_", " "), description: change, timestamp: item.createdAt, actor: item.actorUsername || "Analyst" });
+      const taskChanges = details.changes
+        ? Object.entries(details.changes)
+          .map(([field, change]) => `${field.replaceAll("_", " ")}: ${change.from ?? "—"} → ${change.to ?? "—"}`)
+          .join(" · ")
+        : "";
+      const change = taskChanges
+        || (details.from !== undefined || details.to !== undefined
+          ? `${details.from ?? "—"} → ${details.to ?? "—"}`
+          : details.task_id
+            ? `Task #${details.task_id}${details.title ? ` · ${details.title}` : ""}${details.assignee ? ` · ${details.assignee}` : ""}`
+            : details.note || details.title || details.owner || "Recorded case activity");
+      const isTaskActivity = item.action.startsWith("task_");
+      push({ id: `case-history-${item.id}`, kind: "case", category: isTaskActivity ? "tasks" : "analyst", title: item.action.replaceAll("_", " "), description: change, timestamp: item.createdAt, actor: item.actorUsername || "Analyst" });
     });
     Object.entries(alertHistory).forEach(([alertId, entries]) => entries.forEach(item => {
       const details = item.details || {};
@@ -327,6 +412,27 @@ export default function Cases({ onOpenPalette }) {
     }
   }
 
+  async function updateAssignment(value) {
+    if (!selected || saving) return;
+    setSaving(true);
+    try {
+      const updated = await api.assignCase(
+        selected.id,
+        getCaseAssignmentRequest(value)
+      );
+      setCases(previous => previous.map(item => item.id === updated.id ? updated : item));
+      setSelected(updated);
+      api.getCaseHistory(updated.id)
+        .then(setHistory)
+        .catch(error => setHistoryError(error instanceof Error ? error.message : "Could not load case history."));
+      toast(`Case assigned to ${updated.owner}`);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Could not update case assignment", { severity: "error" });
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function addEvidence() {
     if (!selected || !evidenceDraft.title.trim() || !evidenceDraft.uri.trim() || saving) return;
     setSaving(true);
@@ -399,18 +505,20 @@ export default function Cases({ onOpenPalette }) {
     if (!draft.title.trim() || saving) return;
     setSaving(true);
     try {
+      const { assignment, ...caseDetails } = draft;
       const created = await api.createCase({
-        ...draft,
+        ...caseDetails,
+        ...getCaseAssignmentRequest(assignment),
         title: draft.title.trim(),
         summary: draft.summary.trim() || draft.title.trim()
       });
       setCases(prev => [created, ...prev]);
       setSelected(created);
       setCreateOpen(false);
-      setDraft({ title: "", summary: "", severity: "medium", owner: "Tier 1 Analyst" });
+      setDraft({ title: "", summary: "", severity: "medium", assignment: "team:Tier%201%20Analyst" });
       toast(`${created.id} created`);
-    } catch {
-      toast("Could not create case", { severity: "error" });
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Could not create case", { severity: "error" });
     } finally {
       setSaving(false);
     }
@@ -454,7 +562,7 @@ export default function Cases({ onOpenPalette }) {
       const rows = (items, columns, emptyMessage, renderRow) => items.length
         ? items.map(renderRow).join("")
         : `<tr><td colspan="${columns}" class="empty">${escapeHtml(emptyMessage)}</td></tr>`;
-      const reportSla = getCaseSla(selected);
+      const reportSla = getCaseSla(selected, Date.now(), slaPolicy);
       const json = value => escapeHtml(JSON.stringify(value ?? {}, null, 2));
       const alertTime = alert => alert.time || alert.ts || alert.createdAt || "Not recorded";
       const prettyAction = value => String(value || "activity").replaceAll("_", " ");
@@ -562,23 +670,38 @@ export default function Cases({ onOpenPalette }) {
   const criticalCases = openCases.filter(item => item.severity === "critical" || item.severity === "high");
   const investigating = cases.filter(item => item.status === "investigating");
   const closedCases = cases.filter(item => ["closed", "recovered"].includes(item.status));
-  const overdueCases = openCases.filter(item => getCaseSla(item, clockNow).overdue);
+  const overdueCases = openCases.filter(item => getCaseSla(item, clockNow, slaPolicy).overdue);
+  const dueSoonLabel = `Due within ${slaPolicy.caseDueSoonHours || 1}h`;
 
   return (
     <Layout title="Cases" subtitle="Incident case management — mirrors an IRIS-style workflow"
       connected={connected} onOpenPalette={onOpenPalette}
-      topRight={<Button size="small" variant="contained" startIcon={<AddIcon />} onClick={() => setCreateOpen(true)}>New case</Button>}
+      topRight={(
+        <Stack direction="row" gap={1}>
+          <Button
+            size="small"
+            onClick={() => { refreshCases(); refreshAssignmentDirectory(); }}
+            disabled={refreshingCases || assignmentDirectoryLoading}
+            startIcon={refreshingCases || assignmentDirectoryLoading ? <CircularProgress size={14} /> : <RefreshIcon />}
+          >
+            Refresh
+          </Button>
+          <Button size="small" variant="contained" startIcon={<AddIcon />} onClick={() => setCreateOpen(true)}>New case</Button>
+        </Stack>
+      )}
     >
       <Grid container spacing={1.5} sx={{ mb: 2.5 }}>
-        <Grid item xs={6} md={3}><StatCard label="Open cases" value={openCases.length} hint="active response queue" icon={<CasesIcon sx={{ fontSize: 16 }} />} tone={colors.accent} /></Grid>
-        <Grid item xs={6} md={3}><StatCard label="High priority" value={criticalCases.length} hint="critical and high severity" icon={<CriticalIcon sx={{ fontSize: 16 }} />} tone={colors.crit} /></Grid>
-        <Grid item xs={6} md={3}><StatCard label="Investigating" value={investigating.length} hint="actively being worked" icon={<ActiveIcon sx={{ fontSize: 16 }} />} tone={colors.warn} /></Grid>
-        <Grid item xs={6} md={3}><StatCard label="Overdue response" value={overdueCases.length} hint="open cases past suggested target" icon={<CriticalIcon sx={{ fontSize: 16 }} />} tone={overdueCases.length ? colors.crit : colors.ok} /></Grid>
+        <Grid item xs={6} md={3}><StatCard source="live" label="Open cases" value={openCases.length} hint="active response queue" icon={<CasesIcon sx={{ fontSize: 16 }} />} tone={colors.accent} /></Grid>
+        <Grid item xs={6} md={3}><StatCard source="live" label="High priority" value={criticalCases.length} hint="critical and high severity" icon={<CriticalIcon sx={{ fontSize: 16 }} />} tone={colors.crit} /></Grid>
+        <Grid item xs={6} md={3}><StatCard source="live" label="Investigating" value={investigating.length} hint="actively being worked" icon={<ActiveIcon sx={{ fontSize: 16 }} />} tone={colors.warn} /></Grid>
+        <Grid item xs={6} md={3}><StatCard source="live" label="Overdue response" value={overdueCases.length} hint="open cases past suggested target" icon={<CriticalIcon sx={{ fontSize: 16 }} />} tone={overdueCases.length ? colors.crit : colors.ok} /></Grid>
       </Grid>
       {loadError && <Typography role="alert" sx={{ color: colors.crit, mb: 1.5 }}>{loadError}</Typography>}
-      <Panel title="Case Queue" meta={`${filtered.length} of ${cases.length} cases`}>
+      {slaPolicyError && <Alert severity="warning" sx={{ mb: 1.5 }} role="alert">SLA policy could not be loaded: {slaPolicyError}. Showing default targets.</Alert>}
+      {assignmentDirectoryError && <Alert severity="warning" sx={{ mb: 1.5 }} role="alert">Analyst and team assignments are unavailable: {assignmentDirectoryError}. Refresh to try again.</Alert>}
+      <Panel source="live" title="Case Queue" meta={casesLoading && !cases.length ? "Loading cases…" : `${filtered.length} of ${cases.length} cases`}>
         <Stack direction={{ xs: "column", md: "row" }} gap={1.2} sx={{ mb: 1.5 }}>
-          <TextField size="small" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search case, title or owner" inputProps={{ "aria-label": "Search cases" }} sx={{ flex: 1 }} />
+          <TextField size="small" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search cases, hosts, IPs, rules or ATT&CK IDs" inputProps={{ "aria-label": "Search cases, hosts, IP addresses, rules, or ATT&CK IDs" }} sx={{ flex: 1 }} />
           <TextField select size="small" label="Status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)} sx={{ minWidth: { xs: "100%", md: 180 } }}>
             {["all", "open", "investigating", "recovered", "closed"].map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value === "all" ? "All statuses" : value === "recovered" ? "Fully recovered" : value}</MenuItem>)}
           </TextField>
@@ -586,14 +709,45 @@ export default function Cases({ onOpenPalette }) {
             {["all", "critical", "high", "medium", "low"].map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value === "all" ? "All severities" : value}</MenuItem>)}
           </TextField>
           <TextField select size="small" label="Response SLA" value={slaFilter} onChange={event => setSlaFilter(event.target.value)} sx={{ minWidth: { xs: "100%", md: 190 } }}>
-            {[ ["all", "All response states"], ["overdue", "Overdue"], ["due_soon", "Due within 1 hour"], ["responded", "Response recorded"], ["resolved", "Resolved"] ].map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}
+            {[ ["all", "All response states"], ["overdue", "Overdue"], ["due_soon", dueSoonLabel], ["responded", "Response recorded"], ["resolved", "Resolved"] ].map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}
           </TextField>
         </Stack>
+        <TextField
+          select
+          size="small"
+          label="Ownership queue"
+          value={queueFilter}
+          onChange={event => setQueueFilter(event.target.value)}
+          sx={{ width: { xs: "100%", md: 270 }, mb: 1.5 }}
+        >
+          <MenuItem value="all">All cases</MenuItem>
+          <MenuItem value="mine">Mine · {identity.username}</MenuItem>
+          <MenuItem value="unassigned">Unassigned</MenuItem>
+          {assignmentDirectory.teams.map(team => (
+            <MenuItem key={team} value={`team:${encodeURIComponent(team)}`}>{team} queue</MenuItem>
+          ))}
+        </TextField>
         <Alert severity="info" sx={{ mb: 1.2, py: 0, "& .MuiAlert-message": { fontSize: 11.5 } }}>
           Suggested first-response targets: Critical 1h · High 4h · Medium 24h · Low 72h. Marking a case Investigating records a response; these targets do not trigger automatic escalation.
         </Alert>
-        <Box sx={{ overflowX: "auto" }}><Box sx={{ minWidth: 1120 }}><CasesTable data={filtered} onRowClick={setSelected} now={clockNow} /></Box></Box>
-        {!filtered.length && <Typography sx={{ py: 2, fontSize: 13, textAlign: "center", color: colors.textFaint }}>No cases match the current filters.</Typography>}
+        {casesLoading && !cases.length ? (
+          <Stack direction="row" gap={1} alignItems="center" justifyContent="center" sx={{ py: 3 }}>
+            <CircularProgress size={18} />
+            <Typography sx={{ fontSize: 13, color: colors.textFaint }}>Loading cases…</Typography>
+          </Stack>
+        ) : filtered.length ? (
+          <Box sx={{ overflowX: "auto" }}><Box sx={{ minWidth: 1120 }}><CasesTable data={filtered} onRowClick={setSelected} now={clockNow} slaPolicy={slaPolicy} /></Box></Box>
+        ) : cases.length ? (
+          <Typography sx={{ py: 2, fontSize: 13, textAlign: "center", color: colors.textFaint }}>No cases match the current filters.</Typography>
+        ) : !loadError ? (
+          <Stack gap={1} alignItems="center" sx={{ py: 3 }}>
+            <Typography sx={{ fontSize: 15, fontWeight: 700 }}>No cases have been recorded yet</Typography>
+            <Typography sx={{ fontSize: 12, color: colors.textFaint, textAlign: "center" }}>
+              Create a case here, or create one from selected alerts to keep SIEM evidence linked to the investigation.
+            </Typography>
+            <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={() => setCreateOpen(true)}>Create your first case</Button>
+          </Stack>
+        ) : null}
       </Panel>
 
       <Drawer anchor="right" open={!!selected} onClose={() => setSelected(null)}
@@ -622,9 +776,15 @@ export default function Cases({ onOpenPalette }) {
               sx={{ mb: 2 }}
             />
             <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1.8, mb: 3 }}>
-              <TextField select size="small" label="Owner" value={selected.owner} onChange={event => updateSelected({ owner: event.target.value })} disabled={saving}>
-                {[...new Set([...OWNERS, selected.owner])].map(owner => <MenuItem key={owner} value={owner}>{owner}</MenuItem>)}
-              </TextField>
+              <CaseAssigneeField
+                label="Assigned to"
+                value={getCaseAssignmentValue(selected)}
+                onChange={updateAssignment}
+                users={assignmentDirectory.users}
+                teams={assignmentDirectory.teams}
+                currentUserSub={identity.sub}
+                disabled={saving || assignmentDirectoryLoading || Boolean(assignmentDirectoryError)}
+              />
               <Box><Typography sx={{ fontSize: 10.5, color: colors.textFaint, fontWeight: 700, mb: 0.4 }}>OPENED</Typography><Typography sx={{ fontSize: 13 }}>{selected.openedAt ? new Date(selected.openedAt).toLocaleString() : selected.opened}</Typography></Box>
             </Box>
             <TextField select fullWidth size="small" label="Severity" value={selected.severity} onChange={event => updateSelected({ severity: event.target.value })} disabled={saving} sx={{ mb: 2 }}>
@@ -645,7 +805,15 @@ export default function Cases({ onOpenPalette }) {
               disabled={saving}
               sx={{ mb: 2 }}
             />
-            <Divider sx={{ mb: 1.5, borderColor: colors.panelBorder }} />
+            <CaseTasks
+              key={selected.id}
+              caseId={selected.id}
+              users={assignmentDirectory.users}
+              teams={assignmentDirectory.teams}
+              currentUserSub={identity.sub}
+              assignmentDisabled={assignmentDirectoryLoading || Boolean(assignmentDirectoryError)}
+              onChanged={() => refreshCaseHistory(selected.id)}
+            />
             <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 0.8 }}>
               <Typography sx={{ fontSize: 11, letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700 }}>INVESTIGATION TIMELINE</Typography>
               <Chip size="small" variant="outlined" label={`${visibleTimeline.length} / ${timeline.length} shown`} />
@@ -653,7 +821,7 @@ export default function Cases({ onOpenPalette }) {
             <Typography sx={{ fontSize: 11, color: colors.textFaint, mb: 1 }}>Recorded detections, case changes, analyst notes, and evidence in time order.</Typography>
             <Stack direction={{ xs: "column", sm: "row" }} gap={0.8} sx={{ mb: 1.2 }}>
               <TextField select size="small" label="Activity type" value={timelineFilter} onChange={event => setTimelineFilter(event.target.value)} sx={{ minWidth: 145 }}>
-                {[["all", "All activity"], ["alerts", "Alerts"], ["analyst", "Analyst actions"], ["notes", "Notes"], ["evidence", "Evidence"]].map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}
+                {[["all", "All activity"], ["alerts", "Alerts"], ["analyst", "Analyst actions"], ["tasks", "Tasks"], ["notes", "Notes"], ["evidence", "Evidence"]].map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}
               </TextField>
               <TextField size="small" value={timelineQuery} onChange={event => setTimelineQuery(event.target.value)} placeholder="Search this timeline" inputProps={{ "aria-label": "Search this case timeline" }} fullWidth />
             </Stack>
@@ -887,14 +1055,20 @@ export default function Cases({ onOpenPalette }) {
             <TextField select label="Severity" value={draft.severity} onChange={event => setDraft(prev => ({ ...prev, severity: event.target.value }))}>
               {["low", "medium", "high", "critical"].map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value}</MenuItem>)}
             </TextField>
-            <TextField select label="Owner" value={draft.owner} onChange={event => setDraft(prev => ({ ...prev, owner: event.target.value }))}>
-              {OWNERS.map(owner => <MenuItem key={owner} value={owner}>{owner}</MenuItem>)}
-            </TextField>
+            <CaseAssigneeField
+              label="Assign to"
+              value={draft.assignment}
+              onChange={assignment => setDraft(prev => ({ ...prev, assignment }))}
+              users={assignmentDirectory.users}
+              teams={assignmentDirectory.teams}
+              currentUserSub={identity.sub}
+              disabled={assignmentDirectoryLoading || Boolean(assignmentDirectoryError)}
+            />
           </Stack>
         </DialogContent>
         <DialogActions sx={{ p: 2 }}>
           <Button onClick={() => setCreateOpen(false)}>Cancel</Button>
-          <Button variant="contained" disabled={!draft.title.trim() || saving} onClick={createCase}>Create case</Button>
+          <Button variant="contained" disabled={!draft.title.trim() || saving || assignmentDirectoryLoading || Boolean(assignmentDirectoryError)} onClick={createCase}>Create case</Button>
         </DialogActions>
       </Dialog>
       <Dialog open={recoveryConfirmOpen} onClose={() => !saving && setRecoveryConfirmOpen(false)} fullWidth maxWidth="xs">

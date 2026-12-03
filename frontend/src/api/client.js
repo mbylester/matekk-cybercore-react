@@ -115,6 +115,21 @@ export const api = {
   entity: (v) => get(`/entity/${encodeURIComponent(v)}`),
   createCase: (body) => post("/cases", body),
   createCaseFromAlerts: (body) => post("/cases/from-alerts", body),
+  caseAssignees: () => get("/cases/assignees", { cache: "no-store" }),
+  assignCase: (id, body) => patch(`/cases/${encodeURIComponent(id)}/assignment`, body),
+  caseSlaPolicy: () => get("/case-sla/policy", { cache: "no-store" }),
+  updateCaseSlaPolicy: body => put("/case-sla/policy", body),
+  caseSlaNotifications: (limit = 50) =>
+    get(`/case-sla/notifications?limit=${limit}`, { cache: "no-store" }),
+  caseTaskQueue: (params = {}) => {
+    const query = new URLSearchParams(
+      Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== "")
+    ).toString();
+    return get(`/case-tasks${query ? `?${query}` : ""}`, { cache: "no-store" });
+  },
+  caseTasks: (id) => get(`/cases/${encodeURIComponent(id)}/tasks`, { cache: "no-store" }),
+  createCaseTask: (id, body) => post(`/cases/${encodeURIComponent(id)}/tasks`, body),
+  updateCaseTask: (id, taskId, body) => patch(`/cases/${encodeURIComponent(id)}/tasks/${taskId}`, body),
   updateCase: (id, body) => patch(`/cases/${id}`, body),
   addCaseEvidence: (id, body) => post(`/cases/${id}/evidence`, body),
   caseEvidenceFiles: async (id) => (await get(`/cases/${encodeURIComponent(id)}/evidence-files`)).files,

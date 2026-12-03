@@ -45,7 +45,8 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 | Overview | **Threat Map** | Global attack map with animated arcs, top origins, attack types, plus a network topology tab and defense-stack coverage |
 | Investigation | **Alerts** | Filterable PostgreSQL detections with analyst workflow, advanced severity/status/source/host/IP/rule/time filters, structured evidence, investigation exports, and atomic case creation from up to 50 selected alerts |
 | Investigation | **Detection Agents** | PostgreSQL-backed agent status and rule-based detection alerts |
-| Investigation | **Cases** | PostgreSQL-backed cases with status/owner history, linked alerts, notes, evidence references, and Keycloak-attributed audit history |
+| Investigation | **Cases** | PostgreSQL-backed cases with status/owner history, linked alerts, notes, evidence references, Keycloak-attributed audit history, and configurable response SLA escalations |
+| Investigation | **Task Queue** | Cross-case analyst/team queues for investigation tasks, with due-soon and overdue SLA notifications |
 | Investigation | **Search (SIEM)** | Time-bounded literal-text and structured-filter search over retained PostgreSQL events and detection alerts |
 | Intelligence | **MITRE ATT&CK** | Complete Enterprise v14.1 inventory of 625 techniques across 14 tactics, with filters for tactic and rule/test/telemetry evidence; independent evaluation status is shown separately |
 | Intelligence | **Threat Intel** | IOC watchlist (IP, domain, hash, URL) with reputation score, verdict, source, tags, type filter and text search |

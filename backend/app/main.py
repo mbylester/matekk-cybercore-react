@@ -17,6 +17,7 @@ from .core.config import (
     CORS_ALLOW_ORIGINS,
     EVENT_RETENTION_DAYS,
     METRICS_TOKEN,
+    SLA_ESCALATION_SCAN_SECONDS,
     SIMULATED_ATTACKS_ENABLED,
 )
 from .core.observability import (
@@ -222,6 +223,27 @@ async def _soar_expiry_loop():
         await asyncio.sleep(30)
 
 
+async def _case_sla_escalation_loop():
+    while True:
+        try:
+            notifications = await asyncio.to_thread(
+                database.run_case_sla_escalations
+            )
+            for notification in notifications:
+                await broadcast("feed", {
+                    "tag": "SLA",
+                    "level": notification["severity"],
+                    "text": notification["message"],
+                    "notification_id": notification["notificationKey"],
+                    "recipient_sub": notification["recipientSub"],
+                    "recipient_team": notification["recipientTeam"],
+                    "ts": notification["createdAt"],
+                })
+        except Exception:
+            logger.exception("Case and task SLA escalation scan failed")
+        await asyncio.sleep(SLA_ESCALATION_SCAN_SECONDS)
+
+
 async def _source_health_monitor_loop():
     try:
         interval = int(os.getenv("DETECTION_SOURCE_HEALTH_INTERVAL_SECONDS", "60"))
@@ -262,6 +284,7 @@ async def lifespan(_app: FastAPI):
         asyncio.create_task(_evidence_retention_scheduler()),
         asyncio.create_task(_soar_worker_loop()),
         asyncio.create_task(_soar_expiry_loop()),
+        asyncio.create_task(_case_sla_escalation_loop()),
         asyncio.create_task(_source_health_monitor_loop()),
     ]
     if SIMULATED_ATTACKS_ENABLED:

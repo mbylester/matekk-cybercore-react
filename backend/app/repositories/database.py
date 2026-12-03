@@ -42,8 +42,8 @@ from ..core.config import (
 )
 from ..core.identity_directory import get_keycloak_assignment_directory
 from ..models.database_models import (
-    Agent, ApplicationState, AuditLog, Base, Case, CaseEvidence, CaseNote, CaseSlaNotification, CaseTask,
-    DetectionAlert, DetectionIncident, DetectionRuleState,
+    Agent, ApplicationState, AuditLog, Base, Case, CaseClosureReview, CaseDetectionFeedback, CaseDetectionFeedbackAction, CaseEvidence, CaseNote, CaseSlaNotification, CaseTask,
+    CaseTaskDetectionFollowUp, DetectionAlert, DetectionEvaluationRun, DetectionIncident, DetectionRuleState,
     DetectionRuleStateHistory, EntityRiskState, IngestedEvent,
     ProcessedQueueMessage, SoarExecution, SoarWorkflow, ThreatIntelFeedState,
     ThreatIntelIndicator, ThreatIntelLookup,
@@ -311,6 +311,7 @@ def _serialize_case(case: Case) -> dict:
         "openedAt": opened.isoformat(),
         "opened": opened.date().isoformat(),
         "recoveryChecklist": case.recovery_checklist or [],
+        "closureReview": _serialize_case_closure_review(case.closure_review),
         "notes": [
             {
                 "text": note.content,
@@ -342,6 +343,24 @@ def _serialize_case(case: Case) -> dict:
                 reverse=True,
             )
         ],
+    }
+
+
+def _serialize_case_closure_review(
+    review: Optional[CaseClosureReview],
+) -> Optional[dict[str, Any]]:
+    if review is None:
+        return None
+    return {
+        "outcome": review.outcome,
+        "rootCause": review.root_cause,
+        "impact": review.impact,
+        "resolution": review.resolution,
+        "lessonsLearned": review.lessons_learned,
+        "updatedAt": _as_utc(review.updated_at).isoformat() if review.updated_at else None,
+        "updatedBy": review.updated_by_username,
+        "closedAt": _as_utc(review.closed_at).isoformat() if review.closed_at else None,
+        "closedBy": review.closed_by_username,
     }
 
 
@@ -1790,6 +1809,144 @@ def create_case_from_alerts(
         return _serialize_case(saved)
 
 
+def _save_case_closure_review(
+    session,
+    case: Case,
+    actor: dict[str, Any],
+    values: dict[str, Any],
+) -> Optional[CaseClosureReview]:
+    fields = {
+        "outcome": "outcome",
+        "root_cause": "root_cause",
+        "impact": "impact",
+        "resolution": "resolution",
+        "lessons_learned": "lessons_learned",
+    }
+    review = case.closure_review
+    changes = {}
+    for field in fields:
+        if field not in values:
+            continue
+        value = values[field]
+        if isinstance(value, str):
+            value = value.strip() or None
+        if review is None or getattr(review, field) != value:
+            changes[field] = value
+    if not changes:
+        return review
+
+    username = str(
+        actor.get("preferred_username") or actor.get("name") or actor["sub"]
+    )
+    if review is None:
+        review = CaseClosureReview(case_id=case.id)
+        case.closure_review = review
+        session.add(review)
+    for field, value in changes.items():
+        setattr(review, field, value)
+    review.updated_at = datetime.now(timezone.utc)
+    review.updated_by_sub = str(actor["sub"])
+    review.updated_by_username = username
+    _record_audit(
+        session,
+        "case",
+        f"C-{case.id:03d}",
+        "closure_review_updated",
+        actor,
+        {
+            "fields_changed": sorted(changes),
+            "outcome": review.outcome,
+        },
+    )
+    return review
+
+
+def _validate_case_closure_review(review: Optional[CaseClosureReview]) -> None:
+    if review is None or not review.outcome or not (review.resolution or "").strip():
+        raise ValueError(
+            "Record a closure outcome and resolution before closing the case."
+        )
+
+
+def _record_case_closure(
+    review: CaseClosureReview,
+    actor: dict[str, Any],
+) -> None:
+    now = datetime.now(timezone.utc)
+    username = str(
+        actor.get("preferred_username") or actor.get("name") or actor["sub"]
+    )
+    review.closed_at = now
+    review.closed_by_sub = str(actor["sub"])
+    review.closed_by_username = username
+    review.updated_at = now
+    review.updated_by_sub = str(actor["sub"])
+    review.updated_by_username = username
+
+
+def _record_case_detection_feedback(
+    session,
+    case: Case,
+    review: CaseClosureReview,
+    actor: dict[str, Any],
+) -> None:
+    alerts = session.scalars(
+        select(DetectionAlert).where(
+            DetectionAlert.case_id == case.id,
+            DetectionAlert.synthetic.is_(False),
+        )
+    ).all()
+    alert_ids = sorted(alert.id for alert in alerts)
+    rule_ids = sorted({alert.rule_id for alert in alerts if alert.rule_id is not None})
+    technique_ids = sorted({
+        alert.mitre_technique.strip().upper()
+        for alert in alerts
+        if alert.mitre_technique
+        and re.fullmatch(r"[A-Z]\d{4}(?:\.\d{3})?", alert.mitre_technique.strip().upper())
+    })
+    mapped_alerts = {
+        alert.id
+        for alert in alerts
+        if alert.mitre_technique
+        and re.fullmatch(r"[A-Z]\d{4}(?:\.\d{3})?", alert.mitre_technique.strip().upper())
+    }
+    username = str(
+        actor.get("preferred_username") or actor.get("name") or actor["sub"]
+    )
+    feedback = CaseDetectionFeedback(
+        case_id=case.id,
+        case_title=case.title,
+        closed_at=review.closed_at,
+        outcome=review.outcome,
+        root_cause=review.root_cause,
+        impact=review.impact,
+        resolution=review.resolution or "",
+        lessons_learned=review.lessons_learned,
+        alert_ids=alert_ids,
+        rule_ids=rule_ids,
+        technique_ids=technique_ids,
+        unmapped_alert_ids=sorted(set(alert_ids) - mapped_alerts),
+        submitted_by_sub=str(actor["sub"]),
+        submitted_by_username=username,
+    )
+    session.add(feedback)
+    session.flush()
+    _record_audit(
+        session,
+        "case_detection_feedback",
+        str(feedback.id),
+        "case_closure_queued_for_detection_review",
+        actor,
+        {
+            "case_id": case.id,
+            "closure_at": review.closed_at.isoformat(),
+            "outcome": review.outcome,
+            "alert_ids": alert_ids,
+            "technique_ids": technique_ids,
+        },
+    )
+
+
 def update_case(
     case_id: str,
     actor: dict[str, Any],
@@ -1799,6 +1956,7 @@ def update_case(
     title: Optional[str] = None,
     severity: Optional[str] = None,
     summary: Optional[str] = None,
+    closure_review: Optional[dict[str, Any]] = None,
 ) -> Optional[dict]:
     number = _case_number(case_id)
     if number is None:
@@ -1808,6 +1966,9 @@ def update_case(
         case = session.get(Case, number)
         if case is None:
             return None
+
+        if closure_review is not None:
+            _save_case_closure_review(session, case, actor, closure_review)
 
         if title is not None and title.strip():
             next_title = title.strip()
@@ -1848,15 +2009,25 @@ def update_case(
                     {},
                 )
         if status is not None and status != case.status:
+            closure = None
+            if status == "closed":
+                closure = case.closure_review
+                _validate_case_closure_review(closure)
+                _record_case_closure(closure, actor)
+                _record_case_detection_feedback(session, case, closure, actor)
             previous_status = case.status
             case.status = status
+            status_details = {"from": previous_status, "to": status}
+            if closure is not None:
+                status_details["closure_outcome"] = closure.outcome
+                status_details["closed_at"] = closure.closed_at.isoformat()
             _record_audit(
                 session,
                 "case",
                 f"C-{case.id:03d}",
                 "status_changed",
                 actor,
-                {"from": previous_status, "to": status},
+                status_details,
             )
         if owner is not None and owner.strip():
             next_owner = owner.strip()
@@ -1980,6 +2151,27 @@ def _serialize_case_task(task: CaseTask) -> dict:
         "createdAt": created_at.isoformat(),
         "updatedAt": updated_at.isoformat(),
         "createdBy": task.created_by_username,
+        "detectionFollowUp": _serialize_case_task_detection_follow_up(
+            task.detection_follow_up
+        ),
+    }
+
+
+def _serialize_case_task_detection_follow_up(
+    follow_up: Optional[CaseTaskDetectionFollowUp],
+) -> Optional[dict[str, Any]]:
+    if follow_up is None:
+        return None
+    return {
+        "techniqueIds": follow_up.technique_ids or [],
+        "validationRunId": follow_up.validation_run_id,
+        "reviewNote": follow_up.review_note,
+        "reviewedBy": follow_up.reviewed_by_username,
+        "reviewedAt": (
+            _as_utc(follow_up.reviewed_at).isoformat()
+            if follow_up.reviewed_at
+            else None
+        ),
     }
 
 
@@ -1992,6 +2184,7 @@ def get_case_tasks(case_id: str) -> Optional[list[dict]]:
             return None
         tasks = session.scalars(
             select(CaseTask)
+            .options(selectinload(CaseTask.detection_follow_up))
             .where(CaseTask.case_id == number)
             .order_by(CaseTask.due_at.is_(None), CaseTask.due_at, CaseTask.id)
         ).all()
@@ -2120,7 +2313,7 @@ def _append_sla_candidate(
 def run_case_sla_escalations(
     now: Optional[datetime] = None,
 ) -> list[dict[str, Any]]:
-    """Persist each due-soon and overdue transition once, with a case audit entry."""
+    """Persist each case, task, and detection-action SLA transition once."""
     current_time = _as_utc(now or datetime.now(timezone.utc))
     policy = get_case_sla_policy()
     notifications: list[dict[str, Any]] = []
@@ -2135,6 +2328,21 @@ def run_case_sla_escalations(
                 CaseTask.status != "done",
                 Case.status.notin_(("closed", "recovered")),
                 CaseTask.due_at.is_not(None),
+            )
+        ).all()
+        actions = session.execute(
+            select(CaseDetectionFeedbackAction, CaseDetectionFeedback, Case)
+            .join(
+                CaseDetectionFeedback,
+                CaseDetectionFeedback.id == CaseDetectionFeedbackAction.feedback_id,
+            )
+            .join(Case, Case.id == CaseDetectionFeedback.case_id)
+            .where(
+                CaseDetectionFeedback.review_status == "reviewed",
+                CaseDetectionFeedbackAction.action_status.in_(
+                    ("open", "in_progress", "blocked")
+                ),
+                CaseDetectionFeedbackAction.action_due_at.is_not(None),
             )
         ).all()
 
@@ -2212,6 +2420,67 @@ def run_case_sla_escalations(
                 "recipient_team": recipient_team,
                 "due_at": due_at,
             }, "task", task.id, policy)
+
+        for action, feedback, case in actions:
+            if action.action_due_at is None:
+                continue
+            due_at = _as_utc(action.action_due_at)
+            remaining = due_at - current_time
+            if remaining <= timedelta(0):
+                kind = "overdue"
+                severity = "crit"
+                status_text = "improvement action is overdue"
+            elif remaining <= timedelta(hours=policy["taskDueSoonHours"]):
+                kind = "due_soon"
+                severity = "warn"
+                status_text = (
+                    "improvement action is due within "
+                    f"{policy['taskDueSoonHours']}h"
+                )
+            else:
+                continue
+            case_id = f"C-{case.id:03d}"
+            recipient_sub, recipient_team = _sla_recipient(
+                assignee_sub=action.action_owner_sub,
+                assignee=action.action_owner_username,
+            )
+            if recipient_sub is None and recipient_team is None:
+                continue
+            assigned_to = (
+                action.action_owner_username
+                or action.action_owner_sub
+                or recipient_team
+            )
+            action_label = action.disposition.replace("_", " ")
+            action_description = (
+                f"improvement action #{feedback.id} ({action_label})"
+            )
+            message = (
+                f"{case_id} - {feedback.case_title}: {action_description} "
+                f"{status_text} (assigned to {assigned_to})."
+            )
+            _append_sla_candidate(candidates, {
+                "notification_key": _sla_notification_key(
+                    "case_detection_action",
+                    feedback.id,
+                    kind,
+                    due_at,
+                    recipient_sub,
+                    recipient_team,
+                ),
+                "case_id": case.id,
+                "task_id": None,
+                "kind": kind,
+                "severity": severity,
+                "title": (
+                    f"{case_id} action #{feedback.id} "
+                    f"{kind.replace('_', ' ')}"
+                ),
+                "message": message,
+                "recipient_sub": recipient_sub,
+                "recipient_team": recipient_team,
+                "due_at": due_at,
+            }, "case_detection_action", feedback.id, policy)
 
         insert = (
             postgresql_insert
@@ -2388,6 +2657,7 @@ def get_case_task_queue(
         }
         rows = session.execute(
             select(CaseTask, Case)
+            .options(selectinload(CaseTask.detection_follow_up))
             .join(Case, Case.id == CaseTask.case_id)
             .where(*conditions)
             .order_by(
@@ -2423,10 +2693,15 @@ def create_case_task(
     assignee_sub: Optional[str],
     team: Optional[str],
     actor: dict[str, Any],
+    detection_follow_up: bool = False,
+    detection_technique_ids: Optional[list[str]] = None,
 ) -> Optional[dict]:
     number = _case_number(case_id)
     if number is None:
         return None
+    if detection_follow_up and status == "done":
+        raise ValueError("A detection follow-up task cannot be completed without validation evidence.")
+
     assignee, assignee_sub = resolve_case_assignment(
         actor,
         assignment_type=assignment_type,
@@ -2450,6 +2725,10 @@ def create_case_task(
             created_by_sub=str(actor["sub"]),
             created_by_username=username,
         )
+        if detection_follow_up:
+            task.detection_follow_up = CaseTaskDetectionFollowUp(
+                technique_ids=list(dict.fromkeys(detection_technique_ids or []))
+            )
         session.add(task)
         session.flush()
         _record_audit(
@@ -2465,10 +2744,39 @@ def create_case_task(
                 "assignee_sub": task.assignee_sub,
                 "status": task.status,
                 "due_at": task.due_at.isoformat() if task.due_at else None,
+                "detection_follow_up": detection_follow_up,
+                "detection_technique_ids": detection_technique_ids or [],
             },
         )
         session.commit()
         return _serialize_case_task(task)
+
+
+def _validate_case_task_detection_follow_up(
+    session,
+    follow_up: CaseTaskDetectionFollowUp,
+) -> None:
+    if follow_up.validation_run_id is None:
+        raise ValueError("Link a verified detection evaluation run before completing this task.")
+    if not (follow_up.review_note or "").strip() or len(follow_up.review_note.strip()) < 10:
+        raise ValueError("Add an analyst review note of at least 10 characters before completing this task.")
+    if not follow_up.reviewed_by_sub or follow_up.reviewed_at is None:
+        raise ValueError("Save the analyst review note before completing this task.")
+
+    run = session.get(DetectionEvaluationRun, follow_up.validation_run_id)
+    if run is None:
+        raise ValueError("The linked detection evaluation run no longer exists.")
+    verified_techniques = set(run.verified_techniques or [])
+    if run.verified_at is None or not run.verified_by_sub or not verified_techniques:
+        raise ValueError("The linked detection evaluation run must be verified by an administrator.")
+
+    required_techniques = set(follow_up.technique_ids or [])
+    missing_techniques = sorted(required_techniques - verified_techniques)
+    if missing_techniques:
+        raise ValueError(
+            "The linked validation run does not verify all task techniques: "
+            + ", ".join(missing_techniques)
+        )
 
 
 def update_case_task(
@@ -2486,6 +2794,10 @@ def update_case_task(
     assignment_type = updates.pop("assignment_type", None)
     assignee_sub = updates.pop("assignee_sub", None)
     team = updates.pop("team", None)
+    has_validation_run_update = "validation_run_id" in updates
+    validation_run_id = updates.pop("validation_run_id", None)
+    has_review_note_update = "review_note" in updates
+    review_note = updates.pop("review_note", None)
     if assignment_type is not None:
         assignee, assignee_sub = resolve_case_assignment(
             actor,
@@ -2517,6 +2829,51 @@ def update_case_task(
             return None
 
         changes_for_audit = {}
+        follow_up = task.detection_follow_up
+        if (has_validation_run_update or has_review_note_update) and follow_up is None:
+            raise ValueError("Validation evidence can only be added to a detection follow-up task.")
+
+        if has_validation_run_update and validation_run_id is not None:
+            if session.get(DetectionEvaluationRun, validation_run_id) is None:
+                raise ValueError("The selected detection evaluation run does not exist.")
+        if has_validation_run_update and follow_up.validation_run_id != validation_run_id:
+            previous_run_id = follow_up.validation_run_id
+            follow_up.validation_run_id = validation_run_id
+            changes_for_audit["validation_run_id"] = {
+                "from": previous_run_id,
+                "to": validation_run_id,
+            }
+            if follow_up.review_note is not None:
+                changes_for_audit["review_note"] = {
+                    "from": follow_up.review_note,
+                    "to": None,
+                }
+            follow_up.review_note = None
+            follow_up.reviewed_by_sub = None
+            follow_up.reviewed_by_username = None
+            follow_up.reviewed_at = None
+
+        if has_review_note_update:
+            normalized_review_note = review_note.strip() if review_note else None
+            if normalized_review_note and len(normalized_review_note) < 10:
+                raise ValueError("Review notes must be at least 10 characters.")
+            if follow_up.review_note != normalized_review_note:
+                changes_for_audit["review_note"] = {
+                    "from": follow_up.review_note,
+                    "to": normalized_review_note,
+                }
+                follow_up.review_note = normalized_review_note
+                if normalized_review_note:
+                    follow_up.reviewed_by_sub = str(actor["sub"])
+                    follow_up.reviewed_by_username = str(
+                        actor.get("preferred_username") or actor.get("name") or actor["sub"]
+                    )
+                    follow_up.reviewed_at = datetime.now(timezone.utc)
+                else:
+                    follow_up.reviewed_by_sub = None
+                    follow_up.reviewed_by_username = None
+                    follow_up.reviewed_at = None
+
         for field, value in updates.items():
             previous = getattr(task, field)
             comparable_previous = previous
@@ -2539,6 +2896,9 @@ def update_case_task(
                     "to": task_value,
                 }
                 setattr(task, field, value)
+
+        if task.status == "done" and follow_up is not None:
+            _validate_case_task_detection_follow_up(session, follow_up)
 
         if changes_for_audit:
             _record_audit(
@@ -2597,6 +2957,7 @@ def update_case_mitigation_checklist(
 def mark_case_fully_recovered(
     case_id: str,
     actor: dict[str, Any],
+    closure_review: Optional[dict[str, Any]] = None,
 ) -> Optional[dict]:
     number = _case_number(case_id)
     if number is None:
@@ -2611,7 +2972,14 @@ def mark_case_fully_recovered(
         if not steps or any(step.get("status") != "done" for step in steps):
             raise ValueError("Complete every mitigation checklist item before marking this case fully recovered.")
 
+        if closure_review is not None:
+            _save_case_closure_review(session, case, actor, closure_review)
+
         if case.status != "recovered":
+            review = case.closure_review
+            _validate_case_closure_review(review)
+            _record_case_closure(review, actor)
+            _record_case_detection_feedback(session, case, review, actor)
             previous_status = case.status
             case.status = "recovered"
             _record_audit(
@@ -2624,6 +2992,8 @@ def mark_case_fully_recovered(
                     "from": previous_status,
                     "to": "recovered",
                     "checklist_step_count": len(steps),
+                    "closure_outcome": review.outcome,
+                    "closed_at": review.closed_at.isoformat(),
                 },
             )
 

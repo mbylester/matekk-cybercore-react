@@ -1,10 +1,11 @@
 """Analyst feedback, evaluation review, and detection operations endpoints."""
 import json
 import re
+from datetime import datetime, timezone
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ...core.oidc import require_admin, require_analyst
 from ...repositories import operations_repository
@@ -37,6 +38,112 @@ class FeedbackReviewRequest(BaseModel):
         normalized = value.strip()
         if len(normalized) < 10:
             raise ValueError("review_note must be at least 10 characters")
+        return normalized
+
+
+class CaseFeedbackDispositionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    disposition: Literal[
+        "create_rule",
+        "update_rule",
+        "add_coverage",
+        "add_regression_tests",
+        "improve_telemetry",
+        "no_action",
+        "duplicate",
+    ]
+    review_note: str = Field(min_length=10, max_length=2000)
+    action_owner_sub: str | None = Field(default=None, max_length=255)
+    action_due_at: datetime | None = None
+
+    @field_validator("review_note")
+    @classmethod
+    def normalize_review_note(cls, value: str) -> str:
+        normalized = value.strip()
+        if len(normalized) < 10:
+            raise ValueError("review_note must be at least 10 characters")
+        return normalized
+
+    @field_validator("action_owner_sub")
+    @classmethod
+    def normalize_action_owner(cls, value: str | None) -> str | None:
+        normalized = value.strip() if value else None
+        return normalized or None
+
+    @field_validator("action_due_at")
+    @classmethod
+    def normalize_action_due_at(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value.astimezone(timezone.utc)
+
+    @model_validator(mode="after")
+    def validate_action_assignment(self):
+        creates_action = self.disposition not in {"no_action", "duplicate"}
+        if creates_action and (not self.action_owner_sub or self.action_due_at is None):
+            raise ValueError("action dispositions require an analyst owner and due date")
+        if not creates_action and (self.action_owner_sub or self.action_due_at is not None):
+            raise ValueError("no-action and duplicate dispositions cannot have an active assignment")
+        return self
+
+
+class CaseFeedbackActionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action_status: Literal["open", "in_progress", "blocked", "completed"]
+    action_owner_sub: str | None = Field(default=None, max_length=255)
+    action_due_at: datetime | None = None
+    baseline_run_id: int | None = Field(default=None, ge=1)
+    validation_run_id: int | None = Field(default=None, ge=1)
+    completion_note: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("action_owner_sub")
+    @classmethod
+    def normalize_action_owner(cls, value: str | None) -> str | None:
+        normalized = value.strip() if value else None
+        return normalized or None
+
+    @field_validator("action_due_at")
+    @classmethod
+    def normalize_action_due_at(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value.astimezone(timezone.utc)
+
+    @field_validator("completion_note")
+    @classmethod
+    def normalize_completion_note(cls, value: str | None) -> str | None:
+        normalized = value.strip() if value else None
+        return normalized or None
+
+    @model_validator(mode="after")
+    def validate_action_status(self):
+        if not self.action_owner_sub or self.action_due_at is None:
+            raise ValueError("tracked actions require an analyst owner and due date")
+        if self.action_status == "completed":
+            if self.validation_run_id is None:
+                raise ValueError("completion requires a verified detection evaluation run")
+            if not self.completion_note or len(self.completion_note) < 10:
+                raise ValueError("completion_note must be at least 10 characters")
+        elif self.validation_run_id is not None or self.completion_note:
+            raise ValueError("verification evidence can only be supplied when completing an action")
+        return self
+
+
+class CaseFeedbackActionOverrideRequest(CaseFeedbackActionRequest):
+    regression_override_reason: str = Field(min_length=10, max_length=2000)
+
+    @field_validator("regression_override_reason")
+    @classmethod
+    def normalize_override_reason(cls, value: str) -> str:
+        normalized = value.strip()
+        if len(normalized) < 10:
+            raise ValueError("regression_override_reason must be at least 10 characters")
         return normalized
 
 
@@ -117,6 +224,21 @@ def operations_dashboard(
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
+@router.get("/case-actions")
+def list_assigned_case_detection_actions(
+    actor: dict[str, Any] = Depends(require_analyst),
+):
+    return operations_repository.get_assigned_case_detection_actions(actor)
+
+
+@router.get(
+    "/case-action-effectiveness",
+    dependencies=[Depends(require_analyst)],
+)
+def case_detection_action_effectiveness():
+    return operations_repository.get_case_detection_action_effectiveness()
+
+
 @router.get("/source-health", dependencies=[Depends(require_analyst)])
 def source_health_snapshot():
     try:
@@ -170,6 +292,83 @@ def review_detection_feedback(
     )
     if record is None:
         raise HTTPException(status_code=404, detail="feedback not found")
+    return record
+
+
+@router.put("/case-feedback/{feedback_id}/review")
+def review_case_detection_feedback(
+    feedback_id: int,
+    body: CaseFeedbackDispositionRequest,
+    actor: dict[str, Any] = Depends(require_analyst),
+):
+    try:
+        record = operations_repository.review_case_detection_feedback(
+            feedback_id,
+            disposition=body.disposition,
+            review_note=body.review_note,
+            action_owner_sub=body.action_owner_sub,
+            action_due_at=body.action_due_at,
+            actor=actor,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if record is None:
+        raise HTTPException(status_code=404, detail="case feedback not found")
+    return record
+
+
+@router.put("/case-feedback/{feedback_id}/action")
+def update_case_detection_action(
+    feedback_id: int,
+    body: CaseFeedbackActionRequest,
+    actor: dict[str, Any] = Depends(require_analyst),
+):
+    try:
+        record = operations_repository.update_case_detection_action(
+            feedback_id,
+            action_status=body.action_status,
+            action_owner_sub=body.action_owner_sub,
+            action_due_at=body.action_due_at,
+            baseline_run_id=body.baseline_run_id,
+            baseline_run_id_provided="baseline_run_id" in body.model_fields_set,
+            validation_run_id=body.validation_run_id,
+            completion_note=body.completion_note,
+            actor=actor,
+        )
+    except operations_repository.DetectionActionRegressionBlocked as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if record is None:
+        raise HTTPException(status_code=404, detail="case improvement action not found")
+    return record
+
+
+@router.put("/case-feedback/{feedback_id}/action/override")
+def override_case_detection_action_regression(
+    feedback_id: int,
+    body: CaseFeedbackActionOverrideRequest,
+    actor: dict[str, Any] = Depends(require_admin),
+):
+    try:
+        record = operations_repository.update_case_detection_action(
+            feedback_id,
+            action_status=body.action_status,
+            action_owner_sub=body.action_owner_sub,
+            action_due_at=body.action_due_at,
+            baseline_run_id=body.baseline_run_id,
+            baseline_run_id_provided="baseline_run_id" in body.model_fields_set,
+            validation_run_id=body.validation_run_id,
+            completion_note=body.completion_note,
+            actor=actor,
+            regression_override_reason=body.regression_override_reason,
+        )
+    except operations_repository.DetectionActionRegressionBlocked as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if record is None:
+        raise HTTPException(status_code=404, detail="case improvement action not found")
     return record
 
 

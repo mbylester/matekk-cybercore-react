@@ -161,11 +161,20 @@ export const api = {
   verifyDetectionEvaluation: (runId, body) =>
     post(`/detection/evaluations/${encodeURIComponent(runId)}/verify`, body),
   detectionOperations: () => get("/detection/operations", { cache: "no-store" }),
+  myCaseDetectionActions: () => get("/detection/case-actions", { cache: "no-store" }),
+  caseDetectionActionEffectiveness: () =>
+    get("/detection/case-action-effectiveness", { cache: "no-store" }),
   detectionSourceHealth: () => get("/detection/source-health", { cache: "no-store" }),
   reconTelemetry: (afterId = null, limit = 500) => get(`/recon/telemetry?limit=${limit}${afterId === null ? "" : `&after_id=${afterId}`}`),
   detectionFeedback: alertId => get(`/detection/alerts/${alertId}/feedback`),
   submitDetectionFeedback: (alertId, body) => post(`/detection/alerts/${alertId}/feedback`, body),
   reviewDetectionFeedback: (id, body) => put(`/detection/feedback/${id}/review`, body),
+  reviewCaseDetectionFeedback: (id, body) =>
+    put(`/detection/case-feedback/${encodeURIComponent(id)}/review`, body),
+  updateCaseDetectionAction: (id, body) =>
+    put(`/detection/case-feedback/${encodeURIComponent(id)}/action`, body),
+  overrideCaseDetectionAction: (id, body) =>
+    put(`/detection/case-feedback/${encodeURIComponent(id)}/action/override`, body),
   iocs: () => get("/iocs"),
   threatIntelFeeds: () => get("/threat-intel/feeds"),
   threatIntelIndicators: (indicatorType = null, limit = 100) =>

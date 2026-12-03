@@ -24,6 +24,7 @@ import { Bar, riskColor } from "../components/DataGrid.jsx";
 import { colors } from "../theme.js";
 import { useConsoleSettings } from "../context/ConsoleSettings.jsx";
 import { groupDuplicateAlerts } from "../utils/selectors.js";
+import CaseDetectionFeedbackPanel from "../components/CaseDetectionFeedbackPanel.jsx";
 
 export default function Dashboard({ onOpenPalette }) {
   const [alerts, setAlerts] = useState([]);
@@ -173,7 +174,7 @@ export default function Dashboard({ onOpenPalette }) {
 
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12}>
-          <OperationsSummary data={operations} error={operationsError} onRefresh={refreshDashboard} />
+          <OperationsSummary data={operations} coverageTechniques={coverage?.techniques || []} error={operationsError} onRefresh={refreshDashboard} />
         </Grid>
       </Grid>
 
@@ -419,7 +420,7 @@ function HealthRow({ label, ready, detail }) {
   );
 }
 
-function OperationsSummary({ data, error, onRefresh }) {
+function OperationsSummary({ data, coverageTechniques = [], error, onRefresh }) {
   const [reviewNotes, setReviewNotes] = useState({});
   const [reviewingId, setReviewingId] = useState(null);
   const [reviewError, setReviewError] = useState("");
@@ -562,6 +563,11 @@ function OperationsSummary({ data, error, onRefresh }) {
               </Box>
             ))}
             {reviewError && <Typography role="alert" sx={{ mt: 0.8, color: colors.crit, fontSize: 11 }}>{reviewError}</Typography>}
+            <CaseDetectionFeedbackPanel
+              feedback={data.feedback}
+              coverageTechniques={coverageTechniques}
+              onRefresh={onRefresh}
+            />
           </Stack>
         </Grid>
       </Grid>

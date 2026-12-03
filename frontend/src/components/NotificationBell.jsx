@@ -57,7 +57,11 @@ export default function NotificationBell() {
   };
   const openNotification = item => {
     setAnchor(null);
-    if (item.caseId) navigate(`/cases?case=${encodeURIComponent(item.caseId)}`);
+    if (item.notification_id?.startsWith("case_detection_action:")) {
+      navigate("/tasks");
+    } else if (item.caseId) {
+      navigate(`/cases?case=${encodeURIComponent(item.caseId)}`);
+    }
   };
 
   return (

@@ -2,6 +2,7 @@ import asyncio
 import ipaddress
 import math
 import random
+import re
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from time import perf_counter
@@ -127,8 +128,34 @@ class UpdateAlertRequest(BaseModel):
     status: Literal["new", "acknowledged", "investigating", "closed"] | None = None
 
 
+class CaseClosureReviewUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    outcome: Literal[
+        "confirmed_incident", "false_positive", "benign_activity", "duplicate", "other"
+    ] | None = None
+    root_cause: str | None = Field(default=None, alias="rootCause", max_length=4000)
+    impact: str | None = Field(default=None, max_length=4000)
+    resolution: str | None = Field(default=None, max_length=8000)
+    lessons_learned: str | None = Field(
+        default=None, alias="lessonsLearned", max_length=8000
+    )
+
+    @field_validator("root_cause", "impact", "resolution", "lessons_learned")
+    @classmethod
+    def normalize_closure_review_text(cls, value: str | None) -> str | None:
+        normalized = value.strip() if value else ""
+        return normalized or None
+
+    @model_validator(mode="after")
+    def require_closure_review_field(self):
+        if not self.model_fields_set:
+            raise ValueError("Provide at least one closure review field")
+        return self
+
+
 class UpdateCaseRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
     status: str | None = None
     owner: str | None = Field(default=None, max_length=64)
@@ -136,6 +163,9 @@ class UpdateCaseRequest(BaseModel):
     title: str | None = Field(default=None, max_length=128)
     severity: Literal["low", "medium", "high", "critical"] | None = None
     summary: str | None = Field(default=None, max_length=10000)
+    closure_review: CaseClosureReviewUpdate | None = Field(
+        default=None, alias="closureReview"
+    )
 
 
 class AssignCaseRequest(BaseModel):
@@ -167,6 +197,8 @@ class CreateCaseTaskRequest(BaseModel):
     assignment_type: Literal["user", "team", "unassigned"] = "unassigned"
     assignee_sub: str | None = Field(default=None, max_length=255)
     team: str | None = Field(default=None, max_length=64)
+    detection_follow_up: bool = False
+    detection_technique_ids: list[str] = Field(default_factory=list, max_length=50)
 
     @field_validator("title")
     @classmethod
@@ -181,9 +213,19 @@ class CreateCaseTaskRequest(BaseModel):
     def validate_task_due_at(cls, value: datetime | None) -> datetime | None:
         return _validate_task_due_at(value)
 
+    @field_validator("detection_technique_ids")
+    @classmethod
+    def validate_detection_technique_ids(cls, values: list[str]) -> list[str]:
+        normalized = list(dict.fromkeys(value.strip().upper() for value in values))
+        if any(not re.fullmatch(r"[A-Z]\d{4}(?:\.\d{3})?", value) for value in normalized):
+            raise ValueError("detection_technique_ids must contain valid ATT&CK IDs")
+        return normalized
+
     @model_validator(mode="after")
     def validate_assignment_fields(self):
         _validate_assignment_target(self.assignment_type, self.assignee_sub, self.team)
+        if self.detection_technique_ids and not self.detection_follow_up:
+            raise ValueError("detection_technique_ids require detection_follow_up")
         return self
 
 
@@ -197,11 +239,21 @@ class UpdateCaseTaskRequest(BaseModel):
     assignment_type: Literal["user", "team", "unassigned"] | None = None
     assignee_sub: str | None = Field(default=None, max_length=255)
     team: str | None = Field(default=None, max_length=64)
+    validation_run_id: int | None = Field(default=None, gt=0)
+    review_note: str | None = Field(default=None, max_length=2000)
 
     @field_validator("due_at")
     @classmethod
     def validate_task_due_at(cls, value: datetime | None) -> datetime | None:
         return _validate_task_due_at(value)
+
+    @field_validator("review_note")
+    @classmethod
+    def validate_review_note(cls, value: str | None) -> str | None:
+        normalized = value.strip() if value else ""
+        if normalized and len(normalized) < 10:
+            raise ValueError("review_note must be at least 10 characters")
+        return normalized or None
 
     @model_validator(mode="after")
     def validate_task_changes(self):
@@ -273,9 +325,12 @@ class UpdateCaseMitigationChecklistRequest(BaseModel):
 
 
 class ConfirmCaseRecoveryRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
     confirmed: Literal[True]
+    closure_review: CaseClosureReviewUpdate | None = Field(
+        default=None, alias="closureReview"
+    )
 
 
 class LinkAlertRequest(BaseModel):
@@ -547,6 +602,8 @@ async def create_case_task(
             assignment_type=body.assignment_type,
             assignee_sub=body.assignee_sub,
             team=body.team,
+            detection_follow_up=body.detection_follow_up,
+            detection_technique_ids=body.detection_technique_ids,
             actor=actor,
         )
     except ValueError as exc:
@@ -741,16 +798,24 @@ async def update_case(
 ):
     if body.status and body.status not in {"open", "investigating", "closed"}:
         raise HTTPException(status_code=400, detail="invalid status")
-    case = database.update_case(
-        case_id,
-        actor,
-        status=body.status,
-        owner=body.owner,
-        note=body.note,
-        title=body.title,
-        severity=body.severity,
-        summary=body.summary,
-    )
+    try:
+        case = database.update_case(
+            case_id,
+            actor,
+            status=body.status,
+            owner=body.owner,
+            note=body.note,
+            title=body.title,
+            severity=body.severity,
+            summary=body.summary,
+            closure_review=(
+                body.closure_review.model_dump(exclude_unset=True)
+                if body.closure_review is not None
+                else None
+            ),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     if case is None:
         raise HTTPException(status_code=404, detail="not found")
     await broadcast("feed", {
@@ -788,7 +853,15 @@ async def mark_case_fully_recovered(
     actor: dict[str, Any] = Depends(require_analyst),
 ):
     try:
-        case = database.mark_case_fully_recovered(case_id, actor)
+        case = database.mark_case_fully_recovered(
+            case_id,
+            actor,
+            closure_review=(
+                body.closure_review.model_dump(exclude_unset=True)
+                if body.closure_review is not None
+                else None
+            ),
+        )
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     if case is None:

@@ -31,6 +31,7 @@ import { useToast } from "../context/Toast.jsx";
 import { colors } from "../theme.js";
 import { severityColor, statusColor } from "../lib/badges.js";
 import { DEFAULT_CASE_SLA_POLICY } from "../lib/caseSla.js";
+import CaseDetectionFeedbackPanel from "../components/CaseDetectionFeedbackPanel.jsx";
 
 const QUEUES = [
   ["mine", "My Tasks"],
@@ -72,6 +73,9 @@ export default function TaskQueue({ onOpenPalette }) {
     total: 0,
     summary: { total: 0, open: 0, mine: 0, team: 0, dueSoon: 0, overdue: 0 }
   });
+  const [actionData, setActionData] = useState({ items: [], total: 0 });
+  const [actionLoading, setActionLoading] = useState(true);
+  const [actionError, setActionError] = useState("");
   const [teams, setTeams] = useState([]);
   const [directoryError, setDirectoryError] = useState("");
   const [loadingDirectory, setLoadingDirectory] = useState(true);
@@ -81,6 +85,7 @@ export default function TaskQueue({ onOpenPalette }) {
   const [error, setError] = useState("");
   const [updatingTaskId, setUpdatingTaskId] = useState(null);
   const taskRequestId = useRef(0);
+  const actionRequestId = useRef(0);
   const { connected } = useLiveConnection();
   const toast = useToast();
   const identity = getIdentity();
@@ -155,9 +160,34 @@ export default function TaskQueue({ onOpenPalette }) {
     }
   }, [debouncedQuery, page, queue, statusFilter, teamFilter]);
 
+  const loadAssignedActions = useCallback(async () => {
+    const requestId = actionRequestId.current + 1;
+    actionRequestId.current = requestId;
+    setActionLoading(true);
+    setActionError("");
+    try {
+      const result = await api.myCaseDetectionActions();
+      if (requestId === actionRequestId.current) setActionData(result);
+    } catch (loadError) {
+      if (requestId === actionRequestId.current) {
+        setActionError(
+          loadError instanceof Error
+            ? loadError.message
+            : "Could not load your detection-improvement actions."
+        );
+      }
+    } finally {
+      if (requestId === actionRequestId.current) setActionLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     loadTasks();
   }, [loadTasks]);
+
+  useEffect(() => {
+    loadAssignedActions();
+  }, [loadAssignedActions]);
 
   async function updateTaskStatus(task, status) {
     if (updatingTaskId !== null) return;
@@ -179,19 +209,20 @@ export default function TaskQueue({ onOpenPalette }) {
   const teamOptions = teams.map(team => (
     <MenuItem key={team} value={team}>{team}</MenuItem>
   ));
+  const refreshQueues = () => Promise.all([loadTasks(), loadAssignedActions()]);
 
   return (
     <Layout
       title="Task Queue"
-      subtitle={`Investigation work across all cases · Due Soon means the next ${slaPolicy.taskDueSoonHours || 24} hours`}
+      subtitle={`Investigation and detection-improvement work · Due Soon means the next ${slaPolicy.taskDueSoonHours || 24} hours`}
       connected={connected}
       onOpenPalette={onOpenPalette}
       topRight={(
         <Button
           size="small"
-          onClick={loadTasks}
-          disabled={loading}
-          startIcon={loading ? <CircularProgress size={14} /> : <RefreshIcon />}
+          onClick={refreshQueues}
+          disabled={loading || actionLoading}
+          startIcon={loading || actionLoading ? <CircularProgress size={14} /> : <RefreshIcon />}
         >
           Refresh
         </Button>
@@ -415,6 +446,36 @@ export default function TaskQueue({ onOpenPalette }) {
                 : "Add tasks from a case to build the analyst work queue."}
             </Typography>
           </Box>
+        ) : null}
+      </Panel>
+      <Panel
+        source="live"
+        title="My Detection Improvement Actions"
+        meta={`${actionData.total} active`}
+      >
+        {actionError && (
+          <Alert
+            severity="error"
+            action={<Button color="inherit" size="small" onClick={loadAssignedActions}>Retry</Button>}
+            sx={{ mb: 1.5 }}
+          >
+            {actionError}
+          </Alert>
+        )}
+        {actionLoading ? (
+          <Stack direction="row" gap={1} alignItems="center" justifyContent="center" sx={{ py: 3 }}>
+            <CircularProgress size={18} />
+            <Typography sx={{ fontSize: 13, color: colors.textFaint }}>Loading assigned actions…</Typography>
+          </Stack>
+        ) : !actionError ? (
+          <CaseDetectionFeedbackPanel
+            view="actions"
+            feedback={{
+              active_case_action_total: actionData.total,
+              case_improvement_actions: actionData.items
+            }}
+            onRefresh={loadAssignedActions}
+          />
         ) : null}
       </Panel>
     </Layout>

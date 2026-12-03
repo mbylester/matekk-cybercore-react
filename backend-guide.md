@@ -95,7 +95,10 @@ separately after resolving a processing failure.
 
 The initial migration is `30e912bf5eb7_initial_schema.py`. Later migrations add
 persistent alert status, the `ingested_events` table, the
-`application_state` table, and case workflow history/evidence support. Apply
+`application_state` table, case workflow history/evidence support, structured
+case closure reviews, evidence-gated detection follow-up tasks, and case
+detection-feedback review snapshots, assigned detection-improvement actions, and
+before/after detection-action evaluation links. Apply
 `alembic upgrade heads` to bring every branch up to date. Migrations update the
 schema; the dashboard's bundled demo data is seeded into `application_state`
 on first use. Migrations do not import or recover prior in-memory changes or
@@ -188,18 +191,19 @@ Health/readiness remain public. Event ingestion remains protected by `SIEM_KEY`
 and retained normalized event reads by `EVENT_READ_KEY`; do not put those
 machine/read keys in browser code.
 
-### Case and task SLA escalations
+### Case, task, and detection-action SLA escalations
 
-The backend periodically checks open cases and active investigation tasks. By
-default, case response targets are 1 hour (critical), 4 hours (high), 24 hours
-(medium), and 72 hours (low); case alerts become due-soon within 1 hour. Tasks
-with due dates alert within 24 hours and again when overdue. Each alert is
-persisted once per deadline, recorded in the case audit timeline, and shown in
-the notification bell. Direct assignments notify the assigned analyst; team
-assignments appear in the shared team notification feed. Administrators can
-change targets, warning windows, and an optional overdue escalation team from
-Settings; changes are persisted and take effect on the next scan without an API
-restart. Policy updates are recorded in the audit log.
+The backend periodically checks open cases, active investigation tasks, and
+open, in-progress, or blocked detection-improvement actions. By default, case
+response targets are 1 hour (critical), 4 hours (high), 24 hours (medium), and
+72 hours (low); case alerts become due-soon within 1 hour. Tasks and detection
+actions with due dates alert within 24 hours and again when overdue. Each alert
+is persisted once per deadline, recorded in the case audit timeline, and shown
+in the notification bell. Direct assignments notify the assigned analyst;
+overdue alerts can also notify the configured escalation team. Administrators
+can change targets, warning windows, and the optional overdue escalation team
+from Settings; changes are persisted and take effect on the next scan without
+an API restart. Policy updates are recorded in the audit log.
 
 The environment variables provide initial defaults and the scan interval. Set
 `CASE_SLA_CRITICAL_HOURS`,
@@ -840,18 +844,64 @@ disk failure, and lost responses can still cause loss or duplicates.
 | `PATCH` | `/api/alerts/{id}` | Persist alert status and record history | Analyst/admin Bearer token |
 | `PATCH` | `/api/alerts/{id}/case` | Link or unlink an alert to a case | Analyst/admin Bearer token |
 | `GET` | `/api/alerts/{id}/history` | Read alert status and audit history | Analyst/admin Bearer token |
+| `GET` | `/api/detection/operations` | Detection operations metrics and pending alert/case closure feedback queues and active improvement actions | Analyst/admin Bearer token |
+| `GET` | `/api/detection/case-actions` | List active detection-improvement actions assigned to the authenticated analyst | Analyst/admin Bearer token |
+| `GET` | `/api/detection/case-action-effectiveness` | Summarize action completion, paired evaluation metrics, and subsequent confirmed cases sharing linked rules or techniques | Analyst/admin Bearer token |
 | `GET` | `/api/cases` | Cases from PostgreSQL | Analyst/admin Bearer token |
 | `POST` | `/api/cases` | Create a persistent case | Analyst/admin Bearer token |
-| `PATCH` | `/api/cases/{id}` | Persist case status, owner, or note changes | Analyst/admin Bearer token |
+| `GET` | `/api/cases/{id}/tasks` | List case investigation and detection follow-up tasks | Analyst/admin Bearer token |
+| `POST` | `/api/cases/{id}/tasks` | Create a case task; detection follow-ups record related ATT&CK techniques | Analyst/admin Bearer token |
+| `PATCH` | `/api/cases/{id}/tasks/{task_id}` | Update a task; detection follow-ups require a matching verified run and analyst review before completion | Analyst/admin Bearer token |
+| `PATCH` | `/api/cases/{id}` | Persist case changes and closure review; closing requires an outcome and resolution | Analyst/admin Bearer token |
 | `PUT` | `/api/cases/{id}/mitigation-checklist` | Save case recovery checklist and analyst progress | Analyst/admin Bearer token |
-| `POST` | `/api/cases/{id}/recover` | Mark fully recovered only after all checklist steps are complete and the analyst confirms | Analyst/admin Bearer token |
+| `POST` | `/api/cases/{id}/recover` | Mark recovered only after all checklist steps are complete, closure outcome/resolution are recorded, and the analyst confirms | Analyst/admin Bearer token |
 | `GET` | `/api/cases/{id}/history` | Read case history and audit events | Analyst/admin Bearer token |
+| `PUT` | `/api/detection/case-feedback/{id}/review` | Record an analyst disposition and, when applicable, create an assigned improvement action | Analyst/admin Bearer token |
+| `PUT` | `/api/detection/case-feedback/{id}/action` | Update an improvement action; completion requires comparable runs and passes the regression gate | Analyst/admin Bearer token |
+| `PUT` | `/api/detection/case-feedback/{id}/action/override` | Complete an action despite a regression gate block, with a documented reason | Admin Bearer token |
+| `GET` | `/api/detection/evaluations` | List stored detection evaluation runs and verified techniques | Analyst/admin Bearer token |
+| `POST` | `/api/detection/evaluations` | Store a detection evaluation run for later review | Analyst/admin Bearer token |
+| `POST` | `/api/detection/evaluations/{id}/verify` | Admin-verify techniques in a persisted evaluation run | Admin Bearer token |
 | `POST` | `/api/cases/{id}/evidence` | Add an HTTP(S) evidence reference | Analyst/admin Bearer token |
 | `GET` | `/api/audit` | Read the latest identity-attributed workflow audit events | Analyst/admin Bearer token |
 | `GET` | `/api/integrations/status` | Report server-side AbuseIPDB and shuffle configuration state | Analyst/admin Bearer token |
 | `POST` | `/api/threat-intel/abuseipdb` | Explicitly look up and cache a public IP; private/non-public IPs are rejected | Analyst/admin Bearer token |
+
+Detection-improvement actions record a selected baseline evaluation separately
+from their administrator-verified completion run. The baseline must predate the
+follow-up, both runs must use the same dataset name and kind, and at least one
+linked rule or ATT&CK technique must have comparable metrics. The Cases page
+reports target sample-threshold coverage, precision/recall/detection-rate deltas,
+completion time, and later confirmed case closures with shared rules or
+techniques. These are descriptive comparisons, not proof of causation or
+production representativeness; rule changes remain manual.
+
+Action completion is blocked when a sample-qualified comparison shows a
+precision or recall drop greater than 5 percentage points, a false-positive
+rate increase greater than 2 points, or no matched metrics meet sample
+thresholds. An administrator can use the override endpoint only with a reason
+of at least 10 characters; both blocked attempts and approved overrides are
+recorded in the audit log.
 | `POST` | `/api/response-actions` | Submit a typed-confirmed IP-block or enrolled-host isolation request to shuffle | Analyst/admin Bearer token |
 | `GET` | `/api/stream` | Server-Sent Events dashboard feed | Analyst/admin Bearer token |
+
+Each case transition to `closed` or `recovered` creates an immutable detection
+feedback snapshot of its closure outcome, review fields, linked production
+alerts, rules, and recorded ATT&CK techniques. Pending snapshots are included in
+`feedback.case_closure_queue` from `/api/detection/operations`; the Dashboard
+groups potentially related cases by outcome and technique mapping. An analyst
+must select a disposition and record a review note of at least 10 characters.
+Actionable dispositions (`create_rule`, `update_rule`, `add_coverage`,
+`add_regression_tests`, and `improve_telemetry`) also require an analyst owner
+and due date, then appear in `feedback.case_improvement_actions`. `no_action`
+and `duplicate` dispositions do not create active actions. Actions can be
+tracked as open, in progress, or blocked; completion requires a persisted
+detection evaluation run that an administrator verified for every ATT&CK
+technique recorded on the case, plus a completion note of at least 10
+characters. Dispositions and action changes are audited and never alter or
+disable production detection rules. `GET /api/detection/case-actions` returns
+only active actions assigned to the authenticated analyst, and the Task Queue
+allows those owners to update status, due date, or validation evidence.
 
 Correlation windows, sequence stages, process-local state caps, worker-sharing
 limitations, risk decay, incident deduplication, and synthetic-event behavior
@@ -882,6 +932,22 @@ return HTTP 410.
    work is verified, and select **Mark fully recovered** only after every item
    is complete. Confirm the dialog; the checklist is guidance only and does not
    execute host, account, or network actions.
+7. Record a post-incident outcome and resolution before closing or recovering
+   the case. Root cause, impact, and lessons learned are included in the exported
+   evidence report when recorded; changes and closure actor/time are audited.
+   The Cases page summarizes recorded outcomes and mean/median time from case
+   creation to closure; older closures without a recorded review are counted
+   separately and excluded from resolution-time calculations.
+8. For a confirmed incident, link the relevant operational alerts. The case
+   checks linked rule and ATT&CK references against detection coverage and can
+   create a tracked follow-up task for unmapped or unvalidated coverage.
+   The task links to ATT&CK coverage validation; synthetic alerts are excluded
+   and production detection rules are never changed automatically.
+9. A detection follow-up task cannot be marked done until it links a persisted
+   evaluation run verified by an administrator. The run must verify all
+   technique IDs attached to the task, and an analyst must save a review note
+   of at least 10 characters. Changing the linked run clears the previous
+   review note and reviewer metadata.
 
 History is recorded from the migration onward; existing cases and alerts are
 not backfilled with historical status changes or actor identities.

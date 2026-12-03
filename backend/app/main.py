@@ -240,7 +240,7 @@ async def _case_sla_escalation_loop():
                     "ts": notification["createdAt"],
                 })
         except Exception:
-            logger.exception("Case and task SLA escalation scan failed")
+            logger.exception("Case, task, and detection-action SLA scan failed")
         await asyncio.sleep(SLA_ESCALATION_SCAN_SECONDS)
 
 

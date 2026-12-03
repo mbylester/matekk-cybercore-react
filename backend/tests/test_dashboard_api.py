@@ -16,8 +16,12 @@ from app.models.database_models import (
     Agent,
     Base,
     Case,
+    CaseDetectionActionBaseline,
+    CaseDetectionFeedback,
+    CaseDetectionFeedbackAction,
     CaseTask,
     DetectionAlert,
+    DetectionEvaluationRun,
     DetectionIncident,
     EntityRiskState,
     IngestedEvent,
@@ -525,6 +529,563 @@ def test_analyst_feedback_and_reviewed_evaluation_gate(supabase_test_database, m
     )
     assert reviewed.status_code == 200
     assert reviewed.json()["review_status"] == "reviewed"
+
+
+def test_case_closure_feedback_enters_analyst_queue(supabase_test_database, monkeypatch):
+    seed_detection_alert(1159)
+    created = client.post(
+        "/api/cases",
+        json={
+            "title": "Credential compromise",
+            "severity": "high",
+            "summary": "Investigate the affected endpoint.",
+            "owner": "Tier 1 Analyst",
+        },
+    )
+    assert created.status_code == 201
+    with database.SessionLocal() as session:
+        case = session.get(Case, 1)
+        alert = session.get(DetectionAlert, 1159)
+        alert.case_id = case.id
+        alert.mitre_technique = "T1059.001"
+        session.add(
+            DetectionAlert(
+                id=1160,
+                agent_id="test-agent",
+                hostname="lab-host",
+                rule_id=9999,
+                level=10,
+                description="Synthetic alert linked for fixture coverage",
+                synthetic=True,
+                case_id=case.id,
+                mitre_technique="T1059.001",
+            )
+        )
+        session.commit()
+
+    closed = client.patch(
+        "/api/cases/C-001",
+        json={
+            "status": "closed",
+            "closureReview": {
+                "outcome": "confirmed_incident",
+                "rootCause": "Compromised credentials",
+                "impact": "One endpoint was accessed.",
+                "resolution": "Revoked credentials and restored the endpoint.",
+                "lessonsLearned": "Expand MFA coverage.",
+            },
+        },
+    )
+    assert closed.status_code == 200
+
+    operations = client.get("/api/detection/operations")
+    assert operations.status_code == 200
+    queue = operations.json()["feedback"]["case_closure_queue"]
+    assert len(queue) == 1
+    item = queue[0]
+    assert item["case_identifier"] == "C-001"
+    assert item["outcome"] == "confirmed_incident"
+    assert item["root_cause"] == "Compromised credentials"
+    assert item["alert_ids"] == [1159]
+    assert item["rule_ids"] == [1001]
+    assert item["technique_ids"] == ["T1059.001"]
+    assert item["review_status"] == "pending"
+
+    invalid_review = client.put(
+        f"/api/detection/case-feedback/{item['id']}/review",
+        json={"review_note": "Reviewed"},
+    )
+    assert invalid_review.status_code == 422
+    missing_assignment = client.put(
+        f"/api/detection/case-feedback/{item['id']}/review",
+        json={
+            "disposition": "add_regression_tests",
+            "review_note": "Validated coverage gap; add a regression test.",
+        },
+    )
+    assert missing_assignment.status_code == 422
+    due_at = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
+    reviewed = client.put(
+        f"/api/detection/case-feedback/{item['id']}/review",
+        json={
+            "disposition": "add_regression_tests",
+            "review_note": "Validated coverage gap; add a regression test.",
+            "action_owner_sub": "test-analyst",
+            "action_due_at": due_at,
+        },
+    )
+    assert reviewed.status_code == 200
+    assert reviewed.json()["review_status"] == "reviewed"
+    assert reviewed.json()["reviewed_by_username"] == "test-analyst"
+    assert reviewed.json()["disposition"] == "add_regression_tests"
+    assert reviewed.json()["action_status"] == "open"
+    assert reviewed.json()["action_owner_sub"] == "test-analyst"
+    assigned_actions = client.get("/api/detection/case-actions")
+    assert assigned_actions.status_code == 200
+    assert assigned_actions.json()["total"] == 1
+    assert assigned_actions.json()["items"][0]["id"] == item["id"]
+
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        oidc.require_analyst,
+        lambda: {
+            "sub": "other-analyst",
+            "preferred_username": "other-analyst",
+            "realm_access": {"roles": ["analyst"]},
+        },
+    )
+    assert client.get("/api/detection/case-actions").json()["total"] == 0
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        oidc.require_analyst,
+        lambda: {
+            "sub": "test-analyst",
+            "preferred_username": "test-analyst",
+            "realm_access": {"roles": ["analyst"]},
+        },
+    )
+
+    active_feedback = client.get("/api/detection/operations").json()["feedback"]
+    assert active_feedback["active_case_action_total"] == 1
+    active_action = active_feedback["case_improvement_actions"][0]
+    assert active_action["id"] == item["id"]
+    assert active_action["action_owner_sub"] == "test-analyst"
+    assert active_action["action_due_at"]
+
+    now = datetime.now(timezone.utc)
+    with database.SessionLocal() as session:
+        runs = [
+            DetectionEvaluationRun(
+                run_name="Unverified action evaluation",
+                dataset_name="case validation",
+                dataset_kind="atomic_lab",
+                report={},
+                positive_test_ids=["positive"],
+                negative_test_ids=["negative"],
+                verified_techniques=["T1059.001"],
+                submitted_by_sub="test-analyst",
+                submitted_by_username="test-analyst",
+            ),
+            DetectionEvaluationRun(
+                run_name="Mismatched action evaluation",
+                dataset_name="case validation",
+                dataset_kind="atomic_lab",
+                report={},
+                positive_test_ids=["positive"],
+                negative_test_ids=["negative"],
+                verified_techniques=["T1078"],
+                verification_reason="Verified a different technique in the test dataset.",
+                submitted_by_sub="test-analyst",
+                submitted_by_username="test-analyst",
+                verified_by_sub="test-admin",
+                verified_by_username="test-admin",
+                verified_at=now,
+            ),
+            DetectionEvaluationRun(
+                run_name="Matching action evaluation",
+                dataset_name="case validation",
+                dataset_kind="atomic_lab",
+                report={
+                    "validation_status": "metrics_available",
+                    "per_rule": {
+                        "1001": {
+                            "precision": 0.8,
+                            "recall": 0.9,
+                            "sample_thresholds_met": True,
+                        }
+                    },
+                    "per_technique": {
+                        "T1059.001": {
+                            "precision": 0.8,
+                            "recall": 0.9,
+                            "detection_rate": 0.9,
+                            "sample_thresholds_met": True,
+                        }
+                    },
+                },
+                positive_test_ids=["positive"],
+                negative_test_ids=["negative"],
+                verified_techniques=["T1059.001"],
+                verification_reason="Verified the linked technique with the required test evidence.",
+                submitted_by_sub="test-analyst",
+                submitted_by_username="test-analyst",
+                verified_by_sub="test-admin",
+                verified_by_username="test-admin",
+                verified_at=now,
+                created_at=now,
+            ),
+            DetectionEvaluationRun(
+                run_name="Baseline action evaluation",
+                dataset_name="case validation",
+                dataset_kind="atomic_lab",
+                report={
+                    "validation_status": "metrics_available",
+                    "per_rule": {
+                        "1001": {
+                            "precision": 0.6,
+                            "recall": 0.5,
+                            "sample_thresholds_met": True,
+                        }
+                    },
+                    "per_technique": {
+                        "T1059.001": {
+                            "precision": 0.6,
+                            "recall": 0.5,
+                            "detection_rate": 0.5,
+                            "sample_thresholds_met": True,
+                        }
+                    },
+                },
+                positive_test_ids=["positive"],
+                negative_test_ids=["negative"],
+                verified_techniques=[],
+                submitted_by_sub="test-analyst",
+                submitted_by_username="test-analyst",
+                created_at=now - timedelta(hours=1),
+            ),
+        ]
+        session.add_all(runs)
+        session.flush()
+        unverified_run_id, mismatched_run_id, matching_run_id, baseline_run_id = [
+            run.id for run in runs
+        ]
+        session.commit()
+
+    action_url = f"/api/detection/case-feedback/{item['id']}/action"
+    completion = {
+        "action_status": "completed",
+        "action_owner_sub": "test-analyst",
+        "action_due_at": due_at,
+        "completion_note": "Regression tests now cover the detection gap.",
+    }
+    unverified_completion = client.put(
+        action_url,
+        json={**completion, "validation_run_id": unverified_run_id},
+    )
+    assert unverified_completion.status_code == 422
+    assert "administrator-verified" in str(unverified_completion.json())
+    mismatched_completion = client.put(
+        action_url,
+        json={**completion, "validation_run_id": mismatched_run_id},
+    )
+    assert mismatched_completion.status_code == 422
+    assert "does not cover all case techniques" in str(mismatched_completion.json())
+    missing_baseline = client.put(
+        action_url,
+        json={**completion, "validation_run_id": matching_run_id},
+    )
+    assert missing_baseline.status_code == 422
+    assert "requires a baseline evaluation run" in str(missing_baseline.json())
+    completed = client.put(
+        action_url,
+        json={
+            **completion,
+            "baseline_run_id": baseline_run_id,
+            "validation_run_id": matching_run_id,
+        },
+    )
+    assert completed.status_code == 200
+    assert completed.json()["action_status"] == "completed"
+    assert completed.json()["validation_run_id"] == matching_run_id
+    assert completed.json()["completed_by_username"] == "test-analyst"
+    assert client.get("/api/detection/case-actions").json()["total"] == 0
+
+    refreshed = client.get("/api/detection/operations").json()["feedback"]
+    assert refreshed["pending_case_closure_total"] == 0
+    assert refreshed["active_case_action_total"] == 0
+    assert refreshed["recent_case_closures"][0]["review_note"] == (
+        "Validated coverage gap; add a regression test."
+    )
+    with database.SessionLocal() as session:
+        repeated_case = Case(
+            title="Subsequent confirmed case",
+            status="closed",
+            level=7,
+            owner="Tier 1 Analyst",
+        )
+        session.add(repeated_case)
+        session.flush()
+        session.add(
+            CaseDetectionFeedback(
+                case_id=repeated_case.id,
+                case_title=repeated_case.title,
+                closed_at=now + timedelta(days=1),
+                outcome="confirmed_incident",
+                resolution="Investigated and contained the repeated activity.",
+                alert_ids=[],
+                rule_ids=[1001],
+                technique_ids=["T1059.001"],
+                unmapped_alert_ids=[],
+                submitted_by_sub="test-analyst",
+                submitted_by_username="test-analyst",
+                created_at=now + timedelta(days=1),
+            )
+        )
+        session.commit()
+    effectiveness = client.get("/api/detection/case-action-effectiveness")
+    assert effectiveness.status_code == 200
+    action_metrics = effectiveness.json()
+    assert action_metrics["completed_actions"] == 1
+    assert action_metrics["paired_actions"] == 1
+    assert action_metrics["repeat_incident_references"] == 1
+    assert action_metrics["regression_policy"] == {
+        "max_precision_recall_drop_percentage_points": 5,
+        "max_false_positive_rate_increase_percentage_points": 2,
+    }
+    assert action_metrics["mean_metric_deltas"]["recall"] == pytest.approx(0.4)
+    completed_action = action_metrics["recent_completed_actions"][0]
+    assert completed_action["target_metric_coverage_before"]["percentage"] == 1
+    assert completed_action["target_metric_coverage_after"]["percentage"] == 1
+    assert completed_action["verified_technique_coverage_before"] == 0
+    assert completed_action["verified_technique_coverage_after"] == 1
+    target_deltas = {
+        target["identifier"]: target for target in completed_action["target_metrics"]
+    }
+    assert target_deltas["T1059.001"]["metrics"]["recall"]["delta"] == pytest.approx(0.4)
+    assert target_deltas["1001"]["metrics"]["precision"]["delta"] == pytest.approx(0.2)
+    assert completed_action["subsequent_confirmed_incidents"][0]["case_identifier"].startswith("C-")
+    audit = client.get("/api/audit").json()
+    review_audit = next(
+        entry for entry in audit
+        if entry["action"] == "case_detection_feedback_reviewed"
+    )
+    assert review_audit["details"]["disposition"] == "add_regression_tests"
+    action_audit = next(
+        entry for entry in audit
+        if entry["action"] == "case_detection_action_updated"
+    )
+    assert action_audit["details"]["validation_run_id"] == matching_run_id
+    assert action_audit["details"]["status"] == "completed"
+
+
+def test_detection_action_regression_blocks_completion_and_admin_override_is_audited(
+    supabase_test_database,
+    monkeypatch,
+):
+    now = datetime.now(timezone.utc)
+    analyst = {
+        "sub": "gate-analyst",
+        "preferred_username": "gate-analyst",
+        "realm_access": {"roles": ["analyst"]},
+    }
+    admin = {
+        "sub": "gate-admin",
+        "preferred_username": "gate-admin",
+        "realm_access": {"roles": ["admin"]},
+    }
+    monkeypatch.setitem(app.dependency_overrides, oidc.require_analyst, lambda: analyst)
+
+    baseline_report = {
+        "validation_status": "metrics_available",
+        "precision": 0.96,
+        "recall": 0.96,
+        "false_positive_rate": 0.01,
+        "per_rule": {
+            "1001": {
+                "precision": 0.96,
+                "recall": 0.96,
+                "sample_thresholds_met": True,
+            }
+        },
+        "per_technique": {
+            "T1059.001": {
+                "precision": 0.96,
+                "recall": 0.96,
+                "detection_rate": 0.96,
+                "sample_thresholds_met": True,
+            }
+        },
+    }
+    follow_up_report = {
+        "validation_status": "metrics_available",
+        "precision": 0.88,
+        "recall": 0.9,
+        "false_positive_rate": 0.04,
+        "per_rule": {
+            "1001": {
+                "precision": 0.88,
+                "recall": 0.9,
+                "sample_thresholds_met": True,
+            }
+        },
+        "per_technique": {
+            "T1059.001": {
+                "precision": 0.88,
+                "recall": 0.9,
+                "detection_rate": 0.9,
+                "sample_thresholds_met": True,
+            }
+        },
+    }
+    with database.SessionLocal() as session:
+        case = Case(
+            title="Regression gate case",
+            status="closed",
+            level=7,
+            owner="Tier 1 Analyst",
+        )
+        session.add(case)
+        session.flush()
+        feedback = CaseDetectionFeedback(
+            case_id=case.id,
+            case_title=case.title,
+            closed_at=now - timedelta(hours=2),
+            outcome="confirmed_incident",
+            resolution="Investigation established a linked detection gap.",
+            alert_ids=[],
+            rule_ids=[1001],
+            technique_ids=["T1059.001"],
+            unmapped_alert_ids=[],
+            review_status="reviewed",
+            submitted_by_sub="gate-analyst",
+            submitted_by_username="gate-analyst",
+            reviewed_by_sub="gate-analyst",
+            reviewed_by_username="gate-analyst",
+            reviewed_at=now - timedelta(hours=2),
+        )
+        session.add(feedback)
+        session.flush()
+        baseline = DetectionEvaluationRun(
+            run_name="Regression baseline",
+            dataset_name="gate dataset",
+            dataset_kind="atomic_lab",
+            report=baseline_report,
+            positive_test_ids=["attack-1"],
+            negative_test_ids=["benign-1"],
+            verified_techniques=[],
+            submitted_by_sub="gate-analyst",
+            submitted_by_username="gate-analyst",
+            created_at=now - timedelta(hours=1, minutes=30),
+        )
+        follow_up = DetectionEvaluationRun(
+            run_name="Regressed follow-up",
+            dataset_name="gate dataset",
+            dataset_kind="atomic_lab",
+            report=follow_up_report,
+            positive_test_ids=["attack-1"],
+            negative_test_ids=["benign-1"],
+            verified_techniques=["T1059.001"],
+            submitted_by_sub="gate-analyst",
+            submitted_by_username="gate-analyst",
+            verified_by_sub="gate-admin",
+            verified_by_username="gate-admin",
+            verified_at=now - timedelta(minutes=10),
+            created_at=now - timedelta(minutes=15),
+        )
+        session.add_all([baseline, follow_up])
+        session.flush()
+        action = CaseDetectionFeedbackAction(
+            feedback_id=feedback.id,
+            disposition="update_rule",
+            action_status="in_progress",
+            action_owner_sub="gate-analyst",
+            action_owner_username="gate-analyst",
+            action_due_at=now + timedelta(days=1),
+            created_at=now - timedelta(hours=1),
+        )
+        session.add(action)
+        session.add(
+            CaseDetectionActionBaseline(
+                feedback_id=feedback.id,
+                validation_run_id=baseline.id,
+                selected_by_sub="gate-analyst",
+                selected_by_username="gate-analyst",
+                selected_at=now - timedelta(minutes=20),
+            )
+        )
+        session.commit()
+        feedback_id = feedback.id
+        baseline_id = baseline.id
+        follow_up_id = follow_up.id
+
+    request_body = {
+        "action_status": "completed",
+        "action_owner_sub": "gate-analyst",
+        "action_due_at": (now + timedelta(days=1)).isoformat(),
+        "baseline_run_id": baseline_id,
+        "validation_run_id": follow_up_id,
+        "completion_note": "Reviewed regression results and retained evidence.",
+    }
+    blocked = client.put(
+        f"/api/detection/case-feedback/{feedback_id}/action",
+        json=request_body,
+    )
+    assert blocked.status_code == 409
+    assert "regression gate blocked completion" in str(blocked.json()).lower()
+
+    with database.SessionLocal() as session:
+        action = session.get(CaseDetectionFeedbackAction, feedback_id)
+        assert action.action_status == "in_progress"
+        assert action.completed_at is None
+
+    forbidden = client.put(
+        f"/api/detection/case-feedback/{feedback_id}/action/override",
+        json={
+            **request_body,
+            "regression_override_reason": "Accepted regression after analyst review.",
+        },
+    )
+    assert forbidden.status_code == 403
+
+    monkeypatch.setitem(app.dependency_overrides, oidc.require_analyst, lambda: admin)
+    override_reason = "Accepted regression after documented admin review."
+    overridden = client.put(
+        f"/api/detection/case-feedback/{feedback_id}/action/override",
+        json={
+            **request_body,
+            "action_owner_sub": "gate-admin",
+            "regression_override_reason": override_reason,
+        },
+    )
+    assert overridden.status_code == 200, overridden.json()
+    assert overridden.json()["action_status"] == "completed"
+    audit = client.get("/api/audit").json()
+    blocked_audit = next(
+        entry for entry in audit
+        if entry["action"] == "case_detection_action_regression_blocked"
+    )
+    assert len(blocked_audit["details"]["regressions"]) >= 1
+    override_audit = next(
+        entry for entry in audit
+        if entry["action"] == "case_detection_action_regression_overridden"
+    )
+    assert override_audit["details"]["override_reason"] == override_reason
+    assert override_audit["actorUsername"] == "gate-admin"
+
+
+def test_detection_action_regression_gate_uses_strict_thresholds_and_sample_qualification():
+    qualified_comparison = {
+        "dimension": "overall",
+        "identifier": "overall",
+        "baseline_sample_thresholds_met": True,
+        "follow_up_sample_thresholds_met": True,
+        "metrics": {
+            "precision": {"before": 0.9, "after": 0.85, "delta": 0.85 - 0.9},
+            "recall": {"before": 0.8, "after": 0.75, "delta": 0.75 - 0.8},
+            "false_positive_rate": {
+                "before": 0.01,
+                "after": 0.03,
+                "delta": 0.03 - 0.01,
+            },
+        },
+    }
+    assert operations_repository._action_regressions([qualified_comparison]) == []
+
+    over_threshold = {
+        **qualified_comparison,
+        "metrics": {
+            **qualified_comparison["metrics"],
+            "precision": {"before": 0.9, "after": 0.849, "delta": 0.849 - 0.9},
+        },
+    }
+    assert operations_repository._action_regressions([over_threshold])[0]["metric"] == "precision"
+
+    low_sample = {
+        **qualified_comparison,
+        "baseline_sample_thresholds_met": False,
+    }
+    unavailable = operations_repository._action_regressions([low_sample])
+    assert unavailable[0]["metric"] == "unavailable"
 
 
 @pytest.mark.parametrize(
@@ -1114,6 +1675,45 @@ def test_alert_and_case_mutations_are_persisted(supabase_test_database):
         assert saved_alert.status == "investigating"
     assert client.patch("/api/cases/C-001", json={"status": "invalid"}).status_code == 400
     assert client.patch("/api/cases/C-001", json={"status": "recovered"}).status_code == 400
+    missing_closure_review = client.patch(
+        "/api/cases/C-001",
+        json={"status": "closed"},
+    )
+    assert missing_closure_review.status_code == 409
+    incomplete_closure_review = client.patch(
+        "/api/cases/C-001",
+        json={
+            "status": "closed",
+            "closureReview": {"outcome": "confirmed_incident"},
+        },
+    )
+    assert incomplete_closure_review.status_code == 409
+    saved_review = client.patch(
+        "/api/cases/C-001",
+        json={
+            "closureReview": {
+                "outcome": "confirmed_incident",
+                "rootCause": "Compromised credentials",
+                "impact": "One endpoint was accessed.",
+                "resolution": "Revoked credentials and restored the endpoint.",
+                "lessonsLearned": "Expand MFA coverage.",
+            },
+        },
+    )
+    assert saved_review.status_code == 200
+    assert saved_review.json()["closureReview"]["rootCause"] == "Compromised credentials"
+    closed = client.patch("/api/cases/C-001", json={"status": "closed"})
+    assert closed.status_code == 200
+    assert closed.json()["status"] == "closed"
+    assert closed.json()["closureReview"]["closedBy"] == "test-analyst"
+    assert closed.json()["closureReview"]["closedAt"]
+    closure_history = client.get("/api/cases/C-001/history").json()
+    assert any(item["action"] == "closure_review_updated" for item in closure_history)
+    assert any(
+        item["action"] == "status_changed"
+        and item["details"].get("closure_outcome") == "confirmed_incident"
+        for item in closure_history
+    )
 
 
 def test_case_assignment_roster_queues_and_audit(supabase_test_database):
@@ -1304,6 +1904,10 @@ def test_case_tasks_track_owners_due_dates_status_and_audit(supabase_test_databa
         f"/api/cases/{case_id}/tasks/{task['id']}",
         json={"assignment_type": "user", "assignee_sub": "unknown-analyst"},
     )
+    invalid_task_evidence = client.patch(
+        f"/api/cases/{case_id}/tasks/{task['id']}",
+        json={"validation_run_id": 1, "review_note": "A note for an ordinary task."},
+    )
     invalid_due_date = client.post(
         f"/api/cases/{case_id}/tasks",
         json={"title": "Invalid time zone", "due_at": "2026-12-10T12:00:00"},
@@ -1313,10 +1917,160 @@ def test_case_tasks_track_owners_due_dates_status_and_audit(supabase_test_databa
         json={},
     )
     assert invalid_owner.status_code == 422
+    assert invalid_task_evidence.status_code == 422
     assert invalid_due_date.status_code == 422
     assert empty_update.status_code == 422
     assert client.get("/api/cases/C-999/tasks").status_code == 404
     assert client.patch(f"/api/cases/{case_id}/tasks/999", json={"status": "done"}).status_code == 404
+
+
+def test_detection_follow_up_task_requires_verified_matching_run_and_review(supabase_test_database):
+    case = client.post(
+        "/api/cases",
+        json={"title": "Confirmed incident with detection gap"},
+    ).json()
+    task_response = client.post(
+        f"/api/cases/{case['id']}/tasks",
+        json={
+            "title": "Detection coverage follow-up",
+            "description": "Review detection coverage and validate the technique.",
+            "detection_follow_up": True,
+            "detection_technique_ids": ["T1059.001"],
+        },
+    )
+    assert task_response.status_code == 201
+    task = task_response.json()
+    assert task["detectionFollowUp"]["techniqueIds"] == ["T1059.001"]
+    assert task["detectionFollowUp"]["validationRunId"] is None
+
+    missing_evidence = client.patch(
+        f"/api/cases/{case['id']}/tasks/{task['id']}",
+        json={"status": "done"},
+    )
+    assert missing_evidence.status_code == 422
+    assert "verified detection evaluation run" in str(missing_evidence.json())
+
+    invalid_technique = client.post(
+        f"/api/cases/{case['id']}/tasks",
+        json={
+            "title": "Invalid detection follow-up",
+            "detection_follow_up": True,
+            "detection_technique_ids": ["not-a-technique"],
+        },
+    )
+    assert invalid_technique.status_code == 422
+    completed_at_creation = client.post(
+        f"/api/cases/{case['id']}/tasks",
+        json={
+            "title": "Premature detection follow-up",
+            "status": "done",
+            "detection_follow_up": True,
+            "detection_technique_ids": ["T1059.001"],
+        },
+    )
+    assert completed_at_creation.status_code == 422
+
+    now = datetime.now(timezone.utc)
+    with database.SessionLocal() as session:
+        runs = [
+            DetectionEvaluationRun(
+                run_name="Unverified run",
+                dataset_name="case validation",
+                dataset_kind="synthetic_fixture",
+                report={},
+                positive_test_ids=["positive"],
+                negative_test_ids=["negative"],
+                verified_techniques=["T1059.001"],
+                submitted_by_sub="test-analyst",
+                submitted_by_username="test-analyst",
+            ),
+            DetectionEvaluationRun(
+                run_name="Wrong technique run",
+                dataset_name="case validation",
+                dataset_kind="synthetic_fixture",
+                report={},
+                positive_test_ids=["positive"],
+                negative_test_ids=["negative"],
+                verified_techniques=["T1078"],
+                verification_reason="Verified a different technique in the test dataset.",
+                submitted_by_sub="test-analyst",
+                submitted_by_username="test-analyst",
+                verified_by_sub="test-admin",
+                verified_by_username="test-admin",
+                verified_at=now,
+            ),
+            DetectionEvaluationRun(
+                run_name="Matching verified run",
+                dataset_name="case validation",
+                dataset_kind="synthetic_fixture",
+                report={},
+                positive_test_ids=["positive"],
+                negative_test_ids=["negative"],
+                verified_techniques=["T1059.001"],
+                verification_reason="Verified the linked technique with the required test evidence.",
+                submitted_by_sub="test-analyst",
+                submitted_by_username="test-analyst",
+                verified_by_sub="test-admin",
+                verified_by_username="test-admin",
+                verified_at=now,
+            ),
+        ]
+        session.add_all(runs)
+        session.flush()
+        unverified_run_id, wrong_run_id, matching_run_id = [run.id for run in runs]
+        session.commit()
+
+    analyst_note = "Validation evidence reviewed and the technique behavior was confirmed."
+    save_unverified_evidence = client.patch(
+        f"/api/cases/{case['id']}/tasks/{task['id']}",
+        json={"validation_run_id": unverified_run_id, "review_note": analyst_note},
+    )
+    assert save_unverified_evidence.status_code == 200
+    unverified_completion = client.patch(
+        f"/api/cases/{case['id']}/tasks/{task['id']}",
+        json={"status": "done"},
+    )
+    assert unverified_completion.status_code == 422
+    assert "verified by an administrator" in str(unverified_completion.json())
+
+    change_run = client.patch(
+        f"/api/cases/{case['id']}/tasks/{task['id']}",
+        json={"validation_run_id": wrong_run_id},
+    )
+    assert change_run.status_code == 200
+    assert change_run.json()["detectionFollowUp"]["reviewNote"] is None
+    missing_reviewer_note = client.patch(
+        f"/api/cases/{case['id']}/tasks/{task['id']}",
+        json={"status": "done"},
+    )
+    assert missing_reviewer_note.status_code == 422
+
+    save_wrong_technique_note = client.patch(
+        f"/api/cases/{case['id']}/tasks/{task['id']}",
+        json={"review_note": analyst_note},
+    )
+    assert save_wrong_technique_note.status_code == 200
+    mismatched_completion = client.patch(
+        f"/api/cases/{case['id']}/tasks/{task['id']}",
+        json={"status": "done"},
+    )
+    assert mismatched_completion.status_code == 422
+    assert "does not verify all task techniques" in str(mismatched_completion.json())
+
+    completed = client.patch(
+        f"/api/cases/{case['id']}/tasks/{task['id']}",
+        json={
+            "status": "done",
+            "validation_run_id": matching_run_id,
+            "review_note": analyst_note,
+        },
+    )
+    assert completed.status_code == 200
+    assert completed.json()["status"] == "done"
+    assert completed.json()["detectionFollowUp"]["validationRunId"] == matching_run_id
+    assert completed.json()["detectionFollowUp"]["reviewNote"] == analyst_note
+    assert completed.json()["detectionFollowUp"]["reviewedBy"] == "test-analyst"
+    assert completed.json()["detectionFollowUp"]["reviewedAt"] is not None
 
 
 def test_case_task_queue_filters_by_owner_team_and_due_time(supabase_test_database):
@@ -1464,6 +2218,103 @@ def test_case_sla_escalations_are_audited_and_deduplicated(supabase_test_databas
     assert policy.status_code == 200
     assert policy.json()["caseTargetHours"]["critical"] == 1
     assert policy.json()["taskDueSoonHours"] == 24
+
+
+def test_case_sla_escalations_notify_detection_action_owners_and_team(
+    supabase_test_database,
+):
+    now = datetime.now(timezone.utc)
+    database.update_case_sla_policy(
+        case_target_hours={"critical": 1, "high": 4, "medium": 24, "low": 72},
+        case_due_soon_hours=1,
+        task_due_soon_hours=24,
+        escalation_team="Threat Hunter",
+        actor={"sub": "test-admin", "preferred_username": "test-admin"},
+    )
+    with database.SessionLocal() as session:
+        case = Case(
+            id=1,
+            title="Closed detection improvement case",
+            status="closed",
+            level=10,
+            owner="test-analyst",
+            owner_sub="test-analyst",
+            created_at=now - timedelta(days=2),
+        )
+        session.add(case)
+        session.flush()
+        feedback_items = [
+            CaseDetectionFeedback(
+                case_id=case.id,
+                case_title=case.title,
+                closed_at=now - timedelta(hours=offset),
+                outcome="confirmed_incident",
+                resolution="Revoked credentials and restored the endpoint.",
+                alert_ids=[],
+                rule_ids=[],
+                technique_ids=["T1059.001"],
+                unmapped_alert_ids=[],
+                review_status="reviewed",
+                review_note="Improve detection coverage for this technique.",
+                submitted_by_sub="test-analyst",
+                submitted_by_username="test-analyst",
+                reviewed_by_sub="test-analyst",
+                reviewed_by_username="test-analyst",
+                reviewed_at=now - timedelta(hours=offset - 1),
+            )
+            for offset in (3, 4, 5)
+        ]
+        session.add_all(feedback_items)
+        session.flush()
+        session.add_all([
+            CaseDetectionFeedbackAction(
+                feedback_id=feedback_items[0].id,
+                disposition="add_regression_tests",
+                action_status="open",
+                action_owner_sub="test-analyst",
+                action_owner_username="test-analyst",
+                action_due_at=now + timedelta(hours=12),
+            ),
+            CaseDetectionFeedbackAction(
+                feedback_id=feedback_items[1].id,
+                disposition="improve_telemetry",
+                action_status="in_progress",
+                action_owner_sub="test-analyst",
+                action_owner_username="test-analyst",
+                action_due_at=now - timedelta(hours=2),
+            ),
+            CaseDetectionFeedbackAction(
+                feedback_id=feedback_items[2].id,
+                disposition="update_rule",
+                action_status="completed",
+                action_owner_sub="test-analyst",
+                action_owner_username="test-analyst",
+                action_due_at=now - timedelta(hours=4),
+            ),
+        ])
+        session.commit()
+
+    notifications = database.run_case_sla_escalations(now)
+    assert len(notifications) == 3
+    due_soon = [item for item in notifications if item["kind"] == "due_soon"]
+    overdue = [item for item in notifications if item["kind"] == "overdue"]
+    assert len(due_soon) == 1
+    assert len(overdue) == 2
+    assert due_soon[0]["recipientSub"] == "test-analyst"
+    assert "improvement action" in due_soon[0]["message"]
+    assert {item["recipientTeam"] for item in overdue} == {None, "Threat Hunter"}
+    assert all(item["caseId"] == "C-001" for item in notifications)
+    assert database.run_case_sla_escalations(now) == []
+
+    saved = client.get("/api/case-sla/notifications")
+    assert saved.status_code == 200
+    assert len(saved.json()) == 3
+    assert all("action #" in item["message"] for item in saved.json())
+    history = client.get("/api/cases/C-001/history").json()
+    assert {item["action"] for item in history if item["action"].startswith("sla_")} == {
+        "sla_due_soon",
+        "sla_overdue",
+    }
 
 
 def test_case_sla_policy_is_admin_managed_persistent_and_audited(
@@ -1648,18 +2499,34 @@ def test_case_requires_completed_checklist_and_analyst_confirmation(supabase_tes
     )
     assert completed.status_code == 200
 
-    recovered = client.post(
+    missing_review = client.post(
         "/api/cases/C-001/recover",
         json={"confirmed": True},
     )
+    assert missing_review.status_code == 409
+
+    recovered = client.post(
+        "/api/cases/C-001/recover",
+        json={
+            "confirmed": True,
+            "closureReview": {
+                "outcome": "confirmed_incident",
+                "resolution": "Removed the persistence and validated endpoint health.",
+            },
+        },
+    )
     assert recovered.status_code == 200
     assert recovered.json()["status"] == "recovered"
+    assert recovered.json()["closureReview"]["outcome"] == "confirmed_incident"
     history = client.get("/api/cases/C-001/history").json()
     assert any(
         item["action"] == "status_changed"
         and item["details"]["to"] == "recovered"
         for item in history
     )
+    feedback = client.get("/api/detection/operations").json()["feedback"]
+    assert feedback["pending_case_closure_total"] == 1
+    assert feedback["case_closure_queue"][0]["case_identifier"] == "C-001"
     assert client.get("/api/stats").json()["casesOpen"] == 0
     assert client.put(
         "/api/cases/C-001/mitigation-checklist",

@@ -25,7 +25,10 @@ import CaseEvidenceFiles from "../components/CaseEvidenceFiles.jsx";
 import CaseAlertEvidence from "../components/CaseAlertEvidence.jsx";
 import CaseAssigneeField from "../components/CaseAssigneeField.jsx";
 import CaseTasks from "../components/CaseTasks.jsx";
-import { DEFAULT_CASE_SLA_POLICY, getCaseSla } from "../lib/caseSla.js";
+import CaseDetectionEffectivenessPanel from "../components/CaseDetectionEffectivenessPanel.jsx";
+import { DEFAULT_CASE_SLA_POLICY, formatCaseDuration, getCaseSla } from "../lib/caseSla.js";
+import { CASE_CLOSURE_OUTCOMES, getCaseClosureMetrics } from "../lib/caseClosureMetrics.js";
+import { getCaseDetectionFollowUp } from "../lib/caseDetectionFollowUp.js";
 import { matchesCaseSearch } from "../lib/caseSearch.js";
 import { getCaseAssignmentRequest, getCaseAssignmentValue, matchesCaseQueue } from "../lib/caseAssignment.js";
 import { getIdentity } from "../auth/keycloak.js";
@@ -46,6 +49,31 @@ function reportDate(value) {
   return Number.isNaN(date.getTime()) ? escapeHtml(value) : escapeHtml(date.toLocaleString());
 }
 
+function hasRequiredCaseClosureReview(review) {
+  return Boolean(review?.outcome && review.resolution?.trim());
+}
+
+function caseClosureReviewPayload(review = {}) {
+  const draft = review || {};
+  return {
+    outcome: draft.outcome || null,
+    rootCause: draft.rootCause || null,
+    impact: draft.impact || null,
+    resolution: draft.resolution || null,
+    lessonsLearned: draft.lessonsLearned || null
+  };
+}
+
+function hasCaseClosureReviewContent(review) {
+  return Boolean(
+    review?.outcome
+    || review?.rootCause?.trim()
+    || review?.impact?.trim()
+    || review?.resolution?.trim()
+    || review?.lessonsLearned?.trim()
+  );
+}
+
 export default function Cases({ onOpenPalette }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedCaseId = searchParams.get("case");
@@ -56,6 +84,7 @@ export default function Cases({ onOpenPalette }) {
   const [assignmentDirectoryLoading, setAssignmentDirectoryLoading] = useState(true);
   const [assignmentDirectoryError, setAssignmentDirectoryError] = useState("");
   const [selected, setSelected] = useState(null);
+  const [closureDraft, setClosureDraft] = useState(null);
   const [query, setQuery] = useState("");
   const [queueFilter, setQueueFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -89,6 +118,10 @@ export default function Cases({ onOpenPalette }) {
   const identity = getIdentity();
   const [severityFilter, setSeverityFilter] = useState("all");
   const linkedAlertIds = (selected?.alerts || []).map(alert => String(alert.id)).join(",");
+
+  useEffect(() => {
+    setClosureDraft(selected?.closureReview ? { ...selected.closureReview } : {});
+  }, [selected?.id, selected?.closureReview?.updatedAt, selected?.closureReview?.closedAt]);
 
   const refreshCases = useCallback(async () => {
     setRefreshingCases(true);
@@ -259,6 +292,22 @@ export default function Cases({ onOpenPalette }) {
     }
     return [...techniques.values()];
   }, [coverage, ruleMappings, selected]);
+  const detectionFollowUp = useMemo(() => {
+    if (selected?.closureReview?.outcome !== "confirmed_incident") return null;
+    if (!coverage) {
+      return {
+        available: false,
+        loading: !coverageError,
+        error: coverageError,
+        operationalAlertCount: (selected.alerts || []).filter(alert => !alert.synthetic).length,
+        gaps: []
+      };
+    }
+    return {
+      available: true,
+      ...getCaseDetectionFollowUp(selected.alerts || [], coverage.techniques || [])
+    };
+  }, [coverage, selected]);
   const timeline = useMemo(() => {
     if (!selected) return [];
     const items = [];
@@ -376,7 +425,10 @@ export default function Cases({ onOpenPalette }) {
     if (!selected || saving) return;
     setSaving(true);
     try {
-      const updated = await api.markCaseRecovered(selected.id, { confirmed: true });
+      const updated = await api.markCaseRecovered(selected.id, {
+        confirmed: true,
+        closureReview: caseClosureReviewPayload(closureDraft)
+      });
       setCases(previous => previous.map(item => item.id === updated.id ? updated : item));
       setSelected(updated);
       setRecoveryConfirmOpen(false);
@@ -404,12 +456,30 @@ export default function Cases({ onOpenPalette }) {
         .then(setHistory)
         .catch(error => setHistoryError(error instanceof Error ? error.message : "Could not load case history."));
       if (changes.note) setNote("");
-      toast(changes.note ? "Case note added" : "Case updated");
-    } catch {
-      toast("Could not update case", { severity: "error" });
+      toast(changes.note
+        ? "Case note added"
+        : changes.closureReview
+          ? "Post-incident review saved"
+          : "Case updated");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Could not update case", { severity: "error" });
     } finally {
       setSaving(false);
     }
+  }
+
+  function updateClosureReviewDraft(field, value) {
+    setClosureDraft(current => ({
+      ...(current || {}),
+      [field]: value
+    }));
+  }
+
+  function saveClosureReview() {
+    if (!selected || saving || !hasCaseClosureReviewContent(closureDraft)) return;
+    updateSelected({
+      closureReview: caseClosureReviewPayload(closureDraft)
+    });
   }
 
   async function updateAssignment(value) {
@@ -563,6 +633,14 @@ export default function Cases({ onOpenPalette }) {
         ? items.map(renderRow).join("")
         : `<tr><td colspan="${columns}" class="empty">${escapeHtml(emptyMessage)}</td></tr>`;
       const reportSla = getCaseSla(selected, Date.now(), slaPolicy);
+      const closureReview = selected.closureReview;
+      const closureReviewRows = closureReview ? [
+        ["Outcome", CASE_CLOSURE_OUTCOMES.find(([value]) => value === closureReview.outcome)?.[1] || closureReview.outcome],
+        ["Root cause", closureReview.rootCause],
+        ["Impact", closureReview.impact],
+        ["Resolution", closureReview.resolution],
+        ["Lessons learned", closureReview.lessonsLearned]
+      ] : [];
       const json = value => escapeHtml(JSON.stringify(value ?? {}, null, 2));
       const alertTime = alert => alert.time || alert.ts || alert.createdAt || "Not recorded";
       const prettyAction = value => String(value || "activity").replaceAll("_", " ");
@@ -611,6 +689,7 @@ export default function Cases({ onOpenPalette }) {
       <span><strong>Severity:</strong> ${escapeHtml(selected.severity)}</span>
       <span><strong>Owner:</strong> ${escapeHtml(selected.owner)}</span>
       <span><strong>Opened:</strong> ${reportDate(selected.openedAt || selected.opened)}</span>
+      ${closureReview?.closedAt ? `<span><strong>Closed:</strong> ${reportDate(closureReview.closedAt)} by ${escapeHtml(closureReview.closedBy || "Not recorded")}</span>` : ""}
       <span><strong>Response target:</strong> ${escapeHtml(reportSla.target)} · ${escapeHtml(reportSla.label)}</span>
       <span><strong>Generated:</strong> ${reportDate(new Date().toISOString())}</span>
     </div>
@@ -618,6 +697,11 @@ export default function Cases({ onOpenPalette }) {
   <p class="notice">This report preserves recorded alert and audit evidence. A rule match or ATT&amp;CK mapping is an investigation lead, not confirmation of malicious activity. Missing fields are left unspecified.</p>
   <h2>Case summary</h2>
   <div class="summary">${escapeHtml(selected.summary || selected.title)}</div>
+  <h2>Post-incident review</h2>
+  ${closureReview ? `<p><strong>Last reviewed:</strong> ${reportDate(closureReview.updatedAt)} by ${escapeHtml(closureReview.updatedBy || "Not recorded")}</p>` : ""}
+  <table><tbody>
+    ${rows(closureReviewRows, 2, "No closure review recorded.", ([label, value]) => `<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(value || "Not recorded")}</td></tr>`)}
+  </tbody></table>
   <h2>Mitigation checklist (${(selected.recoveryChecklist || []).length})</h2>
   <table><thead><tr><th>Phase</th><th>Step</th><th>Status</th></tr></thead><tbody>
     ${rows(selected.recoveryChecklist || [], 3, "No mitigation checklist generated.", step => `<tr><td>${escapeHtml(step.phase)}</td><td>${escapeHtml(step.title)}</td><td>${escapeHtml(String(step.status || "unknown").replaceAll("_", " "))}</td></tr>`)}
@@ -669,7 +753,7 @@ export default function Cases({ onOpenPalette }) {
   const openCases = cases.filter(item => !["closed", "recovered"].includes(item.status));
   const criticalCases = openCases.filter(item => item.severity === "critical" || item.severity === "high");
   const investigating = cases.filter(item => item.status === "investigating");
-  const closedCases = cases.filter(item => ["closed", "recovered"].includes(item.status));
+  const closureMetrics = getCaseClosureMetrics(cases);
   const overdueCases = openCases.filter(item => getCaseSla(item, clockNow, slaPolicy).overdue);
   const dueSoonLabel = `Due within ${slaPolicy.caseDueSoonHours || 1}h`;
 
@@ -696,6 +780,47 @@ export default function Cases({ onOpenPalette }) {
         <Grid item xs={6} md={3}><StatCard source="live" label="Investigating" value={investigating.length} hint="actively being worked" icon={<ActiveIcon sx={{ fontSize: 16 }} />} tone={colors.warn} /></Grid>
         <Grid item xs={6} md={3}><StatCard source="live" label="Overdue response" value={overdueCases.length} hint="open cases past suggested target" icon={<CriticalIcon sx={{ fontSize: 16 }} />} tone={overdueCases.length ? colors.crit : colors.ok} /></Grid>
       </Grid>
+      <Panel source="live" title="Closure outcomes &amp; resolution time" meta={`${closureMetrics.reviewedClosures} reviewed closures`} sx={{ mb: 2.5 }}>
+        <Grid container spacing={1.5} sx={{ mb: 1.5 }}>
+          <Grid item xs={12} sm={4}>
+            <Typography sx={{ fontSize: 11, color: colors.textFaint, fontWeight: 700 }}>MEAN RESOLUTION TIME</Typography>
+            <Typography sx={{ fontSize: 22, fontWeight: 800, color: colors.accent }}>
+              {closureMetrics.meanResolutionMs === null ? "—" : formatCaseDuration(closureMetrics.meanResolutionMs)}
+            </Typography>
+            <Typography sx={{ fontSize: 11.5, color: colors.textFaint }}>
+              {closureMetrics.durationSamples} closures with valid timestamps
+            </Typography>
+          </Grid>
+          <Grid item xs={12} sm={4}>
+            <Typography sx={{ fontSize: 11, color: colors.textFaint, fontWeight: 700 }}>MEDIAN RESOLUTION TIME</Typography>
+            <Typography sx={{ fontSize: 22, fontWeight: 800, color: colors.accent2 }}>
+              {closureMetrics.medianResolutionMs === null ? "—" : formatCaseDuration(closureMetrics.medianResolutionMs)}
+            </Typography>
+            <Typography sx={{ fontSize: 11.5, color: colors.textFaint }}>From case creation to closure</Typography>
+          </Grid>
+          <Grid item xs={12} sm={4}>
+            <Typography sx={{ fontSize: 11, color: colors.textFaint, fontWeight: 700 }}>CLOSED WITHOUT REVIEW</Typography>
+            <Typography sx={{ fontSize: 22, fontWeight: 800, color: closureMetrics.closuresWithoutReview ? colors.warn : colors.ok }}>
+              {closureMetrics.closuresWithoutReview}
+            </Typography>
+            <Typography sx={{ fontSize: 11.5, color: colors.textFaint }}>
+              {closureMetrics.totalClosed} total closed or recovered
+            </Typography>
+          </Grid>
+        </Grid>
+        <Stack direction="row" gap={1} flexWrap="wrap" aria-label="Closure outcomes">
+          {CASE_CLOSURE_OUTCOMES.map(([outcome, label]) => (
+            <Chip
+              key={outcome}
+              size="small"
+              variant="outlined"
+              label={`${label}: ${closureMetrics.outcomeCounts[outcome]}`}
+              sx={{ color: colors.textDim, borderColor: colors.panelBorder }}
+            />
+          ))}
+        </Stack>
+      </Panel>
+      <CaseDetectionEffectivenessPanel />
       {loadError && <Typography role="alert" sx={{ color: colors.crit, mb: 1.5 }}>{loadError}</Typography>}
       {slaPolicyError && <Alert severity="warning" sx={{ mb: 1.5 }} role="alert">SLA policy could not be loaded: {slaPolicyError}. Showing default targets.</Alert>}
       {assignmentDirectoryError && <Alert severity="warning" sx={{ mb: 1.5 }} role="alert">Analyst and team assignments are unavailable: {assignmentDirectoryError}. Refresh to try again.</Alert>}
@@ -790,7 +915,24 @@ export default function Cases({ onOpenPalette }) {
             <TextField select fullWidth size="small" label="Severity" value={selected.severity} onChange={event => updateSelected({ severity: event.target.value })} disabled={saving} sx={{ mb: 2 }}>
               {["low", "medium", "high", "critical"].map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value}</MenuItem>)}
             </TextField>
-            <TextField select size="small" label="Case status" value={selected.status} onChange={event => updateSelected({ status: event.target.value })} disabled={saving} sx={{ mb: 2 }}>
+            <TextField
+              select
+              size="small"
+              label="Case status"
+              value={selected.status}
+              onChange={event => {
+                const status = event.target.value;
+                if (status === "closed" && !hasRequiredCaseClosureReview(closureDraft)) {
+                  toast("Record a closure outcome and resolution before closing the case.", { severity: "warning" });
+                  return;
+                }
+                updateSelected(status === "closed"
+                  ? { status, closureReview: caseClosureReviewPayload(closureDraft) }
+                  : { status });
+              }}
+              disabled={saving}
+              sx={{ mb: 2 }}
+            >
               {["open", "investigating", "closed"].map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value}</MenuItem>)}
               {selected.status === "recovered" && <MenuItem value="recovered" disabled>Fully recovered (checklist confirmed)</MenuItem>}
             </TextField>
@@ -805,6 +947,83 @@ export default function Cases({ onOpenPalette }) {
               disabled={saving}
               sx={{ mb: 2 }}
             />
+            <Divider sx={{ my: 1, borderColor: colors.panelBorder }} />
+            <Typography sx={{ mt: 1, mb: 0.8, fontSize: 11, letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700 }}>
+              POST-INCIDENT REVIEW
+            </Typography>
+            <Alert severity="info" sx={{ mb: 1.2 }}>
+              An outcome and resolution are required to close or mark the case recovered. Other review fields are optional.
+            </Alert>
+            <TextField
+              select
+              fullWidth
+              size="small"
+              label="Closure outcome"
+              value={closureDraft?.outcome || ""}
+              onChange={event => updateClosureReviewDraft("outcome", event.target.value || null)}
+              disabled={saving}
+              sx={{ mb: 1.2 }}
+            >
+              <MenuItem value="">Select an outcome</MenuItem>
+              {CASE_CLOSURE_OUTCOMES.map(([value, label]) => (
+                <MenuItem key={value} value={value}>{label}</MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              fullWidth
+              multiline
+              minRows={2}
+              label="Root cause"
+              value={closureDraft?.rootCause || ""}
+              onChange={event => updateClosureReviewDraft("rootCause", event.target.value)}
+              disabled={saving}
+              sx={{ mb: 1.2 }}
+            />
+            <TextField
+              fullWidth
+              multiline
+              minRows={2}
+              label="Impact"
+              value={closureDraft?.impact || ""}
+              onChange={event => updateClosureReviewDraft("impact", event.target.value)}
+              disabled={saving}
+              sx={{ mb: 1.2 }}
+            />
+            <TextField
+              fullWidth
+              required
+              multiline
+              minRows={3}
+              label="Resolution"
+              value={closureDraft?.resolution || ""}
+              onChange={event => updateClosureReviewDraft("resolution", event.target.value)}
+              disabled={saving}
+              sx={{ mb: 1.2 }}
+            />
+            <TextField
+              fullWidth
+              multiline
+              minRows={2}
+              label="Lessons learned"
+              value={closureDraft?.lessonsLearned || ""}
+              onChange={event => updateClosureReviewDraft("lessonsLearned", event.target.value)}
+              disabled={saving}
+              sx={{ mb: 1.2 }}
+            />
+            {selected.closureReview?.updatedAt && (
+              <Typography sx={{ mb: 1, fontSize: 10.5, color: colors.textFaint }}>
+                Last reviewed by {selected.closureReview.updatedBy || "Analyst"} on {new Date(selected.closureReview.updatedAt).toLocaleString()}
+              </Typography>
+            )}
+            <Button
+              variant="outlined"
+              fullWidth
+              onClick={saveClosureReview}
+              disabled={saving || !hasCaseClosureReviewContent(closureDraft)}
+              sx={{ mb: 2 }}
+            >
+              Save post-incident review
+            </Button>
             <CaseTasks
               key={selected.id}
               caseId={selected.id}
@@ -812,6 +1031,8 @@ export default function Cases({ onOpenPalette }) {
               teams={assignmentDirectory.teams}
               currentUserSub={identity.sub}
               assignmentDisabled={assignmentDirectoryLoading || Boolean(assignmentDirectoryError)}
+              detectionFollowUp={detectionFollowUp}
+              caseTitle={selected.title}
               onChanged={() => refreshCaseHistory(selected.id)}
             />
             <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 0.8 }}>
@@ -1077,10 +1298,20 @@ export default function Cases({ onOpenPalette }) {
           <Typography sx={{ fontSize: 13 }}>
             This will mark {selected?.id} as fully recovered after your confirmation. No mitigation or containment actions will be executed. Confirm that every checklist item is complete and the affected systems have been verified.
           </Typography>
+          <Typography sx={{ mt: 1.2, fontSize: 12, color: colors.textDim }}>
+            Complete the post-incident outcome and resolution in the case details before confirming recovery.
+          </Typography>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setRecoveryConfirmOpen(false)} disabled={saving}>Cancel</Button>
-          <Button onClick={confirmCaseRecovered} variant="contained" color="success" disabled={saving}>Confirm fully recovered</Button>
+          <Button
+            onClick={confirmCaseRecovered}
+            variant="contained"
+            color="success"
+            disabled={saving || !hasRequiredCaseClosureReview(closureDraft)}
+          >
+            Confirm fully recovered
+          </Button>
         </DialogActions>
       </Dialog>
     </Layout>

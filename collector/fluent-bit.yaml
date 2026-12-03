@@ -145,6 +145,18 @@ pipeline:
       read_from_head: true
       storage.type: filesystem
 
+    # Synthetic M365 Unified Audit logs for mailbox collection, forwarding, and
+    # delegate-permission rules. Kept separate from the gateway email events so
+    # the source_type filter can label them m365_audit.
+    - name: tail
+      tag: events.m365
+      path: '${MATEKK_ROOT}\collector\data\m365-audit-*.jsonl'
+      refresh_interval: 2
+      parser: json
+      db: m365-audit.sqlite
+      read_from_head: true
+      storage.type: filesystem
+
     - name: tail
       tag: events.firewall
       path: 'C:\Windows\System32\LogFiles\Firewall\pfirewall.log'
@@ -198,4 +210,10 @@ pipeline:
       match: events.email
       record:
         - source_type email
+        - platform generic
+
+    - name: record_modifier
+      match: events.m365
+      record:
+        - source_type m365_audit
         - platform generic

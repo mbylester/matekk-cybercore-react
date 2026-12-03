@@ -34,6 +34,7 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 - [Detection capability gap register](docs/detection/DETECTION_GAP_REGISTER.md): current coverage evidence, open gaps, and closure criteria.
 - [MITRE ATT&CK technique detection gap register](docs/detection/MITRE_TECHNIQUE_GAP_REGISTER.md): per-technique evidence gaps and recommended defensive telemetry/tool profiles for the pinned 625-technique ATT&CK v14.1 catalog.
 - [Ingestion contract and JSONL producers](backend-guide.md#fim-and-process-jsonl-inputs): supported event fields, local producer scripts, and recovery limits.
+- [Lab web target](lab/vuln-web/README.md): deliberately vulnerable local web app for Kali practice, web-access telemetry, and detection verification.
 - [Changelog](changelog.md): notable backend and database changes.
 
 ---

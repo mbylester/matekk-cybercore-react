@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from app.ingestion.normalization import normalize_event
+from app.ingestion.source_parsers import _decoded_variants
 from app.models.detection import Batch, FimEvent
 from app.rules.sigma_loader import (
     SigmaRuleError,
@@ -829,6 +830,7 @@ def test_recon_port_sweep_rule_counts_distinct_destination_ports(monkeypatch):
                 "source_ip": "192.0.2.91",
                 "destination_ip": "192.0.2.10",
                 "destination_port": port,
+                "protocol": "TCP",
                 "direction": "RECEIVE",
                 "timestamp": 1_800_000_300 + index,
                 "Message": f"Firewall connection to 192.0.2.10:{port}",
@@ -967,6 +969,7 @@ def test_wfp_port_scan_only_alerts_for_remote_unicast_destinations(
                     "SourceIp": "192.0.2.91",
                     "DestinationIp": destination_ip,
                     "DestinationPort": port,
+                    "Protocol": "6",
                 },
                 "Message": "Windows Filtering Platform blocked a connection.",
             },
@@ -1220,6 +1223,22 @@ _PHASE3_RULE_TEST_IDS = [
     f"{rule['id']}-{rule['metadata']['title'].lower().replace(' ', '-')}"
     for rule in _PHASE3_RULES
 ]
+
+
+@pytest.mark.parametrize(
+    ("payload", "expected"),
+    [
+        ("admin%27%20--", "admin' --"),
+        ("admin&#39; --", "admin' --"),
+        (r"admin\u0027 --", "admin' --"),
+        ("YWRtaW4nIC0t", "admin' --"),
+        ("payload=YWRtaW4nIC0t", "admin' --"),
+        ("61646d696e27202d2d", "admin' --"),
+        ("q=61646d696e27202d2d", "admin' --"),
+    ],
+)
+def test_web_request_decoded_variants_include_obfuscated_payloads(payload, expected):
+    assert expected in _decoded_variants(payload)
 
 
 @pytest.mark.parametrize("rule_id", _PHASE3_RULE_IDS, ids=_PHASE3_RULE_TEST_IDS)

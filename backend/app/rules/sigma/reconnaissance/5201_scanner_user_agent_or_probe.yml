@@ -20,7 +20,7 @@ logsource:
   category: web_access
 detection:
   scanner:
-    UserAgent|re: '(?i)(nmap|masscan|nessus|acunetix|nikto|sqlmap|zgrab|openvas|burp)'
+    UserAgent|re: '(?i)(nmap|masscan|nessus|acunetix|nikto|sqlmap|zgrab|openvas|burp|spiderfoot|ffuf|gobuster|feroxbuster|dirbuster|dirb|wfuzz|nuclei|wpscan|hydra|medusa|commix|skipfish|whatweb|arachni)'
   probe:
     URL|re: '(?i)(^|/)(robots\.txt|\.git|admin|wp-login\.php|\.env|server-status)(/|$|\?)'
   condition: scanner or probe

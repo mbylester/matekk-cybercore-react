@@ -2,6 +2,7 @@ import pytest
 
 from app.ingestion.normalization import normalize_event
 from app.models.detection import Batch
+from app.services.attack_taxonomy import classify_attack
 from app.services import detection_engine
 
 
@@ -174,6 +175,32 @@ def test_nmap_process_creation_matches_all_scan_flags_and_sources(
     assert count == 1
     assert saved[0][3:6] == (5141, 3, "Nmap network scanner execution")
     assert "MITRE=T1046" in saved[0][7]
+
+
+def test_web_scanner_alert_evidence_identifies_tool_from_structured_user_agent(
+    monkeypatch,
+):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "source_type": "web_server",
+            "source_ip": "198.51.100.24",
+            "url": "/.git/config",
+            "user_agent": "Mozilla/5.0 (compatible; SpiderFoot/4.0)",
+            "status_code": 404,
+            "Message": "GET /.git/config",
+        },
+    )
+
+    assert count >= 1
+    scanner_alert = next(alert for alert in saved if alert[3] == 5201)
+    assert "UserAgent=Mozilla/5.0 (compatible; SpiderFoot/4.0)" in scanner_alert[7]
+    classification = classify_attack(
+        description=scanner_alert[5],
+        evidence=scanner_alert[7],
+    )
+    assert classification["attack_type"] == "Vulnerability scanning"
+    assert classification["attack_tool"] == "SpiderFoot"
 
 
 @pytest.mark.parametrize(

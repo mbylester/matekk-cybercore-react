@@ -49,19 +49,26 @@ function AlertsTable({
     }),
     col.accessor("id", { header: "ID", cell: i => `#${i.getValue()}` }),
     col.accessor("title", {
-      header: "Rule match",
-      cell: i => (
-        <Box>
-          <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{i.getValue()}</Typography>
-          <Typography sx={{ fontSize: 11.5, color: colors.textFaint, mt: 0.3 }}>
-            {[
-              i.row.original.ruleId ? `Rule #${i.row.original.ruleId}` : i.row.original.classification || "Detection rule",
-              i.row.original.mitreTechnique || null,
-              i.row.original.occurrenceCount > 1 ? `${i.row.original.occurrenceCount} events in 5m` : null
-            ].filter(Boolean).join(" · ")}
-          </Typography>
-        </Box>
-      )
+      header: "Attack type",
+      cell: i => {
+        const alert = i.row.original;
+        return (
+          <Box>
+            <Typography sx={{ fontSize: 13, fontWeight: 650 }}>
+              {alert.attackType || "Detection rule match"}
+            </Typography>
+            <Typography sx={{ fontSize: 11.5, color: colors.textFaint, mt: 0.3 }}>
+              {[
+                alert.attackTool || null,
+                i.getValue() || null,
+                alert.ruleId ? `Rule #${alert.ruleId}` : null,
+                alert.mitreTechnique || null,
+                alert.occurrenceCount > 1 ? `${alert.occurrenceCount} events in 5m` : null
+              ].filter(Boolean).join(" · ")}
+            </Typography>
+          </Box>
+        );
+      }
     }),
     col.accessor(row => row.hostname || row.target, {
       id: "host",

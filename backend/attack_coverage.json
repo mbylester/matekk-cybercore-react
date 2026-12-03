@@ -1282,7 +1282,8 @@
         "DestinationIp",
         "DestinationPort",
         "Direction",
-        "FirewallActionClass"
+        "FirewallActionClass",
+        "Protocol"
       ]
     },
     {
@@ -1294,7 +1295,8 @@
         "EventID",
         "SourceIp",
         "DestinationPort",
-        "DestinationIp"
+        "DestinationIp",
+        "Protocol"
       ]
     },
     {

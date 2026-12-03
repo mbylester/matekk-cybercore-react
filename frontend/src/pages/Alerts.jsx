@@ -92,6 +92,9 @@ function toAlert(detection) {
   return {
     id: String(detection.id),
     title: detection.description,
+    attackType: detection.attack_type || "Detection rule match",
+    attackCategory: detection.attack_category || "other",
+    attackTool: detection.attack_tool || null,
     classification: `Rule #${detection.rule_id}`,
     ruleId: detection.rule_id,
     level: detection.level,
@@ -270,7 +273,7 @@ export default function Alerts({ onOpenPalette }) {
           && (!fromDateFilter || alertDate >= fromDateFilter)
           && (!toDateFilter || alertDate <= toDateFilter));
       const matchesQuery = !normalizedQuery || [
-        alert.title, alert.classification, alert.sourceIp, alert.targetIp, alert.sourceType,
+        alert.attackType, alert.attackTool, alert.title, alert.classification, alert.sourceIp, alert.targetIp, alert.sourceType,
         alert.eventId, alert.hostname, alert.agentId, alert.evidence
       ].some(value => String(value || "").toLowerCase().includes(normalizedQuery));
       return matchesSeverity && matchesStatus && matchesSource && matchesDate && matchesQuery;
@@ -450,7 +453,7 @@ export default function Alerts({ onOpenPalette }) {
   }
 
   function exportCsv() {
-    const cols = ["id", "title", "classification", "attacker", "target", "targetIp", "severity", "status", "source", "time"];
+    const cols = ["id", "attackType", "attackTool", "title", "classification", "attacker", "target", "targetIp", "severity", "status", "source", "time"];
     const esc = value => `"${String(value ?? "").replace(/"/g, '""')}"`;
     const csv = [cols.join(","), ...shown.map(alert => cols.map(column => esc(alert[column])).join(","))].join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -481,7 +484,7 @@ export default function Alerts({ onOpenPalette }) {
 
       <Paper sx={{ p: { xs: 1.5, sm: 2.2 }, borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
         <InlineAlert severity="info" sx={{ mb: 1.5 }}>
-          These are rule matches, not confirmed attacks or every collected log. Verify the rule title and ATT&CK mapping against event evidence. "Unknown source" means no source IP was recorded; it does not by itself mean the activity is malicious. Raw events remain available in Search (SIEM).
+          These are rule matches, not confirmed attacks or every collected log. The attack type is derived from the rule and event evidence; verify it against the raw event before attributing an attack. "Unknown source" means no source IP was recorded; it does not by itself mean the activity is malicious. Raw events remain available in Search (SIEM).
         </InlineAlert>
         <Tabs
           value={sourceFilter}

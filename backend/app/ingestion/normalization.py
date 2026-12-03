@@ -349,6 +349,9 @@ def _normalized_record(
         "raw_event": dict(raw_payload),
     }
     normalized.update(event_fields)
+    dns = rec.get("dns")
+    if isinstance(dns, dict) and str(dns.get("type") or "").casefold() == "response":
+        normalized["alert_eligible"] = False
     if source_type == "firewall":
         normalized["firewall_action_class"] = _firewall_action_class(
             normalized.get("action")

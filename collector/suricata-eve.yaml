@@ -12,8 +12,7 @@ outputs:
         - alert:
             tagged-packets: no
         - dns:
-            query: yes
-            answer: yes
+            enabled: yes
         - http:
             extended: yes
         - tls:

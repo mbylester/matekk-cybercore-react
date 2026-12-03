@@ -6,6 +6,7 @@ transformations:
     mapping:
       EventID: event_id
       Channel: channel
+      Protocol: protocol
       Image: process_name
       ParentImage: parent_process_name
       CommandLine: command_line
@@ -90,6 +91,11 @@ transformations:
       URL: url
       URLPath: url_path
       UserAgent: user_agent
+      HttpRequestBody: http_request_body
+      HttpRequestBodyNormalized: http_request_body_normalized
+      Cookie: cookie
+      CookieNormalized: cookie_normalized
+      URLNormalized: url_normalized
       HTTPStatus: http_status
       DNSQuery: dns_query
       EmailURL: email_url

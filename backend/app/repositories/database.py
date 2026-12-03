@@ -45,6 +45,7 @@ from ..models.database_models import (
 )
 from ..models.soar_models import (SoarConnector, SoarExecutionEvent, SoarOutbox,
                                   SoarStepRun, SoarWorkflowVersion)
+from ..services.attack_taxonomy import classify_attack
 
 if not DATABASE_URL:
     raise RuntimeError("DATABASE_URL must be set before starting the backend.")
@@ -304,6 +305,11 @@ def _serialize_alert(alert: DetectionAlert) -> dict:
         (event for event in reversed(matched_events) if isinstance(event, dict)),
         {},
     )
+    attack = classify_attack(
+        description=alert.description,
+        mitre_technique=alert.mitre_technique,
+        evidence=alert.log,
+    )
     return {
         "id": alert.id,
         "ts": alert.ts,
@@ -313,6 +319,9 @@ def _serialize_alert(alert: DetectionAlert) -> dict:
         "level": alert.level,
         "status": alert.status,
         "description": alert.description,
+        "attack_type": attack["attack_type"],
+        "attack_category": attack["attack_category"],
+        "attack_tool": attack["attack_tool"],
         "source_ip": alert.source_ip,
         "log": alert.log,
         "event_id": alert.event_id,

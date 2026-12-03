@@ -183,6 +183,9 @@ def _frontend_alert(alert: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": str(alert["id"]),
         "title": alert["description"],
+        "attack_type": alert.get("attack_type"),
+        "attack_category": alert.get("attack_category"),
+        "attack_tool": alert.get("attack_tool"),
         "classification": f"Rule #{alert['rule_id']} · {alert['hostname']}",
         "rule_id": alert["rule_id"],
         "hostname": alert["hostname"],

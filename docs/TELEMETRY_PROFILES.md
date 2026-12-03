@@ -110,6 +110,11 @@ EVE JSON is ignored runtime data. Sensors only see their capture interface, so
 network-wide visibility requires mirrored/SPAN traffic, a TAP, or firewall/flow
 logs from the relevant devices.
 
+Suricata DNS requests and responses remain searchable. Responses are marked not
+alert-eligible so resolver replies are not counted as client queries, and the
+broad rule-5203 query-burst alert is disabled by default without dropping DNS
+telemetry.
+
 ## Cloud and YARA producers
 
 These standalone producers send normalized records to

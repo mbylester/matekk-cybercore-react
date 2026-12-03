@@ -470,7 +470,10 @@ powershell -ExecutionPolicy Bypass -File .\collector\Enable-NetworkScanTelemetry
 
 The Windows collector tails `collector\data\*eve.json`; the Lua filter preserves
 Suricata alert, flow, and DNS fields before delivery. Fluent Bit health and
-metrics remain on `127.0.0.1:2020`.
+metrics remain on `127.0.0.1:2020`. DNS requests and responses remain searchable;
+responses are not alert-eligible, and rule 5203 is disabled by default through
+an audited migration because routine query diversity exceeded its low-confidence
+threshold.
 
 For Linux, run the optional Docker sensor and NDR collector. The base Compose
 sensor is profiled, so include `network-sensor` when combining it with the NDR

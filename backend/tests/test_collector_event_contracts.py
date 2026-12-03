@@ -151,6 +151,57 @@ def test_raw_suricata_eve_alert_is_accepted():
     assert event.alert_category == "Attempted Recon"
 
 
+def test_suricata_dns_response_is_retained_but_not_alert_eligible():
+    event = _batch_event(
+        {
+            "timestamp": "2026-11-01T10:00:00Z",
+            "source": "log",
+            "source_type": "dns",
+            "src_ip": "192.0.2.53",
+            "dest_ip": "192.0.2.10",
+            "dns": {
+                "version": 3,
+                "type": "response",
+                "queries": [{"rrname": "update.example.org", "rrtype": "A"}],
+            },
+            "EventData": {
+                "SourceIp": "192.0.2.53",
+                "DNSQuery": "update.example.org",
+            },
+        }
+    )
+
+    assert event.source_type == "dns"
+    assert event.src_ip == "192.0.2.53"
+    assert event.fields["DNSQuery"] == "update.example.org"
+    assert event.alert_eligible is False
+
+
+def test_suricata_dns_request_remains_alert_eligible():
+    event = _batch_event(
+        {
+            "timestamp": "2026-11-01T10:00:00Z",
+            "source": "log",
+            "source_type": "dns",
+            "src_ip": "192.0.2.10",
+            "dest_ip": "192.0.2.53",
+            "dns": {
+                "version": 3,
+                "type": "request",
+                "queries": [{"rrname": "update.example.org", "rrtype": "A"}],
+            },
+            "EventData": {
+                "SourceIp": "192.0.2.10",
+                "DNSQuery": "update.example.org",
+            },
+        }
+    )
+
+    assert event.source_type == "dns"
+    assert event.src_ip == "192.0.2.10"
+    assert event.alert_eligible is True
+
+
 def test_raw_zeek_json_is_accepted_with_network_fields():
     event = _batch_event(
         {

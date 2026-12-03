@@ -58,7 +58,10 @@ export default function AlertDetailDrawer({
           <Typography sx={{ fontSize: 11, letterSpacing: "0.1em", color: colors.textFaint, fontWeight: 700, mb: 0.5 }}>
             DETECTION #{alert.id}
           </Typography>
-          <Typography sx={{ fontSize: 19, fontWeight: 750, lineHeight: 1.3 }}>{alert.title}</Typography>
+          <Typography sx={{ fontSize: 19, fontWeight: 750, lineHeight: 1.3 }}>{alert.attackType || alert.title}</Typography>
+          <Typography sx={{ fontSize: 12, color: colors.textDim, mt: 0.5 }}>
+            {[alert.title, alert.attackTool].filter(Boolean).join(" · ")}
+          </Typography>
         </Box>
         <IconButton aria-label="Close alert details" size="small" onClick={onClose} sx={{ color: colors.textDim, bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
           <CloseIcon fontSize="small" />
@@ -69,10 +72,11 @@ export default function AlertDetailDrawer({
         <Chip size="small" label={`${alert.severity} · ${alert.level ?? "—"}`} color={severityColor(alert.severity)} sx={{ fontWeight: 700, textTransform: "capitalize" }} />
         <Chip size="small" label={alert.status} color={statusColor(alert.status)} sx={{ fontWeight: 700, textTransform: "capitalize" }} />
         {alert.synthetic && <Chip size="small" color="info" label="Synthetic test" />}
+        {alert.attackTool && <Chip size="small" variant="outlined" label={alert.attackTool} />}
         {alert.occurrenceCount > 1 && <Chip size="small" variant="outlined" label={`${alert.occurrenceCount} similar events`} />}
       </Stack>
       <Typography sx={{ fontSize: 11.5, color: colors.textDim, mb: 2 }}>
-        This is a rule match, not proof of the named technique. Verify it against the event evidence before attributing an attack.
+        This is a rule match, not proof of the named technique. The attack type is derived from the rule and event evidence; verify it before attributing an attack.
       </Typography>
       {alert.occurrenceCount > 1 && (
         <Typography sx={{ fontSize: 12, color: colors.textDim, mb: 2 }}>
@@ -81,7 +85,9 @@ export default function AlertDetailDrawer({
       )}
 
       <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2, mb: 2.5 }}>
+        <Field label="Attack type" value={alert.attackType || "—"} />
         <Field label="Detection rule" value={alert.ruleId ? `#${alert.ruleId}` : alert.classification} />
+        {alert.attackTool && <Field label="Tool / signature" value={alert.attackTool} />}
         <Field label="Agent ID" value={alert.agentId || "—"} />
         <Field label="Event source" value={alert.sourceType || "Not recorded"} />
         <Field label="Event ID" value={alert.eventId || "Not recorded"} />

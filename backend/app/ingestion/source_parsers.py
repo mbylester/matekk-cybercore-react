@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
+import html
 import json
 import re
 from datetime import datetime, timezone
 from typing import Any
+from urllib.parse import unquote_plus
 
 _RFC5424 = re.compile(
     r"^<(?P<pri>\d{1,3})>1\s+(?P<ts>\S+)\s+(?P<host>\S+)\s+"
@@ -421,6 +425,124 @@ def _parse_request(value: Any) -> tuple[str | None, str | None, str | None]:
     return None, None, None
 
 
+_UNICODE_ESCAPE = re.compile(r"\\(?:u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|U[0-9a-fA-F]{8})")
+_BASE64_CANDIDATE = re.compile(r"[A-Za-z0-9+/]{8,}={0,2}")
+# Embedded base64 must be long enough to avoid treating ordinary field names
+# such as "username" or "password" as encoded payloads.
+_BASE64_EMBEDDED = re.compile(
+    r"(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{12,}={0,2}(?![A-Za-z0-9+/])"
+)
+_HEX_CANDIDATE = re.compile(r"[0-9a-fA-F]+")
+_HEX_EMBEDDED = re.compile(r"(?<![0-9a-fA-F])(?:0x)?[0-9a-fA-F]{8,}(?![0-9a-fA-F])")
+_MAX_DECODED_VARIANTS = 24
+
+
+def _printable(text: str) -> bool:
+    if not text:
+        return False
+    readable = sum(char.isprintable() or char in "\r\n\t" for char in text)
+    return readable / len(text) >= 0.85
+
+
+def _decode_unicode_escapes(text: str) -> str:
+    def replace(match: re.Match[str]) -> str:
+        digits = match.group(0)[2:]
+        try:
+            return chr(int(digits, 16))
+        except (ValueError, OverflowError):
+            return match.group(0)
+
+    return _UNICODE_ESCAPE.sub(replace, text)
+
+
+def _decode_base64(text: str) -> str | None:
+    candidate = text.strip()
+    if not _BASE64_CANDIDATE.fullmatch(candidate):
+        return None
+    try:
+        decoded = base64.b64decode(candidate, validate=True).decode(
+            "utf-8", errors="ignore"
+        )
+    except (binascii.Error, ValueError):
+        return None
+    return decoded if _printable(decoded) else None
+
+
+def _decode_hex(text: str) -> str | None:
+    candidate = text.strip()
+    if candidate.lower().startswith("0x"):
+        candidate = candidate[2:]
+    if (
+        len(candidate) < 8
+        or len(candidate) % 2
+        or not _HEX_CANDIDATE.fullmatch(candidate)
+    ):
+        return None
+    try:
+        decoded = bytes.fromhex(candidate).decode("utf-8", errors="ignore")
+    except ValueError:
+        return None
+    return decoded if _printable(decoded) else None
+
+
+def _embedded_decodes(
+    text: str, pattern: re.Pattern[str], decoder: Any
+) -> list[str]:
+    """Decode embedded encoded tokens without decoding the whole string."""
+    decoded: list[str] = []
+    for match in pattern.finditer(text):
+        candidate = decoder(match.group(0))
+        if candidate and candidate not in decoded:
+            decoded.append(candidate)
+    return decoded
+
+
+def _decoded_variants(value: Any, *, rounds: int = 4) -> list[str]:
+    """Produce raw plus URL/HTML/unicode/base64/hex decoded variants."""
+    if value in (None, ""):
+        return []
+    original = str(value)
+    variants = [original]
+    seen = {original}
+    frontier = [original]
+    for _ in range(rounds):
+        next_frontier: list[str] = []
+        for current in frontier:
+            candidates = [
+                unquote_plus(current),
+                html.unescape(current),
+                _decode_unicode_escapes(current),
+            ]
+            for decoder in (_decode_base64, _decode_hex):
+                whole = decoder(current)
+                if whole:
+                    candidates.append(whole)
+            candidates.extend(_embedded_decodes(current, _BASE64_EMBEDDED, _decode_base64))
+            candidates.extend(_embedded_decodes(current, _HEX_EMBEDDED, _decode_hex))
+            for candidate in candidates:
+                if not candidate or candidate in seen:
+                    continue
+                seen.add(candidate)
+                variants.append(candidate)
+                next_frontier.append(candidate)
+                if len(variants) >= _MAX_DECODED_VARIANTS:
+                    return variants
+        frontier = next_frontier
+        if not frontier:
+            break
+    return variants
+
+
+def _normalized_evidence(*values: Any) -> str | None:
+    """Combine raw and decoded request strings for pattern matching."""
+    parts: list[str] = []
+    for value in values:
+        for variant in _decoded_variants(value):
+            if variant not in parts:
+                parts.append(variant)
+    return " || ".join(parts) if parts else None
+
+
 def parse_web_access_record(record: dict[str, Any], message: str) -> dict[str, Any]:
     """Parse Apache/Nginx combined logs, IIS W3C rows, or structured JSON."""
     match = _COMMON_ACCESS.match(message)
@@ -457,6 +579,15 @@ def parse_web_access_record(record: dict[str, Any], message: str) -> dict[str, A
     byte_count = _int_or_none(
         _pick(fields, "bytes", "body_bytes", "bytes_sent", "sc-bytes")
     )
+    body_raw = _pick(
+        fields,
+        "request_body",
+        "form_data",
+        "http_request_body",
+        "HttpRequestBody",
+        "body",
+    )
+    cookie_raw = _pick(fields, "cookie", "cookies", "cookie_header")
     values = {
         "message": message or str(_pick(fields, "message") or record),
         "event_time": timestamp,
@@ -470,6 +601,11 @@ def parse_web_access_record(record: dict[str, Any], message: str) -> dict[str, A
         "bytes_out": byte_count,
         "referer": _pick(fields, "referer", "cs(Referer)", "cs-referer"),
         "user_agent": _pick(fields, "user_agent", "cs(User-Agent)", "cs-user-agent"),
+        "HttpRequestBody": body_raw,
+        "HttpRequestBodyNormalized": _normalized_evidence(body_raw),
+        "Cookie": cookie_raw,
+        "CookieNormalized": _normalized_evidence(cookie_raw),
+        "URLNormalized": _normalized_evidence(uri),
         "level": "error" if status is not None and status >= 500 else "warning" if status is not None and status >= 400 else "info",
         "parser_name": parser_name,
     }

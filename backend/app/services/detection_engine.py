@@ -253,6 +253,8 @@ def _rule_evidence(rule: dict[str, Any], event: Event) -> str:
             "SourceIp",
             "SourceAddress",
             "DestinationIp",
+            "AlertSignature",
+            "AlertCategory",
         )
     )
     matched = []

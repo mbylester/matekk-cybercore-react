@@ -1,10 +1,10 @@
 title: Inbound WFP blocked connections to multiple destination ports
 id: 52110000-0000-4000-8000-000000000011
 rule_id: 5211
-description: Detects one remote source generating Windows Filtering Platform blocked-connection events (5157) to five or more distinct destination ports within two minutes. Useful when firewall is off or when pfirewall.log is unavailable.
+description: Detects one remote TCP source generating Windows Filtering Platform blocked-connection events (5157) to five or more distinct destination ports within two minutes. Gateway/DNS sources, ICMP, and UDP (including SSDP) are excluded.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: medium
 references:
   - https://attack.mitre.org/techniques/T1046/
@@ -25,7 +25,10 @@ detection:
     EventID: '5157'
     SourceIp|re: '.+'
     DestinationPort|re: '.+'
-  condition: selection
+    Protocol|re: '^6$'
+  remote_source:
+    SourceIp|re: '^(?!192\.168\.254\.254$)(?!127\.)(?!::1$).+'
+  condition: selection and remote_source
 correlation:
   field: SourceIp
   distinct_field: DestinationPort
@@ -39,6 +42,7 @@ required_fields:
   - SourceIp
   - DestinationPort
   - DestinationIp
+  - Protocol
 severity_rationale:
   - Multiple blocked ports from one source is consistent with port scanning, but can also come from authorized scanners or misconfigured services.
 benign_explanations:
@@ -47,6 +51,7 @@ benign_explanations:
 tuning:
   - Exclude approved scanner IPs and adjust distinct-port threshold/window to baseline.
   - Requires WFP Filtering Platform Connection failure auditing (5157) and Fluent Bit allowlist forwarding.
+  - Excludes the local gateway/DNS address (192.168.254.254) and non-TCP protocols so NAT/DNS replies, ICMP echo, and UDP/SSDP traffic do not satisfy the port-spread correlation.
 known_evasions:
   - Slow scans below the threshold or distributed source IPs may evade this correlation.
 test_events:

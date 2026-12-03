@@ -97,7 +97,7 @@ export default function Dashboard({ onOpenPalette }) {
   }, []);
 
   function exportAlerts() {
-    const columns = ["id", "severity", "title", "source", "status", "time"];
+    const columns = ["id", "severity", "attackType", "attackTool", "title", "source", "status", "time"];
     const rows = [columns, ...alerts.map(alert => columns.map(column => alert[column] ?? ""))];
     const csv = rows.map(row => row.map(value => `"${String(value).replaceAll('"', '""')}"`).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -603,6 +603,9 @@ function toDashboardAlert(alert) {
   return {
     id: String(alert.id),
     title: alert.description,
+    attackType: alert.attack_type || "Detection rule match",
+    attackCategory: alert.attack_category || "other",
+    attackTool: alert.attack_tool || null,
     classification: `Rule #${alert.rule_id}`,
     ruleId: alert.rule_id,
     agentId: alert.agent_id,

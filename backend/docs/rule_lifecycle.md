@@ -77,6 +77,19 @@ default, including an administrator's explicit decision to enable a deprecated
 rule. The rules-state API reports `status`, `default_enabled`, `overridden`, and
 the effective `enabled` value so the reason for activation is visible.
 
+### Default noise controls
+
+Rule 5203 (`High-volume DNS queries from one source`) is disabled in `dev`, `test`,
+and `prod` by the audited migration `a7f4c2d91e30`. Ordinary clients and resolvers
+can exceed its low-confidence threshold of 12 distinct names in five minutes, so
+query diversity alone is not used as a default alert. DNS requests and responses
+remain retained and searchable, and Suricata DNS responses are explicitly marked
+not alert-eligible so resolver replies cannot be counted as client queries.
+Existing alerts are preserved. An administrator can explicitly re-enable rule
+5203 through the audited rule-state API after tuning the threshold/window and
+validating the environment's traffic. The migration preserves any existing
+explicit state and is idempotent.
+
 Every rule needs at least one positive and one benign negative fixture, indexed
 in `backend/tests/rule_fixture_manifest.yml`; Phase 3 also stores the
 referenced normalized records in `backend/tests/fixtures/phase3_events.yml`.

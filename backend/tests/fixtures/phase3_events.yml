@@ -1403,6 +1403,46 @@ events:
     user_agent: Mozilla/5.0
     status_code: 200
     Message: GET /products
+  web.5213.positive:
+    synthetic: true
+    source_type: web_server
+    platform: generic
+    source_ip: 198.51.100.24
+    url: /login
+    user_agent: hydra/9.5
+    status_code: 401
+    Message: POST /login
+  web.5213.negative:
+    synthetic: true
+    source_type: web_server
+    platform: generic
+    source_ip: 203.0.113.8
+    url: /login
+    user_agent: Mozilla/5.0
+    status_code: 200
+    Message: POST /login
+  web.5214.positive:
+    synthetic: true
+    source_type: web_server
+    platform: generic
+    source_ip: 198.51.100.24
+    url: /api/login
+    user_agent: Mozilla/5.0
+    status_code: 200
+    request_body: '{"username":"admin%27%20--","password":"anything"}'
+    Cookie: "lab_session=admin%27%20--"
+    Message: POST /api/login
+  web.5214.negative:
+    synthetic: true
+    source_type: web_server
+    platform: generic
+    source_ip: 203.0.113.8
+    url: /api/login
+    user_agent: Mozilla/5.0
+    status_code: 401
+    request_body: '{"username":"admin","password":"wrong"}'
+    Cookie: "lab_session=normal-session-token"
+    Message: POST /api/login
   recon.5209.positive:
     synthetic: true
     source_type: firewall
@@ -1428,6 +1468,7 @@ events:
     source_ip: 198.51.100.24
     destination_ip: 203.0.113.10
     destination_port: 445
+    protocol: TCP
     direction: RECEIVE
     Message: Firewall connection to 203.0.113.10:445
   recon.5210.negative:
@@ -7749,11 +7790,13 @@ events:
     SourceIp: '203.0.113.9'
     DestinationPort: '443'
     DestinationIp: '198.51.100.7'
+    Protocol: '6'
     log: |
       EventID: 5157
       SourceIp: 203.0.113.9
       DestinationPort: 443
       DestinationIp: 198.51.100.7
+      Protocol: 6
   phase3.5211.negative:
     synthetic: true
     timestamp: 1800000000
@@ -7762,10 +7805,12 @@ events:
     platform: 'windows'
     SourceIp: '203.0.113.9'
     DestinationIp: '198.51.100.7'
+    Protocol: '6'
     log: |
       EventID: 5157
       SourceIp: 203.0.113.9
       DestinationIp: 198.51.100.7
+      Protocol: 6
   phase3.5212.positive:
     synthetic: true
     timestamp: 1800000000

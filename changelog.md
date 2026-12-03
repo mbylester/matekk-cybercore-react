@@ -4,6 +4,29 @@ Notable project changes are recorded here. This changelog describes the current
 backend, database, and related UI changes; it is not an exhaustive history of
 every frontend change.
 
+## 2026-11-28
+
+### Suricata runtime and DNS alert-noise controls
+
+- Repaired the Windows Suricata runtime in a user-writable location without
+  elevated writes to Program Files. The active configuration validates against
+  41,988 loaded rules, uses a compatible rules copy, disables only signatures
+  requiring unavailable `file.magic` support, and supplies explicit placeholders
+  for missing rule files.
+- Removed the ineffective DNS schema-version setting. The collector already
+  supports Suricata 8's DNS `queries` array, so forcing an older schema is not
+  required.
+- Marked Suricata DNS responses as retained but not alert-eligible. Resolver
+  replies remain searchable but cannot be counted as client queries.
+- Added audited migration `a7f4c2d91e30` to disable rule 5203 in `dev`, `test`,
+  and `prod` while preserving explicit operator state, DNS telemetry, and
+  existing alerts. Live verification found no new rule-5203 alerts after the
+  migration and API rebuild.
+- Validation passed 864 backend tests with 2 skipped, Python compilation,
+  PowerShell parsing, Alembic single-head checks, and `git diff --check`. The API,
+  Suricata, and Fluent Bit remained healthy; Fluent Bit reported zero delivery
+  errors, zero failed retries, and zero dropped records.
+
 ## 2026-11-27
 
 ### Rule architecture, collector operations, and coverage

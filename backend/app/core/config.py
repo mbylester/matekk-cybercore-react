@@ -76,6 +76,11 @@ DEMO_AUTH_ROLES = tuple(
     for role in os.getenv("DEMO_AUTH_ROLES", "").split(",")
     if role.strip()
 )
+DEMO_AUTH_GROUPS = tuple(
+    group.strip()
+    for group in os.getenv("DEMO_AUTH_GROUPS", "").split(",")
+    if group.strip()
+)
 ABUSEIPDB_API_KEY = os.getenv("ABUSEIPDB_API_KEY", "")
 ALERT_CREATED_WORKFLOWS_ENABLED = os.getenv(
     "ALERT_CREATED_WORKFLOWS_ENABLED", "false"

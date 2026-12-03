@@ -8,6 +8,7 @@ from sqlalchemy.orm import selectinload
 
 from ..models.database_models import (
     Agent,
+    AuditLog,
     CaseDetectionActionBaseline,
     CaseDetectionFeedback,
     CaseDetectionFeedbackAction,
@@ -81,6 +82,13 @@ def _serialize_case_detection_feedback(record: CaseDetectionFeedback) -> dict[st
         "action_due_at": action.action_due_at.isoformat() if action and action.action_due_at else None,
         "baseline_run_id": baseline.validation_run_id if baseline else None,
         "baseline_selected_at": baseline.selected_at.isoformat() if baseline else None,
+        "regression_baseline_run_id": (
+            action.regression_baseline_run_id if action else None
+        ),
+        "regression_validation_run_id": (
+            action.regression_validation_run_id if action else None
+        ),
+        "regression_details": action.regression_details if action else None,
         "validation_run_id": action.validation_run_id if action else None,
         "completion_note": action.completion_note if action else None,
         "completed_by_username": action.completed_by_username if action else None,
@@ -248,6 +256,25 @@ def _regression_gate_message(regressions: list[dict[str, Any]]) -> str:
         f"Detection regression gate blocked completion: {details}. "
         "An administrator may override with a documented reason."
     )
+
+
+def _set_action_baseline(
+    action: CaseDetectionFeedbackAction,
+    baseline_run: DetectionEvaluationRun,
+    actor: dict[str, Any],
+    username: str,
+) -> None:
+    if action.baseline is None:
+        action.baseline = CaseDetectionActionBaseline(
+            validation_run_id=baseline_run.id,
+            selected_by_sub=str(actor["sub"]),
+            selected_by_username=username,
+        )
+    else:
+        action.baseline.validation_run_id = baseline_run.id
+        action.baseline.selected_by_sub = str(actor["sub"])
+        action.baseline.selected_by_username = username
+        action.baseline.selected_at = datetime.now(timezone.utc)
 
 
 def _target_metric_coverage(
@@ -564,6 +591,21 @@ def update_case_detection_action(
                 )
             regressions = _action_regressions(comparisons)
             if regressions and not regression_override_reason:
+                blocked_at = datetime.now(timezone.utc)
+                action.action_status = "blocked"
+                action.action_owner_sub = owner_sub
+                action.action_owner_username = owner_username
+                action.action_due_at = action_due_at
+                _set_action_baseline(action, baseline_run, actor, username)
+                action.regression_baseline_run_id = baseline_run.id
+                action.regression_validation_run_id = run.id
+                action.regression_details = regressions
+                action.validation_run_id = None
+                action.completion_note = None
+                action.completed_by_sub = None
+                action.completed_by_username = None
+                action.completed_at = None
+                action.updated_at = blocked_at
                 database._record_audit(
                     session,
                     "case_detection_feedback",
@@ -574,7 +616,13 @@ def update_case_detection_action(
                         "case_id": record.case_id,
                         "baseline_run_id": baseline_run.id,
                         "validation_run_id": run.id,
+                        "action_owner_username": owner_username,
+                        "action_due_at": (
+                            action_due_at.isoformat() if action_due_at else None
+                        ),
                         "regressions": regressions,
+                        "remediation_status": "blocked",
+                        "blocked_at": blocked_at.isoformat(),
                         "thresholds": {
                             "max_precision_recall_drop_percentage_points": (
                                 MAX_ACTION_PRECISION_RECALL_DROP * 100
@@ -593,6 +641,34 @@ def update_case_detection_action(
                 raise ValueError(
                     "a regression override reason is only accepted when the regression gate blocks"
                 )
+        regression_resolution = None
+        if (
+            action_status == "completed"
+            and action.regression_details
+            and not regression_override_reason
+        ):
+            last_blocked_event = session.scalar(
+                select(AuditLog)
+                .where(
+                    AuditLog.entity_type == "case_detection_feedback",
+                    AuditLog.entity_id == str(record.id),
+                    AuditLog.action == "case_detection_action_regression_blocked",
+                )
+                .order_by(AuditLog.timestamp.desc(), AuditLog.id.desc())
+                .limit(1)
+            )
+            if last_blocked_event is not None:
+                resolved_at = datetime.now(timezone.utc)
+                blocked_at = _utc_datetime(last_blocked_event.timestamp)
+                regression_resolution = {
+                    "baseline_run_id": action.regression_baseline_run_id,
+                    "failed_validation_run_id": action.regression_validation_run_id,
+                    "validation_run_id": validation_run_id,
+                    "resolution_seconds": max(
+                        0.0, (resolved_at - blocked_at).total_seconds()
+                    ),
+                    "regressions": action.regression_details,
+                }
         previous = {
             "status": action.action_status,
             "owner_sub": action.action_owner_sub,
@@ -602,6 +678,8 @@ def update_case_detection_action(
             ),
             "validation_run_id": action.validation_run_id,
         }
+        if action.regression_details and action_status != "completed":
+            action_status = "blocked"
         action.action_status = action_status
         action.action_owner_sub = owner_sub
         action.action_owner_username = owner_username
@@ -609,23 +687,18 @@ def update_case_detection_action(
         if baseline_run_id_provided:
             if baseline_run is None:
                 action.baseline = None
-            elif action.baseline is None:
-                action.baseline = CaseDetectionActionBaseline(
-                    validation_run_id=baseline_run.id,
-                    selected_by_sub=str(actor["sub"]),
-                    selected_by_username=username,
-                )
             else:
-                action.baseline.validation_run_id = baseline_run.id
-                action.baseline.selected_by_sub = str(actor["sub"])
-                action.baseline.selected_by_username = username
-                action.baseline.selected_at = datetime.now(timezone.utc)
+                _set_action_baseline(action, baseline_run, actor, username)
         if action_status == "completed":
+            completed_at = datetime.now(timezone.utc)
             action.validation_run_id = validation_run_id
             action.completion_note = completion_note
             action.completed_by_sub = str(actor["sub"])
             action.completed_by_username = username
-            action.completed_at = datetime.now(timezone.utc)
+            action.completed_at = completed_at
+            action.regression_baseline_run_id = None
+            action.regression_validation_run_id = None
+            action.regression_details = None
         else:
             action.validation_run_id = None
             action.completion_note = None
@@ -652,8 +725,22 @@ def update_case_detection_action(
                 "completion_note": completion_note if action_status == "completed" else None,
                 "regressions": regressions,
                 "regression_override_reason": regression_override_reason,
+                "regression_resolution_seconds": (
+                    regression_resolution["resolution_seconds"]
+                    if regression_resolution
+                    else None
+                ),
             },
         )
+        if regression_resolution:
+            database._record_audit(
+                session,
+                "case_detection_feedback",
+                str(record.id),
+                "case_detection_action_regression_remediated",
+                actor,
+                regression_resolution,
+            )
         if regression_override_reason:
             database._record_audit(
                 session,
@@ -844,7 +931,15 @@ def get_feedback_snapshot(
     }
 
 
-def get_case_detection_action_effectiveness() -> dict[str, Any]:
+def get_case_detection_action_effectiveness(
+    *,
+    start_at: datetime | None = None,
+    end_at: datetime | None = None,
+    target: str | None = None,
+    outcome: str | None = None,
+    offset: int = 0,
+    limit: int = 50,
+) -> dict[str, Any]:
     now = datetime.now(timezone.utc)
     with database.SessionLocal() as session:
         rows = session.execute(
@@ -860,6 +955,20 @@ def get_case_detection_action_effectiveness() -> dict[str, Any]:
                 CaseDetectionFeedback.outcome == "confirmed_incident"
             )
         ).all()
+        regression_audit_events = session.scalars(
+            select(AuditLog)
+            .where(
+                AuditLog.entity_type == "case_detection_feedback",
+                AuditLog.action.in_(
+                    (
+                        "case_detection_action_regression_blocked",
+                        "case_detection_action_regression_remediated",
+                        "case_detection_action_regression_overridden",
+                    )
+                ),
+            )
+            .order_by(AuditLog.timestamp, AuditLog.id)
+        ).all()
         run_ids = {
             run_id
             for _, action in rows
@@ -869,6 +978,16 @@ def get_case_detection_action_effectiveness() -> dict[str, Any]:
             )
             if run_id is not None
         }
+        for event in regression_audit_events:
+            payload = event.payload if isinstance(event.payload, dict) else {}
+            for key in (
+                "baseline_run_id",
+                "validation_run_id",
+                "failed_validation_run_id",
+            ):
+                run_id = payload.get(key)
+                if isinstance(run_id, int) and not isinstance(run_id, bool):
+                    run_ids.add(run_id)
         runs = (
             session.scalars(
                 select(DetectionEvaluationRun).where(
@@ -1036,6 +1155,238 @@ def get_case_detection_action_effectiveness() -> dict[str, Any]:
         action for _, action in action_rows
         if action.action_status in {"open", "in_progress", "blocked"}
     ]
+    all_regression_blocks = [
+        event for event in regression_audit_events
+        if event.action == "case_detection_action_regression_blocked"
+    ]
+    normalized_start = _utc_datetime(start_at) if start_at is not None else None
+    normalized_end = _utc_datetime(end_at) if end_at is not None else None
+    target_filter = target.strip().casefold() if target and target.strip() else None
+    regressions_by_event_id: dict[int, list[dict[str, Any]]] = {}
+    regression_blocks = []
+    for event in all_regression_blocks:
+        event_at = _utc_datetime(event.timestamp)
+        if normalized_start is not None and event_at < normalized_start:
+            continue
+        if normalized_end is not None and event_at > normalized_end:
+            continue
+        payload = event.payload if isinstance(event.payload, dict) else {}
+        raw_regressions = payload.get("regressions")
+        regressions = raw_regressions if isinstance(raw_regressions, list) else []
+        if target_filter is not None:
+            regressions = [
+                item for item in regressions
+                if isinstance(item, dict)
+                and item.get("dimension") in {"rule", "technique"}
+                and target_filter in str(item.get("identifier", "")).casefold()
+            ]
+            if not regressions:
+                continue
+        regression_blocks.append(event)
+        regressions_by_event_id[event.id] = regressions
+
+    feedback_by_id = {feedback.id: feedback for feedback, _ in action_rows}
+    action_by_feedback_id = {feedback.id: action for feedback, action in action_rows}
+
+    def evaluation_summary(run_id: Any) -> dict[str, Any] | None:
+        if not isinstance(run_id, int) or isinstance(run_id, bool):
+            return None
+        run = run_by_id.get(run_id)
+        if run is None:
+            return None
+        return {
+            "id": run.id,
+            "run_name": run.run_name,
+            "dataset_name": run.dataset_name,
+            "dataset_kind": run.dataset_kind,
+            "validation_status": (run.report or {}).get("validation_status"),
+            "verified_by_username": run.verified_by_username,
+        }
+
+    recent_regression_events = []
+    for event in regression_blocks:
+        payload = event.payload if isinstance(event.payload, dict) else {}
+        feedback_id = (
+            int(event.entity_id)
+            if event.entity_id and event.entity_id.isdigit()
+            else None
+        )
+        feedback = feedback_by_id.get(feedback_id)
+        action = action_by_feedback_id.get(feedback_id)
+        case_id = feedback.case_id if feedback else payload.get("case_id")
+        case_identifier = (
+            f"C-{case_id:03d}"
+            if isinstance(case_id, int) and not isinstance(case_id, bool)
+            else f"Feedback {feedback_id}"
+        )
+        baseline_run_id = payload.get("baseline_run_id")
+        failed_run_id = payload.get("validation_run_id")
+        recent_regression_events.append({
+            "audit_id": event.id,
+            "feedback_id": feedback_id,
+            "case_identifier": case_identifier,
+            "case_title": feedback.case_title if feedback else "Case unavailable",
+            "blocked_at": payload.get("blocked_at") or _utc_datetime(event.timestamp).isoformat(),
+            "action_status_at_block": payload.get("remediation_status") or "blocked",
+            "current_action_status": action.action_status if action else None,
+            "owner_username": (
+                payload.get("action_owner_username")
+                or (action.action_owner_username if action else None)
+            ),
+            "due_at": payload.get("action_due_at") or (
+                action.action_due_at.isoformat()
+                if action and action.action_due_at
+                else None
+            ),
+            "baseline_run_id": baseline_run_id,
+            "baseline_run": evaluation_summary(baseline_run_id),
+            "failed_run_id": failed_run_id,
+            "failed_run": evaluation_summary(failed_run_id),
+            "regressions": regressions_by_event_id[event.id],
+            "outcome": "blocked",
+            "resolution_at": None,
+            "resolution_actor": None,
+            "resolution_run": None,
+            "resolution_seconds": None,
+            "override_reason": None,
+        })
+
+    for event in regression_audit_events:
+        if event.action not in {
+            "case_detection_action_regression_remediated",
+            "case_detection_action_regression_overridden",
+        }:
+            continue
+        payload = event.payload if isinstance(event.payload, dict) else {}
+        feedback_id = (
+            int(event.entity_id)
+            if event.entity_id and event.entity_id.isdigit()
+            else None
+        )
+        baseline_run_id = payload.get("baseline_run_id")
+        failed_run_id = payload.get("failed_validation_run_id")
+        if failed_run_id is None and event.action == "case_detection_action_regression_overridden":
+            failed_run_id = payload.get("validation_run_id")
+        matched_event = None
+        for candidate in reversed(recent_regression_events):
+            if (
+                candidate["outcome"] == "blocked"
+                and candidate["feedback_id"] == feedback_id
+                and candidate["baseline_run_id"] == baseline_run_id
+                and candidate["failed_run_id"] == failed_run_id
+                and candidate["audit_id"] < event.id
+            ):
+                matched_event = candidate
+                break
+        if matched_event is None:
+            continue
+        is_remediated = event.action == "case_detection_action_regression_remediated"
+        matched_event.update({
+            "outcome": "remediated" if is_remediated else "overridden",
+            "resolution_at": _utc_datetime(event.timestamp).isoformat(),
+            "resolution_actor": event.actor_username,
+            "resolution_run": (
+                evaluation_summary(payload.get("validation_run_id"))
+                if is_remediated
+                else None
+            ),
+            "resolution_seconds": (
+                _metric_number(payload.get("resolution_seconds"))
+                if is_remediated
+                else None
+            ),
+            "override_reason": (
+                payload.get("override_reason")
+                if not is_remediated
+                else None
+            ),
+        })
+
+    if outcome is not None:
+        recent_regression_events = [
+            item for item in recent_regression_events
+            if item["outcome"] == outcome
+        ]
+        matching_audit_ids = {
+            item["audit_id"] for item in recent_regression_events
+        }
+        regression_blocks = [
+            event for event in regression_blocks
+            if event.id in matching_audit_ids
+        ]
+
+    repeat_failure_counts: dict[tuple[str, str], int] = {}
+    for event in regression_blocks:
+        regressions = regressions_by_event_id[event.id]
+        targets = {
+            (item.get("dimension"), str(item.get("identifier")))
+            for item in regressions
+            if isinstance(item, dict)
+            and item.get("dimension") in {"rule", "technique"}
+            and item.get("metric") != "unavailable"
+            and item.get("identifier") is not None
+        }
+        for failed_target in targets:
+            repeat_failure_counts[failed_target] = (
+                repeat_failure_counts.get(failed_target, 0) + 1
+            )
+    repeat_failure_targets = [
+        {
+            "dimension": dimension,
+            "identifier": identifier,
+            "failure_count": failure_count,
+        }
+        for (dimension, identifier), failure_count in sorted(
+            repeat_failure_counts.items(),
+            key=lambda item: (-item[1], item[0][0], item[0][1]),
+        )
+        if failure_count > 1
+    ][:20]
+
+    recent_regression_events = sorted(
+        recent_regression_events,
+        key=lambda item: item["audit_id"],
+        reverse=True,
+    )
+    total_events = len(recent_regression_events)
+    page_events = recent_regression_events[offset:offset + limit]
+    blocked_action_ids = {
+        item["feedback_id"]
+        for item in recent_regression_events
+        if item["feedback_id"] is not None
+        and item["current_action_status"] == "blocked"
+        and item["outcome"] == "blocked"
+    }
+    blocked_action_count = (
+        sum(1 for action in active_actions if action.action_status == "blocked")
+        if (
+            normalized_start is None
+            and normalized_end is None
+            and target_filter is None
+            and outcome is None
+        )
+        else len(blocked_action_ids)
+    )
+    resolution_durations = [
+        item["resolution_seconds"]
+        for item in recent_regression_events
+        if item["outcome"] == "remediated"
+        and item["resolution_seconds"] is not None
+        and item["resolution_seconds"] >= 0
+    ]
+    sorted_resolution_durations = sorted(resolution_durations)
+    if sorted_resolution_durations:
+        middle = len(sorted_resolution_durations) // 2
+        median_regression_resolution = (
+            sorted_resolution_durations[middle]
+            if len(sorted_resolution_durations) % 2
+            else (
+                sorted_resolution_durations[middle - 1]
+                + sorted_resolution_durations[middle]
+            ) / 2
+        )
+    else:
+        median_regression_resolution = None
     return {
         "total_actions": len(action_rows),
         "active_actions": len(active_actions),
@@ -1066,6 +1417,24 @@ def get_case_detection_action_effectiveness() -> dict[str, Any]:
             "max_false_positive_rate_increase_percentage_points": (
                 MAX_ACTION_FALSE_POSITIVE_RATE_INCREASE * 100
             ),
+        },
+        "regression_remediation": {
+            "blocked_actions": blocked_action_count,
+            "block_events": len(regression_blocks),
+            "resolved_count": len(resolution_durations),
+            "mean_resolution_seconds": (
+                sum(resolution_durations) / len(resolution_durations)
+                if resolution_durations
+                else None
+            ),
+            "median_resolution_seconds": median_regression_resolution,
+            "repeat_failure_targets": repeat_failure_targets,
+            "recent_events": page_events,
+            "total_events": total_events,
+            "limit": limit,
+            "offset": offset,
+            "has_more": offset + len(page_events) < total_events,
+            "outcome": outcome,
         },
         "repeat_incident_references": repeat_incident_references,
         "recent_completed_actions": completed_summaries[:50],

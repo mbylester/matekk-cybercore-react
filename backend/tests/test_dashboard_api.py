@@ -1,3 +1,5 @@
+import csv
+from io import StringIO
 from urllib.parse import quote
 from datetime import datetime, timedelta, timezone
 
@@ -14,6 +16,7 @@ from app.core import security
 from app.core import oidc
 from app.models.database_models import (
     Agent,
+    AuditLog,
     Base,
     Case,
     CaseDetectionActionBaseline,
@@ -972,7 +975,22 @@ def test_detection_action_regression_blocks_completion_and_admin_override_is_aud
             verified_at=now - timedelta(minutes=10),
             created_at=now - timedelta(minutes=15),
         )
-        session.add_all([baseline, follow_up])
+        clean_follow_up = DetectionEvaluationRun(
+            run_name="Remediated follow-up",
+            dataset_name="gate dataset",
+            dataset_kind="atomic_lab",
+            report=baseline_report,
+            positive_test_ids=["attack-1"],
+            negative_test_ids=["benign-1"],
+            verified_techniques=["T1059.001"],
+            submitted_by_sub="gate-analyst",
+            submitted_by_username="gate-analyst",
+            verified_by_sub="gate-admin",
+            verified_by_username="gate-admin",
+            verified_at=now - timedelta(minutes=2),
+            created_at=now - timedelta(minutes=3),
+        )
+        session.add_all([baseline, follow_up, clean_follow_up])
         session.flush()
         action = CaseDetectionFeedbackAction(
             feedback_id=feedback.id,
@@ -997,6 +1015,7 @@ def test_detection_action_regression_blocks_completion_and_admin_override_is_aud
         feedback_id = feedback.id
         baseline_id = baseline.id
         follow_up_id = follow_up.id
+        clean_follow_up_id = clean_follow_up.id
 
     request_body = {
         "action_status": "completed",
@@ -1015,8 +1034,46 @@ def test_detection_action_regression_blocks_completion_and_admin_override_is_aud
 
     with database.SessionLocal() as session:
         action = session.get(CaseDetectionFeedbackAction, feedback_id)
-        assert action.action_status == "in_progress"
+        assert action.action_status == "blocked"
         assert action.completed_at is None
+        assert action.regression_baseline_run_id == baseline_id
+        assert action.regression_validation_run_id == follow_up_id
+        assert action.regression_details
+        assert action.baseline.validation_run_id == baseline_id
+
+    snapshot = client.get("/api/detection/operations").json()["feedback"]
+    serialized_action = next(
+        item for item in snapshot["case_improvement_actions"]
+        if item["id"] == feedback_id
+    )
+    assert serialized_action["regression_baseline_run_id"] == baseline_id
+    assert serialized_action["regression_validation_run_id"] == follow_up_id
+    assert serialized_action["regression_details"]
+
+    revalidated = client.put(
+        f"/api/detection/case-feedback/{feedback_id}/action",
+        json={
+            **request_body,
+            "validation_run_id": clean_follow_up_id,
+            "completion_note": "Revalidated after remediation with clean metrics.",
+        },
+    )
+    assert revalidated.status_code == 200, revalidated.json()
+    assert revalidated.json()["action_status"] == "completed"
+    assert revalidated.json()["regression_details"] is None
+    remediated_audit = next(
+        entry for entry in client.get("/api/audit").json()
+        if entry["action"] == "case_detection_action_regression_remediated"
+    )
+    assert remediated_audit["details"]["validation_run_id"] == clean_follow_up_id
+    assert remediated_audit["details"]["resolution_seconds"] >= 0
+    assert remediated_audit["details"]["regressions"]
+
+    blocked_again = client.put(
+        f"/api/detection/case-feedback/{feedback_id}/action",
+        json=request_body,
+    )
+    assert blocked_again.status_code == 409
 
     forbidden = client.put(
         f"/api/detection/case-feedback/{feedback_id}/action/override",
@@ -1051,6 +1108,406 @@ def test_detection_action_regression_blocks_completion_and_admin_override_is_aud
     )
     assert override_audit["details"]["override_reason"] == override_reason
     assert override_audit["actorUsername"] == "gate-admin"
+    remediation = client.get("/api/detection/case-action-effectiveness").json()[
+        "regression_remediation"
+    ]
+    events = remediation["recent_events"]
+    assert len(events) == 2
+    assert events[0]["outcome"] == "overridden"
+    assert events[0]["case_title"] == "Regression gate case"
+    assert events[0]["override_reason"] == override_reason
+    assert events[0]["baseline_run"]["id"] == baseline_id
+    assert events[0]["failed_run"]["id"] == follow_up_id
+    assert events[0]["regressions"]
+    assert events[0]["owner_username"] == "gate-analyst"
+    assert events[0]["resolution_actor"] == "gate-admin"
+    assert events[1]["outcome"] == "remediated"
+    assert events[1]["resolution_run"]["id"] == clean_follow_up_id
+    assert events[1]["regressions"]
+
+
+def test_case_action_effectiveness_reports_regression_remediation_trends(
+    supabase_test_database,
+):
+    now = datetime.now(timezone.utc)
+    actor = {
+        "sub": "trend-analyst",
+        "preferred_username": "trend-analyst",
+    }
+    targets = [
+        {"dimension": "technique", "identifier": "T1059.001", "metric": "precision"},
+        {"dimension": "rule", "identifier": "1001", "metric": "recall"},
+    ]
+    with database.SessionLocal() as session:
+        case = Case(
+            title="Regression trend case",
+            status="closed",
+            level=7,
+            owner="Tier 1 Analyst",
+        )
+        session.add(case)
+        session.flush()
+        feedback = CaseDetectionFeedback(
+            case_id=case.id,
+            case_title=case.title,
+            closed_at=now - timedelta(hours=2),
+            outcome="confirmed_incident",
+            resolution="Regression remediation trend test.",
+            alert_ids=[],
+            rule_ids=[1001],
+            technique_ids=["T1059.001"],
+            unmapped_alert_ids=[],
+            review_status="reviewed",
+            submitted_by_sub=actor["sub"],
+            submitted_by_username=actor["preferred_username"],
+            reviewed_by_sub=actor["sub"],
+            reviewed_by_username=actor["preferred_username"],
+            reviewed_at=now - timedelta(hours=2),
+        )
+        session.add(feedback)
+        session.flush()
+        feedback_id = feedback.id
+        action = CaseDetectionFeedbackAction(
+            feedback_id=feedback.id,
+            disposition="update_rule",
+            action_status="blocked",
+            action_owner_sub=actor["sub"],
+            action_owner_username=actor["preferred_username"],
+            action_due_at=now + timedelta(hours=4),
+        )
+        session.add(action)
+        session.flush()
+        for _ in range(2):
+            database._record_audit(
+                session,
+                "case_detection_feedback",
+                str(feedback.id),
+                "case_detection_action_regression_blocked",
+                actor,
+                {
+                    "baseline_run_id": 10,
+                    "validation_run_id": 11,
+                    "regressions": targets,
+                    "blocked_at": now.isoformat(),
+                },
+            )
+        database._record_audit(
+            session,
+            "case_detection_feedback",
+            str(feedback.id),
+            "case_detection_action_regression_remediated",
+            actor,
+            {
+                "baseline_run_id": 10,
+                "failed_validation_run_id": 11,
+                "validation_run_id": 12,
+                "resolution_seconds": 600,
+            },
+        )
+        block_events = (
+            session.query(AuditLog)
+            .filter(
+                AuditLog.entity_id == str(feedback.id),
+                AuditLog.action == "case_detection_action_regression_blocked",
+            )
+            .order_by(AuditLog.id)
+            .all()
+        )
+        block_events[0].timestamp = now - timedelta(days=20)
+        block_events[1].timestamp = now - timedelta(days=10)
+        session.commit()
+
+    response = client.get("/api/detection/case-action-effectiveness")
+    assert response.status_code == 200
+    remediation = response.json()["regression_remediation"]
+    assert remediation["blocked_actions"] == 1
+    assert remediation["block_events"] == 2
+    assert remediation["resolved_count"] == 1
+    assert remediation["mean_resolution_seconds"] == 600
+    assert remediation["median_resolution_seconds"] == 600
+    assert remediation["repeat_failure_targets"] == [
+        {"dimension": "rule", "identifier": "1001", "failure_count": 2},
+        {"dimension": "technique", "identifier": "T1059.001", "failure_count": 2},
+    ]
+    assert len(remediation["recent_events"]) == 2
+    assert [event["outcome"] for event in remediation["recent_events"]] == [
+        "remediated",
+        "blocked",
+    ]
+    assert remediation["total_events"] == 2
+    assert remediation["has_more"] is False
+
+    date_filtered = client.get(
+        "/api/detection/case-action-effectiveness",
+        params={
+            "start_at": (now - timedelta(days=15)).isoformat(),
+            "end_at": (now - timedelta(days=5)).isoformat(),
+            "target": "t1059.001",
+            "limit": 1,
+        },
+    )
+    assert date_filtered.status_code == 200
+    date_filtered_remediation = date_filtered.json()["regression_remediation"]
+    assert date_filtered_remediation["total_events"] == 1
+    assert date_filtered_remediation["recent_events"][0]["outcome"] == "remediated"
+    assert date_filtered_remediation["recent_events"][0]["regressions"] == [
+        targets[0]
+    ]
+
+    boundary = now - timedelta(days=10)
+    boundary_response = client.get(
+        "/api/detection/case-action-effectiveness",
+        params={
+            "start_at": boundary.isoformat(),
+            "end_at": boundary.isoformat(),
+        },
+    )
+    assert boundary_response.status_code == 200
+    assert boundary_response.json()["regression_remediation"]["total_events"] == 1
+
+    remediated_only = client.get(
+        "/api/detection/case-action-effectiveness",
+        params={"outcome": "remediated"},
+    ).json()["regression_remediation"]
+    assert remediated_only["total_events"] == 1
+    assert remediated_only["block_events"] == 1
+    assert remediated_only["resolved_count"] == 1
+    assert remediated_only["recent_events"][0]["outcome"] == "remediated"
+
+    blocked_only = client.get(
+        "/api/detection/case-action-effectiveness",
+        params={"outcome": "blocked"},
+    ).json()["regression_remediation"]
+    assert blocked_only["total_events"] == 1
+    assert blocked_only["resolved_count"] == 0
+    assert blocked_only["recent_events"][0]["outcome"] == "blocked"
+
+    first_page = client.get(
+        "/api/detection/case-action-effectiveness",
+        params={"target": "1001", "limit": 1, "offset": 0},
+    ).json()["regression_remediation"]
+    second_page = client.get(
+        "/api/detection/case-action-effectiveness",
+        params={"target": "1001", "limit": 1, "offset": 1},
+    ).json()["regression_remediation"]
+    assert first_page["total_events"] == second_page["total_events"] == 2
+    assert first_page["offset"] == 0
+    assert first_page["limit"] == 1
+    assert first_page["has_more"] is True
+    assert second_page["offset"] == 1
+    assert second_page["has_more"] is False
+    assert first_page["recent_events"][0]["audit_id"] != second_page["recent_events"][0]["audit_id"]
+    assert first_page["recent_events"][0]["regressions"] == [targets[1]]
+
+    with database.SessionLocal() as session:
+        stored_feedback = session.get(CaseDetectionFeedback, feedback_id)
+        stored_feedback.case_title = "=1+1"
+        session.commit()
+    export = client.get(
+        "/api/detection/case-action-effectiveness/export",
+        params={
+            "start_at": (now - timedelta(days=15)).isoformat(),
+            "end_at": (now - timedelta(days=5)).isoformat(),
+            "target": "t1059.001",
+            "outcome": "remediated",
+        },
+    )
+    assert export.status_code == 200
+    assert export.headers["content-type"].startswith("text/csv")
+    assert "attachment;" in export.headers["content-disposition"]
+    exported_rows = list(csv.reader(StringIO(export.text.lstrip("\ufeff"))))
+    assert len(exported_rows) == 2
+    assert exported_rows[0][0] == "audit_id"
+    assert exported_rows[1][3] == "'=1+1"
+    assert exported_rows[1][5] == "remediated"
+    assert '"T1059.001"' in exported_rows[1][17]
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"start_at": "2025-01-01T00:00:00"},
+        {"start_at": "2025-01-02T00:00:00Z", "end_at": "2025-01-01T00:00:00Z"},
+        {"outcome": "resolved"},
+    ],
+)
+def test_case_action_effectiveness_rejects_invalid_date_filters(
+    supabase_test_database,
+    params,
+):
+    response = client.get(
+        "/api/detection/case-action-effectiveness",
+        params=params,
+    )
+    assert response.status_code == 422
+
+
+def test_case_action_effectiveness_export_rejects_oversized_results(
+    supabase_test_database,
+    monkeypatch,
+):
+    def oversized_result(**kwargs):
+        assert kwargs["limit"] == 10_001
+        return {
+            "regression_remediation": {
+                "total_events": 10_001,
+                "recent_events": [],
+            }
+        }
+
+    monkeypatch.setattr(
+        operations_repository,
+        "get_case_detection_action_effectiveness",
+        oversized_result,
+    )
+    response = client.get("/api/detection/case-action-effectiveness/export")
+    assert response.status_code == 413
+    assert "narrow the date range" in response.json()["error"]
+
+
+def test_regression_filter_presets_are_scoped_to_authenticated_analyst(
+    supabase_test_database,
+    monkeypatch,
+):
+    endpoint = "/api/detection/case-action-effectiveness/presets"
+    payload = {
+        "name": "Open regression queue",
+        "filters": {
+            "startDate": "2025-01-01",
+            "endDate": "",
+            "target": "T1059.001",
+            "outcome": "blocked",
+        },
+    }
+
+    created = client.post(endpoint, json=payload)
+    assert created.status_code == 201
+    preset = created.json()
+    assert preset["filters"] == payload["filters"]
+    assert client.get(endpoint).json()["presets"] == [preset]
+
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        oidc.require_analyst,
+        lambda: {"sub": "another-analyst"},
+    )
+    assert client.get(endpoint).json()["presets"] == []
+    assert client.delete(f"{endpoint}/{preset['id']}").status_code == 404
+
+    created_for_other_analyst = client.post(endpoint, json=payload)
+    assert created_for_other_analyst.status_code == 201
+    assert created_for_other_analyst.json()["id"] != preset["id"]
+
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        oidc.require_analyst,
+        lambda: {"sub": "test-analyst"},
+    )
+    owner_presets = client.get(endpoint).json()["presets"]
+    assert [item["id"] for item in owner_presets] == [preset["id"]]
+    assert client.delete(f"{endpoint}/{preset['id']}").json() == {"deleted": True}
+    assert client.get(endpoint).json()["presets"] == []
+
+
+def test_regression_filter_presets_validate_content_and_enforce_limit(
+    supabase_test_database,
+):
+    endpoint = "/api/detection/case-action-effectiveness/presets"
+
+    def body(name, start_date="", end_date=""):
+        return {
+            "name": name,
+            "filters": {
+                "startDate": start_date,
+                "endDate": end_date,
+                "target": "",
+                "outcome": "",
+            },
+        }
+
+    assert client.post(
+        endpoint,
+        json=body("Invalid range", "2025-02-01", "2025-01-01"),
+    ).status_code == 422
+    assert client.post(endpoint, json=body("  ")).status_code == 422
+
+    for index in range(20):
+        response = client.post(endpoint, json=body(f"Preset {index}"))
+        assert response.status_code == 201
+    assert client.post(endpoint, json=body("Preset 0")).status_code == 409
+    assert client.post(endpoint, json=body("One too many")).status_code == 409
+    assert len(client.get(endpoint).json()["presets"]) == 20
+
+
+def test_team_regression_presets_are_group_scoped_and_admin_managed(
+    supabase_test_database,
+    monkeypatch,
+):
+    endpoint = "/api/detection/case-action-effectiveness/presets"
+    payload = {
+        "name": "Blocked regressions",
+        "scope": "team",
+        "team": "/Detection",
+        "filters": {
+            "startDate": "",
+            "endDate": "",
+            "target": "T1059.001",
+            "outcome": "blocked",
+        },
+    }
+    admin = {
+        "sub": "detection-admin",
+        "realm_access": {"roles": ["admin"]},
+        "groups": ["/Detection"],
+    }
+    monkeypatch.setitem(app.dependency_overrides, oidc.require_analyst, lambda: admin)
+    created = client.post(endpoint, json=payload)
+    assert created.status_code == 201
+    preset = created.json()
+    assert preset["scope"] == "team"
+    assert preset["team"] == "/Detection"
+    assert preset["canManage"] is True
+
+    team_analyst = {
+        "sub": "team-analyst",
+        "realm_access": {"roles": ["analyst"]},
+        "groups": ["/Detection"],
+    }
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        oidc.require_analyst,
+        lambda: team_analyst,
+    )
+    listing = client.get(endpoint).json()
+    assert listing["teamGroups"] == ["/Detection"]
+    assert listing["canManageShared"] is False
+    assert listing["presets"] == [{**preset, "canManage": False}]
+    assert client.delete(f"{endpoint}/{preset['id']}").status_code == 403
+    assert client.post(endpoint, json=payload).status_code == 403
+
+    other_analyst = {
+        "sub": "other-team-analyst",
+        "realm_access": {"roles": ["analyst"]},
+        "groups": ["/Threat Hunting"],
+    }
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        oidc.require_analyst,
+        lambda: other_analyst,
+    )
+    assert client.get(endpoint).json()["presets"] == []
+    assert client.delete(f"{endpoint}/{preset['id']}").status_code == 404
+
+    monkeypatch.setitem(app.dependency_overrides, oidc.require_analyst, lambda: admin)
+    updated_payload = {
+        "name": "Blocked regressions updated",
+        "filters": payload["filters"],
+    }
+    updated = client.put(f"{endpoint}/{preset['id']}", json=updated_payload)
+    assert updated.status_code == 200
+    assert updated.json()["name"] == "Blocked regressions updated"
+    assert updated.json()["updatedBySub"] == "detection-admin"
+    assert client.delete(f"{endpoint}/{preset['id']}").json() == {"deleted": True}
 
 
 def test_detection_action_regression_gate_uses_strict_thresholds_and_sample_qualification():

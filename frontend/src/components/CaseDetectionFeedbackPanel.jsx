@@ -244,6 +244,21 @@ export default function CaseDetectionFeedbackPanel({
       setActionError(message);
       if (message.toLowerCase().includes("regression gate")) {
         setRegressionBlockedId(item.id);
+        setActionDrafts(previous => ({
+          ...previous,
+          [item.id]: {
+            ...draft,
+            action_status: "blocked"
+          }
+        }));
+        try {
+          await onRefresh?.();
+        } catch (refreshError) {
+          const refreshMessage = refreshError instanceof Error
+            ? refreshError.message
+            : "Could not refresh the blocked action.";
+          setActionError(`${message} ${refreshMessage}`);
+        }
       }
     } finally {
       setSavingActionId(null);
@@ -398,6 +413,9 @@ export default function CaseDetectionFeedbackPanel({
     const details = getCaseClosureCoverage(item, coverageTechniques);
     const dueDate = item.action_due_at ? new Date(item.action_due_at) : null;
     const overdue = dueDate && Number.isFinite(dueDate.getTime()) && dueDate.getTime() < Date.now();
+    const regressionDetails = Array.isArray(item.regression_details)
+      ? item.regression_details
+      : [];
 
     return (
       <Box key={item.id} sx={{ mt: 0.9, p: 1, borderRadius: "7px", border: `1px solid ${colors.border}` }}>
@@ -416,6 +434,31 @@ export default function CaseDetectionFeedbackPanel({
           <Typography sx={{ mt: 0.3, fontSize: 10.5, color: colors.textFaint }}>
             ATT&amp;CK techniques: {details.techniqueIds.join(", ")}
           </Typography>
+        )}
+        {regressionDetails.length > 0 && (
+          <Stack gap={0.45} sx={{ mt: 0.8 }}>
+            <InlineAlert severity="warning">
+              Regression remediation required. This action stays blocked until a verified
+              revalidation passes the gate.
+            </InlineAlert>
+            <Typography sx={{ fontSize: 10.5, color: colors.textFaint }}>
+              Comparison: baseline #{item.regression_baseline_run_id} → regressed run #
+              {item.regression_validation_run_id}
+            </Typography>
+            {regressionDetails.map((regression, index) => (
+              <Typography
+                key={`${regression.dimension}-${regression.identifier}-${regression.metric}-${index}`}
+                sx={{ fontSize: 10.5, color: colors.textDim }}
+              >
+                {regression.metric === "unavailable"
+                  ? `Not measurable: ${regression.reason}`
+                  : `${regression.dimension} ${regression.identifier} · ${regression.metric}: `
+                    + `${regression.change_percentage_points >= 0 ? "+" : ""}`
+                    + `${regression.change_percentage_points.toFixed(1)} pp `
+                    + `(limit ${regression.limit_percentage_points.toFixed(1)} pp)`}
+              </Typography>
+            ))}
+          </Stack>
         )}
         <Stack gap={0.8} sx={{ mt: 0.8 }}>
           <TextField

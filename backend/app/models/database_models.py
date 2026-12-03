@@ -421,6 +421,13 @@ class CaseDetectionFeedbackAction(Base):
     action_owner_sub: Mapped[Optional[str]] = mapped_column(String(255))
     action_owner_username: Mapped[Optional[str]] = mapped_column(String(256))
     action_due_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    regression_baseline_run_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("detection_evaluation_runs.id", ondelete="SET NULL")
+    )
+    regression_validation_run_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("detection_evaluation_runs.id", ondelete="SET NULL")
+    )
+    regression_details: Mapped[Optional[list]] = mapped_column(JSON)
     validation_run_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("detection_evaluation_runs.id", ondelete="SET NULL")
     )
@@ -764,6 +771,7 @@ class SoarExecution(Base):
 
 class AuditLog(Base):
     __tablename__ = "audit_logs"
+    __table_args__ = (Index("ix_audit_logs_action", "action"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     action: Mapped[str] = mapped_column(String(128))
@@ -840,4 +848,56 @@ class ThreatIntelFeedState(Base):
     )
     indicator_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     last_error: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
+
+
+class RegressionFilterPreset(Base):
+    __tablename__ = "regression_filter_presets"
+    __table_args__ = (
+        UniqueConstraint(
+            "owner_sub",
+            "name_key",
+            name="uq_regression_filter_preset_owner_name",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    owner_sub: Mapped[str] = mapped_column(String(255), nullable=False)
+    name: Mapped[str] = mapped_column(String(50), nullable=False)
+    name_key: Mapped[str] = mapped_column(String(150), nullable=False)
+    filters: Mapped[dict] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=text("CURRENT_TIMESTAMP"),
+        nullable=False,
+    )
+
+
+class SharedRegressionFilterPreset(Base):
+    __tablename__ = "shared_regression_filter_presets"
+    __table_args__ = (
+        UniqueConstraint(
+            "team",
+            "name_key",
+            name="uq_shared_regression_filter_preset_team_name",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    team: Mapped[str] = mapped_column(String(255), nullable=False)
+    name: Mapped[str] = mapped_column(String(50), nullable=False)
+    name_key: Mapped[str] = mapped_column(String(150), nullable=False)
+    filters: Mapped[dict] = mapped_column(JSON, nullable=False)
+    created_by_sub: Mapped[str] = mapped_column(String(255), nullable=False)
+    updated_by_sub: Mapped[Optional[str]] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=text("CURRENT_TIMESTAMP"),
+        nullable=False,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=text("CURRENT_TIMESTAMP"),
+        onupdate=text("CURRENT_TIMESTAMP"),
+        nullable=False,
+    )
 

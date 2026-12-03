@@ -25,9 +25,9 @@ locally. It also documents what is and is not yet connected to Supabase.
   actions remain simulated.
 
 The prototype uses Keycloak OIDC for analyst sign-in and requires analyst or
-admin roles on dashboard and detection APIs. It does not yet provide
-identity-attributed audit logging or fine-grained permissions. Do not expose
-the development configuration to an untrusted network. The API key remains
+admin roles on dashboard and detection APIs. Fine-grained team access currently
+applies only to shared regression-filter presets. Do not expose the development
+configuration to an untrusted network. The API key remains
 separate and is used only for machine event ingestion.
 
 ## Requirements and environment
@@ -181,6 +181,11 @@ The frontend defaults to the `cybercore-web` public client at
 at `http://localhost:5173`, sign in through Keycloak, and restart FastAPI after
 changing the backend environment. Optional frontend overrides are
 `VITE_KEYCLOAK_URL`, `VITE_KEYCLOAK_REALM`, and `VITE_KEYCLOAK_CLIENT_ID`.
+To enable team-shared regression presets, configure a Keycloak protocol mapper
+that includes each user's group paths in the access token's `groups` array.
+Only admins who belong to a group can publish or delete presets for it; other
+members can view, apply, and save a personal copy. Local demo auth accepts
+`DEMO_AUTH_GROUPS=/Detection,/Threat Hunting` to exercise group-scoped access.
 
 FastAPI verifies RS256 signature via the realm JWKS and validates expiry,
 issuer, and `cybercore-api` audience. Dashboard and detection API routes
@@ -846,7 +851,11 @@ disk failure, and lost responses can still cause loss or duplicates.
 | `GET` | `/api/alerts/{id}/history` | Read alert status and audit history | Analyst/admin Bearer token |
 | `GET` | `/api/detection/operations` | Detection operations metrics and pending alert/case closure feedback queues and active improvement actions | Analyst/admin Bearer token |
 | `GET` | `/api/detection/case-actions` | List active detection-improvement actions assigned to the authenticated analyst | Analyst/admin Bearer token |
-| `GET` | `/api/detection/case-action-effectiveness` | Summarize action completion, paired evaluation metrics, and subsequent confirmed cases sharing linked rules or techniques | Analyst/admin Bearer token |
+| `GET` | `/api/detection/case-action-effectiveness` | Summarize action completion and regression remediation; supports optional `start_at`, `end_at`, `target`, `outcome`, `limit`, and `offset` filters | Analyst/admin Bearer token |
+| `GET` | `/api/detection/case-action-effectiveness/export` | Download all matching regression history as a CSV report (up to 10,000 events) | Analyst/admin Bearer token |
+| `GET` | `/api/detection/case-action-effectiveness/presets` | List the signed-in analyst's saved regression filters | Analyst/admin Bearer token |
+| `POST` | `/api/detection/case-action-effectiveness/presets` | Save a personal preset or publish one to a Keycloak group (up to 20 per owner/group; team scope requires group membership and admin role) | Analyst/admin Bearer token |
+| `DELETE` | `/api/detection/case-action-effectiveness/presets/{preset_id}` | Delete a personal preset or, for admins, a preset shared to one of their groups | Analyst/admin Bearer token |
 | `GET` | `/api/cases` | Cases from PostgreSQL | Analyst/admin Bearer token |
 | `POST` | `/api/cases` | Create a persistent case | Analyst/admin Bearer token |
 | `GET` | `/api/cases/{id}/tasks` | List case investigation and detection follow-up tasks | Analyst/admin Bearer token |
@@ -902,6 +911,33 @@ characters. Dispositions and action changes are audited and never alter or
 disable production detection rules. `GET /api/detection/case-actions` returns
 only active actions assigned to the authenticated analyst, and the Task Queue
 allows those owners to update status, due date, or validation evidence.
+A regression-gate failure keeps the assigned action active and blocked, and
+persists the failed metric details plus baseline and regressed evaluation run
+IDs on that action. The owner can address the regression and submit a new
+administrator-verified run; the action can complete only when that run passes
+the gate. Administrators may still override with an audited reason.
+The effectiveness panel reports currently blocked actions, gate-block events,
+mean time from the latest block to a clean verified revalidation, and rules or
+techniques blocked repeatedly. Administrator overrides are audited separately
+and are not counted as clean remediations.
+The regression history accepts timezone-aware ISO 8601 `start_at` and `end_at`
+values, inclusive of both boundaries, a case-insensitive `target` substring
+for rule or ATT&CK technique identifiers, and an `outcome` of `blocked`,
+`remediated`, or `overridden`. `limit` defaults to 50 (maximum 50) and `offset`
+defaults to 0; `regression_remediation` returns the filtered
+`total_events`, page metadata, and the page's recent events. Date filters apply
+to the original block event while any later remediation or override remains
+paired with that block.
+The export endpoint uses the same date and target filters, exports all matching
+events rather than only the current page, and rejects result sets above 10,000
+events so callers can narrow the request explicitly.
+The Cases panel stores up to 20 personal presets per authenticated analyst and
+up to 20 shared presets per Keycloak group in the backend database. Personal
+presets follow the same OIDC subject across browsers. Group presets are visible
+only when the authenticated token's `groups` claim contains the matching group;
+admins must also belong to a group to publish or delete that group's presets.
+Browser-local presets created before account sync are not automatically
+imported because they have no verified account owner.
 
 Correlation windows, sequence stages, process-local state caps, worker-sharing
 limitations, risk decay, incident deduplication, and synthetic-event behavior

@@ -162,8 +162,31 @@ export const api = {
     post(`/detection/evaluations/${encodeURIComponent(runId)}/verify`, body),
   detectionOperations: () => get("/detection/operations", { cache: "no-store" }),
   myCaseDetectionActions: () => get("/detection/case-actions", { cache: "no-store" }),
-  caseDetectionActionEffectiveness: () =>
-    get("/detection/case-action-effectiveness", { cache: "no-store" }),
+  caseDetectionActionEffectiveness: (params = {}) => {
+    const query = new URLSearchParams(
+      Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== "")
+    ).toString();
+    return get(
+      `/detection/case-action-effectiveness${query ? `?${query}` : ""}`,
+      { cache: "no-store" }
+    );
+  },
+  regressionFilterPresets: () =>
+    get("/detection/case-action-effectiveness/presets", { cache: "no-store" }),
+  createRegressionFilterPreset: body =>
+    post("/detection/case-action-effectiveness/presets", body),
+  updateRegressionFilterPreset: (id, body) =>
+    put(`/detection/case-action-effectiveness/presets/${encodeURIComponent(id)}`, body),
+  deleteRegressionFilterPreset: id =>
+    del(`/detection/case-action-effectiveness/presets/${encodeURIComponent(id)}`),
+  exportCaseDetectionActionEffectiveness: (params = {}) => {
+    const query = new URLSearchParams(
+      Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== "")
+    ).toString();
+    return downloadFile(
+      `/detection/case-action-effectiveness/export${query ? `?${query}` : ""}`
+    );
+  },
   detectionSourceHealth: () => get("/detection/source-health", { cache: "no-store" }),
   reconTelemetry: (afterId = null, limit = 500) => get(`/recon/telemetry?limit=${limit}${afterId === null ? "" : `&after_id=${afterId}`}`),
   detectionFeedback: alertId => get(`/detection/alerts/${alertId}/feedback`),

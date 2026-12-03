@@ -1,19 +1,30 @@
 """Analyst feedback, evaluation review, and detection operations endpoints."""
+import csv
 import json
 import re
-from datetime import datetime, timezone
+import uuid
+from datetime import date, datetime, timezone
+from io import StringIO
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from sqlalchemy.exc import IntegrityError
 
 from ...core.oidc import require_admin, require_analyst
-from ...repositories import operations_repository
+from ...models.database_models import (
+    AuditLog,
+    RegressionFilterPreset,
+    SharedRegressionFilterPreset,
+)
+from ...repositories import database, operations_repository
 from ...services.operations_dashboard import get_operations_dashboard, get_source_health_snapshot
 
 router = APIRouter(prefix="/detection")
 _TECHNIQUE_ID = re.compile(r"^[A-Z]\d{4}(?:\.\d{3})?$")
 _MAX_REPORT_BYTES = 1_000_000
+_MAX_REGRESSION_EXPORT_EVENTS = 10_000
 
 
 class FeedbackRequest(BaseModel):
@@ -214,6 +225,85 @@ class EvaluationVerificationRequest(BaseModel):
         return normalized
 
 
+class RegressionFilterPresetFilters(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    start_date: str = Field(default="", max_length=10, alias="startDate")
+    end_date: str = Field(default="", max_length=10, alias="endDate")
+    target: str = Field(default="", max_length=128)
+    outcome: Literal["", "blocked", "remediated", "overridden"] = ""
+
+    @field_validator("start_date", "end_date")
+    @classmethod
+    def validate_filter_date(cls, value: str) -> str:
+        if not value:
+            return value
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+            raise ValueError("dates must use YYYY-MM-DD format")
+        try:
+            date.fromisoformat(value)
+        except ValueError as exc:
+            raise ValueError("date is invalid") from exc
+        return value
+
+    @field_validator("target")
+    @classmethod
+    def normalize_filter_target(cls, value: str) -> str:
+        return value.strip()
+
+    @model_validator(mode="after")
+    def validate_date_range(self):
+        if self.start_date and self.end_date and self.start_date > self.end_date:
+            raise ValueError("startDate must be on or before endDate")
+        return self
+
+
+class RegressionFilterPresetRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=50)
+    filters: RegressionFilterPresetFilters
+    scope: Literal["personal", "team"] = "personal"
+    team: str | None = Field(default=None, max_length=255)
+
+    @field_validator("name")
+    @classmethod
+    def normalize_preset_name(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("name must not be blank")
+        return normalized
+
+    @field_validator("team")
+    @classmethod
+    def normalize_preset_team(cls, value: str | None) -> str | None:
+        normalized = value.strip() if value else None
+        return normalized or None
+
+    @model_validator(mode="after")
+    def validate_preset_scope(self):
+        if self.scope == "team" and not self.team:
+            raise ValueError("team is required for a team-shared preset")
+        if self.scope == "personal" and self.team:
+            raise ValueError("team can only be set for a team-shared preset")
+        return self
+
+
+class RegressionFilterPresetUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=50)
+    filters: RegressionFilterPresetFilters
+
+    @field_validator("name")
+    @classmethod
+    def normalize_preset_name(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("name must not be blank")
+        return normalized
+
+
 @router.get("/operations", dependencies=[Depends(require_analyst)])
 def operations_dashboard(
     window_days: int = Query(default=30, ge=1, le=90),
@@ -231,12 +321,452 @@ def list_assigned_case_detection_actions(
     return operations_repository.get_assigned_case_detection_actions(actor)
 
 
+def _normalize_effectiveness_filters(
+    start_at: datetime | None,
+    end_at: datetime | None,
+    target: str | None,
+) -> tuple[datetime | None, datetime | None, str | None]:
+    for name, value in (("start_at", start_at), ("end_at", end_at)):
+        if value is not None and (value.tzinfo is None or value.utcoffset() is None):
+            raise HTTPException(
+                status_code=422,
+                detail=f"{name} must include a timezone",
+            )
+    if start_at is not None:
+        start_at = start_at.astimezone(timezone.utc)
+    if end_at is not None:
+        end_at = end_at.astimezone(timezone.utc)
+    if start_at is not None and end_at is not None and start_at > end_at:
+        raise HTTPException(status_code=422, detail="start_at must be before end_at")
+    normalized_target = target.strip() if target else None
+    return start_at, end_at, normalized_target or None
+
+
+def _csv_safe_cell(value: Any) -> str:
+    if value is None:
+        return ""
+    text = str(value)
+    if isinstance(value, str) and text.lstrip(" \t\r\n")[:1] in {"=", "+", "-", "@"}:
+        return f"'{text}"
+    return text
+
+
+def _serialize_regression_filter_preset(
+    preset: RegressionFilterPreset | SharedRegressionFilterPreset,
+    *,
+    scope: str = "personal",
+    team: str | None = None,
+    can_manage: bool = True,
+) -> dict[str, Any]:
+    payload = {
+        "id": preset.id,
+        "name": preset.name,
+        "filters": preset.filters,
+        "scope": scope,
+        "team": team,
+        "canManage": can_manage,
+    }
+    if isinstance(preset, SharedRegressionFilterPreset):
+        payload.update({
+            "createdBySub": preset.created_by_sub,
+            "updatedBySub": preset.updated_by_sub,
+        })
+    return payload
+
+
+def _actor_team_groups(actor: dict[str, Any]) -> list[str]:
+    groups = actor.get("groups")
+    if not isinstance(groups, list):
+        return []
+    return sorted(
+        {
+            group.strip()
+            for group in groups
+            if isinstance(group, str) and group.strip() and len(group) <= 255
+        },
+        key=str.casefold,
+    )
+
+
+def _actor_can_manage_shared_presets(actor: dict[str, Any]) -> bool:
+    try:
+        require_admin(actor)
+    except HTTPException as exc:
+        if exc.status_code == 403:
+            return False
+        raise
+    return True
+
+
+@router.get("/case-action-effectiveness/presets")
+def list_regression_filter_presets(
+    actor: dict[str, Any] = Depends(require_analyst),
+):
+    team_groups = _actor_team_groups(actor)
+    can_manage_shared = _actor_can_manage_shared_presets(actor)
+    with database.SessionLocal() as session:
+        personal_presets = (
+            session.query(RegressionFilterPreset)
+            .filter(RegressionFilterPreset.owner_sub == actor["sub"])
+            .order_by(RegressionFilterPreset.created_at, RegressionFilterPreset.id)
+            .all()
+        )
+        shared_presets = (
+            session.query(SharedRegressionFilterPreset)
+            .filter(SharedRegressionFilterPreset.team.in_(team_groups))
+            .order_by(
+                SharedRegressionFilterPreset.team,
+                SharedRegressionFilterPreset.created_at,
+                SharedRegressionFilterPreset.id,
+            )
+            .all()
+            if team_groups
+            else []
+        )
+        return {
+            "presets": [
+                *(
+                    _serialize_regression_filter_preset(preset)
+                    for preset in personal_presets
+                ),
+                *(
+                    _serialize_regression_filter_preset(
+                        preset,
+                        scope="team",
+                        team=preset.team,
+                        can_manage=can_manage_shared,
+                    )
+                    for preset in shared_presets
+                ),
+            ],
+            "teamGroups": team_groups,
+            "canManageShared": can_manage_shared,
+        }
+
+
+@router.post("/case-action-effectiveness/presets", status_code=201)
+def create_regression_filter_preset(
+    body: RegressionFilterPresetRequest,
+    actor: dict[str, Any] = Depends(require_analyst),
+):
+    name_key = body.name.casefold()
+    if body.scope == "team":
+        require_admin(actor)
+        if body.team not in _actor_team_groups(actor):
+            raise HTTPException(
+                status_code=403,
+                detail="You must belong to the selected Keycloak group.",
+            )
+    with database.SessionLocal() as session:
+        if body.scope == "team":
+            preset_model = SharedRegressionFilterPreset
+            owner_filter = SharedRegressionFilterPreset.team == body.team
+            existing_filter = (
+                SharedRegressionFilterPreset.team == body.team,
+                SharedRegressionFilterPreset.name_key == name_key,
+            )
+            preset_count = (
+                session.query(SharedRegressionFilterPreset)
+                .filter(owner_filter)
+                .count()
+            )
+            preset = SharedRegressionFilterPreset(
+                id=str(uuid.uuid4()),
+                team=body.team,
+                name=body.name,
+                name_key=name_key,
+                filters=body.filters.model_dump(by_alias=True),
+                created_by_sub=actor["sub"],
+            )
+        else:
+            preset_model = RegressionFilterPreset
+            owner_filter = RegressionFilterPreset.owner_sub == actor["sub"]
+            existing_filter = (
+                RegressionFilterPreset.owner_sub == actor["sub"],
+                RegressionFilterPreset.name_key == name_key,
+            )
+            preset_count = (
+                session.query(RegressionFilterPreset)
+                .filter(owner_filter)
+                .count()
+            )
+            preset = RegressionFilterPreset(
+                id=str(uuid.uuid4()),
+                owner_sub=actor["sub"],
+                name=body.name,
+                name_key=name_key,
+                filters=body.filters.model_dump(by_alias=True),
+            )
+
+        existing = (
+            session.query(preset_model.id)
+            .filter(*existing_filter)
+            .first()
+        )
+        if existing:
+            raise HTTPException(
+                status_code=409,
+                detail="A saved filter with that name already exists in this scope.",
+            )
+        if preset_count >= 20:
+            raise HTTPException(
+                status_code=409,
+                detail="You can save up to 20 filter presets in this scope.",
+            )
+
+        session.add(preset)
+        try:
+            session.commit()
+        except IntegrityError as exc:
+            session.rollback()
+            raise HTTPException(
+                status_code=409,
+                detail="A saved filter with that name already exists.",
+            ) from exc
+        session.refresh(preset)
+        if body.scope == "team":
+            session.add(AuditLog(
+                action="team_regression_filter_preset_created",
+                user=actor.get("preferred_username") or actor.get("sub", "unknown"),
+                entity_type="shared_regression_filter_preset",
+                entity_id=preset.id,
+                actor_sub=actor["sub"],
+                actor_username=actor.get("preferred_username") or actor["sub"],
+                payload={"team": preset.team, "name": preset.name},
+            ))
+            session.commit()
+        return _serialize_regression_filter_preset(
+            preset,
+            scope=body.scope,
+            team=body.team,
+        )
+
+
+@router.put("/case-action-effectiveness/presets/{preset_id}")
+def update_team_regression_filter_preset(
+    preset_id: str,
+    body: RegressionFilterPresetUpdateRequest,
+    actor: dict[str, Any] = Depends(require_analyst),
+):
+    team_groups = _actor_team_groups(actor)
+    require_admin(actor)
+    name_key = body.name.casefold()
+    with database.SessionLocal() as session:
+        preset = (
+            session.query(SharedRegressionFilterPreset)
+            .filter(
+                SharedRegressionFilterPreset.id == preset_id,
+                SharedRegressionFilterPreset.team.in_(team_groups),
+            )
+            .one_or_none()
+            if team_groups
+            else None
+        )
+        if preset is None:
+            raise HTTPException(status_code=404, detail="Shared saved filter was not found.")
+        duplicate = (
+            session.query(SharedRegressionFilterPreset.id)
+            .filter(
+                SharedRegressionFilterPreset.team == preset.team,
+                SharedRegressionFilterPreset.name_key == name_key,
+                SharedRegressionFilterPreset.id != preset_id,
+            )
+            .first()
+        )
+        if duplicate:
+            raise HTTPException(
+                status_code=409,
+                detail="A saved filter with that name already exists in this scope.",
+            )
+
+        preset.name = body.name
+        preset.name_key = name_key
+        preset.filters = body.filters.model_dump(by_alias=True)
+        preset.updated_by_sub = actor["sub"]
+        session.add(AuditLog(
+            action="team_regression_filter_preset_updated",
+            user=actor.get("preferred_username") or actor["sub"],
+            entity_type="shared_regression_filter_preset",
+            entity_id=preset.id,
+            actor_sub=actor["sub"],
+            actor_username=actor.get("preferred_username") or actor["sub"],
+            payload={
+                "team": preset.team,
+                "name": preset.name,
+                "filters": preset.filters,
+            },
+        ))
+        session.commit()
+        session.refresh(preset)
+        return _serialize_regression_filter_preset(
+            preset,
+            scope="team",
+            team=preset.team,
+        )
+
+
+@router.delete("/case-action-effectiveness/presets/{preset_id}")
+def delete_regression_filter_preset(
+    preset_id: str,
+    actor: dict[str, Any] = Depends(require_analyst),
+):
+    team_groups = _actor_team_groups(actor)
+    with database.SessionLocal() as session:
+        personal_preset = (
+            session.query(RegressionFilterPreset)
+            .filter(
+                RegressionFilterPreset.id == preset_id,
+                RegressionFilterPreset.owner_sub == actor["sub"],
+            )
+            .one_or_none()
+        )
+        if personal_preset is not None:
+            session.add(AuditLog(
+                action="personal_regression_filter_preset_deleted",
+                user=actor.get("preferred_username") or actor["sub"],
+                entity_type="regression_filter_preset",
+                entity_id=personal_preset.id,
+                actor_sub=actor["sub"],
+                actor_username=actor.get("preferred_username") or actor["sub"],
+                payload={"name": personal_preset.name},
+            ))
+            session.delete(personal_preset)
+            session.commit()
+            return {"deleted": True}
+
+        shared_preset = (
+            session.query(SharedRegressionFilterPreset)
+            .filter(
+                SharedRegressionFilterPreset.id == preset_id,
+                SharedRegressionFilterPreset.team.in_(team_groups),
+            )
+            .one_or_none()
+            if team_groups
+            else None
+        )
+        if shared_preset is None:
+            raise HTTPException(status_code=404, detail="Saved filter was not found.")
+        require_admin(actor)
+        session.add(AuditLog(
+            action="team_regression_filter_preset_deleted",
+            user=actor.get("preferred_username") or actor["sub"],
+            entity_type="shared_regression_filter_preset",
+            entity_id=shared_preset.id,
+            actor_sub=actor["sub"],
+            actor_username=actor.get("preferred_username") or actor["sub"],
+            payload={"team": shared_preset.team, "name": shared_preset.name},
+        ))
+        session.delete(shared_preset)
+        session.commit()
+    return {"deleted": True}
+
+
 @router.get(
     "/case-action-effectiveness",
     dependencies=[Depends(require_analyst)],
 )
-def case_detection_action_effectiveness():
-    return operations_repository.get_case_detection_action_effectiveness()
+def case_detection_action_effectiveness(
+    start_at: datetime | None = Query(default=None),
+    end_at: datetime | None = Query(default=None),
+    target: str | None = Query(default=None, max_length=128),
+    outcome: Literal["blocked", "remediated", "overridden"] | None = Query(default=None),
+    offset: int = Query(default=0, ge=0, le=100000),
+    limit: int = Query(default=50, ge=1, le=50),
+):
+    start_at, end_at, target = _normalize_effectiveness_filters(
+        start_at,
+        end_at,
+        target,
+    )
+    return operations_repository.get_case_detection_action_effectiveness(
+        start_at=start_at,
+        end_at=end_at,
+        target=target,
+        outcome=outcome,
+        offset=offset,
+        limit=limit,
+    )
+
+
+@router.get(
+    "/case-action-effectiveness/export",
+    dependencies=[Depends(require_analyst)],
+)
+def export_case_detection_action_effectiveness(
+    start_at: datetime | None = Query(default=None),
+    end_at: datetime | None = Query(default=None),
+    target: str | None = Query(default=None, max_length=128),
+    outcome: Literal["blocked", "remediated", "overridden"] | None = Query(default=None),
+):
+    start_at, end_at, target = _normalize_effectiveness_filters(
+        start_at,
+        end_at,
+        target,
+    )
+    data = operations_repository.get_case_detection_action_effectiveness(
+        start_at=start_at,
+        end_at=end_at,
+        target=target,
+        outcome=outcome,
+        offset=0,
+        limit=_MAX_REGRESSION_EXPORT_EVENTS + 1,
+    )["regression_remediation"]
+    if data["total_events"] > _MAX_REGRESSION_EXPORT_EVENTS:
+        raise HTTPException(
+            status_code=413,
+            detail=(
+                "The filtered history exceeds the 10,000-event export limit; "
+                "narrow the date range or target filter."
+            ),
+        )
+
+    output = StringIO(newline="")
+    writer = csv.writer(output, lineterminator="\r\n")
+    columns = (
+        "audit_id",
+        "feedback_id",
+        "case_identifier",
+        "case_title",
+        "blocked_at",
+        "outcome",
+        "action_status_at_block",
+        "current_action_status",
+        "owner_username",
+        "due_at",
+        "baseline_run_id",
+        "failed_run_id",
+        "resolution_at",
+        "resolution_actor",
+        "resolution_run_id",
+        "resolution_seconds",
+        "override_reason",
+        "regressions",
+    )
+    writer.writerow(columns)
+    for event in data["recent_events"]:
+        row = dict(event)
+        row["resolution_run_id"] = (
+            event["resolution_run"]["id"]
+            if event["resolution_run"]
+            else None
+        )
+        row["regressions"] = json.dumps(
+            event["regressions"],
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        writer.writerow(_csv_safe_cell(row.get(column)) for column in columns)
+
+    filename = f"regression-history-{datetime.now(timezone.utc):%Y-%m-%d}.csv"
+    return Response(
+        content=f"\ufeff{output.getvalue()}",
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "private, no-store, max-age=0",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.get("/source-health", dependencies=[Depends(require_analyst)])

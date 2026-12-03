@@ -1,7 +1,8 @@
-title: Local privileged group enumeration via net1 localgroup
+title: Local group enumeration via net or net1 localgroup
 id: 56070000-0000-4000-8000-000000005607
 rule_id: 5607
-description: Detects direct execution of net1.exe localgroup administrators to enumerate local privileged group members while bypassing net.exe command filters.
+description: Detects net.exe or net1.exe localgroup enumeration, including Atomic
+  Red Team queries that enumerate local group membership.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
@@ -9,6 +10,7 @@ confidence: medium
 references:
   - https://attack.mitre.org/techniques/T1069/001/
 falsepositives:
+  - Authorized administration using net.exe or net1.exe to enumerate local groups.
   - Legacy administrative scripts invoking net1.exe directly.
 tags:
   - attack.t1069.001
@@ -25,12 +27,12 @@ detection:
     EventID:
       - '4688'
       - '1'
-    Image|endswith: \net1.exe
+    Image|endswith:
+      - '\net.exe'
+      - '\net1.exe'
   selection_subcmd:
     CommandLine|contains: localgroup
-  selection_group:
-    CommandLine|contains: administrators
-  condition: selection_img and selection_subcmd and selection_group
+  condition: selection_img and selection_subcmd
 mitre:
   id: T1069.001
   name: Local Groups
@@ -39,11 +41,13 @@ required_fields:
   - Image
   - CommandLine
 severity_rationale:
-  - Direct invocation of net1.exe to query local administrators is a common attacker technique to enumerate local privilege.
+  - Direct invocation of net.exe or net1.exe to enumerate local groups can reveal
+    local privilege and membership information.
 benign_explanations:
   - Child process spawned by net.exe during authorized administration.
 tuning:
   - Check whether ParentImage is net.exe or an untrusted shell.
+  - Review parent process and user context to distinguish authorized administration.
 known_evasions:
   - NetLocalGroupGetMembers Win32 API or Get-LocalGroupMember.
 test_events:

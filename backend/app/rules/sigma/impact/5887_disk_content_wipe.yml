@@ -11,6 +11,7 @@ references:
 falsepositives:
   - Authorized IT workstation decommissioning or sanitization workflows.
 tags:
+  - attack.t1561
   - attack.t1561.001
   - attack.impact
 level: critical

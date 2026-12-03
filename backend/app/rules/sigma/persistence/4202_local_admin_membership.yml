@@ -12,7 +12,6 @@ falsepositives:
   - Authorized administration or software maintenance matching the behavior.
 tags:
   - attack.t1098
-  - attack.t1098.007
   - attack.persistence
 level: high
 logsource:

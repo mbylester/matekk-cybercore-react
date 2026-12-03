@@ -11,6 +11,7 @@ references:
 falsepositives:
   - Authorized OS imaging or disk partitioning during system setup.
 tags:
+  - attack.t1561
   - attack.t1561.002
   - attack.impact
 level: critical

@@ -5,6 +5,7 @@ import MapIcon from "@mui/icons-material/HubOutlined";
 import AlertIcon from "@mui/icons-material/WarningAmberOutlined";
 import DetectionIcon from "@mui/icons-material/RadarOutlined";
 import CaseIcon from "@mui/icons-material/FolderOpenOutlined";
+import TaskIcon from "@mui/icons-material/AssignmentOutlined";
 import SearchIcon from "@mui/icons-material/SearchOutlined";
 import CsfIcon from "@mui/icons-material/ShieldOutlined";
 import MitreIcon from "@mui/icons-material/GridViewOutlined";
@@ -29,6 +30,7 @@ const NAV = [
     { to: "/attacker-detection", label: "Detection Center", icon: DetectionIcon },
     { to: "/validation", label: "Detection Validation", icon: ValidationIcon },
     { to: "/cases", label: "Cases", icon: CaseIcon },
+    { to: "/tasks", label: "Task Queue", icon: TaskIcon },
     { to: "/search", label: "Search (SIEM)", icon: SearchIcon }
   ]},
   { group: "Intelligence", items: [

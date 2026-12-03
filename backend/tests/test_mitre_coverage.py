@@ -81,7 +81,7 @@ def test_coverage_rule_ids_come_from_rule_attack_metadata():
     assert techniques["T1003.007"]["rule_ids"] == [5145, 5676, 6021]
     assert techniques["T1070.002"]["rule_ids"] == [5741, 6022]
     assert techniques["T1555.005"]["rule_ids"] == [5159, 5872, 6023]
-    assert techniques["T1110.001"]["rule_ids"] == [1001, 1002, 1100, 1201, 5102]
+    assert techniques["T1110.001"]["rule_ids"] == [1001, 1002, 1100, 1201, 5102, 5213]
     assert techniques["T1110.002"]["rule_ids"] == [5147]
     assert techniques["T1110.003"]["rule_ids"] == [5148]
     assert techniques["T1110.002"]["covered"] is True
@@ -111,6 +111,11 @@ def test_coverage_rule_ids_come_from_rule_attack_metadata():
         mitre = rule.get("mitre") or rule.get("metadata", {}).get("mitre")
         if mitre:
             mapped_ids.add(mitre["id"])
+        mapped_ids.update(
+            tag[len("attack."):].upper()
+            for tag in rule.get("tags", [])
+            if isinstance(tag, str) and tag.casefold().startswith("attack.t")
+        )
     assert mapped_ids <= set(techniques)
 
 
@@ -122,7 +127,7 @@ def test_coverage_preserves_collection_gaps_and_generic_dns_telemetry():
         "T1005": [5501, 9224],
         "T1025": [5502, 9225],
         "T1039": [5503, 9226],
-        "T1056": [5504],
+        "T1056": [5504, 5505, 5506, 5507, 5508, 5867, 5868, 5869, 5870],
         "T1056.001": [5505, 5867, 9227],
         "T1056.002": [5506, 5868],
         "T1056.003": [5507, 5869],
@@ -137,7 +142,7 @@ def test_coverage_preserves_collection_gaps_and_generic_dns_telemetry():
         assert technique["status"] == "fully_covered"
 
     for technique_id, rule_ids in {
-        "T1074": [5509, 9225],
+        "T1074": [5509, 5510, 9225],
         "T1074.001": [5510, 9224, 9226, 9227],
     }.items():
         technique = techniques[technique_id]
@@ -158,7 +163,7 @@ def test_coverage_preserves_collection_gaps_and_generic_dns_telemetry():
     ]
     assert dns["has_telemetry"] is True
     assert dns["covered"] is True
-    assert techniques["T1590.002"]["rule_ids"] == []
+    assert techniques["T1590.002"]["rule_ids"] == [5940]
 
 
 def test_sysmon_partial_techniques_have_compatible_configured_telemetry():
@@ -201,6 +206,26 @@ def test_sysmon_partial_techniques_have_compatible_configured_telemetry():
         and telemetry["rule_compatible"]
         for telemetry in scan_technique["telemetry"]
     )
+
+
+def test_parent_and_hardware_coverage_uses_loaded_sigma_attack_tags():
+    coverage = get_mitre_coverage()
+    techniques = {item["id"]: item for item in coverage["techniques"]}
+
+    for technique_id, rule_ids in {
+        "T1052": [5885, 5993],
+        "T1561": [5887, 5893, 5995],
+        "T1568": [5860, 5861, 5973],
+        "T1614": [5900, 6000],
+        "T1200": [6050],
+        "T1074.002": [5994, 6051],
+        "T1091": [5992, 6052],
+    }.items():
+        technique = techniques[technique_id]
+        assert technique["rule_ids"] == rule_ids
+        assert technique["has_tests"] is True
+        assert technique["has_telemetry"] is True
+        assert technique["status"] == "fully_covered"
 
 
 def test_coverage_uses_only_the_selected_profile_and_required_source_fields():

@@ -507,7 +507,7 @@ def test_fluent_bit_ingestion_normalizes_sysmon_and_structured_records(monkeypat
     assert normalized[0].hostname == "windows-host"
     assert normalized[0].event_id == 1
     assert normalized[0].parser_name == "sysmon"
-    assert normalized[0].parser_version == "1.1.0"
+    assert normalized[0].parser_version == "1.2.0"
     assert normalized[0].raw_event["EventID"] == 1
     assert normalized[3].parser_name == "fluentbit_fim_jsonl"
 

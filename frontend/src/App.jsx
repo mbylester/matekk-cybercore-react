@@ -7,6 +7,7 @@ import { ConsoleSettingsProvider } from "./context/ConsoleSettings.jsx";
 const Dashboard = lazy(() => import("./pages/Dashboard.jsx"));
 const Alerts = lazy(() => import("./pages/Alerts.jsx"));
 const Cases = lazy(() => import("./pages/Cases.jsx"));
+const TaskQueue = lazy(() => import("./pages/TaskQueue.jsx"));
 const Search = lazy(() => import("./pages/Search.jsx"));
 const ThreatMap = lazy(() => import("./pages/ThreatMap.jsx"));
 const Mitre = lazy(() => import("./pages/Mitre.jsx"));
@@ -48,6 +49,7 @@ export default function App() {
         <Route path="/attacker-detection" element={<DetectionCenter onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/detection-agents" element={<Navigate to="/attacker-detection?view=agents" replace />} />
         <Route path="/cases" element={<Cases onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/tasks" element={<TaskQueue onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/search" element={<Search onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/nist-csf" element={<NistCsf onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/mitre" element={<Mitre onOpenPalette={() => setPaletteOpen(true)} />} />

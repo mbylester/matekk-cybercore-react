@@ -1,0 +1,44 @@
+title: Inbound Pretext or Reconnaissance Phishing Attachment
+id: 59440000-0000-4000-8000-000000005944
+rule_id: 5944
+description: Detects inbound HTML/document attachments containing tracking beacons or information-harvesting forms
+  flagged by the mail gateway.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1598/002/
+falsepositives:
+- Legitimate marketing newsletters with HTML tracking pixels.
+tags:
+- attack.t1598.002
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_gw:
+    log|contains: MAIL_GW_RECON_ATTACHMENT
+  selection_beacon:
+    log|contains: tracking_beacon=true
+  condition: selection_gw and selection_beacon
+mitre:
+  id: T1598.002
+  name: Spearphishing Attachment
+required_fields:
+- log
+severity_rationale:
+- HTML forms and tracking-beacon attachments are used to harvest credentials or fingerprint victim environments
+  during reconnaissance.
+benign_explanations:
+- External vendor HTML forms with embedded analytics pixels.
+tuning:
+- Exclude approved external form vendors.
+known_evasions:
+- Password-protected archive attachments that bypass gateway inspection.
+test_events:
+  positive: phase3.5944.positive
+  negative: phase3.5944.negative
+confidence_rationale: High precision on quarantined attachments with active tracking beacons.

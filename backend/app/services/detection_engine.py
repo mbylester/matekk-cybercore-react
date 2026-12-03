@@ -1,6 +1,7 @@
 from bisect import bisect_left, bisect_right, insort
 from collections import OrderedDict
 from datetime import datetime, timezone
+import ipaddress
 import re
 import sys
 from time import perf_counter
@@ -198,8 +199,17 @@ def _field(event: Event, *names: str) -> str | None:
     return None
 
 
+def _canonical_ip(value: Any) -> str | None:
+    if value in (None, ""):
+        return None
+    try:
+        return str(ipaddress.ip_address(str(value).strip()))
+    except ValueError:
+        return None
+
+
 def _source_ip(event: Event) -> str | None:
-    return _field(
+    return _canonical_ip(_field(
         event,
         "src_ip",
         "source_ip",
@@ -216,11 +226,11 @@ def _source_ip(event: Event) -> str | None:
         "RemoteIp",
         "RemoteAddress",
         "remote_addr",
-    )
+    ))
 
 
 def _target_ip(event: Event) -> str | None:
-    return _field(
+    return _canonical_ip(_field(
         event,
         "dst_ip",
         "destination_ip",
@@ -232,7 +242,11 @@ def _target_ip(event: Event) -> str | None:
         "DestinationNetworkAddress",
         "TargetIp",
         "TargetAddress",
-    )
+    ))
+
+
+def _host_ip(event: Event) -> str | None:
+    return _canonical_ip(_field(event, "host_ip", "agent_ip", "local_ip", "HostIp", "HostIP"))
 
 
 def _rule_evidence(rule: dict[str, Any], event: Event) -> str:
@@ -287,8 +301,8 @@ def _emit_alert(
     threat_intel_matches: list[dict[str, Any]] | None = None,
     alert_confidence: str | None = None,
 ) -> int:
-    ip = ip or _source_ip(ev)
-    target_ip = _target_ip(ev)
+    ip = _canonical_ip(ip) or _source_ip(ev)
+    target_ip = _target_ip(ev) or _host_ip(ev)
     event_id = str(ev.event_id) if ev.event_id is not None else ""
     synthetic = bool(getattr(ev, "synthetic", False))
     user_name = getattr(ev, "user", None)
@@ -342,17 +356,21 @@ def _emit_alert(
         matched_fields["source_ip"] = ip
     if target_ip:
         matched_fields["destination_ip"] = target_ip
-    matched_events = [
-        {
-            "event_id": str(ev.event_id) if ev.event_id is not None else None,
-            "event_time": _event_time_utc(ev.ts),
-            "hostname": batch.hostname,
-            "source": ev.source,
-            "source_type": ev.source_type or ev.source,
-            "source_ip": ip,
-            "target_ip": target_ip,
-        }
-    ]
+    host_ip = _host_ip(ev)
+    if host_ip:
+        matched_fields["host_ip"] = host_ip
+    matched_event = {
+        "event_id": str(ev.event_id) if ev.event_id is not None else None,
+        "event_time": _event_time_utc(ev.ts),
+        "hostname": batch.hostname,
+        "source": ev.source,
+        "source_type": ev.source_type or ev.source,
+        "source_ip": ip,
+        "target_ip": target_ip,
+    }
+    if host_ip:
+        matched_event["host_ip"] = host_ip
+    matched_events = [matched_event]
     alert_sink(
         batch.agent_id,
         batch.hostname,
@@ -734,7 +752,10 @@ def _analyze_event(
     for rule in RULES:
         if not rule_repository.is_enabled(rule["id"]):
             continue
-        if rule["source"] != ev.source:
+        source_matches = rule["source"] == ev.source or (
+            rule["source"] == "firewall" and ev.source_type == "firewall"
+        )
+        if not source_matches:
             continue
         platform = rule.get("platform")
         event_platform = getattr(ev, "platform", None)

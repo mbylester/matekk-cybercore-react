@@ -386,7 +386,7 @@ _TECHNIQUES = (
         "id": "T1087",
         "name": "Account Discovery",
         "tactic": "discovery",
-        "test_cases": ["test_t1087_account_discovery_alerts_and_benign_net_use_does_not"],
+        "test_cases": ["test_t1087_account_discovery_and_t1033_whoami_map_separately"],
         "telemetry_alternatives": [
             {"channel": "Security", "event_ids": ["4688"]},
             {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},

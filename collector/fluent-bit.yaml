@@ -168,7 +168,7 @@ pipeline:
 
   filters:
     - name: record_modifier
-      match: events.firewall
+      match: events.fim
       record:
         - source fim
         - platform generic
@@ -198,6 +198,7 @@ pipeline:
       match: events.firewall
       record:
         - source_type firewall
+        - platform generic
         - parser_name windows_firewall_w3c
 
     - name: record_modifier

@@ -1,0 +1,43 @@
+title: Unauthorized Domain Property or SPF/DMARC Record Modification
+id: 59460000-0000-4000-8000-000000005946
+rule_id: 5946
+description: Detects unexpected changes to organizational domain properties (registrar lock, SPF, DMARC, or nameservers)
+  via external DNS/WHOIS monitoring.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1590/001/
+falsepositives:
+- Planned DNS or email-authentication updates during IT change windows.
+tags:
+- attack.t1590.001
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_prop:
+    log|contains: DOMAIN_PROPERTY_CHANGE
+  selection_auth:
+    log|contains: authorized=false
+  condition: selection_prop and selection_auth
+mitre:
+  id: T1590.001
+  name: Domain Properties
+required_fields:
+- log
+severity_rationale:
+- Unapproved domain property or SPF/DMARC changes indicate domain hijacking or attacker reconnaissance/preparation.
+benign_explanations:
+- Unannounced IT DNS maintenance.
+tuning:
+- Integrate change-ticket allowlisting for planned DNS updates.
+known_evasions:
+- Attackers querying domain properties passively without modifying them.
+test_events:
+  positive: phase3.5946.positive
+  negative: phase3.5946.negative
+confidence_rationale: High precision on unauthorized domain configuration drift.

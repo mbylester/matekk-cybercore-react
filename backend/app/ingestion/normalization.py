@@ -13,12 +13,12 @@ from .source_parsers import (
 )
 
 SYSMON_FIELD_PATTERN = re.compile(r"^([^:\r\n]+):[ \t]*(.*)$", re.MULTILINE)
-NORMALIZER_VERSION = "1.1.0"
+NORMALIZER_VERSION = "1.2.0"
 STRUCTURED_EVENT_METADATA = {
     "source", "source_type", "event_time", "ts", "timestamp", "time",
     "log", "message", "hostname", "host", "event_id", "EventID",
     "user", "User", "src_ip", "source_ip", "SourceIp", "dst_ip",
-    "destination_ip", "DestinationIp", "action", "fields", "parser_name",
+    "destination_ip", "DestinationIp", "host_ip", "action", "fields", "parser_name",
     "parser_version", "raw_event", "alert_eligible", "firewall_action_class",
 }
 
@@ -98,6 +98,7 @@ def _canonicalize_event_fields(fields: dict[str, Any]) -> dict[str, Any]:
         "logon type": "LogonType",
         "ipaddress": "IpAddress",
         "source network address": "IpAddress",
+        "source ip address": "SourceIp",
         "sourceip": "SourceIp",
         "source ip": "SourceIp",
         "source-ip": "SourceIp",
@@ -121,12 +122,23 @@ def _canonicalize_event_fields(fields: dict[str, Any]) -> dict[str, Any]:
         "remote address": "SourceIp",
         "remote-address": "SourceIp",
         "source address": "SourceIp",
+        "destinationip": "DestinationIp",
         "destinationaddress": "DestinationIp",
         "destination address": "DestinationIp",
         "destination ip": "DestinationIp",
         "destination-ip": "DestinationIp",
+        "destination-address": "DestinationIp",
+        "destinationnetworkaddress": "DestinationIp",
+        "destaddress": "DestinationIp",
+        "dest address": "DestinationIp",
+        "dest_ip": "DestinationIp",
+        "dest-ip": "DestinationIp",
+        "targetip": "DestinationIp",
+        "target ip": "DestinationIp",
         "destinationport": "DestinationPort",
         "destination port": "DestinationPort",
+        "destport": "DestinationPort",
+        "dest port": "DestinationPort",
         "sourceport": "SourcePort",
         "source port": "SourcePort",
         "application name": "Application",
@@ -278,6 +290,10 @@ def _normalized_record(
             _first_value(rec.get("level"), rec.get("Level"), fields.get("Level")) or ""
         ),
         "hostname": _first_value(hostname, rec.get("hostname"), rec.get("host")),
+        "host_ip": _first_value(
+            rec.get("host_ip"), rec.get("hostIp"), rec.get("agent_ip"),
+            rec.get("local_ip"), fields.get("HostIp"), fields.get("HostIP"),
+        ),
         "event_id": str(event_id) if event_id is not None else None,
         "channel": channel,
         "platform": platform,
@@ -322,6 +338,7 @@ def _normalized_record(
             fields.get("RemoteIp"),
             fields.get("RemoteAddress"),
             rec.get("src_ip"),
+            fields.get("src_ip"), fields.get("source_ip"),
             rec.get("source_ip"),
             rec.get("SourceIp"),
             rec.get("source_ip_address"),
@@ -341,7 +358,10 @@ def _normalized_record(
         ),
         "dst_ip": _first_value(
             fields.get("DestinationIp"), fields.get("DestinationAddress"),
+            fields.get("DestinationNetworkAddress"), fields.get("dst_ip"),
+            fields.get("destination_ip"), fields.get("dest_ip"), fields.get("TargetIp"),
             rec.get("dst_ip"), rec.get("destination_ip"), rec.get("DestinationIp"),
+            rec.get("destination_address"), rec.get("target_ip"),
         ),
         "action": _first_value(event_fields.get("action"), rec.get("action")),
         "parser_name": parser_name,
@@ -397,6 +417,12 @@ def normalize_event(
     if event_id_text in _WIN_GROUP_MEMBER_EVENTS:
         for key, value in _extract_windows_group_fields(message).items():
             fields[key] = value
+    if event_id_text in {"5152", "5157"}:
+        direction = str(fields.get("Direction") or "").strip().casefold()
+        if direction in {"%%14592", "inbound", "receive", "received"}:
+            fields["Direction"] = "RECEIVE"
+        elif direction in {"%%14593", "outbound", "send", "sent"}:
+            fields["Direction"] = "SEND"
 
     # Sysmon Event ID 1: Process Create.
     if event_id_text == "1":
@@ -564,8 +590,10 @@ def normalize_event(
     # Everything else is retained as a generic event-log record.
     generic_source = "process" if event_id_text == "4688" else source or "log"
     generic_source_type = rec.get("source_type")
+    if event_id_text in {"5152", "5157"} and generic_source_type is None:
+        generic_source_type = "firewall"
     if source in (None, "log") and generic_source_type in {
-        "dns", "email", "network_inventory", "suricata", "suricata_alert",
+        "dns", "email", "firewall", "network_inventory", "suricata", "suricata_alert",
         "suricata_flow", "zeek", "yara", "aws_cloudtrail", "m365_audit",
     }:
         generic_source_type = str(generic_source_type)

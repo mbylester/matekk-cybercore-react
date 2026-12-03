@@ -11,6 +11,7 @@ references:
 falsepositives:
   - Chrome startup random-domain probe checks if not filtered.
 tags:
+  - attack.t1568
   - attack.t1568.002
   - attack.command_and_control
 level: high

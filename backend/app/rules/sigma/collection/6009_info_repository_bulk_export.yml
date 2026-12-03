@@ -1,0 +1,42 @@
+title: Bulk Export from Information Repository or Wiki
+id: 60090000-0000-4000-8000-000000006009
+rule_id: 6101
+description: Detects Data from Information Repositories (T1213) from live CyberCore endpoint/AD/M365 telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1213/
+falsepositives:
+- Authorized administrative or testing activity matching the telemetry pattern.
+tags:
+- attack.t1213
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: REPO_BULK_EXPORT
+  selection_ind:
+    log|contains: bulk_wiki_export=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1213
+  name: Data from Information Repositories
+required_fields:
+- log
+severity_rationale:
+- Data from Information Repositories (T1213) indicates active adversarial tradecraft.
+benign_explanations:
+- Authorized red-team or administrative maintenance.
+tuning:
+- Exclude approved maintenance hosts or authorized testing tools.
+known_evasions:
+- Low-and-slow execution below detection thresholds.
+test_events:
+  positive: phase3.6101.positive
+  negative: phase3.6101.negative
+confidence_rationale: High precision when paired with structured endpoint/AD telemetry markers.

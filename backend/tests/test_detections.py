@@ -1212,7 +1212,7 @@ def test_non_admin_group_membership_change_is_not_flagged(monkeypatch):
     assert saved == []
 
 
-def test_t1087_account_discovery_alerts_and_benign_net_use_does_not(monkeypatch):
+def test_t1087_account_discovery_and_t1033_whoami_map_separately(monkeypatch):
     count, saved = _analyze(
         monkeypatch,
         {
@@ -1237,6 +1237,23 @@ def test_t1087_account_discovery_alerts_and_benign_net_use_does_not(monkeypatch)
             "Channel": "Security",
             "timestamp": 1_800_000_000,
             "EventData": {
+                "NewProcessName": r"C:\Windows\System32\whoami.exe",
+                "CommandLine": "whoami /all",
+                "SubjectUserName": "LAB\\analyst",
+            },
+        },
+    )
+    assert count == 1
+    assert saved[0][3] == 5604
+    assert "MITRE=T1033" in saved[0][7]
+
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4688,
+            "Channel": "Security",
+            "timestamp": 1_800_000_000,
+            "EventData": {
                 "NewProcessName": r"C:\Windows\System32\net.exe",
                 "CommandLine": "net use Z: \\\\server\\share",
                 "SubjectUserName": "LAB\\analyst",
@@ -1245,6 +1262,27 @@ def test_t1087_account_discovery_alerts_and_benign_net_use_does_not(monkeypatch)
     )
     assert count == 0
     assert saved == []
+
+
+def test_t1069_local_group_discovery_uses_specific_rule(monkeypatch):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": 4688,
+            "Channel": "Security",
+            "timestamp": 1_800_000_000,
+            "EventData": {
+                "NewProcessName": r"C:\Windows\System32\net.exe",
+                "CommandLine": "net.exe localgroup",
+                "SubjectUserName": "LAB\\analyst",
+            },
+        },
+    )
+
+    assert count >= 1
+    specific_alerts = [alert for alert in saved if alert[3] == 5607]
+    assert specific_alerts
+    assert "MITRE=T1069.001" in specific_alerts[0][7]
 
 
 def test_t1486_data_encrypted_for_impact_alerts_and_benign_cipher_does_not(

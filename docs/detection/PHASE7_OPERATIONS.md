@@ -30,6 +30,14 @@ in (0, 1]; `DETECTION_SOURCE_MIN_FIELD_SAMPLE_COUNT` defaults to 10 and accepts
 list only sources deployed in the environment; otherwise an intentionally
 unused default source can appear silent.
 
+The Operations page also estimates ingestion delay as backend receipt time
+minus the event timestamp. `DETECTION_INGESTION_DELAY_WARNING_SECONDS` defaults
+to 30 seconds and accepts values from 1 to 3600. Per-source delay percentiles,
+host counts, and event volumes use the same bounded 24-hour sample shown in the
+page. A delayed status is a warning derived from sampled events, not a direct
+Fluent Bit process heartbeat; negative delays are counted as clock-skew samples
+and excluded from the latency percentiles.
+
 The noisy-rule list includes only rules with production alerts or false-positive
 feedback in the selected window. Feedback is ranked before alert volume. A
 zero-hit rule is listed separately and is not classified as noisy merely

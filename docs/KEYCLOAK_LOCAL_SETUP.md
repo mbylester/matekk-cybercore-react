@@ -92,6 +92,38 @@ OIDC_ISSUER_URL=http://localhost:8081/realms/cybercore
 OIDC_AUDIENCE=cybercore-api
 ```
 
+### Enable live analyst and team assignment
+
+The case-assignment roster can use enabled Keycloak users holding the `analyst`
+or `admin` realm role, and Keycloak groups as teams. Create a confidential client
+in the `cybercore` realm, enable **Service accounts roles**, and create its
+client secret. In the client's service-account role mapping, select the
+`realm-management` client and grant `query-users`, `view-users`, `query-groups`,
+and `view-groups`. Use a dedicated client with only these read permissions.
+
+Add the following to `backend\.env` (never to frontend environment variables):
+
+```dotenv
+KEYCLOAK_DIRECTORY_CLIENT_ID=cybercore-directory
+KEYCLOAK_DIRECTORY_CLIENT_SECRET=<service-account-client-secret>
+KEYCLOAK_DIRECTORY_REALM=cybercore
+KEYCLOAK_DIRECTORY_ROLE_NAMES=analyst,admin
+KEYCLOAK_DIRECTORY_TEAM_GROUP_PREFIX=
+```
+
+The host-run backend derives the Admin API URL from `OIDC_ISSUER_URL`. Docker
+Compose uses the internal `http://keycloak:8080` address; for another IdP URL,
+set `KEYCLOAK_DIRECTORY_ADMIN_BASE_URL` in the repository-root `.env` used by
+Compose (or in `backend\.env` for a host-run backend) to the IdP server base
+URL. Create Keycloak groups for teams you want to assign. Optionally set
+`KEYCLOAK_DIRECTORY_TEAM_GROUP_PREFIX` (for example `/CyberCore/Teams`) to limit
+which group paths appear as assignment teams. Group names are used as team
+labels, so keep them unique and no longer than 64 characters. Restart FastAPI
+after configuring the service account. Directory results are cached for 30
+seconds; failures are reported rather than silently reverting to the activity
+roster. If the service account is not configured, the existing local activity
+roster remains in use.
+
 Restart FastAPI after changing these values. Open the React app at
 `http://localhost:5173` or `http://127.0.0.1:5173`. If Vite selects port 5174
 because 5173 is occupied, use `http://localhost:5174` or

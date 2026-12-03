@@ -20,6 +20,7 @@ import { colors } from "../theme.js";
 
 const SOURCE_STATUSES = {
   healthy: { label: "Receiving", color: "success" },
+  delayed: { label: "Ingestion delayed", color: "warning" },
   degraded: { label: "Field quality degraded", color: "warning" },
   stale: { label: "Stale", color: "warning" },
   silent: { label: "No events in window", color: "default" },
@@ -45,6 +46,13 @@ function formatAge(seconds) {
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours}h ago`;
   return `${Math.floor(hours / 24)}d ago`;
+}
+
+function formatLatency(milliseconds) {
+  if (!Number.isFinite(milliseconds)) return "No timestamp sample";
+  return milliseconds < 1000
+    ? `${Math.round(milliseconds)} ms`
+    : `${(milliseconds / 1000).toFixed(1)} s`;
 }
 
 function ServiceStatus({ label, ready, detail }) {
@@ -149,6 +157,7 @@ export default function Operations({ onOpenPalette }) {
                 <Alert severity={sourceHealth.sample_truncated ? "warning" : "info"} sx={{ mb: 1.5 }}>
                   {sourceHealth.note} Status is inferred from backend event receipt, not a direct collector heartbeat.
                   {" "}Synthetic-flagged events are excluded; provenance uses the submitted event flag, not an independently verified endpoint identity.
+                  {" "}Ingestion delay compares event time with backend receipt time; negative clock-skew samples are excluded from percentiles.
                   {sourceHealth.sample_truncated
                     && " A source missing from this sample is unverified, not confirmed silent."}
                 </Alert>
@@ -177,6 +186,11 @@ export default function Operations({ onOpenPalette }) {
                         {alert.status === "degraded" && (
                           <Typography sx={{ fontSize: 11 }}>
                             Required-field completeness is below {Math.round(sourceHealth.min_field_completeness * 100)}% in a sample of at least {sourceHealth.min_field_sample_count} events.
+                          </Typography>
+                        )}
+                        {alert.status === "delayed" && (
+                          <Typography sx={{ fontSize: 11 }}>
+                            Sample p95 ingestion delay is {formatLatency(alert.details.ingestion_delay_p95_ms)}; warning threshold is {alert.details.delay_warning_seconds}s.
                           </Typography>
                         )}
                       </Alert>
@@ -225,9 +239,24 @@ export default function Operations({ onOpenPalette }) {
                             {source.events_last_hour_sampled.toLocaleString()} in last hour
                           </Typography>
                           <Typography sx={{ fontSize: 11.5, color: colors.textDim }}>
+                            {source.hosts_sampled_24h.toLocaleString()} reporting hosts sampled
+                          </Typography>
+                          <Typography sx={{ fontSize: 11.5, color: colors.textDim }}>
                             Last received: {formatAge(source.last_seen_age_seconds)}
                           </Typography>
+                          <Typography sx={{ fontSize: 11.5, color: source.status === "delayed" ? colors.warn : colors.textDim }}>
+                            Ingestion p50 / p95: {formatLatency(source.ingestion_delay_p50_ms)} / {formatLatency(source.ingestion_delay_p95_ms)}
+                          </Typography>
                         </Stack>
+                        {source.clock_skew_events_sampled > 0 && (
+                          <Chip
+                            size="small"
+                            variant="outlined"
+                            color="warning"
+                            sx={{ mt: 0.8 }}
+                            label={`${source.clock_skew_events_sampled.toLocaleString()} clock-skew samples excluded`}
+                          />
+                        )}
                         <Typography sx={{ mt: 1, mb: 0.6, fontSize: 10.5, color: colors.textFaint }}>
                           Required-field completeness in sample
                         </Typography>

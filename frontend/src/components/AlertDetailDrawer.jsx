@@ -24,11 +24,29 @@ function displayValue(value) {
   return String(value);
 }
 
+function findTelemetrySource(alert, sources) {
+  const sourceType = String(alert.sourceType || "").toLowerCase();
+  const channel = String(alert.channel || "").toLowerCase();
+  let sourceId = null;
+  if (channel.includes("sysmon")) sourceId = "windows-sysmon";
+  else if (channel === "security") sourceId = "windows-security";
+  else if (channel.includes("powershell")) sourceId = "windows-powershell";
+  else if (channel === "system") sourceId = "windows-system";
+  else if (channel === "setup" || channel === "application") sourceId = "windows-events";
+  else if (sourceType === "auditd" || channel.includes("auditd")) sourceId = "linux-auditd";
+  else if (sourceType === "syslog" || ["auth", "authpriv", "linux-auth"].includes(channel)) sourceId = "linux-auth";
+  return sources.find(source => source.source_id === sourceId) || null;
+}
+
 export default function AlertDetailDrawer({
   alert,
   onClose,
   onStatusChange,
   onCaseChange,
+  onCreateCase,
+  telemetrySources = [],
+  relatedAlerts = [],
+  onOpenRelatedAlert,
   caseOptions = [],
   history = [],
   historyError = "",
@@ -37,6 +55,7 @@ export default function AlertDetailDrawer({
   feedbackError = "",
   saving = false,
   savingCase = false,
+  creatingCase = false,
   savingFeedback = false,
   onFeedbackReasonChange,
   onFeedback,
@@ -45,6 +64,8 @@ export default function AlertDetailDrawer({
   if (!alert) return null;
 
   const isClosed = alert.status === "closed";
+  const telemetrySource = findTelemetrySource(alert, telemetrySources);
+  const hostnameCompleteness = telemetrySource?.field_completeness_sampled?.hostname;
   const matchedFields = Object.entries(alert.matchedFields || {})
     .filter(([key]) => !/^(?:log|message|raw|raw_event)$/i.test(key));
   const correlation = getCorrelationSummary(alert.evidence);
@@ -92,7 +113,7 @@ export default function AlertDetailDrawer({
         <Field label="Event source" value={alert.sourceType || "Not recorded"} />
         <Field label="Event ID" value={alert.eventId || "Not recorded"} />
         <Field label="Source IP" value={alert.sourceIp ? <EntityLink value={alert.sourceIp} /> : "Not present in event"} />
-        <Field label="Destination / target IP" value={alert.targetIp ? <EntityLink value={alert.targetIp} /> : "Not present in event"} />
+        <Field label={alert.targetIpIsEndpoint ? "Endpoint host IP" : "Destination / target IP"} value={alert.targetIp ? <EntityLink value={alert.targetIp} /> : "Not present in event"} />
         <Field label="Host" value={alert.hostname ? <EntityLink value={alert.hostname} /> : "Unknown"} />
         <Field label="Event time" value={alert.time ? new Date(alert.time).toLocaleString() : "—"} />
         {alert.confidence && <Field label="Confidence" value={<Chip size="small" variant="outlined" label={alert.confidence} sx={{ textTransform: "capitalize" }} />} />}
@@ -101,6 +122,28 @@ export default function AlertDetailDrawer({
       <Typography sx={{ fontSize: 11.5, color: colors.textDim, mb: 2 }}>
         IP addresses are shown only when recorded in the matched event; missing addresses are not inferred.
       </Typography>
+      <Box sx={{ mb: 2.5, p: 1.2, borderRadius: "8px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
+        <Typography sx={{ fontSize: 10.5, fontWeight: 750, mb: 0.5 }}>Telemetry context</Typography>
+        {telemetrySource ? (
+          <>
+            <Typography sx={{ fontSize: 11, color: colors.textDim }}>
+              {telemetrySource.label}: {String(telemetrySource.status || "unknown").replaceAll("_", " ")} · last event {Number.isFinite(telemetrySource.last_seen_age_seconds) ? `${Math.floor(telemetrySource.last_seen_age_seconds / 60)}m ago` : "not observed in the current sample"} · {telemetrySource.events_sampled_24h} sampled events in 24h.
+            </Typography>
+            {!alert.hostname && Number.isFinite(hostnameCompleteness) && (
+              <Typography sx={{ mt: 0.45, fontSize: 10.5, color: colors.textFaint }}>
+                Host is missing from this event; hostname was present in {Math.round(hostnameCompleteness * 100)}% of this source family’s sampled events. This aggregate signal does not establish why this event lacks a host.
+              </Typography>
+            )}
+          </>
+        ) : (
+          <Typography sx={{ fontSize: 11, color: colors.textDim }}>No matching source-family health record is available for this event. Missing fields describe the stored event only.</Typography>
+        )}
+        {(!alert.sourceIp || !alert.targetIp) && (
+          <Typography sx={{ mt: 0.45, fontSize: 10.5, color: colors.textFaint }}>
+            {!alert.sourceIp && !alert.targetIp ? "Source and destination IPs are" : !alert.sourceIp ? "Source IP is" : "Destination IP is"} not recorded in this event. Current source-health metrics do not measure IP-field completeness, so collector loss cannot be confirmed here.
+          </Typography>
+        )}
+      </Box>
 
       <Divider sx={{ borderColor: colors.panelBorder, mb: 2 }} />
       <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 1 }}>
@@ -186,6 +229,33 @@ export default function AlertDetailDrawer({
         </Accordion>
       )}
 
+      {!readOnly && <>
+        <Divider sx={{ borderColor: colors.panelBorder, mb: 1.5 }} />
+        <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 0.5 }}>
+          Potentially related alerts
+        </Typography>
+        <Typography sx={{ fontSize: 11, color: colors.textFaint, mb: 1 }}>
+          Suggestions share recorded host, IP, or rule fields within 30 minutes. Review these links; they do not confirm a common attack.
+        </Typography>
+        <Stack gap={0.8} sx={{ mb: 2 }}>
+          {relatedAlerts.map(item => (
+            <Box key={item.id} sx={{ p: 1, borderRadius: "7px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
+              <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={1}>
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography sx={{ fontSize: 11.5, fontWeight: 700 }}>Alert #{item.id} · {item.title || "Detection rule match"}</Typography>
+                  <Typography sx={{ mt: 0.3, fontSize: 10, color: colors.textFaint }}>{item.hostname || "Host not recorded"} · {item.severity} · {item.minutesApart} min apart</Typography>
+                </Box>
+                <Button size="small" onClick={() => onOpenRelatedAlert?.(item)} sx={{ flexShrink: 0, minWidth: 0 }}>Open</Button>
+              </Stack>
+              <Stack direction="row" gap={0.5} flexWrap="wrap" sx={{ mt: 0.7 }}>
+                {item.relatedReasons.map(reason => <Chip key={reason} size="small" variant="outlined" label={reason} sx={{ fontSize: 9.5, height: 22 }} />)}
+              </Stack>
+            </Box>
+          ))}
+          {!relatedAlerts.length && <Typography sx={{ fontSize: 11, color: colors.textFaint }}>No other loaded alerts share these fields in the 30-minute window.</Typography>}
+        </Stack>
+      </>}
+
       {!readOnly && (
         <>
           <Divider sx={{ borderColor: colors.panelBorder, mb: 2 }} />
@@ -208,6 +278,10 @@ export default function AlertDetailDrawer({
             ))}
           </TextField>
           {savingCase && <CircularProgress size={17} sx={{ mb: 2 }} />}
+          {!alert.caseId && <Button fullWidth variant="outlined" disabled={savingCase || creatingCase} onClick={() => onCreateCase?.(alert)} sx={{ mb: 2 }}>
+            {creatingCase ? <CircularProgress size={17} /> : "Create case from this alert"}
+          </Button>}
+          {alert.caseId && <Typography sx={{ mb: 2, fontSize: 11, color: colors.textFaint }}>This alert is already linked to {alert.caseId}. Use the selector above to move it to another case.</Typography>}
           <Divider sx={{ borderColor: colors.panelBorder, mb: 2 }} />
           <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 1 }}>
             Analyst disposition

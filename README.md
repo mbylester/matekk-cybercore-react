@@ -25,6 +25,7 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 ## Documentation
 
 - [Windows Sysmon and Fluent Bit Setup](docs/WINDOWS_SYSMON_FLUENT_BIT_SETUP.md): beginner walkthrough for the Windows collector, what changed, local setup, multi-computer setup, and verification.
+- [Real alert source and endpoint IPs](docs/WINDOWS_ALERT_IPS.md): address extraction, endpoint IP enrichment, and blocked network event collection.
 - [Backend guide](backend-guide.md): setup, migrations, API usage, and current
   limitations, including [Windows Fluent Bit installation and setup](backend-guide.md#install-and-run-the-fluent-bit-collector-windows).
 - [Operations guide](backend/docs/operations.md): evidence storage, monitoring, alerts, retention, and local verification.
@@ -47,7 +48,8 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 | Overview | **Threat Map** | Global attack map with animated arcs, top origins, attack types, plus a network topology tab and defense-stack coverage |
 | Investigation | **Alerts** | Filterable PostgreSQL detections with analyst workflow, advanced severity/status/source/host/IP/rule/time filters, structured evidence, investigation exports, and atomic case creation from up to 50 selected alerts |
 | Investigation | **Detection Agents** | PostgreSQL-backed agent status and rule-based detection alerts |
-| Investigation | **Cases** | PostgreSQL-backed cases with status/owner history, linked alerts, notes, evidence references, and Keycloak-attributed audit history |
+| Investigation | **Cases** | PostgreSQL-backed cases with status/owner history, linked alerts, notes, evidence references, Keycloak-attributed audit history, and configurable response SLA escalations |
+| Investigation | **Task Queue** | Cross-case analyst/team queues for investigation tasks, with due-soon and overdue SLA notifications |
 | Investigation | **Search (SIEM)** | Time-bounded literal-text and structured-filter search over retained PostgreSQL events and detection alerts |
 | Intelligence | **MITRE ATT&CK** | Complete Enterprise v14.1 inventory of 625 techniques across 14 tactics, with filters for tactic and rule/test/telemetry evidence; independent evaluation status is shown separately |
 | Intelligence | **Threat Intel** | IOC watchlist (IP, domain, hash, URL) with reputation score, verdict, source, tags, type filter and text search |

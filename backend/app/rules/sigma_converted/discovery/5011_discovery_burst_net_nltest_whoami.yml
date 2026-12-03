@@ -23,7 +23,7 @@ logsource:
   category: process_creation
 detection:
   selection:
-    log|re: \bnet\s+(user|group|localgroup|view)\b|\bnltest\b|\bwhoami\b
+    log|re: \bnet\s+(user|group|localgroup|view)\b|\bnltest\b
   condition: selection
 mitre:
   id: T1087

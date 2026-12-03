@@ -1,0 +1,45 @@
+title: Peripheral Component Firmware Modification
+id: 60840000-0000-4000-8000-000000006084
+rule_id: 6084
+description: Detects Component Firmware (T1542.002) from firmware/TPM,
+  supply-chain SBOM, and DLP/OOB telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1542/002/
+falsepositives:
+- Authorized BIOS/firmware updates or approved CI/CD rebuilds.
+tags:
+- attack.t1542.002
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: INTEGRITY_ALERT
+  selection_ind:
+    log|contains: component_firmware_tamper=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1542.002
+  name: Component Firmware
+required_fields:
+- log
+severity_rationale:
+- Component Firmware (T1542.002) indicates firmware, supply-chain, or
+  out-of-band exfiltration risk.
+benign_explanations:
+- Approved vendor maintenance or scheduled image upgrade.
+tuning:
+- Exclude signed vendor maintenance windows.
+known_evasions:
+- Offline flashing without host telemetry.
+test_events:
+  positive: phase3.6084.positive
+  negative: phase3.6084.negative
+confidence_rationale: High precision on structured integrity, SBOM, and DLP
+  alert tokens.

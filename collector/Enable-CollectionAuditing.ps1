@@ -15,7 +15,7 @@ Write-Host "Enabling Windows audit subcategories for Collection telemetry..."
 auditpol /set /subcategory:"File System" /success:enable /failure:enable | Out-Null
 auditpol /set /subcategory:"Removable Storage" /success:enable /failure:enable | Out-Null
 auditpol /set /subcategory:"Detailed File Share" /success:enable /failure:enable | Out-Null
-auditpol /set /subcategory:"PNP Activity" /success:enable | Out-Null
+auditpol /set /subcategory:"Plug and Play Events" /success:enable | Out-Null
 
 foreach ($targetPath in $AuditPaths) {
     if (-not (Test-Path -LiteralPath $targetPath)) {

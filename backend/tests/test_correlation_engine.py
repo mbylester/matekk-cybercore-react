@@ -165,9 +165,17 @@ def test_checked_in_correlation_rules_validate():
         9234,
         9235,
         9236,
+        9237,
+        9238,
+        9239,
+        9240,
+        9241,
+        9242,
+        9243,
+        9244,
     }
     by_id = {rule["id"]: rule for rule in rules}
-    for rid in (9203, 9204, 9205, 9206, 9207, 9208, 9209, 9210, 9211, 9212, 9213, 9214, 9216, 9217, 9218, 9219, 9220, 9221, 9222, 9223, 9224, 9225, 9226, 9227, 9228, 9229, 9230, 9231, 9232, 9233, 9234, 9235, 9236):
+    for rid in (9203, 9204, 9205, 9206, 9207, 9208, 9209, 9210, 9211, 9212, 9213, 9214, 9216, 9217, 9218, 9219, 9220, 9221, 9222, 9223, 9224, 9225, 9226, 9227, 9228, 9229, 9230, 9231, 9232, 9233, 9234, 9235, 9236, 9237):
         assert by_id[rid]["within_seconds"] == 1200
 
 
@@ -267,3 +275,43 @@ def test_collection_read_then_stage_sequences_9224_9225_9226():
     signals_9236 = engine.observe_rule(6107, "WKSTN-21", 13120, _event("hijack"), synthetic=False)
     assert [s.rule_id for s in signals_9236] == [9236]
     assert signals_9236[0].mitre == ("T1189", "T1185")
+
+    engine.observe_rule(6030, "WAF-01", 14000, _event("tls_inj"), synthetic=False)
+    signals_9237 = engine.observe_rule(6035, "WAF-01", 14120, _event("waf_tamper"), synthetic=False)
+    assert [s.rule_id for s in signals_9237] == [9237]
+    assert signals_9237[0].mitre == ("T1659", "T1565.003")
+
+    engine.observe_rule(6043, "CLOUD-01", 15000, _event("cloud_key"), synthetic=False)
+    signals_9238 = engine.observe_rule(6048, "CLOUD-01", 15120, _event("cloud_cmd"), synthetic=False)
+    assert [s.rule_id for s in signals_9238] == [9238]
+    assert signals_9238[0].mitre == ("T1098.001", "T1651")
+
+    engine.observe_rule(6057, "CLOUD-02", 16000, _event("snap"), synthetic=False)
+    signals_9239 = engine.observe_rule(6058, "CLOUD-02", 16120, _event("run_inst"), synthetic=False)
+    assert [s.rule_id for s in signals_9239] == [9239]
+    assert signals_9239[0].mitre == ("T1578.001", "T1578.002")
+
+    engine.observe_rule(6070, "RTR-01", 17000, _event("cli"), synthetic=False)
+    signals_9240 = engine.observe_rule(6074, "RTR-01", 17120, _event("cfg_dump"), synthetic=False)
+    assert [s.rule_id for s in signals_9240] == [9240]
+    assert signals_9240[0].mitre == ("T1059.008", "T1602.002")
+
+    engine.observe_rule(6093, "BUILD-01", 18000, _event("dep"), synthetic=False)
+    signals_9241 = engine.observe_rule(6089, "BUILD-01", 18120, _event("img"), synthetic=False)
+    assert [s.rule_id for s in signals_9241] == [9241]
+    assert signals_9241[0].mitre == ("T1195.001", "T1601")
+
+    engine.observe_rule(6183, "MAC-01", 19000, _event("gk"), synthetic=False)
+    signals_9242 = engine.observe_rule(6176, "MAC-01", 19120, _event("la"), synthetic=False)
+    assert [s.rule_id for s in signals_9242] == [9242]
+    assert signals_9242[0].mitre == ("T1553.001", "T1543.001")
+
+    engine.observe_rule(6192, "CTI-01", 20000, _event("vps"), synthetic=False)
+    signals_9243 = engine.observe_rule(6145, "CTI-01", 20120, _event("mal"), synthetic=False)
+    assert [s.rule_id for s in signals_9243] == [9243]
+    assert signals_9243[0].mitre == ("T1583.003", "T1588.001")
+
+    engine.observe_rule(6172, "VOIP-01", 21000, _event("vish_info"), synthetic=False)
+    signals_9244 = engine.observe_rule(6171, "VOIP-01", 21120, _event("vish_ia"), synthetic=False)
+    assert [s.rule_id for s in signals_9244] == [9244]
+    assert signals_9244[0].mitre == ("T1598.004", "T1566.004")

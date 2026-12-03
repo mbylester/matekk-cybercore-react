@@ -107,5 +107,15 @@ auth_rate_limiter = AuthRateLimiter()
 
 
 def client_identity(request) -> str:
-    """Use the direct peer address; X-Forwarded-For is attacker-controlled."""
+    """Use direct peer address by default; honor proxy headers only when TRUST_PROXY_HEADERS=true."""
+    trust_proxy = os.getenv("TRUST_PROXY_HEADERS", "false").strip().casefold() in {
+        "1", "true", "yes", "on",
+    }
+    if trust_proxy:
+        real_ip = (request.headers.get("x-real-ip") or "").strip()
+        if real_ip:
+            return real_ip
+        forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+        if forwarded:
+            return forwarded
     return request.client.host if request.client else "unknown"

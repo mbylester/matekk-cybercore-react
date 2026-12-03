@@ -316,3 +316,75 @@ rules:
     group_by: hostname
     level: 14
     mitre: [T1189, T1185]
+  - id: 9237
+    type: sequence
+    title: Inline TLS content injection followed by WAF runtime data manipulation
+    description: Correlates mitmproxy inline TLS content injection with ModSecurity WAF runtime payload tampering within 20 minutes.
+    stages: [6030, 6035]
+    within_seconds: 1200
+    group_by: hostname
+    level: 14
+    mitre: [T1659, T1565.003]
+  - id: 9238
+    type: sequence
+    title: Cloud access key creation followed by remote admin command
+    description: Correlates persistent cloud access key creation with remote instance administration command within 20 minutes.
+    stages: [6043, 6048]
+    within_seconds: 1200
+    group_by: hostname
+    level: 14
+    mitre: [T1098.001, T1651]
+  - id: 9239
+    type: sequence
+    title: Cloud snapshot creation followed by unauthorized instance launch
+    description: Correlates cloud volume/instance snapshot creation with new cloud compute instance launch within 20 minutes.
+    stages: [6057, 6058]
+    within_seconds: 1200
+    group_by: hostname
+    level: 13
+    mitre: [T1578.001, T1578.002]
+  - id: 9240
+    type: sequence
+    title: Network device CLI execution followed by running configuration dump
+    description: Correlates administrative CLI execution on a network device with configuration dump within 20 minutes.
+    stages: [6070, 6074]
+    within_seconds: 1200
+    group_by: hostname
+    level: 14
+    mitre: [T1059.008, T1602.002]
+  - id: 9241
+    type: sequence
+    title: Compromised software dependency followed by system image modification
+    description: Correlates supply-chain dependency compromise with unauthorized OS or firmware system image modification within 20 minutes.
+    stages: [6093, 6089]
+    within_seconds: 1200
+    group_by: hostname
+    level: 15
+    mitre: [T1195.001, T1601]
+  - id: 9242
+    type: sequence
+    title: macOS Gatekeeper bypass followed by Launch Agent persistence
+    description: Correlates macOS Gatekeeper quarantine bypass with Launch Agent plist creation within 20 minutes.
+    stages: [6183, 6176]
+    within_seconds: 1200
+    group_by: hostname
+    level: 14
+    mitre: [T1553.001, T1543.001]
+  - id: 9243
+    type: sequence
+    title: Adversary VPS infrastructure correlated with malware acquisition
+    description: Correlates external adversary VPS infrastructure indicator with commodity malware acquisition within 20 minutes.
+    stages: [6192, 6145]
+    within_seconds: 1200
+    group_by: hostname
+    level: 13
+    mitre: [T1583.003, T1588.001]
+  - id: 9244
+    type: sequence
+    title: Vishing reconnaissance pretext followed by voice spearphishing
+    description: Correlates external voice pretexting for information with initial-access vishing attempt within 20 minutes.
+    stages: [6172, 6171]
+    within_seconds: 1200
+    group_by: hostname
+    level: 14
+    mitre: [T1598.004, T1566.004]

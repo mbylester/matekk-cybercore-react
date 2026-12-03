@@ -1,0 +1,45 @@
+title: External Enumeration of Network Trust Dependencies
+id: 61590000-0000-4000-8000-000000006159
+rule_id: 6159
+description: Detects Network Trust Dependencies (T1590.003) from live Shodan /
+  Censys external attack-surface telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1590/003/
+falsepositives:
+- Expected public-facing services or authorized external scanners.
+tags:
+- attack.t1590.003
+level: medium
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: CTI_RECON_ALERT
+  selection_ind:
+    log|contains: network_trust_enum=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1590.003
+  name: Network Trust Dependencies
+required_fields:
+- log
+severity_rationale:
+- Network Trust Dependencies (T1590.003) indicates exposed external attack
+  surface indexed by Shodan/Censys.
+benign_explanations:
+- Intentionally exposed public web or VPN gateway.
+tuning:
+- Allowlist expected public ports (e.g. 80/443).
+known_evasions:
+- Recently exposed hosts not yet re-indexed by Shodan.
+test_events:
+  positive: phase3.6159.positive
+  negative: phase3.6159.negative
+confidence_rationale: Live Shodan and Censys external exposure lookup
+  indicators.

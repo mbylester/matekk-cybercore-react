@@ -1,0 +1,45 @@
+title: Cloud Managed Session Lateral Movement
+id: 60490000-0000-4000-8000-000000006049
+rule_id: 6049
+description: Detects Cloud Services (T1021.007) from CloudTrail / Azure / GCP /
+  SaaS audit telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1021/007/
+falsepositives:
+- Authorized cloud automation or scheduled compliance audits.
+tags:
+- attack.t1021.007
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: CLOUD_AUDIT_ALERT
+  selection_ind:
+    log|contains: action=StartSession
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1021.007
+  name: Cloud Services
+required_fields:
+- log
+severity_rationale:
+- Cloud Services (T1021.007) indicates suspicious cloud control-plane or SaaS
+  audit activity.
+benign_explanations:
+- Approved DevOps or Terraform CI/CD pipeline execution.
+tuning:
+- Exclude approved CI/CD service principal ARNs.
+known_evasions:
+- Splitting API calls across multiple source accounts or regions.
+test_events:
+  positive: phase3.6049.positive
+  negative: phase3.6049.negative
+confidence_rationale: High precision on structured CloudTrail and SaaS audit log
+  events.

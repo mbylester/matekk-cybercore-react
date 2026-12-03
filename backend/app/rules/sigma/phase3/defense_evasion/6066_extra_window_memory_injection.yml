@@ -1,0 +1,46 @@
+title: Extra Window Memory Injection via SetWindowLong
+id: 60660000-0000-4000-8000-000000006066
+rule_id: 6066
+description: Detects Extra Window Memory Injection (T1055.011) via Windows
+  Sysmon telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1055/011/
+falsepositives:
+- Legitimate accessibility tools, debuggers, or EDR hooks.
+tags:
+- attack.t1055.011
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: create_remote_thread
+detection:
+  selection_eid:
+    EventID: '8'
+  selection_ind:
+    CallTrace|contains: SetWindowLong
+  condition: selection_eid and selection_ind
+mitre:
+  id: T1055.011
+  name: Extra Window Memory Injection
+required_fields:
+- EventID
+- CallTrace
+severity_rationale:
+- Extra Window Memory Injection (T1055.011) indicates advanced in-memory
+  injection or local exploitation.
+benign_explanations:
+- Signed vendor diagnostic or accessibility software.
+tuning:
+- Exclude signed EDR and debugger binaries.
+known_evasions:
+- Direct syscall invocation bypassing user-mode hooks.
+test_events:
+  positive: phase3.6066.positive
+  negative: phase3.6066.negative
+confidence_rationale: High precision on Sysmon EventID 8/10 injection and
+  exploit telemetry.

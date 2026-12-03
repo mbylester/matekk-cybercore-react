@@ -1,0 +1,24 @@
+[Unit]
+Description=CyberCore Live Threat Intel Poller (OTX, AbuseIPDB, VirusTotal)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/cybercore/collectors.env
+WorkingDirectory=/opt/cybercore
+ExecStart=/usr/bin/python3 /opt/cybercore/collector/poll_live_cti_apis.py --interval 300
+Restart=always
+RestartSec=15
+
+PrivateTmp=true
+ProtectSystem=strict
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

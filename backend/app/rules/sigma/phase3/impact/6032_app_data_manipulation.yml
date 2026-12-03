@@ -1,0 +1,42 @@
+title: Application or Database Unauthorized Data Manipulation
+id: 60320000-0000-4000-8000-000000006032
+rule_id: 6032
+description: Detects Data Manipulation (T1565) from Full PCAP, mitmproxy inline TLS, ModSecurity WAF, and DB audit telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1565/
+falsepositives:
+- Authorized penetration testing or synthetic canary traffic.
+tags:
+- attack.t1565
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: APP_DATA_MANIPULATION
+  selection_ind:
+    log|contains: data_tamper=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1565
+  name: Data Manipulation
+required_fields:
+- log
+severity_rationale:
+- 'Data Manipulation (T1565) indicates active payload obfuscation, in-flight injection, or integrity tampering.'
+benign_explanations:
+- Authorized red-team or QA testing against ModSecurity/mitmproxy.
+tuning:
+- Exclude approved QA/scanner IPs.
+known_evasions:
+- Low-volume steganography below entropy thresholds.
+test_events:
+  positive: phase3.6032.positive
+  negative: phase3.6032.negative
+confidence_rationale: 'High precision on ModSecurity CRS, mitmproxy, and PCAP entropy detections.'

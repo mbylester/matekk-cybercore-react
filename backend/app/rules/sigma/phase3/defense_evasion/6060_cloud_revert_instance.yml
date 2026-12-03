@@ -1,0 +1,45 @@
+title: Cloud Compute Instance Revert or Restore
+id: 60600000-0000-4000-8000-000000006060
+rule_id: 6060
+description: Detects Revert Cloud Instance (T1578.004) from Cloud, SaaS, or
+  Network Device/Hardware telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1578/004/
+falsepositives:
+- Authorized infrastructure automation, maintenance, or scheduled backups.
+tags:
+- attack.t1578.004
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: CLOUD_AUDIT_ALERT
+  selection_ind:
+    log|contains: action=RestoreFromSnapshot
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1578.004
+  name: Revert Cloud Instance
+required_fields:
+- log
+severity_rationale:
+- Revert Cloud Instance (T1578.004) indicates unauthorized cloud compute,
+  network device, or hardware activity.
+benign_explanations:
+- Approved change-management ticket or scheduled backup window.
+tuning:
+- Exclude approved automation service accounts and jump hosts.
+known_evasions:
+- Out-of-band console access without syslog forwarding.
+test_events:
+  positive: phase3.6060.positive
+  negative: phase3.6060.negative
+confidence_rationale: High precision on structured cloud audit and network
+  syslog indicators.

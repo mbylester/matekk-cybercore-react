@@ -1,0 +1,23 @@
+[Unit]
+Description=CyberCore YARA File Watcher
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/cybercore/collectors.env
+WorkingDirectory=/opt/cybercore
+ExecStart=/usr/bin/python3 /opt/cybercore/collector/watch_yara.py --watch /tmp /var/tmp
+Restart=always
+RestartSec=5
+
+ProtectSystem=full
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

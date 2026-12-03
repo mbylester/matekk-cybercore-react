@@ -9,6 +9,8 @@ if str(COLLECTOR_DIR) not in sys.path:
 import poll_container_audit  # noqa: E402
 import poll_preattack_cti  # noqa: E402
 import watch_canary_honeypot  # noqa: E402
+import watch_falco  # noqa: E402
+import watch_pcap_tls_waf  # noqa: E402
 
 
 def test_lookalike_domain_excludes_official_domains():
@@ -77,3 +79,86 @@ def test_docker_event_parser_maps_exec_oom_and_untrusted_image():
     )
     assert untrusted_ev is not None
     assert untrusted_ev["event_type"] == "container_untrusted_image"
+
+
+def test_falco_parser_and_sample_events():
+    ev = watch_falco.parse_falco_line(
+        '{"rule":"Read sensitive file untrusted","priority":"Warning","output":"cat /etc/shadow","tags":["T1555"],"output_fields":{"proc.cmdline":"cat /etc/shadow","fd.name":"/etc/shadow"},"time":"2026-11-26T06:15:21Z"}'
+    )
+    assert ev is not None
+    assert ev["source_type"] == "firewall"
+    assert ev["platform"] == "generic"
+    assert "FALCO_EDR" in ev["log"]
+    assert len(watch_falco.sample_events()) == 3
+
+
+def test_modsec_parser_entropy_and_sample_events():
+    modsec_json = '{"transaction":{"messages":[{"message":"XSS Attack Detected via libinjection.","details":{"ruleId":"941100"}}]}}'
+    ev = watch_pcap_tls_waf.parse_modsec_line(modsec_json)
+    assert ev is not None
+    assert "MODSEC_WAF_ALERT" in ev["log"]
+    assert "941100" in ev["log"]
+    assert watch_pcap_tls_waf.shannon_entropy(bytes(range(256))) > 7.9
+    assert len(watch_pcap_tls_waf.sample_events()) == 11
+
+
+def test_cloud_saas_parser_and_sample_events():
+    import watch_cloud_saas
+
+    cloudtrail = '{"eventName":"CreateAccessKey","awsRegion":"us-east-1","sourceIPAddress":"198.51.100.20","userIdentity":{"arn":"arn:aws:iam::123456789012:user/dev"}}'
+    ev = watch_cloud_saas.parse_cloud_audit_line(cloudtrail)
+    assert ev is not None
+    assert ev["channel"] == "firewall"
+    assert "CLOUD_AUDIT_ALERT" in ev["log"]
+    assert "action=CreateAccessKey" in ev["log"]
+    assert len(watch_cloud_saas.sample_events()) == 27
+
+
+def test_netdev_snmp_parser_and_sample_events():
+    import watch_network_device_snmp
+
+    ev = watch_network_device_snmp.parse_netdev_line("SNMP_BULK_WALK oid=1.3.6.1.2.1 src=198.51.100.70")
+    assert ev is not None
+    assert ev["channel"] == "firewall"
+    assert "snmp_mib_dump=true" in ev["log"]
+    assert len(watch_network_device_snmp.sample_events()) == 12
+
+
+def test_firmware_supplychain_dlp_parser_and_sample_events():
+    import watch_firmware_supplychain_dlp
+
+    ev = watch_firmware_supplychain_dlp.parse_integrity_line("TPM_PCR0_MISMATCH host=node1")
+    assert ev is not None
+    assert ev["channel"] == "firewall"
+    assert "bootkit_detected=true" in ev["log"]
+    assert len(watch_firmware_supplychain_dlp.sample_events()) == 19
+
+
+def test_macos_endpoint_parser_and_sample_events():
+    import watch_macos_endpoint
+
+    ev = watch_macos_endpoint.parse_macos_line("xattr -d com.apple.quarantine /tmp/payload.app")
+    assert ev is not None
+    assert ev["channel"] == "firewall"
+    assert "gatekeeper_bypass=true" in ev["log"]
+    assert len(watch_macos_endpoint.sample_events()) == 17
+
+
+def test_live_cti_apis_classifier_and_sample_events():
+    import poll_live_cti_apis
+
+    assert poll_live_cti_apis._classify_otx_pulse({"name": "New Botnet C2", "tags": ["botnet"]}) == "T1583.005"
+    assert poll_live_cti_apis._classify_otx_pulse({"name": "CVE-2026 exploit", "tags": []}) == "T1588.005"
+    ev = poll_live_cti_apis._make_event("T1583.003", "abuseipdb", "198.51.100.1", "cti-host")
+    assert ev["channel"] == "firewall"
+    assert "acquire_vps=true" in ev["log"]
+    assert len(poll_live_cti_apis.sample_events()) == 53
+
+
+def test_voip_vishing_parser_and_sample_events():
+    import watch_voip_vishing
+
+    ev = watch_voip_vishing.parse_voip_line("VISHING_MFA_RESET caller=+1-555-0199")
+    assert ev is not None
+    assert "vishing_initial_access=true" in ev["log"]
+    assert len(watch_voip_vishing.sample_events()) == 2

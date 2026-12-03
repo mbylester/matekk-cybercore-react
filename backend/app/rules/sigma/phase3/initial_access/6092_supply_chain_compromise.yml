@@ -1,0 +1,45 @@
+title: Supply Chain Build or SBOM Attestation Failure
+id: 60920000-0000-4000-8000-000000006092
+rule_id: 6092
+description: Detects Supply Chain Compromise (T1195) from firmware/TPM,
+  supply-chain SBOM, and DLP/OOB telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1195/
+falsepositives:
+- Authorized BIOS/firmware updates or approved CI/CD rebuilds.
+tags:
+- attack.t1195
+level: critical
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: SUPPLY_CHAIN_ALERT
+  selection_ind:
+    log|contains: supply_chain_compromise=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1195
+  name: Supply Chain Compromise
+required_fields:
+- log
+severity_rationale:
+- Supply Chain Compromise (T1195) indicates firmware, supply-chain, or
+  out-of-band exfiltration risk.
+benign_explanations:
+- Approved vendor maintenance or scheduled image upgrade.
+tuning:
+- Exclude signed vendor maintenance windows.
+known_evasions:
+- Offline flashing without host telemetry.
+test_events:
+  positive: phase3.6092.positive
+  negative: phase3.6092.negative
+confidence_rationale: High precision on structured integrity, SBOM, and DLP
+  alert tokens.

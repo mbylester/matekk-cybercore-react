@@ -1,0 +1,45 @@
+title: Leaked or Stolen Digital Certificate Hit
+id: 61480000-0000-4000-8000-000000006148
+rule_id: 6148
+description: Detects Digital Certificates (T1588.004) from live AlienVault OTX,
+  AbuseIPDB, and VirusTotal CTI feeds.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1588/004/
+falsepositives:
+- Benign security researcher infrastructure or stale CTI indicators.
+tags:
+- attack.t1588.004
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: CTI_RESDEV_ALERT
+  selection_ind:
+    log|contains: obtain_digital_cert=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1588.004
+  name: Digital Certificates
+required_fields:
+- log
+severity_rationale:
+- Digital Certificates (T1588.004) indicates external adversary infrastructure
+  or capability staging.
+benign_explanations:
+- Authorized red-team or researcher scanning.
+tuning:
+- Filter known researcher ASNs and benign pulse tags.
+known_evasions:
+- Private infrastructure not indexed by public CTI feeds.
+test_events:
+  positive: phase3.6148.positive
+  negative: phase3.6148.negative
+confidence_rationale: Live OTX, AbuseIPDB, and VirusTotal threat-intelligence
+  indicators.

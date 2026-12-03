@@ -1,0 +1,45 @@
+title: Network Device Running Configuration Dump
+id: 60740000-0000-4000-8000-000000006074
+rule_id: 6074
+description: Detects Network Device Configuration Dump (T1602.002) from Cloud,
+  SaaS, or Network Device/Hardware telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1602/002/
+falsepositives:
+- Authorized infrastructure automation, maintenance, or scheduled backups.
+tags:
+- attack.t1602.002
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: NETDEV_SYSLOG_ALERT
+  selection_ind:
+    log|contains: netdev_config_dump=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1602.002
+  name: Network Device Configuration Dump
+required_fields:
+- log
+severity_rationale:
+- Network Device Configuration Dump (T1602.002) indicates unauthorized cloud
+  compute, network device, or hardware activity.
+benign_explanations:
+- Approved change-management ticket or scheduled backup window.
+tuning:
+- Exclude approved automation service accounts and jump hosts.
+known_evasions:
+- Out-of-band console access without syslog forwarding.
+test_events:
+  positive: phase3.6074.positive
+  negative: phase3.6074.negative
+confidence_rationale: High precision on structured cloud audit and network
+  syslog indicators.

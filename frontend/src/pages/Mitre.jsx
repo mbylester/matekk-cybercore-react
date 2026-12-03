@@ -19,7 +19,6 @@ import {
 } from "@mui/material";
 import SearchIcon from "@mui/icons-material/SearchOutlined";
 import RefreshIcon from "@mui/icons-material/RefreshRounded";
-import DownloadIcon from "@mui/icons-material/DownloadOutlined";
 import Layout from "../components/Layout.jsx";
 import DataSourceNotice from "../components/DataSourceNotice.jsx";
 import StatCard from "../components/StatCard.jsx";
@@ -37,13 +36,10 @@ import { getDetectionNextStep } from "../lib/mitreGuidance.js";
 const STATUS_COLORS = {
   fully_covered: "info",
   partial: "warning",
-  rule_only: "warning",
+  rule_without_test: "warning",
   telemetry_only: "info",
   telemetry_unassessed: "default",
-  test_missing: "warning",
-  gap: "default",
-  neither: "default",
-  not_applicable: "default"
+  neither: "default"
 };
 
 const DETECTABILITY_STATUS_COLORS = {
@@ -464,8 +460,6 @@ export default function Mitre({ onOpenPalette }) {
       item.id,
       item.name,
       item.coverage_state,
-      item.status,
-      item.out_of_scope_reason,
       ...(item.rule_ids || []),
       ...(item.test_cases || []),
       ...(item.telemetry || []).flatMap(source => [
@@ -501,7 +495,7 @@ export default function Mitre({ onOpenPalette }) {
   return (
     <Layout
       title="MITRE ATT&CK detection coverage"
-      subtitle={`Coverage derived from loaded rules, named tests, and collector profile (${coverage?.profile_name || "loading"})`}
+      subtitle="Coverage derived from loaded rules, named tests, and checked-in collector profiles"
       connected={connected}
       onOpenPalette={onOpenPalette}
     >
@@ -690,19 +684,15 @@ export default function Mitre({ onOpenPalette }) {
               />
             ))}
           </Stack>
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={0.8}>
-            <TextField
-              size="small"
-              value={query}
-              onChange={event => setQuery(event.target.value)}
-              placeholder="Search techniques, rules, or tests"
-              inputProps={{ "aria-label": "Search ATT&CK coverage" }}
-              InputProps={{ startAdornment: <SearchIcon sx={{ mr: 1, color: colors.textFaint, fontSize: 18 }} /> }}
-              sx={{ width: { xs: "100%", sm: 300 } }}
-            />
-            <Button size="small" startIcon={<DownloadIcon />} onClick={downloadCsv} disabled={!coverage}>CSV</Button>
-            <Button size="small" startIcon={<DownloadIcon />} onClick={downloadNavigator} disabled={!coverage}>Navigator</Button>
-          </Stack>
+          <TextField
+            size="small"
+            value={query}
+            onChange={event => setQuery(event.target.value)}
+            placeholder="Search techniques, rules, or tests"
+            inputProps={{ "aria-label": "Search rule-backed ATT&CK coverage" }}
+            InputProps={{ startAdornment: <SearchIcon sx={{ mr: 1, color: colors.textFaint, fontSize: 18 }} /> }}
+            sx={{ width: { xs: "100%", sm: 340 } }}
+          />
         </Stack>
 
         {coverage && visibleTechniques.length > 0 && (
@@ -735,11 +725,7 @@ export default function Mitre({ onOpenPalette }) {
                 <Box>
                   <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{item.name}</Typography>
                   <Typography sx={{ fontSize: 11, color: colors.textFaint }}>
-                    {item.out_of_scope_reason
-                      ? item.out_of_scope_reason
-                      : item.rule_ids?.length
-                        ? `Rules: ${item.rule_ids.join(", ")}`
-                        : "No mapped detection rule"}
+                    {item.rule_ids?.length ? `Rules: ${item.rule_ids.join(", ")}` : "No mapped detection rule"}
                   </Typography>
                 </Box>
                 <Stack direction="row" justifyContent="flex-end" gap={0.6} flexWrap="wrap">

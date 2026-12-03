@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-26",
+  "generated_at": "2026-12-03",
   "attack_version": "14",
   "domain": "enterprise-attack",
   "description": "Rule mappings from the live rule catalog. Coverage state also requires referenced tests and configured collector telemetry.",
@@ -5721,6 +5721,705 @@
       ]
     },
     {
+      "id": 6024,
+      "name": "Falco eBPF Securityd or Keyring Process Memory Credential Read",
+      "mitre": "T1555.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6025,
+      "name": "Falco eBPF Process Signal Interrupt Evasion Detected",
+      "mitre": "T1564.011",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6026,
+      "name": "PCAP High-Entropy Obfuscated C2 Payload",
+      "mitre": "T1001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6027,
+      "name": "PCAP Junk-Data Padding in C2 Stream",
+      "mitre": "T1001.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6028,
+      "name": "PCAP Extracted Media Steganography Overlay",
+      "mitre": "T1001.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6029,
+      "name": "PCAP Protocol Impersonation Header Mismatch",
+      "mitre": "T1001.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6030,
+      "name": "Inline TLS Unauthorized Script or Content Injection",
+      "mitre": "T1659",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6031,
+      "name": "Inline TLS AiTM MFA Session or OTP Interception",
+      "mitre": "T1111",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6032,
+      "name": "Application or Database Unauthorized Data Manipulation",
+      "mitre": "T1565",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6033,
+      "name": "Database Stored Data Unauthorized Modification",
+      "mitre": "T1565.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6034,
+      "name": "Inline TLS In-Flight HTTP Response Tampering",
+      "mitre": "T1565.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6035,
+      "name": "ModSecurity WAF or RASP Runtime Payload Tampering",
+      "mitre": "T1565.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6036,
+      "name": "ERP or Payment Unauthorized Transfer Beneficiary Change",
+      "mitre": "T1657",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6037,
+      "name": "Cloud IAM Group Enumeration",
+      "mitre": "T1069.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6038,
+      "name": "Cloud IAM User and Account Enumeration",
+      "mitre": "T1087.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6039,
+      "name": "Cloud Service and Region Discovery",
+      "mitre": "T1526",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6040,
+      "name": "Cloud Console Dashboard Reconnaissance",
+      "mitre": "T1538",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6041,
+      "name": "Cloud Infrastructure Resource Enumeration",
+      "mitre": "T1580",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6042,
+      "name": "Cloud Object Storage Bucket Listing",
+      "mitre": "T1619",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6043,
+      "name": "Cloud Additional Access Key Creation",
+      "mitre": "T1098.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6044,
+      "name": "Cloud Privileged Role or Policy Attachment",
+      "mitre": "T1098.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6045,
+      "name": "Cloud IAM Account Creation",
+      "mitre": "T1136.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6046,
+      "name": "Cloud API Automated Scripted Execution",
+      "mitre": "T1059.009",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6047,
+      "name": "Cloud Serverless Function Invocation",
+      "mitre": "T1648",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6048,
+      "name": "Cloud Instance Remote Administration Command",
+      "mitre": "T1651",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6049,
+      "name": "Cloud Managed Session Lateral Movement",
+      "mitre": "T1021.007",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6050,
+      "name": "Direct Cloud VM SSH Key Injection",
+      "mitre": "T1021.008",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6051,
+      "name": "Activity in Unused or Unsupported Cloud Region",
+      "mitre": "T1535",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6052,
+      "name": "Temporary Elevated Cloud Role Assumption",
+      "mitre": "T1548.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6053,
+      "name": "Confluence Bulk Space or Page Export",
+      "mitre": "T1213.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6054,
+      "name": "Code Repository Mass Clone Burst",
+      "mitre": "T1213.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6055,
+      "name": "Forged SAML or OIDC Web Credential Assertion",
+      "mitre": "T1606",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6056,
+      "name": "Cloud Compute Infrastructure Modification",
+      "mitre": "T1578",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6057,
+      "name": "Cloud Volume or Instance Snapshot Creation",
+      "mitre": "T1578.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6058,
+      "name": "Unauthorized Cloud Compute Instance Creation",
+      "mitre": "T1578.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6059,
+      "name": "Cloud Compute Instance Deletion",
+      "mitre": "T1578.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6060,
+      "name": "Cloud Compute Instance Revert or Restore",
+      "mitre": "T1578.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6061,
+      "name": "Cloud Compute Configuration or Security Group Change",
+      "mitre": "T1578.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6062,
+      "name": "Stolen Web Session Cookie Replay",
+      "mitre": "T1550.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6063,
+      "name": "Security Alerting Suppression or Spoofing",
+      "mitre": "T1562.011",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6064,
+      "name": "Thread Execution Hijacking via Suspend and SetThreadContext",
+      "mitre": "T1055.003",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "CallTrace"
+      ]
+    },
+    {
+      "id": 6065,
+      "name": "Thread Local Storage Callback Code Injection",
+      "mitre": "T1055.005",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "CallTrace"
+      ]
+    },
+    {
+      "id": 6066,
+      "name": "Extra Window Memory Injection via SetWindowLong",
+      "mitre": "T1055.011",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "CallTrace"
+      ]
+    },
+    {
+      "id": 6067,
+      "name": "ListPlanting Injection via LVM_SETITEMPOSITION",
+      "mitre": "T1055.015",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "CallTrace"
+      ]
+    },
+    {
+      "id": 6068,
+      "name": "Exploitation of Security Software for Defense Evasion",
+      "mitre": "T1211",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "CallTrace"
+      ]
+    },
+    {
+      "id": 6069,
+      "name": "Exploitation of Authentication Service for Credentials",
+      "mitre": "T1212",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "CallTrace"
+      ]
+    },
+    {
+      "id": 6070,
+      "name": "Network Device CLI Administrative Execution",
+      "mitre": "T1059.008",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6071,
+      "name": "Network Device TACACS or RADIUS Auth Tampering",
+      "mitre": "T1556.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6072,
+      "name": "Configuration Repository Bulk Export",
+      "mitre": "T1602",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6073,
+      "name": "SNMP Bulk MIB Walk Reconnaissance",
+      "mitre": "T1602.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6074,
+      "name": "Network Device Running Configuration Dump",
+      "mitre": "T1602.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6075,
+      "name": "Network Boundary Bridging Across Segmented Interfaces",
+      "mitre": "T1599",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6076,
+      "name": "Network Address Translation Traversal Tunnel",
+      "mitre": "T1599.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6077,
+      "name": "SPAN or ERSPAN Mirror Traffic Duplication",
+      "mitre": "T1020.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6078,
+      "name": "Network Device ROMMONkit Bootloader Tampering",
+      "mitre": "T1542.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6079,
+      "name": "Network Device TFTP Boot Image Override",
+      "mitre": "T1542.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6080,
+      "name": "Command and Control Through Removable Media",
+      "mitre": "T1092",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6081,
+      "name": "Unauthorized Rogue Hardware or USB Gadget Addition",
+      "mitre": "T1200",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6082,
+      "name": "Pre-OS Boot Integrity Violation",
+      "mitre": "T1542",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6083,
+      "name": "Unverified System UEFI or BIOS Firmware Flash",
+      "mitre": "T1542.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6084,
+      "name": "Peripheral Component Firmware Modification",
+      "mitre": "T1542.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6085,
+      "name": "MBR or VBR Bootkit and TPM PCR0 Mismatch",
+      "mitre": "T1542.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6086,
+      "name": "Host or Gateway Encryption Policy Weakened",
+      "mitre": "T1600",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6087,
+      "name": "Cryptographic Key Space Reduction or Export Cipher",
+      "mitre": "T1600.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6088,
+      "name": "Hardware Cryptographic Offload or HSM Bypass",
+      "mitre": "T1600.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6089,
+      "name": "Unauthorized OS or Firmware System Image Modification",
+      "mitre": "T1601",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6090,
+      "name": "Unsigned Livepatch or System Image Patching",
+      "mitre": "T1601.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6091,
+      "name": "Unauthorized OS or Firmware Image Downgrade",
+      "mitre": "T1601.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6092,
+      "name": "Supply Chain Build or SBOM Attestation Failure",
+      "mitre": "T1195",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6093,
+      "name": "Compromised Software Dependency or Typosquatted Package",
+      "mitre": "T1195.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6094,
+      "name": "Signed Release Artifact Checksum Mismatch",
+      "mitre": "T1195.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6095,
+      "name": "Hardware Supply Chain Serial or BMC Tampering",
+      "mitre": "T1195.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6096,
+      "name": "Third-Party Vendor or MSP Trusted Relationship Abuse",
+      "mitre": "T1199",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6097,
+      "name": "Executive or Trusted Identity Impersonation",
+      "mitre": "T1656",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6098,
+      "name": "Bulk Chat Message Scraping for Embedded Credentials",
+      "mitre": "T1552.008",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6099,
+      "name": "Exfiltration Over Out-of-Band Cellular or Secondary Medium",
+      "mitre": "T1011",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6100,
+      "name": "Bulk File Exfiltration Over Bluetooth OBEX",
+      "mitre": "T1011.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
       "id": 6101,
       "name": "Portable Executable Injection or Process Hollowing",
       "mitre": "T1055.002",
@@ -5913,6 +6612,663 @@
       "id": 6122,
       "name": "Environmental Keying to Target Domain Hostname or MAC",
       "mitre": "T1480.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6123,
+      "name": "Brand Malvertising Campaign Indicator",
+      "mitre": "T1583.008",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6124,
+      "name": "Compromised Third-Party Infrastructure Indicator",
+      "mitre": "T1584",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6125,
+      "name": "Compromised External DNS Server Indicator",
+      "mitre": "T1584.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6126,
+      "name": "Compromised External VPS Relay Indicator",
+      "mitre": "T1584.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6127,
+      "name": "Compromised External Server Relay Indicator",
+      "mitre": "T1584.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6128,
+      "name": "Compromised Botnet Relay Indicator",
+      "mitre": "T1584.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6129,
+      "name": "Compromised External Web Service Indicator",
+      "mitre": "T1584.006",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6130,
+      "name": "Compromised Serverless Relay Indicator",
+      "mitre": "T1584.007",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6131,
+      "name": "Threat Actor Account Creation Indicator",
+      "mitre": "T1585",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6132,
+      "name": "Fake Brand Social Media Account Detected",
+      "mitre": "T1585.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6133,
+      "name": "Lookalike Email Account Infrastructure Detected",
+      "mitre": "T1585.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6134,
+      "name": "Fraudulent Cloud Account Registration Indicator",
+      "mitre": "T1585.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6135,
+      "name": "Compromised External Account Feed Hit",
+      "mitre": "T1586",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6136,
+      "name": "Compromised Brand Social Account Alert",
+      "mitre": "T1586.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6137,
+      "name": "Compromised External Email Account Hit",
+      "mitre": "T1586.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6138,
+      "name": "Compromised Cloud Account Credential Feed Hit",
+      "mitre": "T1586.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6139,
+      "name": "Adversary Capability Development Indicator",
+      "mitre": "T1587",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6140,
+      "name": "Custom Malware Family Targeting Indicator",
+      "mitre": "T1587.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6141,
+      "name": "Fraudulent Code Signing Certificate Indicator",
+      "mitre": "T1587.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6142,
+      "name": "Fraudulent Digital Certificate Indicator",
+      "mitre": "T1587.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6143,
+      "name": "Custom Exploit Development CTI Indicator",
+      "mitre": "T1587.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6144,
+      "name": "Adversary Capability Acquisition Indicator",
+      "mitre": "T1588",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6145,
+      "name": "Commodity Malware Acquisition CTI Hit",
+      "mitre": "T1588.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6146,
+      "name": "Offensive Tool Acquisition CTI Hit",
+      "mitre": "T1588.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6147,
+      "name": "Leaked or Stolen Code Signing Certificate Hit",
+      "mitre": "T1588.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6148,
+      "name": "Leaked or Stolen Digital Certificate Hit",
+      "mitre": "T1588.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6149,
+      "name": "Public Exploit Targeting Organization Stack",
+      "mitre": "T1588.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6150,
+      "name": "Active Vulnerability Exploitation CTI Hit",
+      "mitre": "T1588.006",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6151,
+      "name": "External Capability Staging Indicator",
+      "mitre": "T1608",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6152,
+      "name": "External Offensive Tool Staging Indicator",
+      "mitre": "T1608.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6153,
+      "name": "External Staged TLS Certificate Indicator",
+      "mitre": "T1608.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6154,
+      "name": "Initial Access Broker Listing Targeting Org",
+      "mitre": "T1650",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6155,
+      "name": "Closed-Source Underground Data Reference",
+      "mitre": "T1597",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6156,
+      "name": "Threat Intel Vendor Exposure Match",
+      "mitre": "T1597.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6157,
+      "name": "Purchased Technical Data Exposure Alert",
+      "mitre": "T1597.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6158,
+      "name": "External Victim Network Reconnaissance Hit",
+      "mitre": "T1590",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6159,
+      "name": "External Enumeration of Network Trust Dependencies",
+      "mitre": "T1590.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6160,
+      "name": "External Enumeration of Network Topology",
+      "mitre": "T1590.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6161,
+      "name": "External Victim Host Exposure Hit",
+      "mitre": "T1592",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6162,
+      "name": "External Host Hardware Fingerprinting",
+      "mitre": "T1592.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6163,
+      "name": "Open Technical Database Exposure Hit",
+      "mitre": "T1596",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6164,
+      "name": "External Credential or Identity Leak Detected",
+      "mitre": "T1589",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6165,
+      "name": "External Victim Organization OSINT Activity",
+      "mitre": "T1591",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6166,
+      "name": "External Profiling of Business Tempo",
+      "mitre": "T1591.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6167,
+      "name": "Automated Scraping of Employee Roles",
+      "mitre": "T1591.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6168,
+      "name": "Open Website or Domain OSINT Monitoring Hit",
+      "mitre": "T1593",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6169,
+      "name": "Social Media Targeting or Scraping Hit",
+      "mitre": "T1593.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6170,
+      "name": "Pretext Phishing for Information Attempt",
+      "mitre": "T1598",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6171,
+      "name": "Spearphishing Voice Vishing Attempt",
+      "mitre": "T1566.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6172,
+      "name": "Spearphishing Voice for Information Pretext",
+      "mitre": "T1598.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6173,
+      "name": "Falco eBPF VDSO Memory Hijacking Detected",
+      "mitre": "T1055.014",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6174,
+      "name": "macOS Login Hook Persistence",
+      "mitre": "T1037.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6175,
+      "name": "macOS StartupItems Persistence",
+      "mitre": "T1037.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6176,
+      "name": "macOS Launch Agent Plist Creation",
+      "mitre": "T1543.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6177,
+      "name": "macOS Launch Daemon Plist Creation",
+      "mitre": "T1543.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6178,
+      "name": "macOS Mach-O LC_LOAD_DYLIB Injection",
+      "mitre": "T1546.006",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6179,
+      "name": "macOS Emond Event Monitor Persistence",
+      "mitre": "T1546.014",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6180,
+      "name": "macOS Re-opened Applications Persistence",
+      "mitre": "T1547.007",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6181,
+      "name": "macOS Login Items Persistence",
+      "mitre": "T1547.015",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6182,
+      "name": "macOS Elevated Execution with User Prompt",
+      "mitre": "T1548.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6183,
+      "name": "macOS Gatekeeper Quarantine Bypass",
+      "mitre": "T1553.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6184,
+      "name": "macOS Resource Fork Hidden Payload",
+      "mitre": "T1564.009",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6185,
+      "name": "macOS DYLD_INSERT_LIBRARIES Dylib Hijacking",
+      "mitre": "T1574.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6186,
+      "name": "macOS Security or System Plist Modification",
+      "mitre": "T1647",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6187,
+      "name": "macOS AppleScript Execution via osascript",
+      "mitre": "T1059.002",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6188,
+      "name": "macOS XPC Service Abuse",
+      "mitre": "T1559.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6189,
+      "name": "macOS Launchctl Service Load or Bootstrap",
+      "mitre": "T1569.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6190,
+      "name": "macOS Keychain Credential Dumping",
+      "mitre": "T1555.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6191,
+      "name": "Threat Intel Infrastructure Acquisition Indicator",
+      "mitre": "T1583",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6192,
+      "name": "Adversary VPS Infrastructure Indicator",
+      "mitre": "T1583.003",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6193,
+      "name": "Adversary Dedicated Server Indicator",
+      "mitre": "T1583.004",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6194,
+      "name": "Botnet Infrastructure Correlation Indicator",
+      "mitre": "T1583.005",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6195,
+      "name": "Adversary Serverless Infrastructure Indicator",
+      "mitre": "T1583.007",
       "source": "generic log",
       "fields": [
         "log"
@@ -6733,21 +8089,165 @@
       "fields": [
         "log"
       ]
+    },
+    {
+      "id": 9237,
+      "name": "Inline TLS content injection followed by WAF runtime data manipulation",
+      "mitre": "T1565.003",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9237,
+      "name": "Inline TLS content injection followed by WAF runtime data manipulation",
+      "mitre": "T1659",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9238,
+      "name": "Cloud access key creation followed by remote admin command",
+      "mitre": "T1098.001",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9238,
+      "name": "Cloud access key creation followed by remote admin command",
+      "mitre": "T1651",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9239,
+      "name": "Cloud snapshot creation followed by unauthorized instance launch",
+      "mitre": "T1578.001",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9239,
+      "name": "Cloud snapshot creation followed by unauthorized instance launch",
+      "mitre": "T1578.002",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9240,
+      "name": "Network device CLI execution followed by running configuration dump",
+      "mitre": "T1059.008",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9240,
+      "name": "Network device CLI execution followed by running configuration dump",
+      "mitre": "T1602.002",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9241,
+      "name": "Compromised software dependency followed by system image modification",
+      "mitre": "T1195.001",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9241,
+      "name": "Compromised software dependency followed by system image modification",
+      "mitre": "T1601",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9242,
+      "name": "macOS Gatekeeper bypass followed by Launch Agent persistence",
+      "mitre": "T1543.001",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9242,
+      "name": "macOS Gatekeeper bypass followed by Launch Agent persistence",
+      "mitre": "T1553.001",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9243,
+      "name": "Adversary VPS infrastructure correlated with malware acquisition",
+      "mitre": "T1583.003",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9243,
+      "name": "Adversary VPS infrastructure correlated with malware acquisition",
+      "mitre": "T1588.001",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9244,
+      "name": "Vishing reconnaissance pretext followed by voice spearphishing",
+      "mitre": "T1566.004",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 9244,
+      "name": "Vishing reconnaissance pretext followed by voice spearphishing",
+      "mitre": "T1598.004",
+      "source": "correlation",
+      "fields": [
+        "log"
+      ]
     }
   ],
   "summary": {
-    "total_rules": 617,
-    "unique_techniques": 475,
+    "total_rules": 775,
+    "unique_techniques": 625,
     "total_techniques": 625,
-    "mapped_rules": 615,
+    "mapped_rules": 773,
     "unmapped_rules": 2,
     "invalid_mappings": [],
-    "covered": 345,
+    "covered": 441,
     "telemetry_only": 0,
     "neither": 0,
-    "claimed_covered": 447,
-    "test_referenced_covered": 345,
-    "validated_covered": 345,
+    "claimed_covered": 545,
+    "test_referenced_covered": 441,
+    "validated_covered": 441,
     "attack_validated": 0,
     "independently_validated_covered": 0,
     "out_of_scope": 80,
@@ -6755,18 +8255,18 @@
       "neither": 0,
       "telemetry_only": 0,
       "rule_without_test": 2,
-      "partial": 100,
-      "covered": 345,
-      "telemetry_unassessed": 98,
+      "partial": 102,
+      "covered": 441,
+      "telemetry_unassessed": 0,
       "not_applicable": 80
     },
     "by_status": {
-      "fully_covered": 345,
-      "partial": 100,
+      "fully_covered": 441,
+      "partial": 102,
       "rule_only": 0,
       "telemetry_only": 0,
       "test_missing": 2,
-      "gap": 98,
+      "gap": 0,
       "not_applicable": 80
     },
     "by_tactic": {
@@ -6774,131 +8274,131 @@
         "total": 37,
         "out_of_scope": 0,
         "in_scope_total": 37,
-        "claimed_covered": 32,
-        "test_referenced_covered": 24,
-        "test_referenced_percentage": 64.9,
-        "validated_covered": 24,
-        "fully_covered_percentage": 64.9
+        "claimed_covered": 37,
+        "test_referenced_covered": 29,
+        "test_referenced_percentage": 78.4,
+        "validated_covered": 29,
+        "fully_covered_percentage": 78.4
       },
       "command-and-control": {
         "total": 40,
         "out_of_scope": 0,
         "in_scope_total": 40,
-        "claimed_covered": 34,
-        "test_referenced_covered": 33,
-        "test_referenced_percentage": 82.5,
-        "validated_covered": 33,
-        "fully_covered_percentage": 82.5
+        "claimed_covered": 40,
+        "test_referenced_covered": 39,
+        "test_referenced_percentage": 97.5,
+        "validated_covered": 39,
+        "fully_covered_percentage": 97.5
       },
       "credential-access": {
         "total": 64,
         "out_of_scope": 0,
         "in_scope_total": 64,
-        "claimed_covered": 57,
-        "test_referenced_covered": 47,
-        "test_referenced_percentage": 73.4,
-        "validated_covered": 47,
-        "fully_covered_percentage": 73.4
+        "claimed_covered": 64,
+        "test_referenced_covered": 54,
+        "test_referenced_percentage": 84.4,
+        "validated_covered": 54,
+        "fully_covered_percentage": 84.4
       },
       "defense-evasion": {
         "total": 191,
         "out_of_scope": 0,
         "in_scope_total": 191,
-        "claimed_covered": 153,
-        "test_referenced_covered": 116,
-        "test_referenced_percentage": 60.7,
-        "validated_covered": 116,
-        "fully_covered_percentage": 60.7
+        "claimed_covered": 191,
+        "test_referenced_covered": 154,
+        "test_referenced_percentage": 80.6,
+        "validated_covered": 154,
+        "fully_covered_percentage": 80.6
       },
       "discovery": {
         "total": 46,
         "out_of_scope": 0,
         "in_scope_total": 46,
-        "claimed_covered": 40,
-        "test_referenced_covered": 40,
-        "test_referenced_percentage": 87.0,
-        "validated_covered": 40,
-        "fully_covered_percentage": 87.0
+        "claimed_covered": 46,
+        "test_referenced_covered": 46,
+        "test_referenced_percentage": 100.0,
+        "validated_covered": 46,
+        "fully_covered_percentage": 100.0
       },
       "execution": {
         "total": 36,
         "out_of_scope": 0,
         "in_scope_total": 36,
-        "claimed_covered": 29,
-        "test_referenced_covered": 26,
-        "test_referenced_percentage": 72.2,
-        "validated_covered": 26,
-        "fully_covered_percentage": 72.2
+        "claimed_covered": 36,
+        "test_referenced_covered": 33,
+        "test_referenced_percentage": 91.7,
+        "validated_covered": 33,
+        "fully_covered_percentage": 91.7
       },
       "exfiltration": {
         "total": 19,
         "out_of_scope": 0,
         "in_scope_total": 19,
-        "claimed_covered": 16,
-        "test_referenced_covered": 15,
-        "test_referenced_percentage": 78.9,
-        "validated_covered": 15,
-        "fully_covered_percentage": 78.9
+        "claimed_covered": 19,
+        "test_referenced_covered": 18,
+        "test_referenced_percentage": 94.7,
+        "validated_covered": 18,
+        "fully_covered_percentage": 94.7
       },
       "impact": {
         "total": 27,
         "out_of_scope": 0,
         "in_scope_total": 27,
-        "claimed_covered": 22,
-        "test_referenced_covered": 18,
-        "test_referenced_percentage": 66.7,
-        "validated_covered": 18,
-        "fully_covered_percentage": 66.7
+        "claimed_covered": 27,
+        "test_referenced_covered": 23,
+        "test_referenced_percentage": 85.2,
+        "validated_covered": 23,
+        "fully_covered_percentage": 85.2
       },
       "initial-access": {
         "total": 21,
         "out_of_scope": 0,
         "in_scope_total": 21,
-        "claimed_covered": 13,
-        "test_referenced_covered": 8,
-        "test_referenced_percentage": 38.1,
-        "validated_covered": 8,
-        "fully_covered_percentage": 38.1
+        "claimed_covered": 21,
+        "test_referenced_covered": 15,
+        "test_referenced_percentage": 71.4,
+        "validated_covered": 15,
+        "fully_covered_percentage": 71.4
       },
       "lateral-movement": {
         "total": 23,
         "out_of_scope": 0,
         "in_scope_total": 23,
-        "claimed_covered": 20,
-        "test_referenced_covered": 18,
-        "test_referenced_percentage": 78.3,
-        "validated_covered": 18,
-        "fully_covered_percentage": 78.3
+        "claimed_covered": 23,
+        "test_referenced_covered": 21,
+        "test_referenced_percentage": 91.3,
+        "validated_covered": 21,
+        "fully_covered_percentage": 91.3
       },
       "persistence": {
         "total": 115,
         "out_of_scope": 0,
         "in_scope_total": 115,
-        "claimed_covered": 96,
-        "test_referenced_covered": 47,
-        "test_referenced_percentage": 40.9,
-        "validated_covered": 47,
-        "fully_covered_percentage": 40.9
+        "claimed_covered": 115,
+        "test_referenced_covered": 66,
+        "test_referenced_percentage": 57.4,
+        "validated_covered": 66,
+        "fully_covered_percentage": 57.4
       },
       "privilege-escalation": {
         "total": 104,
         "out_of_scope": 0,
         "in_scope_total": 104,
-        "claimed_covered": 86,
-        "test_referenced_covered": 40,
-        "test_referenced_percentage": 38.5,
-        "validated_covered": 40,
-        "fully_covered_percentage": 38.5
+        "claimed_covered": 104,
+        "test_referenced_covered": 58,
+        "test_referenced_percentage": 55.8,
+        "validated_covered": 58,
+        "fully_covered_percentage": 55.8
       },
       "reconnaissance": {
         "total": 44,
         "out_of_scope": 35,
         "in_scope_total": 9,
-        "claimed_covered": 7,
-        "test_referenced_covered": 3,
-        "test_referenced_percentage": 33.3,
-        "validated_covered": 3,
-        "fully_covered_percentage": 33.3
+        "claimed_covered": 9,
+        "test_referenced_covered": 4,
+        "test_referenced_percentage": 44.4,
+        "validated_covered": 4,
+        "fully_covered_percentage": 44.4
       },
       "resource-development": {
         "total": 45,

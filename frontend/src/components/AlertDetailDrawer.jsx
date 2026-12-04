@@ -1,9 +1,12 @@
+import { useEffect, useState } from "react";
 import { Accordion, AccordionDetails, AccordionSummary, Drawer, Box, Typography, Chip, Stack, Button, IconButton, Divider, CircularProgress, MenuItem, TextField } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import EntityLink from "./EntityLink.jsx";
+import { detectionAgentApi } from "../api/client.js";
 import { colors } from "../theme.js";
 import { severityColor, statusColor } from "../lib/badges.js";
+import { getToolAttribution } from "../utils/toolAttribution.js";
 
 function getCorrelationSummary(evidence = "") {
   const count = evidence.match(/(?:^|;\s*)Count=(\d+)/i)?.[1];
@@ -22,6 +25,13 @@ function displayValue(value) {
   if (value == null || value === "") return "—";
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
+}
+
+function confidenceColor(level) {
+  if (level === "high") return "success";
+  if (level === "medium") return "info";
+  if (level === "low") return "warning";
+  return "default";
 }
 
 function findTelemetrySource(alert, sources) {
@@ -48,6 +58,7 @@ export default function AlertDetailDrawer({
   relatedAlerts = [],
   onOpenRelatedAlert,
   caseOptions = [],
+  toolAttributionError = "",
   history = [],
   historyError = "",
   feedback = null,
@@ -57,10 +68,52 @@ export default function AlertDetailDrawer({
   savingCase = false,
   creatingCase = false,
   savingFeedback = false,
+  savingToolAttribution = false,
   onFeedbackReasonChange,
   onFeedback,
+  onReportToolAttribution,
   readOnly = false
 }) {
+  const [processCorrelation, setProcessCorrelation] = useState(null);
+  const [processCorrelationError, setProcessCorrelationError] = useState("");
+  const [processCorrelationLoading, setProcessCorrelationLoading] = useState(false);
+  const [reportedToolDraft, setReportedToolDraft] = useState("Burp Suite");
+  const webAlertId = alert?.sourceType === "web_server"
+    ? alert.id
+    : alert?.groupedAlerts?.find(event => event.sourceType === "web_server")?.id || null;
+
+  useEffect(() => {
+    if (!webAlertId) {
+      setProcessCorrelation(null);
+      setProcessCorrelationError("");
+      setProcessCorrelationLoading(false);
+      return undefined;
+    }
+
+    let active = true;
+    setProcessCorrelation(null);
+    setProcessCorrelationError("");
+    setProcessCorrelationLoading(true);
+    detectionAgentApi.processCorrelation(webAlertId)
+      .then(result => {
+        if (active) setProcessCorrelation(result);
+      })
+      .catch(error => {
+        if (active) setProcessCorrelationError(error.message);
+      })
+      .finally(() => {
+        if (active) setProcessCorrelationLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [webAlertId]);
+
+  useEffect(() => {
+    setReportedToolDraft(alert?.reportedToolAttribution?.reported_tool || "Burp Suite");
+  }, [alert?.id, alert?.reportedToolAttribution?.reported_tool]);
+
   if (!alert) return null;
 
   const isClosed = alert.status === "closed";
@@ -69,6 +122,7 @@ export default function AlertDetailDrawer({
   const matchedFields = Object.entries(alert.matchedFields || {})
     .filter(([key]) => !/^(?:log|message|raw|raw_event)$/i.test(key));
   const correlation = getCorrelationSummary(alert.evidence);
+  const toolAttribution = getToolAttribution(alert);
 
   return (
     <Drawer anchor="right" open={!!alert} onClose={onClose}
@@ -101,7 +155,10 @@ export default function AlertDetailDrawer({
       </Typography>
       {alert.occurrenceCount > 1 && (
         <Typography sx={{ fontSize: 12, color: colors.textDim, mb: 2 }}>
-          Grouped repeated matches for this rule, host, user, and source IP. First seen {new Date(alert.firstSeen).toLocaleString()}; latest event shown below.
+          {alert.groupedByTechnique
+            ? `Grouped detections in ATT&CK technique family ${alert.techniqueFamily} for this host, user, and source IP.`
+            : "Grouped repeated matches for this rule, host, user, and source IP."}{" "}
+          First seen {new Date(alert.firstSeen).toLocaleString()}; latest event shown below.
         </Typography>
       )}
 
@@ -112,15 +169,212 @@ export default function AlertDetailDrawer({
         <Field label="Agent ID" value={alert.agentId || "—"} />
         <Field label="Event source" value={alert.sourceType || "Not recorded"} />
         <Field label="Event ID" value={alert.eventId || "Not recorded"} />
-        <Field label="Source IP" value={alert.sourceIp ? <EntityLink value={alert.sourceIp} /> : "Not present in event"} />
+        <Field label="Observed source IP" value={alert.sourceIp ? <EntityLink value={alert.sourceIp} /> : "Not present in event"} />
         <Field label={alert.targetIpIsEndpoint ? "Endpoint host IP" : "Destination / target IP"} value={alert.targetIp ? <EntityLink value={alert.targetIp} /> : "Not present in event"} />
         <Field label="Host" value={alert.hostname ? <EntityLink value={alert.hostname} /> : "Unknown"} />
         <Field label="Event time" value={alert.time ? new Date(alert.time).toLocaleString() : "—"} />
-        {alert.confidence && <Field label="Confidence" value={<Chip size="small" variant="outlined" label={alert.confidence} sx={{ textTransform: "capitalize" }} />} />}
+        {alert.confidence && <Field label="Detection rule confidence" value={<Chip size="small" variant="outlined" label={alert.confidence} sx={{ textTransform: "capitalize" }} />} />}
         {alert.mitreTechnique && <Field label="ATT&CK technique" value={alert.mitreTechnique} />}
       </Box>
+      <Box sx={{ mb: 2.5, p: 1.2, borderRadius: "8px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
+        <Typography sx={{ fontSize: 10.5, fontWeight: 750, mb: 0.6 }}>Tool attribution</Typography>
+        <Stack direction="row" gap={0.7} flexWrap="wrap" sx={{ mb: 0.8 }}>
+          <Chip
+            size="small"
+            color={toolAttribution.status === "named" ? "warning" : toolAttribution.status === "client" ? "info" : "default"}
+            label={toolAttribution.status === "named" ? "Named tool indicator" : toolAttribution.status === "client" ? "Client fingerprint only" : "Behavior only"}
+          />
+          <Chip
+            size="small"
+            variant="outlined"
+            color={confidenceColor(toolAttribution.confidence.level)}
+            label={toolAttribution.status === "behavior"
+              ? "Tool confidence: unavailable"
+              : `${toolAttribution.confidence.label} attribution confidence`}
+          />
+        </Stack>
+        {toolAttribution.reportedToolAttribution && (
+          <Box sx={{ mb: 0.8, p: 0.8, borderRadius: "7px", bgcolor: colors.bgSoft }}>
+            <Stack direction="row" gap={0.7} flexWrap="wrap" alignItems="center">
+              <Chip size="small" color="info" label={`Reported: ${toolAttribution.reportedToolAttribution.reported_tool}`} />
+              <Chip size="small" variant="outlined" color="warning" label="User-reported · unverified" />
+            </Stack>
+            <Typography sx={{ mt: 0.45, fontSize: 10, color: colors.textFaint }}>
+              Reported by {toolAttribution.reportedToolAttribution.reported_by || "analyst"}
+              {toolAttribution.reportedToolAttribution.reported_at
+                ? ` · ${new Date(toolAttribution.reportedToolAttribution.reported_at).toLocaleString()}`
+                : ""}
+            </Typography>
+          </Box>
+        )}
+        {toolAttribution.tools.length ? (
+          <Stack spacing={0.8}>
+            {toolAttribution.tools.map(tool => (
+              <Box key={`${tool.name}-${tool.ruleId}-${tool.mitreTechnique}`} sx={{ p: 0.8, borderRadius: "7px", bgcolor: colors.bgSoft }}>
+                <Stack direction="row" gap={0.7} flexWrap="wrap" alignItems="center">
+                  <Chip size="small" color="warning" label={tool.name} />
+                  <Chip size="small" variant="outlined" color={confidenceColor(tool.confidence.level)} label={`${tool.confidence.label} confidence`} />
+                  <Typography sx={{ fontSize: 10.5, color: colors.textFaint }}>
+                    {tool.basis === "event" ? "Matched event indicator" : "Rule / alert label"}
+                    {tool.alertId ? ` · Alert #${tool.alertId}` : ""}
+                    {tool.ruleId != null ? ` · Rule #${tool.ruleId}` : ""}
+                  </Typography>
+                </Stack>
+                <Typography sx={{ mt: 0.45, fontSize: 10.5, color: colors.textDim, overflowWrap: "anywhere" }}>
+                  {tool.source}{tool.value ? `: ${tool.value}` : ""}
+                  {tool.mitreTechnique ? ` · ATT&CK ${tool.mitreTechnique}` : ""}
+                </Typography>
+                <Typography sx={{ mt: 0.35, fontSize: 10, color: colors.textFaint }}>
+                  {tool.confidence.explanation}
+                </Typography>
+              </Box>
+            ))}
+            {toolAttribution.clients.map((client, index) => (
+              <Box key={`${client.value}-${index}`} sx={{ p: 0.8, borderRadius: "7px", bgcolor: colors.bgSoft }}>
+                <Stack direction="row" gap={0.7} flexWrap="wrap" alignItems="center">
+                  <Chip size="small" color="info" label={`Client: ${client.name}`} />
+                  <Chip size="small" variant="outlined" color={confidenceColor(client.confidence.level)} label={`${client.confidence.label} confidence`} />
+                </Stack>
+                <Typography sx={{ mt: 0.45, fontSize: 10.5, color: colors.textDim, overflowWrap: "anywhere" }}>
+                  {client.source}: {client.value}
+                </Typography>
+                <Typography sx={{ mt: 0.35, fontSize: 10, color: colors.textFaint }}>
+                  {client.confidence.explanation}
+                </Typography>
+              </Box>
+            ))}
+            <Typography sx={{ fontSize: 10.5, color: colors.textFaint }}>
+              Confidence is a categorical evidence-strength rating, not a calibrated probability. {toolAttribution.note}
+            </Typography>
+          </Stack>
+        ) : (
+          <Stack spacing={0.4}>
+            <Typography sx={{ fontSize: 11, color: colors.textDim }}>
+              No named tool fingerprint · Behavior pattern: {toolAttribution.behavior}
+            </Typography>
+            <Typography sx={{ fontSize: 10.5, color: colors.textFaint, overflowWrap: "anywhere" }}>
+              {toolAttribution.behaviorEvidence.source}: {toolAttribution.behaviorEvidence.value}
+            </Typography>
+            {toolAttribution.clients.map((client, index) => (
+              <Typography key={`${client.value}-${index}`} sx={{ fontSize: 10.5, color: colors.textFaint, overflowWrap: "anywhere" }}>
+                Observed client {index + 1}: {client.name} · {client.source} · {client.confidence.label} confidence: {client.value}
+              </Typography>
+            ))}
+            <Typography sx={{ fontSize: 10, color: colors.textFaint }}>
+              {toolAttribution.confidence.explanation}
+            </Typography>
+            <Typography sx={{ fontSize: 10.5, color: colors.textFaint }}>{toolAttribution.note}</Typography>
+          </Stack>
+        )}
+        {!readOnly && (
+          <>
+            <Divider sx={{ borderColor: colors.panelBorder, my: 1 }} />
+            <Typography sx={{ fontSize: 10.5, fontWeight: 700, mb: 0.35 }}>
+              Add a user-reported tool
+            </Typography>
+            <Typography sx={{ fontSize: 10, color: colors.textFaint, mb: 0.8 }}>
+              This annotation is unverified and will not replace the captured User-Agent or endpoint evidence.
+            </Typography>
+            <Stack direction="row" gap={0.8} alignItems="flex-start">
+              <TextField
+                size="small"
+                label="Reported tool"
+                value={reportedToolDraft}
+                onChange={event => setReportedToolDraft(event.target.value)}
+                inputProps={{ maxLength: 100 }}
+                sx={{ flex: 1 }}
+              />
+              <Button
+                variant="outlined"
+                disabled={savingToolAttribution || alert.synthetic || reportedToolDraft.trim().length < 2}
+                onClick={() => onReportToolAttribution?.(alert.id, reportedToolDraft)}
+                sx={{ minHeight: 40, whiteSpace: "nowrap" }}
+              >
+                {savingToolAttribution ? <CircularProgress size={17} /> : "Save report"}
+              </Button>
+            </Stack>
+            {toolAttributionError && (
+              <Typography role="alert" sx={{ mt: 0.6, fontSize: 11, color: colors.crit }}>
+                {toolAttributionError}
+              </Typography>
+            )}
+          </>
+        )}
+      </Box>
+      {webAlertId && (
+        <Box sx={{ mb: 2.5, p: 1.2, borderRadius: "8px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
+          <Typography sx={{ fontSize: 10.5, fontWeight: 750, mb: 0.6 }}>
+            Sysmon / process correlation
+          </Typography>
+          <Typography sx={{ fontSize: 10, color: colors.textFaint, mb: 0.8 }}>
+            Correlates the web client IP and event time with Sysmon Event ID 3 on the same endpoint agent; ProcessGuid can join Event ID 1.
+          </Typography>
+          {processCorrelationLoading && <CircularProgress size={16} />}
+          {processCorrelationError && (
+            <Typography role="alert" sx={{ fontSize: 11, color: colors.crit }}>
+              Could not load endpoint correlation: {processCorrelationError}
+            </Typography>
+          )}
+          {processCorrelation && (
+            <Stack spacing={0.8}>
+              <Typography sx={{ fontSize: 10.5, color: colors.textDim }}>
+                {processCorrelation.message}
+              </Typography>
+              {processCorrelation.matches.map((match, index) => (
+                <Box key={`${match.network_event.event_id}-${index}`} sx={{ p: 0.8, borderRadius: "7px", bgcolor: colors.bgSoft }}>
+                  <Stack direction="row" gap={0.7} flexWrap="wrap" alignItems="center">
+                    <Chip size="small" color={match.strength === "network_and_process" ? "success" : "info"} label={match.strength === "network_and_process" ? "Network + process match" : "Network match"} />
+                    <Typography sx={{ fontSize: 10, color: colors.textFaint }}>
+                      Sysmon Event ID 3 · {match.delta_seconds}s from web event
+                    </Typography>
+                  </Stack>
+                  <Typography sx={{ mt: 0.45, fontSize: 10.5, color: colors.textDim, overflowWrap: "anywhere" }}>
+                    {match.network_event.source_ip} → {match.network_event.destination_ip || "destination not recorded"}
+                    {match.network_event.destination_port ? `:${match.network_event.destination_port}` : ""}
+                    {match.network_event.image ? ` · ${match.network_event.image}` : ""}
+                  </Typography>
+                  {match.process_event && (
+                    <Box sx={{ mt: 0.6 }}>
+                      <Typography sx={{ fontSize: 10.5, color: colors.textDim, overflowWrap: "anywhere" }}>
+                        Sysmon Event ID 1 · {match.process_event.image || "Image not recorded"}
+                      </Typography>
+                      {match.process_event.command_line && (
+                        <Typography sx={{ mt: 0.25, fontSize: 10, color: colors.textFaint, overflowWrap: "anywhere" }}>
+                          Command line: {match.process_event.command_line}
+                        </Typography>
+                      )}
+                      {match.process_event.parent_image && (
+                        <Typography sx={{ mt: 0.25, fontSize: 10, color: colors.textFaint, overflowWrap: "anywhere" }}>
+                          Parent: {match.process_event.parent_image}
+                        </Typography>
+                      )}
+                    </Box>
+                  )}
+                </Box>
+              ))}
+            </Stack>
+          )}
+        </Box>
+      )}
+      {alert.groupedByTechnique && (
+        <Box sx={{ mb: 2.5, p: 1.2, borderRadius: "8px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
+          <Typography sx={{ fontSize: 10.5, fontWeight: 750, mb: 0.5 }}>Grouped detections</Typography>
+          <Stack spacing={0.45}>
+            {alert.groupedDetections.map(detection => (
+              <Typography key={`${detection.ruleId}-${detection.mitreTechnique}`} sx={{ fontSize: 11, color: colors.textDim }}>
+                {detection.ruleId != null ? `Rule #${detection.ruleId}` : "Rule not recorded"}
+                {detection.mitreTechnique ? ` · ATT&CK ${detection.mitreTechnique}` : ""}
+                {detection.title ? ` · ${detection.title}` : ""}
+              </Typography>
+            ))}
+            <Typography sx={{ fontSize: 10.5, color: colors.textFaint }}>
+              Alert records: {alert.groupedAlertIds.join(", ")}
+            </Typography>
+          </Stack>
+        </Box>
+      )}
       <Typography sx={{ fontSize: 11.5, color: colors.textDim, mb: 2 }}>
-        IP addresses are shown only when recorded in the matched event; missing addresses are not inferred.
+        The observed source IP is the address recorded by the sensor. NAT, VPNs, or proxies can hide the originating device; a device's private IP cannot be inferred from this event.
       </Typography>
       <Box sx={{ mb: 2.5, p: 1.2, borderRadius: "8px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
         <Typography sx={{ fontSize: 10.5, fontWeight: 750, mb: 0.5 }}>Telemetry context</Typography>
@@ -225,6 +479,40 @@ export default function AlertDetailDrawer({
             <Box component="pre" sx={{ m: 0, p: 1.2, borderRadius: "7px", bgcolor: colors.terminal, border: `1px solid ${colors.panelBorder}`, color: colors.terminalText, fontFamily: "ui-monospace, Consolas, monospace", fontSize: 11, lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxHeight: 320, overflow: "auto" }}>
               {alert.evidence}
             </Box>
+          </AccordionDetails>
+        </Accordion>
+      )}
+      {alert.groupedByTechnique && alert.groupedAlerts?.some(event => event.evidence) && (
+        <Accordion
+          disableGutters
+          elevation={0}
+          sx={{
+            mb: 2.5,
+            bgcolor: colors.panel,
+            color: colors.text,
+            border: `1px solid ${colors.panelBorder}`,
+            borderRadius: "9px !important",
+            "&:before": { display: "none" }
+          }}
+        >
+          <AccordionSummary expandIcon={<ExpandMoreIcon sx={{ color: colors.textDim }} />} sx={{ minHeight: 42, "& .MuiAccordionSummary-content": { my: 1 } }}>
+            <Typography sx={{ fontSize: 12, fontWeight: 650 }}>Evidence from all {alert.groupedAlerts.length} grouped alerts</Typography>
+          </AccordionSummary>
+          <AccordionDetails sx={{ pt: 0 }}>
+            <Stack spacing={1}>
+              {alert.groupedAlerts.filter(event => event.evidence).map(event => (
+                <Box key={event.id} sx={{ p: 1, borderRadius: "7px", bgcolor: colors.terminal, border: `1px solid ${colors.panelBorder}` }}>
+                  <Typography sx={{ mb: 0.6, fontSize: 10.5, color: colors.textDim }}>
+                    Alert #{event.id} · Rule #{event.ruleId ?? event.rule_id ?? "not recorded"}
+                    {(event.mitreTechnique || event.mitre_technique) ? ` · ATT&CK ${event.mitreTechnique || event.mitre_technique}` : ""}
+                    {event.time ? ` · ${new Date(event.time).toLocaleString()}` : ""}
+                  </Typography>
+                  <Box component="pre" sx={{ m: 0, color: colors.terminalText, fontFamily: "ui-monospace, Consolas, monospace", fontSize: 10.5, lineHeight: 1.45, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                    {event.evidence}
+                  </Box>
+                </Box>
+              ))}
+            </Stack>
           </AccordionDetails>
         </Accordion>
       )}

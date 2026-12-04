@@ -119,12 +119,29 @@ class IngestedEvent(Base):
     """Retain normalized and OCSF event records for investigation."""
 
     __tablename__ = "ingested_events"
+    __table_args__ = (
+        Index(
+            "ix_ingested_events_coverage",
+            "source_type",
+            "event_id",
+            "event_time",
+        ),
+        Index(
+            "ix_ingested_events_synthetic_received_at",
+            "synthetic",
+            "received_at",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     agent_id: Mapped[str] = mapped_column(String(64), ForeignKey("agents.agent_id"), index=True)
     hostname: Mapped[str] = mapped_column(String(128), index=True)
     event_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     source_type: Mapped[str] = mapped_column(String(32), index=True)
+    event_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    synthetic: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
     normalized_event: Mapped[dict] = mapped_column(JSON)
     ocsf_event: Mapped[Optional[dict]] = mapped_column(JSON)
     received_at: Mapped[datetime] = mapped_column(

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link as RouterLink, useSearchParams } from "react-router-dom";
 import {
   Alert as InlineAlert,
@@ -35,10 +35,12 @@ import { useLiveConnection } from "../context/LiveContext.jsx";
 import { useToast } from "../context/Toast.jsx";
 import { colors } from "../theme.js";
 import { groupDuplicateAlerts } from "../utils/selectors.js";
+import { getToolingStatus } from "../utils/toolAttribution.js";
 import { getCaseAssignmentRequest } from "../lib/caseAssignment.js";
 
 const SEVERITIES = ["all", "critical", "high", "medium", "low"];
 const STATUSES = ["all", "new", "acknowledged", "investigating", "closed"];
+const TOOLING_FILTERS = ["all", "named", "client", "behavior"];
 const MAX_CASE_ALERTS = 50;
 const SEVERITY_RANK = { low: 0, medium: 1, high: 2, critical: 3 };
 
@@ -55,6 +57,20 @@ function toLocalDateInputValue(value) {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+function toGroupedAlert(group, alert = group.alert) {
+  return {
+    ...alert,
+    occurrenceCount: group.events.length,
+    firstSeen: group.events[group.events.length - 1]?.time || alert.time,
+    groupedAlerts: group.events,
+    groupedAlertIds: group.groupedAlertIds,
+    groupedDetections: group.groupedDetections,
+    groupedTools: group.groupedTools,
+    techniqueFamily: group.techniqueFamily,
+    groupedByTechnique: group.groupedByTechnique
+  };
 }
 
 function QueueMetric({ label, value, color }) {
@@ -268,6 +284,7 @@ function toAlert(detection) {
     matchedEvents,
     caseId: detection.case_id || null,
     synthetic: Boolean(detection.synthetic),
+    reportedToolAttribution: detection.reportedToolAttribution || null,
     source: `${sourceType || "Unknown"}${eventId ? ` · E${eventId}` : ""}`,
     time: new Date(eventTime).toISOString(),
     evidence: detection.log
@@ -278,7 +295,10 @@ export default function Alerts({ onOpenPalette }) {
   const [alerts, setAlerts] = useState([]);
   const [telemetryHealth, setTelemetryHealth] = useState(null);
   const [telemetryHealthError, setTelemetryHealthError] = useState("");
+  const [correlationCoverage, setCorrelationCoverage] = useState(null);
+  const [correlationCoverageError, setCorrelationCoverageError] = useState("");
   const [selected, setSelected] = useState(null);
+  const alertDetailLoad = useRef({ id: null, pending: false, failed: false });
   const [params, setParams] = useSearchParams();
   const [loading, setLoading] = useState(true);
   const [updatedAt, setUpdatedAt] = useState(null);
@@ -299,6 +319,8 @@ export default function Alerts({ onOpenPalette }) {
   const [feedbackReason, setFeedbackReason] = useState("");
   const [feedbackError, setFeedbackError] = useState("");
   const [savingFeedback, setSavingFeedback] = useState(false);
+  const [toolAttributionError, setToolAttributionError] = useState("");
+  const [savingToolAttribution, setSavingToolAttribution] = useState(false);
   const [error, setError] = useState("");
   const [updatingError, setUpdatingError] = useState("");
   const identity = getIdentity();
@@ -312,6 +334,10 @@ export default function Alerts({ onOpenPalette }) {
   const requestedSourceFilter = params.get("source");
   const sourceFilter = ["unknown", "identified"].includes(requestedSourceFilter)
     ? requestedSourceFilter
+    : "all";
+  const requestedToolingFilter = params.get("tooling");
+  const toolingFilter = TOOLING_FILTERS.includes(requestedToolingFilter)
+    ? requestedToolingFilter
     : "all";
   const includeSynthetic = params.get("synthetic") === "true";
   const { connected } = useLiveConnection();
@@ -393,6 +419,24 @@ export default function Alerts({ onOpenPalette }) {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    const refreshCoverage = () => api.detectionCorrelationCoverage()
+      .then(data => {
+        if (!active) return;
+        setCorrelationCoverage(data || null);
+        setCorrelationCoverageError("");
+      })
+      .catch(err => {
+        if (active) {
+          setCorrelationCoverageError(err instanceof Error ? err.message : "Correlation coverage is unavailable.");
+        }
+      });
+    refreshCoverage();
+    const interval = window.setInterval(refreshCoverage, 60000);
+    return () => { active = false; window.clearInterval(interval); };
+  }, []);
+
+  useEffect(() => {
     if (!selected) {
       setHistory([]);
       setHistoryError("");
@@ -430,14 +474,46 @@ export default function Alerts({ onOpenPalette }) {
 
   useEffect(() => {
     const id = params.get("id");
-    if (!id || !alerts.length) return;
-    const group = groupDuplicateAlerts(alerts).find(item => item.alert.id === id);
-    setSelected(group ? {
-      ...group.alert,
-      occurrenceCount: group.events.length,
-      firstSeen: group.events[group.events.length - 1]?.time || group.alert.time
-    } : null);
-  }, [params, alerts]);
+    if (!id) {
+      alertDetailLoad.current = { id: null, pending: false, failed: false };
+      return undefined;
+    }
+    if (selected?.id === id) return undefined;
+    const group = groupDuplicateAlerts(alerts).find(item => item.events.some(event => event.id === id));
+    const linkedAlert = group?.events.find(event => event.id === id);
+    if (group && linkedAlert) {
+      setSelected(toGroupedAlert(group, linkedAlert));
+      return undefined;
+    }
+
+    if (alertDetailLoad.current.id !== id) {
+      alertDetailLoad.current = { id, pending: false, failed: false };
+    }
+    if (alertDetailLoad.current.pending || alertDetailLoad.current.failed) return undefined;
+
+    let active = true;
+    alertDetailLoad.current.pending = true;
+    api.alertDetails(id)
+      .then(alert => {
+        if (active) setSelected(alert);
+      })
+      .catch(err => {
+        if (active && alertDetailLoad.current.id === id) {
+          alertDetailLoad.current.failed = true;
+          setSelected(null);
+          toast(err instanceof Error ? err.message : "Could not load this alert.");
+        }
+      })
+      .finally(() => {
+        if (alertDetailLoad.current.id === id) {
+          alertDetailLoad.current.pending = false;
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [params, alerts, selected?.id, toast]);
 
   const matchingAlerts = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -462,13 +538,21 @@ export default function Alerts({ onOpenPalette }) {
     });
   }, [alerts, fromDateFilter, query, severityFilter, sourceFilter, statusFilter, toDateFilter]);
 
-  const shown = useMemo(() => groupDuplicateAlerts(matchingAlerts).map(group => ({
-    ...group.alert,
-    occurrenceCount: group.events.length,
-    firstSeen: group.events[group.events.length - 1]?.time || group.alert.time
-  })), [matchingAlerts]);
+  const shown = useMemo(
+    () => groupDuplicateAlerts(matchingAlerts)
+      .map(group => toGroupedAlert(group))
+      .filter(alert => toolingFilter === "all" || getToolingStatus(alert) === toolingFilter),
+    [matchingAlerts, toolingFilter]
+  );
 
   const alertGroups = useMemo(() => groupDuplicateAlerts(alerts), [alerts]);
+  const toolingCounts = useMemo(() => {
+    const counts = { named: 0, client: 0, behavior: 0 };
+    for (const group of alertGroups) {
+      counts[getToolingStatus(toGroupedAlert(group))] += 1;
+    }
+    return counts;
+  }, [alertGroups]);
   const counts = useMemo(() => ({
     open: alertGroups.filter(group => group.alert.status !== "closed").length,
     critical: alertGroups.filter(group => group.alert.severity === "critical" && group.alert.status !== "closed").length,
@@ -488,7 +572,7 @@ export default function Alerts({ onOpenPalette }) {
     if (!selected) return [];
     const selectedTime = Date.parse(selected.time || "");
     if (!Number.isFinite(selectedTime)) return [];
-    const selectedGroup = alertGroups.find(group => group.alert.id === selected.id);
+    const selectedGroup = alertGroups.find(group => group.events.some(item => item.id === selected.id));
     const selectedIds = new Set(selectedGroup?.events.map(item => item.id) || [selected.id]);
     const normalize = value => String(value || "").trim().toLowerCase();
     return alerts.flatMap(candidate => {
@@ -613,8 +697,11 @@ export default function Alerts({ onOpenPalette }) {
 
   function openCreateCaseDialogForAlert(alert) {
     if (!alert || alert.caseId || alert.synthetic && !includeSynthetic) return;
-    setCaseAlertIdsDraft([alert.id]);
-    configureCaseDraft([alert]);
+    const groupedIds = new Set(alert.groupedAlertIds || [alert.id]);
+    const groupedAlerts = alerts.filter(candidate => groupedIds.has(candidate.id) && !candidate.caseId);
+    if (!groupedAlerts.length) return;
+    setCaseAlertIdsDraft(groupedAlerts.map(candidate => candidate.id));
+    configureCaseDraft(groupedAlerts);
   }
 
   async function createCaseFromSelection() {
@@ -670,6 +757,32 @@ export default function Alerts({ onOpenPalette }) {
       toast("Analyst feedback was not saved.", { severity: "error" });
     } finally {
       setSavingFeedback(false);
+    }
+  }
+
+  async function reportToolAttribution(id, reportedTool) {
+    setSavingToolAttribution(true);
+    setToolAttributionError("");
+    try {
+      const report = await api.reportToolAttribution(id, {
+        reported_tool: reportedTool.trim()
+      });
+      const alertId = String(id);
+      setAlerts(previous => previous.map(alert => (
+        alert.id === alertId
+          ? { ...alert, reportedToolAttribution: report }
+          : alert
+      )));
+      setSelected(previous => previous?.id === alertId
+        ? { ...previous, reportedToolAttribution: report }
+        : previous);
+      toast(`${report.reported_tool} saved as user-reported and unverified.`, { severity: "success" });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not save the tool attribution report.";
+      setToolAttributionError(message);
+      toast("Tool attribution report was not saved.", { severity: "error" });
+    } finally {
+      setSavingToolAttribution(false);
     }
   }
 
@@ -730,6 +843,78 @@ export default function Alerts({ onOpenPalette }) {
         </>}
       </Paper>
 
+      <Paper sx={{ p: 1.4, mb: 2, borderRadius: "12px", background: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
+        <Box sx={{ mb: 1 }}>
+          <Typography sx={{ fontSize: 12.5, fontWeight: 750 }}>Sysmon correlation coverage · last 24 hours</Typography>
+          <Typography sx={{ mt: 0.25, fontSize: 10.5, color: colors.textFaint }}>
+            Event ID 3 is network telemetry; Event ID 1 is process creation. Web-alert match rates use eligible non-synthetic alerts and require the same endpoint, client IP, and a ±30-second window. A match is correlation evidence, not proof of causation.
+          </Typography>
+        </Box>
+        {correlationCoverageError && <InlineAlert severity="warning" sx={{ mb: 1 }}>{correlationCoverageError}</InlineAlert>}
+        {!correlationCoverage && !correlationCoverageError && (
+          <Typography sx={{ fontSize: 10.5, color: colors.textFaint }}>Loading endpoint correlation coverage…</Typography>
+        )}
+        {correlationCoverage && (
+          <>
+            <Box sx={{ overflowX: "auto" }}>
+              <Box role="table" aria-label="Sysmon correlation coverage by endpoint" sx={{ minWidth: 650 }}>
+                <Box role="row" sx={{ display: "grid", gridTemplateColumns: "minmax(190px, 1.5fr) repeat(2, minmax(110px, 0.8fr)) minmax(220px, 1.4fr)", gap: 1, px: 0.8, pb: 0.7, borderBottom: `1px solid ${colors.panelBorder}` }}>
+                  {["Endpoint", "Sysmon Event ID 3", "Sysmon Event ID 1", "Web-alert correlation"].map(label => (
+                    <Typography role="columnheader" key={label} sx={{ fontSize: 9.5, color: colors.textFaint, fontWeight: 700 }}>{label}</Typography>
+                  ))}
+                </Box>
+                {correlationCoverage.endpoints?.map(endpoint => (
+                  <Box
+                    role="row"
+                    key={`${endpoint.agent_id}:${endpoint.hostname}`}
+                    sx={{ display: "grid", gridTemplateColumns: "minmax(190px, 1.5fr) repeat(2, minmax(110px, 0.8fr)) minmax(220px, 1.4fr)", gap: 1, alignItems: "center", px: 0.8, py: 0.85, borderBottom: `1px solid ${colors.panelBorder}` }}
+                  >
+                    <Box role="cell">
+                      <Stack direction="row" gap={0.6} alignItems="center" flexWrap="wrap">
+                        <Typography sx={{ fontSize: 10.5, fontWeight: 700 }}>{endpoint.hostname}</Typography>
+                        <Chip size="small" variant="outlined" color={endpoint.status === "active" ? "success" : "default"} label={endpoint.status} />
+                      </Stack>
+                      {endpoint.agent_id !== endpoint.hostname && (
+                        <Typography sx={{ mt: 0.2, fontSize: 9, color: colors.textFaint, overflowWrap: "anywhere" }}>{endpoint.agent_id}</Typography>
+                      )}
+                    </Box>
+                    <Box role="cell">
+                      <Chip size="small" variant={endpoint.sysmon_network_events ? "outlined" : "filled"} color={endpoint.sysmon_network_events ? "success" : "default"} label={`${endpoint.sysmon_network_events} observed`} />
+                    </Box>
+                    <Box role="cell">
+                      <Chip size="small" variant={endpoint.sysmon_process_events ? "outlined" : "filled"} color={endpoint.sysmon_process_events ? "success" : "default"} label={`${endpoint.sysmon_process_events} observed`} />
+                    </Box>
+                    <Box role="cell">
+                      <Typography sx={{ fontSize: 10.5, color: colors.textDim }}>
+                        {endpoint.eligible_web_alerts
+                          ? `${endpoint.correlated_web_alerts}/${endpoint.eligible_web_alerts} matched · ${endpoint.correlation_rate_percent}%`
+                          : "No eligible web alerts"}
+                      </Typography>
+                      <Typography sx={{ mt: 0.2, fontSize: 9.5, color: colors.textFaint }}>
+                        {endpoint.web_alerts} web alerts · {endpoint.process_correlated_web_alerts} joined to Event ID 1
+                      </Typography>
+                    </Box>
+                  </Box>
+                ))}
+                {!correlationCoverage.endpoints?.length && (
+                  <Typography sx={{ px: 0.8, py: 1, fontSize: 10.5, color: colors.textFaint }}>
+                    No registered endpoints or recent telemetry in this window.
+                  </Typography>
+                )}
+              </Box>
+            </Box>
+            <Typography sx={{ mt: 0.8, fontSize: 9.5, color: colors.textFaint }}>
+              Counts and rates are based on retained 24-hour samples{correlationCoverage.generated_at ? ` · updated ${new Date(correlationCoverage.generated_at).toLocaleTimeString()}` : ""}.
+            </Typography>
+            {correlationCoverage.sample?.truncated && (
+              <InlineAlert severity="warning" sx={{ mt: 0.8, py: 0, "& .MuiAlert-message": { fontSize: 10 } }}>
+                The 24-hour telemetry or alert sample reached its query limit; counts and correlation rates may be incomplete.
+              </InlineAlert>
+            )}
+          </>
+        )}
+      </Paper>
+
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(4, minmax(0, 1fr))" }, gap: 1.2, mb: 2 }}>
         <QueueMetric label="Open alert groups" value={counts.open} color={colors.accent} />
         <QueueMetric label="Open critical groups" value={counts.critical} color={colors.crit} />
@@ -737,11 +922,47 @@ export default function Alerts({ onOpenPalette }) {
         <QueueMetric label="Closed groups" value={counts.closed} color={colors.textDim} />
       </Box>
 
+      <Paper sx={{ p: 1.3, mb: 2, borderRadius: "12px", background: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
+        <Stack direction={{ xs: "column", md: "row" }} gap={1} alignItems={{ md: "center" }} justifyContent="space-between">
+          <Box>
+            <Typography sx={{ fontSize: 11.5, fontWeight: 750 }}>Tooling attribution coverage</Typography>
+            <Typography sx={{ mt: 0.2, fontSize: 10, color: colors.textFaint }}>
+              Counts use the loaded alert groups. A client fingerprint is not a named attack tool.
+            </Typography>
+          </Box>
+          <Stack direction="row" gap={0.7} flexWrap="wrap">
+            <Chip
+              size="small"
+              clickable
+              color="warning"
+              variant={toolingFilter === "named" ? "filled" : "outlined"}
+              label={`Named tool · ${toolingCounts.named}`}
+              onClick={() => setFilter("tooling", toolingFilter === "named" ? "all" : "named")}
+            />
+            <Chip
+              size="small"
+              clickable
+              color="info"
+              variant={toolingFilter === "client" ? "filled" : "outlined"}
+              label={`Client only · ${toolingCounts.client}`}
+              onClick={() => setFilter("tooling", toolingFilter === "client" ? "all" : "client")}
+            />
+            <Chip
+              size="small"
+              clickable
+              variant={toolingFilter === "behavior" ? "filled" : "outlined"}
+              label={`Behavior only · ${toolingCounts.behavior}`}
+              onClick={() => setFilter("tooling", toolingFilter === "behavior" ? "all" : "behavior")}
+            />
+          </Stack>
+        </Stack>
+      </Paper>
+
       <SignalOverview alerts={alerts} connected={connected} updatedAt={updatedAt} />
 
       <Paper sx={{ p: { xs: 1.5, sm: 2.2 }, borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
         <InlineAlert severity="info" sx={{ mb: 1.5 }}>
-          These are rule matches, not confirmed attacks or every collected log. The attack type is derived from the rule and event evidence; verify it against the raw event before attributing an attack. "Unknown source" means no source IP was recorded; it does not by itself mean the activity is malicious. Raw events remain available in Search (SIEM).
+          These are rule matches, not confirmed attacks or every collected log. The attack type is derived from the rule and event evidence; verify it against the raw event before attributing an attack. The observed source IP is the address recorded by the sensor, not necessarily the attacker's device when NAT, VPNs, or proxies are involved. "Unknown source" means no source IP was recorded; it does not by itself mean the activity is malicious. Raw events remain available in Search (SIEM).
         </InlineAlert>
         <Tabs
           value={sourceFilter}
@@ -780,6 +1001,12 @@ export default function Alerts({ onOpenPalette }) {
             </TextField>
             <TextField select size="small" label="Status" value={statusFilter} onChange={event => setFilter("status", event.target.value)} sx={{ minWidth: 165 }}>
               {STATUSES.map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value === "all" ? "All statuses" : value}</MenuItem>)}
+            </TextField>
+            <TextField select size="small" label="Tooling" value={toolingFilter} onChange={event => setFilter("tooling", event.target.value)} sx={{ minWidth: 175 }}>
+              <MenuItem value="all">All attribution states</MenuItem>
+              <MenuItem value="named">Named tool signature ({toolingCounts.named})</MenuItem>
+              <MenuItem value="client">Client fingerprint only ({toolingCounts.client})</MenuItem>
+              <MenuItem value="behavior">Behavior only ({toolingCounts.behavior})</MenuItem>
             </TextField>
             <FormControlLabel
               control={(
@@ -829,7 +1056,7 @@ export default function Alerts({ onOpenPalette }) {
 
         <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ pb: 1.2 }}>
           <Typography sx={{ color: colors.textDim, fontSize: 12.5 }}>
-            Showing {shown.length} alert groups from {matchingAlerts.length} matching events ({alerts.length} recent events loaded)
+            Showing {shown.length} alert groups from {shown.reduce((total, alert) => total + alert.occurrenceCount, 0)} matching events ({alerts.length} recent events loaded)
           </Typography>
           {loading && <CircularProgress size={16} />}
         </Stack>
@@ -857,13 +1084,16 @@ export default function Alerts({ onOpenPalette }) {
         feedback={feedback}
         feedbackReason={feedbackReason}
         feedbackError={feedbackError}
+        toolAttributionError={toolAttributionError}
         saving={savingStatus}
         savingCase={savingCase}
         creatingCase={creatingCase}
         savingFeedback={savingFeedback}
+        savingToolAttribution={savingToolAttribution}
         relatedAlerts={relatedAlerts}
         onFeedbackReasonChange={setFeedbackReason}
         onFeedback={submitFeedback}
+        onReportToolAttribution={reportToolAttribution}
         onCaseChange={updateCaseLink}
         onCreateCase={openCreateCaseDialogForAlert}
         onOpenRelatedAlert={alert => {

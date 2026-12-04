@@ -21,7 +21,7 @@ rule is a claim; test-referenced coverage is not independent validation.
 | ATT&CK v14.1 catalog | 625 techniques |
 | Not applicable / out of scope | 80 |
 | In scope | 545 |
-| Loaded runtime rule IDs | 765 (765 mapped to valid techniques; 0 unmapped) |
+| Loaded runtime rule IDs | 766 (766 mapped to valid techniques; 0 unmapped) |
 | Rule-mapped techniques (claimed) | 540 / 545 (99.1%) |
 | Test-referenced (rule + named test + compatible configured telemetry) | 492 / 545 (90.3%) |
 | Independently validated by reviewed evaluation | 0 / 545 |
@@ -70,7 +70,7 @@ snapshot above for current ATT&CK coverage counts.
 | Rules runnable in checked-in profiles | Default 436; Windows lab 248; Linux 55 | That those profiles are deployed or receiving complete events |
 
 These historical values use a different snapshot from the current runtime
-summary. The merged validator catalog contains 715 curated Sigma YAML files
+summary. The merged validator catalog contains 716 curated Sigma YAML files
 and 52 converted rules, with zero validation errors. Profile-runnable counts
 describe checked-in collector configurations and are separate from runtime
 ATT&CK coverage.
@@ -88,7 +88,7 @@ historical baseline figures for comparison and are not current exports.
 | **P1** | Production performance SLOs are unverified | No representative sustained 5,000 EPS, p99 <50 ms, <2 GB worker RSS, or <5-second end-to-end alert-delivery test has been run. Existing metrics are process-local; correlation-state memory is a shallow estimate. | Run a production-like multi-worker Redis Streams-to-alert load test; report throughput, p50/p95/p99 end-to-end latency, worker RSS, delivery time, loss/retry behavior, and test configuration. Gate SLO claims on repeatable results. |
 | **P1** | Collector identity and synthetic provenance are not independently verified | Ingestion uses a shared `SIEM_KEY`; `agent-id`, hostname, and any supplied `synthetic` flag come from the request. They are not cryptographically bound to a specific endpoint identity. This is suitable only for controlled dev/test use with trusted network access, not strong production attribution. | Introduce per-agent credentials or mutual TLS and bind credentials to allowed agent/hostname identities. Make synthetic classification server-controlled or cryptographically attested; test that identity or classification cannot be spoofed. |
 | **P1** | Correlation is not shared or durable across workers | Correlation state is process-local, requires consistent host-to-worker affinity, and is lost on restart. Bounded caches may evict deduplication signatures. Cross-worker or restart-spanning sequences are therefore not guaranteed. | Demonstrate correct host affinity or shared/durable state under multi-worker routing, restart, late-event, and capacity-pressure tests; document duplicate and recovery behavior. |
-| **P1** | Collector coverage and rule maturity need deployment review | The validator finds 715 curated Sigma YAML files and 52 converted rules with no validation errors; 686/257/55/20/14/5/3/1 are runnable in the default, Windows lab, Linux, NDR, cloud, YARA, Windows ETW, and threat-intel profiles. Runnable means profile compatibility, not deployment. The curated pack remains `experimental` or `testing`; Linux process auditing is high-volume and may record command arguments. | Map each production environment to installed collectors and required fields; validate representative events; promote rules only after reviewed positive/negative and benign-baseline results. |
+| **P1** | Collector coverage and rule maturity need deployment review | The validator finds 716 curated Sigma YAML files and 52 converted rules with no validation errors; 686/257/55/20/14/5/3/1 are runnable in the default, Windows lab, Linux, NDR, cloud, YARA, Windows ETW, and threat-intel profiles. Runnable means profile compatibility, not deployment. The curated pack remains `experimental` or `testing`; Linux process auditing is high-volume and may record command arguments. | Map each production environment to installed collectors and required fields; validate representative events; promote rules only after reviewed positive/negative and benign-baseline results. |
 | **P1** | No measured prevalence or false-positive tuning baseline | No production baseline supports data-driven ranking by source prevalence, alerts per host/day, or false-positive rate. Zero-hit rules may mean absent telemetry, unavailable fields, or quiet behavior. | Collect a reviewed baseline by environment and source; publish sample windows and denominators; investigate zero-hit and noisy rules before tuning. |
 | **P2** | Source health alerts are based on bounded event samples, not collector heartbeats | Since this register's evidence snapshot, a scheduled monitor was added to evaluate up to 10,000 non-synthetic events from the preceding 24 hours and record stale, silent, degraded, and recovered transitions. It cannot prove collector process health or reliably classify a source absent from a truncated sample. | Configure only deployed sources; test stale, missing required fields, sample truncation, and recovery. Add direct collector heartbeats if endpoint-level liveness is required. |
 | **P2** | Threat-intelligence refresh and quotas are not fleet-wide | Feed synchronization is operator-triggered. AbuseIPDB is manual; its in-memory per-analyst rate limit is per worker, not deployment-wide. Provider interactions are mocked in tests. | Add an explicitly operated schedule/health process if required, shared quotas across workers, and mocked plus controlled provider contract tests; preserve local-first matching, audit, and approval boundaries. |
@@ -114,7 +114,7 @@ replace existing response-action approval controls.
    Navigator output, and the gap CSV from the runtime catalog when rules or
    telemetry mappings change. Keep claimed, test-referenced, and independently
    evaluated coverage distinct. Keep rule-bearing techniques linked to named
-   positive/negative tests, review the 236 partial entries for compatible
+   positive/negative tests, review the 48 partial entries for compatible
    telemetry gaps, and validate the remaining gap and four telemetry-only
    techniques without adding unsupported coverage claims.
 2. **Prove telemetry before expanding claims.** Inventory deployed sources by

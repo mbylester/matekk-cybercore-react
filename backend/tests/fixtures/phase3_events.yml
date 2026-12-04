@@ -11823,3 +11823,21 @@ events:
       SubjectUserName: LAB\analyst
 
       '
+  phase3.6200.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    event_type: modsec_waf_alert
+    log: MODSEC_WAF_ALERT runtime_tamper=true rules=942100,942490 msg=SQL Injection Attack Detected via libinjection
+  phase3.6200.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    event_type: modsec_waf_alert
+    log: MODSEC_WAF_ALERT runtime_tamper=true rules=941100,930120 msg=XSS and URI restriction alert

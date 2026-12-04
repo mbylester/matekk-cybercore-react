@@ -1,0 +1,43 @@
+title: ModSecurity SQL Injection Attack Detected
+id: 62000000-0000-4000-8000-000000006200
+rule_id: 6200
+description: Detects ModSecurity/OWASP CRS alerts associated with SQL injection attacks, including CRS 942xxx rule IDs.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://owasp.org/www-project-modsecurity-core-rule-set/
+- https://attack.mitre.org/techniques/T1190/
+falsepositives:
+- Legitimate application text containing SQL keywords may trigger if ModSecurity rule 942xxx is misconfigured.
+tags:
+- attack.t1190
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_modsec:
+    log|contains: MODSEC_WAF_ALERT
+  selection_sqli:
+    log|re: '(?i)(942[0-9]{3}|sql\s*[- ]?injection)'
+  condition: selection_modsec and selection_sqli
+mitre:
+  id: T1190
+  name: Exploit Public-Facing Application
+required_fields:
+- log
+severity_rationale:
+- SQL injection against a public application can enable unauthorized database access or application compromise.
+benign_explanations:
+- Security testing or blocked developer queries should be investigated and allowlisted only with approval.
+tuning:
+- Restrict allowlists to verified test hosts and sources; retain logs for blocked and allowed ModSecurity events.
+known_evasions:
+- Encoding SQL payloads or changing request fields may require additional WAF/deep inspection coverage.
+test_events:
+  positive: phase3.6200.positive
+  negative: phase3.6200.negative
+confidence_rationale: 'High confidence when a ModSecurity alert contains an OWASP CRS 942xxx SQLi rule or SQL-injection message.'

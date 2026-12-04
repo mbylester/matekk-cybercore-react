@@ -192,8 +192,10 @@ docker compose --profile identity up --build -d
 ```
 
 This builds and starts the web frontend, API, PostgreSQL, Redis, and SeaweedFS,
-creates the private evidence bucket, runs migrations, and starts local Keycloak
-for OIDC login. Open **http://localhost:5173** to use the app. The frontend
+creates the private evidence bucket, runs migrations, and starts Keycloak behind
+the local ModSecurity/OWASP CRS WAF for OIDC login. The WAF runs in detection-only
+mode and forwards SQLi detections as non-synthetic CyberCore alerts. Open
+**http://localhost:5173** to use the app. The frontend
 container serves the optimized React build and forwards `/api` requests to the
 API container, so the browser does not need to reach the API container directly.
 The API is also available on port 8001 on this workstation; PostgreSQL uses host
@@ -239,6 +241,7 @@ To start the optional local Keycloak identity provider, follow
 [Keycloak local setup](docs/KEYCLOAK_LOCAL_SETUP.md). It is isolated behind the
 `identity` Compose profile. The frontend uses OIDC/PKCE and FastAPI validates
 Keycloak RS256 tokens and analyst/admin roles when this profile is configured.
+The optional ModSecurity WAF sits in front of the local identity provider.
 
 ### Production build
 

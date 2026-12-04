@@ -45,10 +45,64 @@ services:
       - .env.keycloak
     environment:
       KC_HEALTH_ENABLED: "true"
-    ports: ["127.0.0.1:8081:8080"]
     volumes:
       - keycloakdata:/opt/keycloak/data
       - ./keycloak/realms:/opt/keycloak/data/import:ro
+
+  waf-audit-init:
+    image: alpine:3.23
+    profiles: ["identity"]
+    restart: "no"
+    command: ["sh", "-c", "chown 101:101 /var/log/modsecurity && chmod 0750 /var/log/modsecurity"]
+    volumes:
+      - waf_audit:/var/log/modsecurity
+
+  keycloak-waf:
+    image: owasp/modsecurity-crs:4.25.2-nginx-202611300311-lts@sha256:39d4a4efbba75bcab738048b1a3c4bf6253f9bf69dda5b704c9ef91b16ec7962
+    profiles: ["identity"]
+    restart: unless-stopped
+    environment:
+      SERVER_NAME: localhost
+      BACKEND: http://keycloak:8080
+      PORT: "8080"
+      PROXY_HOST_HEADER: "$$http_host"
+      NGINX_X_FORWARDED_PORT: "8081"
+      MODSEC_RULE_ENGINE: DetectionOnly
+      MODSEC_AUDIT_ENGINE: RelevantOnly
+      MODSEC_AUDIT_LOG: /var/log/modsecurity/audit.json
+      MODSEC_AUDIT_LOG_FORMAT: JSON
+      MODSEC_AUDIT_LOG_TYPE: Serial
+      MODSEC_AUDIT_LOG_PARTS: ABHZ
+      BLOCKING_PARANOIA: "1"
+    ports: ["127.0.0.1:8081:8080"]
+    volumes:
+      - waf_audit:/var/log/modsecurity
+    depends_on:
+      keycloak:
+        condition: service_started
+      waf-audit-init:
+        condition: service_completed_successfully
+
+  waf-event-forwarder:
+    build:
+      context: ./backend/lab/waf-forwarder
+      dockerfile: Dockerfile
+    profiles: ["identity"]
+    restart: unless-stopped
+    user: "101:101"
+    environment:
+      AUDIT_LOG_PATH: /var/log/modsecurity/audit.json
+      SIEM_URL: http://api:8000/api/events/fluent-bit
+      SIEM_KEY: test-api-key
+      AGENT_ID: keycloak-waf
+      HOSTNAME: keycloak-waf
+    volumes:
+      - waf_audit:/var/log/modsecurity:ro
+    depends_on:
+      api:
+        condition: service_healthy
+      keycloak-waf:
+        condition: service_started
 
   opensearch:
     image: opensearchproject/opensearch:2.17.0
@@ -146,6 +200,16 @@ services:
       - ./collector/fluent-bit-linux.yaml:/collector/fluent-bit-linux.yaml:ro
       - ./collector/fluent-bit-windows-filters.yaml:/collector/fluent-bit-windows-filters.yaml:ro
       - ./collector/fluent-bit-delivery.yaml:/collector/fluent-bit-delivery.yaml:ro
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).read()"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     depends_on:
       postgres:
         condition: service_healthy
@@ -171,7 +235,7 @@ services:
     ports: ["127.0.0.1:${FRONTEND_PORT:-5173}:80"]
     depends_on:
       api:
-        condition: service_started
+        condition: service_healthy
 
   fluent-bit-linux:
     image: cr.fluentbit.io/fluent/fluent-bit:3.2.10
@@ -234,11 +298,26 @@ services:
     volumes:
       - ./collector/fluent-bit-validation.yaml:/fluent-bit/etc/fluent-bit-validation.yaml:ro
       - fluentbitvalidationstorage:/var/lib/fluent-bit
+  web-lab:
+    build:
+      context: ./backend/lab/web-lab
+      dockerfile: Dockerfile
+    restart: "unless-stopped"
+    environment:
+      SIEM_URL: http://api:8000/api/events/fluent-bit
+      SIEM_KEY: test-api-key
+      AGENT_ID: web-lab
+      HOSTNAME: web-lab
+    ports: ["127.0.0.1:4180:8080"]
+    depends_on:
+      api:
+        condition: service_healthy
 
 volumes:
   pgdata:
   redisdata:
   keycloakdata:
+  waf_audit:
   osdata:
   seaweeddata:
   fluentbitstorage:

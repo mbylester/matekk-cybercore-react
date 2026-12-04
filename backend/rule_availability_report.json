@@ -25436,6 +25436,43 @@
       "cannot_run_reason": null
     },
     {
+      "file": "app/rules/sigma/phase3/initial_access/6200_modsecurity_sql_injection.yml",
+      "rule_id": 6200,
+      "title": "ModSecurity SQL Injection Attack Detected",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
       "file": "app/rules/sigma/phase3/resource_development/6123_acquire_malvertising.yml",
       "rule_id": 6123,
       "title": "Brand Malvertising Campaign Indicator",
@@ -31146,7 +31183,7 @@
   ],
   "errors": [],
   "summary": {
-    "total": 767,
+    "total": 768,
     "errors": 0,
     "converted": 52,
     "converted_by_runtime": {
@@ -31158,7 +31195,7 @@
       "heartbeat": 1,
       "threat_intel": 1
     },
-    "runnable_default": 686,
+    "runnable_default": 687,
     "runnable_lab": 257,
     "runnable_linux": 55,
     "runnable_ndr": 20,

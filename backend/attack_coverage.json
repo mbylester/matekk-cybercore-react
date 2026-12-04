@@ -7377,6 +7377,15 @@
       ]
     },
     {
+      "id": 6200,
+      "name": "ModSecurity SQL Injection Attack Detected",
+      "mitre": "T1190",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
       "id": 9201,
       "name": "Office execution followed by download and scheduled task",
       "mitre": "T1053.005",
@@ -8086,10 +8095,10 @@
     }
   ],
   "summary": {
-    "total_rules": 765,
+    "total_rules": 766,
     "unique_techniques": 620,
     "total_techniques": 625,
-    "mapped_rules": 765,
+    "mapped_rules": 766,
     "unmapped_rules": 0,
     "invalid_mappings": [],
     "covered": 492,

@@ -62,14 +62,14 @@ not applicable.
 | ATT&CK catalog techniques | 625 |
 | Not applicable / out of scope | 80 |
 | In-scope techniques | 545 |
-| Exported runtime rule IDs mapped to valid v14.1 techniques | 765 |
+| Exported runtime rule IDs mapped to valid v14.1 techniques | 766 |
 | Exported rules without a valid mapping | 0 |
 | Rule-mapped techniques (claimed) | 540 / 545 |
 | Test-referenced: rule + named test + compatible configured telemetry | 492 / 545 |
 | Independently validated by a reviewed evaluation run | 0 / 545 |
 | In-scope techniques marked telemetry-unassessed | 0 |
 | Rule-bearing techniques without named test references | 0 |
-| Validator inventory | 767 total: 715 curated Sigma YAML + 52 converted; 0 errors |
+| Validator inventory | 768 total: 716 curated Sigma YAML + 52 converted; 0 errors |
 | Runnable checked-in profiles | Default 686; Windows lab 257; Linux 55; NDR 20; cloud 14; YARA 5; Windows ETW 3; threat intel 1 |
 
 Rule-mapped means at least one valid ATT&CK rule mapping. Test-referenced means
@@ -126,7 +126,7 @@ latency. Current state caps and process-local metrics are documented in
 
 Focused operations tests cover synthetic-event exclusion, source-health
 sampling and missing-field counts, dashboard noisy-rule ranking, feedback
-handling, and evaluation verification. Merge validation passed: 1,171 backend
+handling, and evaluation verification. Merge validation passed: 1,177 backend
 tests passed, 2 were skipped, the frontend production build passed, and the rule
 validator reported zero errors across 767 entries. These are regression and
 catalog-integrity results, not independent evidence of detection efficacy;

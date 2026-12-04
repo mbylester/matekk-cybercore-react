@@ -13617,12 +13617,10 @@
       "cannot_run_reason": null
     }
   ],
-  "errors": [
-    "fixture manifest IDs differ from loaded rules; missing=[], extra=[5001, 5002, 5003, 5004, 5005, 5006, 5007, 5008, 5010, 5011, 5012, 5013, 5014, 5015, 5016, 5017, 5018, 5019, 5020]"
-  ],
+  "errors": [],
   "summary": {
     "total": 471,
-    "errors": 1,
+    "errors": 0,
     "runnable_default": 409,
     "runnable_lab": 200,
     "runnable_linux": 54

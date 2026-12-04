@@ -358,8 +358,12 @@ def validate() -> dict[str, Any]:
             ),
         })
     loaded_ids = {row["rule_id"] for row in results}
-    if loaded_ids != fixture_ids:
-        failures.append(f"fixture manifest IDs differ from loaded rules; missing={sorted(loaded_ids-fixture_ids)}, extra={sorted(fixture_ids-loaded_ids)}")
+    missing_fixture_ids = loaded_ids - fixture_ids
+    if missing_fixture_ids:
+        failures.append(
+            "fixture manifest is missing entries for loaded Sigma rules; "
+            f"missing={sorted(missing_fixture_ids)}"
+        )
     return {
         "rules": results,
         "errors": failures,

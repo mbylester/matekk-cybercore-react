@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-03",
-  "attack_version": "14",
+  "generated_at": "2026-12-04",
+  "attack_version": "14.1",
   "domain": "enterprise-attack",
   "description": "Rule mappings from the live rule catalog. Coverage state also requires referenced tests and configured collector telemetry.",
   "rules": [
@@ -8242,30 +8242,30 @@
     "mapped_rules": 773,
     "unmapped_rules": 2,
     "invalid_mappings": [],
-    "covered": 441,
+    "covered": 497,
     "telemetry_only": 0,
     "neither": 0,
     "claimed_covered": 545,
-    "test_referenced_covered": 441,
-    "validated_covered": 441,
+    "test_referenced_covered": 497,
+    "validated_covered": 497,
     "attack_validated": 0,
     "independently_validated_covered": 0,
     "out_of_scope": 80,
     "by_state": {
       "neither": 0,
       "telemetry_only": 0,
-      "rule_without_test": 2,
-      "partial": 102,
-      "covered": 441,
+      "rule_without_test": 0,
+      "partial": 48,
+      "covered": 497,
       "telemetry_unassessed": 0,
       "not_applicable": 80
     },
     "by_status": {
-      "fully_covered": 441,
-      "partial": 102,
+      "fully_covered": 497,
+      "partial": 48,
       "rule_only": 0,
       "telemetry_only": 0,
-      "test_missing": 2,
+      "test_missing": 0,
       "gap": 0,
       "not_applicable": 80
     },
@@ -8275,40 +8275,40 @@
         "out_of_scope": 0,
         "in_scope_total": 37,
         "claimed_covered": 37,
-        "test_referenced_covered": 29,
-        "test_referenced_percentage": 78.4,
-        "validated_covered": 29,
-        "fully_covered_percentage": 78.4
+        "test_referenced_covered": 31,
+        "test_referenced_percentage": 83.8,
+        "validated_covered": 31,
+        "fully_covered_percentage": 83.8
       },
       "command-and-control": {
         "total": 40,
         "out_of_scope": 0,
         "in_scope_total": 40,
         "claimed_covered": 40,
-        "test_referenced_covered": 39,
-        "test_referenced_percentage": 97.5,
-        "validated_covered": 39,
-        "fully_covered_percentage": 97.5
+        "test_referenced_covered": 40,
+        "test_referenced_percentage": 100.0,
+        "validated_covered": 40,
+        "fully_covered_percentage": 100.0
       },
       "credential-access": {
         "total": 64,
         "out_of_scope": 0,
         "in_scope_total": 64,
         "claimed_covered": 64,
-        "test_referenced_covered": 54,
-        "test_referenced_percentage": 84.4,
-        "validated_covered": 54,
-        "fully_covered_percentage": 84.4
+        "test_referenced_covered": 56,
+        "test_referenced_percentage": 87.5,
+        "validated_covered": 56,
+        "fully_covered_percentage": 87.5
       },
       "defense-evasion": {
         "total": 191,
         "out_of_scope": 0,
         "in_scope_total": 191,
         "claimed_covered": 191,
-        "test_referenced_covered": 154,
-        "test_referenced_percentage": 80.6,
-        "validated_covered": 154,
-        "fully_covered_percentage": 80.6
+        "test_referenced_covered": 174,
+        "test_referenced_percentage": 91.1,
+        "validated_covered": 174,
+        "fully_covered_percentage": 91.1
       },
       "discovery": {
         "total": 46,
@@ -8335,30 +8335,30 @@
         "out_of_scope": 0,
         "in_scope_total": 19,
         "claimed_covered": 19,
-        "test_referenced_covered": 18,
-        "test_referenced_percentage": 94.7,
-        "validated_covered": 18,
-        "fully_covered_percentage": 94.7
+        "test_referenced_covered": 19,
+        "test_referenced_percentage": 100.0,
+        "validated_covered": 19,
+        "fully_covered_percentage": 100.0
       },
       "impact": {
         "total": 27,
         "out_of_scope": 0,
         "in_scope_total": 27,
         "claimed_covered": 27,
-        "test_referenced_covered": 23,
-        "test_referenced_percentage": 85.2,
-        "validated_covered": 23,
-        "fully_covered_percentage": 85.2
+        "test_referenced_covered": 26,
+        "test_referenced_percentage": 96.3,
+        "validated_covered": 26,
+        "fully_covered_percentage": 96.3
       },
       "initial-access": {
         "total": 21,
         "out_of_scope": 0,
         "in_scope_total": 21,
         "claimed_covered": 21,
-        "test_referenced_covered": 15,
-        "test_referenced_percentage": 71.4,
-        "validated_covered": 15,
-        "fully_covered_percentage": 71.4
+        "test_referenced_covered": 20,
+        "test_referenced_percentage": 95.2,
+        "validated_covered": 20,
+        "fully_covered_percentage": 95.2
       },
       "lateral-movement": {
         "total": 23,
@@ -8375,30 +8375,30 @@
         "out_of_scope": 0,
         "in_scope_total": 115,
         "claimed_covered": 115,
-        "test_referenced_covered": 66,
-        "test_referenced_percentage": 57.4,
-        "validated_covered": 66,
-        "fully_covered_percentage": 57.4
+        "test_referenced_covered": 101,
+        "test_referenced_percentage": 87.8,
+        "validated_covered": 101,
+        "fully_covered_percentage": 87.8
       },
       "privilege-escalation": {
         "total": 104,
         "out_of_scope": 0,
         "in_scope_total": 104,
         "claimed_covered": 104,
-        "test_referenced_covered": 58,
-        "test_referenced_percentage": 55.8,
-        "validated_covered": 58,
-        "fully_covered_percentage": 55.8
+        "test_referenced_covered": 87,
+        "test_referenced_percentage": 83.7,
+        "validated_covered": 87,
+        "fully_covered_percentage": 83.7
       },
       "reconnaissance": {
         "total": 44,
         "out_of_scope": 35,
         "in_scope_total": 9,
         "claimed_covered": 9,
-        "test_referenced_covered": 4,
-        "test_referenced_percentage": 44.4,
-        "validated_covered": 4,
-        "fully_covered_percentage": 44.4
+        "test_referenced_covered": 8,
+        "test_referenced_percentage": 88.9,
+        "validated_covered": 8,
+        "fully_covered_percentage": 88.9
       },
       "resource-development": {
         "total": 45,

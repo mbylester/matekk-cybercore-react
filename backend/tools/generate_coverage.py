@@ -11,7 +11,7 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
-from app.services.mitre_coverage import ATTACK_VERSION, get_mitre_coverage
+from app.services.mitre_coverage import ATTACK_RELEASE, ATTACK_VERSION, get_mitre_coverage
 GAP_CSV_COLUMNS = (
     "technique_id",
     "name",
@@ -179,7 +179,7 @@ def build_coverage_artifacts() -> tuple[dict[str, Any], dict[str, Any]]:
 
     matrix = {
         "generated_at": datetime.now(timezone.utc).date().isoformat(),
-        "attack_version": ATTACK_VERSION,
+        "attack_version": ATTACK_RELEASE,
         "domain": "enterprise-attack",
         "description": (
             "Rule mappings from the live rule catalog. Coverage state also "
@@ -207,7 +207,8 @@ def main() -> None:
             json.dumps(artifact, indent=2) + "\n", encoding="utf-8"
         )
     gap_csv_path = BACKEND_ROOT.parent / "docs" / "attack-coverage-after.csv"
-    gap_csv_path.write_text(build_gap_csv(get_mitre_coverage()), encoding="utf-8-sig")
+    with gap_csv_path.open("w", encoding="utf-8-sig", newline="") as gap_csv_file:
+        gap_csv_file.write(build_gap_csv(get_mitre_coverage()))
     print(
         f"generated {matrix['summary']['total_rules']} rules across "
         f"{matrix['summary']['unique_techniques']} techniques"

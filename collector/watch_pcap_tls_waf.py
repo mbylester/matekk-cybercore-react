@@ -155,11 +155,49 @@ def poll_docker_container(container_name: str, since_sec: int, hostname: str) ->
     return events
 
 
+def stream_modsec_lines(lines: Any, hostname: str, send_fn: Any) -> int:
+    shipped = 0
+    for line in lines:
+        ev = parse_modsec_line(line, hostname=hostname)
+        if ev:
+            send_fn([ev])
+            shipped += 1
+    return shipped
+
+
+def follow_docker_container(
+    container_name: str, hostname: str, ingest_url: str, api_key: str
+) -> None:
+    def _send(batch: list[dict[str, Any]]) -> None:
+        try:
+            status = post_events(batch, ingest_url, api_key)
+            print(f"Posted {len(batch)} ModSecurity/TLS alerts -> HTTP {status}")
+        except Exception as exc:  # noqa: BLE001
+            print(f"[warn] WAF post failed: {exc}")
+
+    while True:
+        try:
+            proc = subprocess.Popen(
+                ["docker", "logs", "-f", "--since", "0s", container_name],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                bufsize=1,
+            )
+            if proc.stdout is not None:
+                stream_modsec_lines(proc.stdout, hostname, _send)
+            proc.wait()
+        except (subprocess.SubprocessError, OSError):
+            pass
+        time.sleep(2)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Forward PCAP / mitmproxy / ModSecurity alerts to CyberCore.")
     parser.add_argument("--sample", action="store_true", help="Emit deterministic offline sample events.")
     parser.add_argument("--modsec-container", default="modsec-waf")
     parser.add_argument("--interval", type=int, default=10)
+    parser.add_argument("--follow", action="store_true", help="Stream docker logs -f in real time.")
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--ingest-url", default=DEFAULT_INGEST_URL)
     parser.add_argument("--api-key", default=DEFAULT_API_KEY)
@@ -172,6 +210,10 @@ def main() -> int:
         return 0
 
     host = socket.gethostname()
+    if args.follow and not args.once:
+        follow_docker_container(args.modsec_container, host, args.ingest_url, args.api_key)
+        return 0
+
     while True:
         events = poll_docker_container(args.modsec_container, args.interval + 1, host)
         if events:

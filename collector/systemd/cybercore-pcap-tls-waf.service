@@ -7,7 +7,7 @@ Wants=network-online.target
 Type=simple
 EnvironmentFile=/etc/cybercore/collectors.env
 WorkingDirectory=/opt/cybercore
-ExecStart=/usr/bin/python3 /opt/cybercore/collector/watch_pcap_tls_waf.py
+ExecStart=/usr/bin/python3 /opt/cybercore/collector/watch_pcap_tls_waf.py --follow
 Restart=always
 RestartSec=5
 

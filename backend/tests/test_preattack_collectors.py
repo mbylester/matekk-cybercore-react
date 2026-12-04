@@ -162,3 +162,17 @@ def test_voip_vishing_parser_and_sample_events():
     assert ev is not None
     assert "vishing_initial_access=true" in ev["log"]
     assert len(watch_voip_vishing.sample_events()) == 2
+
+
+def test_stream_modsec_lines_posts_immediately():
+    sent = []
+    lines = [
+        "benign access log line\n",
+        '{"transaction":{"messages":[{"message":"SQLi Detected","details":{"ruleId":"942100"}}]}}\n',
+        "GET /org-chart HTTP/1.1\n",
+    ]
+    count = watch_pcap_tls_waf.stream_modsec_lines(lines, "waf-node", sent.append)
+    assert count == 2
+    assert len(sent) == 2
+    assert "942100" in sent[0][0]["log"]
+    assert "org_roles_scrape=true" in sent[1][0]["log"]

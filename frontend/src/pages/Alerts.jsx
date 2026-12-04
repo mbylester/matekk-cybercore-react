@@ -116,7 +116,7 @@ export default function Alerts({ onOpenPalette }) {
     ? requestedSourceFilter
     : "all";
   const includeSynthetic = params.get("synthetic") === "true";
-  const { connected } = useLiveConnection();
+  const { connected, lastUpdate } = useLiveConnection();
   const toast = useToast();
 
   const load = useCallback(async (showLoading = true) => {
@@ -134,9 +134,13 @@ export default function Alerts({ onOpenPalette }) {
 
   useEffect(() => {
     load();
-    const interval = setInterval(() => load(false), 5000);
+    const interval = setInterval(() => load(false), 1500);
     return () => clearInterval(interval);
   }, [load]);
+
+  useEffect(() => {
+    if (lastUpdate) load(false);
+  }, [lastUpdate, load]);
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has("synthetic")) return undefined;

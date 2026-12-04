@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from ...repositories import database
+from ...repositories import database, operations_repository
 from ...core.oidc import require_admin, require_analyst
 
 router = APIRouter(dependencies=[Depends(require_analyst)])
@@ -446,7 +446,31 @@ def get_stats():
 
 @router.get("/alerts")
 def get_alerts():
-    return [_frontend_alert(alert) for alert in database.get_alerts()]
+    alerts = database.get_alerts()
+    reports = operations_repository.get_reported_tool_attributions(
+        [alert["id"] for alert in alerts]
+    )
+    return [
+        {
+            **_frontend_alert(alert),
+            "reportedToolAttribution": reports.get(str(alert["id"])),
+        }
+        for alert in alerts
+    ]
+
+
+@router.get("/alerts/{alert_id}")
+def get_alert_detail(alert_id: str):
+    alert = database.get_alert(alert_id)
+    if alert is None:
+        raise HTTPException(status_code=404, detail="not found")
+    report = operations_repository.get_reported_tool_attributions([alert_id]).get(
+        str(alert_id)
+    )
+    return {
+        **_frontend_alert(alert),
+        "reportedToolAttribution": report,
+    }
 
 
 @router.patch("/alerts/{alert_id}")

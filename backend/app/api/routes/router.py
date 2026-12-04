@@ -626,7 +626,12 @@ def get_detection_alert(alert_id: str):
     alert = database.get_alert(alert_id)
     if alert is None:
         raise HTTPException(status_code=404, detail="Detection alert not found")
-    return alert
+    report = operations_repository.get_reported_tool_attributions([alert_id]).get(
+        str(alert_id)
+    )
+    if report is None:
+        return alert
+    return {**alert, "reportedToolAttribution": report}
 
 
 @router.get(

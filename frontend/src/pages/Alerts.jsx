@@ -493,9 +493,9 @@ export default function Alerts({ onOpenPalette }) {
 
     let active = true;
     alertDetailLoad.current.pending = true;
-    api.alertDetails(id)
+    detectionAgentApi.alert(id)
       .then(alert => {
-        if (active) setSelected(alert);
+        if (active) setSelected(toAlert(alert));
       })
       .catch(err => {
         if (active && alertDetailLoad.current.id === id) {

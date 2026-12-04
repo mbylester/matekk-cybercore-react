@@ -1180,6 +1180,7 @@ def get_ingested_events_in_window(
             IngestedEvent.hostname == hostname,
             IngestedEvent.event_time >= start_time,
             IngestedEvent.event_time <= end_time,
+            IngestedEvent.synthetic.is_(False),
         )
         .order_by(IngestedEvent.event_time.asc(), IngestedEvent.id.asc())
         .limit(max(1, min(limit, 2000)))
@@ -1213,6 +1214,7 @@ def get_process_creation_events_by_guid(
             IngestedEvent.source_type == "process",
             IngestedEvent.event_time >= start_time,
             IngestedEvent.event_time <= end_time,
+            IngestedEvent.synthetic.is_(False),
             func.lower(func.replace(func.replace(process_guid, "{", ""), "}", "")).in_(
                 normalized_guids
             ),

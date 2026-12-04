@@ -1,0 +1,56 @@
+title: Keylogger hook injection followed by local data staging
+id: 00000000-0000-4000-8000-000000009227
+rule_id: 9227
+description: Correlates Sysmon 7/8 keylogger hook injection and local staging file creation within 20 minutes.
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - MATEKK CyberCore curated detection catalog
+falsepositives:
+  - Administrative automation can produce the same observable behavior.
+tags:
+  - attack.t1056.001
+  - attack.t1074.001
+  - attack.collection
+level: critical
+severity_override: 14
+logsource:
+  product: windows
+  service: security
+  category: process_creation
+detection:
+  selection:
+    log|re: .
+  condition: selection
+mitre:
+  id: T1056.001
+  name: Keylogging
+required_fields:
+  - EventID
+  - Image
+  - ProcessGuid
+  - TargetFilename
+severity_rationale:
+  - Numeric severity 14 is preserved from yaml-correlation-9227.
+benign_explanations:
+  - Approved administrative or maintenance activity can resemble this behavior.
+tuning:
+  - Baseline approved automation and tune allowlists per source identity.
+known_evasions:
+  - Attackers can avoid the observable behavior or use an alternate telemetry source.
+confidence_rationale:
+  - Confidence reflects the preserved source behavior and normalized event context.
+runtime:
+  type: sequence
+  converted_from: yaml_correlation
+  source_id: yaml-correlation-9227
+  mitre:
+    - T1056.001
+    - T1074.001
+  stages:
+    - 5867
+    - 5510
+  within_seconds: 1200
+  group_by: hostname

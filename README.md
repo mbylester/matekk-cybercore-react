@@ -25,14 +25,18 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 ## Documentation
 
 - [Windows Sysmon and Fluent Bit Setup](docs/WINDOWS_SYSMON_FLUENT_BIT_SETUP.md): beginner walkthrough for the Windows collector, what changed, local setup, multi-computer setup, and verification.
+- [Real alert source and endpoint IPs](docs/WINDOWS_ALERT_IPS.md): address extraction, endpoint IP enrichment, and blocked network event collection.
 - [Backend guide](backend-guide.md): setup, migrations, API usage, and current
   limitations, including [Windows Fluent Bit installation and setup](backend-guide.md#install-and-run-the-fluent-bit-collector-windows).
 - [Operations guide](backend/docs/operations.md): evidence storage, monitoring, alerts, retention, and local verification.
+- [Telemetry profiles](docs/TELEMETRY_PROFILES.md): collector profile selection, required event fields, and source availability.
+- [Rule lifecycle](backend/docs/rule_lifecycle.md): status defaults, environment behavior, validation, and promotion requirements.
 - [Unified security platform roadmap](docs/UNIFIED_SECURITY_PLATFORM_ROADMAP.md): approval-gated milestones toward trusted telemetry, validated detections, unified investigations, safe integrations, and production readiness.
 - [Detection capability gap register](docs/detection/DETECTION_GAP_REGISTER.md): current coverage evidence, open gaps, and closure criteria.
 - [Atomic and detection test run](docs/ATOMIC_AND_DETECTION_TEST_RUN.md): batched route/rule test results, the local Atomic Red Team execution, and its validation limits.
 - [MITRE ATT&CK technique detection gap register](docs/detection/MITRE_TECHNIQUE_GAP_REGISTER.md): per-technique evidence gaps and recommended defensive telemetry/tool profiles for the pinned 625-technique ATT&CK v14.1 catalog.
 - [Ingestion contract and JSONL producers](backend-guide.md#fim-and-process-jsonl-inputs): supported event fields, local producer scripts, and recovery limits.
+- [Lab web target](lab/vuln-web/README.md): deliberately vulnerable local web app for Kali practice, web-access telemetry, and detection verification.
 - [Changelog](changelog.md): notable backend and database changes.
 
 ---
@@ -41,14 +45,15 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 
 | Area | Page | What it does |
 |---|---|---|
-| Overview | **Dashboard** | KPI cards (open cases, assigned alerts, MTTD, MTTR), 7-day alert volume, severity donut, threat-level gauge, live operations feed, analyst workload and SLA, top ATT&CK techniques, recent alerts and open cases |
+| Overview | **Dashboard** | Persisted non-synthetic alert volume and severity, current agent/service readiness, rule-backed ATT&CK coverage, observed alert sources and targets, operations quality, recent alerts and case records |
 | Overview | **Threat Map** | Global attack map with animated arcs, top origins, attack types, plus a network topology tab and defense-stack coverage |
 | Investigation | **Alerts** | Filterable PostgreSQL detections with analyst workflow, advanced severity/status/source/host/IP/rule/time filters, structured evidence, investigation exports, and atomic case creation from up to 50 selected alerts |
 | Investigation | **Detection Agents** | PostgreSQL-backed agent status and rule-based detection alerts |
-| Investigation | **Cases** | PostgreSQL-backed cases with status/owner history, linked alerts, notes, evidence references, and Keycloak-attributed audit history |
+| Investigation | **Cases** | PostgreSQL-backed cases with status/owner history, linked alerts, notes, evidence references, Keycloak-attributed audit history, and configurable response SLA escalations |
+| Investigation | **Task Queue** | Cross-case analyst/team queues for investigation tasks, with due-soon and overdue SLA notifications |
 | Investigation | **Search (SIEM)** | Time-bounded literal-text and structured-filter search over retained PostgreSQL events and detection alerts |
 | Intelligence | **MITRE ATT&CK** | Complete Enterprise v14.1 inventory of 625 techniques across 14 tactics, with filters for tactic and rule/test/telemetry evidence; independent evaluation status is shown separately |
-| Intelligence | **Threat Intel** | IOC watchlist (IP, domain, hash, URL) with reputation score, verdict, source, tags, type filter and text search |
+| Intelligence | **Threat Intel** | Persisted analyst/feed indicators (IP, domain, hash, URL) with confidence, verdict, source, tags, type filter and text search; explicit AbuseIPDB and VirusTotal lookups |
 | Intelligence | **Assets & Endpoints** | Reference inventory with an explicitly confirmed shuffle isolation request when configured |
 | System | **Integrations** | Live server configuration status for AbuseIPDB and shuffle |
 | Automation | **SOAR Playbooks** | Playbook cards with trigger, steps, run count, success rate and average time. Run on demand or toggle on and off |
@@ -57,7 +62,7 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 **What is new in v0.6**
 
 - **Global Threat Map:** a dot-matrix world map with animated attack arcs heading to the Manila HQ. Pins are clickable and open Entity 360. Filter by severity, and see top origins and attack types. The geo-IP data is simulated. The previous network topology view is now a second tab.
-- **Richer dashboard:** a security posture banner, KPI trend sparklines with week-over-week deltas, six quick-stat tiles, a mini attack map, kill chain progress, top attackers, most targeted assets, alerts by source, and a 7-day by hour alert heatmap. Everything is clickable.
+- **Dashboard provenance:** charts and alert summaries use the newest 100 persisted, non-synthetic detections; unbacked posture scores, trend deltas, kill-chain counts, and activity heatmaps are not presented as observed data. Source badges distinguish recorded, stale, unavailable, configured, and sample content.
 - **Integrations page:** reports whether the server-side AbuseIPDB and shuffle settings are configured. Other provider cards and connector health checks are not live integrations.
 - **Alerts CSV export** of the currently filtered list.
 - **Advanced alert investigations:** combine host, source IP, rule, severity, status, source type, and time-range filters; open an alert for related-event timelines, rule explanations, and safe analyst checks; export filtered evidence to CSV or a structured JSON investigation report.
@@ -95,16 +100,18 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 
 ### Reconnaissance detection (ATT&CK TA0043)
 
-Open **Intelligence → Reconnaissance** (or `/reconnaissance`) for the live-updating TA0043 dashboard. Its simulator generates clearly labeled synthetic telemetry in the browser; it does not connect to or represent a real feed. The bounded event buffer retains at most 5,000 events. The dashboard covers all 12 TA0043 techniques and their listed sub-techniques. Visibility badges distinguish victim-side observations from partial enrichment and third-party OSINT; techniques marked **NOT OBSERVABLE** show exposure guidance instead of a detection count.
+Open **Intelligence → Reconnaissance** (or `/reconnaissance`) for the live-updating TA0043 dashboard. Simulator mode generates clearly labeled synthetic telemetry in the browser; live mode reads authenticated normalized telemetry from firewall, web-server, DNS, email, Suricata, and Zeek sources when configured. The bounded event buffer retains at most 5,000 events. The dashboard covers all 12 TA0043 techniques and their listed sub-techniques. Visibility badges distinguish victim-side observations from partial enrichment and third-party OSINT; techniques marked **NOT OBSERVABLE** show exposure guidance instead of a detection count.
 
 - **Add a technique:** add its ATT&CK ID, name, visibility, description, sub-techniques, sources, and mitigations to `frontend/src/pages/Reconnaissance.jsx`'s `TECHNIQUES` array. Add detection logic only for telemetry the victim can actually observe; annotate every rule with its ATT&CK technique ID and include the relevant normalized evidence events.
 - **Tune a threshold:** change `INITIAL_THRESHOLDS` defaults or adjust the visible threshold controls on the page. Threshold values apply to the sliding detection window, configurable in minutes.
-- **Connect Windows Firewall telemetry:** enable Windows Defender Firewall and dropped-packet/successful-connection logging for the active network profile in `wf.msc` → Windows Defender Firewall Properties → **Private Profile** or **Public Profile** → **Logging** → **Customize…**. Enabling a firewall profile applies its inbound/outbound policy, so review existing allow rules before turning it on. The default log path is `C:\Windows\System32\LogFiles\Firewall\pfirewall.log`. The collector tails and parses that W3C file; restart Fluent Bit after changing its configuration. In the dashboard, **Live Windows Firewall** polls `/api/recon/telemetry`. Backend rules 5209 and 5210 correlate inbound (`RECEIVE`) events from non-loopback sources: 5209 requires nine distinct destination IPs per source within five minutes, and 5210 requires five distinct destination ports. A matching threshold creates an alert, but a scan signal is not proof of malicious intent. Rule 5023, which previously alerted on every firewall `DROP`, is disabled in dev, test, and prod to reduce routine noise; firewall events are still retained for **Search (SIEM)**. Previously stored alerts remain available for review. Keep simulator mode for clearly labeled synthetic demonstrations.
+- **Connect Windows Firewall telemetry:** enable Windows Defender Firewall and dropped-packet/successful-connection logging for the active network profile in `wf.msc` → Windows Defender Firewall Properties → **Private Profile** or **Public Profile** → **Logging** → **Customize…**. Enabling a firewall profile applies its inbound/outbound policy, so review existing allow rules before turning it on. The default log path is `C:\Windows\System32\LogFiles\Firewall\pfirewall.log`. The collector tails and parses that W3C file; restart Fluent Bit after changing its configuration. In the dashboard, choose **Live collected events** to poll `/api/recon/telemetry`; available records also depend on the enabled collectors. Backend rules 5209 and 5210 correlate inbound (`RECEIVE`) blocked or verdict-less events from non-loopback sources: 5209 requires nine distinct destination IPs per source within five minutes, and 5210 requires four distinct destination ports in five minutes. Rule 5211 separately correlates WFP Event ID 5157 blocked connections at five distinct destination ports in two minutes. A matching threshold creates a scan alert, but a scan signal is not proof of malicious intent. Allowed firewall connections do not feed these scan correlations. Firewall and WFP records involving loopback, unspecified, multicast, or broadcast endpoints remain searchable but are marked `alert_eligible=false`; external unicast blocked scans remain eligible. Rule 5023, which previously alerted on every firewall `DROP`, is disabled in dev, test, and prod to reduce routine noise; firewall events are still retained for **Search (SIEM)**. Previously stored alerts remain available for review. Keep simulator mode for clearly labeled synthetic demonstrations.
 - **Interpret Nmap detections:** rule 5141 detects `nmap.exe` process creation on a monitored Windows endpoint (Sysmon Event ID 1 or Security Event ID 4688); it does not depend on firewall logging and does not detect Nmap started only on a phone. To detect a phone's scan, the target-side firewall or network sensor must produce the fields required by the firewall correlation rules, and the collector/backend must receive them. A public/private IP address or successful scan alone does not guarantee an alert.
-- **Connect another real feed:** adapt the source to the same event shape (`timestamp`, `source_ip`, `dest_ip`, `dest_port`, `log_source`, and other normalized fields) and deliver it through the backend's authenticated ingestion endpoint. Do not mix simulated and real events without labeling their provenance.
+- **Connect another real feed:** ingest it with a supported normalized `source_type` (`web_server`, `dns`, `email`, `suricata`, `suricata_alert`, `suricata_flow`, or `zeek`) through the backend's authenticated event endpoint. The live stream displays available IPs, ports, paths or DNS queries, HTTP status, and sensor signatures; missing values are allowed. Web detections use scanner/probe indicators, distinct 404 paths, and repeated sensitive endpoint requests. Identity and organization page detections require automation indicators and remain partial signals. Internal DNS queries are shown as telemetry but are not treated as evidence of external DNS reconnaissance. Do not mix simulated and real events without labeling their provenance.
 - **Connect external intelligence:** replace `createExternalIntelAdapterStub()` with an authenticated backend-mediated feed. Call its observation callback with `{ id, provider, observed_at, technique_id, subject?, summary, reference_url?, confidence? }`; `technique_id` must be a TA0043 technique/sub-technique marked `NOT OBSERVABLE`, and `reference_url` must use HTTP(S). Call the status callback with `connected` when the provider is actually connected and the error callback when feed data cannot be processed. The dashboard validates and bounds these provider-supplied observations separately from victim telemetry. Do not put provider credentials in the browser or turn these records into victim-side detections; a provider observation is not proof an adversary searched that source.
 
-The backend Sigma pack in `backend/app/rules/sigma/reconnaissance/` contains experimental rules 5201–5210 for scanner/probe requests, web 404 bursts, DNS query bursts, credential-themed email links, sensitive website paths, host software endpoints, employee-directory pages, organization-information pages, distinct firewall destinations, and distinct destination ports. These use the backend's `generic` logsource with `source_type` values `web_server`, `firewall`, `dns`, or `email`; configure those normalized sources before expecting matches. Except for firewall IP/port sweeps, correlation rules count events, not distinct values: the web 404, DNS, and website-path rules are companion signals, not substitutes for the dashboard's distinct-path and distinct-query-name rules. Partial identity, host, and organization detections are indirect page-request signals. The five NOT OBSERVABLE techniques expose review checklists instead of detection counts; public AI and third-party OSINT activity is not victim-side telemetry.
+The backend Sigma pack includes experimental rules 5201–5210 for scanner/probe requests, web 404 bursts, DNS query bursts, credential-themed email links, sensitive website paths, host software endpoints, employee-directory pages, organization-information pages, distinct firewall destinations, and distinct destination ports. Rules 5201–5202 and 5204–5210 are under `backend/app/rules/sigma/reconnaissance/`; DNS rule 5203 is under `command_and_control/`. Rules 5211–5212 are under `backend/app/rules/sigma/discovery/` for WFP blocked-port scans and Suricata network-scan alerts (ATT&CK T1046). The normalized `source_type` values include `web_server`, `firewall`, `dns`, `email`, `suricata_alert`, `suricata_flow`, and `zeek`; configure the matching collector profile before expecting matches. Firewall IP/port sweeps and DNS rule 5203 count distinct values: 5203 requires twelve distinct query names from one source in five minutes, so repeated resolver retries for one name do not create a burst alert. The web 404 and website-path rules remain event-count companion signals, not substitutes for the dashboard's distinct-path rules. Partial identity, host, and organization detections are indirect page-request signals. The five NOT OBSERVABLE techniques expose review checklists instead of detection counts; public AI and third-party OSINT activity is not victim-side telemetry.
+
+Suricata and Zeek add network-sensor visibility when their capture interface sees the traffic. They do not observe scans against other LAN devices unless traffic is mirrored/SPAN'd to the sensor or those devices forward equivalent firewall/flow logs. Slow scans below the correlation thresholds and scans distributed across source addresses can still evade detection.
 
 ## Getting started
 
@@ -223,13 +230,15 @@ docker compose up -d
 This starts PostgreSQL, Redis, OpenSearch and SeaweedFS with development-only
 credentials. The backend uses the PostgreSQL database selected by `DATABASE_URL`;
 Redis Streams are used when `REDIS_EVENT_QUEUE_ENABLED=true`. OpenSearch remains
-unwired. The Compose Redis service has no authentication or data
-volume and is for local development only. Do not expose it to an untrusted
-network or reuse the sample credentials in a deployment.
+unwired. The Compose Redis service has no authentication, but it now persists
+append-only data in the `redisdata` volume at `/data`; this improves local
+restart recovery without making it a production queue. Do not expose it to an
+untrusted network or reuse the sample credentials in a deployment.
 
 To start the optional local Keycloak identity provider, follow
 [Keycloak local setup](docs/KEYCLOAK_LOCAL_SETUP.md). It is isolated behind the
-`identity` Compose profile and does not authenticate or authorize the app yet.
+`identity` Compose profile. The frontend uses OIDC/PKCE and FastAPI validates
+Keycloak RS256 tokens and analyst/admin roles when this profile is configured.
 
 ### Production build
 
@@ -246,7 +255,8 @@ The output is written to `frontend/dist`.
 matekk-cybercore-react/
 ├── backend/
 │   ├── app/                 # FastAPI routes, detection, DB repositories, and demo seed data
-│   └── tests/               # API and detection tests
+│   └── tests/               # API, rule, collector, and fixture tests
+├── collector/              # Fluent Bit profiles, Windows setup, producers, and sensor configs
 ├── frontend/
 │   ├── public/logo.svg
 │   └── src/
@@ -276,14 +286,15 @@ Dashboard routes are served from FastAPI at `http://localhost:8000` and proxied 
 | GET | `/api/network` | Network topology nodes and links |
 | POST | `/api/search` | Time-bounded search over retained PostgreSQL events and alerts (literal text, filters, pagination; not SPL) |
 | GET | `/api/mitre` | ATT&CK tactics, techniques and detection counts |
-| GET | `/api/iocs` | Threat intel indicators |
+| GET | `/api/iocs` | Legacy demo IOC catalog (not used by the persisted watchlist) |
+| GET | `/api/threat-intel/indicators` | Persisted indicators from analyst entry and configured feeds |
 | GET | `/api/assets` | Endpoint inventory |
 | POST | `/api/assets/:id/isolate` | Retired simulation endpoint (HTTP 410); use the confirmed shuffle request instead |
 | GET | `/api/playbooks` | SOAR playbooks |
 | POST | `/api/playbooks/:id/run` | Run a playbook (simulated, broadcasts to the live feed) |
 | GET | `/api/analysts` | Analyst workload and SLA |
 | GET | `/api/geo` | Simulated attack origins and the target location |
-| GET | `/api/overview` | Dashboard details: posture, trends, quick stats, top attackers and targets, kill chain, heatmap |
+| GET | `/api/overview` | Alert-derived source IPs, targets, and source attribution from the newest 100 persisted non-synthetic alerts |
 | GET | `/api/integrations/status` | Report server-side AbuseIPDB and shuffle configuration |
 | POST | `/api/threat-intel/abuseipdb` | Explicitly look up/cache a public IP; private/non-public IPs are rejected |
 | POST | `/api/response-actions` | Submit an analyst-confirmed IP-block or registered-host isolation request to shuffle |
@@ -310,11 +321,14 @@ To re-skin the app, edit the two palette objects.
 
 ## Project status
 
-The frontend uses the migrated FastAPI routes. Alerts, agents, and cases use
-PostgreSQL; dashboard analytics and other prototype fixtures remain mock-backed.
-Apply pending Alembic migrations before starting the updated backend. Analyst
-authentication and role-based authorization are not implemented, so do not
-expose the prototype to untrusted networks.
+The frontend uses the migrated FastAPI routes. Alerts, agents, cases, retained
+events, and dashboard application state use PostgreSQL; some dashboard analytics
+and reference content remain seeded demo data. Apply pending Alembic migrations
+before starting the updated backend. Keycloak OIDC/PKCE and analyst/admin role
+checks are integrated locally, and case/alert workflow actions record the
+authenticated subject. Production SSO hardening, fine-grained authorization,
+and audit retention/tamper protection remain outstanding; do not expose the
+development configuration to an untrusted network.
 
 | Spec item | Status | Notes |
 |---|---|---|
@@ -325,11 +339,11 @@ expose the prototype to untrusted networks.
 | API migration | Done | Dashboard and detection API routes use FastAPI; Express server removed |
 | PostgreSQL / SQLAlchemy / Alembic | Partially done | Agents, alerts, cases, retained events, and dashboard state persist. Backup/restore and failover drills remain unverified; demo metrics remain mock-backed |
 | Analyst authentication / RBAC | Initial local integration | React uses Keycloak OIDC/PKCE; FastAPI validates RS256 issuer/audience/expiry and requires analyst/admin roles. Evidence access is case-scoped and audited; production SSO and audit hardening remain outstanding |
-| Event ingestion | Local development flow verified | A historical Sysmon Event ID 11 probe reached a catch-all rule and created an alert; that benign-file rule has been removed because it was noisy. A five-minute 30,000-record collector run and outage retry recovery were observed. These probes do not establish detection quality, extended production capacity, network deployment security, or exactly-once delivery |
+| Event ingestion | Local development flow verified | Windows Security/Sysmon/WFP, Linux auth/auditd/process/FIM, Suricata/Zeek, CloudTrail, M365, and YARA producers normalize into one retained-event pipeline. Firewall/WFP noise remains searchable but is excluded from alerts and scan correlations unless it represents actionable behavior. Fluent Bit has durable SQLite offsets, bounded filesystem buffering, and atomic producer checkpoints; exactly-once delivery and production capacity remain unproven |
 | WebSockets or SSE | Partial | SSE works, but its feed is simulated/in-process |
 | PostgreSQL search | Implemented (initial) | `/api/search` queries retained events and alerts; bounded literal-text search and pagination. Not production-scale validated |
 | OpenSearch / Elastic | Optional / not wired | PostgreSQL remains authoritative; no OpenSearch index is populated or queried |
-| Redis Streams | Partially done | Optional event-ingestion queue, consumer worker, retries, and dead-letter handling are implemented. Test suite passes; production outage/recovery and durability limits remain to be validated |
+| Redis Streams | Partially done | Optional event-ingestion queue, consumer worker, retries, dead-letter handling, and a persistent local `redisdata` volume are implemented. Production outage/recovery, backups, and durability limits remain to be validated |
 | S3-compatible evidence storage | Implemented (initial) | SeaweedFS is the local dev adapter; managed S3 deployment remains to be validated |
 
 ## Roadmap
@@ -347,6 +361,9 @@ See the [Unified Security Platform Roadmap](./docs/UNIFIED_SECURITY_PLATFORM_ROA
 | Pages load but show no data or `OFFLINE` | The backend is not running. Start Uvicorn from the repository root on port 8000 |
 | Fluent Bit returns `401` | Confirm its `SIEM_KEY` matches `backend\.env`, then restart the backend and Fluent Bit |
 | Fluent Bit does not show `HTTP status=200` | Check API liveness at `/health`, dependency readiness at `/ready`, the configured host/port and route, and the backend terminal; see the [Fluent Bit troubleshooting guide](backend-guide.md#troubleshooting-and-delivery-limits) |
+| Fluent Bit process will not restart or appears stopped | Run `powershell -ExecutionPolicy Bypass -File .\collector\Restart-FluentBit.ps1` from an elevated PowerShell window, then inspect the process, loopback health, and collector logs |
+| Suricata is running but no NDR events appear | Confirm the selected capture interface sees the traffic, EVE JSON is enabled, and `collector\data\*eve.json` matches the sensor output; Docker Suricata writes `collector/data/eve.json` |
+| Outside scans are not alerting | Verify target-side firewall/WFP logs or mirrored Suricata/Zeek traffic are actually collected. Rules 5209/5210/5211 correlate scan-like patterns; they cannot see unmonitored network paths |
 | `EADDRINUSE` (port in use) | Another copy is still running. Close the old terminal |
 | `ENOSPC` during `npm install` | Free disk space on the system drive |
 

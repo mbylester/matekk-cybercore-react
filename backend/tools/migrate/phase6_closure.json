@@ -1,0 +1,273 @@
+{
+  "counts": {
+    "in": 16,
+    "merged": 0,
+    "migrated": 16,
+    "quarantined": 0
+  },
+  "coverage": {
+    "generated_at": "2026-11-27",
+    "matrix_rules": 551,
+    "profile_source": "worktree",
+    "promoted_rule_ids": [
+      2001,
+      3002,
+      5211,
+      5212
+    ],
+    "unique_rules": 523
+  },
+  "curated_paths": {
+    "1001": "backend/app/rules/sigma/credential_access/1001_linux_ssh_authentication_failed.yml",
+    "1002": "backend/app/rules/sigma/credential_access/1002_linux_ssh_invalid_user.yml",
+    "1003": "backend/app/rules/sigma/lateral_movement/1003_linux_ssh_root_login.yml",
+    "2002": "backend/app/rules/sigma/defense_evasion/2002_linux_sudo_auth_failure.yml",
+    "4001": "backend/app/rules/sigma/execution/4001_linux_possible_reverse_shell.yml",
+    "4002": "backend/app/rules/sigma/command_and_control/4002_linux_download_piped_to_shell.yml",
+    "4003": "backend/app/rules/sigma/impact/4003_linux_possible_crypto_miner.yml",
+    "4004": "backend/app/rules/sigma/defense_evasion/4004_linux_suid_bit_set.yml",
+    "4101": "backend/app/rules/sigma/execution/4101_office_child_process.yml",
+    "4201": "backend/app/rules/sigma/persistence/4201_windows_account_created.yml",
+    "4202": "backend/app/rules/sigma/persistence/4202_local_admin_membership.yml",
+    "4302": "backend/app/rules/sigma/defense_evasion/4302_lolbin_suspicious_arguments.yml",
+    "4303": "backend/app/rules/sigma/credential_access/4303_lsass_process_access.yml",
+    "4304": "backend/app/rules/sigma/persistence/4304_service_installed.yml",
+    "4305": "backend/app/rules/sigma/execution/4305_scheduled_task_created.yml",
+    "4306": "backend/app/rules/sigma/defense_evasion/4306_security_log_cleared.yml"
+  },
+  "curated_test_events": {
+    "1001": {
+      "negative": "phase3.1001.negative",
+      "positive": "phase3.1001.positive"
+    },
+    "1002": {
+      "negative": "phase3.1002.negative",
+      "positive": "phase3.1002.positive"
+    },
+    "1003": {
+      "negative": "phase3.1003.negative",
+      "positive": "phase3.1003.positive"
+    },
+    "2002": {
+      "negative": "phase3.2002.negative",
+      "positive": "phase3.2002.positive"
+    },
+    "4001": {
+      "negative": "phase3.4001.negative",
+      "positive": "phase3.4001.positive"
+    },
+    "4002": {
+      "negative": "phase3.4002.negative",
+      "positive": "phase3.4002.positive"
+    },
+    "4003": {
+      "negative": "phase3.4003.negative",
+      "positive": "phase3.4003.positive"
+    },
+    "4004": {
+      "negative": "phase3.4004.negative",
+      "positive": "phase3.4004.positive"
+    },
+    "4101": {
+      "negative": "phase3.4101.negative",
+      "positive": "phase3.4101.positive"
+    },
+    "4201": {
+      "negative": "phase3.4201.negative",
+      "positive": "phase3.4201.positive"
+    },
+    "4202": {
+      "negative": "phase3.4202.negative",
+      "positive": "phase3.4202.positive"
+    },
+    "4302": {
+      "negative": "phase3.4302.negative",
+      "positive": "phase3.4302.positive"
+    },
+    "4303": {
+      "negative": "phase3.4303.negative",
+      "positive": "phase3.4303.positive"
+    },
+    "4304": {
+      "negative": "phase3.4304.negative",
+      "positive": "phase3.4304.positive"
+    },
+    "4305": {
+      "negative": "phase3.4305.negative",
+      "positive": "phase3.4305.positive"
+    },
+    "4306": {
+      "negative": "phase3.4306.negative",
+      "positive": "phase3.4306.positive"
+    }
+  },
+  "decisions_closed": {
+    "merged_rule_exports": [
+      5009,
+      5922,
+      5923,
+      5924,
+      5925,
+      5926
+    ],
+    "redis_and_collector_profile": true,
+    "test_event_gaps": [
+      1001,
+      1002,
+      1003,
+      2002,
+      4001,
+      4002,
+      4003,
+      4004,
+      4101,
+      4201,
+      4202,
+      4302,
+      4303,
+      4304,
+      4305,
+      4306
+    ]
+  },
+  "fixture_baseline": {
+    "path": "reports/phase6_fixture_match_baseline.json",
+    "sha256": "b79921585b94551e161bc0a0eaeef63841ae2f12ad8e6afa7e75986151712860"
+  },
+  "fixture_manifest": {
+    "1001": {
+      "negative": "test_builtin_linux_patterns_match_and_nonmatches",
+      "positive": "test_builtin_linux_patterns_match_and_nonmatches"
+    },
+    "1002": {
+      "negative": "test_builtin_linux_patterns_match_and_nonmatches",
+      "positive": "test_builtin_linux_patterns_match_and_nonmatches"
+    },
+    "1003": {
+      "negative": "test_builtin_linux_patterns_match_and_nonmatches",
+      "positive": "test_builtin_linux_patterns_match_and_nonmatches"
+    },
+    "2002": {
+      "negative": "test_builtin_linux_patterns_match_and_nonmatches",
+      "positive": "test_builtin_linux_patterns_match_and_nonmatches"
+    },
+    "4001": {
+      "negative": "test_builtin_linux_patterns_match_and_nonmatches",
+      "positive": "test_builtin_linux_patterns_match_and_nonmatches"
+    },
+    "4002": {
+      "negative": "test_builtin_linux_patterns_match_and_nonmatches",
+      "positive": "test_builtin_linux_patterns_match_and_nonmatches"
+    },
+    "4003": {
+      "negative": "test_builtin_linux_patterns_match_and_nonmatches",
+      "positive": "test_builtin_linux_patterns_match_and_nonmatches"
+    },
+    "4004": {
+      "negative": "test_builtin_linux_patterns_match_and_nonmatches",
+      "positive": "test_builtin_linux_patterns_match_and_nonmatches"
+    },
+    "4101": {
+      "negative": "test_office_updater_and_unusual_word_in_non_office_command_are_benign",
+      "positive": "test_office_parent_spawning_script_host_alerts_with_context"
+    },
+    "4201": {
+      "negative": "test_windows_account_creation_requires_event_4720_and_target",
+      "positive": "test_windows_account_creation_alerts_with_subject_and_target"
+    },
+    "4202": {
+      "negative": "test_non_admin_group_membership_change_is_not_flagged",
+      "positive": "test_local_administrators_membership_addition_alerts"
+    },
+    "4302": {
+      "negative": "test_lolbin_matching_requires_expected_image_and_arguments",
+      "positive": "test_lolbin_matching_requires_expected_image_and_arguments"
+    },
+    "4303": {
+      "negative": "test_lsass_process_access_requires_target_and_selected_access_mask",
+      "positive": "test_lsass_process_access_requires_target_and_selected_access_mask"
+    },
+    "4304": {
+      "negative": "test_account_persistence_and_audit_rules_reject_other_event_ids",
+      "positive": "test_persistence_and_log_clear_events_alert_with_structured_evidence"
+    },
+    "4305": {
+      "negative": "test_account_persistence_and_audit_rules_reject_other_event_ids",
+      "positive": "test_persistence_and_log_clear_events_alert_with_structured_evidence"
+    },
+    "4306": {
+      "negative": "test_account_persistence_and_audit_rules_reject_other_event_ids",
+      "positive": "test_persistence_and_log_clear_events_alert_with_structured_evidence"
+    }
+  },
+  "fixture_names": [
+    "phase3.1001.negative",
+    "phase3.1001.positive",
+    "phase3.1002.negative",
+    "phase3.1002.positive",
+    "phase3.1003.negative",
+    "phase3.1003.positive",
+    "phase3.2002.negative",
+    "phase3.2002.positive",
+    "phase3.4001.negative",
+    "phase3.4001.positive",
+    "phase3.4002.negative",
+    "phase3.4002.positive",
+    "phase3.4003.negative",
+    "phase3.4003.positive",
+    "phase3.4004.negative",
+    "phase3.4004.positive",
+    "phase3.4101.negative",
+    "phase3.4101.positive",
+    "phase3.4201.negative",
+    "phase3.4201.positive",
+    "phase3.4202.negative",
+    "phase3.4202.positive",
+    "phase3.4302.negative",
+    "phase3.4302.positive",
+    "phase3.4303.negative",
+    "phase3.4303.positive",
+    "phase3.4304.negative",
+    "phase3.4304.positive",
+    "phase3.4305.negative",
+    "phase3.4305.positive",
+    "phase3.4306.negative",
+    "phase3.4306.positive"
+  ],
+  "generated_by": "backend/tools/migrate/phase6_close_decisions.py",
+  "protected_fingerprints": {
+    "1001": "cb61cf04187f5b9896a3f04985573f387c96cd84552e3458c44d0477b1990af5",
+    "1002": "1838e486d83adb06b06e8769556ff11480c701401265b9d7eb1bc07d27d061c1",
+    "1003": "4778fb357b469ef0cd132997e6b383a6c03e05ce6583b3b75a4442ddd416d871",
+    "2002": "f2220ae96e7980f8805a77da8f05a828c87b1fd64b4e32e654f21709498ea916",
+    "4001": "ac6ef32c756d004ef285f96e2ba1398a31873ddf6d2304a3def2904ca5fd5103",
+    "4002": "b70c40caded8fb6e24d9a39a298d5b83cabdb873bcbecae49220ab0e9d6e082e",
+    "4003": "1c68bc4033d680e7a3aae26e863a5f89cd78566bb8de9012b56293786c621253",
+    "4004": "de8e84c31ae337d8d9101732acd06d7eac58445ad81b5fd026a529bb6ea3f9a4",
+    "4101": "6de2dea534ddfe9d41408e592b3604561c57733281f4358d0185f34bffbb4e59",
+    "4201": "a84c3d1533e339afff41f24b88c77017845026a4d1f6bfa3b4e1a3f3d7d09f44",
+    "4202": "e29787c9321e35916b1bf4d75a2d840d8ed99582a0883e12883176a1568cd2a5",
+    "4302": "a34506e5b26ff6914adc5859d79fbc6a1d09de4d99b46fbe316f4a6c23843f01",
+    "4303": "8ea1ff9633ff2486d4126af457169f534250259a2c6b44d3ddd5c720facbf3fa",
+    "4304": "0e54fe5f730652727a1bb256855311f7961ee2c93fb28500eca4c35b53bddba5",
+    "4305": "e50937ac90e49891851ec5bce84b9ad1dafef61e66ca1346d46ff152db2254f4",
+    "4306": "79cff9b8d6642f8e46754c23102fdcaf7a00b5cdf9473632fd82a190b75933aa"
+  },
+  "scope": "close export reconciliation, test_events, and Redis/profile decisions",
+  "sigma_baseline": {
+    "fixture_match_sha256": "b79921585b94551e161bc0a0eaeef63841ae2f12ad8e6afa7e75986151712860",
+    "in": 473,
+    "loaded": 473,
+    "merged": 27,
+    "migrated": 444,
+    "quarantined": 2
+  },
+  "source_hashes": {
+    "backend/app/services/collector_profile.py": "085cf37b5c790ddeabae8f217a9e9eb80680ac65e7c6506657cfc8644880950f",
+    "backend/app/services/mitre_coverage.py": "58e8b6a9e97e9800321124f2cf53c5caff89557b43adfa5daf7fdbb0da483800",
+    "backend/tests/conftest.py": "e5a07a5a964e8d0552862afc04f4c4cba29001e7c114c356e0896127a825dcd5",
+    "backend/tests/test_mitre_coverage.py": "6bf59371e9e5a53de50032c433f6a7d0059ba37052bd7a928ac967ac00ce2994",
+    "backend/tools/validate_rules.py": "d80da95157dc53ccf8edafc4b7f24ceaec1fc8ae14e803b060a84eca23ecd83d"
+  },
+  "version": 1
+}

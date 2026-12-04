@@ -1,0 +1,46 @@
+title: Linux local account created
+id: 17888f49-124f-47b6-a664-f52c641b1b16
+rule_id: 6001
+description: Detects Linux audit records for local account creation.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1136/001/
+falsepositives:
+  - Approved account provisioning, configuration management, and system installation.
+tags:
+  - attack.t1136.001
+  - attack.persistence
+level: medium
+logsource:
+  product: linux
+  service: auditd
+  category: account_management
+detection:
+  auditd_channel:
+    Channel: linux-auditd
+  account_created:
+    log|contains:
+      - type=ADD_USER
+      - op=adding user
+  condition: auditd_channel and account_created
+mitre:
+  id: T1136.001
+  name: Local Account
+required_fields:
+  - Channel
+  - log
+severity_rationale:
+  - Local account creation changes the host's available identities and should be reviewed.
+benign_explanations:
+  - Approved account provisioning, configuration management, and system installation.
+tuning:
+  - Correlate the audit record with its process, actor, target account, host role, and provisioning change.
+known_evasions:
+  - Account changes that do not emit Linux audit user-management records are not covered by this rule.
+test_events:
+  positive: phase3.6001.positive
+  negative: phase3.6001.negative
+confidence_rationale: 'Medium confidence: a Linux audit user-management record directly reports account creation, but approved provisioning is common.'

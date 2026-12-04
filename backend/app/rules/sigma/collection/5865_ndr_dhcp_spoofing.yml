@@ -1,0 +1,49 @@
+title: NDR Rogue DHCP Server / DHCP Spoofing (Zeek DHCP / Suricata)
+id: 58650000-0000-4000-8000-000000005865
+rule_id: 5865
+description: Detects Zeek dhcp.log or Suricata eve.json alerts for rogue DHCP offers, DHCPNAK floods, or unauthorized DHCP servers on the LAN.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1557/003/
+falsepositives:
+  - Authorized new DHCP server deployment during network cutovers.
+tags:
+  - attack.t1557.003
+  - attack.collection
+level: critical
+logsource:
+  product: generic
+  service:
+    - suricata
+    - suricata_alert
+    - suricata_flow
+    - zeek
+  category: web_access
+detection:
+  selection:
+    log|contains:
+      - rogue_dhcp
+      - ET POLICY Rogue DHCP
+      - DHCPNAK flood
+      - unauthorized_dhcp_server
+  condition: selection
+mitre:
+  id: T1557.003
+  name: DHCP Spoofing
+required_fields:
+  - log
+severity_rationale:
+  - Rogue DHCP servers hijack gateway and DNS settings to perform MitM and WPAD credential harvesting.
+benign_explanations:
+  - Planned failover DHCP server testing.
+tuning:
+  - Allowlist authorized enterprise DHCP server IPs in Suricata/Zeek.
+known_evasions:
+  - IPv6 SLAAC/RA spoofing (mitm6) instead of IPv4 DHCP.
+test_events:
+  positive: phase3.5865.positive
+  negative: phase3.5865.negative
+confidence_rationale: 'High precision (~93%-95%): rogue DHCP offers on a managed LAN are deterministic.'

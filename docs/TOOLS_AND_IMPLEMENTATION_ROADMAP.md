@@ -8,19 +8,37 @@ Detection evidence and open gaps are tracked in the
 Avoid treating earlier recommendations in this historical plan as the current
 execution order.
 
+> **Correction (2026-11-27):** Statements below about Windows-only collection,
+> absent Linux telemetry, unauthenticated analyst access, MinIO, and Redis
+> without persistence are historical. The current stack uses Keycloak
+> OIDC/PKCE with analyst/admin authorization, SeaweedFS for S3-compatible
+> storage, persistent Redis data with append-only mode, and separate Windows
+> and Linux Fluent Bit profiles. Current profiles share
+> `collector/fluent-bit-windows-filters.yaml` and
+> `collector/fluent-bit-delivery.yaml`; Linux collection is configured in
+> `collector/fluent-bit-linux.yaml`. Scan rules `5211` and `5212` are under
+> `backend/app/rules/sigma/discovery/`. Collector environment precedence is
+> `collector/.env`, then `backend/.env`, with existing process variables
+> winning. Suricata EVE JSON is ignored runtime data; Windows and the optional
+> Docker sensor tail `*eve.json`, including `collector/data/eve.json`. Use the
+> [current detection gap register](detection/DETECTION_GAP_REGISTER.md),
+> [telemetry profiles](TELEMETRY_PROFILES.md), and
+> [backend guide](../backend-guide.md) for current behavior.
+
 ## Current starting point
 
 - **Step 1 is complete:** the React frontend uses Vite and calls the migrated
   FastAPI API; the Express API has been removed.
-- **Step 2 is complete for application-managed state:** Supabase PostgreSQL,
+- **Step 2 is complete for application-managed state:** PostgreSQL,
   SQLAlchemy models, and Alembic migrations persist agents, alerts, cases,
   ingested events, and the dashboard application-state document. Dashboard
   actions and initial demo/reference content survive backend restarts. Static
   metrics and threat-intelligence/map/reference content still originate from
   bundled demo data; they are persisted as initial state, not live integrations.
-- **Step 3 is not started:** event ingestion uses a shared `SIEM_KEY`, but
-  analyst sign-in, roles, and action auditing are not implemented. This must
-  be addressed before exposing the application to untrusted networks.
+- **Step 3 is complete for local authentication and authorization:** Keycloak
+  OIDC/PKCE provides analyst/admin sign-in and role checks, while machine event
+  ingestion uses the shared API key. Production secret management, transport,
+  and identity-provider hardening remain deployment responsibilities.
 - The FastAPI event endpoint accepts batches and runs existing deterministic
   rules synchronously when queueing is disabled. When
   `REDIS_EVENT_QUEUE_ENABLED=true`, it accepts batches into Redis Streams for
@@ -28,8 +46,9 @@ execution order.
   buffering checks. OCSF 1.9.0 mappings cover process, file, firewall, and HTTP
   access activity; generic syslog remains a Base Event until its message is
   identified as a more specific event class.
-- PostgreSQL and Redis are wired into the application. OpenSearch and MinIO
-  remain unwired; Compose PostgreSQL/Redis services are development instances.
+- PostgreSQL, Redis, and SeaweedFS/S3 evidence storage are wired into the
+  application. OpenSearch remains optional and is not queried; Compose
+  PostgreSQL/Redis services are development instances.
 - Treat mock dashboard indicators, ATT&CK counts, and integrations as examples,
   not live security data.
 
@@ -496,11 +515,11 @@ remain optional until there is a concrete need.
 
 ### 10. Store evidence and attachments
 
-**Status: Not started**
+**Status: Implemented for initial SeaweedFS/S3-backed evidence storage**
 
 **Tools**
 
-- MinIO for a self-hosted S3-compatible development/test service, or managed S3
+- SeaweedFS as the local S3-compatible development/test adapter, or managed S3
   in an appropriate production environment.
 - PostgreSQL for file metadata, ownership, hashes, and case relationships.
 

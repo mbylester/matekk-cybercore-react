@@ -1,0 +1,48 @@
+title: Windows at utility used to schedule a job
+id: 2f9af5d5-cf95-4c1e-bbb5-a19488af836f
+rule_id: 5164
+description: Detects the legacy Windows at.exe scheduler when a command is supplied to create or modify a scheduled job.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1053/002/
+falsepositives:
+  - Legacy enterprise administration scripts and compatibility workflows.
+tags:
+  - attack.t1053.002
+  - attack.execution
+level: medium
+logsource:
+  product: windows
+  service: security
+  category: process_creation
+detection:
+  selection:
+    EventID: '4688'
+    Image|endswith: at.exe
+    CommandLine|contains:
+      - '/every:'
+      - '/next:'
+      - '/interactive'
+  condition: selection
+mitre:
+  id: T1053.002
+  name: At
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+severity_rationale:
+  - The legacy at.exe utility can create scheduled jobs that execute later under a chosen security context.
+benign_explanations:
+  - Legacy job-management scripts may use at.exe for approved scheduling.
+tuning:
+  - Review the scheduled command, run time, account, parent process, and change-management record.
+known_evasions:
+  - Task Scheduler APIs, schtasks.exe, and other scheduling mechanisms are not detected by this rule.
+test_events:
+  positive: phase5.5164.positive
+  negative: phase5.5164.negative
+confidence_rationale: Medium confidence because the legacy scheduler and scheduling arguments are specific but still dual-use.

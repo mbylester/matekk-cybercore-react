@@ -1,0 +1,48 @@
+title: WinRM remote execution
+id: 00000000-0000-4000-8000-000000005013
+rule_id: 5013
+description: WinRM remote execution
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - MATEKK CyberCore curated detection catalog
+falsepositives:
+  - Administrative automation can produce the same observable behavior.
+tags:
+  - attack.t1021.006
+  - attack.lateral_movement
+level: medium
+severity_override: 7
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection:
+    log|re: winrm|Enter-PSSession|Invoke-Command
+  condition: selection
+mitre:
+  id: T1021.006
+  name: Windows Remote Management
+required_fields:
+  - command_line
+severity_rationale:
+  - Numeric severity 7 is preserved from python-builtin-5013.
+benign_explanations:
+  - Approved administrative or maintenance activity can resemble this behavior.
+tuning:
+  - Baseline approved automation and tune allowlists per source identity.
+known_evasions:
+  - Attackers can avoid the observable behavior or use an alternate telemetry source.
+confidence_rationale:
+  - Confidence reflects the preserved source behavior and normalized event context.
+runtime:
+  type: matcher
+  converted_from: python_builtin
+  source_id: python-builtin-5013
+  mitre:
+    - T1021.006

@@ -1,0 +1,54 @@
+title: Local threat-intelligence indicator match
+id: 00000000-0000-4000-8000-000000009301
+rule_id: 9301
+description: Matches structured event indicators against unexpired local feeds
+status: stable
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - MATEKK CyberCore local threat-intelligence feeds
+falsepositives:
+  - Approved indicators can match routine internal traffic.
+tags: []
+level: informational
+severity_override: 0
+logsource:
+  product: generic
+  service: threat_intel
+  category: audit
+detection:
+  selection:
+    log|re: .
+  condition: selection
+mitre:
+required_fields:
+  - log
+severity_rationale:
+  - Numeric severity is assigned dynamically from the matching indicator confidence.
+benign_explanations:
+  - Approved or stale indicators can produce benign matches.
+tuning:
+  - Tune min_confidence per environment; tune indicator confidence at the feed source.
+known_evasions:
+  - Activity outside loaded indicators does not produce a threat-intel match.
+confidence_rationale: Uses source indicator confidence; no ATT&CK behavior is inferred
+runtime:
+  type: threat_intel
+  converted_from: hardcoded_threat_intel
+  source_id: hardcoded-threat-intel-9301
+  source: threat-intel
+  platform:
+  title: Threat-intelligence indicator matched
+  evidence: Local indicator match; ATT&CK=not-applicable
+  default_min_confidence: 50
+  level_rules:
+    - id: high
+      minimum_confidence: 80
+      level: 10
+    - id: medium
+      minimum_confidence: 50
+      level: 6
+    - id: low
+      minimum_confidence: 0
+      level: 3

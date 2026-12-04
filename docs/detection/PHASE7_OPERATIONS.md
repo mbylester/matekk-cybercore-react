@@ -30,6 +30,14 @@ in (0, 1]; `DETECTION_SOURCE_MIN_FIELD_SAMPLE_COUNT` defaults to 10 and accepts
 list only sources deployed in the environment; otherwise an intentionally
 unused default source can appear silent.
 
+The Operations page also estimates ingestion delay as backend receipt time
+minus the event timestamp. `DETECTION_INGESTION_DELAY_WARNING_SECONDS` defaults
+to 30 seconds and accepts values from 1 to 3600. Per-source delay percentiles,
+host counts, and event volumes use the same bounded 24-hour sample shown in the
+page. A delayed status is a warning derived from sampled events, not a direct
+Fluent Bit process heartbeat; negative delays are counted as clock-skew samples
+and excluded from the latency percentiles.
+
 The noisy-rule list includes only rules with production alerts or false-positive
 feedback in the selected window. Feedback is ranked before alert volume. A
 zero-hit rule is listed separately and is not classified as noisy merely
@@ -45,24 +53,24 @@ existing lifecycle audit/history.
 
 ## Coverage and validation status
 
-Runtime snapshot: **2026-11-26**, Windows collector profile, pinned ATT&CK
-Enterprise v14.1 reference. “In scope” excludes techniques explicitly marked
-not applicable; test-referenced is catalog evidence, not independent efficacy
-evidence.
+The merged runtime catalog was regenerated on **2026-12-04** against the
+pinned ATT&CK Enterprise v14.1 reference. In-scope excludes techniques marked
+not applicable.
 
 | Measure | Current result |
 |---|---:|
 | ATT&CK catalog techniques | 625 |
 | Not applicable / out of scope | 80 |
 | In-scope techniques | 545 |
-| Loaded runtime rule IDs | 617 |
-| Rule IDs mapped to valid v14.1 techniques | 615 |
-| Rule IDs without a valid mapping | 2 |
-| Rule-mapped techniques (claimed) | 447 / 545 (82.0%) |
-| Test-referenced: rule + named test + compatible configured telemetry | 345 / 545 (63.3%) |
-| Independently validated by reviewed evaluation evidence | 0 / 545 |
-| In-scope techniques marked telemetry-unassessed | 98 |
-| Rule-bearing techniques without named test references | 2 |
+| Exported runtime rule IDs mapped to valid v14.1 techniques | 765 |
+| Exported rules without a valid mapping | 0 |
+| Rule-mapped techniques (claimed) | 540 / 545 |
+| Test-referenced: rule + named test + compatible configured telemetry | 492 / 545 |
+| Independently validated by a reviewed evaluation run | 0 / 545 |
+| In-scope techniques marked telemetry-unassessed | 0 |
+| Rule-bearing techniques without named test references | 0 |
+| Validator inventory | 767 total: 715 curated Sigma YAML + 52 converted; 0 errors |
+| Runnable checked-in profiles | Default 686; Windows lab 257; Linux 55; NDR 20; cloud 14; YARA 5; Windows ETW 3; threat intel 1 |
 
 Rule-mapped means at least one valid ATT&CK rule mapping. Test-referenced means
 the rule has named test references and at least one compatible telemetry
@@ -70,16 +78,27 @@ alternative is configured. Neither proves tests passed, live collection, or
 detection efficacy. No representative, labeled, non-synthetic dataset has
 produced per-rule or per-technique precision, recall, false-positive rate, or
 time-to-detect metrics. The Phase 6 synthetic ingestion smoke test is not
-efficacy evidence. Phase 1's generated coverage matrix and Navigator layer
-remain pinned to the original baseline; consult the live coverage endpoint for
-the current catalog. For API compatibility, `summary.covered` and
-`summary.validated_covered` still alias the test-referenced count; new consumers
-should use `summary.test_referenced_covered`. See the [Detection Capability Gap
-Register](./DETECTION_GAP_REGISTER.md) for evidence requirements and roadmap.
+efficacy evidence. The two validator-only numeric IDs `9215` and `9301` are
+not included in the exported coverage inventory. For API compatibility,
+`summary.covered` and `summary.validated_covered` alias the test-referenced
+count; new consumers should use `summary.test_referenced_covered`. The Phase 1
+baseline remains historical. See the [Detection Capability Gap Register](./DETECTION_GAP_REGISTER.md)
+for evidence requirements and roadmap.
 
-The Sigma catalog validator and profile-runnable figures are a separate
-inventory from runtime rule IDs. Do not compare those counts as if they were
-the same rule set.
+## Supported source-health identifiers
+
+`DETECTION_EXPECTED_SOURCES` accepts the source IDs registered by the
+collectors and ingestion normalizers:
+
+- `windows-events`, `windows-security`, `windows-sysmon`,
+  `windows-powershell`, `windows-system`, `windows-silketw`, and
+  `windows-defender`
+- `linux-auth` and `linux-auditd`
+- `ndr-suricata` and `ndr-zeek`
+- `aws-cloudtrail` and `m365-audit`
+- `yara`
+
+Configure only identifiers deployed in the target environment.
 
 ## Runtime metrics and performance limits
 
@@ -107,10 +126,11 @@ latency. Current state caps and process-local metrics are documented in
 
 Focused operations tests cover synthetic-event exclusion, source-health
 sampling and missing-field counts, dashboard noisy-rule ranking, feedback
-handling, and evaluation verification. A prior full workspace run completed
-with 353 passed and 2 skipped. These are regression and catalog-integrity
-results, not independent evidence of detection efficacy; they do not change the
-independently validated count above.
+handling, and evaluation verification. Merge validation passed: 1,171 backend
+tests passed, 2 were skipped, the frontend production build passed, and the rule
+validator reported zero errors across 767 entries. These are regression and
+catalog-integrity results, not independent evidence of detection efficacy;
+they do not change the independently validated count above.
 
 ## Next-quarter roadmap
 

@@ -1,0 +1,49 @@
+title: Heartbeat-gated telemetry silence (possible ETW/Sysmon blinding)
+id: 00000000-0000-4000-8000-000000009215
+rule_id: 9215
+description: Heartbeat-gated telemetry silence (possible ETW/Sysmon blinding)
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - MATEKK CyberCore curated detection catalog
+falsepositives:
+  - Administrative automation can produce the same observable behavior.
+tags:
+  - attack.t1562.006
+  - attack.defense_evasion
+level: critical
+severity_override: 13
+logsource:
+  product: windows
+  service: security
+  category: process_creation
+detection:
+  selection:
+    log|re: .
+  condition: selection
+mitre:
+  id: T1562.006
+  name: Indicator Blocking
+required_fields:
+  - hostname
+severity_rationale:
+  - Numeric severity 13 is preserved from hardcoded-correlation-9215.
+benign_explanations:
+  - Approved administrative or maintenance activity can resemble this behavior.
+tuning:
+  - Baseline approved automation and tune allowlists per source identity.
+known_evasions:
+  - Attackers can avoid the observable behavior or use an alternate telemetry source.
+confidence_rationale:
+  - Confidence reflects the preserved source behavior and normalized event context.
+runtime:
+  type: heartbeat
+  converted_from: hardcoded_correlation
+  source_id: hardcoded-correlation-9215
+  mitre:
+    - T1562.006
+  silence_threshold: 600.0
+  heartbeat_max_age: 120.0
+  evidence_template: Watchdog=9215; Host={hostname}; SilenceSeconds={silence_seconds}; HeartbeatAge={heartbeat_age}

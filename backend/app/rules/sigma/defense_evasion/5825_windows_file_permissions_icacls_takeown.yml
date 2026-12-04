@@ -1,0 +1,62 @@
+title: Windows File and Directory Permissions Modification (icacls / takeown)
+id: 58250000-0000-4000-8000-000000005825
+rule_id: 5825
+description: Detects icacls, takeown, or cacls modifying permissions on System32, Program Files, or Users\Public from script or shell parents.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1222/001/
+falsepositives:
+  - Authorized IT remediation scripts taking ownership of locked folders.
+tags:
+  - attack.t1222.001
+  - attack.defense_evasion
+level: high
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection_tool:
+    EventID:
+      - '4688'
+      - '1'
+    Image|endswith:
+      - \icacls.exe
+      - \takeown.exe
+      - \cacls.exe
+  selection_target:
+    CommandLine|contains:
+      - \System32\
+      - \Program Files
+      - \Users\Public\
+  selection_grant:
+    CommandLine|contains:
+      - /grant
+      - /f
+      - 'Everyone:F'
+      - 'Administrators:F'
+  condition: selection_tool and selection_target and selection_grant
+mitre:
+  id: T1222.001
+  name: Windows File and Directory Permissions Modification
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+severity_rationale:
+  - Attackers take ownership and grant Everyone:F on System32 or Program Files binaries to replace protected files or weaken ACLs.
+benign_explanations:
+  - Authorized troubleshooting of corrupted Windows system files.
+tuning:
+  - Allowlist approved SCCM/Intune remediation scripts if observed.
+known_evasions:
+  - Modifying DACLs via PowerShell Set-Acl or Win32 SetNamedSecurityInfo API.
+test_events:
+  positive: phase3.5825.positive
+  negative: phase3.5825.negative
+confidence_rationale: 'High precision (~90%-92%): icacls/takeown granting permissions on System32/Program Files is high-signal.'

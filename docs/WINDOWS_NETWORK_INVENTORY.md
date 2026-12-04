@@ -7,7 +7,7 @@ CyberCore's Assets page can display a passive snapshot of the local Windows IPv4
 Open PowerShell as Administrator and run:
 
 ```powershell
-Set-Location 'C:\Users\CCNA-CCNP-01\Downloads\matekk-cybercore-react-main\matekk-cybercore-react-main'
+Set-Location 'C:\path\to\matekk-cybercore-react'
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 .\collector\Install-NetworkNeighborCollector.ps1
 ```
@@ -16,7 +16,12 @@ This registers and starts the `MatekkNetworkInventory` scheduled task as `SYSTEM
 
 ## Reload Fluent Bit
 
-The checked-in `collector\fluent-bit.yaml` tails `network-neighbors.jsonl`. Restart the existing Fluent Bit SYSTEM supervisor after updating the config; do not launch a second collector on port 2020. Confirm its health endpoint returns `ok`, then check for ingested records:
+The checked-in `collector\fluent-bit.yaml` tails `network-neighbors.jsonl`.
+Restart Fluent Bit from an elevated PowerShell window with
+`powershell -NoProfile -ExecutionPolicy Bypass -File .\collector\Restart-FluentBit.ps1`.
+For foreground operation, use `Start-FluentBit.ps1` instead. Do not launch a
+second collector on port 2020. Confirm its health endpoint returns `ok`, then
+check for ingested records:
 
 ```sql
 SELECT COUNT(*) AS snapshots, MAX(received_at) AS latest

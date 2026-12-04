@@ -1,0 +1,51 @@
+title: Malicious Browser Extension Force-Install Registry Persistence
+id: 58760000-0000-4000-8000-000000005876
+rule_id: 5876
+description: Detects Sysmon EventID 12/13/14 registry modifications to Chrome/Edge ExtensionInstallForcelist to silently persist malicious browser extensions.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1176/
+falsepositives:
+  - Authorized enterprise GPO/MDM browser extension policies.
+tags:
+  - attack.t1176
+  - attack.persistence
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection_reg:
+    EventID:
+      - '12'
+      - '13'
+      - '14'
+    TargetObject|contains: ExtensionInstallForcelist
+  filter_system:
+    Image|endswith:
+      - \svchost.exe
+      - \msiexec.exe
+  condition: selection_reg and not filter_system
+mitre:
+  id: T1176
+  name: Browser Extensions
+required_fields:
+  - EventID
+  - Image
+  - TargetObject
+severity_rationale:
+  - Forcing browser extensions via ExtensionInstallForcelist provides persistent access to browser cookies, credentials, and web sessions.
+benign_explanations:
+  - Enterprise MDM/Intune policy updates.
+tuning:
+  - Exclude authorized endpoint management agents in filter_system.
+known_evasions:
+  - Loading unpacked extensions via browser command-line flags (--load-extension).
+test_events:
+  positive: phase3.5876.positive
+  negative: phase3.5876.negative
+confidence_rationale: 'High precision: non-MDM processes modifying ExtensionInstallForcelist are strongly suspicious.'

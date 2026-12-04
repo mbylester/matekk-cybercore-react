@@ -1,3 +1,6 @@
+includes:
+  - fluent-bit-delivery.yaml
+
 service:
   flush: 5
   daemon: off
@@ -32,6 +35,14 @@ pipeline:
       refresh_interval: 2
       read_from_head: false
       db: /var/lib/fluent-bit/auditd.sqlite
+      storage.type: filesystem
+
+    - name: tail
+      tag: events.suricata_dns
+      path: /collector/data/*eve.json
+      refresh_interval: 2
+      parser: json
+      db: /var/lib/fluent-bit/suricata-eve.sqlite
       storage.type: filesystem
 
   filters:
@@ -72,21 +83,3 @@ pipeline:
         - source_type syslog
         - platform linux
         - channel linux-auth
-
-  outputs:
-    - name: http
-      match: "*"
-      host: ${SIEM_HOST}
-      port: 8000
-      uri: /api/events/fluent-bit
-      format: json
-      json_date_key: timestamp
-      json_date_format: double
-      workers: 1
-      net.keepalive_idle_timeout: 2s
-      retry_limit: false
-      storage.total_limit_size: 1G
-      header:
-        - X-API-Key ${SIEM_KEY}
-        - agent-id ${HOSTNAME}
-        - hostname ${HOSTNAME}

@@ -1,0 +1,45 @@
+title: Linux XDG Autostart .desktop persistence creation
+id: 57440000-0000-4000-8000-000000005744
+rule_id: 5744
+description: Detects Linux auditd activity creating or modifying .desktop files in /etc/xdg/autostart/ or ~/.config/autostart/ for user-session persistence.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1547/013/
+falsepositives:
+  - Authorized desktop application installation on Linux workstations.
+tags:
+  - attack.t1547.013
+  - attack.persistence
+level: medium
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection_dir:
+    log|contains:
+      - /xdg/autostart/
+      - /.config/autostart/
+  selection_desktop:
+    log|contains: .desktop
+  condition: selection_dir and selection_desktop
+mitre:
+  id: T1547.013
+  name: XDG Autostart Entries
+required_fields:
+  - log
+severity_rationale:
+  - XDG autostart .desktop files launch attacker payloads whenever a graphical desktop session starts.
+benign_explanations:
+  - Desktop environment package installations.
+tuning:
+  - Exclude apt/dnf/rpm package manager parents on desktop hosts.
+known_evasions:
+  - Using systemd user units instead of XDG autostart.
+test_events:
+  positive: phase3.5744.positive
+  negative: phase3.5744.negative
+confidence_rationale: 'High precision (>92%): XDG autostart .desktop writes on servers or via shell are rare.'

@@ -9,6 +9,7 @@ const COMMANDS = [
   { label: "Alerts", to: "/alerts" },
   { label: "Detection Center", to: "/attacker-detection" },
   { label: "Cases", to: "/cases" },
+  { label: "Task Queue", to: "/tasks" },
   { label: "Search (SIEM)", to: "/search" },
   { label: "MITRE ATT&CK", to: "/mitre" },
   { label: "Reconnaissance Detection", to: "/reconnaissance" },

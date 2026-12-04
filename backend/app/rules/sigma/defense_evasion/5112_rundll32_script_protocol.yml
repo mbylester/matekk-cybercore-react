@@ -1,0 +1,45 @@
+title: Rundll32 uses a script or URL handler
+id: 213f5640-758e-51fe-a73f-da2f7af152c0
+rule_id: 5112
+description: Detects rundll32 arguments referencing script or URL handler execution.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1218.011/
+falsepositives:
+  - Legacy browser integrations and approved application installers.
+tags:
+  - attack.t1218.011
+  - attack.defense_evasion
+level: high
+logsource:
+  product: windows
+  service: security
+  category: process_creation
+detection:
+  selection:
+    EventID: '4688'
+    Image|endswith: rundll32.exe
+    CommandLine|contains: 'javascript:'
+  condition: selection
+mitre:
+  id: T1218.011
+  name: Rundll32
+required_fields:
+  - CommandLine
+  - EventID
+  - Image
+severity_rationale:
+  - Script-protocol use is atypical and can proxy execution, though legitimate handlers exist.
+benign_explanations:
+  - Legacy browser integrations and approved application installers.
+tuning:
+  - Review the full command, parent process, signer, and user.
+known_evasions:
+  - Alternative rundll32 export and URL handler patterns are not matched.
+test_events:
+  positive: phase3.5112.positive
+  negative: phase3.5112.negative
+confidence_rationale: 'Medium confidence: rundll32 uses a script or url handler is directly observable, but legitimate use and missing corroboration prevent treating a match as proof of malicious activity.'

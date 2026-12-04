@@ -1,0 +1,54 @@
+title: Outbound Network Connection from Scripting Engine or Curl
+id: 57710000-0000-4000-8000-000000005771
+rule_id: 5771
+description: Detects Sysmon EventID 3 outbound network connections to external IPs from Python, PowerShell, or curl.exe for exfiltration correlation.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1041/
+falsepositives:
+  - Legitimate package managers (pip, PowerShell Gallery) or automation scripts calling external APIs.
+tags:
+  - attack.t1041
+  - attack.exfiltration
+level: medium
+logsource:
+  product: windows
+  service: sysmon
+  category: network_connection
+detection:
+  selection:
+    EventID: '3'
+    Image|endswith:
+      - \python.exe
+      - \powershell.exe
+      - \pwsh.exe
+      - \curl.exe
+  filter_local:
+    DestinationIp|startswith:
+      - '127.'
+      - '10.'
+      - '192.168.'
+      - '::1'
+  condition: selection and not filter_local
+mitre:
+  id: T1041
+  name: Exfiltration Over C2 Channel
+required_fields:
+  - EventID
+  - Image
+  - DestinationIp
+severity_rationale:
+  - External connections from script engines immediately following archive staging indicate active exfiltration.
+benign_explanations:
+  - Developer pip installs or authorized admin API scripts.
+tuning:
+  - Use primarily via correlation rule 9213 (following 5770 archive staging).
+known_evasions:
+  - Exfiltrating through an existing browser or signed proxy service.
+test_events:
+  positive: phase3.5771.positive
+  negative: phase3.5771.negative
+confidence_rationale: 'Medium standalone (~70%), ~92% when correlated after archive staging (9213).'

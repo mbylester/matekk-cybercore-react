@@ -1,0 +1,60 @@
+title: Inbound WFP blocked connections to multiple destination ports
+id: 52110000-0000-4000-8000-000000000011
+rule_id: 5211
+description: Detects one remote TCP source generating Windows Filtering Platform blocked-connection events (5157) to five or more distinct destination ports within two minutes. Gateway/DNS sources, ICMP, and UDP (including SSDP) are excluded.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '2'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1046/
+  - https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-5157
+falsepositives:
+  - Vulnerability scanners, network management tools, and noisy misconfigured clients.
+tags:
+  - attack.t1046
+  - attack.reconnaissance
+  - attack.discovery
+level: medium
+logsource:
+  product: windows
+  service: security
+  category: network_connection
+detection:
+  selection:
+    EventID: '5157'
+    SourceIp|re: '.+'
+    DestinationPort|re: '.+'
+    Protocol|re: '^6$'
+  remote_source:
+    SourceIp|re: '^(?!192\.168\.254\.254$)(?!127\.)(?!::1$).+'
+  condition: selection and remote_source
+correlation:
+  field: SourceIp
+  distinct_field: DestinationPort
+  count: 5
+  timeframe: 2m
+mitre:
+  id: T1046
+  name: Network Service Discovery
+required_fields:
+  - EventID
+  - SourceIp
+  - DestinationPort
+  - DestinationIp
+  - Protocol
+severity_rationale:
+  - Multiple blocked ports from one source is consistent with port scanning, but can also come from authorized scanners or misconfigured services.
+benign_explanations:
+  - Authorized vulnerability scans, asset inventory, and monitoring probes.
+  - Misconfigured applications repeatedly attempting blocked ports.
+tuning:
+  - Exclude approved scanner IPs and adjust distinct-port threshold/window to baseline.
+  - Requires WFP Filtering Platform Connection failure auditing (5157) and Fluent Bit allowlist forwarding.
+  - Excludes the local gateway/DNS address (192.168.254.254) and non-TCP protocols so NAT/DNS replies, ICMP echo, and UDP/SSDP traffic do not satisfy the port-spread correlation.
+known_evasions:
+  - Slow scans below the threshold or distributed source IPs may evade this correlation.
+test_events:
+  positive: phase3.5211.positive
+  negative: phase3.5211.negative
+confidence_rationale: Medium confidence because WFP 5157 port spread is a strong scan signal, but source intent is not proven.

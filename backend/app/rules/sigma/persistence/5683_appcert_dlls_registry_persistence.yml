@@ -1,0 +1,43 @@
+title: AppCert DLLs registry persistence modification
+id: 56830000-0000-4000-8000-000000005683
+rule_id: 5683
+description: Detects Sysmon EventID 13 registry modifications to AppCertDLLs, which causes Windows to load an arbitrary DLL into every process using CreateProcess.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1546/009/
+falsepositives:
+  - Very rare legacy application compatibility shims.
+tags:
+  - attack.t1546.009
+  - attack.persistence
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection_reg:
+    EventID: '13'
+    TargetObject|contains: \Control\Session Manager\AppCertDLLs\
+  condition: selection_reg
+mitre:
+  id: T1546.009
+  name: AppCert DLLs
+required_fields:
+  - EventID
+  - TargetObject
+severity_rationale:
+  - AppCertDLLs injects a specified DLL into nearly every newly created Windows process for SYSTEM-level persistence.
+benign_explanations:
+  - Rare legacy compatibility tooling.
+tuning:
+  - Baseline any known signed compatibility DLLs if present.
+known_evasions:
+  - Using AppInit_DLLs or LSA Security Packages instead.
+test_events:
+  positive: phase3.5683.positive
+  negative: phase3.5683.negative
+confidence_rationale: 'High confidence: AppCertDLLs is almost never modified on modern endpoints.'

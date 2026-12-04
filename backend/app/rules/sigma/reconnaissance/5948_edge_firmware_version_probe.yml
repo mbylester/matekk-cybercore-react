@@ -1,0 +1,43 @@
+title: External Edge Appliance Firmware Version Enumeration Probe
+id: 59480000-0000-4000-8000-000000005948
+rule_id: 5948
+description: Detects external HTTP/SSH/SNMP requests probing edge appliance firmware version strings or known CVE
+  version endpoints.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1592/003/
+falsepositives:
+- Authorized asset-inventory scanners.
+tags:
+- attack.t1592.003
+level: medium
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_fw:
+    log|contains: FIRMWARE_VERSION_PROBE
+  selection_target:
+    log|contains: allowlisted=false
+  condition: selection_fw and selection_target
+mitre:
+  id: T1592.003
+  name: Firmware
+required_fields:
+- log
+severity_rationale:
+- Firmware-version enumeration on edge devices is a direct precursor to targeted N-day exploitation.
+benign_explanations:
+- Authorized external compliance scanners.
+tuning:
+- Suppress known authorized scanner IPs.
+known_evasions:
+- Passive banner collection from public scan databases.
+test_events:
+  positive: phase3.5948.positive
+  negative: phase3.5948.negative
+confidence_rationale: High precision on explicit firmware-version endpoint probes.

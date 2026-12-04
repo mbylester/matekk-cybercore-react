@@ -1,6 +1,12 @@
+from pathlib import Path
 from types import SimpleNamespace
 
 from app.services.correlation_engine import CorrelationEngine, load_correlation_rules
+
+
+_CORRELATION_RULES_PATH = (
+    Path(__file__).resolve().parents[1] / "app" / "rules" / "correlation_rules.yml"
+)
 
 
 def _event(event_id: str, image: str = "C:\\Windows\\System32\\rundll32.exe"):
@@ -128,7 +134,7 @@ def test_sequence_uses_tuned_window_override():
 
 
 def test_checked_in_correlation_rules_validate():
-    rules = load_correlation_rules()
+    rules = load_correlation_rules(_CORRELATION_RULES_PATH)
     assert {rule["id"] for rule in rules} == {
         9201,
         9202,
@@ -210,7 +216,7 @@ def test_exfil_and_token_sequences_9213_9214_and_heartbeat_watchdog():
 
 
 def test_collection_read_then_stage_sequences_9224_9225_9226():
-    engine = CorrelationEngine(load_correlation_rules())
+    engine = CorrelationEngine(load_correlation_rules(_CORRELATION_RULES_PATH))
     engine.observe_rule(5501, "WKSTN-13", 1000, _event("4663"), synthetic=False)
     signals_9224 = engine.observe_rule(5510, "WKSTN-13", 1080, _event("sysmon11"), synthetic=False)
     assert [s.rule_id for s in signals_9224] == [9224]
@@ -271,8 +277,8 @@ def test_collection_read_then_stage_sequences_9224_9225_9226():
     assert [s.rule_id for s in signals_9235] == [9235]
     assert signals_9235[0].mitre == ("T1074.002", "T1030")
 
-    engine.observe_rule(6108, "WKSTN-21", 13000, _event("driveby"), synthetic=False)
-    signals_9236 = engine.observe_rule(6107, "WKSTN-21", 13120, _event("hijack"), synthetic=False)
+    engine.observe_rule(6117, "WKSTN-21", 13000, _event("driveby"), synthetic=False)
+    signals_9236 = engine.observe_rule(6100, "WKSTN-21", 13120, _event("hijack"), synthetic=False)
     assert [s.rule_id for s in signals_9236] == [9236]
     assert signals_9236[0].mitre == ("T1189", "T1185")
 

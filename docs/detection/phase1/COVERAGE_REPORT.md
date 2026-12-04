@@ -5,6 +5,14 @@ Baseline: committed rule catalog at `5de9e92c05ca409e882eb40c301600d8757b5e65`
 ATT&CK reference: Enterprise v14.1, pinned to STIX data revision
 `a877bf5144c5188b102eb035a8959ff68feddd7b`
 
+> **Correction (2026-11-27):** This report preserves the historical Phase 1
+> baseline. The current working tree has 525 YAML rule files (473 curated and
+> 52 converted), 523 unique exported runtime rules, 384 techniques with a rule
+> mapping, 378 in-scope claimed techniques, and 166 telemetry-unassessed
+> techniques. Use the [current gap register](../DETECTION_GAP_REGISTER.md) and
+> [current Phase 5 coverage report](../../attack-coverage-phase5.md) for current
+> counts and regeneration commands.
+
 ## Executive summary
 
 The committed catalog does not match the request's stated baseline of 40

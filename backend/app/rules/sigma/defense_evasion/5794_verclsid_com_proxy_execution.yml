@@ -1,0 +1,61 @@
+title: Verclsid.exe COM Object Proxy Execution
+id: 57940000-0000-4000-8000-000000005794
+rule_id: 5794
+description: Detects verclsid.exe invoked with /S /C flags to execute arbitrary COM objects or verclsid.exe spawning command/script interpreters.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1218/012/
+falsepositives:
+  - Rare Explorer shell extension verification without child shell spawns.
+tags:
+  - attack.t1218.012
+  - attack.defense_evasion
+level: high
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection_cli:
+    EventID:
+      - '4688'
+      - '1'
+    Image|endswith: \verclsid.exe
+    CommandLine|contains: /S
+  selection_clsid:
+    CommandLine|contains: /C
+  selection_child:
+    EventID:
+      - '4688'
+      - '1'
+    ParentImage|endswith: \verclsid.exe
+    Image|endswith:
+      - \cmd.exe
+      - \powershell.exe
+      - \pwsh.exe
+      - \rundll32.exe
+  condition: (selection_cli and selection_clsid) or selection_child
+mitre:
+  id: T1218.012
+  name: Verclsid
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+severity_rationale:
+  - Attackers abuse verclsid.exe /S /C {CLSID} to execute hijacked COM objects under a signed Microsoft binary.
+benign_explanations:
+  - Explorer verifying shell extensions via verclsid.exe without /S /C shell spawns.
+tuning:
+  - Exclude known benign Explorer CLSIDs if observed in specific environments.
+known_evasions:
+  - Using a custom COM host binary instead of verclsid.exe.
+test_events:
+  positive: phase3.5794.positive
+  negative: phase3.5794.negative
+confidence_rationale: 'High precision (~93%-95%): verclsid.exe /S /C or spawning shells is strongly malicious.'

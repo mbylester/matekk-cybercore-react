@@ -1,0 +1,54 @@
+title: Suspicious Data Exfiltration to Public Code Repository APIs
+id: 58840000-0000-4000-8000-000000005884
+rule_id: 5884
+description: Detects curl, PowerShell, or scripts uploading or pushing data to GitHub Gist/API or GitLab snippets from non-developer or temp paths.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1567/001/
+falsepositives:
+  - Developer CI scripts interacting with GitHub/GitLab APIs.
+tags:
+  - attack.t1567.001
+  - attack.exfiltration
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: process_creation
+detection:
+  selection_repo:
+    EventID: '1'
+    CommandLine|contains:
+      - api.github.com/gists
+      - gist.github.com
+      - gitlab.com/api/v4
+  selection_upload:
+    CommandLine|contains:
+      - Invoke-RestMethod
+      - Invoke-WebRequest
+      - ' -X POST'
+      - ' -d '
+      - ' --data'
+      - ' -F '
+  condition: selection_repo and selection_upload
+mitre:
+  id: T1567.001
+  name: Exfiltration to Code Repository
+required_fields:
+  - EventID
+  - CommandLine
+severity_rationale:
+  - Attackers abuse GitHub Gists and GitLab APIs to exfiltrate stolen data over trusted HTTPS domains.
+benign_explanations:
+  - Developer automation posting Gists or CI artifacts.
+tuning:
+  - Exclude developer workstations or CI service accounts.
+known_evasions:
+  - Uploading via interactive browser session instead of CLI.
+test_events:
+  positive: phase3.5884.positive
+  negative: phase3.5884.negative
+confidence_rationale: 'High precision: CLI POST uploads to Gist/GitLab APIs are strong exfiltration indicators on non-dev endpoints.'

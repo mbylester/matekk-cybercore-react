@@ -6,6 +6,7 @@ import time
 from typing import Any
 
 from ..core.config import DETECTION_ENVIRONMENT, DETECTION_ENVIRONMENTS
+from ..rules.rule_lifecycle import default_enabled, rule_status
 from . import database
 from ..rules.sigma_loader import event_field_value
 
@@ -43,8 +44,23 @@ def get_states(environment: str | None = None) -> dict[str, dict[str, Any]]:
 
 
 def is_enabled(rule_id: int, environment: str | None = None) -> bool:
-    state = get_states(environment).get(str(int(rule_id)))
-    return bool(state.get("enabled", True)) if state else True
+    selected = normalize_environment(environment)
+    state = get_states(selected).get(str(int(rule_id)))
+    if state and isinstance(state.get("enabled"), bool):
+        return state["enabled"]
+    return default_enabled(rule_id, selected)
+
+
+def lifecycle_state(rule_id: int, environment: str | None = None) -> dict[str, Any]:
+    selected = normalize_environment(environment)
+    state = get_states(selected).get(str(int(rule_id)), {})
+    overridden = isinstance(state.get("enabled"), bool)
+    return {
+        "status": rule_status(rule_id),
+        "default_enabled": default_enabled(rule_id, selected),
+        "overridden": overridden,
+        "enabled": is_enabled(rule_id, selected),
+    }
 
 
 def tuning_for(rule_id: int, environment: str | None = None) -> dict[str, Any]:

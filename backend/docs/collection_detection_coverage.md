@@ -76,7 +76,7 @@ WHERE normalized_event->>'event_id' = '4663'
   AND received_at > now() - interval '5 minutes';
 ```
 
-**Safe validation:** Fixtures `collection.5502.positive` and `.negative` verify E: read versus C: read. Four? No: the runtime threshold is 30 events per process in five minutes; expected alert `5502`. A separate 6416 device event should be collected and reviewed to validate the USB/device-to-volume association; no media is accessed by the fixture.
+**Safe validation:** Fixtures `collection.5502.positive` and `.negative` verify E: read versus C: read. The runtime threshold is 30 events per process in five minutes; expected alert `5502`. A separate 6416 device event should be collected and reviewed to validate the USB/device-to-volume association; no media is accessed by the fixture.
 
 **Blind spots:** MTP, volume-GUID paths, fixed disks assigned D:–Z:, and low-volume access. Compensate with device-control/EDR telemetry that classifies volume type and a verified mount-to-volume join; do not infer removable status from drive letter alone.
 

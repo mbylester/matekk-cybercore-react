@@ -1,0 +1,41 @@
+title: Windows account enabled
+id: f10e8421-18ed-5b91-9851-1d8ba3dacb70
+rule_id: 5106
+description: Detects an account being enabled, which may restore an attacker-controlled or dormant identity.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1098/
+falsepositives:
+  - Joiner-mover-leaver processes and approved account recovery.
+tags:
+  - attack.t1098
+  - attack.persistence
+level: medium
+logsource:
+  product: windows
+  service: security
+  category: account_management
+detection:
+  selection:
+    EventID: '4722'
+  condition: selection
+mitre:
+  id: T1098
+  name: Account Manipulation
+required_fields:
+  - EventID
+severity_rationale:
+  - Enabling an account can restore unauthorized access; the event alone does not establish intent.
+benign_explanations:
+  - Joiner-mover-leaver processes and approved account recovery.
+tuning:
+  - Retain subject and target account fields; compare against an approved identity workflow.
+known_evasions:
+  - Changes made outside Windows account-management auditing will not match.
+test_events:
+  positive: phase3.5106.positive
+  negative: phase3.5106.negative
+confidence_rationale: 'Medium confidence: windows account enabled is directly observable, but legitimate use and missing corroboration prevent treating a match as proof of malicious activity.'

@@ -1,0 +1,50 @@
+title: Active Directory Network Logon Script attribute modification
+id: 57380000-0000-4000-8000-000000005738
+rule_id: 5738
+description: Detects PowerShell Set-ADUser -ScriptPath or dsmod user -loscr modifying an Active Directory user's network logon script for domain-wide persistence.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1037/003/
+falsepositives:
+  - Authorized IAM provisioning updating legacy AD logon scripts.
+tags:
+  - attack.t1037.003
+  - attack.persistence
+level: high
+logsource:
+  product: windows
+  service: powershell
+  category: ps_script
+detection:
+  selection_ps:
+    EventID: '4104'
+    ScriptBlockText|contains: Set-ADUser
+  selection_scriptpath:
+    ScriptBlockText|contains: -ScriptPath
+  selection_dsmod:
+    EventID:
+      - '4688'
+      - '1'
+    Image|endswith: \dsmod.exe
+    CommandLine|contains: -loscr
+  condition: (selection_ps and selection_scriptpath) or selection_dsmod
+mitre:
+  id: T1037.003
+  name: Network Logon Script
+required_fields:
+  - EventID
+severity_rationale:
+  - Hijacking AD scriptPath executes attacker payloads whenever the targeted domain user signs into any workstation.
+benign_explanations:
+  - Legacy IAM onboarding scripts assigning a standard login script.
+tuning:
+  - Exclude dedicated IAM provisioning servers if legacy logon scripts are used.
+known_evasions:
+  - Modifying scriptPath via raw LDAP/ADSI edit in ADSIEdit or Python ldap3.
+test_events:
+  positive: phase3.5738.positive
+  negative: phase3.5738.negative
+confidence_rationale: 'High precision (>92%): modifying AD -ScriptPath/-loscr is rare outside legacy IAM or persistence.'

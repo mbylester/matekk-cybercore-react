@@ -1,0 +1,43 @@
+title: Linux dynamic linker hijacking via LD_PRELOAD or /etc/ld.so.preload
+id: 57400000-0000-4000-8000-000000005740
+rule_id: 5740
+description: Detects Linux auditd activity setting LD_PRELOAD or writing to /etc/ld.so.preload for userland rootkit or shared-library injection.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1574/006/
+falsepositives:
+  - Rare authorized debugging or jemalloc/tcmalloc preload wrappers.
+tags:
+  - attack.t1574.006
+  - attack.defense_evasion
+level: critical
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection_preload:
+    log|contains:
+      - LD_PRELOAD=
+      - /etc/ld.so.preload
+  condition: selection_preload
+mitre:
+  id: T1574.006
+  name: Dynamic Linker Hijacking
+required_fields:
+  - log
+severity_rationale:
+  - LD_PRELOAD and /etc/ld.so.preload force target binaries to load attacker-controlled shared objects before libc.
+benign_explanations:
+  - Rare performance profiler or custom allocator wrapper scripts.
+tuning:
+  - Exclude known authorized allocator wrappers such as libjemalloc.so if deployed.
+known_evasions:
+  - Modifying DT_NEEDED ELF headers or using ptrace injection (covered by rule 5679).
+test_events:
+  positive: phase3.5740.positive
+  negative: phase3.5740.negative
+confidence_rationale: 'High precision (>95%): LD_PRELOAD= and /etc/ld.so.preload edits are rare on production Linux hosts.'

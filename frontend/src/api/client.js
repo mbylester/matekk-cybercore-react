@@ -115,6 +115,21 @@ export const api = {
   entity: (v) => get(`/entity/${encodeURIComponent(v)}`),
   createCase: (body) => post("/cases", body),
   createCaseFromAlerts: (body) => post("/cases/from-alerts", body),
+  caseAssignees: () => get("/cases/assignees", { cache: "no-store" }),
+  assignCase: (id, body) => patch(`/cases/${encodeURIComponent(id)}/assignment`, body),
+  caseSlaPolicy: () => get("/case-sla/policy", { cache: "no-store" }),
+  updateCaseSlaPolicy: body => put("/case-sla/policy", body),
+  caseSlaNotifications: (limit = 50) =>
+    get(`/case-sla/notifications?limit=${limit}`, { cache: "no-store" }),
+  caseTaskQueue: (params = {}) => {
+    const query = new URLSearchParams(
+      Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== "")
+    ).toString();
+    return get(`/case-tasks${query ? `?${query}` : ""}`, { cache: "no-store" });
+  },
+  caseTasks: (id) => get(`/cases/${encodeURIComponent(id)}/tasks`, { cache: "no-store" }),
+  createCaseTask: (id, body) => post(`/cases/${encodeURIComponent(id)}/tasks`, body),
+  updateCaseTask: (id, taskId, body) => patch(`/cases/${encodeURIComponent(id)}/tasks/${taskId}`, body),
   updateCase: (id, body) => patch(`/cases/${id}`, body),
   addCaseEvidence: (id, body) => post(`/cases/${id}/evidence`, body),
   caseEvidenceFiles: async (id) => (await get(`/cases/${encodeURIComponent(id)}/evidence-files`)).files,
@@ -137,6 +152,7 @@ export const api = {
   detectionCoverage: () => get("/detection/coverage", { cache: "no-store" }),
   runTechniqueDetectabilityTest: techniqueId =>
     post(`/detection/coverage/${encodeURIComponent(techniqueId)}/test`, {}),
+  runDetectionPipelineValidation: () => post("/detection/pipeline-validation", {}),
   detectionEvaluations: (limit = 50) =>
     get(`/detection/evaluations?limit=${limit}`, { cache: "no-store" }),
   detectionEvaluation: runId =>
@@ -145,10 +161,43 @@ export const api = {
   verifyDetectionEvaluation: (runId, body) =>
     post(`/detection/evaluations/${encodeURIComponent(runId)}/verify`, body),
   detectionOperations: () => get("/detection/operations", { cache: "no-store" }),
+  myCaseDetectionActions: () => get("/detection/case-actions", { cache: "no-store" }),
+  caseDetectionActionEffectiveness: (params = {}) => {
+    const query = new URLSearchParams(
+      Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== "")
+    ).toString();
+    return get(
+      `/detection/case-action-effectiveness${query ? `?${query}` : ""}`,
+      { cache: "no-store" }
+    );
+  },
+  regressionFilterPresets: () =>
+    get("/detection/case-action-effectiveness/presets", { cache: "no-store" }),
+  createRegressionFilterPreset: body =>
+    post("/detection/case-action-effectiveness/presets", body),
+  updateRegressionFilterPreset: (id, body) =>
+    put(`/detection/case-action-effectiveness/presets/${encodeURIComponent(id)}`, body),
+  deleteRegressionFilterPreset: id =>
+    del(`/detection/case-action-effectiveness/presets/${encodeURIComponent(id)}`),
+  exportCaseDetectionActionEffectiveness: (params = {}) => {
+    const query = new URLSearchParams(
+      Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== "")
+    ).toString();
+    return downloadFile(
+      `/detection/case-action-effectiveness/export${query ? `?${query}` : ""}`
+    );
+  },
+  detectionSourceHealth: () => get("/detection/source-health", { cache: "no-store" }),
   reconTelemetry: (afterId = null, limit = 500) => get(`/recon/telemetry?limit=${limit}${afterId === null ? "" : `&after_id=${afterId}`}`),
   detectionFeedback: alertId => get(`/detection/alerts/${alertId}/feedback`),
   submitDetectionFeedback: (alertId, body) => post(`/detection/alerts/${alertId}/feedback`, body),
   reviewDetectionFeedback: (id, body) => put(`/detection/feedback/${id}/review`, body),
+  reviewCaseDetectionFeedback: (id, body) =>
+    put(`/detection/case-feedback/${encodeURIComponent(id)}/review`, body),
+  updateCaseDetectionAction: (id, body) =>
+    put(`/detection/case-feedback/${encodeURIComponent(id)}/action`, body),
+  overrideCaseDetectionAction: (id, body) =>
+    put(`/detection/case-feedback/${encodeURIComponent(id)}/action/override`, body),
   iocs: () => get("/iocs"),
   threatIntelFeeds: () => get("/threat-intel/feeds"),
   threatIntelIndicators: (indicatorType = null, limit = 100) =>
@@ -162,6 +211,7 @@ export const api = {
   analysts: () => get("/analysts"),
   runPlaybook: (id) => post(`/playbooks/${id}/run`),
   lookupAbuseIPDB: indicator => post("/threat-intel/abuseipdb", { indicator }),
+  lookupVirusTotal: indicator => post("/threat-intel/virustotal", { indicator }),
   executeResponseAction: body => postWithHeaders("/response-actions", body, {
     "Idempotency-Key": globalThis.crypto?.randomUUID?.() || `response-${Date.now()}-${Math.random().toString(16).slice(2)}`
   }),
@@ -242,13 +292,14 @@ export const detectionAgentApi = {
     });
     const suffix = query.toString();
     return get(`/detection/alerts${suffix ? `?${suffix}` : ""}`);
-  }
+  },
+  alert: alertId => get(`/detection/alerts/${encodeURIComponent(alertId)}`)
 };
 
 /**
  * Reads the authenticated SSE stream for live feed lines and alert updates.
  */
-export function useLiveFeed(onFeedLine, onAlertUpdate) {
+export function useLiveFeed(onFeedLine, onAlertUpdate, onAlertCreated) {
   const [connected, setConnected] = useState(false);
   const sourceRef = useRef(null);
 
@@ -287,6 +338,7 @@ export function useLiveFeed(onFeedLine, onAlertUpdate) {
                 const payload = JSON.parse(data.join("\n"));
                 if (event === "feed") onFeedLine?.(payload);
                 if (event === "alert-update") onAlertUpdate?.(payload);
+                if (event === "alert-created") onAlertCreated?.(payload);
               }
               if (event === "hello") setConnected(true);
               boundary = buffer.indexOf("\n\n");

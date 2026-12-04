@@ -1,5 +1,24 @@
 # Phase 2 — Sigma rule lifecycle
 
+> **Correction (2026-11-27):** This document preserves the initial Phase 2
+> rollout. Current lifecycle defaults are: `dev` enables experimental, testing,
+> and stable rules; `test` enables testing and stable rules; `prod` enables only
+> stable rules; deprecated and unknown/missing statuses default to disabled.
+> Persisted per-environment state overrides those defaults. `GET
+> /api/detection/rules/state` uses the machine API key; rule-state mutations
+> require an OIDC administrator. Current catalog validation covers 525 YAML
+> files with zero errors and reports 436/248/55 runnable rules in the
+> default/Windows-lab/Linux profiles. Current Fluent Bit profiles share
+> `collector/fluent-bit-windows-filters.yaml` and
+> `collector/fluent-bit-delivery.yaml`, and Linux collection is configured in
+> `collector/fluent-bit-linux.yaml`. Scan rules `5211` and `5212` are under
+> `backend/app/rules/sigma/discovery/`. Collector environment precedence is
+> `collector/.env`, then `backend/.env`, with existing process variables
+> winning; EVE JSON is ignored runtime data, and Windows/Docker sensors tail
+> `*eve.json`, including `collector/data/eve.json`. Use
+> [the current rule lifecycle guide](../../backend/docs/rule_lifecycle.md) for
+> operational behavior.
+
 ## Canonical rule source
 
 Detection rules are maintained as YAML under `backend/app/rules/sigma/`.
@@ -20,7 +39,8 @@ for the supported subset and normalized event-field mappings.
 Set `DETECTION_ENVIRONMENT` to `dev`, `test`, or `prod` for each service
 deployment. It defaults to `dev`; invalid values fail configuration loading.
 Rule state is stored in PostgreSQL, keyed by `(rule_id, environment)`.
-Unconfigured rules remain enabled with empty tuning.
+Unconfigured rules use their lifecycle status default; unknown or missing status
+defaults to disabled.
 
 Rule 5023 (`Firewall dropped connection`) is disabled in `dev`, `test`, and
 `prod` by an audited migration because one firewall `DROP` is not sufficient
@@ -29,6 +49,13 @@ search, and stronger detections can correlate those events. Existing alerts
 are preserved; analysts may close or reclassify them after review.
 Administrators can explicitly re-enable the rule through the audited
 rule-state API if their environment requires per-drop alerts.
+
+Rule 5203 (`High-volume DNS queries from one source`) is also disabled by an
+audited migration in all three environments. Routine DNS query diversity
+exceeded its low-confidence threshold in live traffic. DNS records remain
+searchable, Suricata DNS responses are not alert-eligible, and existing alerts
+are preserved. Explicit operator state is not overwritten; an administrator can
+re-enable the rule with reviewed tuning through the rule-state API.
 
 Apply the lifecycle migration before deploying code that reads the new tables:
 
@@ -41,8 +68,9 @@ The additive repair migration `d7a4c91f8e20` recreates missing rule lifecycle
 tables if the database revision marker says they were already applied.
 Migration `e8b5d2a7c913` aligns `alerts.confidence` with the runtime string
 model. Migration `f1a6c8d93042` disables rule 5023 in all three environments
-without overwriting an existing explicit state. These migrations do not delete
-existing alerts, raw events, or Redis dead-letter entries. Review any
+without overwriting an existing explicit state. Migration `a7f4c2d91e30` does the
+same for noisy rule 5203 while retaining DNS telemetry. These migrations do not
+delete existing alerts, raw events, or Redis dead-letter entries. Review any
 dead-lettered batches after a processing failure; applying a schema repair
 does not automatically replay them.
 

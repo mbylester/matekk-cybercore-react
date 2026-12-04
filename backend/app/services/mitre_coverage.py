@@ -22,6 +22,7 @@ from typing import Any
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
+from .collector_profile import load_collector_config, lua_source_types
 from ..rules.rule import CORRELATION, PARENT_ROLLUPS, RULES
 from ..rules.sigma_loader import load_sigma_rules
 
@@ -385,7 +386,7 @@ _TECHNIQUES = (
         "id": "T1087",
         "name": "Account Discovery",
         "tactic": "discovery",
-        "test_cases": ["test_t1087_account_discovery_alerts_and_benign_net_use_does_not"],
+        "test_cases": ["test_t1087_account_discovery_and_t1033_whoami_map_separately"],
         "telemetry_alternatives": [
             {"channel": "Security", "event_ids": ["4688"]},
             {"channel": "Microsoft-Windows-Sysmon/Operational", "event_ids": ["1"]},
@@ -808,18 +809,29 @@ def _selected_profile_name(profile_name: str | None = None) -> str:
     return selected.casefold()
 
 
-@lru_cache(maxsize=3)
+@lru_cache(maxsize=8)
 def _load_profile_inventory(
     profile_name: str,
 ) -> tuple[dict[str, set[str]], frozenset[str]]:
     profile = _PROFILE_REGISTRY[profile_name]
-    config_name = profile.get("config") if isinstance(profile, dict) else None
-    if not isinstance(config_name, str) or not config_name:
-        raise ValueError(f"Telemetry profile {profile_name!r} has no collector config")
-    config_path = (TELEMETRY_PROFILE_ROOT / config_name).resolve()
-    if TELEMETRY_PROFILE_ROOT.resolve() not in config_path.parents:
-        raise ValueError(f"Collector config for {profile_name!r} must stay in the profile root")
-    config = _read_telemetry_yaml(config_path)
+    if not isinstance(profile, dict):
+        raise ValueError(f"Telemetry profile {profile_name!r} must be a mapping")
+    config_name = profile.get("config")
+    configured_sources = profile.get("source_types", [])
+    if not isinstance(configured_sources, list) or not all(
+        isinstance(source, str) and source.strip() for source in configured_sources
+    ):
+        raise ValueError(f"Telemetry profile {profile_name!r} has invalid source_types")
+    if config_name is None:
+        config = {"pipeline": {"inputs": [], "filters": []}}
+        config_path = TELEMETRY_PROFILE_ROOT
+    else:
+        if not isinstance(config_name, str) or not config_name:
+            raise ValueError(f"Telemetry profile {profile_name!r} has no collector config")
+        config_path = (TELEMETRY_PROFILE_ROOT / config_name).resolve()
+        if TELEMETRY_PROFILE_ROOT.resolve() not in config_path.parents:
+            raise ValueError(f"Collector config for {profile_name!r} must stay in the profile root")
+        config = load_collector_config(config_path)
     pipeline = config.get("pipeline")
     if not isinstance(pipeline, dict):
         raise ValueError(f"{config_path} must define pipeline")
@@ -842,7 +854,9 @@ def _load_profile_inventory(
             if channel.strip()
         )
 
-    source_types: set[str] = set()
+    source_types: set[str] = {
+        source.strip().casefold() for source in configured_sources
+    }
     event_filters: dict[str, set[str]] = {}
 
     def tag_matches(filter_tag: str, input_tag: str) -> bool:
@@ -874,6 +888,10 @@ def _load_profile_inventory(
                     key, _, value = str(addition).partition(" ")
                     if key.casefold() in {"source", "source_type"} and value.strip():
                         source_types.add(value.strip().casefold())
+            if filter_config.get("name") == "lua":
+                script = filter_config.get("script")
+                if isinstance(script, str):
+                    source_types.update(lua_source_types(script, config_path))
 
             if filter_config.get("name") != "grep":
                 continue
@@ -904,6 +922,14 @@ _GENERIC_SOURCE_NAMES = {
     "firewall": "firewall",
     "webserver": "web_server",
     "email": "email",
+    "suricata": "suricata",
+    "suricata_alert": "suricata_alert",
+    "suricata_flow": "suricata_flow",
+    "zeek": "zeek",
+    "yara": "yara",
+    "aws_cloudtrail": "aws_cloudtrail",
+    "m365_audit": "m365_audit",
+    "threat_intel": "threat-intel",
 }
 COLLECTED_GENERIC_SOURCES = {
     source_name: {"*"}
@@ -1284,14 +1310,6 @@ def compute_coverage(
     attack_reference = attack_reference or _load_attack_reference()
     rules = _collect_all_rules()
     attack_ids = set(attack_reference)
-    # Password attack sub-techniques share the same credential-access rule and
-    # telemetry family, so treat them as equivalent for coverage scoring.
-    technique_aliases = {
-        "T1110.002": "T1110.001",
-        "T1110.003": "T1110.001",
-        "T1110.004": "T1110.001",
-    }
-
     rules_by_technique: dict[str, list[dict[str, Any]]] = {}
     rule_inventory = []
     for rule in rules:
@@ -1311,9 +1329,8 @@ def compute_coverage(
 
     techniques: list[TechniqueCoverage] = []
     for tech_id, ref in attack_reference.items():
-        source_technique_id = technique_aliases.get(tech_id, tech_id)
         rules_for = sorted(
-            rules_by_technique.get(source_technique_id, []), key=lambda r: str(r["id"])
+            rules_by_technique.get(tech_id, []), key=lambda r: str(r["id"])
         )
         rule_ids = [r["id"] for r in rules_for]
 
@@ -1385,6 +1402,14 @@ def compute_coverage(
         telemetry_status = meta.get(
             "telemetry_status", "yes" if has_telemetry else "no"
         )
+        if isinstance(telemetry_status, bool):
+            telemetry_status = "yes" if telemetry_status else "no"
+        elif isinstance(telemetry_status, str):
+            telemetry_status = telemetry_status.strip().casefold()
+        else:
+            raise ValueError(
+                f"{tech_id}: telemetry_status must be a boolean or a string"
+            )
         telemetry_gaps = list(meta.get("telemetry_gaps", []))
         validated = (
             has_rule
@@ -1595,7 +1620,7 @@ def compute_coverage(
 
     return {
         "profile_name": profile_name,
-        "profile_config": _PROFILE_REGISTRY[profile_name]["config"],
+        "profile_config": _PROFILE_REGISTRY[profile_name].get("config"),
         "attack_version": ATTACK_VERSION,
         "attack_release": ATTACK_RELEASE,
         "domain": "enterprise-attack",
@@ -1676,8 +1701,10 @@ def get_mitre_coverage(
     )
     coverage["summary"]["attack_validated"] = independently_validated
     coverage["summary"]["independently_validated_covered"] = independently_validated
+    profile_config = coverage["profile_config"]
     return {
-        "profile": f"collector/{coverage['profile_config']}",
+        "profile": f"collector/{profile_config}" if profile_config else None,
+        "profile_config": profile_config,
         "profile_name": coverage["profile_name"],
         "attack_version": coverage["attack_version"],
         "attack_release": coverage["attack_release"],

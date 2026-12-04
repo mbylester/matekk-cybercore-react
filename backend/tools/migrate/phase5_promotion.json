@@ -1,0 +1,96 @@
+{
+  "converted_files": {
+    "backend/app/rules/sigma_converted/threat_intel/9301_local_threat_intelligence_indicator_match.yml": "94cdef0fb14790a13f51e81667e5c91b635ec2132917a3a1f00ec3d487c3fe32"
+  },
+  "counts": {
+    "in": 5,
+    "merged": 0,
+    "migrated": 5,
+    "quarantined": 0
+  },
+  "curated_test_events": {
+    "5211": {
+      "negative": "phase3.5211.negative",
+      "positive": "phase3.5211.positive"
+    },
+    "5212": {
+      "negative": "phase3.5212.negative",
+      "positive": "phase3.5212.positive"
+    }
+  },
+  "expected_runtime": {
+    "compiled_runtime_rules": 492,
+    "converted_matchers": 19,
+    "converted_rule_identities": 525,
+    "correlation_configs": 2,
+    "curated_rules": 473,
+    "heartbeat_rules": 1,
+    "runtime_rule_identities": 524,
+    "sequence_or_first_seen_rules": 29,
+    "threat_intel_rules": 1
+  },
+  "fixture_baseline": {
+    "path": "reports/phase5_fixture_match_baseline.json",
+    "sha256": "8affc502fc8631a2ee6513c5b0f45c417ac8cc864ff45b96d655e9a49b6541ef"
+  },
+  "fixture_manifest": {
+    "5211": {
+      "negative": "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+      "positive": "test_phase3_sigma_rules_match_positive_and_reject_negative_events"
+    },
+    "5212": {
+      "negative": "test_phase3_sigma_rules_match_positive_and_reject_negative_events",
+      "positive": "test_phase3_sigma_rules_match_positive_and_reject_negative_events"
+    }
+  },
+  "generated_by": "backend/tools/migrate/phase5_promote_fixtures.py",
+  "promoted": {
+    "2001": {
+      "path": "backend/app/rules/sigma/defense_evasion/2001_linux_sudo_command.yml",
+      "protected_fingerprint": "1f857b6c526864d6d1819bf897784a440f39ba4faffb8c4486345acfd0d3021f",
+      "source": "backend/app/rules/sigma/_quarantine/2001_linux_sudo_command.yml",
+      "tactic": "defense_evasion",
+      "technique": "T1548.003",
+      "technique_name": "Sudo and Sudo Caching",
+      "test_events": {
+        "negative": "phase3.5124.negative",
+        "positive": "phase3.5124.positive"
+      }
+    },
+    "3002": {
+      "path": "backend/app/rules/sigma/persistence/3002_linux_critical_system_file_changed.yml",
+      "protected_fingerprint": "138651fa636e4004e02e12f1d782c0c47218d7a658c927a08ced1f302cdfc6be",
+      "source": "backend/app/rules/sigma/_quarantine/3002_linux_critical_system_file_changed.yml",
+      "tactic": "persistence",
+      "technique": "T1098",
+      "technique_name": "Account Manipulation",
+      "test_events": {
+        "negative": "phase3.3002.negative",
+        "positive": "phase3.3002.positive"
+      }
+    }
+  },
+  "scope": "promote quarantined 9301/2001/3002 and close 5211/5212 metadata and fixture gaps",
+  "sigma_baseline": {
+    "fixture_match_sha256": "8affc502fc8631a2ee6513c5b0f45c417ac8cc864ff45b96d655e9a49b6541ef",
+    "in": 473,
+    "loaded": 473,
+    "merged": 27,
+    "migrated": 444,
+    "quarantined": 2
+  },
+  "source_hashes": {
+    "backend/app/rules/correlation_rules.yml": "4e5a96ff5a343fd3480d88056c94e3e7e78762fc02aee4297f820f242d3d8328",
+    "backend/app/rules/rule.py": "dbb2d83e60b4b25110167176dd37d47c54590fe48eabb44fd0213d2fee07eee4",
+    "backend/app/services/correlation_engine.py": "657b46ec74393ee1bc0fbc4147a0295160c8e3f99cb965ca9c5cbd3e2fb50fa8",
+    "backend/app/services/detection_engine.py": "d1fc1e96d1783525f11e5faeac7a8014cc2b59ed084295719cc3965d85009761",
+    "collector/yara/cybercore_evasion.yar": "be55783f772df8cfedbeb55e772761229fd0df53251c8f3b0b28cb4e098def82"
+  },
+  "test_expectation_updates": {
+    "backend/tests/test_api.py": {
+      "legacy": "assert \"MITRE=unmapped\" in saved[0][7]",
+      "promoted": "assert \"MITRE=T1098\" in saved[0][7]"
+    }
+  },
+  "version": 1
+}

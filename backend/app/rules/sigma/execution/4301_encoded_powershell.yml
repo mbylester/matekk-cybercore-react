@@ -1,0 +1,56 @@
+title: Encoded or hidden PowerShell process
+id: 00000000-0000-4000-8000-000000004301
+rule_id: 4301
+description: Detects encoded PowerShell commands or hidden non-profile PowerShell.
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references: []
+falsepositives:
+  - Authorized administration or software maintenance matching the behavior.
+tags:
+  - attack.t1059.001
+
+  - attack.execution
+level: high
+logsource:
+  product: windows
+  service: security
+  category: process_creation
+detection:
+  powershell:
+    EventID: '4688'
+    Image|endswith:
+      - '\powershell.exe'
+      - '\pwsh.exe'
+  encoded:
+    CommandLine|contains:
+      - '-encodedcommand'
+      - '-enc '
+  hidden:
+    CommandLine|contains: '-windowstyle hidden'
+  no_profile:
+    CommandLine|contains:
+      - '-noprofile'
+      - '-nop '
+  condition: powershell and (encoded or (hidden and no_profile))
+mitre:
+  id: T1059.001
+  name: PowerShell
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+  - User
+severity_rationale:
+  - "High heuristic: encoded or hidden PowerShell reduces command visibility, but administrative tooling can use these options."
+benign_explanations:
+  - Software deployment and endpoint administration may run non-interactive PowerShell.
+  - Approved scripts may use encoded command-line arguments for safe argument transport.
+tuning:
+  - Review signer, parent process, account, script-block telemetry, and approved management tooling.
+  - Enable Security process creation auditing and command-line inclusion.
+test_events:
+  positive: phase3.4301.positive
+  negative: phase3.4301.negative

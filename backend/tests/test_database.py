@@ -106,6 +106,54 @@ def test_cleanup_ingested_events_deletes_records_past_retention(monkeypatch):
         engine.dispose()
 
 
+def test_get_ingested_events_filters_multiple_source_types(monkeypatch):
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine)
+    now = datetime.now(timezone.utc)
+    with session_factory() as session:
+        session.add(Agent(agent_id="recon-agent", hostname="host-1"))
+        session.flush()
+        session.add_all(
+            [
+                IngestedEvent(
+                    agent_id="recon-agent",
+                    hostname="host-1",
+                    event_time=now,
+                    source_type=source_type,
+                    normalized_event={"id": event_id},
+                    received_at=now,
+                )
+                for event_id, source_type in (
+                    (1, "firewall"),
+                    (2, "web_server"),
+                    (3, "dns"),
+                )
+            ]
+        )
+        session.commit()
+    monkeypatch.setattr(database, "SessionLocal", session_factory)
+
+    try:
+        records = database.get_ingested_events(
+            source_types=("firewall", "web_server"),
+            after_id=0,
+            limit=10,
+        )
+        assert [record["source_type"] for record in records] == ["firewall", "web_server"]
+        assert database.get_ingested_events(source_types=[], limit=10) == []
+        assert [
+            record["source_type"]
+            for record in database.get_ingested_events(source_type="dns", limit=10)
+        ] == ["dns"]
+    finally:
+        engine.dispose()
+
+
 def test_detection_rule_state_and_alert_explainability_persist_per_environment(
     monkeypatch,
 ):

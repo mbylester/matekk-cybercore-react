@@ -1,0 +1,49 @@
+includes:
+  - ..\fluent-bit-windows-filters.yaml
+  - ..\fluent-bit-delivery.yaml
+
+service:
+  flush: 5
+  daemon: off
+  log_level: info
+  http_server: on
+  http_listen: 127.0.0.1
+  http_port: 2020
+  health_check: on
+  storage.metrics: on
+  storage.path: ${MATEKK_ROOT}\collector\storage
+  storage.sync: normal
+  storage.checksum: on
+  storage.backlog.mem_limit: 20M
+  storage.keep.rejected: on
+
+parsers:
+  - name: json
+    format: json
+
+pipeline:
+  inputs:
+    - name: tail
+      tag: events.suricata_dns
+      path: ${MATEKK_ROOT}\collector\data\suricata-eve.json
+      refresh_interval: 2
+      parser: json
+      db: ${MATEKK_ROOT}\suricata-eve.sqlite
+      read_from_head: true
+      storage.type: filesystem
+
+  filters:
+    - name: grep
+      match: events.suricata_dns
+      regex:
+        - event_type ^(dns|alert)$
+
+    - name: lua
+      match: events.suricata_dns
+      script: ${MATEKK_ROOT}\collector\parsers\suricata_dns.lua
+      call: normalize_dns
+
+    - name: record_modifier
+      match: events.suricata_dns
+      record:
+        - platform generic

@@ -1,0 +1,45 @@
+title: PowerShell Screen Capture via CopyFromScreen
+id: 58500000-0000-4000-8000-000000005850
+rule_id: 5850
+description: Detects PowerShell 4104 script blocks invoking .NET Graphics.CopyFromScreen or Get-Screenshot to capture desktop screenshots.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1113/
+falsepositives:
+  - Automated UI test harnesses taking screenshots in PowerShell.
+tags:
+  - attack.t1113
+  - attack.collection
+level: medium
+logsource:
+  product: windows
+  service: powershell
+  category: ps_script
+detection:
+  selection:
+    EventID: '4104'
+    ScriptBlockText|contains:
+      - CopyFromScreen
+      - Get-Screenshot
+  condition: selection
+mitre:
+  id: T1113
+  name: Screen Capture
+required_fields:
+  - EventID
+  - ScriptBlockText
+severity_rationale:
+  - PowerShell CopyFromScreen captures sensitive desktop credentials, MFA codes, and internal dashboards.
+benign_explanations:
+  - QA UI-testing scripts on test runners.
+tuning:
+  - Allowlist dedicated QA UI-testing hosts if applicable.
+known_evasions:
+  - Calling GDI BitBlt from a compiled C++/C# implant without PowerShell 4104.
+test_events:
+  positive: phase3.5850.positive
+  negative: phase3.5850.negative
+confidence_rationale: 'High precision (~90%-93%): CopyFromScreen in PowerShell 4104 rarely occurs on standard endpoints.'

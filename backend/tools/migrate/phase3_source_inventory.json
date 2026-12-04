@@ -1,0 +1,1709 @@
+{
+  "counts": {
+    "by_source_kind": {
+      "hardcoded_correlation": {
+        "in": 1,
+        "merged": 0,
+        "migrated": 1,
+        "quarantined": 0
+      },
+      "hardcoded_threat_intel": {
+        "in": 1,
+        "merged": 0,
+        "migrated": 0,
+        "quarantined": 1
+      },
+      "python_builtin": {
+        "in": 20,
+        "merged": 1,
+        "migrated": 19,
+        "quarantined": 0
+      },
+      "python_correlation": {
+        "in": 2,
+        "merged": 0,
+        "migrated": 2,
+        "quarantined": 0
+      },
+      "yaml_correlation": {
+        "in": 29,
+        "merged": 0,
+        "migrated": 29,
+        "quarantined": 0
+      },
+      "yara": {
+        "in": 5,
+        "merged": 5,
+        "migrated": 0,
+        "quarantined": 0
+      }
+    },
+    "in": 58,
+    "merged": 6,
+    "migrated": 51,
+    "quarantined": 1
+  },
+  "generated_by": "backend/tools/migrate/phase3_source_inventory.py",
+  "scope": "inventory and reconciliation only; no source or runtime files changed",
+  "sigma_baseline": {
+    "fixture_match_sha256": "2bed6cd5f7270cb70fa426f83616b32f32a4c6159180ef73ba20f09bd1b3ee00",
+    "in": 473,
+    "loaded": 473,
+    "merged": 27,
+    "migrated": 444,
+    "quarantined": 2
+  },
+  "source_files": {
+    "backend/app/rules/correlation_rules.yml": "4e5a96ff5a343fd3480d88056c94e3e7e78762fc02aee4297f820f242d3d8328",
+    "backend/app/rules/rule.py": "28a080f26155083e3c5627ba88d69723c68362e4789a9212d1fee0f11db620b1",
+    "backend/app/services/correlation_engine.py": "435293e1bde3b4c4af47ea3e7f325db62e571f570768450f8af939cd96f5e7cd",
+    "backend/app/services/detection_engine.py": "6f7388cbd5300852a02ae0ee8a51436475f8127c2afd7332317827a15e1d3cd7",
+    "collector/yara/cybercore_evasion.yar": "be55783f772df8cfedbeb55e772761229fd0df53251c8f3b0b28cb4e098def82"
+  },
+  "sources": [
+    {
+      "alternate_tactics": [
+        "execution",
+        "persistence",
+        "privilege_escalation"
+      ],
+      "description": "Cron persistence modification",
+      "level": 6,
+      "location": "backend/app/rules/rule.py:67",
+      "platform": "linux",
+      "primary_tactic": "execution",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "3078622ae520976d5e98c25455c927981db1e2942a3f3c521a94df0b86e761ef",
+      "rule_id": 5001,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": "process",
+      "source_id": "python-builtin-5001",
+      "source_kind": "python_builtin",
+      "state": "migrated",
+      "tactics": [
+        "execution"
+      ],
+      "techniques": [
+        "T1053.003"
+      ],
+      "title": "Cron persistence modification",
+      "type": null
+    },
+    {
+      "alternate_tactics": [
+        "persistence",
+        "privilege_escalation"
+      ],
+      "description": "Systemd unit file creation",
+      "level": 7,
+      "location": "backend/app/rules/rule.py:68",
+      "platform": "linux",
+      "primary_tactic": "persistence",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "0c6b7d47e0c207c00dd8f6e21cf7ee28bb94710d0a99a10c4d64716f64e22b90",
+      "rule_id": 5002,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": "process",
+      "source_id": "python-builtin-5002",
+      "source_kind": "python_builtin",
+      "state": "migrated",
+      "tactics": [
+        "persistence"
+      ],
+      "techniques": [
+        "T1543.002"
+      ],
+      "title": "Systemd unit file creation",
+      "type": null
+    },
+    {
+      "alternate_tactics": [
+        "persistence",
+        "privilege_escalation"
+      ],
+      "description": "WMI persistence subscription",
+      "level": 8,
+      "location": "backend/app/rules/rule.py:69",
+      "platform": "windows",
+      "primary_tactic": "persistence",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "86ee959d194de9e569d4868fcbd752878b914b4621b3806c3c722b24856d3e20",
+      "rule_id": 5003,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": "process",
+      "source_id": "python-builtin-5003",
+      "source_kind": "python_builtin",
+      "state": "migrated",
+      "tactics": [
+        "persistence"
+      ],
+      "techniques": [
+        "T1546.003"
+      ],
+      "title": "WMI persistence subscription",
+      "type": null
+    },
+    {
+      "alternate_tactics": [
+        "persistence",
+        "privilege_escalation"
+      ],
+      "description": "Registry run key modification",
+      "level": 7,
+      "location": "backend/app/rules/rule.py:70",
+      "platform": "windows",
+      "primary_tactic": "persistence",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "3ce41b68911ab46ea9827bcb30f375dc433ec8cdf89ff57a0706caf5dfc609db",
+      "rule_id": 5004,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": "process",
+      "source_id": "python-builtin-5004",
+      "source_kind": "python_builtin",
+      "state": "migrated",
+      "tactics": [
+        "persistence"
+      ],
+      "techniques": [
+        "T1547.001"
+      ],
+      "title": "Registry run key modification",
+      "type": null
+    },
+    {
+      "alternate_tactics": [
+        "persistence",
+        "privilege_escalation"
+      ],
+      "description": "Startup folder modification",
+      "level": 6,
+      "location": "backend/app/rules/rule.py:71",
+      "platform": "windows",
+      "primary_tactic": "persistence",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "0d8d7eedb55fb440a12e2f66b0637fcd192e077e3ef03f43b19612c996dbd1e4",
+      "rule_id": 5005,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": "process",
+      "source_id": "python-builtin-5005",
+      "source_kind": "python_builtin",
+      "state": "migrated",
+      "tactics": [
+        "persistence"
+      ],
+      "techniques": [
+        "T1547.001"
+      ],
+      "title": "Startup folder modification",
+      "type": null
+    },
+    {
+      "alternate_tactics": [
+        "defense_evasion",
+        "privilege_escalation"
+      ],
+      "description": "UAC bypass via fodhelper",
+      "level": 9,
+      "location": "backend/app/rules/rule.py:72",
+      "platform": "windows",
+      "primary_tactic": "defense_evasion",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "bb9e1b5e6869334deca403e7a3ef67e5236900e624ae0189ab27c6cbbe420ab2",
+      "rule_id": 5006,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": "process",
+      "source_id": "python-builtin-5006",
+      "source_kind": "python_builtin",
+      "state": "migrated",
+      "tactics": [
+        "defense_evasion"
+      ],
+      "techniques": [
+        "T1548.002"
+      ],
+      "title": "UAC bypass via fodhelper",
+      "type": null
+    },
+    {
+      "alternate_tactics": [
+        "defense_evasion",
+        "privilege_escalation"
+      ],
+      "description": "Token manipulation / impersonation",
+      "level": 8,
+      "location": "backend/app/rules/rule.py:73",
+      "platform": "windows",
+      "primary_tactic": "defense_evasion",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "3b1791d49542bc14d283b4ea1e0f384ac2f188a22e2215b5227fddfa553c3e27",
+      "rule_id": 5007,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": "process",
+      "source_id": "python-builtin-5007",
+      "source_kind": "python_builtin",
+      "state": "migrated",
+      "tactics": [
+        "defense_evasion"
+      ],
+      "techniques": [
+        "T1134"
+      ],
+      "title": "Token manipulation / impersonation",
+      "type": null
+    },
+    {
+      "alternate_tactics": [
+        "credential_access"
+      ],
+      "description": "LSASS memory dump",
+      "level": 9,
+      "location": "backend/app/rules/rule.py:74",
+      "platform": "windows",
+      "primary_tactic": "credential_access",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "da4630e4332358aca6cc08ef91a8a1051cbf6dade6c472635523615ca168d1e8",
+      "rule_id": 5008,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": "process",
+      "source_id": "python-builtin-5008",
+      "source_kind": "python_builtin",
+      "state": "migrated",
+      "tactics": [
+        "credential_access"
+      ],
+      "techniques": [
+        "T1003.001"
+      ],
+      "title": "LSASS memory dump",
+      "type": null
+    },
+    {
+      "alternate_tactics": [
+        "credential_access"
+      ],
+      "description": "SAM or NTDS access",
+      "level": 8,
+      "location": "backend/app/rules/rule.py:75",
+      "platform": "windows",
+      "primary_tactic": "credential_access",
+      "reason": "rule_id 5009 is already represented in Sigma backend/app/rules/sigma/credential_access/5009_sam_access.yml with matching technique(s) T1003.002",
+      "record_sha256": "800d1ebf80561cffb85b39977f526ff50aceae9da67071484bb60116cfebf630",
+      "rule_id": 5009,
+      "sigma_path": "backend/app/rules/sigma/credential_access/5009_sam_access.yml",
+      "sigma_rule_id": 5009,
+      "source": "process",
+      "source_id": "python-builtin-5009",
+      "source_kind": "python_builtin",
+      "state": "merged",
+      "tactics": [
+        "credential_access"
+      ],
+      "techniques": [
+        "T1003.002"
+      ],
+      "title": "SAM or NTDS access",
+      "type": null
+    },
+    {
+      "alternate_tactics": [
+        "credential_access"
+      ],
+      "description": "Kerberoasting tooling",
+      "level": 7,
+      "location": "backend/app/rules/rule.py:76",
+      "platform": "windows",
+      "primary_tactic": "credential_access",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "02f81d5ea55edca13a4b73641ebcfa51b05d0af9b5556c604e1d0242f75e89bc",
+      "rule_id": 5010,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": "process",
+      "source_id": "python-builtin-5010",
+      "source_kind": "python_builtin",
+      "state": "migrated",
+      "tactics": [
+        "credential_access"
+      ],
+      "techniques": [
+        "T1558.003"
+      ],
+      "title": "Kerberoasting tooling",
+      "type": null
+    },
+    {
+      "alternate_tactics": [
+        "discovery"
+      ],
+      "description": "Discovery burst (net/nltest/whoami)",
+      "level": 6,
+      "location": "backend/app/rules/rule.py:77",
+      "platform": "windows",
+      "primary_tactic": "discovery",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "376b50dcb774f41aecede9f796c06ede5cb2a3d457379d1cbb8313f9c22ae336",
+      "rule_id": 5011,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": "process",
+      "source_id": "python-builtin-5011",
+      "source_kind": "python_builtin",
+      "state": "migrated",
+      "tactics": [
+        "discovery"
+      ],
+      "techniques": [
+        "T1087"
+      ],
+      "title": "Discovery burst (net/nltest/whoami)",
+      "type": null
+    },
+    {
+      "alternate_tactics": [
+        "execution"
+      ],
+      "description": "PsExec remote execution",
+      "level": 7,
+      "location": "backend/app/rules/rule.py:78",
+      "platform": "windows",
+      "primary_tactic": "execution",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "dfc0a1af6fedc9263f81979ce51764d09dc650f3ec01e3e2c1f89bcdf64a1e44",
+      "rule_id": 5012,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": "process",
+      "source_id": "python-builtin-5012",
+      "source_kind": "python_builtin",
+      "state": "migrated",
+      "tactics": [
+        "execution"
+      ],
+      "techniques": [
+        "T1569.002"
+      ],
+      "title": "PsExec remote execution",
+      "type": null
+    },
+    {
+      "alternate_tactics": [
+        "lateral_movement"
+      ],
+      "description": "WinRM remote execution",
+      "level": 7,
+      "location": "backend/app/rules/rule.py:79",
+      "platform": "windows",
+      "primary_tactic": "lateral_movement",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "3af723c30594809f90f841d8b6a74227ec73fe36a45628dd48d192df0660cd2e",
+      "rule_id": 5013,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": "process",
+      "source_id": "python-builtin-5013",
+      "source_kind": "python_builtin",
+      "state": "migrated",
+      "tactics": [
+        "lateral_movement"
+      ],
+      "techniques": [
+        "T1021.006"
+      ],
+      "title": "WinRM remote execution",
+      "type": null
+    },
+    {
+      "alternate_tactics": [
+        "lateral_movement"
+      ],
+      "description": "RDP session initiation",
+      "level": 6,
+      "location": "backend/app/rules/rule.py:80",
+      "platform": "windows",
+      "primary_tactic": "lateral_movement",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "2d2936b10c5e77953f0daf9147da198b5737b5e5a6add904a379877bc7b37c6d",
+      "rule_id": 5014,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": "process",
+      "source_id": "python-builtin-5014",
+      "source_kind": "python_builtin",
+      "state": "migrated",
+      "tactics": [
+        "lateral_movement"
+      ],
+      "techniques": [
+        "T1021.001"
+      ],
+      "title": "RDP session initiation",
+      "type": null
+    },
+    {
+      "alternate_tactics": [
+        "impact"
+      ],
+      "description": "Shadow copy deletion",
+      "level": 8,
+      "location": "backend/app/rules/rule.py:81",
+      "platform": "windows",
+      "primary_tactic": "impact",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "b952d480a55c7d7be092a80c88073839b633120d2207676c5cb144c77abcbb23",
+      "rule_id": 5015,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": "process",
+      "source_id": "python-builtin-5015",
+      "source_kind": "python_builtin",
+      "state": "migrated",
+      "tactics": [
+        "impact"
+      ],
+      "techniques": [
+        "T1490"
+      ],
+      "title": "Shadow copy deletion",
+      "type": null
+    },
+    {
+      "alternate_tactics": [
+        "impact"
+      ],
+      "description": "Mass file encryption indicator",
+      "level": 9,
+      "location": "backend/app/rules/rule.py:82",
+      "platform": "windows",
+      "primary_tactic": "impact",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "1f279f8c7a6f618376c0a132aee14544f2b3ece9c54af0dc424202785d394d97",
+      "rule_id": 5016,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": "process",
+      "source_id": "python-builtin-5016",
+      "source_kind": "python_builtin",
+      "state": "migrated",
+      "tactics": [
+        "impact"
+      ],
+      "techniques": [
+        "T1486"
+      ],
+      "title": "Mass file encryption indicator",
+      "type": null
+    },
+    {
+      "alternate_tactics": [
+        "impact"
+      ],
+      "description": "Service stop for impact",
+      "level": 7,
+      "location": "backend/app/rules/rule.py:83",
+      "platform": "windows",
+      "primary_tactic": "impact",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "a1a64726f69ff2a1dc077174a9bf12a535ed2d8dadb7b953122f6997b7f793b8",
+      "rule_id": 5017,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": "process",
+      "source_id": "python-builtin-5017",
+      "source_kind": "python_builtin",
+      "state": "migrated",
+      "tactics": [
+        "impact"
+      ],
+      "techniques": [
+        "T1489"
+      ],
+      "title": "Service stop for impact",
+      "type": null
+    },
+    {
+      "alternate_tactics": [
+        "collection"
+      ],
+      "description": "Archive then upload",
+      "level": 6,
+      "location": "backend/app/rules/rule.py:84",
+      "platform": "linux",
+      "primary_tactic": "collection",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "88c1e7830e15ebf9384ec857ebd4bce19e190361cc6fee55c1fbb94688cbf1a8",
+      "rule_id": 5018,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": "process",
+      "source_id": "python-builtin-5018",
+      "source_kind": "python_builtin",
+      "state": "migrated",
+      "tactics": [
+        "collection"
+      ],
+      "techniques": [
+        "T1560"
+      ],
+      "title": "Archive then upload",
+      "type": null
+    },
+    {
+      "alternate_tactics": [
+        "command_and_control"
+      ],
+      "description": "DNS anomaly / beaconing",
+      "level": 6,
+      "location": "backend/app/rules/rule.py:85",
+      "platform": "linux",
+      "primary_tactic": "command_and_control",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "d535c6c20442716a953d630a47251e9302c66da1079d280dd8f63e53b39936a1",
+      "rule_id": 5019,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": "process",
+      "source_id": "python-builtin-5019",
+      "source_kind": "python_builtin",
+      "state": "migrated",
+      "tactics": [
+        "command_and_control"
+      ],
+      "techniques": [
+        "T1071.004"
+      ],
+      "title": "DNS anomaly / beaconing",
+      "type": null
+    },
+    {
+      "alternate_tactics": [
+        "credential_access"
+      ],
+      "description": "Credential file access",
+      "level": 6,
+      "location": "backend/app/rules/rule.py:86",
+      "platform": "linux",
+      "primary_tactic": "credential_access",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "e79a3ca4caa72ee06dfde0894e5e723ba7104f48bf9595e7e7acb683b0f9b5c4",
+      "rule_id": 5020,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": "log",
+      "source_id": "python-builtin-5020",
+      "source_kind": "python_builtin",
+      "state": "migrated",
+      "tactics": [
+        "credential_access"
+      ],
+      "techniques": [
+        "T1552.001"
+      ],
+      "title": "Credential file access",
+      "type": null
+    },
+    {
+      "alternate_tactics": [
+        "credential_access"
+      ],
+      "description": "SSH brute force: repeated failures from same source",
+      "level": 10,
+      "location": "backend/app/rules/rule.py:99",
+      "platform": "linux",
+      "primary_tactic": "credential_access",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "a6c99b6e9bc28c0c0b3980b64b1884da39d3df00adad77cc8dafd58e352398ad",
+      "rule_id": 1100,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": "log",
+      "source_id": "python-correlation-1100",
+      "source_kind": "python_correlation",
+      "state": "migrated",
+      "tactics": [
+        "credential_access"
+      ],
+      "techniques": [
+        "T1110.001"
+      ],
+      "title": "SSH brute force: repeated failures from same source",
+      "type": null
+    },
+    {
+      "alternate_tactics": [
+        "credential_access"
+      ],
+      "description": "Repeated Windows logon failures followed by success",
+      "level": 10,
+      "location": "backend/app/rules/rule.py:104",
+      "platform": "windows",
+      "primary_tactic": "credential_access",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "6bd82e178b414ea083cc728b5d10bc68fd5fba60acb64e1d88fa0d138ed23a8a",
+      "rule_id": 1201,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": "log",
+      "source_id": "python-correlation-1201",
+      "source_kind": "python_correlation",
+      "state": "migrated",
+      "tactics": [
+        "credential_access"
+      ],
+      "techniques": [
+        "T1110.001"
+      ],
+      "title": "Repeated Windows logon failures followed by success",
+      "type": null
+    },
+    {
+      "alternate_tactics": [
+        "defense_evasion"
+      ],
+      "description": "{'__expression__': \"f'Watchdog=9215; Host={hostname}; SilenceSeconds={int(silence_seconds)}; HeartbeatAge={int(now_ts - prev_hb)}'\"}",
+      "level": 13,
+      "location": "backend/app/services/correlation_engine.py:507",
+      "platform": null,
+      "primary_tactic": "defense_evasion",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "de97be93de861ac91fd0341f304ae776fd5d7ceadb6ef44352617fbf8670daa2",
+      "rule_id": 9215,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "hardcoded-correlation-9215",
+      "source_kind": "hardcoded_correlation",
+      "state": "migrated",
+      "tactics": [
+        "defense_evasion"
+      ],
+      "techniques": [
+        "T1562.006"
+      ],
+      "title": "Heartbeat-gated telemetry silence (possible ETW/Sysmon blinding)",
+      "type": null
+    },
+    {
+      "alternate_tactics": [],
+      "description": "Matches structured event indicators against unexpired local feeds",
+      "level": null,
+      "location": "backend/app/services/detection_engine.py:39",
+      "platform": null,
+      "primary_tactic": null,
+      "reason": "no ATT&CK technique; threat-intel indicator matching infers no ATT&CK behavior",
+      "record_sha256": "ae370f8126abe412ca0ba66de57a114b52b1e3e7af14d3be0de01276e55cfecb",
+      "rule_id": 9301,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": "threat-intel",
+      "source_id": "hardcoded-threat-intel-9301",
+      "source_kind": "hardcoded_threat_intel",
+      "state": "quarantined",
+      "tactics": [],
+      "techniques": [],
+      "title": "Local threat-intelligence indicator match",
+      "type": null
+    },
+    {
+      "alternate_tactics": [
+        "execution",
+        "persistence",
+        "privilege_escalation"
+      ],
+      "description": "Correlates Office child execution, PowerShell download/execute, and task creation on one host.",
+      "level": 13,
+      "location": "backend/app/rules/correlation_rules.yml:3",
+      "platform": null,
+      "primary_tactic": "execution",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "0923cc2e394519fb1988e41589296664907aa9db106fb88cf5cf3629a35cd41a",
+      "rule_id": 9201,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9201",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "execution"
+      ],
+      "techniques": [
+        "T1059.001",
+        "T1053.005"
+      ],
+      "title": "Office execution followed by download and scheduled task",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "defense_evasion"
+      ],
+      "description": "Highlights the first selected-rule match for a utility on a host; this is not first-ever process telemetry.",
+      "level": 6,
+      "location": "backend/app/rules/correlation_rules.yml:12",
+      "platform": null,
+      "primary_tactic": "defense_evasion",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "ab384cc4a8cef86982aa5ba14f553a96cbd8c2ac7c17128cecf71b88866e4864",
+      "rule_id": 9202,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9202",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "defense_evasion"
+      ],
+      "techniques": [
+        "T1218"
+      ],
+      "title": "First rule-matched use of a suspicious Windows utility on host",
+      "type": "first_seen"
+    },
+    {
+      "alternate_tactics": [
+        "defense_evasion",
+        "execution",
+        "persistence",
+        "privilege_escalation"
+      ],
+      "description": "Correlates suspicious reg.exe add activity and schtasks /create on one host within 20 minutes.",
+      "level": 13,
+      "location": "backend/app/rules/correlation_rules.yml:21",
+      "platform": null,
+      "primary_tactic": "defense_evasion",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "816f83e8a145dc844badca09a975d1790968db0755a8a128d84159c6a0c39a7b",
+      "rule_id": 9203,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9203",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "defense_evasion",
+        "execution"
+      ],
+      "techniques": [
+        "T1112",
+        "T1053"
+      ],
+      "title": "Suspicious registry modification followed by untrusted scheduled task",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "defense_evasion",
+        "privilege_escalation"
+      ],
+      "description": "Correlates UAC elevation abuse and Windows event log disabling on one host within 20 minutes.",
+      "level": 14,
+      "location": "backend/app/rules/correlation_rules.yml:30",
+      "platform": null,
+      "primary_tactic": "defense_evasion",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "3d3f3da9b321315afe8d6bee8cb7da13a89d3cafe2a06c215870fbc146cf1bdc",
+      "rule_id": 9204,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9204",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "defense_evasion"
+      ],
+      "techniques": [
+        "T1548",
+        "T1562.002"
+      ],
+      "title": "UAC elevation bypass followed by event logging tampering",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "execution",
+        "lateral_movement"
+      ],
+      "description": "Correlates PowerShell Win32/AMSI abuse and scripted mstsc/winrs execution within 20 minutes.",
+      "level": 13,
+      "location": "backend/app/rules/correlation_rules.yml:39",
+      "platform": null,
+      "primary_tactic": "execution",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "647fed8124d1d37bea76e406be14fa31760845e7e2dd28d42c3bdc8f37ecc599",
+      "rule_id": 9205,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9205",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "execution",
+        "lateral_movement"
+      ],
+      "techniques": [
+        "T1059.001",
+        "T1021"
+      ],
+      "title": "PowerShell Win32 API abuse followed by scripted remote lateral movement",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "discovery",
+        "execution"
+      ],
+      "description": "Correlates domain trust discovery (nltest) and WMI execution on one host within 20 minutes.",
+      "level": 13,
+      "location": "backend/app/rules/correlation_rules.yml:48",
+      "platform": null,
+      "primary_tactic": "discovery",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "ea9629c51a08959cb962f054915d03b0752256264762021da3c5f248017dff4c",
+      "rule_id": 9206,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9206",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "discovery",
+        "execution"
+      ],
+      "techniques": [
+        "T1482",
+        "T1047"
+      ],
+      "title": "Domain trust discovery followed by WMI execution",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "discovery",
+        "credential_access"
+      ],
+      "description": "Correlates password policy enumeration and AS-REP Roasting tooling on one host within 20 minutes.",
+      "level": 14,
+      "location": "backend/app/rules/correlation_rules.yml:57",
+      "platform": null,
+      "primary_tactic": "discovery",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "45cb0a32674e87c32517b2c8223ae90bd6acff7e087922f8457530e764e6814d",
+      "rule_id": 9207,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9207",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "discovery",
+        "credential_access"
+      ],
+      "techniques": [
+        "T1201",
+        "T1558.004"
+      ],
+      "title": "Password policy discovery followed by AS-REP Roasting",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "command_and_control",
+        "persistence",
+        "privilege_escalation"
+      ],
+      "description": "Correlates remote payload transfer/drop and untrusted Service ImagePath persistence within 20 minutes.",
+      "level": 14,
+      "location": "backend/app/rules/correlation_rules.yml:66",
+      "platform": null,
+      "primary_tactic": "command_and_control",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "8885fc3de1fe1b4d89b762884ab3b105338e49ada39452e0f40cbe35a35373db",
+      "rule_id": 9208,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9208",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "command_and_control",
+        "persistence"
+      ],
+      "techniques": [
+        "T1105",
+        "T1543.003"
+      ],
+      "title": "Ingress tool transfer followed by suspicious Windows service persistence",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "defense_evasion"
+      ],
+      "description": "Correlates Zone.Identifier removal and msbuild/csi proxy execution on one host within 20 minutes.",
+      "level": 13,
+      "location": "backend/app/rules/correlation_rules.yml:76",
+      "platform": null,
+      "primary_tactic": "defense_evasion",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "cb1756f22170959c7a82202f3b928e0450c8f2a1f000d7eb008a1fc024af821e",
+      "rule_id": 9209,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9209",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "defense_evasion"
+      ],
+      "techniques": [
+        "T1553.005",
+        "T1127"
+      ],
+      "title": "Mark-of-the-Web bypass followed by developer utility proxy execution",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "defense_evasion",
+        "privilege_escalation"
+      ],
+      "description": "Correlates Potato/token impersonation and SID-History injection on one host within 20 minutes.",
+      "level": 14,
+      "location": "backend/app/rules/correlation_rules.yml:85",
+      "platform": null,
+      "primary_tactic": "defense_evasion",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "4ee4cbb8efe6067633e3002b4213304eaf86a3a1cab3f49df0de6942b96e6477",
+      "rule_id": 9210,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9210",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "defense_evasion"
+      ],
+      "techniques": [
+        "T1134.002",
+        "T1134.005"
+      ],
+      "title": "Token impersonation escalation followed by SID-History injection",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "defense_evasion",
+        "persistence",
+        "privilege_escalation"
+      ],
+      "description": "Correlates disabling code signing policy and hijacking service ImagePath/ServiceDll within 20 minutes.",
+      "level": 14,
+      "location": "backend/app/rules/correlation_rules.yml:94",
+      "platform": null,
+      "primary_tactic": "defense_evasion",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "d082bc48e2c4dee742f6bbe158349c2cf09f030e22b4f7c292aff8f82744a139",
+      "rule_id": 9211,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9211",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "defense_evasion"
+      ],
+      "techniques": [
+        "T1553.006",
+        "T1574.011"
+      ],
+      "title": "Code signing policy tampering followed by service registry hijack",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "credential_access",
+        "persistence",
+        "privilege_escalation"
+      ],
+      "description": "Correlates ADCS certificate abuse and AD network logon script modification within 20 minutes.",
+      "level": 14,
+      "location": "backend/app/rules/correlation_rules.yml:103",
+      "platform": null,
+      "primary_tactic": "credential_access",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "4b8027814dca73b32e52e1bbec74466ce8f89b343f162175b59cb36d368805ae",
+      "rule_id": 9212,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9212",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "credential_access",
+        "persistence"
+      ],
+      "techniques": [
+        "T1649",
+        "T1037.003"
+      ],
+      "title": "ADCS certificate theft tooling followed by logon script modification",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "collection",
+        "exfiltration"
+      ],
+      "description": "Correlates scripted archive creation in Temp/Public and outbound script network connection within 20 minutes.",
+      "level": 13,
+      "location": "backend/app/rules/correlation_rules.yml:112",
+      "platform": null,
+      "primary_tactic": "collection",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "87b04047ab05481a5a7cd0d6eef19e646b6f8247f28f7ce352cc99dfd6536d52",
+      "rule_id": 9213,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9213",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "collection",
+        "exfiltration"
+      ],
+      "techniques": [
+        "T1560.002",
+        "T1041"
+      ],
+      "title": "Scripted archive staging followed by outbound transfer",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "defense_evasion",
+        "privilege_escalation"
+      ],
+      "description": "Correlates LogonType 9 / explicit credential token abuse and indirect LOLBin command execution within 20 minutes.",
+      "level": 14,
+      "location": "backend/app/rules/correlation_rules.yml:121",
+      "platform": null,
+      "primary_tactic": "defense_evasion",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "f58a4afd3c858fd7cf39ee4c958a77b72f930b277a79d2267fed360c65bf7155",
+      "rule_id": 9214,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9214",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "defense_evasion"
+      ],
+      "techniques": [
+        "T1134.003",
+        "T1202"
+      ],
+      "title": "Token impersonation followed by indirect LOLBin execution",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "defense_evasion",
+        "impact"
+      ],
+      "description": "Correlates Windows event log clearing and forced shutdown/reboot within 20 minutes.",
+      "level": 14,
+      "location": "backend/app/rules/correlation_rules.yml:130",
+      "platform": null,
+      "primary_tactic": "defense_evasion",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "b5b5a0f8255faee945c3ed2342d68f8ea966c5ae291544c440f1f8ad1c7541ba",
+      "rule_id": 9216,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9216",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "defense_evasion",
+        "impact"
+      ],
+      "techniques": [
+        "T1562.002",
+        "T1529"
+      ],
+      "title": "Defense evasion followed by forced system shutdown/reboot",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "defense_evasion"
+      ],
+      "description": "Correlates indirect LOLBin execution and persistence artifact deletion within 20 minutes.",
+      "level": 13,
+      "location": "backend/app/rules/correlation_rules.yml:139",
+      "platform": null,
+      "primary_tactic": "defense_evasion",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "2167229ac14eec284106baf29899b6f6ce326c7504d0274188caffc3b6e3164c",
+      "rule_id": 9217,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9217",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "defense_evasion"
+      ],
+      "techniques": [
+        "T1202",
+        "T1070.009"
+      ],
+      "title": "Indirect LOLBin execution followed by clearing persistence",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "defense_evasion",
+        "privilege_escalation",
+        "lateral_movement"
+      ],
+      "description": "Correlates LogonType 9 / explicit credential token abuse and portable VNC execution within 20 minutes.",
+      "level": 14,
+      "location": "backend/app/rules/correlation_rules.yml:148",
+      "platform": null,
+      "primary_tactic": "defense_evasion",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "e63f7fe009ee313841a02dcbe7e934cc89287e54a0c270acab10397b8d742e09",
+      "rule_id": 9218,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9218",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "defense_evasion",
+        "lateral_movement"
+      ],
+      "techniques": [
+        "T1134.003",
+        "T1021.005"
+      ],
+      "title": "Token impersonation followed by untrusted VNC lateral movement",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "collection",
+        "exfiltration"
+      ],
+      "description": "Correlates non-standard encrypted blob creation in Temp/Public and outbound script connection within 20 minutes.",
+      "level": 13,
+      "location": "backend/app/rules/correlation_rules.yml:157",
+      "platform": null,
+      "primary_tactic": "collection",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "53a335c1287ba338cf8a26168fc8f0465a9992f6860f0fa38e17b6df4c0bdd50",
+      "rule_id": 9219,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9219",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "collection",
+        "exfiltration"
+      ],
+      "techniques": [
+        "T1560.003",
+        "T1041"
+      ],
+      "title": "Custom encrypted blob staging followed by outbound transfer",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "defense_evasion",
+        "execution"
+      ],
+      "description": "Correlates external Office network connection and Office child shell execution within 20 minutes.",
+      "level": 14,
+      "location": "backend/app/rules/correlation_rules.yml:166",
+      "platform": null,
+      "primary_tactic": "defense_evasion",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "3d651b0ea930ed1ac385627ae81d7c10992e9348135f3a41d19ee74a93cb16e0",
+      "rule_id": 9220,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9220",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "defense_evasion",
+        "execution"
+      ],
+      "techniques": [
+        "T1221",
+        "T1204.002"
+      ],
+      "title": "Office outbound template fetch followed by suspicious child execution",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "defense_evasion"
+      ],
+      "description": "Correlates copying System32 binaries into Public/Temp and clearing ARP/DNS caches within 20 minutes.",
+      "level": 13,
+      "location": "backend/app/rules/correlation_rules.yml:175",
+      "platform": null,
+      "primary_tactic": "defense_evasion",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "687442fbfd426068e64b3f0ecd85358873739e588bfbe08e56e2659fd942a434",
+      "rule_id": 9221,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9221",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "defense_evasion"
+      ],
+      "techniques": [
+        "T1036.003",
+        "T1070.007"
+      ],
+      "title": "System utility masquerade copy followed by network history clearing",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "collection",
+        "exfiltration"
+      ],
+      "description": "Correlates PowerShell clipboard harvesting and outbound script transfer within 20 minutes.",
+      "level": 13,
+      "location": "backend/app/rules/correlation_rules.yml:184",
+      "platform": null,
+      "primary_tactic": "collection",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "b0678e19506b10870776bcbcb580514113ba5c8d0b3011826a1c5f301c72ff2f",
+      "rule_id": 9222,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9222",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "collection",
+        "exfiltration"
+      ],
+      "techniques": [
+        "T1115",
+        "T1041"
+      ],
+      "title": "Clipboard data harvesting followed by outbound script connection",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "discovery",
+        "defense_evasion",
+        "privilege_escalation"
+      ],
+      "description": "Correlates GPO enumeration and SharpGPOAbuse/SYSVOL modification within 20 minutes.",
+      "level": 14,
+      "location": "backend/app/rules/correlation_rules.yml:193",
+      "platform": null,
+      "primary_tactic": "discovery",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "0469e30eb84c6edd56d831b3a00477a2799ccaf0de7db12cd23cadcdef4e7d39",
+      "rule_id": 9223,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9223",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "discovery",
+        "defense_evasion"
+      ],
+      "techniques": [
+        "T1615",
+        "T1484.001"
+      ],
+      "title": "Group Policy discovery followed by GPO abuse",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "collection"
+      ],
+      "description": "Correlates Security 4663 bulk local file reads and Sysmon 11 staging directory file creation within 20 minutes.",
+      "level": 13,
+      "location": "backend/app/rules/correlation_rules.yml:202",
+      "platform": null,
+      "primary_tactic": "collection",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "44a377e7c82376f3a27848821a85409109d2a1eea1f668604d4a32d6280a4e62",
+      "rule_id": 9224,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9224",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "collection"
+      ],
+      "techniques": [
+        "T1005",
+        "T1074.001"
+      ],
+      "title": "Bulk local file read followed by local data staging",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "collection"
+      ],
+      "description": "Correlates removable media access/PnP correlation and staging directory creation within 20 minutes.",
+      "level": 13,
+      "location": "backend/app/rules/correlation_rules.yml:211",
+      "platform": null,
+      "primary_tactic": "collection",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "4a0a9e5f50f687e99200d5f7228c1962048ae666abcf105e013e8b867e4693f5",
+      "rule_id": 9225,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9225",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "collection"
+      ],
+      "techniques": [
+        "T1025",
+        "T1074"
+      ],
+      "title": "Removable media access followed by data staging",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "collection"
+      ],
+      "description": "Correlates Security 5145 network share file access and Sysmon 11 local staging creation within 20 minutes.",
+      "level": 13,
+      "location": "backend/app/rules/correlation_rules.yml:220",
+      "platform": null,
+      "primary_tactic": "collection",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "ae6c51d579de449c4a28f61fdcd8dd8a13000a7545773cf790ebb87942d61706",
+      "rule_id": 9226,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9226",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "collection"
+      ],
+      "techniques": [
+        "T1039",
+        "T1074.001"
+      ],
+      "title": "Network share access followed by local data staging",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "collection",
+        "credential_access"
+      ],
+      "description": "Correlates Sysmon 7/8 keylogger hook injection and local staging file creation within 20 minutes.",
+      "level": 14,
+      "location": "backend/app/rules/correlation_rules.yml:229",
+      "platform": null,
+      "primary_tactic": "collection",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "5e67edc3f3ea654230429334a098a4ccbf123967f51f34b8040785fd58758125",
+      "rule_id": 9227,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9227",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "collection"
+      ],
+      "techniques": [
+        "T1056.001",
+        "T1074.001"
+      ],
+      "title": "Keylogger hook injection followed by local data staging",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "collection",
+        "credential_access",
+        "exfiltration"
+      ],
+      "description": "Correlates browser/LSASS credential hook injection and outbound script transfer within 20 minutes.",
+      "level": 14,
+      "location": "backend/app/rules/correlation_rules.yml:238",
+      "platform": null,
+      "primary_tactic": "collection",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "8eb933c640d897be0d0214a42983fa12be1bb5536accf154a44febe6101e85ec",
+      "rule_id": 9228,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9228",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "collection",
+        "exfiltration"
+      ],
+      "techniques": [
+        "T1056.004",
+        "T1041"
+      ],
+      "title": "Credential API hooking followed by outbound script connection",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "credential_access",
+        "exfiltration"
+      ],
+      "description": "Correlates non-browser cookie store access and outbound script transfer within 20 minutes.",
+      "level": 14,
+      "location": "backend/app/rules/correlation_rules.yml:247",
+      "platform": null,
+      "primary_tactic": "credential_access",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "bb37cef600f744f58a7381dc66b5669f82dbc2ee9d467b322cd09f4928445482",
+      "rule_id": 9229,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9229",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "credential_access",
+        "exfiltration"
+      ],
+      "techniques": [
+        "T1539",
+        "T1041"
+      ],
+      "title": "Browser session cookie theft followed by outbound transfer",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "defense_evasion",
+        "exfiltration"
+      ],
+      "description": "Correlates YARA packed executable detection in staging path and outbound script/C2 transfer within 20 minutes.",
+      "level": 14,
+      "location": "backend/app/rules/correlation_rules.yml:256",
+      "platform": null,
+      "primary_tactic": "defense_evasion",
+      "reason": "unique rule ID with usable ATT&CK mapping; eligible for a later approved conversion into the Sigma tree",
+      "record_sha256": "752b6dc27566fe4955a8ae3da86e13f70d4cacf2ed4075964ec849922f2bb7b8",
+      "rule_id": 9230,
+      "sigma_path": null,
+      "sigma_rule_id": null,
+      "source": null,
+      "source_id": "yaml-correlation-9230",
+      "source_kind": "yaml_correlation",
+      "state": "migrated",
+      "tactics": [
+        "defense_evasion",
+        "exfiltration"
+      ],
+      "techniques": [
+        "T1027.002",
+        "T1041"
+      ],
+      "title": "YARA packed binary dropped followed by outbound C2 transfer",
+      "type": "sequence"
+    },
+    {
+      "alternate_tactics": [
+        "defense_evasion"
+      ],
+      "description": "Detects PE binaries with large trailing null-byte or NOP padding overlays (T1027.001)",
+      "level": null,
+      "location": "collector/yara/cybercore_evasion.yar:1",
+      "platform": null,
+      "primary_tactic": "defense_evasion",
+      "reason": "YARA rule is already mirrored as Sigma 5922 with matching ATT&CK technique T1027.001",
+      "record_sha256": "81a13ab851d5982f7fdbb4aa6312dc22d46ba157037f96753a3315183f34c37a",
+      "rule_id": null,
+      "sigma_path": "backend/app/rules/sigma/defense_evasion/5922_yara_binary_padding_overlay.yml",
+      "sigma_rule_id": 5922,
+      "source": null,
+      "source_id": "yara-CyberCore_Binary_Padding_Overlay",
+      "source_kind": "yara",
+      "state": "merged",
+      "tactics": [
+        "defense_evasion"
+      ],
+      "techniques": [
+        "T1027.001"
+      ],
+      "title": "CyberCore_Binary_Padding_Overlay",
+      "type": null
+    },
+    {
+      "alternate_tactics": [
+        "defense_evasion"
+      ],
+      "description": "Detects packed Windows PE executables (UPX, MPRESS, PyInstaller) in staging paths (T1027.002)",
+      "level": null,
+      "location": "collector/yara/cybercore_evasion.yar:14",
+      "platform": null,
+      "primary_tactic": "defense_evasion",
+      "reason": "YARA rule is already mirrored as Sigma 5923 with matching ATT&CK technique T1027.002",
+      "record_sha256": "4ab2941904c033952f3cb989f318c7b07d89aadf2737ee20ac3d6a513692cc0a",
+      "rule_id": null,
+      "sigma_path": "backend/app/rules/sigma/defense_evasion/5923_yara_software_packing_detected.yml",
+      "sigma_rule_id": 5923,
+      "source": null,
+      "source_id": "yara-CyberCore_Software_Packing_UPX_MPRESS",
+      "source_kind": "yara",
+      "state": "merged",
+      "tactics": [
+        "defense_evasion"
+      ],
+      "techniques": [
+        "T1027.002"
+      ],
+      "title": "CyberCore_Software_Packing_UPX_MPRESS",
+      "type": null
+    },
+    {
+      "alternate_tactics": [
+        "defense_evasion"
+      ],
+      "description": "Detects embedded PE executable or script markers inside PNG/JPEG/GIF images (T1027.003)",
+      "level": null,
+      "location": "collector/yara/cybercore_evasion.yar:30",
+      "platform": null,
+      "primary_tactic": "defense_evasion",
+      "reason": "YARA rule is already mirrored as Sigma 5924 with matching ATT&CK technique T1027.003",
+      "record_sha256": "6f6fcfad9e28d699928471844454f6a25083c4baf095d24596a48e9d34cf2c21",
+      "rule_id": null,
+      "sigma_path": "backend/app/rules/sigma/defense_evasion/5924_yara_steganography_payload.yml",
+      "sigma_rule_id": 5924,
+      "source": null,
+      "source_id": "yara-CyberCore_Steganography_Appended_PE_In_Image",
+      "source_kind": "yara",
+      "state": "merged",
+      "tactics": [
+        "defense_evasion"
+      ],
+      "techniques": [
+        "T1027.003"
+      ],
+      "title": "CyberCore_Steganography_Appended_PE_In_Image",
+      "type": null
+    },
+    {
+      "alternate_tactics": [
+        "defense_evasion"
+      ],
+      "description": "Detects reflective loader exports or stripped/anomalous PE payloads (T1027.008)",
+      "level": null,
+      "location": "collector/yara/cybercore_evasion.yar:45",
+      "platform": null,
+      "primary_tactic": "defense_evasion",
+      "reason": "YARA rule is already mirrored as Sigma 5925 with matching ATT&CK technique T1027.008",
+      "record_sha256": "146935b524b082297dea34292b9f3196a9038286be4288d37a17bb2bfd9321dc",
+      "rule_id": null,
+      "sigma_path": "backend/app/rules/sigma/defense_evasion/5925_yara_stripped_reflective_pe.yml",
+      "sigma_rule_id": 5925,
+      "source": null,
+      "source_id": "yara-CyberCore_Stripped_Or_Reflective_PE",
+      "source_kind": "yara",
+      "state": "merged",
+      "tactics": [
+        "defense_evasion"
+      ],
+      "techniques": [
+        "T1027.008"
+      ],
+      "title": "CyberCore_Stripped_Or_Reflective_PE",
+      "type": null
+    },
+    {
+      "alternate_tactics": [
+        "defense_evasion"
+      ],
+      "description": "Detects embedded base64-encoded MZ/PE payloads inside scripts or container files (T1027.009)",
+      "level": null,
+      "location": "collector/yara/cybercore_evasion.yar:58",
+      "platform": null,
+      "primary_tactic": "defense_evasion",
+      "reason": "YARA rule is already mirrored as Sigma 5926 with matching ATT&CK technique T1027.009",
+      "record_sha256": "82ac8a3ad436865f035c386cce2a7c20e01a1c394e77a56b2e37b27acdafe224",
+      "rule_id": null,
+      "sigma_path": "backend/app/rules/sigma/defense_evasion/5926_yara_embedded_payload_detected.yml",
+      "sigma_rule_id": 5926,
+      "source": null,
+      "source_id": "yara-CyberCore_Embedded_Base64_PE_In_File",
+      "source_kind": "yara",
+      "state": "merged",
+      "tactics": [
+        "defense_evasion"
+      ],
+      "techniques": [
+        "T1027.009"
+      ],
+      "title": "CyberCore_Embedded_Base64_PE_In_File",
+      "type": null
+    }
+  ],
+  "version": 1
+}

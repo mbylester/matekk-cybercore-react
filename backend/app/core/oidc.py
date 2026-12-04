@@ -11,6 +11,7 @@ from jwt.exceptions import InvalidTokenError, PyJWKClientError
 
 from .config import (
     DEMO_AUTH,
+    DEMO_AUTH_GROUPS,
     DEMO_AUTH_ROLES,
     DEMO_AUTH_USERNAME,
     OIDC_AUDIENCE,
@@ -43,6 +44,7 @@ def _dev_claims() -> dict[str, Any]:
         "exp": int(expires_at.timestamp()),
         "iat": int(datetime.now(timezone.utc).timestamp()),
         "realm_access": {"roles": list(DEMO_AUTH_ROLES)},
+        "groups": list(DEMO_AUTH_GROUPS),
     }
 
 

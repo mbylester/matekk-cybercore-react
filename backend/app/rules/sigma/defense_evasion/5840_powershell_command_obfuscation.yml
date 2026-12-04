@@ -1,0 +1,51 @@
+title: PowerShell Command Obfuscation (Char Array / Join / Base64 IEX)
+id: 58400000-0000-4000-8000-000000005840
+rule_id: 5840
+description: Detects PowerShell EventID 4104 script blocks combining character-array/join obfuscation or FromBase64String decoding with Invoke-Expression/IEX.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1027/010/
+falsepositives:
+  - Obfuscated commercial software wrappers rarely invoking FromBase64String + IEX.
+tags:
+  - attack.t1027.010
+  - attack.defense_evasion
+level: high
+logsource:
+  product: windows
+  service: powershell
+  category: ps_script
+detection:
+  selection_obf:
+    EventID: '4104'
+    ScriptBlockText|contains:
+      - '[char[]]'
+      - FromBase64String
+      - '-join'
+  selection_exec:
+    ScriptBlockText|contains:
+      - Invoke-Expression
+      - 'IEX '
+      - 'IEX('
+  condition: selection_obf and selection_exec
+mitre:
+  id: T1027.010
+  name: Command Obfuscation
+required_fields:
+  - EventID
+  - ScriptBlockText
+severity_rationale:
+  - Combining char-array/Base64 decoding with dynamic Invoke-Expression is a signature pattern of obfuscated PowerShell loaders.
+benign_explanations:
+  - Rare encoded admin wrappers using IEX.
+tuning:
+  - Paired with sigma_loader.py command normalization for caret/backtick/Base64 resiliency.
+known_evasions:
+  - Using .NET Reflection Assembly.Load() instead of Invoke-Expression.
+test_events:
+  positive: phase3.5840.positive
+  negative: phase3.5840.negative
+confidence_rationale: 'High precision (~90%-93%): combining char[]/FromBase64String with IEX eliminates benign Base64 config scripts.'

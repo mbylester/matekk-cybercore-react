@@ -1,0 +1,42 @@
+title: System Geo-IP or Locale Location Discovery
+id: 60000000-0000-4000-8000-000000006000
+rule_id: 6000
+description: Detects System Location Discovery (T1614) from live CyberCore NDR/endpoint telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1614/
+falsepositives:
+- Authorized administrative or testing activity matching the telemetry pattern.
+tags:
+- attack.t1614
+level: low
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: ENDPOINT_LOC_DISCOVERY
+  selection_ind:
+    log|contains: geoip_lookup=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1614
+  name: System Location Discovery
+required_fields:
+- log
+severity_rationale:
+- System Location Discovery (T1614) indicates active adversarial tradecraft.
+benign_explanations:
+- Authorized red-team or administrative maintenance.
+tuning:
+- Exclude approved maintenance hosts or authorized testing tools.
+known_evasions:
+- Low-and-slow execution below detection thresholds.
+test_events:
+  positive: phase3.6000.positive
+  negative: phase3.6000.negative
+confidence_rationale: High precision when paired with structured NDR/endpoint telemetry markers.

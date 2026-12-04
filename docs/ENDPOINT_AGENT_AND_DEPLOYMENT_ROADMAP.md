@@ -167,7 +167,7 @@ implied by installing the endpoint agent alone.
 This is a working list for prioritizing engineering work, not a new audit.
 Detection figures below are copied from the [Detection Capability Gap
 Register](./detection/DETECTION_GAP_REGISTER.md), whose evidence snapshot is
-2026-11-02. Re-run its checks and update the evidence before treating the
+2026-11-27. Re-run its checks and update the evidence before treating the
 counts as current. The repository has ongoing changes; confirm each item
 against the current branch before implementation.
 
@@ -176,7 +176,7 @@ against the current branch before implementation.
 | **P0** | No CyberCore-owned endpoint agent | Current collection uses external collectors such as Fluent Bit; there is no first-party agent lifecycle, enrollment, per-device identity, or agent health contract. | Choose one OS and a small source set; specify enrollment, identity, event schema, buffering, health, and uninstall behavior before building the agent. |
 | **P0** | Endpoint telemetry is not proven end to end on real disposable hosts | Checked-in collector profiles and ingestion endpoints do not establish that deployed hosts send complete, correctly attributed data. The gap register does not claim endpoint-VM evaluation. | Run one benign event through an isolated endpoint, collector, ingestion, queue, storage, search, and alert path; save the event and test evidence. |
 | **P0** | Detection efficacy has not been independently established | The gap-register snapshot reports 0/625 independently validated ATT&CK techniques; rule presence and synthetic fixtures do not establish real detection quality. | Select a small, telemetry-backed rule set and evaluate approved positive and benign cases through normal ingestion; record misses and false positives. |
-| **P0** | Telemetry and coverage claims are incomplete or stale | The gap-register snapshot reports 559 techniques as telemetry-unassessed and identifies the existing JSON/Navigator coverage exports as historical. | Inventory sources and required fields for prioritized detections; regenerate exports from the live catalog and label claimed/tested/validated coverage separately. |
+| **P0** | Technique-specific telemetry feasibility is largely unknown | The current gap register reports 166 techniques as telemetry-unassessed. The JSON/Navigator exports are current catalog snapshots, but configured telemetry is not proof of deployed-host completeness. | Inventory sources and required fields for prioritized detections; validate actual events and field quality before promoting catalog-level coverage claims. |
 | **P1** | Collector identity and event provenance are not strongly bound | The gap register describes ingestion using a shared `SIEM_KEY`, with agent ID, hostname, and synthetic indication supplied by the request. This is not sufficient production proof of endpoint identity. | Design registered per-agent credentials or mutual TLS, enrollment/revocation, hostname binding, and server-controlled test-data provenance. |
 | **P1** | Multi-worker correlation and recovery are unproven | Correlation state is documented as process-local and lost on restart; routing and duplicate behavior can affect sequences. | Test multiple workers, restarts, late events, duplicate delivery, and bounded state; choose and document affinity or shared durable state. |
 | **P1** | Capacity, latency, and data durability are unmeasured | The gap register says the production SLOs have not been verified. A service starting locally does not prove sustainable ingestion, alert latency, or recovery. | Agree on realistic pilot targets, then measure end-to-end throughput, latency, queue behavior, storage growth, and backup/restore. |
@@ -192,7 +192,7 @@ To make progress without starting several large projects at once:
 
 1. Re-run the detection-gap checks and mark each gap **open**, **in progress**,
    or **closed with evidence**. Refresh stale counts instead of assuming the
-   2026-11-02 snapshot is still exact.
+   2026-11-27 snapshot is still exact.
 2. Pick the first deployment profile and endpoint OS. Write down what the
    first pilot will collect and explicitly defer unsupported platforms.
 3. Draw the event path and identify current credentials, trust boundaries,

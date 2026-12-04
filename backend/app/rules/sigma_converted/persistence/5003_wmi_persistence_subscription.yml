@@ -1,0 +1,48 @@
+title: WMI persistence subscription
+id: 00000000-0000-4000-8000-000000005003
+rule_id: 5003
+description: WMI persistence subscription
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - MATEKK CyberCore curated detection catalog
+falsepositives:
+  - Administrative automation can produce the same observable behavior.
+tags:
+  - attack.t1546.003
+  - attack.persistence
+level: high
+severity_override: 8
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection:
+    log|re: wmic.*subscription|__EventFilter|CommandLineEventConsumer
+  condition: selection
+mitre:
+  id: T1546.003
+  name: Windows Management Instrumentation Event Subscription
+required_fields:
+  - command_line
+severity_rationale:
+  - Numeric severity 8 is preserved from python-builtin-5003.
+benign_explanations:
+  - Approved administrative or maintenance activity can resemble this behavior.
+tuning:
+  - Baseline approved automation and tune allowlists per source identity.
+known_evasions:
+  - Attackers can avoid the observable behavior or use an alternate telemetry source.
+confidence_rationale:
+  - Confidence reflects the preserved source behavior and normalized event context.
+runtime:
+  type: matcher
+  converted_from: python_builtin
+  source_id: python-builtin-5003
+  mitre:
+    - T1546.003

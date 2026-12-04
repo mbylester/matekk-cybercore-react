@@ -1,0 +1,50 @@
+title: M365 Exchange Suspicious Inbox Forwarding Rule Created
+id: 59020000-0000-4000-8000-000000005902
+rule_id: 5902
+description: Detects M365 Unified Audit events for New-InboxRule, Set-InboxRule, or Set-Mailbox configuring external ForwardTo, RedirectTo, or ForwardingSmtpAddress.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1114/003/
+falsepositives:
+  - Authorized user vacation or shared-mailbox forwarding rules.
+tags:
+  - attack.t1114.003
+  - attack.collection
+level: high
+logsource:
+  product: generic
+  service: m365_audit
+  category: audit
+detection:
+  selection_op:
+    log|contains:
+      - New-InboxRule
+      - Set-InboxRule
+      - Set-Mailbox
+  selection_fwd:
+    log|contains:
+      - ForwardTo
+      - RedirectTo
+      - ForwardingSmtpAddress
+      - DeleteMessage
+  condition: selection_op and selection_fwd
+mitre:
+  id: T1114.003
+  name: Email Forwarding Rule
+required_fields:
+  - log
+severity_rationale:
+  - Attackers create hidden forwarding and delete rules in compromised M365 mailboxes to silently exfiltrate emails.
+benign_explanations:
+  - Legitimate user-configured mailbox forwarding.
+tuning:
+  - Allowlist approved internal forwarding domains if needed.
+known_evasions:
+  - Reading mail directly via Graph API without creating an inbox rule.
+test_events:
+  positive: phase3.5902.positive
+  negative: phase3.5902.negative
+confidence_rationale: 'High precision: New-InboxRule/Set-InboxRule with ForwardTo/RedirectTo/DeleteMessage is a classic BEC persistence indicator.'

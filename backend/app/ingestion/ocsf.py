@@ -395,7 +395,7 @@ def to_ocsf(event: dict[str, Any] | BaseModel) -> dict[str, Any] | None:
         action = str(event_data.get("change_type") or event_data.get("action") or "").lower()
         if event_data.get("file_path") and event_data.get("user") and action in _FILE_ACTIONS:
             return to_ocsf_file(event_data)
-    if source_type == "firewall":
+    if source_type in {"firewall", "suricata", "suricata_alert", "suricata_flow", "zeek"}:
         return to_ocsf_network(event_data)
     if source_type == "web_server":
         return to_ocsf_http(event_data)

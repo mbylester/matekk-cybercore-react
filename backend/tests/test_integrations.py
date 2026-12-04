@@ -46,6 +46,7 @@ def test_non_public_ip_lookup_is_rejected_without_provider_call(monkeypatch, ind
 
 def test_integration_status_only_reports_configuration(monkeypatch):
     monkeypatch.setattr(integrations_route, "ABUSEIPDB_API_KEY", "test-key")
+    monkeypatch.setattr(integrations_route, "VIRUSTOTAL_API_KEY", "vt-test-key")
     monkeypatch.setattr(
         integrations_route,
         "shuffle_configuration_error",
@@ -56,13 +57,162 @@ def test_integration_status_only_reports_configuration(monkeypatch):
 
     assert response.status_code == 200
     assert response.json() == {
-        "threatIntel": {"provider": "AbuseIPDB", "configured": True},
+        "threatIntel": {
+            "provider": "AbuseIPDB",
+            "configured": True,
+            "providers": {
+                "abuseipdb": {"configured": True},
+                "virustotal": {"configured": True},
+            },
+        },
         "response": {
             "provider": "shuffle",
             "configured": False,
             "configurationError": "SHUFFLE_WEBHOOK_URL is not configured",
         },
     }
+
+
+def test_virustotal_lookup_accepts_public_ipv6_and_persists_provider_evidence(monkeypatch):
+    ip_address = "2606:4700:4700::1111"
+
+    class ProviderResponse:
+        status_code = 200
+
+        @staticmethod
+        def json():
+            return {
+                "data": {
+                    "attributes": {
+                        "reputation": -3,
+                        "last_analysis_stats": {
+                            "malicious": 2,
+                            "suspicious": 1,
+                            "harmless": 20,
+                            "undetected": 7,
+                        },
+                        "country": "US",
+                        "asn": 13335,
+                        "as_owner": "Example Network",
+                        "network": "2606:4700::/32",
+                        "regional_internet_registry": "ARIN",
+                        "privateProviderField": "must not be persisted",
+                    }
+                }
+            }
+
+    class ProviderClient:
+        def __init__(self, **kwargs):
+            assert kwargs == {"timeout": 8.0, "follow_redirects": False}
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, url, **kwargs):
+            assert url == f"{threat_intel.VIRUSTOTAL_IP_URL}/{ip_address}"
+            assert kwargs["headers"]["x-apikey"] == "vt-test-key"
+            assert kwargs["headers"]["Accept"] == "application/json"
+            return ProviderResponse()
+
+    saved = {}
+    monkeypatch.setattr(threat_intel, "VIRUSTOTAL_API_KEY", "vt-test-key")
+    monkeypatch.setattr(threat_intel.httpx, "AsyncClient", ProviderClient)
+    monkeypatch.setattr(
+        threat_intel.database,
+        "get_threat_intel_lookup",
+        lambda _indicator, _source: None,
+    )
+    monkeypatch.setattr(
+        threat_intel.database,
+        "record_threat_intel_external_request",
+        lambda *_args, **_kwargs: None,
+    )
+
+    def save_lookup(indicator, confidence, looked_up_at, expires_at, evidence, actor, **kwargs):
+        saved.update(
+            indicator=indicator,
+            confidence=confidence,
+            looked_up_at=looked_up_at,
+            expires_at=expires_at,
+            evidence=evidence,
+            actor=actor,
+            **kwargs,
+        )
+        return {
+            "indicator": indicator,
+            "source": kwargs["source"],
+            "confidence": confidence,
+            "lookedUpAt": looked_up_at.isoformat(),
+            "expiresAt": expires_at.isoformat(),
+            "evidence": evidence,
+            "actorUsername": actor["preferred_username"],
+        }
+
+    monkeypatch.setattr(threat_intel.database, "save_threat_intel_lookup", save_lookup)
+
+    response = client.post(
+        "/api/threat-intel/virustotal",
+        json={"indicator": ip_address},
+    )
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["source"] == "VirusTotal"
+    assert result["confidence"] is None
+    assert result["cached"] is False
+    assert result["evidence"] == {
+        "reputation": -3,
+        "lastAnalysisStats": {
+            "malicious": 2,
+            "suspicious": 1,
+            "harmless": 20,
+            "undetected": 7,
+        },
+        "country": "US",
+        "asn": 13335,
+        "asOwner": "Example Network",
+        "network": "2606:4700::/32",
+        "regionalInternetRegistry": "ARIN",
+    }
+    assert saved["source"] == "VirusTotal"
+    assert saved["persist_indicator"] is False
+    assert saved["actor"]["sub"] == "test-analyst"
+    assert saved["expires_at"] - saved["looked_up_at"] == timedelta(hours=24)
+
+
+@pytest.mark.parametrize("indicator", ["::1", "2001:db8::1", "192.168.1.1"])
+def test_non_public_virustotal_lookup_is_rejected_without_provider_call(monkeypatch, indicator):
+    calls = []
+
+    class UnexpectedClient:
+        def __init__(self, *args, **kwargs):
+            calls.append((args, kwargs))
+
+    monkeypatch.setattr(threat_intel, "VIRUSTOTAL_API_KEY", "vt-test-key")
+    monkeypatch.setattr(threat_intel.httpx, "AsyncClient", UnexpectedClient)
+
+    response = client.post(
+        "/api/threat-intel/virustotal",
+        json={"indicator": indicator},
+    )
+
+    assert response.status_code == 422
+    assert calls == []
+
+
+def test_virustotal_lookup_reports_missing_server_credential(monkeypatch):
+    monkeypatch.setattr(threat_intel, "VIRUSTOTAL_API_KEY", "")
+
+    response = client.post(
+        "/api/threat-intel/virustotal",
+        json={"indicator": "8.8.8.8"},
+    )
+
+    assert response.status_code == 503
+    assert "not configured" in response.json()["error"]
 
 
 def test_public_ip_lookup_persists_provider_evidence(monkeypatch):

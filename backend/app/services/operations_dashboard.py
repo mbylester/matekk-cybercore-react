@@ -5,6 +5,7 @@ from typing import Any
 
 from ..repositories import operations_repository, rule_repository
 from ..rules.rule import CORRELATION, RULES
+from ..rules.rule_lifecycle import rule_status
 from .correlation_engine import correlation_engine
 from .detection_engine import THREAT_INTEL_RULE, get_runtime_metrics
 from .mitre_coverage import get_mitre_coverage
@@ -56,6 +57,41 @@ _SOURCE_DEFINITIONS = {
         "source_types": {"auditd"},
         "required_fields": ("hostname", "event_time", "log"),
     },
+    "ndr-suricata": {
+        "label": "Suricata NDR",
+        "source_types": {"suricata", "suricata_alert", "suricata_flow"},
+        "required_fields": ("hostname", "event_time", "log"),
+    },
+    "ndr-zeek": {
+        "label": "Zeek NDR",
+        "source_types": {"zeek"},
+        "required_fields": ("hostname", "event_time", "log"),
+    },
+    "aws-cloudtrail": {
+        "label": "AWS CloudTrail",
+        "source_types": {"aws_cloudtrail"},
+        "required_fields": ("hostname", "event_time", "log"),
+    },
+    "m365-audit": {
+        "label": "Microsoft 365 audit",
+        "source_types": {"m365_audit"},
+        "required_fields": ("hostname", "event_time", "log"),
+    },
+    "yara": {
+        "label": "YARA file scanner",
+        "source_types": {"yara"},
+        "required_fields": ("hostname", "event_time", "log"),
+    },
+    "windows-silketw": {
+        "label": "Windows SilkETW/ETW-TI",
+        "channels": {"windows-silketw"},
+        "required_fields": ("hostname", "event_time", "log"),
+    },
+    "windows-defender": {
+        "label": "Windows Defender Operational",
+        "channels": {"microsoft-windows-windows defender/operational"},
+        "required_fields": ("hostname", "event_time", "log"),
+    },
 }
 
 
@@ -95,6 +131,34 @@ def _utc_datetime(value: datetime) -> datetime:
     return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
 
 
+def _event_time(value: Any) -> datetime | None:
+    if isinstance(value, datetime):
+        return _utc_datetime(value)
+    if isinstance(value, (int, float)):
+        timestamp = float(value)
+        if timestamp > 100_000_000_000:
+            timestamp /= 1000
+        try:
+            return datetime.fromtimestamp(timestamp, tz=timezone.utc)
+        except (OverflowError, OSError, ValueError):
+            return None
+    if isinstance(value, str):
+        try:
+            return _utc_datetime(datetime.fromisoformat(value.replace("Z", "+00:00")))
+        except ValueError:
+            return None
+    return None
+
+
+def _percentile(values: list[float], percentile: float) -> float | None:
+    if not values:
+        return None
+    ordered = sorted(values)
+    nearest_rank = int(len(ordered) * percentile + 0.999999)
+    index = max(0, min(len(ordered) - 1, nearest_rank - 1))
+    return round(ordered[index], 1)
+
+
 def _source_health(
     events: list[dict[str, Any]],
     total_events: int,
@@ -103,6 +167,7 @@ def _source_health(
     stale_after_minutes: int,
     min_field_completeness: float = 0.95,
     min_field_sample_count: int = 10,
+    delay_warning_seconds: int = 30,
 ) -> dict[str, Any]:
     sampled = total_events > len(events)
     normalized_events = [
@@ -116,6 +181,17 @@ def _source_health(
             row for row in normalized_events
             if _matches_source(row["event"], definition)
         ]
+        ingestion_delays_ms = []
+        clock_skew_count = 0
+        for row in matched:
+            event_at = _event_time(row["event"].get("event_time"))
+            if event_at is None:
+                continue
+            delay_ms = (row["received_at"] - event_at).total_seconds() * 1000
+            if delay_ms < 0:
+                clock_skew_count += 1
+            else:
+                ingestion_delays_ms.append(delay_ms)
         latest = max(
             (row["received_at"] for row in matched),
             default=None,
@@ -154,6 +230,12 @@ def _source_health(
             )
         ):
             status = "degraded"
+        elif (
+            len(ingestion_delays_ms) >= 3
+            and (_percentile(ingestion_delays_ms, 0.95) or 0)
+            > delay_warning_seconds * 1000
+        ):
+            status = "delayed"
         else:
             status = "healthy"
         source_rows.append({
@@ -162,9 +244,19 @@ def _source_health(
             "status": status,
             "events_sampled_24h": len(matched),
             "events_last_hour_sampled": events_last_hour,
+            "hosts_sampled_24h": len({
+                row["event"].get("hostname")
+                for row in matched
+                if row["event"].get("hostname")
+            }),
             "last_seen": latest.isoformat() if latest is not None else None,
             "last_seen_age_seconds": age_seconds,
             "stale_after_minutes": stale_after_minutes,
+            "ingestion_delay_sample_count": len(ingestion_delays_ms),
+            "ingestion_delay_p50_ms": _percentile(ingestion_delays_ms, 0.50),
+            "ingestion_delay_p95_ms": _percentile(ingestion_delays_ms, 0.95),
+            "clock_skew_events_sampled": clock_skew_count,
+            "delay_warning_seconds": delay_warning_seconds,
             "required_fields": list(definition["required_fields"]),
             "missing_field_counts_sampled": missing_counts,
             "field_completeness_sampled": completeness,
@@ -178,9 +270,10 @@ def _source_health(
         "stale_after_minutes": stale_after_minutes,
         "min_field_completeness": min_field_completeness,
         "min_field_sample_count": min_field_sample_count,
+        "delay_warning_seconds": delay_warning_seconds,
         "sources": source_rows,
         "note": (
-            "Counts and field completeness are based on a bounded sample. "
+            "Counts, ingestion delay, and field completeness are based on a bounded sample. "
             "A source absent from a truncated sample is unverified, not declared silent."
         ),
     }
@@ -199,13 +292,12 @@ def _rule_inventory() -> list[dict[str, Any]]:
         for rule in correlation_engine.rules
     ]
     for rule in [*RULES, *CORRELATION.values(), *custom_rules, THREAT_INTEL_RULE]:
-        metadata = rule.get("metadata") or {}
         inventory[int(rule["id"])] = {
             "rule_id": int(rule["id"]),
             "title": rule.get("desc") or str(rule["id"]),
             "severity": int(rule.get("level", 3)),
             "source": rule.get("source"),
-            "status": metadata.get("status", "stable"),
+            "status": rule_status(int(rule["id"])),
         }
     return list(inventory.values())
 
@@ -241,6 +333,13 @@ def _source_health_thresholds() -> tuple[int, float, int]:
     return stale_after_minutes, min_field_completeness, min_field_sample_count
 
 
+def _source_delay_warning_seconds() -> int:
+    value = int(os.getenv("DETECTION_INGESTION_DELAY_WARNING_SECONDS", "30"))
+    if not 1 <= value <= 3600:
+        raise ValueError("DETECTION_INGESTION_DELAY_WARNING_SECONDS must be in 1..3600")
+    return value
+
+
 def run_source_health_check(*, now: datetime | None = None) -> list[dict[str, Any]]:
     checked_at = now or datetime.now(timezone.utc)
     stale_after_minutes, min_completeness, min_samples = _source_health_thresholds()
@@ -254,11 +353,36 @@ def run_source_health_check(*, now: datetime | None = None) -> list[dict[str, An
         stale_after_minutes=stale_after_minutes,
         min_field_completeness=min_completeness,
         min_field_sample_count=min_samples,
+        delay_warning_seconds=_source_delay_warning_seconds(),
     )
     return operations_repository.record_source_health_statuses(
         snapshot["sources"],
         evaluated_at=checked_at,
     )
+
+
+def get_source_health_snapshot(*, now: datetime | None = None) -> dict[str, Any]:
+    checked_at = now or datetime.now(timezone.utc)
+    stale_after_minutes, min_completeness, min_samples = _source_health_thresholds()
+    events, total_events = operations_repository.get_source_health_events(
+        checked_at - timedelta(hours=24)
+    )
+    snapshot = _source_health(
+        events,
+        total_events,
+        now=checked_at,
+        stale_after_minutes=stale_after_minutes,
+        min_field_completeness=min_completeness,
+        min_field_sample_count=min_samples,
+        delay_warning_seconds=_source_delay_warning_seconds(),
+    )
+    return {
+        "generated_at": checked_at.isoformat(),
+        **snapshot,
+        "active_alerts": operations_repository.get_source_health_alerts(
+            _expected_sources()
+        )["active"],
+    }
 
 
 def get_operations_dashboard(*, window_days: int = 30) -> dict[str, Any]:
@@ -272,14 +396,13 @@ def get_operations_dashboard(*, window_days: int = 30) -> dict[str, Any]:
         now - timedelta(hours=24)
     )
     inventory = _rule_inventory()
-    states = rule_repository.get_states()
     rule_metrics = []
     for rule in inventory:
-        saved = states.get(str(rule["rule_id"]), {})
+        lifecycle = rule_repository.lifecycle_state(rule["rule_id"])
         count = activity["counts_by_rule"].get(rule["rule_id"], 0)
         rule_metrics.append({
             **rule,
-            "enabled": saved.get("enabled", True),
+            **lifecycle,
             "alert_count_window": count,
             "pending_false_positive_feedback": feedback[
                 "pending_false_positive_counts_by_rule"
@@ -331,6 +454,7 @@ def get_operations_dashboard(*, window_days: int = 30) -> dict[str, Any]:
             stale_after_minutes=stale_after_minutes,
             min_field_completeness=min_completeness,
             min_field_sample_count=min_samples,
+            delay_warning_seconds=_source_delay_warning_seconds(),
         ),
         "source_alerts": operations_repository.get_source_health_alerts(
             _expected_sources()

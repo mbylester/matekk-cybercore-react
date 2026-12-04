@@ -1,0 +1,50 @@
+title: NDR Encrypted Channel Symmetric / Weak C2 Cipher (Zeek SSL / Suricata)
+id: 58580000-0000-4000-8000-000000005858
+rule_id: 5858
+description: Detects Zeek ssl.log or Suricata eve.json alerts for weak/legacy C2 ciphers (RC4, NULL, EXPORT) or known C2 JA3 fingerprints.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1573/001/
+falsepositives:
+  - Legacy internal appliances negotiating RC4/3DES ciphers.
+tags:
+  - attack.t1573.001
+  - attack.command_and_control
+level: high
+logsource:
+  product: generic
+  service:
+    - suricata
+    - suricata_alert
+    - suricata_flow
+    - zeek
+  category: web_access
+detection:
+  selection:
+    log|contains:
+      - TLS_RSA_WITH_RC4
+      - NULL-SHA
+      - a0e9f5d64349fb13191bc781f81f42e1
+      - 72a589da586844d7f0818ce684948eea
+      - ET JA3
+  condition: selection
+mitre:
+  id: T1573.001
+  name: Symmetric Cryptography
+required_fields:
+  - log
+severity_rationale:
+  - Known C2 JA3 hashes and deprecated RC4/NULL ciphers in Zeek ssl.log indicate encrypted C2 channels.
+benign_explanations:
+  - Legacy internal management interfaces using deprecated TLS ciphers.
+tuning:
+  - Allowlist internal legacy management VLANs if RC4 is still present.
+known_evasions:
+  - Standard TLS 1.3 with randomized/browser-matched JA3/JA4 fingerprints.
+test_events:
+  positive: phase3.5858.positive
+  negative: phase3.5858.negative
+confidence_rationale: 'High precision (~90%-93%): known C2 JA3 fingerprints and NULL/RC4 TLS sessions are strongly suspicious.'

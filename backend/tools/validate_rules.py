@@ -11,19 +11,24 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from app.rules.rule_lifecycle import default_enabled  # noqa: E402
 from app.rules.sigma_loader import (  # noqa: E402
     SigmaRuleError,
     _read_yaml,
     compile_sigma_rule,
+    load_converted_rules,
     normalized_field_name,
     validate_with_pysigma,
 )
+from app.services.collector_profile import load_collector_config, lua_source_types  # noqa: E402
 
 SERVICES = {
     "sysmon": "Microsoft-Windows-Sysmon/Operational",
     "security": "Security",
     "powershell": "Microsoft-Windows-PowerShell/Operational",
     "system": "System",
+    "windows_etw": "windows-silketw",
+    "defender": "Microsoft-Windows-Windows Defender/Operational",
     "auth": "linux-auth",
     "auditd": "linux-auditd",
     "journal": "linux-journal",
@@ -35,7 +40,24 @@ SERVICES = {
     "webserver": "web_server",
     "dns": "dns",
     "email": "email",
+    "suricata": "suricata",
+    "suricata_alert": "suricata_alert",
+    "suricata_flow": "suricata_flow",
+    "zeek": "zeek",
+    "yara": "yara",
+    "aws_cloudtrail": "aws_cloudtrail",
+    "m365_audit": "m365_audit",
+    "threat_intel": "threat-intel",
 }
+CONVERTED_RUNTIME_TYPES = (
+    "matcher",
+    "sequence",
+    "count_group",
+    "event_transition",
+    "first_seen",
+    "heartbeat",
+    "threat_intel",
+)
 
 
 def read_profiles() -> dict[str, dict[str, set[str]]]:
@@ -52,19 +74,31 @@ def read_profiles() -> dict[str, dict[str, set[str]]]:
         "default": "windows",
         "lab": "windows_lab",
         "linux": "linux",
+        "ndr": "ndr",
+        "cloud": "cloud",
+        "yara": "yara",
+        "windows_etw": "windows_etw",
+        "threat_intel": "threat_intel",
     }
     profiles = {}
     for name, profile_name in profile_aliases.items():
         profile = mapping["profiles"].get(profile_name)
         config_name = profile.get("config") if isinstance(profile, dict) else None
-        if not isinstance(config_name, str) or not config_name:
-            raise ValueError(
-                f"{mapping_path} profile {profile_name!r} has no collector config"
-            )
-        data = yaml.load(ROOT.parent / "collector" / config_name)
+        if config_name is None:
+            data = {"pipeline": {"inputs": [], "filters": []}}
+        else:
+            if not isinstance(config_name, str) or not config_name:
+                raise ValueError(
+                    f"{mapping_path} profile {profile_name!r} has no collector config"
+                )
+            config_path = ROOT.parent / "collector" / config_name
+            data = load_collector_config(config_path)
         channels: dict[str, set[str]] = {}
         tag_channels: dict[str, list[str]] = {}
-        generic_sources: set[str] = set()
+        generic_sources = set(
+            str(source).casefold()
+            for source in profile.get("source_types", [])
+        )
         for item in data.get("pipeline", {}).get("inputs", []):
             input_tag = item.get("tag")
             input_channels = [
@@ -79,6 +113,10 @@ def read_profiles() -> dict[str, dict[str, set[str]]]:
                 channels.setdefault(channel.casefold(), set())
 
         for filter_config in data.get("pipeline", {}).get("filters", []):
+            if filter_config.get("name") == "lua":
+                script = filter_config.get("script")
+                if isinstance(script, str):
+                    generic_sources.update(lua_source_types(script, config_path))
             if filter_config.get("name") != "record_modifier":
                 continue
             input_tag = filter_config.get("match")
@@ -129,16 +167,160 @@ def selectors(data: dict[str, Any]) -> tuple[set[str], set[str]]:
         elif isinstance(value, list):
             for child in value:
                 walk(child)
-    for selector in data.get("detection", {}).values():
+    detection = data.get("detection", {})
+    if not isinstance(detection, dict):
+        return found_fields, event_ids
+    for selector in detection.values():
         if selector is not None:
             walk(selector)
     return found_fields, event_ids
+
+
+def _rule_result(
+    path: Path,
+    raw: dict[str, Any],
+    profiles: dict[str, dict[str, set[str]]],
+    *,
+    runtime_type: str | None = None,
+) -> dict[str, Any]:
+    logsource = raw["logsource"]
+    services = logsource["service"] if isinstance(logsource["service"], list) else [logsource["service"]]
+    expected_channels = {
+        SERVICES[service].casefold()
+        for service in services
+        if service in SERVICES
+    }
+    used_fields, event_ids = selectors(raw)
+    required_fields = raw.get("required_fields", [])
+    if isinstance(required_fields, list):
+        used_fields.update(str(field).casefold() for field in required_fields)
+    mapped_fields = {
+        field: normalized_field_name(field) for field in sorted(used_fields)
+    }
+    missing_fields = sorted(
+        field for field, normalized in mapped_fields.items() if normalized is None
+    )
+    available = {}
+    for profile, channel_map in profiles.items():
+        channel_present = bool(expected_channels) and any(channel in channel_map for channel in expected_channels)
+        if event_ids and channel_present:
+            channel_present = any(
+                "*" in channel_map.get(channel, set())
+                or event_ids <= channel_map.get(channel, set())
+                for channel in expected_channels
+            )
+        available[profile] = channel_present
+    converted = runtime_type is not None
+    return {
+        "file": path.relative_to(ROOT).as_posix(),
+        "rule_id": raw["rule_id"],
+        "title": raw["title"],
+        "status": raw.get("status", "experimental"),
+        "default_enabled": {
+            environment: default_enabled(raw["rule_id"], environment)
+            for environment in ("dev", "test", "prod")
+        },
+        "rule_set": "converted" if converted else "curated",
+        "runtime_type": runtime_type,
+        "validation": (
+            "sigma+runtime" if runtime_type == "matcher"
+            else "runtime" if converted
+            else "sigma"
+        ),
+        "fields": sorted(used_fields),
+        "mapped_fields": mapped_fields,
+        "missing_fields": missing_fields,
+        "unknown_fields": missing_fields,
+        "event_ids": sorted(event_ids),
+        "source_available": available,
+        "runnable_profiles": [
+            name
+            for name, present in available.items()
+            if present and not missing_fields
+        ],
+        "cannot_run_reason": (
+            "; ".join(
+                reason
+                for reason in (
+                    (
+                        "fields missing normalized mappings: "
+                        + ", ".join(missing_fields)
+                    )
+                    if missing_fields
+                    else None,
+                    (
+                        "required log source/event ID is not configured in the checked-in collector profiles"
+                    )
+                    if not any(available.values())
+                    else None,
+                )
+                if reason
+            )
+            or None
+        ),
+    }
+
+
+def _converted_metadata_errors(raw: dict[str, Any], path: Path) -> list[str]:
+    errors = []
+    title = raw.get("title")
+    if not isinstance(title, str) or not title.strip():
+        errors.append(f"{path}: title must be a non-empty string")
+    rule_id = raw.get("rule_id")
+    if type(rule_id) is not int or rule_id < 1:
+        errors.append(f"{path}: rule_id must be a positive integer")
+    logsource = raw.get("logsource")
+    if not isinstance(logsource, dict) or not logsource:
+        errors.append(f"{path}: logsource must be a non-empty mapping")
+    else:
+        for field in ("product", "category"):
+            value = logsource.get(field)
+            if not isinstance(value, str) or not value.strip():
+                errors.append(f"{path}: logsource.{field} must be a non-empty string")
+        service = logsource.get("service")
+        valid_service = isinstance(service, str) and bool(service.strip())
+        valid_services = isinstance(service, list) and bool(service) and all(
+            isinstance(item, str) and item.strip() for item in service
+        )
+        if not (valid_service or valid_services):
+            errors.append(f"{path}: logsource.service must be a non-empty string or string list")
+    runtime = raw.get("runtime")
+    if not isinstance(runtime, dict) or runtime.get("type") not in CONVERTED_RUNTIME_TYPES:
+        errors.append(
+            f"{path}: runtime.type must be one of {', '.join(CONVERTED_RUNTIME_TYPES)}"
+        )
+    required_fields = raw.get("required_fields")
+    if not isinstance(required_fields, list) or not required_fields or not all(
+        isinstance(field, str) and field.strip() for field in required_fields
+    ):
+        errors.append(f"{path}: required_fields must be a non-empty string list")
+    return errors
 
 
 def validate() -> dict[str, Any]:
     profiles = read_profiles()
     results = []
     failures = []
+    loaded_ids: dict[int, str] = {}
+
+    def add_result(result: dict[str, Any]) -> None:
+        # Stateful required_fields are interpreted by their runtime, not by the
+        # ordinary Sigma field-mapping pipeline. Keep mapping gaps in the report.
+        if result["missing_fields"] and result["validation"] != "runtime":
+            failures.append(
+                f"{ROOT / result['file']}: fields missing normalized mappings: "
+                + ", ".join(result["missing_fields"])
+            )
+        rule_id = result["rule_id"]
+        if rule_id in loaded_ids:
+            failures.append(
+                f"{result['file']}: duplicate rule_id {rule_id}; "
+                f"already loaded from {loaded_ids[rule_id]}"
+            )
+            return
+        loaded_ids[rule_id] = result["file"]
+        results.append(result)
+
     attack_reference_path = ROOT / "app/data/attack_v14_techniques.json"
     try:
         attack_reference = json.loads(
@@ -290,95 +472,56 @@ def validate() -> dict[str, Any]:
         fixture = fixtures.get(rule_id, fixtures.get(str(rule_id), {}))
         if not isinstance(fixture, dict) or not fixture.get("positive") or not fixture.get("negative"):
             failures.append(f"{path}: rule {rule_id} needs positive and negative fixture references")
-        logsource = raw["logsource"]
-        services = logsource["service"] if isinstance(logsource["service"], list) else [logsource["service"]]
-        expected_channels = {
-            SERVICES[service].casefold()
-            for service in services
-            if service in SERVICES
-        }
-        used_fields, event_ids = selectors(raw)
-        used_fields.update(str(field).casefold() for field in raw.get("required_fields", []))
-        mapped_fields = {
-            field: normalized_field_name(field) for field in sorted(used_fields)
-        }
-        missing_fields = sorted(
-            field for field, normalized in mapped_fields.items() if normalized is None
-        )
-        if missing_fields:
-            failures.append(
-                f"{path}: fields missing normalized mappings: "
-                + ", ".join(missing_fields)
-            )
-        available = {}
-        for profile, channel_map in profiles.items():
-            channel_present = bool(expected_channels) and any(channel in channel_map for channel in expected_channels)
-            if event_ids and channel_present:
-                channel_present = any(
-                    "*" in channel_map.get(channel, set())
-                    or event_ids <= channel_map.get(channel, set())
-                    for channel in expected_channels
-                )
-            available[profile] = channel_present
-        results.append({
-            "file": path.relative_to(ROOT).as_posix(),
-            "rule_id": rule_id,
-            "title": raw["title"],
-            "status": raw.get("status", "experimental"),
-            "fields": sorted(used_fields),
-            "mapped_fields": mapped_fields,
-            "missing_fields": missing_fields,
-            "unknown_fields": missing_fields,
-            "event_ids": sorted(event_ids),
-            "source_available": available,
-            "runnable_profiles": [
-                name
-                for name, present in available.items()
-                if present and not missing_fields
-            ],
-            "cannot_run_reason": (
-                "; ".join(
-                    reason
-                    for reason in (
-                        (
-                            "fields missing normalized mappings: "
-                            + ", ".join(missing_fields)
-                        )
-                        if missing_fields
-                        else None,
-                        (
-                            "required log source/event ID is not configured in the checked-in collector profiles"
-                        )
-                        if not any(available.values())
-                        else None,
-                    )
-                    if reason
-                )
-                or None
-            ),
-        })
-    loaded_ids = {row["rule_id"] for row in results}
-    missing_fixture_ids = loaded_ids - fixture_ids
+        add_result(_rule_result(path, raw, profiles))
+    try:
+        load_converted_rules()
+    except SigmaRuleError as exc:
+        failures.append(str(exc))
+    for path in sorted((ROOT / "app/rules/sigma_converted").rglob("*.yml")):
+        try:
+            raw = _read_yaml(path)
+        except SigmaRuleError as exc:
+            failures.append(str(exc))
+            continue
+        metadata_errors = _converted_metadata_errors(raw, path)
+        if metadata_errors:
+            failures.extend(metadata_errors)
+            continue
+        runtime_type = raw["runtime"]["type"]
+        if runtime_type == "matcher":
+            try:
+                compile_sigma_rule(raw, path)
+                validate_with_pysigma(path)
+            except SigmaRuleError as exc:
+                failures.append(str(exc))
+                continue
+        add_result(_rule_result(path, raw, profiles, runtime_type=runtime_type))
+    missing_fixture_ids = {
+        row["rule_id"] for row in results if row["rule_set"] == "curated"
+    } - fixture_ids
     if missing_fixture_ids:
         failures.append(
             "fixture manifest is missing entries for loaded Sigma rules; "
             f"missing={sorted(missing_fixture_ids)}"
         )
+    converted_results = [row for row in results if row["rule_set"] == "converted"]
     return {
         "rules": results,
         "errors": failures,
         "summary": {
             "total": len(results),
             "errors": len(failures),
-            "runnable_default": sum(
-                "default" in row["runnable_profiles"] for row in results
-            ),
-            "runnable_lab": sum(
-                "lab" in row["runnable_profiles"] for row in results
-            ),
-            "runnable_linux": sum(
-                "linux" in row["runnable_profiles"] for row in results
-            ),
+            "converted": len(converted_results),
+            "converted_by_runtime": {
+                kind: sum(row["runtime_type"] == kind for row in converted_results)
+                for kind in CONVERTED_RUNTIME_TYPES
+            },
+            **{
+                f"runnable_{name}": sum(
+                    name in row["runnable_profiles"] for row in results
+                )
+                for name in profiles
+            },
         },
     }
 

@@ -1,0 +1,49 @@
+title: IdP / Keycloak Privileged Account Role Manipulation
+id: 58550000-0000-4000-8000-000000005855
+rule_id: 5855
+description: Detects Keycloak or IdP admin audit events assigning privileged realm/client admin roles (REALM_ROLE_MAPPING, CLIENT_ROLE_MAPPING, realm-admin, soc_admin).
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1098/
+falsepositives:
+  - Authorized IAM onboarding granting admin roles during change windows.
+tags:
+  - attack.t1098
+  - attack.persistence
+level: critical
+logsource:
+  product: generic
+  service: webserver
+  category: web_access
+detection:
+  selection_op:
+    log|contains:
+      - REALM_ROLE_MAPPING
+      - CLIENT_ROLE_MAPPING
+      - GROUP_MEMBERSHIP
+  selection_priv:
+    log|contains:
+      - realm-admin
+      - soc_admin
+      - admin
+  condition: selection_op and selection_priv
+mitre:
+  id: T1098
+  name: Account Manipulation
+required_fields:
+  - log
+severity_rationale:
+  - Granting realm-admin or soc_admin roles in the IdP provides full SSO/application administrative control.
+benign_explanations:
+  - Planned IAM onboarding of a new SOC administrator.
+tuning:
+  - Allowlist approved IAM automation service accounts if used.
+known_evasions:
+  - Modifying user attributes directly in the IdP database bypassing Keycloak admin events.
+test_events:
+  positive: phase3.5855.positive
+  negative: phase3.5855.negative
+confidence_rationale: 'High precision (~92%-95%): IdP admin role-mapping changes are rare and auditable.'

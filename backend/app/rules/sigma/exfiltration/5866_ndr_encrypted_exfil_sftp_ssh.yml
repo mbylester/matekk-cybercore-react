@@ -1,0 +1,49 @@
+title: NDR Encrypted Non-C2 Protocol Exfiltration (Zeek SSH/FTPS / Suricata)
+id: 58660000-0000-4000-8000-000000005866
+rule_id: 5866
+description: Detects Zeek conn.log/ssh.log or Suricata eve.json alerts for large outbound SSH/SFTP/FTPS transfers or ET POLICY outbound SSH/SCP exfiltration.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1048/002/
+falsepositives:
+  - Authorized DevOps SFTP backups or Git SSH pushes from developer workstations.
+tags:
+  - attack.t1048.002
+  - attack.exfiltration
+level: high
+logsource:
+  product: generic
+  service:
+    - suricata
+    - suricata_alert
+    - suricata_flow
+    - zeek
+  category: web_access
+detection:
+  selection:
+    log|contains:
+      - ET POLICY Outbound SSH
+      - large_ssh_upload
+      - large_sftp_exfil
+      - large_ftps_exfil
+  condition: selection
+mitre:
+  id: T1048.002
+  name: Exfiltration Over Asymmetric Encrypted Non-C2 Protocol
+required_fields:
+  - log
+severity_rationale:
+  - Large outbound SFTP/SCP/FTPS transfers from non-bastion endpoints indicate encrypted data exfiltration.
+benign_explanations:
+  - Scheduled off-site SFTP backups from designated backup servers.
+tuning:
+  - Exclude approved backup servers and CI/CD runners in Zeek/Suricata thresholds.
+known_evasions:
+  - Exfiltrating slowly in tiny chunks over HTTPS instead of SSH/SFTP/FTPS.
+test_events:
+  positive: phase3.5866.positive
+  negative: phase3.5866.negative
+confidence_rationale: 'High precision (~90%-93%): Suricata/Zeek large encrypted transfer alerts from workstations are high-signal.'

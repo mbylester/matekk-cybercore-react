@@ -1,0 +1,43 @@
+title: LSA authentication package registry changed
+id: 6edcd75d-0d61-4882-9685-b75dca37ef01
+rule_id: 5160
+description: Detects Sysmon registry SetValue events changing LSA authentication package registration.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1556/001/
+falsepositives:
+  - Approved authentication provider installation and domain-controller maintenance.
+tags:
+  - attack.t1556.001
+  - attack.credential_access
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection:
+    EventID: '13'
+    TargetObject|contains: \Control\Lsa\Authentication Packages
+  condition: selection
+mitre:
+  id: T1556.001
+  name: Domain Controller Authentication
+required_fields:
+  - EventID
+  - TargetObject
+severity_rationale:
+  - Changes to LSA authentication package registration can alter credential handling on a domain controller.
+benign_explanations:
+  - Approved identity-provider or authentication software deployments may modify this value.
+tuning:
+  - Verify the host role, signer and provenance of the registered package, user, and approved change record.
+known_evasions:
+  - Other authentication mechanisms and registry changes not captured by the Sysmon configuration are not detected.
+test_events:
+  positive: phase5.5160.positive
+  negative: phase5.5160.negative
+confidence_rationale: Medium confidence because the registry location is specific, but legitimate authentication software may update it.

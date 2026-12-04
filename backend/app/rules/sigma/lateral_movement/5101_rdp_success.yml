@@ -1,0 +1,45 @@
+title: Built-in Administrator account logs in over RDP
+id: aff0565f-e2f7-52fa-8533-25407d391516
+rule_id: 5101
+description: Detects a successful remote interactive logon using the built-in Administrator account.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1021.001/
+falsepositives:
+  - Approved break-glass or maintenance logons using the built-in account.
+tags:
+  - attack.t1021.001
+  - attack.lateral_movement
+level: medium
+logsource:
+  product: windows
+  service: security
+  category: authentication
+detection:
+  selection:
+    EventID: '4624'
+    LogonType: '10'
+    TargetUserName: Administrator
+  condition: selection
+mitre:
+  id: T1021.001
+  name: Remote Desktop Protocol
+required_fields:
+  - EventID
+  - LogonType
+  - TargetUserName
+severity_rationale:
+  - Built-in account use over RDP is sensitive and should be reviewed, though break-glass use is legitimate.
+benign_explanations:
+  - Approved break-glass or maintenance logons using the built-in account.
+tuning:
+  - Baseline source address, host role, and approved break-glass windows; prefer named admin accounts.
+known_evasions:
+  - An attacker using another remote access path or a different logon type will not match.
+test_events:
+  positive: phase3.5101.positive
+  negative: phase3.5101.negative
+confidence_rationale: 'Low confidence: built-in Administrator RDP use is directly observable but may be approved break-glass activity.'

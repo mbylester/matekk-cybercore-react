@@ -1,39 +1,44 @@
 ﻿technique_id,name,tactic,has_rule,has_test,has_telemetry,status,data_source_needed,platform
-T1074,Data Staged,collection,true,true,false,partial,"Microsoft-Windows-Sysmon/Operational EventID 11: configured but rule-incompatible; Security EventID 4663,6416: configured but rule-incompatible",Cloud; Linux; Windows; macOS
-T1074.001,Local Data Staging,collection,true,true,false,partial,"Microsoft-Windows-Sysmon/Operational EventID 11: configured but rule-incompatible; Security EventID 4663,5145: configured but rule-incompatible",Linux; Windows; macOS
-T1123,Audio Capture,collection,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Linux; Windows; macOS
-T1125,Video Capture,collection,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Linux; Windows; macOS
+T1530,Data from Cloud Storage,collection,true,true,false,partial,aws_cloudtrail EventID *: not configured in selected profile; firewall EventID *: configured but rule-incompatible,Cloud
 T1557.002,ARP Cache Poisoning,collection,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; Windows; macOS
 T1560,Archive Collected Data,collection,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1003.007,Proc Filesystem,credential-access,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux
 T1003.008,/etc/passwd and /etc/shadow,credential-access,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux
-T1110.002,Password Cracking,credential-access,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible; linux-auth EventID *: not configured in selected profile,Cloud; Linux; Network; Windows; macOS
-T1110.004,Credential Stuffing,credential-access,true,true,false,partial,linux-auth EventID *: not configured in selected profile,Cloud; Containers; Linux; Windows; macOS
+T1110.004,Credential Stuffing,credential-access,false,true,false,gap,linux-auth EventID *: not configured in selected profile,Cloud; Containers; Linux; Windows; macOS
 T1552.003,Bash History,credential-access,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1552.004,Private Keys,credential-access,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; Network; Windows; macOS
+T1555.006,Cloud Secrets Management Stores,credential-access,true,true,false,partial,aws_cloudtrail EventID *: not configured in selected profile; firewall EventID *: configured but rule-incompatible,Cloud
 T1556.003,Pluggable Authentication Modules,credential-access,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
-T1006,Direct Volume Access,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
-T1014,Rootkit,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Linux; Windows; macOS
+T1027.001,Binary Padding,defense-evasion,true,true,false,partial,yara EventID *: not configured in selected profile; firewall EventID *: configured but rule-incompatible,Linux; Windows; macOS
+T1027.002,Software Packing,defense-evasion,true,true,false,partial,yara EventID *: not configured in selected profile; firewall EventID *: configured but rule-incompatible; Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Linux; Windows; macOS
+T1027.003,Steganography,defense-evasion,true,true,false,partial,yara EventID *: not configured in selected profile; firewall EventID *: configured but rule-incompatible,Linux; Windows; macOS
+T1027.008,Stripped Payloads,defense-evasion,true,true,false,partial,yara EventID *: not configured in selected profile; firewall EventID *: configured but rule-incompatible,Linux; Windows; macOS
+T1027.009,Embedded Payloads,defense-evasion,true,true,false,partial,yara EventID *: not configured in selected profile; firewall EventID *: configured but rule-incompatible,Linux; Windows; macOS
 T1036.006,Space after Filename,defense-evasion,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1055.008,Ptrace System Calls,defense-evasion,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux
 T1055.009,Proc Memory,defense-evasion,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux
-T1055.012,Process Hollowing,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
-T1055.013,Process Doppelgänging,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
 T1070.002,Clear Linux or Mac System Logs,defense-evasion,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1070.008,Clear Mailbox Data,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Cloud; Linux; Windows; macOS
+T1078.004,Cloud Accounts,defense-evasion,true,true,false,partial,aws_cloudtrail EventID *: not configured in selected profile; firewall EventID *: configured but rule-incompatible,Cloud
 T1222.002,Linux and Mac File and Directory Permissions Modification,defense-evasion,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
+T1535,Unused/Unsupported Cloud Regions,defense-evasion,false,true,true,telemetry only,firewall EventID *: configured but rule-incompatible,Cloud
 T1548.001,Setuid and Setgid,defense-evasion,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1548.003,Sudo and Sudo Caching,defense-evasion,true,true,false,partial,linux-auth EventID *: not configured in selected profile,Linux; macOS
+T1548.005,Temporary Elevated Cloud Access,defense-evasion,false,true,true,telemetry only,firewall EventID *: configured but rule-incompatible,Cloud
+T1562.007,Disable or Modify Cloud Firewall,defense-evasion,true,true,false,partial,aws_cloudtrail EventID *: not configured in selected profile; firewall EventID *: configured but rule-incompatible,Cloud
+T1562.008,Disable or Modify Cloud Logs,defense-evasion,true,true,false,partial,aws_cloudtrail EventID *: not configured in selected profile; firewall EventID *: configured but rule-incompatible,Cloud
 T1562.012,Disable or Modify Linux Audit System,defense-evasion,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux
 T1564.008,Email Hiding Rules,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Cloud; Linux; Windows; macOS
-T1564.010,Process Argument Spoofing,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Windows
 T1574.006,Dynamic Linker Hijacking,defense-evasion,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1053.003,Cron,execution,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1053.006,Systemd Timers,execution,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux
 T1059.004,Unix Shell,execution,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
+T1011.001,Exfiltration Over Bluetooth,exfiltration,false,true,true,telemetry only,firewall EventID *: configured but rule-incompatible,Linux; Windows; macOS
+T1537,Transfer Data to Cloud Account,exfiltration,true,true,false,partial,aws_cloudtrail EventID *: not configured in selected profile; firewall EventID *: configured but rule-incompatible,Cloud
 T1496,Resource Hijacking,impact,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Containers; Cloud; Linux; Windows; macOS
 T1566.004,Spearphishing Voice,initial-access,true,true,false,partial,voip_pbx EventID *: not configured in selected profile,Cloud; Linux; Windows; macOS
 T1021.004,SSH,lateral-movement,true,true,false,partial,linux-auth EventID *: not configured in selected profile,Linux; macOS
+T1021.008,Direct Cloud VM Connections,lateral-movement,false,true,true,telemetry only,firewall EventID *: configured but rule-incompatible,Cloud
 T1563.001,SSH Hijacking,lateral-movement,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1037.004,RC Scripts,persistence,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1098.004,SSH Authorized Keys,persistence,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Cloud; Linux; Network; macOS

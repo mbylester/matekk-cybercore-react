@@ -9,6 +9,7 @@ Use --sample to replay built-in sample M365/Entra events without a live tenant.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import time
@@ -17,6 +18,8 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+from state_store import load_state, save_state
 
 SAMPLE_EVENTS = [
     {
@@ -92,23 +95,36 @@ def _get_oauth_token(tenant_id: str, client_id: str, client_secret: str, scope: 
         return json.loads(resp.read().decode("utf-8"))["access_token"]
 
 
-def _fetch_o365_content(tenant_id: str, token: str, content_type: str, start: str, end: str) -> list[dict]:
+def _fetch_o365_content(
+    tenant_id: str,
+    token: str,
+    content_type: str,
+    start: str,
+    end: str,
+    seen_uris: list[str],
+) -> tuple[list[dict], list[str]]:
     base = f"https://manage.office.com/api/v1.0/{tenant_id}/activity/feed/subscriptions/content"
     url = f"{base}?contentType={urllib.parse.quote(content_type)}&startTime={start}&endTime={end}"
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
     with urllib.request.urlopen(req, timeout=20) as resp:
         blobs = json.loads(resp.read().decode("utf-8"))
     records: list[dict] = []
+    seen = set(seen_uris)
     for blob in blobs:
         uri = blob.get("contentUri")
-        if not uri:
+        if not isinstance(uri, str) or not uri:
             continue
+        digest = hashlib.sha256(uri.encode("utf-8")).hexdigest()
+        if digest in seen:
+            continue
+        seen.add(digest)
+        seen_uris.append(digest)
         breq = urllib.request.Request(uri, headers={"Authorization": f"Bearer {token}"})
         with urllib.request.urlopen(breq, timeout=20) as bresp:
             items = json.loads(bresp.read().decode("utf-8"))
             if isinstance(items, list):
                 records.extend(items)
-    return records
+    return records, seen_uris
 
 
 def _to_cybercore_event(record: dict) -> dict:
@@ -118,9 +134,9 @@ def _to_cybercore_event(record: dict) -> dict:
     src_ip = record.get("ClientIP") or record.get("ipAddress") or ""
     summary = f"m365 workload={workload} operation={op} user={user} src_ip={src_ip} raw={json.dumps(record, separators=(',', ':'))}"
     return {
-        "timestamp": time.time(),
+        "timestamp": record.get("creationTime") or record.get("date") or time.time(),
         "source": "log",
-        "source_type": "firewall",
+        "source_type": "m365_audit",
         "platform": "generic",
         "channel": "m365-audit",
         "hostname": f"m365-{str(workload).lower()}",
@@ -154,6 +170,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Poll M365/Entra audit logs into MATEKK CyberCore")
     parser.add_argument("--sample", action="store_true", help="Replay built-in sample M365/Entra events")
     parser.add_argument("--minutes", type=int, default=15, help="Lookback window in minutes for live polling")
+    parser.add_argument("--state-file", type=Path, help="Durable content checkpoint path")
     args = parser.parse_args()
 
     _load_dotenv_into_env()
@@ -174,15 +191,50 @@ def main() -> None:
     if not (tenant_id and client_id and client_secret):
         raise SystemExit("Set M365_TENANT_ID, M365_CLIENT_ID, and M365_CLIENT_SECRET in backend/.env (or run with --sample).")
 
+    if args.minutes < 1:
+        parser.error("--minutes must be positive")
+
+    state_path = args.state_file or Path(
+        os.getenv(
+            "M365_STATE_FILE",
+            Path(__file__).resolve().parent / "data" / "m365-audit-state.json",
+        )
+    )
+    state = load_state(state_path)
+    seen_uris = state.get("seen_content_uris", [])
+    if not isinstance(seen_uris, list) or not all(
+        isinstance(item, str) for item in seen_uris
+    ):
+        raise RuntimeError(f"{state_path}: seen_content_uris must be a string list")
+
     token = _get_oauth_token(tenant_id, client_id, client_secret, "https://manage.office.com/.default")
     now = datetime.now(timezone.utc)
-    start = (now - timedelta(minutes=args.minutes)).strftime("%Y-%m-%dT%H:%M:%S")
-    end = now.strftime("%Y-%m-%dT%H:%M:%S")
+    previous_end = state.get("window_end")
+    if isinstance(previous_end, str):
+        try:
+            start = datetime.strptime(previous_end, "%Y-%m-%dT%H:%M:%S").replace(
+                tzinfo=timezone.utc
+            ) - timedelta(minutes=2)
+        except ValueError:
+            start = now - timedelta(minutes=args.minutes)
+    else:
+        start = now - timedelta(minutes=args.minutes)
+    end = now
+    start_text = start.strftime("%Y-%m-%dT%H:%M:%S")
+    end_text = end.strftime("%Y-%m-%dT%H:%M:%S")
 
     records: list[dict] = []
     for ctype in ("Audit.Exchange", "Audit.SharePoint", "Audit.AzureActiveDirectory"):
-        records.extend(_fetch_o365_content(tenant_id, token, ctype, start, end))
+        batch, seen_uris = _fetch_o365_content(
+            tenant_id, token, ctype, start_text, end_text, seen_uris
+        )
+        records.extend(batch)
     _post_to_cybercore([_to_cybercore_event(r) for r in records], siem_host, siem_port, siem_key)
+    save_state(state_path, {
+        **state,
+        "window_end": end_text,
+        "seen_content_uris": seen_uris[-5000:],
+    })
 
 
 if __name__ == "__main__":

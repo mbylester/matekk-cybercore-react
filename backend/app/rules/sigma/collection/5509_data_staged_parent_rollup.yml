@@ -8,8 +8,11 @@ rule_version: '1'
 confidence: low
 references:
   - https://attack.mitre.org/techniques/T1074/
+falsepositives:
+  - Installers, updaters, backup agents, developer tools, and approved RMM tools.
 tags:
   - attack.t1074
+  - attack.collection
 level: medium
 logsource:
   product: windows
@@ -33,8 +36,6 @@ severity_rationale:
   - The parent alert summarizes repeated local staging-file creation; file creation alone does not establish that the content was collected or exfiltrated.
 benign_explanations:
   - Installers, updaters, browsers, backup software, developer builds, and approved RMM tools use temporary and public staging directories.
-falsepositives:
-  - Installers, updaters, backup agents, developer tools, and approved RMM tools.
 tuning:
   - Preserve the child rule and process identity in evidence; baseline signer, process image, host role, and directory before tuning.
 known_evasions:

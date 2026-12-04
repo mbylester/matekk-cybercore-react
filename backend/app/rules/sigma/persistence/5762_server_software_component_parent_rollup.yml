@@ -1,0 +1,56 @@
+title: Server Software Component Parent Technique Roll-Up
+id: 57620000-0000-4000-8000-000000005762
+rule_id: 5762
+description: Parent alert emitted when any enabled T1505 sub-technique rule detects SQL stored procedure abuse, web shells, IIS modules, or Terminal Services DLLs.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1505/
+falsepositives:
+  - Legacy SQL Agent maintenance jobs or approved IIS module installations.
+tags:
+  - attack.t1505
+  - attack.persistence
+level: high
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection:
+    EventID:
+      - '4688'
+      - '1'
+    ParentImage|endswith: \sqlservr.exe
+    Image|endswith:
+      - \cmd.exe
+      - \powershell.exe
+  condition: selection
+rollup_children:
+  - 5692
+  - 5701
+  - 5737
+  - 5748
+mitre:
+  id: T1505
+  name: Server Software Component
+required_fields:
+  - EventID
+  - ParentImage
+  - Image
+severity_rationale:
+  - Summarizes a confirmed T1505 child-rule detection for persistent server-side components.
+benign_explanations:
+  - Approved server maintenance scripts or IIS deployments.
+tuning:
+  - Tune or allowlist at the specific child rule level; this parent rolls up child detections.
+known_evasions:
+  - Exchange Transport Agents (T1505.002) require Exchange Server management audit telemetry.
+test_events:
+  positive: phase3.5762.positive
+  negative: phase3.5762.negative
+confidence_rationale: 'High precision (~94%-96%): inherits precision directly from tuned T1505 child rules.'

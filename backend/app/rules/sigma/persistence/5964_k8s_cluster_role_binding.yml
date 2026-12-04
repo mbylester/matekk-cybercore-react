@@ -1,0 +1,45 @@
+title: Privileged Container ClusterRoleBinding or RBAC Role Assigned
+id: 59640000-0000-4000-8000-000000005964
+rule_id: 5964
+description: Detects creation of privileged Kubernetes ClusterRoleBindings or RoleBindings granting cluster-admin
+  or elevated permissions to a service account.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1098/006/
+falsepositives:
+- Approved cluster-bootstrap or GitOps RBAC provisioning.
+tags:
+- attack.t1098.006
+level: critical
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_k8s:
+    log|contains: K8S_AUDIT
+  selection_rbac:
+    log|contains:
+    - resource=clusterrolebindings
+    - role=cluster-admin
+  condition: selection_k8s and selection_rbac
+mitre:
+  id: T1098.006
+  name: Additional Container Cluster Roles
+required_fields:
+- log
+severity_rationale:
+- Assigning cluster-admin or privileged ClusterRoleBindings grants full control over the Kubernetes control plane.
+benign_explanations:
+- Initial cluster setup or approved platform engineering changes.
+tuning:
+- Exclude approved cluster-admin bootstrap principals.
+known_evasions:
+- Binding a custom role with wildcard verbs instead of the built-in cluster-admin role.
+test_events:
+  positive: phase3.5964.positive
+  negative: phase3.5964.negative
+confidence_rationale: High precision on K8s audit ClusterRoleBinding creations.

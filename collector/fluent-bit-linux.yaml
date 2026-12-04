@@ -1,3 +1,6 @@
+includes:
+  - fluent-bit-delivery.yaml
+
 service:
   flush: 5
   daemon: off
@@ -101,21 +104,3 @@ pipeline:
         - source_type syslog
         - platform linux
         - channel linux-syslog
-
-  outputs:
-    - name: http
-      match: "*"
-      host: ${SIEM_HOST}
-      port: ${SIEM_PORT}
-      uri: /api/events/fluent-bit
-      format: json
-      json_date_key: timestamp
-      json_date_format: double
-      workers: 1
-      net.keepalive_idle_timeout: 2s
-      retry_limit: false
-      storage.total_limit_size: 1G
-      header:
-        - X-API-Key ${SIEM_KEY}
-        - agent-id ${HOSTNAME}
-        - hostname ${HOSTNAME}

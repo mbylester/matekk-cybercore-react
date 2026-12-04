@@ -1,0 +1,19 @@
+pipeline:
+  outputs:
+    - name: http
+      match: "*"
+      host: ${SIEM_HOST}
+      port: ${SIEM_PORT}
+      uri: /api/events/fluent-bit
+      format: json
+      json_date_key: timestamp
+      json_date_format: double
+      workers: 1
+      # Uvicorn closes idle keep-alive connections after 5 seconds by default.
+      net.keepalive_idle_timeout: 2s
+      retry_limit: false
+      storage.total_limit_size: 1G
+      header:
+        - X-API-Key ${SIEM_KEY}
+        - agent-id ${HOSTNAME}
+        - hostname ${HOSTNAME}

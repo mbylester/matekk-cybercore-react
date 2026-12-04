@@ -35,6 +35,12 @@ profiles:
           '11': fim
           '23': fim
           '26': fim
+          '6': log
+          '9': log
+          '12': log
+          '13': log
+          '14': log
+          '25': log
         event_fields:
           '3':
           - EventID
@@ -46,10 +52,25 @@ profiles:
           - EventID
           - TargetFilename
           - Image
+          - ProcessGuid
           '13':
           - EventID
           - TargetObject
           - Details
+          - Image
+          '6':
+          - EventID
+          - ImageLoaded
+          '9':
+          - EventID
+          '12':
+          - EventID
+          - TargetObject
+          '14':
+          - EventID
+          - TargetObject
+          '25':
+          - EventID
           - Image
         fields:
         - '*'
@@ -115,6 +136,12 @@ profiles:
           '11': fim
           '23': fim
           '26': fim
+          '6': log
+          '9': log
+          '12': log
+          '13': log
+          '14': log
+          '25': log
         event_fields:
           '3':
           - EventID
@@ -126,10 +153,25 @@ profiles:
           - EventID
           - TargetFilename
           - Image
+          - ProcessGuid
           '13':
           - EventID
           - TargetObject
           - Details
+          - Image
+          '6':
+          - EventID
+          - ImageLoaded
+          '9':
+          - EventID
+          '12':
+          - EventID
+          - TargetObject
+          '14':
+          - EventID
+          - TargetObject
+          '25':
+          - EventID
           - Image
         fields:
         - '*'
@@ -236,6 +278,66 @@ profiles:
         - channel
         - platform
         field_contract: Raw system log text is retained.
+  ndr:
+    config: fluent-bit-ndr.yaml
+    platform: generic
+    source_types:
+    - suricata
+    - suricata_alert
+    - suricata_flow
+    - zeek
+    sources:
+      ndr-zeek-dns:
+        default_source: log
+        fields:
+        - '*'
+        field_contract: Native Zeek JSON fields are normalized without relabeling
+          the producer as firewall.
+      ndr-zeek-net:
+        default_source: log
+        fields:
+        - '*'
+        field_contract: Zeek connection, HTTP, TLS, and DHCP JSON retain native addressing
+          and protocol fields.
+      ndr-suricata:
+        default_source: log
+        fields:
+        - '*'
+        field_contract: Suricata EVE JSON is normalized into alert, flow, DNS, or
+          generic Suricata events.
+  cloud:
+    platform: generic
+    source_types:
+    - aws_cloudtrail
+    - m365_audit
+    collectors:
+    - poll_aws_cloudtrail.py
+    - poll_m365_audit.py
+    field_contract: Standalone pollers retain provider timestamps and persist delivery
+      checkpoints.
+  yara:
+    platform: generic
+    source_types:
+    - yara
+    collectors:
+    - watch_yara.py
+    field_contract: File matches retain the rule name, target path, and SHA-256 digest
+      with persistent deduplication.
+  windows_etw:
+    config: fluent-bit-windows-etw.yaml
+    platform: windows
+    sources:
+      windows-silketw:
+        default_source: log
+        fields:
+        - '*'
+        field_contract: SilkETW JSON is retained as Windows endpoint telemetry.
+  threat_intel:
+    platform: generic
+    source_types:
+    - threat-intel
+    field_contract: The local indicator runtime evaluates normalized events independently
+      of a single collector producer.
 techniques:
 - id: T1204.002
   name: Malicious File
@@ -438,7 +540,7 @@ techniques:
   - channel: Microsoft-Windows-PowerShell/Operational
     event_ids:
     - '4104'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1496
   name: Resource Hijacking
   tactic: impact
@@ -629,6 +731,7 @@ techniques:
   name: Account Discovery
   tactic: discovery
   test_cases:
+  - test_t1087_account_discovery_and_t1033_whoami_map_separately
   - test_t1087_account_discovery_alerts_and_benign_net_use_does_not
   telemetry_alternatives:
   - channel: Security
@@ -822,6 +925,18 @@ techniques:
   - channel: Microsoft-Windows-PowerShell/Operational
     event_ids:
     - '4104'
+  - channel: suricata
+    event_ids:
+    - '*'
+  - channel: suricata_alert
+    event_ids:
+    - '*'
+  - channel: suricata_flow
+    event_ids:
+    - '*'
+  - channel: zeek
+    event_ids:
+    - '*'
 - id: T1056.004
   name: Credential API Hooking
   tactic: collection
@@ -873,18 +988,23 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-- id: T1555.005
+- &id001
+  id: T1555.005
   name: Password Managers
   tactic: credential-access
   test_cases:
+  - test_t1555_005_password_vault_archiving_matches_and_benign_archive_does_not
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
-  - channel: Microsoft-Windows-Sysmon/Operational
+  - channel: Security
     event_ids:
-    - '1'
+    - '4688'
   - channel: linux-auditd
     event_ids:
     - '*'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
 - id: T1016.002
   name: Wi-Fi Discovery
   tactic: discovery
@@ -930,6 +1050,18 @@ techniques:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
   - channel: firewall
+    event_ids:
+    - '*'
+  - channel: suricata
+    event_ids:
+    - '*'
+  - channel: suricata_alert
+    event_ids:
+    - '*'
+  - channel: suricata_flow
+    event_ids:
+    - '*'
+  - channel: zeek
     event_ids:
     - '*'
 - id: T1135
@@ -1040,6 +1172,18 @@ techniques:
   - channel: firewall
     event_ids:
     - '*'
+  - channel: suricata
+    event_ids:
+    - '*'
+  - channel: suricata_alert
+    event_ids:
+    - '*'
+  - channel: suricata_flow
+    event_ids:
+    - '*'
+  - channel: zeek
+    event_ids:
+    - '*'
 - id: T1027.011
   name: Fileless Storage
   tactic: defense-evasion
@@ -1146,6 +1290,9 @@ techniques:
     event_ids:
     - '1'
   - channel: linux-auditd
+    event_ids:
+    - '*'
+  - channel: suricata_alert
     event_ids:
     - '*'
 - id: T1047
@@ -1318,22 +1465,7 @@ techniques:
   - channel: Security
     event_ids:
     - '4688'
-- id: T1555.005
-  name: Password Managers
-  tactic: credential-access
-  test_cases:
-  - test_t1555_005_password_vault_archiving_matches_and_benign_archive_does_not
-  - test_phase3_sigma_rules_match_positive_and_reject_negative_events
-  telemetry_alternatives:
-  - channel: Security
-    event_ids:
-    - '4688'
-  - channel: linux-auditd
-    event_ids:
-    - '*'
-  - channel: Microsoft-Windows-Sysmon/Operational
-    event_ids:
-    - '1'
+- *id001
 - id: T1556.001
   name: Domain Controller Authentication
   tactic: credential-access
@@ -1527,6 +1659,9 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '5145'
   - channel: firewall
     event_ids:
     - '*'
@@ -1543,7 +1678,7 @@ techniques:
   - channel: Microsoft-Windows-PowerShell/Operational
     event_ids:
     - '4104'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1114
   name: Email Collection
   tactic: collection
@@ -1553,7 +1688,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1114.001
   name: Local Email Collection
   tactic: collection
@@ -1563,13 +1698,16 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1114.002
   name: Remote Email Collection
   tactic: collection
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: m365_audit
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -1579,6 +1717,9 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: m365_audit
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -1595,7 +1736,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1123
   name: Audio Capture
   tactic: collection
@@ -1604,6 +1745,9 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
+    - '12'
+    - '13'
+    - '14'
     - '1'
 - id: T1125
   name: Video Capture
@@ -1613,6 +1757,9 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
+    - '12'
+    - '13'
+    - '14'
     - '1'
 - id: T1185
   name: Browser Session Hijacking
@@ -1641,6 +1788,9 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: m365_audit
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -1650,6 +1800,9 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: aws_cloudtrail
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -1662,7 +1815,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1557.001
   name: LLMNR/NBT-NS Poisoning and SMB Relay
   tactic: collection
@@ -1672,7 +1825,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1557.002
   name: ARP Cache Poisoning
   tactic: collection
@@ -1682,13 +1835,25 @@ techniques:
   - channel: linux-auditd
     event_ids:
     - '*'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1557.003
   name: DHCP Spoofing
   tactic: collection
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: suricata
+    event_ids:
+    - '*'
+  - channel: suricata_alert
+    event_ids:
+    - '*'
+  - channel: suricata_flow
+    event_ids:
+    - '*'
+  - channel: zeek
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -1705,7 +1870,7 @@ techniques:
   - channel: Security
     event_ids:
     - '4688'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1560.002
   name: Archive via Library
   tactic: collection
@@ -1715,8 +1880,8 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '11'
+    - '1'
 - id: T1560.003
   name: Archive via Custom Method
   tactic: collection
@@ -1725,11 +1890,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '11'
     - '23'
     - '26'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1008
   name: Fallback Channels
   tactic: command-and-control
@@ -1748,13 +1913,25 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1071.001
   name: Web Protocols
   tactic: command-and-control
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: suricata
+    event_ids:
+    - '*'
+  - channel: suricata_alert
+    event_ids:
+    - '*'
+  - channel: suricata_flow
+    event_ids:
+    - '*'
+  - channel: zeek
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -1764,6 +1941,18 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: suricata
+    event_ids:
+    - '*'
+  - channel: suricata_alert
+    event_ids:
+    - '*'
+  - channel: suricata_flow
+    event_ids:
+    - '*'
+  - channel: zeek
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -1773,6 +1962,18 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: suricata
+    event_ids:
+    - '*'
+  - channel: suricata_alert
+    event_ids:
+    - '*'
+  - channel: suricata_flow
+    event_ids:
+    - '*'
+  - channel: zeek
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -1785,7 +1986,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1090.001
   name: Internal Proxy
   tactic: command-and-control
@@ -1795,13 +1996,25 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1090.002
   name: External Proxy
   tactic: command-and-control
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: suricata
+    event_ids:
+    - '*'
+  - channel: suricata_alert
+    event_ids:
+    - '*'
+  - channel: suricata_flow
+    event_ids:
+    - '*'
+  - channel: zeek
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -1811,6 +2024,18 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: suricata
+    event_ids:
+    - '*'
+  - channel: suricata_alert
+    event_ids:
+    - '*'
+  - channel: suricata_flow
+    event_ids:
+    - '*'
+  - channel: zeek
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -1820,6 +2045,18 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: suricata
+    event_ids:
+    - '*'
+  - channel: suricata_alert
+    event_ids:
+    - '*'
+  - channel: suricata_flow
+    event_ids:
+    - '*'
+  - channel: zeek
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -1829,6 +2066,18 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: suricata
+    event_ids:
+    - '*'
+  - channel: suricata_alert
+    event_ids:
+    - '*'
+  - channel: suricata_flow
+    event_ids:
+    - '*'
+  - channel: zeek
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -1838,6 +2087,18 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: suricata
+    event_ids:
+    - '*'
+  - channel: suricata_alert
+    event_ids:
+    - '*'
+  - channel: suricata_flow
+    event_ids:
+    - '*'
+  - channel: zeek
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -1943,16 +2204,20 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1568
   name: Dynamic Resolution
   tactic: command-and-control
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: dns
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
+  telemetry_status: true
 - id: T1568.001
   name: Fast Flux DNS
   tactic: command-and-control
@@ -1962,7 +2227,16 @@ techniques:
   - channel: dns
     event_ids:
     - '*'
-  telemetry_status: yes
+  - channel: suricata
+    event_ids:
+    - '*'
+  - channel: suricata_alert
+    event_ids:
+    - '*'
+  - channel: zeek
+    event_ids:
+    - '*'
+  telemetry_status: true
 - id: T1568.002
   name: Domain Generation Algorithms
   tactic: command-and-control
@@ -1972,7 +2246,16 @@ techniques:
   - channel: dns
     event_ids:
     - '*'
-  telemetry_status: yes
+  - channel: suricata
+    event_ids:
+    - '*'
+  - channel: suricata_alert
+    event_ids:
+    - '*'
+  - channel: zeek
+    event_ids:
+    - '*'
+  telemetry_status: true
 - id: T1568.003
   name: DNS Calculation
   tactic: command-and-control
@@ -1988,6 +2271,18 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: suricata
+    event_ids:
+    - '*'
+  - channel: suricata_alert
+    event_ids:
+    - '*'
+  - channel: suricata_flow
+    event_ids:
+    - '*'
+  - channel: zeek
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -2000,7 +2295,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1573
   name: Encrypted Channel
   tactic: command-and-control
@@ -2019,6 +2314,18 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: suricata
+    event_ids:
+    - '*'
+  - channel: suricata_alert
+    event_ids:
+    - '*'
+  - channel: suricata_flow
+    event_ids:
+    - '*'
+  - channel: zeek
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -2028,6 +2335,18 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: suricata
+    event_ids:
+    - '*'
+  - channel: suricata_alert
+    event_ids:
+    - '*'
+  - channel: suricata_flow
+    event_ids:
+    - '*'
+  - channel: zeek
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -2044,7 +2363,7 @@ techniques:
   - channel: Security
     event_ids:
     - '4688'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1110
   name: Brute Force
   tactic: credential-access
@@ -2058,7 +2377,7 @@ techniques:
   - channel: Security
     event_ids:
     - '4688'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1528
   name: Steal Application Access Token
   tactic: credential-access
@@ -2077,7 +2396,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1552.003
   name: Bash History
   tactic: credential-access
@@ -2087,7 +2406,7 @@ techniques:
   - channel: linux-auditd
     event_ids:
     - '*'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1552.005
   name: Cloud Instance Metadata API
   tactic: credential-access
@@ -2095,6 +2414,18 @@ techniques:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
   - channel: firewall
+    event_ids:
+    - '*'
+  - channel: suricata
+    event_ids:
+    - '*'
+  - channel: suricata_alert
+    event_ids:
+    - '*'
+  - channel: suricata_flow
+    event_ids:
+    - '*'
+  - channel: zeek
     event_ids:
     - '*'
 - id: T1552.007
@@ -2115,7 +2446,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1555.002
   name: Securityd Memory
   tactic: credential-access
@@ -2131,6 +2462,9 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: aws_cloudtrail
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -2143,7 +2477,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1556.003
   name: Pluggable Authentication Modules
   tactic: credential-access
@@ -2153,7 +2487,7 @@ techniques:
   - channel: linux-auditd
     event_ids:
     - '*'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1556.005
   name: Reversible Encryption
   tactic: credential-access
@@ -2163,20 +2497,20 @@ techniques:
   - channel: Microsoft-Windows-PowerShell/Operational
     event_ids:
     - '4104'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1556.006
   name: Multi-Factor Authentication
   tactic: credential-access
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
-  - channel: Microsoft-Windows-Sysmon/Operational
-    event_ids:
-    - '1'
   - channel: web_server
     event_ids:
     - '*'
-  telemetry_status: yes
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+  telemetry_status: true
 - id: T1556.007
   name: Hybrid Identity
   tactic: credential-access
@@ -2185,9 +2519,9 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '10'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1558
   name: Steal or Forge Kerberos Tickets
   tactic: credential-access
@@ -2197,7 +2531,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1606.001
   name: Web Cookies
   tactic: credential-access
@@ -2213,6 +2547,9 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: m365_audit
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -2222,6 +2559,9 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: m365_audit
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -2233,6 +2573,7 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
+    - '9'
     - '1'
 - id: T1014
   name: Rootkit
@@ -2242,6 +2583,7 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
+    - '6'
     - '1'
 - id: T1027
   name: Obfuscated Files or Information
@@ -2249,19 +2591,22 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
-  - channel: Microsoft-Windows-Sysmon/Operational
-    event_ids:
-    - '1'
   - channel: Microsoft-Windows-PowerShell/Operational
     event_ids:
     - '4104'
-  telemetry_status: yes
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+  telemetry_status: true
 - id: T1027.001
   name: Binary Padding
   tactic: defense-evasion
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: yara
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -2271,6 +2616,9 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: yara
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -2283,6 +2631,9 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: yara
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -2295,7 +2646,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1027.005
   name: Indicator Removal from Tools
   tactic: defense-evasion
@@ -2320,6 +2671,9 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: yara
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -2329,6 +2683,9 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: yara
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -2341,7 +2698,7 @@ techniques:
   - channel: Microsoft-Windows-PowerShell/Operational
     event_ids:
     - '4104'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1027.012
   name: LNK Icon Smuggling
   tactic: defense-evasion
@@ -2360,7 +2717,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1036.002
   name: Right-to-Left Override
   tactic: defense-evasion
@@ -2370,7 +2727,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1036.003
   name: Rename System Utilities
   tactic: defense-evasion
@@ -2380,7 +2737,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1036.004
   name: Masquerade Task or Service
   tactic: defense-evasion
@@ -2390,7 +2747,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1036.005
   name: Match Legitimate Name or Location
   tactic: defense-evasion
@@ -2400,7 +2757,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1036.006
   name: Space after Filename
   tactic: defense-evasion
@@ -2410,7 +2767,7 @@ techniques:
   - channel: linux-auditd
     event_ids:
     - '*'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1036.007
   name: Double File Extension
   tactic: defense-evasion
@@ -2420,7 +2777,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1036.008
   name: Masquerade File Type
   tactic: defense-evasion
@@ -2447,10 +2804,13 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
+    - '8'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '10'
     - '1'
     - '8'
-    - '10'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1055.001
   name: Dynamic-link Library Injection
   tactic: defense-evasion
@@ -2460,7 +2820,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1055.002
   name: Portable Executable Injection
   tactic: defense-evasion
@@ -2478,9 +2838,9 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '10'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1055.008
   name: Ptrace System Calls
   tactic: defense-evasion
@@ -2490,7 +2850,7 @@ techniques:
   - channel: linux-auditd
     event_ids:
     - '*'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1055.009
   name: Proc Memory
   tactic: defense-evasion
@@ -2500,7 +2860,7 @@ techniques:
   - channel: linux-auditd
     event_ids:
     - '*'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1055.012
   name: Process Hollowing
   tactic: defense-evasion
@@ -2509,15 +2869,17 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
+    - '25'
     - '1'
 - id: T1055.013
-  name: Process DoppelgÃ¤nging
+  name: Process Doppelgänging
   tactic: defense-evasion
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
+    - '25'
     - '1'
 - id: T1055.014
   name: VDSO Hijacking
@@ -2537,7 +2899,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1070.002
   name: Clear Linux or Mac System Logs
   tactic: defense-evasion
@@ -2556,7 +2918,7 @@ techniques:
   - channel: Microsoft-Windows-PowerShell/Operational
     event_ids:
     - '4104'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1070.005
   name: Network Share Connection Removal
   tactic: defense-evasion
@@ -2566,7 +2928,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1070.006
   name: Timestomp
   tactic: defense-evasion
@@ -2576,7 +2938,7 @@ techniques:
   - channel: Microsoft-Windows-PowerShell/Operational
     event_ids:
     - '4104'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1070.007
   name: Clear Network Connection History and Configurations
   tactic: defense-evasion
@@ -2586,7 +2948,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1070.008
   name: Clear Mailbox Data
   tactic: defense-evasion
@@ -2605,7 +2967,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1078.001
   name: Default Accounts
   tactic: defense-evasion
@@ -2614,7 +2976,6 @@ techniques:
   telemetry_alternatives:
   - channel: Security
     event_ids:
-    - '4688'
     - '4624'
     - '4625'
     - '4648'
@@ -2623,7 +2984,8 @@ techniques:
     - '4769'
     - '4771'
     - '4776'
-  telemetry_status: yes
+    - '4688'
+  telemetry_status: true
 - id: T1078.002
   name: Domain Accounts
   tactic: defense-evasion
@@ -2641,7 +3003,6 @@ techniques:
   telemetry_alternatives:
   - channel: Security
     event_ids:
-    - '4688'
     - '4624'
     - '4625'
     - '4648'
@@ -2650,13 +3011,17 @@ techniques:
     - '4769'
     - '4771'
     - '4776'
-  telemetry_status: yes
+    - '4688'
+  telemetry_status: true
 - id: T1078.004
   name: Cloud Accounts
   tactic: defense-evasion
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: aws_cloudtrail
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -2669,7 +3034,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1134.001
   name: Token Impersonation/Theft
   tactic: defense-evasion
@@ -2679,7 +3044,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1134.002
   name: Create Process with Token
   tactic: defense-evasion
@@ -2689,7 +3054,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1134.003
   name: Make and Impersonate Token
   tactic: defense-evasion
@@ -2699,9 +3064,9 @@ techniques:
   telemetry_alternatives:
   - channel: Security
     event_ids:
-    - '4688'
     - '4624'
     - '4648'
+    - '4688'
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
@@ -2714,19 +3079,13 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1134.005
   name: SID-History Injection
   tactic: defense-evasion
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
-  - channel: Microsoft-Windows-PowerShell/Operational
-    event_ids:
-    - '4104'
-  - channel: Microsoft-Windows-Sysmon/Operational
-    event_ids:
-    - '1'
   - channel: Security
     event_ids:
     - '4720'
@@ -2735,7 +3094,13 @@ techniques:
     - '4732'
     - '4733'
     - '4756'
-  telemetry_status: yes
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+  telemetry_status: true
 - id: T1140
   name: Deobfuscate/Decode Files or Information
   tactic: defense-evasion
@@ -2745,7 +3110,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1202
   name: Indirect Command Execution
   tactic: defense-evasion
@@ -2753,12 +3118,12 @@ techniques:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   - test_exfil_and_token_sequences_9213_9214_and_heartbeat_watchdog
   telemetry_alternatives:
-  - channel: Microsoft-Windows-Sysmon/Operational
-    event_ids:
-    - '1'
   - channel: Security
     event_ids:
     - '4688'
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
 - id: T1207
   name: Rogue Domain Controller
   tactic: defense-evasion
@@ -2777,7 +3142,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1216.001
   name: PubPrn
   tactic: defense-evasion
@@ -2787,7 +3152,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1218.001
   name: Compiled HTML File
   tactic: defense-evasion
@@ -2797,7 +3162,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1218.002
   name: Control Panel
   tactic: defense-evasion
@@ -2807,7 +3172,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1218.008
   name: Odbcconf
   tactic: defense-evasion
@@ -2817,7 +3182,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1218.009
   name: Regsvcs/Regasm
   tactic: defense-evasion
@@ -2827,7 +3192,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1218.012
   name: Verclsid
   tactic: defense-evasion
@@ -2837,7 +3202,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1218.013
   name: Mavinject
   tactic: defense-evasion
@@ -2847,7 +3212,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1218.014
   name: MMC
   tactic: defense-evasion
@@ -2857,7 +3222,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1220
   name: XSL Script Processing
   tactic: defense-evasion
@@ -2867,7 +3232,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1221
   name: Template Injection
   tactic: defense-evasion
@@ -2876,9 +3241,9 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '3'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1222
   name: File and Directory Permissions Modification
   tactic: defense-evasion
@@ -2888,7 +3253,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1222.001
   name: Windows File and Directory Permissions Modification
   tactic: defense-evasion
@@ -2898,7 +3263,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1222.002
   name: Linux and Mac File and Directory Permissions Modification
   tactic: defense-evasion
@@ -2908,7 +3273,7 @@ techniques:
   - channel: linux-auditd
     event_ids:
     - '*'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1480
   name: Execution Guardrails
   tactic: defense-evasion
@@ -2936,7 +3301,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1484.001
   name: Group Policy Modification
   tactic: defense-evasion
@@ -2946,7 +3311,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1484.002
   name: Domain Trust Modification
   tactic: defense-evasion
@@ -2956,7 +3321,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1497
   name: Virtualization/Sandbox Evasion
   tactic: defense-evasion
@@ -2975,7 +3340,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1497.002
   name: User Activity Based Checks
   tactic: defense-evasion
@@ -3002,11 +3367,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '12'
     - '13'
     - '14'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1550
   name: Use Alternate Authentication Material
   tactic: defense-evasion
@@ -3016,7 +3381,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1550.001
   name: Application Access Token
   tactic: defense-evasion
@@ -3035,7 +3400,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1550.003
   name: Pass the Ticket
   tactic: defense-evasion
@@ -3045,7 +3410,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1553
   name: Subvert Trust Controls
   tactic: defense-evasion
@@ -3055,7 +3420,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1553.002
   name: Code Signing
   tactic: defense-evasion
@@ -3073,11 +3438,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '12'
     - '13'
     - '14'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1553.004
   name: Install Root Certificate
   tactic: defense-evasion
@@ -3087,7 +3452,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1553.005
   name: Mark-of-the-Web Bypass
   tactic: defense-evasion
@@ -3100,7 +3465,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1553.006
   name: Code Signing Policy Modification
   tactic: defense-evasion
@@ -3110,7 +3475,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1562
   name: Impair Defenses
   tactic: defense-evasion
@@ -3120,7 +3485,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1562.003
   name: Impair Command History Logging
   tactic: defense-evasion
@@ -3130,7 +3495,7 @@ techniques:
   - channel: Microsoft-Windows-PowerShell/Operational
     event_ids:
     - '4104'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1562.004
   name: Disable or Modify System Firewall
   tactic: defense-evasion
@@ -3140,7 +3505,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1562.006
   name: Indicator Blocking
   tactic: defense-evasion
@@ -3150,13 +3515,16 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1562.007
   name: Disable or Modify Cloud Firewall
   tactic: defense-evasion
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: aws_cloudtrail
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -3166,6 +3534,9 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: aws_cloudtrail
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -3178,7 +3549,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1562.010
   name: Downgrade Attack
   tactic: defense-evasion
@@ -3188,7 +3559,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1564
   name: Hide Artifacts
   tactic: defense-evasion
@@ -3198,7 +3569,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1564.001
   name: Hidden Files and Directories
   tactic: defense-evasion
@@ -3208,7 +3579,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1564.002
   name: Hidden Users
   tactic: defense-evasion
@@ -3217,11 +3588,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '12'
     - '13'
     - '14'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1564.003
   name: Hidden Window
   tactic: defense-evasion
@@ -3231,7 +3602,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1564.004
   name: NTFS File Attributes
   tactic: defense-evasion
@@ -3241,7 +3612,7 @@ techniques:
   - channel: Microsoft-Windows-PowerShell/Operational
     event_ids:
     - '4104'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1564.005
   name: Hidden File System
   tactic: defense-evasion
@@ -3251,7 +3622,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1564.006
   name: Run Virtual Instance
   tactic: defense-evasion
@@ -3261,7 +3632,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1564.007
   name: VBA Stomping
   tactic: defense-evasion
@@ -3288,6 +3659,7 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
+    - '25'
     - '1'
 - id: T1564.011
   name: Ignore Process Interrupts
@@ -3307,7 +3679,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1574.001
   name: DLL Search Order Hijacking
   tactic: defense-evasion
@@ -3316,9 +3688,9 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '7'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1574.002
   name: DLL Side-Loading
   tactic: defense-evasion
@@ -3327,9 +3699,9 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '7'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1574.005
   name: Executable Installer File Permissions Weakness
   tactic: defense-evasion
@@ -3339,7 +3711,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1574.006
   name: Dynamic Linker Hijacking
   tactic: defense-evasion
@@ -3349,7 +3721,7 @@ techniques:
   - channel: linux-auditd
     event_ids:
     - '*'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1574.007
   name: Path Interception by PATH Environment Variable
   tactic: defense-evasion
@@ -3358,11 +3730,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '12'
     - '13'
     - '14'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1574.008
   name: Path Interception by Search Order Hijacking
   tactic: defense-evasion
@@ -3371,9 +3743,9 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '7'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1574.009
   name: Path Interception by Unquoted Path
   tactic: defense-evasion
@@ -3383,7 +3755,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1574.010
   name: Services File Permissions Weakness
   tactic: defense-evasion
@@ -3392,11 +3764,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '11'
     - '23'
     - '26'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1574.011
   name: Services Registry Permissions Weakness
   tactic: defense-evasion
@@ -3405,11 +3777,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '12'
     - '13'
     - '14'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1574.012
   name: COR_PROFILER
   tactic: defense-evasion
@@ -3418,11 +3790,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '12'
     - '13'
     - '14'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1574.013
   name: KernelCallbackTable
   tactic: defense-evasion
@@ -3431,9 +3803,9 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '10'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1610
   name: Deploy Container
   tactic: defense-evasion
@@ -3464,7 +3836,7 @@ techniques:
   - channel: Microsoft-Windows-PowerShell/Operational
     event_ids:
     - '4104'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1622
   name: Debugger Evasion
   tactic: defense-evasion
@@ -3492,7 +3864,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1033
   name: System Owner/User Discovery
   tactic: discovery
@@ -3502,7 +3874,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1049
   name: System Network Connections Discovery
   tactic: discovery
@@ -3512,7 +3884,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1057
   name: Process Discovery
   tactic: discovery
@@ -3522,7 +3894,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1069
   name: Permission Groups Discovery
   tactic: discovery
@@ -3532,7 +3904,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1069.001
   name: Local Groups
   tactic: discovery
@@ -3542,7 +3914,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1082
   name: System Information Discovery
   tactic: discovery
@@ -3552,7 +3924,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1083
   name: File and Directory Discovery
   tactic: discovery
@@ -3562,7 +3934,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1087.001
   name: Local Account
   tactic: discovery
@@ -3572,7 +3944,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1087.002
   name: Domain Account
   tactic: discovery
@@ -3582,7 +3954,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1087.003
   name: Email Account
   tactic: discovery
@@ -3601,7 +3973,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1217
   name: Browser Information Discovery
   tactic: discovery
@@ -3611,7 +3983,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1482
   name: Domain Trust Discovery
   tactic: discovery
@@ -3621,7 +3993,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1518
   name: Software Discovery
   tactic: discovery
@@ -3631,7 +4003,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1518.001
   name: Security Software Discovery
   tactic: discovery
@@ -3641,7 +4013,7 @@ techniques:
   - channel: Microsoft-Windows-PowerShell/Operational
     event_ids:
     - '4104'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1613
   name: Container and Resource Discovery
   tactic: discovery
@@ -3657,6 +4029,9 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
   - channel: firewall
     event_ids:
     - '*'
@@ -3669,7 +4044,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1615
   name: Group Policy Discovery
   tactic: discovery
@@ -3679,7 +4054,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1053
   name: Scheduled Task/Job
   tactic: execution
@@ -3689,7 +4064,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1053.006
   name: Systemd Timers
   tactic: persistence
@@ -3717,7 +4092,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1059.006
   name: Python
   tactic: execution
@@ -3727,7 +4102,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1072
   name: Software Deployment Tools
   tactic: execution
@@ -3743,6 +4118,9 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: windows-silketw
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -3755,13 +4133,19 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1203
   name: Exploitation for Client Execution
   tactic: execution
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: Microsoft-Windows-Windows Defender/Operational
+    event_ids:
+    - '*'
+  - channel: windows-silketw
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -3774,7 +4158,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1204.001
   name: Malicious Link
   tactic: execution
@@ -3784,7 +4168,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1204.003
   name: Malicious Image
   tactic: execution
@@ -3803,7 +4187,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1559.001
   name: Component Object Model
   tactic: execution
@@ -3813,7 +4197,7 @@ techniques:
   - channel: Microsoft-Windows-PowerShell/Operational
     event_ids:
     - '4104'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1559.002
   name: Dynamic Data Exchange
   tactic: execution
@@ -3823,7 +4207,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1569
   name: System Services
   tactic: execution
@@ -3833,7 +4217,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1609
   name: Container Administration Command
   tactic: execution
@@ -3855,7 +4239,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1029
   name: Scheduled Transfer
   tactic: exfiltration
@@ -3884,13 +4268,13 @@ techniques:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   - test_exfil_and_token_sequences_9213_9214_and_heartbeat_watchdog
   telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '3'
+    - '1'
   - channel: Microsoft-Windows-PowerShell/Operational
     event_ids:
     - '4104'
-  - channel: Microsoft-Windows-Sysmon/Operational
-    event_ids:
-    - '1'
-    - '3'
 - id: T1048
   name: Exfiltration Over Alternative Protocol
   tactic: exfiltration
@@ -3900,7 +4284,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1048.001
   name: Exfiltration Over Symmetric Encrypted Non-C2 Protocol
   tactic: exfiltration
@@ -3916,6 +4300,18 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: suricata
+    event_ids:
+    - '*'
+  - channel: suricata_alert
+    event_ids:
+    - '*'
+  - channel: suricata_flow
+    event_ids:
+    - '*'
+  - channel: zeek
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -3928,13 +4324,16 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1052
   name: Exfiltration Over Physical Medium
   tactic: exfiltration
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
   - channel: firewall
     event_ids:
     - '*'
@@ -3944,6 +4343,9 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: aws_cloudtrail
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -3955,9 +4357,9 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '22'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1567.002
   name: Exfiltration to Cloud Storage
   tactic: exfiltration
@@ -3967,33 +4369,33 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1567.003
   name: Exfiltration to Text Storage Sites
   tactic: exfiltration
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
-  - channel: Microsoft-Windows-PowerShell/Operational
-    event_ids:
-    - '4104'
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '22'
-  telemetry_status: yes
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+  telemetry_status: true
 - id: T1567.004
   name: Exfiltration Over Webhook
   tactic: exfiltration
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
-  - channel: Microsoft-Windows-PowerShell/Operational
-    event_ids:
-    - '4104'
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '22'
-  telemetry_status: yes
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+  telemetry_status: true
 - id: T1485
   name: Data Destruction
   tactic: impact
@@ -4003,7 +4405,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1491
   name: Defacement
   tactic: impact
@@ -4012,11 +4414,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '12'
     - '13'
     - '14'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1491.001
   name: Internal Defacement
   tactic: impact
@@ -4025,24 +4427,24 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '12'
     - '13'
     - '14'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1491.002
   name: External Defacement
   tactic: impact
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
-  - channel: Microsoft-Windows-Sysmon/Operational
-    event_ids:
-    - '1'
   - channel: web_server
     event_ids:
     - '*'
-  telemetry_status: yes
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+  telemetry_status: true
 - id: T1495
   name: Firmware Corruption
   tactic: impact
@@ -4052,7 +4454,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1498.001
   name: Direct Network Flood
   tactic: impact
@@ -4125,13 +4527,16 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1561
   name: Disk Wipe
   tactic: impact
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
   - channel: firewall
     event_ids:
     - '*'
@@ -4141,6 +4546,9 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '11'
   - channel: firewall
     event_ids:
     - '*'
@@ -4152,7 +4560,6 @@ techniques:
   telemetry_alternatives:
   - channel: Security
     event_ids:
-    - '4688'
     - '4624'
     - '4625'
     - '4648'
@@ -4161,7 +4568,8 @@ techniques:
     - '4769'
     - '4771'
     - '4776'
-  telemetry_status: yes
+    - '4688'
+  telemetry_status: true
 - id: T1189
   name: Drive-by Compromise
   tactic: initial-access
@@ -4183,33 +4591,33 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1566
   name: Phishing
   tactic: initial-access
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
-  - channel: Microsoft-Windows-Sysmon/Operational
-    event_ids:
-    - '1'
   - channel: email
     event_ids:
     - '*'
-  telemetry_status: yes
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+  telemetry_status: true
 - id: T1566.001
   name: Spearphishing Attachment
   tactic: initial-access
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
-  - channel: Microsoft-Windows-Sysmon/Operational
-    event_ids:
-    - '1'
   - channel: email
     event_ids:
     - '*'
-  telemetry_status: yes
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+  telemetry_status: true
 - id: T1566.002
   name: Spearphishing Link
   tactic: initial-access
@@ -4219,7 +4627,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1566.003
   name: Spearphishing via Service
   tactic: initial-access
@@ -4238,7 +4646,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1021.003
   name: Distributed Component Object Model
   tactic: lateral-movement
@@ -4251,7 +4659,7 @@ techniques:
   - channel: Microsoft-Windows-PowerShell/Operational
     event_ids:
     - '4104'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1021.005
   name: VNC
   tactic: lateral-movement
@@ -4261,13 +4669,16 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1534
   name: Internal Spearphishing
   tactic: lateral-movement
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: m365_audit
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -4280,7 +4691,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1563.001
   name: SSH Hijacking
   tactic: lateral-movement
@@ -4290,7 +4701,7 @@ techniques:
   - channel: linux-auditd
     event_ids:
     - '*'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1563.002
   name: RDP Hijacking
   tactic: lateral-movement
@@ -4300,7 +4711,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1570
   name: Lateral Tool Transfer
   tactic: lateral-movement
@@ -4310,20 +4721,20 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1037
   name: Boot or Logon Initialization Scripts
   tactic: persistence
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
-  - channel: Microsoft-Windows-Sysmon/Operational
-    event_ids:
-    - '1'
   - channel: Microsoft-Windows-PowerShell/Operational
     event_ids:
     - '4104'
-  telemetry_status: yes
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+  telemetry_status: true
 - id: T1037.004
   name: RC Scripts
   tactic: persistence
@@ -4333,13 +4744,16 @@ techniques:
   - channel: linux-auditd
     event_ids:
     - '*'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1098.002
   name: Additional Email Delegate Permissions
   tactic: persistence
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: m365_audit
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -4352,13 +4766,16 @@ techniques:
   - channel: linux-auditd
     event_ids:
     - '*'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1098.005
   name: Device Registration
   tactic: persistence
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: m365_audit
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -4380,7 +4797,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1136.002
   name: Domain Account
   tactic: persistence
@@ -4390,7 +4807,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1137
   name: Office Application Startup
   tactic: persistence
@@ -4399,11 +4816,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '11'
     - '23'
     - '26'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1137.001
   name: Office Template Macros
   tactic: persistence
@@ -4412,11 +4829,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '11'
     - '23'
     - '26'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1137.002
   name: Office Test
   tactic: persistence
@@ -4425,11 +4842,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '12'
     - '13'
     - '14'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1137.003
   name: Outlook Forms
   tactic: persistence
@@ -4447,11 +4864,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '12'
     - '13'
     - '14'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1137.005
   name: Outlook Rules
   tactic: persistence
@@ -4469,11 +4886,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '12'
     - '13'
     - '14'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1505
   name: Server Software Component
   tactic: persistence
@@ -4483,20 +4900,20 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1505.001
   name: SQL Stored Procedures
   tactic: persistence
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
-  - channel: Microsoft-Windows-PowerShell/Operational
-    event_ids:
-    - '4104'
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  - channel: Microsoft-Windows-PowerShell/Operational
+    event_ids:
+    - '4104'
+  telemetry_status: true
 - id: T1505.002
   name: Transport Agent
   tactic: persistence
@@ -4515,7 +4932,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1505.004
   name: IIS Components
   tactic: persistence
@@ -4525,7 +4942,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1505.005
   name: Terminal Services DLL
   tactic: persistence
@@ -4534,11 +4951,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '12'
     - '13'
     - '14'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1525
   name: Implant Internal Image
   tactic: persistence
@@ -4556,11 +4973,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '12'
     - '13'
     - '14'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1546
   name: Event Triggered Execution
   tactic: persistence
@@ -4569,11 +4986,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '11'
     - '23'
     - '26'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1546.001
   name: Change Default File Association
   tactic: persistence
@@ -4583,7 +5000,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1546.002
   name: Screensaver
   tactic: persistence
@@ -4592,11 +5009,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '12'
     - '13'
     - '14'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1546.004
   name: Unix Shell Configuration Modification
   tactic: persistence
@@ -4606,7 +5023,7 @@ techniques:
   - channel: linux-auditd
     event_ids:
     - '*'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1546.005
   name: Trap
   tactic: persistence
@@ -4616,7 +5033,7 @@ techniques:
   - channel: linux-auditd
     event_ids:
     - '*'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1546.007
   name: Netsh Helper DLL
   tactic: persistence
@@ -4626,7 +5043,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1546.008
   name: Accessibility Features
   tactic: persistence
@@ -4635,11 +5052,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '12'
     - '13'
     - '14'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1546.009
   name: AppCert DLLs
   tactic: persistence
@@ -4648,11 +5065,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '12'
     - '13'
     - '14'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1546.011
   name: Application Shimming
   tactic: persistence
@@ -4662,7 +5079,7 @@ techniques:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
     - '1'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1546.012
   name: Image File Execution Options Injection
   tactic: persistence
@@ -4671,11 +5088,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '12'
     - '13'
     - '14'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1546.013
   name: PowerShell Profile
   tactic: persistence
@@ -4684,11 +5101,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '11'
     - '23'
     - '26'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1546.016
   name: Installer Packages
   tactic: persistence
@@ -4706,11 +5123,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '12'
     - '13'
     - '14'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1547.002
   name: Authentication Package
   tactic: persistence
@@ -4719,11 +5136,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '12'
     - '13'
     - '14'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1547.003
   name: Time Providers
   tactic: persistence
@@ -4732,11 +5149,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '12'
     - '13'
     - '14'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1547.005
   name: Security Support Provider
   tactic: persistence
@@ -4745,11 +5162,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '12'
     - '13'
     - '14'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1547.006
   name: Kernel Modules and Extensions
   tactic: persistence
@@ -4759,7 +5176,7 @@ techniques:
   - channel: linux-auditd
     event_ids:
     - '*'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1547.008
   name: LSASS Driver
   tactic: persistence
@@ -4768,9 +5185,9 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '7'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1547.010
   name: Port Monitors
   tactic: persistence
@@ -4779,11 +5196,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '12'
     - '13'
     - '14'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1547.012
   name: Print Processors
   tactic: persistence
@@ -4792,11 +5209,11 @@ techniques:
   telemetry_alternatives:
   - channel: Microsoft-Windows-Sysmon/Operational
     event_ids:
-    - '1'
     - '12'
     - '13'
     - '14'
-  telemetry_status: yes
+    - '1'
+  telemetry_status: true
 - id: T1547.013
   name: XDG Autostart Entries
   tactic: persistence
@@ -4821,6 +5238,12 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: Microsoft-Windows-Windows Defender/Operational
+    event_ids:
+    - '*'
+  - channel: windows-silketw
+    event_ids:
+    - '*'
   - channel: firewall
     event_ids:
     - '*'
@@ -4833,20 +5256,20 @@ techniques:
   - channel: linux-auditd
     event_ids:
     - '*'
-  telemetry_status: yes
+  telemetry_status: true
 - id: T1595
   name: Active Scanning
   tactic: reconnaissance
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
-  - channel: Microsoft-Windows-Sysmon/Operational
-    event_ids:
-    - '1'
   - channel: web_server
     event_ids:
     - '*'
-  telemetry_status: yes
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+  telemetry_status: true
 - id: T1595.001
   name: Scanning IP Blocks
   tactic: reconnaissance
@@ -4862,26 +5285,26 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
-  - channel: Microsoft-Windows-Sysmon/Operational
-    event_ids:
-    - '1'
   - channel: web_server
     event_ids:
     - '*'
-  telemetry_status: yes
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+  telemetry_status: true
 - id: T1595.003
   name: Wordlist Scanning
   tactic: reconnaissance
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
-  - channel: Microsoft-Windows-Sysmon/Operational
-    event_ids:
-    - '1'
   - channel: web_server
     event_ids:
     - '*'
-  telemetry_status: yes
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+  telemetry_status: true
 - id: T1598.001
   name: Spearphishing Service
   tactic: reconnaissance
@@ -4909,13 +5332,13 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
-  - channel: Microsoft-Windows-Sysmon/Operational
-    event_ids:
-    - '1'
   - channel: email
     event_ids:
     - '*'
-  telemetry_status: yes
+  - channel: Microsoft-Windows-Sysmon/Operational
+    event_ids:
+    - '1'
+  telemetry_status: true
 - id: T1110.004
   name: Credential Stuffing
   tactic: credential-access
@@ -5427,6 +5850,9 @@ techniques:
   test_cases:
   - test_phase3_sigma_rules_match_positive_and_reject_negative_events
   telemetry_alternatives:
+  - channel: Security
+    event_ids:
+    - '6416'
   - channel: firewall
     event_ids:
     - '*'

@@ -1,5 +1,21 @@
 # Phase 3 — Prioritized Sigma detections
 
+> **Correction (2026-11-27):** The counts and validation finding below are a
+> historical Phase 3 snapshot. The current validator catalog has 525 YAML files
+> (473 curated and 52 converted), zero validation errors, and runnable counts
+> of 436 default, 248 Windows lab, and 55 Linux. The current exported coverage
+> inventory has 523 unique, fully mapped rules. Current Windows/Linux Fluent
+> Bit configuration shares `collector/fluent-bit-windows-filters.yaml` and
+> `collector/fluent-bit-delivery.yaml`; Linux collection is configured in
+> `collector/fluent-bit-linux.yaml`. Scan rules `5211` and `5212` are under
+> `backend/app/rules/sigma/discovery/`, not `reconnaissance`. Collector
+> environment precedence is `collector/.env`, then `backend/.env`, with
+> existing process variables winning. EVE JSON is ignored runtime data, and
+> Windows plus the optional Docker sensor tail `*eve.json`, including
+> `collector/data/eve.json`. See
+> [PHASE7_OPERATIONS.md](PHASE7_OPERATIONS.md) and
+> [TELEMETRY_PROFILES.md](../TELEMETRY_PROFILES.md) for current status.
+
 ## Pack summary
 
 The current working tree contains 451 Phase 3 Sigma rules (IDs 5001 and above)

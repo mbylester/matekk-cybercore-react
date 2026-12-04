@@ -3,12 +3,21 @@ import { Chip, Tooltip } from "@mui/material";
 export default function DataSourceBadge({ type = "demo", compact = false }) {
   const live = type === "live";
   const configured = type === "configured";
-  const label = live ? "Live" : configured ? "Configured" : "Demo";
+  const recorded = type === "recorded";
+  const stale = type === "stale";
+  const unavailable = type === "unavailable";
+  const label = live ? "API" : configured ? "Configured" : recorded ? "Recorded" : stale ? "Stale" : unavailable ? "Unavailable" : "Demo";
   const description = live
-    ? "Connected live collector data"
+    ? "Current data returned by the CyberCore API; this does not verify upstream collector freshness."
     : configured
-      ? "Coverage reflects loaded rules, named tests, and configured collector profile; it does not represent observed events"
-      : "Simulated sample data; no connected live source";
+      ? "Configuration is present; this does not confirm a successful connection or observed events."
+      : recorded
+        ? "Detection records returned by the application API. Records may be historical or seeded; this does not confirm a live upstream collector."
+        : stale
+          ? "Showing the last loaded data because the latest refresh failed."
+          : unavailable
+            ? "No current data is available from the requested source."
+            : "Simulated sample data; no connected live source";
   return (
     <Tooltip title={description}>
       <Chip
@@ -19,9 +28,9 @@ export default function DataSourceBadge({ type = "demo", compact = false }) {
           fontSize: 9,
           fontWeight: 800,
           letterSpacing: "0.04em",
-          color: live ? "var(--ok)" : configured ? "var(--accent)" : "var(--warn)",
-          bgcolor: live ? "rgba(52,211,153,0.1)" : configured ? "rgba(var(--accent-rgb),0.1)" : "rgba(251,191,36,0.1)",
-          border: `1px solid ${live ? "rgba(52,211,153,0.35)" : configured ? "rgba(var(--accent-rgb),0.35)" : "rgba(251,191,36,0.35)"}`,
+          color: live ? "var(--ok)" : configured || recorded ? "var(--accent)" : "var(--warn)",
+          bgcolor: live ? "rgba(52,211,153,0.1)" : configured || recorded ? "rgba(var(--accent-rgb),0.1)" : "rgba(251,191,36,0.1)",
+          border: `1px solid ${live ? "rgba(52,211,153,0.35)" : configured || recorded ? "rgba(var(--accent-rgb),0.35)" : "rgba(251,191,36,0.35)"}`,
           "& .MuiChip-label": { px: 0.8 }
         }}
       />

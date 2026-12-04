@@ -93,14 +93,16 @@ def test_normalized_event_reads_use_separate_secret(monkeypatch):
     assert response.json() == [{"agent_id": "agent-1", "ocsf_event": {"class_uid": 0}}]
 
 
-def test_recon_telemetry_reads_only_firewall_summary_fields(monkeypatch):
-    monkeypatch.setattr(
-        routes.database,
-        "get_ingested_events",
-        lambda **kwargs: [
+def test_recon_telemetry_reads_multiple_sources_without_raw_events(monkeypatch):
+    observed = {}
+
+    def get_events(**kwargs):
+        observed.update(kwargs)
+        return [
             {
                 "id": 14,
                 "event_time": "2026-10-24T10:00:00Z",
+                "source_type": "firewall",
                 "normalized_event": {
                     "src_ip": "192.0.2.91",
                     "dst_ip": "192.0.2.10",
@@ -109,23 +111,109 @@ def test_recon_telemetry_reads_only_firewall_summary_fields(monkeypatch):
                     "level": "warning",
                     "raw_event": {"private": "not returned"},
                 },
-            }
-        ],
+            },
+            {
+                "id": 15,
+                "event_time": "2026-10-24T10:00:01Z",
+                "source_type": "web_server",
+                "normalized_event": {
+                    "src_ip": "192.0.2.92",
+                    "url": "/.env",
+                    "http_status": 403,
+                    "user_agent": "scanner",
+                    "raw_event": {"private": "not returned"},
+                },
+            },
+            {
+                "id": 16,
+                "event_time": "2026-10-24T10:00:02Z",
+                "source_type": "dns",
+                "normalized_event": {
+                    "ip_address": "192.0.2.93",
+                    "fields": {"DNSQuery": "example.org"},
+                },
+            },
+        ]
+
+    monkeypatch.setattr(
+        routes.database,
+        "get_ingested_events",
+        get_events,
     )
 
     response = client.get("/api/recon/telemetry?after_id=9&limit=10")
 
     assert response.status_code == 200
-    assert response.json() == [{
-        "id": 14,
-        "timestamp": "2026-10-24T10:00:00Z",
-        "source_ip": "192.0.2.91",
-        "dest_ip": "192.0.2.10",
-        "dest_port": 445,
-        "action": "DROP",
-        "direction": None,
-        "severity": "warning",
-    }]
+    assert observed == {
+        "limit": 10,
+        "source_types": (
+            "firewall",
+            "web_server",
+            "dns",
+            "email",
+            "suricata",
+            "suricata_alert",
+            "suricata_flow",
+            "zeek",
+        ),
+        "after_id": 9,
+    }
+    assert response.json() == [
+        {
+            "id": 14,
+            "timestamp": "2026-10-24T10:00:00Z",
+            "source_type": "firewall",
+            "source_ip": "192.0.2.91",
+            "dest_ip": "192.0.2.10",
+            "dest_port": 445,
+            "action": "DROP",
+            "direction": None,
+            "severity": "warning",
+            "protocol": None,
+            "url": None,
+            "query": None,
+            "status_code": None,
+            "user_agent": None,
+            "alert_signature": None,
+            "technique_id": None,
+        },
+        {
+            "id": 15,
+            "timestamp": "2026-10-24T10:00:01Z",
+            "source_type": "web_server",
+            "source_ip": "192.0.2.92",
+            "dest_ip": None,
+            "dest_port": None,
+            "action": None,
+            "direction": None,
+            "severity": None,
+            "protocol": None,
+            "url": "/.env",
+            "query": None,
+            "status_code": 403,
+            "user_agent": "scanner",
+            "alert_signature": None,
+            "technique_id": None,
+        },
+        {
+            "id": 16,
+            "timestamp": "2026-10-24T10:00:02Z",
+            "source_type": "dns",
+            "source_ip": "192.0.2.93",
+            "dest_ip": None,
+            "dest_port": None,
+            "action": None,
+            "direction": None,
+            "severity": None,
+            "protocol": None,
+            "url": None,
+            "query": "example.org",
+            "status_code": None,
+            "user_agent": None,
+            "alert_signature": None,
+            "technique_id": None,
+        },
+    ]
 
 
 def test_event_ingestion_requires_key(monkeypatch):
@@ -507,7 +595,7 @@ def test_fluent_bit_ingestion_normalizes_sysmon_and_structured_records(monkeypat
     assert normalized[0].hostname == "windows-host"
     assert normalized[0].event_id == 1
     assert normalized[0].parser_name == "sysmon"
-    assert normalized[0].parser_version == "1.1.0"
+    assert normalized[0].parser_version == "1.2.0"
     assert normalized[0].raw_event["EventID"] == 1
     assert normalized[3].parser_name == "fluentbit_fim_jsonl"
 
@@ -534,7 +622,7 @@ def test_detection_engine_matches_normalized_sysmon_file_event(monkeypatch):
     assert saved[0][3:6] == (3002, 12, "Critical system file changed")
     assert "Rule=Critical system file changed" in saved[0][7]
     assert "file_path=/etc/passwd" in saved[0][7]
-    assert "MITRE=unmapped" in saved[0][7]
+    assert "MITRE=T1098" in saved[0][7]
 
 
 def test_normalize_event_parses_naive_iso_timestamp_as_utc():
@@ -648,13 +736,77 @@ def test_normalize_firewall_json_and_w3c_records():
     assert structured["src_ip"] == "192.0.2.10"
     assert structured["dst_port"] == 443
     assert structured["action"] == "blocked"
+    assert structured["firewall_action_class"] == "blocked"
+    assert structured["alert_eligible"] is True
     assert structured["level"] == "warning"
     assert structured["parser_name"] == "firewall_json"
     assert w3c["parser_name"] == "windows_firewall_w3c"
+    assert w3c["firewall_action_class"] == "allowed"
+    assert w3c["alert_eligible"] is True
     assert w3c["src_port"] == 51000
     assert w3c["event_time"] == datetime(2026, 10, 24, 10, tzinfo=timezone.utc).timestamp()
     assert key_value["action"] == "BLOCK"
     assert key_value["dst_ip"] == "198.51.100.21"
+
+
+@pytest.mark.parametrize(
+    ("src_ip", "dst_ip"),
+    [
+        ("127.0.0.1", "127.0.0.1"),
+        ("0.0.0.0", "255.255.255.255"),
+        ("192.0.2.10", "224.0.0.251"),
+        ("fe80::1", "ff02::fb"),
+        ("::ffff:127.0.0.1", "::ffff:192.0.2.20"),
+    ],
+)
+def test_normalize_firewall_keeps_benign_endpoints_but_marks_them_non_alerting(
+    src_ip, dst_ip
+):
+    event = normalize_event(
+        {
+            "source": "firewall",
+            "timestamp": "2026-10-24T10:00:00Z",
+            "src_ip": src_ip,
+            "dst_ip": dst_ip,
+            "src_port": 51000,
+            "dst_port": 5353,
+            "protocol": "UDP",
+            "action": "DROP",
+        }
+    )
+
+    assert event["source_type"] == "firewall"
+    assert event["src_ip"] == src_ip
+    assert event["dst_ip"] == dst_ip
+    assert event["alert_eligible"] is False
+
+
+@pytest.mark.parametrize(
+    ("src_ip", "dst_ip", "expected"),
+    [
+        ("192.0.2.91", "192.0.2.10", True),
+        ("127.0.0.1", "192.0.2.10", False),
+        ("192.0.2.91", "224.0.0.251", False),
+    ],
+)
+def test_normalize_wfp_events_use_the_same_benign_endpoint_filter(
+    src_ip, dst_ip, expected
+):
+    event = normalize_event(
+        {
+            "EventID": 5157,
+            "Channel": "Security",
+            "timestamp": "2026-10-24T10:00:00Z",
+            "EventData": {
+                "SourceIp": src_ip,
+                "DestinationIp": dst_ip,
+                "DestinationPort": 445,
+            },
+            "Message": "Windows Filtering Platform blocked a connection.",
+        }
+    )
+
+    assert event["alert_eligible"] is expected
 
 
 def test_normalize_linux_kernel_firewall_logs_for_inbound_scan_detection():
@@ -680,6 +832,8 @@ def test_normalize_linux_kernel_firewall_logs_for_inbound_scan_detection():
     assert event["dst_port"] == 443
     assert event["protocol"] == "TCP"
     assert event["direction"] == "RECEIVE"
+    assert event["firewall_action_class"] == "unknown"
+    assert event["alert_eligible"] is True
 
 
 def test_normalize_linux_ufw_kernel_firewall_log():

@@ -1,0 +1,51 @@
+title: Domain and System Time Discovery via Net Time or W32tm
+id: 58800000-0000-4000-8000-000000005880
+rule_id: 5880
+description: Detects net time or w32tm /query used to discover domain controller time or synchronize Kerberos/scheduled-task timing.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1124/
+falsepositives:
+  - Domain NTP troubleshooting by sysadmins.
+tags:
+  - attack.t1124
+  - attack.discovery
+level: low
+logsource:
+  product: windows
+  service: sysmon
+  category: process_creation
+detection:
+  selection_net_time:
+    EventID: '1'
+    Image|endswith:
+      - \net.exe
+      - \net1.exe
+    CommandLine|contains: ' time'
+  selection_w32tm:
+    EventID: '1'
+    Image|endswith: \w32tm.exe
+    CommandLine|contains: /query
+  condition: selection_net_time or selection_w32tm
+mitre:
+  id: T1124
+  name: System Time Discovery
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+severity_rationale:
+  - Attackers query DC time before scheduled task execution or Kerberos ticket attacks.
+benign_explanations:
+  - Scheduled NTP health checks.
+tuning:
+  - Exclude monitoring scripts querying w32tm /query /status.
+known_evasions:
+  - Reading system time via GetSystemTime Win32 API.
+test_events:
+  positive: phase3.5880.positive
+  negative: phase3.5880.negative
+confidence_rationale: 'Medium-low precision: net time is rare on modern workstations; w32tm /query may occur in NTP checks.'

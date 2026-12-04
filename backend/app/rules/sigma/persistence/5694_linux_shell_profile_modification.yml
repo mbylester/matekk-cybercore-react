@@ -1,0 +1,52 @@
+title: Linux Unix shell configuration persistence modification
+id: 56940000-0000-4000-8000-000000005694
+rule_id: 5694
+description: Detects shell or auditd activity modifying /etc/profile, ~/.bashrc, ~/.bash_profile, or ~/.zshrc for persistent execution on user login.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1546/004/
+falsepositives:
+  - Authorized configuration management or developer dotfile updates.
+tags:
+  - attack.t1546.004
+  - attack.persistence
+level: medium
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection_target:
+    log|contains:
+      - /etc/profile
+      - /etc/bash.bashrc
+      - /.bashrc
+      - /.bash_profile
+      - /.zshrc
+  selection_write:
+    log|contains:
+      - '>>'
+      - 'tee '
+      - 'sed -i'
+      - 'echo '
+  condition: selection_target and selection_write
+mitre:
+  id: T1546.004
+  name: Unix Shell Configuration Modification
+required_fields:
+  - log
+severity_rationale:
+  - Appending commands to shell initialization scripts executes attacker payloads whenever a user opens a shell.
+benign_explanations:
+  - Developers or provisioning scripts updating shell PATH or aliases.
+tuning:
+  - Exclude authorized configuration management accounts.
+known_evasions:
+  - Editing dotfiles via Python/Perl open() or modifying /etc/profile.d/ scripts.
+test_events:
+  positive: phase3.5694.positive
+  negative: phase3.5694.negative
+confidence_rationale: 'High confidence: non-interactive appends to shell rc/profile files indicate persistence.'

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import { Alert, Box, Button, CircularProgress, Grid, Stack, Tab, Tabs, TextField, Typography } from "@mui/material";
 import PublicIcon from "@mui/icons-material/TimelineRounded";
@@ -15,6 +15,8 @@ import { api, detectionAgentApi } from "../api/client.js";
 import { useLiveConnection, useLiveEvents } from "../context/LiveContext.jsx";
 import { colors } from "../theme.js";
 
+const LIVE_FLOW_DURATION_MS = 10_000;
+
 const severityColor = severity => severity === "critical" || severity === "high"
   ? colors.crit
   : severity === "medium" ? colors.warn : colors.ok;
@@ -30,8 +32,9 @@ function normalizeAlert(alert) {
     sourceIp: alert.source_ip || latest.source_ip || fields.source_ip || fields.src_ip || fields.SourceIp || fields.SourceAddress || fields.SourceNetworkAddress || fields.IpAddress || null,
     targetIp: alert.target_ip || latest.target_ip || fields.destination_ip || fields.dst_ip || fields.DestinationIp || fields.DestinationAddress || fields.host_ip || latest.host_ip || null,
     host: alert.hostname || latest.hostname || alert.agent_name || null,
+    sourceType: alert.source_type || alert.source || latest.source_type || latest.source || null,
     techniqueId: alert.mitre_technique || null,
-    timestamp: latest.event_time || alert.ts || null,
+    timestamp: latest.event_time || alert.ts || alert.time || null,
     severity: alert.severity || (level >= 12 ? "critical" : level >= 8 ? "high" : level >= 5 ? "medium" : "low")
   };
 }
@@ -54,8 +57,13 @@ function compact(value, max = 18) {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
-function createAlertGraph(alerts, techniques, inventory) {
-  const recent = alerts.slice(0, 60);
+function createAlertGraph(alerts, techniques, inventory, liveFlowAlerts) {
+  const alertsById = new Map(alerts.map(alert => [alert.id, alert]));
+  const liveIds = new Set(liveFlowAlerts.map(alert => alert.id));
+  const recentLive = [...liveFlowAlerts]
+    .sort((a, b) => b.liveReceivedAt - a.liveReceivedAt)
+    .map(alert => ({ ...alertsById.get(alert.id), ...alert }));
+  const recent = [...recentLive, ...alerts.filter(alert => !liveIds.has(alert.id))].slice(0, 60);
   const hostRows = new Map();
   const neighborRows = new Map();
   const sourceRows = new Map();
@@ -63,7 +71,6 @@ function createAlertGraph(alerts, techniques, inventory) {
   const techniqueRows = new Map();
   const edges = new Map();
   const flows = new Map();
-  const flowActiveSince = Date.now() - 5 * 60 * 1000;
   const addEdge = (from, to, relation = "observed") => {
     edges.set(`${from}|${to}|${relation}`, { from, to, relation });
   };
@@ -106,19 +113,28 @@ function createAlertGraph(alerts, techniques, inventory) {
       addAlert(source, alert);
       sourceRows.set(sourceId, source);
       if (targetId) addEdge(sourceId, targetId);
-      const eventTime = timestampMs(alert.timestamp);
-      if (targetId && eventTime !== null && eventTime >= flowActiveSince && eventTime <= Date.now()) {
-        const flowId = `${sourceId}->${targetId}`;
-        const flow = flows.get(flowId) || { from: sourceId, to: targetId, count: 0 };
-        flow.count += 1;
-        flows.set(flowId, flow);
+      const webHostId = alert.sourceType === "web_server" ? hostId : null;
+      const flowTargetId = webHostId || targetId;
+      if (flowTargetId && Number.isFinite(alert.liveReceivedAt)) {
+        const flowId = `${sourceId}->${flowTargetId}`;
+        const kind = webHostId ? "web-observed" : "ip-pair";
+        const flow = flows.get(flowId);
+        if (!flow || alert.liveReceivedAt >= flow.liveReceivedAt) {
+          flows.set(flowId, {
+            from: sourceId,
+            to: flowTargetId,
+            kind,
+            liveReceivedAt: alert.liveReceivedAt,
+            triggerKey: `${alert.id}:${alert.liveReceivedAt}`
+          });
+        }
       }
     }
 
     if (targetId && hostId) addEdge(targetId, hostId, "target-host");
-    // A source and hostname can be linked as co-observed alert fields, but never
-    // presented as a network path when the alert has no destination IP.
-    if (sourceId && hostId && !targetId) addEdge(sourceId, hostId, "co-observed");
+    if (sourceId && hostId) {
+      addEdge(sourceId, hostId, alert.sourceType === "web_server" ? "web-observed" : "co-observed");
+    }
 
     if (alert.techniqueId) {
       const technique = techniques.get(alert.techniqueId);
@@ -185,31 +201,77 @@ function createAlertGraph(alerts, techniques, inventory) {
 
 export default function ThreatMap({ onOpenPalette }) {
   const [alerts, setAlerts] = useState([]);
+  const [liveFlowAlerts, setLiveFlowAlerts] = useState([]);
   const [inventory, setInventory] = useState({ available: false, devices: [] });
   const [inventoryError, setInventoryError] = useState("");
   const [techniques, setTechniques] = useState(new Map());
-  const [tab, setTab] = useState(0);
+  const [tab, setTab] = useState(1);
   const [selectedNode, setSelectedNode] = useState(null);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState(null);
+  const seenAlertIdsRef = useRef(null);
+  const alertCreatedKeyRef = useRef(null);
+  const liveFlowTimersRef = useRef(new Map());
   const { connected } = useLiveConnection();
   const { lines, alertCreated } = useLiveEvents();
+
+  const enqueueLiveAlert = useCallback(alert => {
+    const normalized = normalizeAlert(alert);
+    if (seenAlertIdsRef.current) seenAlertIdsRef.current.add(normalized.id);
+    if (!normalized.sourceIp || (
+      !normalized.targetIp
+      && !(normalized.sourceType === "web_server" && normalized.host)
+    )) return;
+
+    const liveReceivedAt = Date.now();
+    const liveAlert = { ...normalized, liveReceivedAt };
+    const previousTimer = liveFlowTimersRef.current.get(liveAlert.id);
+    if (previousTimer) clearTimeout(previousTimer);
+    setLiveFlowAlerts(current => [
+      ...current.filter(item => item.id !== liveAlert.id),
+      liveAlert
+    ].slice(-60));
+    liveFlowTimersRef.current.set(liveAlert.id, setTimeout(() => {
+      setLiveFlowAlerts(current => current.filter(item => (
+        item.id !== liveAlert.id || item.liveReceivedAt !== liveReceivedAt
+      )));
+      liveFlowTimersRef.current.delete(liveAlert.id);
+    }, LIVE_FLOW_DURATION_MS));
+  }, []);
+
+  useEffect(() => () => {
+    for (const timer of liveFlowTimersRef.current.values()) clearTimeout(timer);
+    liveFlowTimersRef.current.clear();
+  }, []);
 
   const load = useCallback(async (showLoading = false) => {
     if (showLoading) setLoading(true);
     setError("");
     try {
       const records = await detectionAgentApi.alerts({ limit: 1000, include_synthetic: false });
-      setAlerts((Array.isArray(records) ? records : []).map(normalizeAlert).sort((a, b) => (timestampMs(b.timestamp) || 0) - (timestampMs(a.timestamp) || 0)));
+      const normalized = (Array.isArray(records) ? records : [])
+        .map(normalizeAlert)
+        .sort((a, b) => (timestampMs(b.timestamp) || 0) - (timestampMs(a.timestamp) || 0));
+      const knownIds = seenAlertIdsRef.current;
+      if (knownIds) {
+        normalized.filter(alert => !knownIds.has(alert.id)).forEach(enqueueLiveAlert);
+      }
+      const nextKnownIds = new Set([...(knownIds || []), ...normalized.map(alert => alert.id)]);
+      if (nextKnownIds.size > 5000) {
+        seenAlertIdsRef.current = new Set([...nextKnownIds].slice(-2500));
+      } else {
+        seenAlertIdsRef.current = nextKnownIds;
+      }
+      setAlerts(normalized);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Could not load detection alerts.");
     } finally {
       setLoading(false);
       setLastUpdated(new Date());
     }
-  }, []);
+  }, [enqueueLiveAlert]);
 
   useEffect(() => {
     let active = true;
@@ -241,12 +303,26 @@ export default function ThreatMap({ onOpenPalette }) {
 
   useEffect(() => {
     if (!alertCreated) return undefined;
+    const alertId = String(alertCreated.alert?.id || "");
+    const eventTimestamp = Number(alertCreated.ts);
+    const eventKey = `${alertId}:${eventTimestamp}`;
+    if (!alertId || eventKey === alertCreatedKeyRef.current) return undefined;
+    alertCreatedKeyRef.current = eventKey;
+    const eventAge = Date.now() - eventTimestamp;
+    if (eventAge >= 0 && eventAge <= LIVE_FLOW_DURATION_MS) {
+      enqueueLiveAlert(alertCreated.alert);
+    }
     const refresh = setTimeout(() => load(), 100);
     return () => clearTimeout(refresh);
-  }, [alertCreated, load]);
+  }, [alertCreated, enqueueLiveAlert, load]);
 
-  const graph = useMemo(() => createAlertGraph(alerts, techniques, inventory), [alerts, techniques, inventory]);
+  const graph = useMemo(
+    () => createAlertGraph(alerts, techniques, inventory, liveFlowAlerts),
+    [alerts, techniques, inventory, liveFlowAlerts]
+  );
   const selected = selectedNode ? graph.nodes.find(node => node.id === selectedNode.id) : null;
+  const hasWebHostFlows = graph.flowLinks.some(flow => flow.kind === "web-observed");
+  const hasIpPairFlows = graph.flowLinks.some(flow => flow.kind === "ip-pair");
   const uniqueSources = new Set(alerts.map(alert => alert.sourceIp).filter(Boolean));
   const uniqueTargets = new Set(alerts.map(alert => alert.targetIp).filter(Boolean));
   const uniqueHosts = new Set(alerts.map(alert => alert.host).filter(Boolean));
@@ -259,7 +335,7 @@ export default function ThreatMap({ onOpenPalette }) {
   return (
     <Layout title="Threat Map" subtitle="Observed alert paths, affected hosts, and ATT&CK mappings" connected={connected} onOpenPalette={onOpenPalette}>
       <DataSourceNotice>
-        Alert nodes use recorded, non-synthetic detections. Green neighbor nodes come from the passive Windows neighbor-table snapshot and connect only to its named collector or an exact matching alert host/IP. Moving dots require a recent recorded source and destination IP pair. These relationships do not prove malicious activity or a complete network route.
+        Alert nodes use recorded, non-synthetic detections. Green neighbor nodes come from the passive Windows neighbor-table snapshot and connect only to its named collector or an exact matching alert host/IP. Recent web-server alerts can animate from their recorded client IP to the reporting host even when the destination IP is missing; this is an association in the HTTP event, not a packet trace or the client’s private IP.
       </DataSourceNotice>
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
@@ -325,8 +401,8 @@ export default function ThreatMap({ onOpenPalette }) {
       {tab === 1 && (
         <Grid container spacing={2} sx={{ mb: 2.5 }}>
           <Grid item xs={12} lg={8}>
-            <Panel source="recorded" title="Observed alert topology" meta={`Alerts refresh every 5s · neighbor snapshot ${inventory.available && inventory.snapshot_at ? formatTimestamp(inventory.snapshot_at) : "unavailable"} · ${graph.nodes.length} nodes`}>
-              {graph.nodes.length ? <NetworkMap nodes={graph.nodes} links={graph.links} flowLinks={graph.flowLinks} onSelect={setSelectedNode} selectedId={selected?.id} /> : (
+            <Panel source="recorded" title="Observed alert topology" meta={`${connected ? "Live event stream connected" : "Live event stream reconnecting"} · 5s fallback refresh · neighbor snapshot ${inventory.available && inventory.snapshot_at ? formatTimestamp(inventory.snapshot_at) : "unavailable"} · ${graph.nodes.length} nodes`}>
+              {graph.nodes.length ? <NetworkMap nodes={graph.nodes} links={graph.links} flowLinks={graph.flowLinks} onSelect={setSelectedNode} selectedId={selected?.id} live={connected} /> : (
                 <Box sx={{ height: 360, display: "grid", placeItems: "center", border: `1px solid ${colors.panelBorder}`, borderRadius: "12px" }}>
                   <Typography sx={{ color: colors.textFaint, fontSize: 12, textAlign: "center", px: 2 }}>Topology will appear when recorded alerts include host or ATT&CK context. No links are invented for missing fields.</Typography>
                 </Box>
@@ -361,8 +437,17 @@ export default function ThreatMap({ onOpenPalette }) {
               </Stack>
               <Typography sx={{ mt: 0.6, fontSize: 10.5, color: graph.flowLinks.length ? colors.crit : colors.textFaint }}>
                 {graph.flowLinks.length
-                  ? "Moving dots show source → destination IP pairs in alerts from the last 5 minutes."
-                  : "Flow dots appear when a recent alert records both source IP and destination IP."}
+                  ? [
+                    hasWebHostFlows && "New web alerts light the client IP → reporting-host curve for 10 seconds.",
+                    hasIpPairFlows && "Recorded IP-pair links light for 10 seconds."
+                  ].filter(Boolean).join(" ")
+                  : "New alerts update this map automatically; eligible links light for 10 seconds."}
+              </Typography>
+              <Typography sx={{ mt: 0.4, fontSize: 10.5, color: colors.textFaint }}>
+                Live event updates arrive over the alert stream without leaving this page.
+              </Typography>
+              <Typography sx={{ mt: 0.4, fontSize: 10.5, color: colors.textFaint }}>
+                Drag nodes to rearrange the topology; curved links follow your layout.
               </Typography>
             </Panel>
           </Grid>

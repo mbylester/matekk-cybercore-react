@@ -188,9 +188,12 @@ export const api = {
     );
   },
   detectionSourceHealth: () => get("/detection/source-health", { cache: "no-store" }),
+  detectionCorrelationCoverage: () => get("/detection/correlation-coverage", { cache: "no-store" }),
   reconTelemetry: (afterId = null, limit = 500) => get(`/recon/telemetry?limit=${limit}${afterId === null ? "" : `&after_id=${afterId}`}`),
   detectionFeedback: alertId => get(`/detection/alerts/${alertId}/feedback`),
   submitDetectionFeedback: (alertId, body) => post(`/detection/alerts/${alertId}/feedback`, body),
+  reportToolAttribution: (alertId, body) =>
+    post(`/detection/alerts/${alertId}/tool-attribution`, body),
   reviewDetectionFeedback: (id, body) => put(`/detection/feedback/${id}/review`, body),
   reviewCaseDetectionFeedback: (id, body) =>
     put(`/detection/case-feedback/${encodeURIComponent(id)}/review`, body),
@@ -217,6 +220,7 @@ export const api = {
   }),
   stats: () => get("/stats"),
   alerts: () => get("/alerts"),
+  alertDetails: id => get(`/alerts/${encodeURIComponent(id)}`, { cache: "no-store" }),
   runAttackerDetection: (includeSynthetic = false) => post(
     `/detection-agent/run?include_synthetic=${includeSynthetic}`
   ),
@@ -293,7 +297,8 @@ export const detectionAgentApi = {
     const suffix = query.toString();
     return get(`/detection/alerts${suffix ? `?${suffix}` : ""}`);
   },
-  alert: alertId => get(`/detection/alerts/${encodeURIComponent(alertId)}`)
+  alert: alertId => get(`/detection/alerts/${encodeURIComponent(alertId)}`),
+  processCorrelation: alertId => get(`/detection/alerts/${encodeURIComponent(alertId)}/process-correlation`)
 };
 
 /**

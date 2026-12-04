@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from app.core import security
+from app.core import oidc, security
 from app.ingestion.normalization import normalize_event
 from app.ingestion.ocsf import to_ocsf, to_ocsf_file
 from app.models.detection import Batch
@@ -74,6 +74,135 @@ def test_agent_reads_allow_authenticated_analysts(monkeypatch):
 
     assert client.get("/api/detection/agents").json() == [{"agent_id": "a1"}]
     assert client.get("/api/detection/alerts").json() == [{"id": 1}]
+
+
+def test_web_alert_process_correlation_endpoint_joins_sysmon_process_guid(monkeypatch):
+    process_guid = "{11111111-1111-1111-1111-111111111111}"
+    alert = {
+        "id": 501,
+        "agent_id": "agent-web",
+        "hostname": "LAB-WEB-01",
+        "ts": "2026-12-04T10:00:00Z",
+        "source_ip": "192.0.2.25",
+        "matched_events": [
+            {
+                "source_type": "web_server",
+                "source_ip": "192.0.2.25",
+                "event_time": "2026-12-04T10:00:00Z",
+            }
+        ],
+        "matched_fields": {},
+    }
+    network_record = {
+        "id": 9001,
+        "agent_id": "agent-web",
+        "hostname": "LAB-WEB-01",
+        "event_time": "2026-12-04T10:00:04Z",
+        "source_type": "log",
+        "normalized_event": {
+            "event_id": "3",
+            "fields": {
+                "EventID": "3",
+                "SourceIp": "192.0.2.25",
+                "DestinationIp": "192.0.2.80",
+                "DestinationPort": "8080",
+                "ProcessGuid": process_guid,
+                "Image": "C:\\Tools\\python.exe",
+            },
+        },
+    }
+    process_record = {
+        "id": 8999,
+        "event_time": "2026-12-04T09:59:58Z",
+        "normalized_event": {
+            "event_id": "1",
+            "fields": {
+                "EventID": "1",
+                "ProcessGuid": process_guid,
+                "Image": "C:\\Tools\\python.exe",
+                "CommandLine": "python.exe lab_client.py",
+            },
+        },
+    }
+    observed = {}
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        oidc.require_analyst,
+        lambda: {"sub": "analyst", "realm_access": {"roles": ["analyst"]}},
+    )
+    monkeypatch.setattr(routes.database, "get_alert", lambda _alert_id: alert)
+
+    def get_window(**kwargs):
+        observed["window"] = kwargs
+        return [network_record]
+
+    def get_process_events(**kwargs):
+        observed["process"] = kwargs
+        return [process_record]
+
+    monkeypatch.setattr(
+        routes.database,
+        "get_ingested_events_in_window",
+        get_window,
+    )
+    monkeypatch.setattr(
+        routes.database,
+        "get_process_creation_events_by_guid",
+        get_process_events,
+    )
+
+    response = client.get("/api/detection/alerts/501/process-correlation")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "matched"
+    assert observed["process"]["process_guids"] == [process_guid.strip("{}").casefold()]
+
+
+def test_correlation_coverage_returns_bounded_endpoint_summary(monkeypatch):
+    observed = {}
+
+    def get_events(**kwargs):
+        observed["event_query"] = kwargs
+        return []
+
+    def get_alerts(**kwargs):
+        observed["alert_query"] = kwargs
+        return []
+
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        oidc.require_analyst,
+        lambda: {"sub": "analyst", "realm_access": {"roles": ["analyst"]}},
+    )
+    monkeypatch.setattr(
+        routes.database,
+        "get_recent_correlation_coverage_events",
+        get_events,
+    )
+    monkeypatch.setattr(
+        routes.database,
+        "get_alerts",
+        get_alerts,
+    )
+    monkeypatch.setattr(
+        routes.database,
+        "get_agents",
+        lambda: [{"agent_id": "agent-1", "hostname": "LAB-01", "status": "active"}],
+    )
+
+    response = client.get("/api/detection/correlation-coverage")
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["window_hours"] == 24
+    assert result["endpoints"][0]["hostname"] == "LAB-01"
+    assert result["endpoints"][0]["sysmon_network_events"] == 0
+    assert observed["event_query"]["limit"] == 2000
+    assert observed["alert_query"]["limit"] == 500
+    assert abs(
+        (datetime.now(timezone.utc) - observed["event_query"]["start_time"]).total_seconds()
+        - 24 * 60 * 60
+    ) < 5
 
 
 def test_normalized_event_reads_use_separate_secret(monkeypatch):

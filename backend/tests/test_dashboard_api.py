@@ -329,6 +329,8 @@ def test_detection_operations_dashboard_excludes_synthetic_activity(supabase_tes
                 hostname="host-1",
                 event_time=datetime.now(timezone.utc),
                 source_type="log",
+                event_id="4625",
+                synthetic=False,
                 normalized_event={
                     "hostname": "host-1",
                     "event_time": datetime.now(timezone.utc).isoformat(),
@@ -347,6 +349,8 @@ def test_detection_operations_dashboard_excludes_synthetic_activity(supabase_tes
                 hostname="host-1",
                 event_time=datetime.now(timezone.utc),
                 source_type="log",
+                event_id="4625",
+                synthetic=False,
                 normalized_event={
                     "hostname": "host-1",
                     "event_time": datetime.now(timezone.utc).isoformat(),
@@ -363,6 +367,8 @@ def test_detection_operations_dashboard_excludes_synthetic_activity(supabase_tes
                 hostname="lab-host",
                 event_time=datetime.now(timezone.utc),
                 source_type="log",
+                event_id="4625",
+                synthetic=True,
                 normalized_event={
                     "hostname": "lab-host",
                     "event_time": datetime.now(timezone.utc).isoformat(),
@@ -549,6 +555,127 @@ def test_analyst_feedback_and_reviewed_evaluation_gate(supabase_test_database, m
     )
     assert reviewed.status_code == 200
     assert reviewed.json()["review_status"] == "reviewed"
+
+
+def test_tool_attribution_report_is_audited_and_included_in_alert_list(
+    supabase_test_database,
+):
+    seed_detection_alert(1159)
+    with database.SessionLocal() as session:
+        session.add(
+            DetectionAlert(
+                id=1160,
+                agent_id="test-agent",
+                hostname="host-1",
+                rule_id=1001,
+                level=10,
+                description="Synthetic test alert",
+                source_ip="192.0.2.2",
+                log="Synthetic test event",
+                synthetic=True,
+            )
+        )
+        session.commit()
+
+    reported = client.post(
+        "/api/detection/alerts/1159/tool-attribution",
+        json={"reported_tool": "  Burp Suite  "},
+    )
+
+    assert reported.status_code == 201
+    assert reported.json()["reported_tool"] == "Burp Suite"
+    assert reported.json()["source"] == "user_reported"
+    assert reported.json()["confidence"] == "unverified"
+    assert reported.json()["reported_by"] == "test-analyst"
+
+    listed_alert = next(
+        alert for alert in client.get("/api/alerts").json() if alert["id"] == "1159"
+    )
+    assert listed_alert["reportedToolAttribution"] == reported.json()
+    detection_listed_alert = next(
+        alert
+        for alert in client.get("/api/detection/alerts").json()
+        if str(alert["id"]) == "1159"
+    )
+    assert detection_listed_alert["reportedToolAttribution"] == reported.json()
+    detailed_alert = client.get("/api/alerts/1159")
+    assert detailed_alert.status_code == 200
+    assert detailed_alert.json()["reportedToolAttribution"] == reported.json()
+
+    with database.SessionLocal() as session:
+        audit = session.query(AuditLog).filter_by(
+            entity_type="alert",
+            entity_id="1159",
+            action="analyst_tool_attribution_reported",
+        ).one()
+    assert audit.payload == {"reported_tool": "Burp Suite"}
+
+    synthetic_report = client.post(
+        "/api/detection/alerts/1160/tool-attribution",
+        json={"reported_tool": "Burp Suite"},
+    )
+    assert synthetic_report.status_code == 422
+    assert client.post(
+        "/api/detection/alerts/9999/tool-attribution",
+        json={"reported_tool": "Burp Suite"},
+    ).status_code == 404
+
+
+def test_source_health_handles_nul_json_and_excludes_synthetic_events(
+    supabase_test_database,
+):
+    now = datetime.now(timezone.utc)
+    with database.SessionLocal() as session:
+        session.add(Agent(agent_id="health-agent", hostname="HEALTH-HOST"))
+        session.add_all(
+            [
+                IngestedEvent(
+                    agent_id="health-agent",
+                    hostname="HEALTH-HOST",
+                    event_time=now,
+                    source_type="log",
+                    event_id="4625",
+                    synthetic=False,
+                    normalized_event={
+                        "channel": "Security",
+                        "event_id": "4625",
+                        "hostname": "HEALTH-HOST",
+                        "log": "event text with \x00 byte",
+                        "synthetic": False,
+                    },
+                    received_at=now,
+                ),
+                IngestedEvent(
+                    agent_id="health-agent",
+                    hostname="HEALTH-HOST",
+                    event_time=now,
+                    source_type="log",
+                    event_id="4625",
+                    synthetic=True,
+                    normalized_event={
+                        "channel": "Security",
+                        "event_id": "4625",
+                        "hostname": "HEALTH-HOST",
+                        "log": "synthetic event",
+                        "synthetic": True,
+                    },
+                    received_at=now,
+                ),
+            ]
+        )
+        session.commit()
+
+    response = client.get("/api/detection/source-health")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["sampled_events"] == 1
+    assert payload["total_events"] == 1
+    security_source = next(
+        source for source in payload["sources"]
+        if source["source_id"] == "windows-security"
+    )
+    assert security_source["events_sampled_24h"] == 1
 
 
 def test_case_closure_feedback_enters_analyst_queue(supabase_test_database, monkeypatch):

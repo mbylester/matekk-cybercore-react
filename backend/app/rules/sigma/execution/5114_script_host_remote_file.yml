@@ -1,0 +1,45 @@
+title: Script host references remote content
+id: 0d131d84-1847-5162-96f5-469b0575dd75
+rule_id: 5114
+description: Detects Windows script hosts launched with a remote-content argument.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1059.007/
+falsepositives:
+  - Approved login and software deployment scripts.
+tags:
+  - attack.t1059.007
+  - attack.execution
+level: medium
+logsource:
+  product: windows
+  service: security
+  category: process_creation
+detection:
+  selection:
+    EventID: '4688'
+    Image|endswith: wscript.exe
+    CommandLine|contains: https://
+  condition: selection
+mitre:
+  id: T1059.007
+  name: JavaScript
+required_fields:
+  - CommandLine
+  - EventID
+  - Image
+severity_rationale:
+  - Remote script-host content is unusual but can be used by legacy administration.
+benign_explanations:
+  - Approved login and software deployment scripts.
+tuning:
+  - Review parent, URL, signer, and user; baseline approved script hosts.
+known_evasions:
+  - Cscript, local scripts, and alternate URL schemes are not included.
+test_events:
+  positive: phase3.5114.positive
+  negative: phase3.5114.negative
+confidence_rationale: 'Low confidence: script host references remote content is a weak standalone indicator and intent requires host, identity, or sequence context.'

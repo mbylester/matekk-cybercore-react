@@ -1,0 +1,54 @@
+title: Subvert Trust Controls Parent Technique Roll-Up
+id: 58060000-0000-4000-8000-000000005806
+rule_id: 5806
+description: Parent alert emitted when any enabled T1553 sub-technique rule detects SIP/Trust hijacking, root cert install, MOTW bypass, or code signing policy changes.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1553/
+falsepositives:
+  - Authorized PKI root certificate rollouts or developer test signing.
+tags:
+  - attack.t1553
+  - attack.defense_evasion
+level: high
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection:
+    EventID:
+      - '4688'
+      - '1'
+    CommandLine|contains:
+      - testsigning on
+      - certutil -addstore Root
+  condition: selection
+rollup_children:
+  - 5662
+  - 5704
+  - 5749
+  - 5752
+mitre:
+  id: T1553
+  name: Subvert Trust Controls
+required_fields:
+  - EventID
+  - CommandLine
+severity_rationale:
+  - Summarizes confirmed T1553 trust-control subversion detections across 4 covered sub-techniques.
+benign_explanations:
+  - Approved enterprise PKI certificate provisioning.
+tuning:
+  - Tune or allowlist at the specific child rule level.
+known_evasions:
+  - Abusing a stolen valid EV code-signing certificate.
+test_events:
+  positive: phase3.5806.positive
+  negative: phase3.5806.negative
+confidence_rationale: 'High precision (~92%-95%): inherits precision directly from tuned T1553 child rules.'

@@ -47,6 +47,7 @@ services:
       HOSTNAME: ${NDR_SENSOR_HOST:-ndr-sensor-01}
     volumes:
       - ./collector/fluent-bit-ndr.yaml:/fluent-bit/etc/fluent-bit.yaml:ro
+      - ./collector/fluent-bit-delivery.yaml:/fluent-bit/etc/fluent-bit-delivery.yaml:ro
       - ./ndr-logs:/logs:ro
       - ndr-fb-storage:/var/lib/fluent-bit
     command:

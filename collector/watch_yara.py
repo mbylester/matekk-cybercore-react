@@ -17,6 +17,8 @@ import time
 import urllib.request
 from pathlib import Path
 
+from state_store import load_state, save_state
+
 SAMPLE_HITS = [
     {"rule": "CyberCore_Binary_Padding_Overlay", "mitre": "T1027.001", "path": r"C:\Temp\padded_implant.exe"},
     {"rule": "CyberCore_Software_Packing_UPX_MPRESS", "mitre": "T1027.002", "path": r"C:\Users\Public\agent_upx.exe"},
@@ -77,7 +79,7 @@ def _to_cybercore_event(rule_name: str, file_path: str, sha256: str = "") -> dic
     return {
         "timestamp": time.time(),
         "source": "log",
-        "source_type": "firewall",
+        "source_type": "yara",
         "platform": "generic",
         "channel": "yara-scanner",
         "hostname": host,
@@ -104,12 +106,51 @@ def _post_to_cybercore(events: list[dict], host: str, port: str, api_key: str) -
         print(f"Shipped {len(events)} YARA match event(s) -> HTTP {resp.status}")
 
 
+def _scan_paths(
+    watch: list[str],
+    max_bytes: int,
+    rules_file: Path,
+    yara_bin: str | None,
+    seen: dict[str, str],
+) -> tuple[list[dict], dict[str, str]]:
+    batch: list[dict] = []
+    updated = dict(seen)
+    for root in watch:
+        rpath = Path(root)
+        if not rpath.is_dir():
+            continue
+        for item in rpath.rglob("*"):
+            if not item.is_file():
+                continue
+            try:
+                size = item.stat().st_size
+                if size == 0 or size > max_bytes:
+                    continue
+                digest = hashlib.sha256(item.read_bytes()).hexdigest()
+            except OSError:
+                continue
+            key = str(item.resolve())
+            if updated.get(key) == digest:
+                continue
+            updated.pop(key, None)
+            updated[key] = digest
+            hits = (
+                _scan_with_yara_cli(yara_bin, rules_file, item)
+                if yara_bin
+                else _scan_fallback(item)
+            )
+            for rule_name in hits:
+                batch.append(_to_cybercore_event(rule_name, key, digest))
+    return batch, updated
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Scoped YARA watcher for MATEKK CyberCore")
     parser.add_argument("--sample", action="store_true", help="Send built-in sample YARA hits")
     parser.add_argument("--watch", nargs="*", default=[r"C:\Temp", r"C:\Users\Public"], help="Directories to watch")
     parser.add_argument("--max-mb", type=int, default=20, help="Skip files larger than this size (MB)")
     parser.add_argument("--interval", type=int, default=10, help="Poll interval in seconds")
+    parser.add_argument("--state-file", type=Path, help="Durable file deduplication state path")
     args = parser.parse_args()
 
     _load_dotenv_into_env()
@@ -119,6 +160,9 @@ def main() -> None:
     if not siem_key:
         raise SystemExit("SIEM_KEY is required (set in env or backend/.env)")
 
+    if args.max_mb < 1 or args.interval < 1:
+        raise SystemExit("--max-mb and --interval must be positive")
+
     if args.sample:
         events = [_to_cybercore_event(item["rule"], item["path"]) for item in SAMPLE_HITS]
         _post_to_cybercore(events, siem_host, siem_port, siem_key)
@@ -127,38 +171,26 @@ def main() -> None:
     rules_file = Path(__file__).resolve().parent / "yara" / "cybercore_evasion.yar"
     yara_bin = shutil.which("yara64") or shutil.which("yara")
     max_bytes = args.max_mb * 1024 * 1024
-    seen: dict[str, str] = {}
+    state_path = args.state_file or Path(
+        os.getenv(
+            "YARA_STATE_FILE",
+            Path(__file__).resolve().parent / "data" / "yara-state.json",
+        )
+    )
+    state = load_state(state_path)
+    seen = state.get("seen", {})
+    if not isinstance(seen, dict) or not all(
+        isinstance(key, str) and isinstance(value, str) for key, value in seen.items()
+    ):
+        raise RuntimeError(f"{state_path}: seen must be a string mapping")
 
     print(f"Watching {args.watch} (max {args.max_mb} MB, yara_cli={yara_bin or 'python-fallback'})")
     while True:
-        batch: list[dict] = []
-        for root in args.watch:
-            rpath = Path(root)
-            if not rpath.is_dir():
-                continue
-            for item in rpath.rglob("*"):
-                if not item.is_file():
-                    continue
-                try:
-                    size = item.stat().st_size
-                    if size == 0 or size > max_bytes:
-                        continue
-                    digest = hashlib.sha256(item.read_bytes()).hexdigest()
-                except OSError:
-                    continue
-                key = str(item)
-                if seen.get(key) == digest:
-                    continue
-                seen[key] = digest
-                hits = (
-                    _scan_with_yara_cli(yara_bin, rules_file, item)
-                    if yara_bin
-                    else _scan_fallback(item)
-                )
-                for rule_name in hits:
-                    batch.append(_to_cybercore_event(rule_name, key, digest))
+        batch, seen = _scan_paths(args.watch, max_bytes, rules_file, yara_bin, seen)
         if batch:
             _post_to_cybercore(batch, siem_host, siem_port, siem_key)
+        seen = dict(list(seen.items())[-10000:])
+        save_state(state_path, {**state, "seen": seen})
         time.sleep(args.interval)
 
 

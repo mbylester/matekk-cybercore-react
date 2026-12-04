@@ -12,6 +12,7 @@ falsepositives:
   - Authorized crawlers, browser requests, and administrative checks.
 tags:
   - attack.t1594
+  - attack.reconnaissance
 level: medium
 logsource:
   product: generic
@@ -40,7 +41,7 @@ tuning:
   - Requires normalized web access events with source_type web_server and fields SourceIp and URL.
 known_evasions:
   - Slow crawls, alternate paths, and distributed requests may not meet the event-count threshold.
-confidence_rationale: Low confidence because public-page requests are common and path diversity is not measured by this correlation.
 test_events:
   positive: recon.5205.positive
   negative: recon.5205.negative
+confidence_rationale: Low confidence because public-page requests are common and path diversity is not measured by this correlation.

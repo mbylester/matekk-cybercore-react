@@ -6,7 +6,8 @@
     - EventID 6416 (Audit PNP Activity) for T1025
 #>
 param(
-    [string[]]$AuditPaths = @("$env:SystemDrive\Users")
+    [string[]]$AuditPaths = @("$env:SystemDrive\Users"),
+    [switch]$EnableWindowsFilteringPlatform
 )
 
 $ErrorActionPreference = "Stop"
@@ -16,6 +17,11 @@ auditpol /set /subcategory:"File System" /success:enable /failure:enable | Out-N
 auditpol /set /subcategory:"Removable Storage" /success:enable /failure:enable | Out-Null
 auditpol /set /subcategory:"Detailed File Share" /success:enable /failure:enable | Out-Null
 auditpol /set /subcategory:"PNP Activity" /success:enable | Out-Null
+if ($EnableWindowsFilteringPlatform) {
+    auditpol /set /subcategory:"Filtering Platform Packet Drop" /success:enable /failure:enable | Out-Null
+    auditpol /set /subcategory:"Filtering Platform Connection" /success:enable /failure:enable | Out-Null
+    Write-Host "Windows Filtering Platform auditing enabled (EventIDs 5152, 5157)."
+}
 
 foreach ($targetPath in $AuditPaths) {
     if (-not (Test-Path -LiteralPath $targetPath)) {

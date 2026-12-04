@@ -1,3 +1,4 @@
+import ipaddress
 import re
 import time
 from datetime import datetime, timezone
@@ -5,18 +6,25 @@ from typing import Any
 
 from .source_parsers import (
     parse_firewall_record,
+    parse_suricata_record,
     parse_syslog_record,
     parse_web_access_record,
+    parse_zeek_record,
 )
 
 SYSMON_FIELD_PATTERN = re.compile(r"^([^:\r\n]+):[ \t]*(.*)$", re.MULTILINE)
-NORMALIZER_VERSION = "1.1.0"
+NORMALIZER_VERSION = "1.2.0"
 STRUCTURED_EVENT_METADATA = {
     "source", "source_type", "event_time", "ts", "timestamp", "time",
     "log", "message", "hostname", "host", "event_id", "EventID",
     "user", "User", "src_ip", "source_ip", "SourceIp", "dst_ip",
-    "destination_ip", "DestinationIp", "action", "fields", "parser_name",
-    "parser_version", "raw_event",
+    "destination_ip", "DestinationIp", "host_ip", "action", "fields", "parser_name",
+    "parser_version", "raw_event", "alert_eligible", "firewall_action_class",
+}
+
+
+_WIN_GROUP_MEMBER_EVENTS = {
+    "4728", "4729", "4732", "4733", "4746", "4747", "4751", "4752", "4756", "4757", "4761", "4762",
 }
 
 
@@ -24,7 +32,49 @@ def parse_sysmon_message(message: str) -> dict[str, str]:
     """Parse Sysmon's ``Key: Value`` message block into fields."""
     if not message:
         return {}
-    return {key: value.strip() for key, value in SYSMON_FIELD_PATTERN.findall(message)}
+    return {
+        key.strip(): value.strip() for key, value in SYSMON_FIELD_PATTERN.findall(message)
+    }
+
+
+def _extract_windows_group_fields(message: str) -> dict[str, str]:
+    """Extract Member/Group fields from Windows Security group membership events.
+
+    These messages repeat keys like Security ID and Account Name across Subject,
+    Member, and Group sections; flat parsing keeps the last value and loses
+    TargetSid/MemberName needed by detections.
+    """
+    section_pattern = re.compile(
+        r"^(Member|Group|New Group):\s*$\n(?P<body>(?:^[ \t].*$\n?)*)",
+        re.MULTILINE,
+    )
+    fields: dict[str, str] = {}
+    for match in section_pattern.finditer(message or ""):
+        section = match.group(1)
+        body = match.group("body")
+        section_fields = {
+            key.strip(): value.strip()
+            for key, value in SYSMON_FIELD_PATTERN.findall(body)
+        }
+        if section == "Member":
+            member_name = _first_value(
+                section_fields.get("Account Name"), section_fields.get("Security ID")
+            )
+            if str(member_name or "").strip() in {"", "-"}:
+                member_name = section_fields.get("Security ID")
+            if member_name and str(member_name).strip() not in {"", "-"}:
+                fields["MemberName"] = str(member_name).strip()
+            member_sid = section_fields.get("Security ID")
+            if member_sid and str(member_sid).strip() not in {"", "-"}:
+                fields["MemberSid"] = str(member_sid).strip()
+        elif section in {"Group", "New Group"}:
+            target_sid = section_fields.get("Security ID")
+            if target_sid and target_sid != "-":
+                fields["TargetSid"] = str(target_sid)
+            group_name = section_fields.get("Group Name")
+            if group_name and group_name != "-":
+                fields["TargetUserName"] = str(group_name)
+    return fields
 
 
 def _first_value(*values: Any) -> Any:
@@ -48,6 +98,7 @@ def _canonicalize_event_fields(fields: dict[str, Any]) -> dict[str, Any]:
         "logon type": "LogonType",
         "ipaddress": "IpAddress",
         "source network address": "IpAddress",
+        "source ip address": "SourceIp",
         "sourceip": "SourceIp",
         "source ip": "SourceIp",
         "source-ip": "SourceIp",
@@ -70,7 +121,33 @@ def _canonicalize_event_fields(fields: dict[str, Any]) -> dict[str, Any]:
         "remoteaddress": "SourceIp",
         "remote address": "SourceIp",
         "remote-address": "SourceIp",
+        "source address": "SourceIp",
+        "destinationip": "DestinationIp",
+        "destinationaddress": "DestinationIp",
+        "destination address": "DestinationIp",
+        "destination ip": "DestinationIp",
+        "destination-ip": "DestinationIp",
+        "destination-address": "DestinationIp",
+        "destinationnetworkaddress": "DestinationIp",
+        "destaddress": "DestinationIp",
+        "dest address": "DestinationIp",
+        "dest_ip": "DestinationIp",
+        "dest-ip": "DestinationIp",
+        "targetip": "DestinationIp",
+        "target ip": "DestinationIp",
+        "destinationport": "DestinationPort",
+        "destination port": "DestinationPort",
+        "destport": "DestinationPort",
+        "dest port": "DestinationPort",
+        "sourceport": "SourcePort",
+        "source port": "SourcePort",
+        "application name": "Application",
+        "process id": "ProcessId",
         "targetusername": "TargetUserName",
+        # Windows Security messages (e.g. 4720/4624) expose the account as
+        # "Account Name" in the rendered message rather than "TargetUserName".
+        "account name": "TargetUserName",
+        "sam account name": "TargetUserName",
         "target sid": "TargetSid",
         "targetgroupsid": "TargetGroupSID",
         "newprocessname": "Image",
@@ -94,7 +171,8 @@ def _platform(rec: dict[str, Any], channel: Any) -> str | None:
     if source_type in {
         "web_server", "web-server", "apache", "nginx", "http_access",
         "dns", "email", "firewall", "fw", "windows_firewall",
-        "network_inventory",
+        "network_inventory", "suricata", "suricata_alert", "suricata_flow",
+        "zeek", "yara", "aws_cloudtrail", "m365_audit",
     }:
         return "generic"
     if rec.get("class_uid") == 3002:
@@ -119,6 +197,33 @@ def _normalize_timestamp(value: Any) -> float:
                 parsed = parsed.replace(tzinfo=timezone.utc)
             return parsed.timestamp()
     return float(value)
+
+
+def _firewall_action_class(value: Any) -> str:
+    action = str(value or "").strip().casefold()
+    if action in {"allow", "allowed", "accept", "accepted", "permit", "permitted"}:
+        return "allowed"
+    if action in {"block", "blocked", "deny", "denied", "drop", "dropped", "reject", "rejected"}:
+        return "blocked"
+    return "unknown"
+
+
+def _non_unicast_or_loopback(value: Any) -> bool:
+    if value in (None, ""):
+        return False
+    try:
+        address = ipaddress.ip_address(str(value).strip())
+    except ValueError:
+        return False
+    mapped = getattr(address, "ipv4_mapped", None)
+    if mapped is not None:
+        address = mapped
+    return (
+        address.is_loopback
+        or address.is_unspecified
+        or address.is_multicast
+        or str(address) == "255.255.255.255"
+    )
 
 
 def _normalized_record(
@@ -185,6 +290,10 @@ def _normalized_record(
             _first_value(rec.get("level"), rec.get("Level"), fields.get("Level")) or ""
         ),
         "hostname": _first_value(hostname, rec.get("hostname"), rec.get("host")),
+        "host_ip": _first_value(
+            rec.get("host_ip"), rec.get("hostIp"), rec.get("agent_ip"),
+            rec.get("local_ip"), fields.get("HostIp"), fields.get("HostIP"),
+        ),
         "event_id": str(event_id) if event_id is not None else None,
         "channel": channel,
         "platform": platform,
@@ -229,6 +338,7 @@ def _normalized_record(
             fields.get("RemoteIp"),
             fields.get("RemoteAddress"),
             rec.get("src_ip"),
+            fields.get("src_ip"), fields.get("source_ip"),
             rec.get("source_ip"),
             rec.get("SourceIp"),
             rec.get("source_ip_address"),
@@ -248,7 +358,10 @@ def _normalized_record(
         ),
         "dst_ip": _first_value(
             fields.get("DestinationIp"), fields.get("DestinationAddress"),
+            fields.get("DestinationNetworkAddress"), fields.get("dst_ip"),
+            fields.get("destination_ip"), fields.get("dest_ip"), fields.get("TargetIp"),
             rec.get("dst_ip"), rec.get("destination_ip"), rec.get("DestinationIp"),
+            rec.get("destination_address"), rec.get("target_ip"),
         ),
         "action": _first_value(event_fields.get("action"), rec.get("action")),
         "parser_name": parser_name,
@@ -256,6 +369,18 @@ def _normalized_record(
         "raw_event": dict(raw_payload),
     }
     normalized.update(event_fields)
+    dns = rec.get("dns")
+    if isinstance(dns, dict) and str(dns.get("type") or "").casefold() == "response":
+        normalized["alert_eligible"] = False
+    if source_type == "firewall":
+        normalized["firewall_action_class"] = _firewall_action_class(
+            normalized.get("action")
+        )
+    if source_type == "firewall" or str(event_id or "") in {"5156", "5157"}:
+        normalized["alert_eligible"] = not (
+            _non_unicast_or_loopback(normalized.get("src_ip"))
+            or _non_unicast_or_loopback(normalized.get("dst_ip"))
+        )
     return normalized
 
 
@@ -289,6 +414,15 @@ def normalize_event(
     if "EventData" in rec:
         fields["EventData"] = rec["EventData"]
     event_id_text = str(event_id) if event_id is not None else ""
+    if event_id_text in _WIN_GROUP_MEMBER_EVENTS:
+        for key, value in _extract_windows_group_fields(message).items():
+            fields[key] = value
+    if event_id_text in {"5152", "5157"}:
+        direction = str(fields.get("Direction") or "").strip().casefold()
+        if direction in {"%%14592", "inbound", "receive", "received"}:
+            fields["Direction"] = "RECEIVE"
+        elif direction in {"%%14593", "outbound", "send", "sent"}:
+            fields["Direction"] = "SEND"
 
     # Sysmon Event ID 1: Process Create.
     if event_id_text == "1":
@@ -340,6 +474,10 @@ def normalize_event(
 
     # Preserve structured records from the optional FIM/process JSONL inputs.
     input_source = str(_first_value(rec.get("source_type"), rec.get("source")) or "").lower()
+    if not input_source and str(rec.get("event_type") or "").casefold() in {
+        "alert", "flow", "dns"
+    } and any(key in rec for key in ("alert", "dns", "flow", "src_ip", "dest_ip")):
+        input_source = "suricata"
 
     if input_source in {"syslog", "rfc3164", "rfc5424"}:
         parsed = parse_syslog_record(rec, message)
@@ -350,6 +488,38 @@ def normalize_event(
             parser_name=parsed.pop("parser_name"),
             hostname=_first_value(hostname, parsed.pop("hostname", None)),
             event_id=_first_value(event_id, parsed.pop("syslog_message_id", None)),
+            message=str(parsed.pop("message", message)),
+            event_time_override=parsed.pop("event_time", None),
+            raw_payload=raw_payload,
+            fields=parsed,
+            **parsed,
+        )
+
+    if input_source in {"suricata", "suricata_alert", "suricata_flow"}:
+        parsed = parse_suricata_record(rec, message)
+        return _normalized_record(
+            rec,
+            source="log",
+            source_type=parsed.pop("source_type", "suricata"),
+            parser_name=parsed.pop("parser_name"),
+            hostname=_first_value(hostname, parsed.pop("hostname", None)),
+            event_id=event_id,
+            message=str(parsed.pop("message", message)),
+            event_time_override=parsed.pop("event_time", None),
+            raw_payload=raw_payload,
+            fields=parsed,
+            **parsed,
+        )
+
+    if input_source == "zeek":
+        parsed = parse_zeek_record(rec, message)
+        return _normalized_record(
+            rec,
+            source="log",
+            source_type=parsed.pop("source_type", "zeek"),
+            parser_name=parsed.pop("parser_name"),
+            hostname=_first_value(hostname, parsed.pop("hostname", None)),
+            event_id=event_id,
             message=str(parsed.pop("message", message)),
             event_time_override=parsed.pop("event_time", None),
             raw_payload=raw_payload,
@@ -420,8 +590,11 @@ def normalize_event(
     # Everything else is retained as a generic event-log record.
     generic_source = "process" if event_id_text == "4688" else source or "log"
     generic_source_type = rec.get("source_type")
+    if event_id_text in {"5152", "5157"} and generic_source_type is None:
+        generic_source_type = "firewall"
     if source in (None, "log") and generic_source_type in {
-        "dns", "email", "network_inventory"
+        "dns", "email", "firewall", "network_inventory", "suricata", "suricata_alert",
+        "suricata_flow", "zeek", "yara", "aws_cloudtrail", "m365_audit",
     }:
         generic_source_type = str(generic_source_type)
     else:

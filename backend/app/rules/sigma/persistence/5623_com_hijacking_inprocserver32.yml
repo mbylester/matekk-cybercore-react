@@ -1,0 +1,45 @@
+title: Per-user COM InprocServer32 registry hijacking
+id: 56230000-0000-4000-8000-000000005623
+rule_id: 5623
+description: Detects Sysmon registry SetValue events modifying per-user Software\Classes\CLSID InprocServer32 keys used for COM hijacking persistence.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1546/015/
+falsepositives:
+  - Per-user software installers registering user-scoped COM add-ins.
+tags:
+  - attack.t1546.015
+  - attack.persistence
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection_clsid:
+    EventID: '13'
+    TargetObject|contains: \Software\Classes\CLSID\
+  selection_inproc:
+    TargetObject|contains: \InprocServer32\
+  condition: selection_clsid and selection_inproc
+mitre:
+  id: T1546.015
+  name: Component Object Model Hijacking
+required_fields:
+  - EventID
+  - TargetObject
+severity_rationale:
+  - Per-user HKCU CLSID entries override HKLM COM registrations without admin rights, enabling stealthy persistence and DLL loading.
+benign_explanations:
+  - Per-user application installation such as OneDrive or Teams add-ins.
+tuning:
+  - Baseline known signed per-user COM server DLL paths.
+known_evasions:
+  - TreatAs CLSID redirection or LocalServer32 COM hijacking.
+test_events:
+  positive: phase3.5623.positive
+  negative: phase3.5623.negative
+confidence_rationale: 'High confidence: per-user InprocServer32 overrides are a primary user-land persistence mechanism.'

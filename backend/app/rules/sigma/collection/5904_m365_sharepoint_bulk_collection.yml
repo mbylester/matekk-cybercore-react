@@ -1,0 +1,45 @@
+title: M365 SharePoint or OneDrive File Download Collection
+id: 59040000-0000-4000-8000-000000005904
+rule_id: 5904
+description: Detects M365 SharePoint FileSyncDownloadedFull or FileDownloaded audit events targeting sensitive repositories.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1213/002/
+falsepositives:
+  - Normal employee SharePoint document downloads or OneDrive syncs.
+tags:
+  - attack.t1213.002
+  - attack.collection
+level: medium
+logsource:
+  product: generic
+  service: m365_audit
+  category: audit
+detection:
+  selection_sp:
+    log|contains: SharePoint
+  selection_dl:
+    log|contains:
+      - FileSyncDownloadedFull
+      - FileDownloaded
+  condition: selection_sp and selection_dl
+mitre:
+  id: T1213.002
+  name: Sharepoint
+required_fields:
+  - log
+severity_rationale:
+  - Bulk SharePoint/OneDrive downloads from compromised accounts indicate sensitive repository collection.
+benign_explanations:
+  - Routine employee document access.
+tuning:
+  - Scope to sensitive SharePoint sites or anomalous source IPs.
+known_evasions:
+  - Viewing files in-browser without triggering FileDownloaded.
+test_events:
+  positive: phase3.5904.positive
+  negative: phase3.5904.negative
+confidence_rationale: 'Medium precision: SharePoint FileSyncDownloadedFull events should be correlated with anomalous sign-ins.'

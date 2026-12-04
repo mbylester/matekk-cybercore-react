@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
+import html
+import json
 import re
 from datetime import datetime, timezone
 from typing import Any
+from urllib.parse import unquote_plus
 
 _RFC5424 = re.compile(
     r"^<(?P<pri>\d{1,3})>1\s+(?P<ts>\S+)\s+(?P<host>\S+)\s+"
@@ -179,6 +184,141 @@ def _windows_firewall_time(date: Any, time: Any) -> float | None:
         return None
 
 
+def parse_suricata_record(record: dict[str, Any], message: str) -> dict[str, Any]:
+    """Normalize Suricata EVE JSON and records already flattened by the Lua filter."""
+    fields = _record_fields(record)
+    event_data = record.get("EventData")
+    if isinstance(event_data, dict):
+        fields.update(_record_fields(event_data))
+    alert = record.get("alert") if isinstance(record.get("alert"), dict) else {}
+    dns = record.get("dns") if isinstance(record.get("dns"), dict) else {}
+    flow = record.get("flow") if isinstance(record.get("flow"), dict) else {}
+    event_type = str(_pick(fields, "event_type", "EventType") or "").casefold()
+    declared_source_type = str(_pick(fields, "source_type") or "").casefold()
+    if declared_source_type in {"suricata_alert", "suricata_flow"}:
+        event_type = declared_source_type.removeprefix("suricata_")
+    elif event_type == "alert" or _pick(fields, "AlertSignature", "alert_signature"):
+        event_type = "alert"
+    elif event_type == "flow" or _pick(fields, "FlowState", "flow_state"):
+        event_type = "flow"
+    elif event_type == "dns" or _pick(fields, "DNSQuery", "dns_query"):
+        event_type = "dns"
+    source_type = {
+        "alert": "suricata_alert",
+        "flow": "suricata_flow",
+        "dns": "dns",
+    }.get(event_type, "suricata")
+    src_ip = _pick(
+        fields, "src_ip", "source_ip", "SourceIp", "src_ip_orig", "id.orig_h"
+    )
+    dst_ip = _pick(
+        fields, "dst_ip", "dest_ip", "destination_ip", "DestinationIp", "dest_ip_resp", "id.resp_h"
+    )
+    src_port = _int_or_none(
+        _pick(fields, "src_port", "source_port", "SourcePort", "id.orig_p")
+    )
+    dst_port = _int_or_none(
+        _pick(fields, "dst_port", "dest_port", "destination_port", "DestinationPort", "id.resp_p")
+    )
+    signature = _pick(
+        fields, "AlertSignature", "alert_signature", "signature"
+    ) or alert.get("signature")
+    category = _pick(
+        fields, "AlertCategory", "alert_category", "category"
+    ) or alert.get("category")
+    action = _pick(
+        fields, "AlertAction", "alert_action", "action"
+    ) or alert.get("action")
+    query = _pick(fields, "DNSQuery", "dns_query", "query") or dns.get("query")
+    values = {
+        "message": signature or message or f"suricata {event_type or 'event'}",
+        "event_time": _pick(fields, "timestamp", "event_time", "ts"),
+        "hostname": _pick(fields, "hostname", "host"),
+        "source_type": source_type,
+        "parser_name": "suricata_eve",
+        "event_type": event_type or None,
+        "SourceIp": src_ip,
+        "DestinationIp": dst_ip,
+        "SourcePort": src_port,
+        "DestinationPort": dst_port,
+        "Protocol": _pick(fields, "Protocol", "protocol", "proto"),
+        "AlertSignature": signature,
+        "AlertCategory": category,
+        "AlertSeverity": _pick(fields, "AlertSeverity", "alert_severity", "severity") or alert.get("severity"),
+        "AlertAction": action,
+        "AlertSignatureId": _pick(fields, "AlertSignatureId", "signature_id") or alert.get("signature_id"),
+        "DNSQuery": query,
+        "DNSQueryType": _pick(fields, "DNSQueryType", "qtype_name", "rrname") or dns.get("qtype_name"),
+        "DNSAnswer": _pick(fields, "DNSAnswer", "answers", "answer") or dns.get("answers"),
+        "FlowState": _pick(fields, "FlowState", "flow_state", "state") or flow.get("state"),
+        "FlowReason": _pick(fields, "FlowReason", "flow_reason", "reason") or flow.get("reason"),
+        "src_ip": src_ip,
+        "dst_ip": dst_ip,
+        "src_port": src_port,
+        "dst_port": dst_port,
+        "protocol": _pick(fields, "protocol", "proto"),
+        "action": action,
+        "alert_signature": signature,
+        "alert_category": category,
+        "level": _pick(fields, "level") or ("warning" if event_type == "alert" else "info"),
+    }
+    return {key: value for key, value in values.items() if value not in (None, "")}
+
+
+def parse_zeek_record(record: dict[str, Any], message: str) -> dict[str, Any]:
+    """Normalize Zeek JSON logs while retaining protocol-specific fields."""
+    fields = _record_fields(record)
+    service = _pick(fields, "service", "proto") or "network"
+    src_ip = _pick(fields, "id.orig_h", "src_ip", "source_ip")
+    dst_ip = _pick(fields, "id.resp_h", "dst_ip", "destination_ip")
+    src_port = _int_or_none(_pick(fields, "id.orig_p", "src_port", "source_port"))
+    dst_port = _int_or_none(_pick(fields, "id.resp_p", "dst_port", "destination_port"))
+    raw = json.dumps(record, separators=(",", ":"), default=str)
+    summary = message if message.casefold().startswith("zeek ") else f"zeek {service} raw={raw}"
+    values = {
+        "message": summary,
+        "event_time": _pick(fields, "ts", "timestamp", "event_time"),
+        "hostname": _pick(fields, "hostname", "host"),
+        "source_type": "zeek",
+        "parser_name": "zeek_json",
+        "service": service,
+        "SourceIp": src_ip,
+        "DestinationIp": dst_ip,
+        "SourcePort": src_port,
+        "DestinationPort": dst_port,
+        "Protocol": _pick(fields, "proto", "protocol"),
+        "DNSQuery": _pick(fields, "query"),
+        "DNSQueryType": _pick(fields, "qtype_name", "qtype"),
+        "DNSAnswer": _pick(fields, "answers"),
+        "HTTPHost": _pick(fields, "host"),
+        "URL": _pick(fields, "uri"),
+        "HTTPMethod": _pick(fields, "method"),
+        "HTTPStatus": _int_or_none(_pick(fields, "status_code", "status")),
+        "UserAgent": _pick(fields, "user_agent"),
+        "ServerName": _pick(fields, "server_name"),
+        "JA3": _pick(fields, "ja3"),
+        "JA3S": _pick(fields, "ja3s"),
+        "TLSCipher": _pick(fields, "cipher"),
+        "TLSVersion": _pick(fields, "version"),
+        "CertValidationStatus": _pick(fields, "validation_status"),
+        "CertSubject": _pick(fields, "subject"),
+        "ConnectionState": _pick(fields, "conn_state", "state"),
+        "OrigBytes": _int_or_none(_pick(fields, "orig_bytes")),
+        "RespBytes": _int_or_none(_pick(fields, "resp_bytes")),
+        "src_ip": src_ip,
+        "dst_ip": dst_ip,
+        "src_port": src_port,
+        "dst_port": dst_port,
+        "protocol": _pick(fields, "proto", "protocol"),
+        "server_name": _pick(fields, "server_name"),
+        "ja3": _pick(fields, "ja3"),
+        "ja3s": _pick(fields, "ja3s"),
+        "validation_status": _pick(fields, "validation_status"),
+        "level": "info",
+    }
+    return {key: value for key, value in values.items() if value not in (None, "")}
+
+
 def parse_firewall_record(record: dict[str, Any], message: str) -> dict[str, Any]:
     """Parse common firewall JSON/key-value records and Windows W3C rows."""
     fields = _record_fields(record)
@@ -251,6 +391,12 @@ def parse_firewall_record(record: dict[str, Any], message: str) -> dict[str, Any
             _pick(fields, "dst_port", "destination_port", "dst-port", "destPort", "dpt")
         ),
         "protocol": _pick(fields, "protocol", "proto"),
+        "alert_signature": _pick(
+            fields, "alertsignature", "alert_signature", "signature"
+        ),
+        "alert_category": _pick(
+            fields, "alertcategory", "alert_category", "category"
+        ),
         "action": action,
         "direction": direction,
         "path": _pick(fields, "path"),
@@ -277,6 +423,124 @@ def _parse_request(value: Any) -> tuple[str | None, str | None, str | None]:
     if len(parts) == 2:
         return parts[0], parts[1], None
     return None, None, None
+
+
+_UNICODE_ESCAPE = re.compile(r"\\(?:u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|U[0-9a-fA-F]{8})")
+_BASE64_CANDIDATE = re.compile(r"[A-Za-z0-9+/]{8,}={0,2}")
+# Embedded base64 must be long enough to avoid treating ordinary field names
+# such as "username" or "password" as encoded payloads.
+_BASE64_EMBEDDED = re.compile(
+    r"(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{12,}={0,2}(?![A-Za-z0-9+/])"
+)
+_HEX_CANDIDATE = re.compile(r"[0-9a-fA-F]+")
+_HEX_EMBEDDED = re.compile(r"(?<![0-9a-fA-F])(?:0x)?[0-9a-fA-F]{8,}(?![0-9a-fA-F])")
+_MAX_DECODED_VARIANTS = 24
+
+
+def _printable(text: str) -> bool:
+    if not text:
+        return False
+    readable = sum(char.isprintable() or char in "\r\n\t" for char in text)
+    return readable / len(text) >= 0.85
+
+
+def _decode_unicode_escapes(text: str) -> str:
+    def replace(match: re.Match[str]) -> str:
+        digits = match.group(0)[2:]
+        try:
+            return chr(int(digits, 16))
+        except (ValueError, OverflowError):
+            return match.group(0)
+
+    return _UNICODE_ESCAPE.sub(replace, text)
+
+
+def _decode_base64(text: str) -> str | None:
+    candidate = text.strip()
+    if not _BASE64_CANDIDATE.fullmatch(candidate):
+        return None
+    try:
+        decoded = base64.b64decode(candidate, validate=True).decode(
+            "utf-8", errors="ignore"
+        )
+    except (binascii.Error, ValueError):
+        return None
+    return decoded if _printable(decoded) else None
+
+
+def _decode_hex(text: str) -> str | None:
+    candidate = text.strip()
+    if candidate.lower().startswith("0x"):
+        candidate = candidate[2:]
+    if (
+        len(candidate) < 8
+        or len(candidate) % 2
+        or not _HEX_CANDIDATE.fullmatch(candidate)
+    ):
+        return None
+    try:
+        decoded = bytes.fromhex(candidate).decode("utf-8", errors="ignore")
+    except ValueError:
+        return None
+    return decoded if _printable(decoded) else None
+
+
+def _embedded_decodes(
+    text: str, pattern: re.Pattern[str], decoder: Any
+) -> list[str]:
+    """Decode embedded encoded tokens without decoding the whole string."""
+    decoded: list[str] = []
+    for match in pattern.finditer(text):
+        candidate = decoder(match.group(0))
+        if candidate and candidate not in decoded:
+            decoded.append(candidate)
+    return decoded
+
+
+def _decoded_variants(value: Any, *, rounds: int = 4) -> list[str]:
+    """Produce raw plus URL/HTML/unicode/base64/hex decoded variants."""
+    if value in (None, ""):
+        return []
+    original = str(value)
+    variants = [original]
+    seen = {original}
+    frontier = [original]
+    for _ in range(rounds):
+        next_frontier: list[str] = []
+        for current in frontier:
+            candidates = [
+                unquote_plus(current),
+                html.unescape(current),
+                _decode_unicode_escapes(current),
+            ]
+            for decoder in (_decode_base64, _decode_hex):
+                whole = decoder(current)
+                if whole:
+                    candidates.append(whole)
+            candidates.extend(_embedded_decodes(current, _BASE64_EMBEDDED, _decode_base64))
+            candidates.extend(_embedded_decodes(current, _HEX_EMBEDDED, _decode_hex))
+            for candidate in candidates:
+                if not candidate or candidate in seen:
+                    continue
+                seen.add(candidate)
+                variants.append(candidate)
+                next_frontier.append(candidate)
+                if len(variants) >= _MAX_DECODED_VARIANTS:
+                    return variants
+        frontier = next_frontier
+        if not frontier:
+            break
+    return variants
+
+
+def _normalized_evidence(*values: Any) -> str | None:
+    """Combine raw and decoded request strings for pattern matching."""
+    parts: list[str] = []
+    for value in values:
+        for variant in _decoded_variants(value):
+            if variant not in parts:
+                parts.append(variant)
+    return " || ".join(parts) if parts else None
 
 
 def parse_web_access_record(record: dict[str, Any], message: str) -> dict[str, Any]:
@@ -315,6 +579,15 @@ def parse_web_access_record(record: dict[str, Any], message: str) -> dict[str, A
     byte_count = _int_or_none(
         _pick(fields, "bytes", "body_bytes", "bytes_sent", "sc-bytes")
     )
+    body_raw = _pick(
+        fields,
+        "request_body",
+        "form_data",
+        "http_request_body",
+        "HttpRequestBody",
+        "body",
+    )
+    cookie_raw = _pick(fields, "cookie", "cookies", "cookie_header")
     values = {
         "message": message or str(_pick(fields, "message") or record),
         "event_time": timestamp,
@@ -328,6 +601,11 @@ def parse_web_access_record(record: dict[str, Any], message: str) -> dict[str, A
         "bytes_out": byte_count,
         "referer": _pick(fields, "referer", "cs(Referer)", "cs-referer"),
         "user_agent": _pick(fields, "user_agent", "cs(User-Agent)", "cs-user-agent"),
+        "HttpRequestBody": body_raw,
+        "HttpRequestBodyNormalized": _normalized_evidence(body_raw),
+        "Cookie": cookie_raw,
+        "CookieNormalized": _normalized_evidence(cookie_raw),
+        "URLNormalized": _normalized_evidence(uri),
         "level": "error" if status is not None and status >= 500 else "warning" if status is not None and status >= 400 else "info",
         "parser_name": parser_name,
     }

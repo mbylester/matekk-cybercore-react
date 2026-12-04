@@ -1,0 +1,68 @@
+title: Office execution followed by download and scheduled task
+id: 00000000-0000-4000-8000-000000009201
+rule_id: 9201
+description: Correlates Office child execution, PowerShell download/execute, and task creation on one host.
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - MATEKK CyberCore curated detection catalog
+falsepositives:
+  - Administrative automation can produce the same observable behavior.
+tags:
+  - attack.t1059.001
+  - attack.t1053.005
+  - attack.execution
+level: critical
+severity_override: 13
+logsource:
+  product: windows
+  service: security
+  category: process_creation
+detection:
+  selection:
+    log|re: .
+  condition: selection
+mitre:
+  id: T1059.001
+  name: PowerShell
+required_fields:
+  - Channel
+  - CommandLine
+  - EventID
+  - Image
+  - ParentCommandLine
+  - ParentImage
+  - ParentProcessGuid
+  - ParentProcessId
+  - ProcessGuid
+  - ProcessId
+  - ScriptBlockText
+  - SubjectUserName
+  - TaskContent
+  - TaskName
+  - User
+severity_rationale:
+  - Numeric severity 13 is preserved from yaml-correlation-9201.
+benign_explanations:
+  - Approved administrative or maintenance activity can resemble this behavior.
+tuning:
+  - Baseline approved automation and tune allowlists per source identity.
+known_evasions:
+  - Attackers can avoid the observable behavior or use an alternate telemetry source.
+confidence_rationale:
+  - Confidence reflects the preserved source behavior and normalized event context.
+runtime:
+  type: sequence
+  converted_from: yaml_correlation
+  source_id: yaml-correlation-9201
+  mitre:
+    - T1059.001
+    - T1053.005
+  stages:
+    - 4101
+    - 4102
+    - 4305
+  within_seconds: 600
+  group_by: hostname

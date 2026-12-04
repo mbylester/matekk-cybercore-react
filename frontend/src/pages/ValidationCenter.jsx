@@ -24,7 +24,9 @@ import {
   Tooltip,
   Typography
 } from "@mui/material";
+import { useSearchParams } from "react-router-dom";
 import AddIcon from "@mui/icons-material/AddRounded";
+import NetworkCheckIcon from "@mui/icons-material/NetworkCheckRounded";
 import RefreshIcon from "@mui/icons-material/RefreshRounded";
 import VerifiedIcon from "@mui/icons-material/VerifiedOutlined";
 import Layout from "../components/Layout.jsx";
@@ -148,6 +150,11 @@ function MetricTable({ title, rows, type }) {
 }
 
 export default function ValidationCenter({ onOpenPalette }) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedRunId = searchParams.get("run");
+  const validRequestedRunId = /^[1-9]\d*$/.test(requestedRunId || "")
+    ? requestedRunId
+    : "";
   const { connected } = useLiveConnection();
   const isAdmin = getIdentity().roles.some(role => role.toLowerCase() === "admin");
   const [runs, setRuns] = useState([]);
@@ -168,6 +175,9 @@ export default function ValidationCenter({ onOpenPalette }) {
   const [verifyForm, setVerifyForm] = useState(EMPTY_VERIFY_FORM);
   const [verifyError, setVerifyError] = useState("");
   const [verifying, setVerifying] = useState(false);
+  const [pipelineCheck, setPipelineCheck] = useState(null);
+  const [pipelineCheckError, setPipelineCheckError] = useState("");
+  const [checkingPipeline, setCheckingPipeline] = useState(false);
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
@@ -180,11 +190,11 @@ export default function ValidationCenter({ onOpenPalette }) {
     if (runsResult.status === "fulfilled") {
       const nextRuns = Array.isArray(runsResult.value) ? runsResult.value : [];
       setRuns(nextRuns);
-      setSelectedRunId(current => (
-        nextRuns.some(run => String(run.id) === current)
-          ? current
-          : nextRuns[0] ? String(nextRuns[0].id) : ""
-      ));
+      setSelectedRunId(current => {
+        if (validRequestedRunId) return validRequestedRunId;
+        if (nextRuns.some(run => String(run.id) === current)) return current;
+        return nextRuns[0] ? String(nextRuns[0].id) : "";
+      });
     } else {
       failures.push("Evaluation runs could not be loaded.");
     }
@@ -198,7 +208,7 @@ export default function ValidationCenter({ onOpenPalette }) {
     setPageError(failures.join(" "));
     setLoading(false);
     setRefreshing(false);
-  }, []);
+  }, [validRequestedRunId]);
 
   useEffect(() => {
     refresh();
@@ -215,7 +225,14 @@ export default function ValidationCenter({ onOpenPalette }) {
     setDetailError("");
     api.detectionEvaluation(selectedRunId)
       .then(result => {
-        if (active) setSelectedRun(result);
+        if (active) {
+          setSelectedRun(result);
+          setRuns(current => (
+            current.some(run => String(run.id) === String(result.id))
+              ? current
+              : [result, ...current]
+          ));
+        }
       })
       .catch(() => {
         if (active) {
@@ -228,6 +245,14 @@ export default function ValidationCenter({ onOpenPalette }) {
       });
     return () => { active = false; };
   }, [selectedRunId]);
+
+  function selectRun(runId) {
+    const selected = String(runId);
+    setSelectedRunId(selected);
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set("run", selected);
+    setSearchParams(nextParams, { replace: true });
+  }
 
   const report = selectedRun?.report || {};
   const summary = coverage?.summary || {};
@@ -339,6 +364,19 @@ export default function ValidationCenter({ onOpenPalette }) {
     setVerifyDialogOpen(true);
   }
 
+  async function runPipelineCheck() {
+    setCheckingPipeline(true);
+    setPipelineCheck(null);
+    setPipelineCheckError("");
+    try {
+      setPipelineCheck(await api.runDetectionPipelineValidation());
+    } catch (error) {
+      setPipelineCheckError(error.message || "The live pipeline check could not be started.");
+    } finally {
+      setCheckingPipeline(false);
+    }
+  }
+
   return (
     <Layout
       title="Detection Validation"
@@ -370,6 +408,61 @@ export default function ValidationCenter({ onOpenPalette }) {
           Synthetic records cannot be used to verify ATT&amp;CK techniques.
         </Alert>
 
+        <Panel source="live" title="Live Fluent Bit pipeline check" meta="One isolated synthetic event">
+          <Stack gap={1.25}>
+            <Alert severity="warning" sx={{ py: 0.15 }}>
+              Sends a marked test event through the private Fluent Bit intake and checks for the resulting alert.
+              It uses documentation-only TEST-NET IPs, creates no outside network traffic, and cannot verify real-world efficacy.
+            </Alert>
+            <Box>
+              <Button
+                variant="contained"
+                size="small"
+                disabled={checkingPipeline}
+                onClick={runPipelineCheck}
+                startIcon={checkingPipeline ? <CircularProgress size={15} color="inherit" /> : <NetworkCheckIcon />}
+              >
+                {checkingPipeline ? "Checking collector to alert path…" : "Run end-to-end check"}
+              </Button>
+            </Box>
+            {pipelineCheckError && <Alert severity="error">{pipelineCheckError}</Alert>}
+            {pipelineCheck && (
+              <Box sx={{ p: 1.4, border: `1px solid ${colors.panelBorder}`, borderRadius: "10px", bgcolor: colors.bgSoft }}>
+                <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" gap={0.75} alignItems={{ sm: "center" }}>
+                  <Typography sx={{ fontSize: 12, fontWeight: 700 }}>
+                    {pipelineCheck.status === "passed" ? "Pipeline check passed" : "Pipeline check needs attention"}
+                  </Typography>
+                  <Chip size="small" color="warning" label="SYNTHETIC · TEST-NET" />
+                </Stack>
+                <Stack gap={0.75} sx={{ mt: 1.15 }}>
+                  {(pipelineCheck.steps || []).map(step => (
+                    <Stack key={step.name} direction="row" gap={0.8} alignItems="flex-start">
+                      <Chip
+                        size="small"
+                        color={step.status === "passed" ? "success" : step.status === "failed" ? "error" : "default"}
+                        label={step.status}
+                        sx={{ minWidth: 68, textTransform: "capitalize" }}
+                      />
+                      <Typography sx={{ fontSize: 11.5, color: colors.textDim, pt: 0.25 }}>
+                        <Box component="span" sx={{ color: colors.text, fontWeight: 700 }}>{step.name}: </Box>{step.detail}
+                      </Typography>
+                    </Stack>
+                  ))}
+                </Stack>
+                {pipelineCheck.alert && (
+                  <Typography sx={{ mt: 1.1, fontSize: 11, color: colors.textFaint }}>
+                    Alert #{pipelineCheck.alert.id} · {pipelineCheck.alert.hostname} · {pipelineCheck.alert.mitre_technique || pipelineCheck.technique_id}
+                    {" · "}{pipelineCheck.alert.source_ip || "source IP missing"} → {pipelineCheck.alert.target_ip || "destination IP missing"}
+                  </Typography>
+                )}
+                <Typography sx={{ mt: 0.8, fontSize: 10.5, color: colors.textFaint }}>
+                  Run {pipelineCheck.id} · {dateTime(pipelineCheck.checked_at)} · {pipelineCheck.note}
+                </Typography>
+              </Box>
+            )}
+          </Stack>
+        </Panel>
+
         <Grid container spacing={1.5}>
           <Grid item xs={6} md={3}>
             <StatCard source="live" label="Rule-mapped (claimed)" value={`${count(summary.claimed_covered)}/${count(summary.in_scope_techniques)}`} hint="At least one valid ATT&CK mapping" loading={loading} />
@@ -397,7 +490,7 @@ export default function ValidationCenter({ onOpenPalette }) {
                       key={run.id}
                       component="button"
                       type="button"
-                      onClick={() => setSelectedRunId(String(run.id))}
+                      onClick={() => selectRun(run.id)}
                       aria-pressed={String(run.id) === selectedRunId}
                       sx={{
                         width: "100%",

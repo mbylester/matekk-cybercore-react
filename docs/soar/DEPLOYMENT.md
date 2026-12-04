@@ -3,12 +3,14 @@
 ## Development stack
 
 The repository Compose file provides PostgreSQL, Redis, Keycloak, OpenSearch,
-and MinIO. It does not currently build or run the FastAPI service. Run FastAPI
-as a separate process from `backend/` with the same `backend/.env` file and
-Python environment used for the rest of the API.
+and SeaweedFS. It also builds and runs the FastAPI backend and React frontend;
+`backend/Dockerfile` and the frontend Dockerfile are checked in. Evidence routes
+use the S3-compatible storage adapter when configured; credentials, bucket
+policy, backup, and restore behavior still require deployment validation.
 
-Set the PostgreSQL URL to the Compose host port when FastAPI runs on Windows or
-the host OS:
+Use either the Compose application services or a host-run API process with the
+same `backend/.env` configuration, not both on the same database and ports.
+For host operation, set the PostgreSQL URL to the Compose host port:
 
 ```dotenv
 DATABASE_URL=postgresql+psycopg://matekk:matekk@127.0.0.1:5433/cybercore
@@ -19,13 +21,14 @@ SOAR_CALLBACK_SECRET=<long random secret>
 SOAR_PUBLIC_API_BASE_URL=https://<address-reachable-by-shuffle>
 ```
 
-Apply database migrations once before starting the API:
+Apply database migrations once before starting a host-run API:
 
 ```powershell
+Set-Location backend
 python -m alembic upgrade heads
+python -m uvicorn app.main:app --reload
 ```
 
-Start FastAPI from `backend/` with `python -m uvicorn app.main:app --reload`.
 The app lifespan starts the SOAR outbox worker and block-expiry loop. Do not
 start multiple API processes in local development unless you intend to run
 multiple workers; the PostgreSQL outbox uses row locks to coordinate them.
@@ -44,9 +47,10 @@ multiple workers; the PostgreSQL outbox uses row locks to coordinate them.
 
 ## Production deployment boundary
 
-There is no production Docker image or complete API service in the checked-in
-Compose stack yet. A production rollout needs a pinned backend image, separate
-release migration job, TLS termination, network egress controls, managed secret
-storage, PostgreSQL backups, log shipping, and health monitoring. Do not treat
-the local Compose passwords or development Keycloak setup as production
-defaults.
+The checked-in Compose stack includes a backend Dockerfile and API/frontend
+services for development, but it is not a complete production release pipeline.
+A production rollout still needs a pinned and published backend image, a
+separate release migration job, TLS termination, network egress controls,
+managed secret storage, PostgreSQL backups, log shipping, and health
+monitoring. Do not treat the local Compose passwords or development Keycloak
+setup as production defaults.

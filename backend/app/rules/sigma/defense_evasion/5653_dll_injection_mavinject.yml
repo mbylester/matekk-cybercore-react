@@ -1,0 +1,50 @@
+title: Dynamic-link library injection via mavinject.exe
+id: 56530000-0000-4000-8000-000000005653
+rule_id: 5653
+description: Detects mavinject.exe using /INJECTRUNNING to inject an arbitrary DLL into a running target process PID.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1055/001/
+falsepositives:
+  - Rare Microsoft App-V virtualization client injection.
+tags:
+  - attack.t1055.001
+  - attack.defense_evasion
+level: critical
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection_img:
+    EventID:
+      - '4688'
+      - '1'
+    Image|endswith: \mavinject.exe
+  selection_inject:
+    CommandLine|contains: /INJECTRUNNING
+  condition: selection_img and selection_inject
+mitre:
+  id: T1055.001
+  name: Dynamic-link Library Injection
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+severity_rationale:
+  - Mavinject.exe /INJECTRUNNING is a signed Windows utility abused by attackers to perform remote thread DLL injection into legitimate processes.
+benign_explanations:
+  - App-V package streaming on virtual desktop infrastructure.
+tuning:
+  - Verify the injected DLL path and target PID.
+known_evasions:
+  - Direct VirtualAllocEx + WriteProcessMemory + CreateRemoteThread API calls.
+test_events:
+  positive: phase3.5653.positive
+  negative: phase3.5653.negative
+confidence_rationale: 'High confidence: mavinject /INJECTRUNNING with non-system DLL paths is a well-known process injection technique.'

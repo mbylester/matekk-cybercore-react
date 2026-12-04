@@ -1,0 +1,43 @@
+title: Microsoft Office Test registry persistence
+id: 57050000-0000-4000-8000-000000005705
+rule_id: 5705
+description: Detects Sysmon EventID 13 modifications to Software\Microsoft\Office test\Special\Perf, which loads an arbitrary DLL whenever any Office application starts.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1137/002/
+falsepositives:
+  - None expected in production enterprise environments.
+tags:
+  - attack.t1137.002
+  - attack.persistence
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection_reg:
+    EventID: '13'
+    TargetObject|contains: \Software\Microsoft\Office test\Special\Perf
+  condition: selection_reg
+mitre:
+  id: T1137.002
+  name: Office Test
+required_fields:
+  - EventID
+  - TargetObject
+severity_rationale:
+  - Office Test loads a specified DLL into every Office process at startup without showing an Add-In UI.
+benign_explanations:
+  - Internal Microsoft Office QA diagnostics (not used on production endpoints).
+tuning:
+  - None needed; Office test\Special\Perf should not exist in production.
+known_evasions:
+  - Using Office Add-ins or Outlook Home Page persistence instead.
+test_events:
+  positive: phase3.5705.positive
+  negative: phase3.5705.negative
+confidence_rationale: 'High confidence (>=95% precision): Office test\Special\Perf is an undocumented key with near-zero legitimate use.'

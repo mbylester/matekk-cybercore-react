@@ -1,0 +1,43 @@
+title: Terminal Services ServiceDll registry persistence
+id: 57010000-0000-4000-8000-000000005701
+rule_id: 5701
+description: Detects Sysmon EventID 13 modifications to Services\TermService\Parameters\ServiceDll used to load a malicious DLL into Remote Desktop Services.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1505/005/
+falsepositives:
+  - None expected on production systems outside OS feature updates.
+tags:
+  - attack.t1505.005
+  - attack.persistence
+level: critical
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection_reg:
+    EventID: '13'
+    TargetObject|endswith: \Services\TermService\Parameters\ServiceDll
+  condition: selection_reg
+mitre:
+  id: T1505.005
+  name: Terminal Services DLL
+required_fields:
+  - EventID
+  - TargetObject
+severity_rationale:
+  - Hijacking TermService ServiceDll executes attacker code inside svchost as SYSTEM.
+benign_explanations:
+  - Windows OS in-place upgrade servicing.
+tuning:
+  - Exclude TrustedInstaller.exe if noisy during Windows feature updates.
+known_evasions:
+  - Hijacking other svchost ServiceDll entries.
+test_events:
+  positive: phase3.5701.positive
+  negative: phase3.5701.negative
+confidence_rationale: 'High confidence (>=95% precision): TermService ServiceDll should never change outside OS upgrades.'

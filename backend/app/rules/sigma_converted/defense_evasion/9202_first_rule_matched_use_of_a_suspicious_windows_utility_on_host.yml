@@ -1,0 +1,62 @@
+title: First rule-matched use of a suspicious Windows utility on host
+id: 00000000-0000-4000-8000-000000009202
+rule_id: 9202
+description: Highlights the first selected-rule match for a utility on a host; this is not first-ever process telemetry.
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - MATEKK CyberCore curated detection catalog
+falsepositives:
+  - Administrative automation can produce the same observable behavior.
+tags:
+  - attack.t1218
+  - attack.defense_evasion
+level: medium
+severity_override: 6
+logsource:
+  product: windows
+  service: security
+  category: process_creation
+detection:
+  selection:
+    log|re: .
+  condition: selection
+mitre:
+  id: T1218
+  name: System Binary Proxy Execution
+required_fields:
+  - CommandLine
+  - EventID
+  - Image
+  - User
+severity_rationale:
+  - Numeric severity 6 is preserved from yaml-correlation-9202.
+benign_explanations:
+  - Approved administrative or maintenance activity can resemble this behavior.
+tuning:
+  - Baseline approved automation and tune allowlists per source identity.
+known_evasions:
+  - Attackers can avoid the observable behavior or use an alternate telemetry source.
+confidence_rationale:
+  - Confidence reflects the preserved source behavior and normalized event context.
+runtime:
+  type: first_seen
+  converted_from: yaml_correlation
+  source_id: yaml-correlation-9202
+  mitre:
+    - T1218
+  source_rule_ids:
+    - 4302
+    - 5109
+    - 5110
+    - 5111
+    - 5112
+    - 5113
+    - 5114
+    - 5115
+    - 5116
+    - 5117
+  field: Image
+  scope: hostname

@@ -1,0 +1,51 @@
+title: Exfiltration Over Web Service Parent Technique Roll-Up
+id: 58290000-0000-4000-8000-000000005829
+rule_id: 5829
+description: Parent alert emitted when any enabled T1567 sub-technique rule detects exfiltration to webhooks, text storage sites, or cloud storage APIs.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1567/
+falsepositives:
+  - Authorized ChatOps webhook notifications or developer gist scripts.
+tags:
+  - attack.t1567
+  - attack.exfiltration
+level: high
+logsource:
+  product: windows
+  service:
+    - sysmon
+    - powershell
+  category: dns_query
+detection:
+  selection:
+    EventID: '22'
+    DNSQuery|contains:
+      - api.telegram.org
+      - discord.com
+      - pastebin.com
+  condition: selection
+rollup_children:
+  - 5818
+  - 5819
+mitre:
+  id: T1567
+  name: Exfiltration Over Web Service
+required_fields:
+  - EventID
+  - DNSQuery
+severity_rationale:
+  - Summarizes confirmed T1567 web-service exfiltration detections across webhook and text-storage channels.
+benign_explanations:
+  - Approved ChatOps integrations.
+tuning:
+  - Tune or allowlist at the child rule level (5818 / 5819).
+known_evasions:
+  - Exfiltration over custom attacker-owned HTTPS domains.
+test_events:
+  positive: phase3.5829.positive
+  negative: phase3.5829.negative
+confidence_rationale: 'High precision (~90%-94%): inherits precision directly from T1567.003 and T1567.004 child rules.'

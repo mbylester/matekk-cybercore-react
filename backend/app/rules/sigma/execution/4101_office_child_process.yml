@@ -1,0 +1,64 @@
+title: Office application launched a script-capable child
+id: 00000000-0000-4000-8000-000000004101
+rule_id: 4101
+description: Detects Office applications directly starting a script host or shell.
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1059/
+falsepositives:
+  - Authorized administration or software maintenance matching the behavior.
+tags:
+  - attack.t1059
+  - attack.execution
+level: medium
+logsource:
+  product: windows
+  service:
+    - sysmon
+    - security
+  category: process_creation
+detection:
+  office_parent:
+    ParentImage|endswith:
+      - '\winword.exe'
+      - '\excel.exe'
+      - '\powerpnt.exe'
+      - '\outlook.exe'
+      - '\onenote.exe'
+      - '\msaccess.exe'
+  script_child:
+    Image|endswith:
+      - '\cmd.exe'
+      - '\cscript.exe'
+      - '\mshta.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\wscript.exe'
+    CommandLine|re: '.+'
+  condition: office_parent and script_child
+mitre:
+  id: T1059
+  name: Command and Scripting Interpreter
+required_fields:
+  - EventID
+  - ParentImage
+  - Image
+  - CommandLine
+  - User
+  - ParentCommandLine
+  - ProcessId
+  - ParentProcessId
+  - ProcessGuid
+  - ParentProcessGuid
+severity_rationale:
+  - "Medium: Office applications spawning script interpreters is a common phishing macro execution pattern."
+benign_explanations:
+  - Approved Office add-ins or enterprise automation macros.
+tuning:
+  - Allowlist signed add-in parent command lines and known administrative document templates.
+test_events:
+  positive: phase3.4101.positive
+  negative: phase3.4101.negative

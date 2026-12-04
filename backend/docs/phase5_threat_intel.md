@@ -2,13 +2,14 @@
 
 ## Scope and safety
 
-The local indicator store is the event-matching path. Event processing never
-sends an event, IP, domain, URL, or hash to an external provider. External
-AbuseIPDB lookups remain explicit analyst requests, reject non-public IP
-addresses before network access, use the existing 24-hour cache, are audited,
-and are limited to 10 cache-miss requests per analyst per backend process per
-minute. Feed downloads are also explicit analyst-triggered actions; there is no
-startup polling or automatic per-event lookup.
+The local indicator store is the event-matching path. Event processing never sends an event, IP, domain, URL, or hash to an external
+provider. AbuseIPDB and VirusTotal lookups are explicit analyst requests, reject
+non-public IP addresses before network access, use a 24-hour provider-specific
+cache, are audited, and share a limit of 10 cache-miss requests per analyst per
+backend process per minute. VirusTotal reputation and vendor counts are stored
+as provider evidence, not converted into local indicators or detection
+confidence. Feed downloads are also explicit analyst-triggered actions; there
+is no startup polling or automatic per-event lookup.
 
 Feed URLs and local file paths come only from the operator-controlled
 `THREAT_INTEL_FEEDS` environment setting. Remote feeds require HTTPS, reject
@@ -61,7 +62,12 @@ Analyst endpoints:
 - `POST /api/threat-intel/indicators`: manually add an IP, domain, URL, or
   file hash. Manual indicators are audited and expire after 24 hours unless an
   explicit expiry is supplied (at most one year).
-- `POST /api/threat-intel/abuseipdb`: the existing explicit public-IP lookup.
+- `POST /api/threat-intel/abuseipdb`: explicit AbuseIPDB public-IP lookup.
+- `POST /api/threat-intel/virustotal`: explicit VirusTotal public-IP report
+  lookup. The server-side credential is `VIRUSTOTAL_API_KEY`; results retain
+  VirusTotal's reputation, per-engine analysis counts, country, ASN/network
+  details, and tags as separate evidence. Lookups do not upload files or
+  automatically create detection indicators.
 
 `9301` appears in detection rule state and can be disabled, allowlisted, or
 tuned per environment with `min_confidence` (0–100; default 50). Like other
@@ -154,7 +160,7 @@ calls are made by the test suite.
 
 ## Operational limitations
 
-- AbuseIPDB request rate limiting is process-local; with multiple API workers,
+- External provider request rate limiting is process-local; with multiple API workers,
   the effective analyst limit is multiplied by the number of workers. The
   provider's own limit and 24-hour cache also apply. A shared limiter should be
   introduced if a strict deployment-wide quota is required.

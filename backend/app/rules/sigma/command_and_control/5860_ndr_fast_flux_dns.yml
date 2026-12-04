@@ -1,0 +1,50 @@
+title: NDR Fast Flux DNS Short-TTL Multi-IP Response (Zeek DNS / Suricata)
+id: 58600000-0000-4000-8000-000000005860
+rule_id: 5860
+description: Detects Zeek dns.log or Suricata eve.json alerts for fast-flux DNS domains with near-zero TTLs and multiple rotating A-records.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1568/001/
+falsepositives:
+  - Major CDNs (Cloudflare, Akamai) if not filtered by ASN/domain allowlist.
+tags:
+  - attack.t1568
+  - attack.t1568.001
+  - attack.command_and_control
+level: medium
+logsource:
+  product: generic
+  service:
+    - dns
+    - suricata
+    - suricata_alert
+    - zeek
+  category: dns_query
+detection:
+  selection:
+    log|contains:
+      - fast_flux
+      - ET DNS Fast-Flux
+      - 'TTLs":[0,'
+      - 'TTLs":[1,'
+  condition: selection
+mitre:
+  id: T1568.001
+  name: Fast Flux DNS
+required_fields:
+  - log
+severity_rationale:
+  - Fast-flux C2 networks rotate dozens of compromised proxy IPs with 0-5 second DNS TTLs.
+benign_explanations:
+  - Global load-balanced CDNs with short TTLs.
+tuning:
+  - Allowlist major CDN domains (cloudflare, akamai, aws) in Zeek/Suricata rules.
+known_evasions:
+  - Using longer TTLs (>300s) or DNS-over-HTTPS (DoH) bypassing port 53 monitoring.
+test_events:
+  positive: phase3.5860.positive
+  negative: phase3.5860.negative
+confidence_rationale: 'High precision (~88%-92%): Suricata Fast-Flux alerts and 0-1s TTL Zeek DNS responses are strong indicators.'

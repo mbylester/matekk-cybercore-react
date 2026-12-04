@@ -1,0 +1,46 @@
+service:
+  flush: 1
+  daemon: off
+  log_level: info
+  storage.path: /var/lib/fluent-bit/validation
+  storage.sync: normal
+  storage.checksum: on
+  storage.backlog.mem_limit: 5M
+
+pipeline:
+  inputs:
+    - name: http
+      listen: 0.0.0.0
+      port: 9880
+      tag: validation.events
+      buffer_chunk_size: 256K
+      buffer_max_size: 1M
+      successful_response_code: 201
+
+  filters:
+    - name: record_modifier
+      match: validation.*
+      record:
+        - source log
+        - source_type firewall
+        - platform generic
+        - channel firewall
+        - synthetic true
+
+  outputs:
+    - name: http
+      match: validation.*
+      host: api
+      port: 8000
+      uri: /api/events/fluent-bit
+      format: json
+      json_date_key: timestamp
+      json_date_format: double
+      workers: 1
+      net.keepalive_idle_timeout: 2s
+      retry_limit: false
+      storage.total_limit_size: 32M
+      header:
+        - X-API-Key ${SIEM_KEY}
+        - agent-id ${HOSTNAME}
+        - hostname ${HOSTNAME}

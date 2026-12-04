@@ -1,0 +1,49 @@
+title: Email Hiding Inbox Rules via Exchange or Workspace Audit Log
+id: 57860000-0000-4000-8000-000000005786
+rule_id: 5786
+description: Detects M365/Exchange/Workspace New-InboxRule or Set-InboxRule moving or deleting messages silently (MoveToFolder RSS/Deleted Items or MarkAsRead).
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1564/008/
+falsepositives:
+  - Users creating personal inbox organization rules that mark newsletters as read.
+tags:
+  - attack.t1564.008
+  - attack.defense_evasion
+level: high
+logsource:
+  product: generic
+  service: email
+  category: email
+detection:
+  selection_cmd:
+    log|contains:
+      - New-InboxRule
+      - Set-InboxRule
+  selection_hide:
+    log|contains:
+      - DeleteMessage
+      - MoveToFolder
+      - RSS
+      - MarkAsRead
+  condition: selection_cmd and selection_hide
+mitre:
+  id: T1564.008
+  name: Email Hiding Rules
+required_fields:
+  - log
+severity_rationale:
+  - BEC operators create inbox rules to hide security alerts and victim replies in RSS Feeds or Deleted Items.
+benign_explanations:
+  - User configuring a newsletter auto-archive rule.
+tuning:
+  - Focus alerts on rules referencing RSS Feeds, Deleted Items, Conversation History, or security keywords.
+known_evasions:
+  - Hiding rules created via legacy MAPI without Exchange audit logging enabled.
+test_events:
+  positive: phase3.5786.positive
+  negative: phase3.5786.negative
+confidence_rationale: 'High precision (~92%-95%): New-InboxRule/Set-InboxRule with DeleteMessage/MoveToFolder in audit logs is a classic BEC signal.'

@@ -1,0 +1,47 @@
+title: Remote access to a Windows administrative share
+id: 4870c9d2-3122-4c50-a1dc-b612ed695a3b
+rule_id: 5172
+description: Detects Security events recording remote access to the default administrative shares.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1021/002/
+falsepositives:
+  - Approved remote administration, software deployment, and backup activity.
+tags:
+  - attack.t1021.002
+  - attack.lateral_movement
+level: medium
+logsource:
+  product: windows
+  service: security
+  category: audit
+detection:
+  selection:
+    EventID:
+      - '5140'
+      - '5145'
+    ShareName|contains:
+      - ADMIN$
+      - C$
+  condition: selection
+mitre:
+  id: T1021.002
+  name: SMB/Windows Admin Shares
+required_fields:
+  - EventID
+  - ShareName
+severity_rationale:
+  - Remote administrative-share access can be used to stage or execute files across hosts.
+benign_explanations:
+  - IT administration, endpoint management, and backup agents commonly use administrative shares.
+tuning:
+  - Review source address, account, relative target name, access mask, and expected management tooling.
+known_evasions:
+  - SMB activity not audited by Security Event IDs 5140 and 5145 is not detected.
+test_events:
+  positive: phase5.5172.positive
+  negative: phase5.5172.negative
+confidence_rationale: Medium confidence because administrative shares are specific, but they are also widely used by legitimate management tools.

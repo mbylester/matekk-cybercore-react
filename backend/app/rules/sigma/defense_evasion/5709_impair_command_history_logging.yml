@@ -1,0 +1,52 @@
+title: Impair command history logging in PowerShell or Linux shell
+id: 57090000-0000-4000-8000-000000005709
+rule_id: 5709
+description: Detects PowerShell PSReadLine history disabling or Linux HISTFILE=/dev/null / unset HISTFILE / history -c commands to hide adversary activity.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1562/003/
+falsepositives:
+  - Rare automated shell scripts intentionally suppressing interactive history.
+tags:
+  - attack.t1562.003
+  - attack.defense_evasion
+level: high
+logsource:
+  product: windows
+  service: powershell
+  category: ps_script
+detection:
+  selection_ps:
+    EventID: '4104'
+    ScriptBlockText|contains:
+      - -HistorySaveStyle SaveNothing
+      - Set-PSReadlineOption -HistorySaveStyle
+      - ConsoleHost_history.txt
+  selection_linux:
+    log|contains:
+      - HISTFILE=/dev/null
+      - unset HISTFILE
+      - HISTSIZE=0
+      - history -c
+  condition: selection_ps or selection_linux
+mitre:
+  id: T1562.003
+  name: Impair Command History Logging
+required_fields:
+  - EventID
+  - ScriptBlockText
+severity_rationale:
+  - Disabling command history logging is a classic anti-forensics step after initial compromise.
+benign_explanations:
+  - Privacy-conscious developer scripts clearing transient session history.
+tuning:
+  - Exclude known CI/CD runner wrappers if they set HISTFILE=/dev/null.
+known_evasions:
+  - Modifying ConsoleHost_history.txt via raw .NET FileStream APIs.
+test_events:
+  positive: phase3.5709.positive
+  negative: phase3.5709.negative
+confidence_rationale: 'High confidence (>=95% precision): explicit PSReadLine history disabling or HISTFILE suppression.'

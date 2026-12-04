@@ -122,6 +122,7 @@ export async function getAccessToken() {
 export function getIdentity() {
   if (demoAuthEnabled()) {
     return {
+      sub: "local-demo-user",
       username: getDemoUsername(),
       roles: getDemoRoles()
     };
@@ -129,6 +130,7 @@ export function getIdentity() {
   const claims = keycloak.tokenParsed || {};
   const roles = claims.realm_access?.roles;
   return {
+    sub: claims.sub || "",
     username: claims.preferred_username || claims.name || claims.sub || "Analyst",
     roles: Array.isArray(roles) ? roles : []
   };

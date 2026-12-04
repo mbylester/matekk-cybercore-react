@@ -1,318 +1,476 @@
 version: 1
 rules:
-  - id: 9201
-    type: sequence
-    title: Office execution followed by download and scheduled task
-    description: Correlates Office child execution, PowerShell download/execute, and task creation on one host.
-    stages: [4101, 4102, 4305]
-    within_seconds: 600
-    group_by: hostname
-    level: 13
-    mitre: [T1059.001, T1053.005]
-  - id: 9202
-    type: first_seen
-    title: First rule-matched use of a suspicious Windows utility on host
-    description: Highlights the first selected-rule match for a utility on a host; this is not first-ever process telemetry.
-    source_rule_ids: [4302, 5109, 5110, 5111, 5112, 5113, 5114, 5115, 5116, 5117]
-    field: Image
-    scope: hostname
-    level: 6
-    mitre: [T1218]
-  - id: 9203
-    type: sequence
-    title: Suspicious registry modification followed by untrusted scheduled task
-    description: Correlates suspicious reg.exe add activity and schtasks /create on one host within 20 minutes.
-    stages: [5713, 5714]
-    within_seconds: 1200
-    group_by: hostname
-    level: 13
-    mitre: [T1112, T1053]
-  - id: 9204
-    type: sequence
-    title: UAC elevation bypass followed by event logging tampering
-    description: Correlates UAC elevation abuse and Windows event log disabling on one host within 20 minutes.
-    stages: [5716, 5682]
-    within_seconds: 1200
-    group_by: hostname
-    level: 14
-    mitre: [T1548, T1562.002]
-  - id: 9205
-    type: sequence
-    title: PowerShell Win32 API abuse followed by scripted remote lateral movement
-    description: Correlates PowerShell Win32/AMSI abuse and scripted mstsc/winrs execution within 20 minutes.
-    stages: [5695, 5715]
-    within_seconds: 1200
-    group_by: hostname
-    level: 13
-    mitre: [T1059.001, T1021]
-  - id: 9206
-    type: sequence
-    title: Domain trust discovery followed by WMI execution
-    description: Correlates domain trust discovery (nltest) and WMI execution on one host within 20 minutes.
-    stages: [5668, 5723]
-    within_seconds: 1200
-    group_by: hostname
-    level: 13
-    mitre: [T1482, T1047]
-  - id: 9207
-    type: sequence
-    title: Password policy discovery followed by AS-REP Roasting
-    description: Correlates password policy enumeration and AS-REP Roasting tooling on one host within 20 minutes.
-    stages: [5681, 5712]
-    within_seconds: 1200
-    group_by: hostname
-    level: 14
-    mitre: [T1201, T1558.004]
-  - id: 9208
-    type: sequence
-    title: Ingress tool transfer followed by suspicious Windows service persistence
-    description: Correlates remote payload transfer/drop and untrusted Service ImagePath persistence within 20 minutes.
-    stages: [5724, 5725]
-    within_seconds: 1200
-    group_by: hostname
-    level: 14
-    mitre: [T1105, T1543.003]
-
-  - id: 9209
-    type: sequence
-    title: Mark-of-the-Web bypass followed by developer utility proxy execution
-    description: Correlates Zone.Identifier removal and msbuild/csi proxy execution on one host within 20 minutes.
-    stages: [5752, 5754]
-    within_seconds: 1200
-    group_by: hostname
-    level: 13
-    mitre: [T1553.005, T1127]
-  - id: 9210
-    type: sequence
-    title: Token impersonation escalation followed by SID-History injection
-    description: Correlates Potato/token impersonation and SID-History injection on one host within 20 minutes.
-    stages: [5756, 5747]
-    within_seconds: 1200
-    group_by: hostname
-    level: 14
-    mitre: [T1134.002, T1134.005]
-  - id: 9211
-    type: sequence
-    title: Code signing policy tampering followed by service registry hijack
-    description: Correlates disabling code signing policy and hijacking service ImagePath/ServiceDll within 20 minutes.
-    stages: [5749, 5755]
-    within_seconds: 1200
-    group_by: hostname
-    level: 14
-    mitre: [T1553.006, T1574.011]
-  - id: 9212
-    type: sequence
-    title: ADCS certificate theft tooling followed by logon script modification
-    description: Correlates ADCS certificate abuse and AD network logon script modification within 20 minutes.
-    stages: [5732, 5738]
-    within_seconds: 1200
-    group_by: hostname
-    level: 14
-    mitre: [T1649, T1037.003]
-  - id: 9213
-    type: sequence
-    title: Scripted archive staging followed by outbound transfer
-    description: Correlates scripted archive creation in Temp/Public and outbound script network connection within 20 minutes.
-    stages: [5770, 5771]
-    within_seconds: 1200
-    group_by: hostname
-    level: 13
-    mitre: [T1560.002, T1041]
-  - id: 9214
-    type: sequence
-    title: Token impersonation followed by indirect LOLBin execution
-    description: Correlates LogonType 9 / explicit credential token abuse and indirect LOLBin command execution within 20 minutes.
-    stages: [5769, 5753]
-    within_seconds: 1200
-    group_by: hostname
-    level: 14
-    mitre: [T1134.003, T1202]
-  - id: 9216
-    type: sequence
-    title: Defense evasion followed by forced system shutdown/reboot
-    description: Correlates Windows event log clearing and forced shutdown/reboot within 20 minutes.
-    stages: [5682, 5774]
-    within_seconds: 1200
-    group_by: hostname
-    level: 14
-    mitre: [T1562.002, T1529]
-  - id: 9217
-    type: sequence
-    title: Indirect LOLBin execution followed by clearing persistence
-    description: Correlates indirect LOLBin execution and persistence artifact deletion within 20 minutes.
-    stages: [5753, 5775]
-    within_seconds: 1200
-    group_by: hostname
-    level: 13
-    mitre: [T1202, T1070.009]
-  - id: 9218
-    type: sequence
-    title: Token impersonation followed by untrusted VNC lateral movement
-    description: Correlates LogonType 9 / explicit credential token abuse and portable VNC execution within 20 minutes.
-    stages: [5769, 5776]
-    within_seconds: 1200
-    group_by: hostname
-    level: 14
-    mitre: [T1134.003, T1021.005]
-  - id: 9219
-    type: sequence
-    title: Custom encrypted blob staging followed by outbound transfer
-    description: Correlates non-standard encrypted blob creation in Temp/Public and outbound script connection within 20 minutes.
-    stages: [5791, 5771]
-    within_seconds: 1200
-    group_by: hostname
-    level: 13
-    mitre: [T1560.003, T1041]
-  - id: 9220
-    type: sequence
-    title: Office outbound template fetch followed by suspicious child execution
-    description: Correlates external Office network connection and Office child shell execution within 20 minutes.
-    stages: [5797, 4101]
-    within_seconds: 1200
-    group_by: hostname
-    level: 14
-    mitre: [T1221, T1204.002]
-  - id: 9221
-    type: sequence
-    title: System utility masquerade copy followed by network history clearing
-    description: Correlates copying System32 binaries into Public/Temp and clearing ARP/DNS caches within 20 minutes.
-    stages: [5823, 5827]
-    within_seconds: 1200
-    group_by: hostname
-    level: 13
-    mitre: [T1036.003, T1070.007]
-  - id: 9222
-    type: sequence
-    title: Clipboard data harvesting followed by outbound script connection
-    description: Correlates PowerShell clipboard harvesting and outbound script transfer within 20 minutes.
-    stages: [5852, 5771]
-    within_seconds: 1200
-    group_by: hostname
-    level: 13
-    mitre: [T1115, T1041]
-  - id: 9223
-    type: sequence
-    title: Group Policy discovery followed by GPO abuse
-    description: Correlates GPO enumeration and SharpGPOAbuse/SYSVOL modification within 20 minutes.
-    stages: [5853, 5795]
-    within_seconds: 1200
-    group_by: hostname
-    level: 14
-    mitre: [T1615, T1484.001]
-  - id: 9224
-    type: sequence
-    title: Bulk local file read followed by local data staging
-    description: Correlates Security 4663 bulk local file reads and Sysmon 11 staging directory file creation within 20 minutes.
-    stages: [5501, 5510]
-    within_seconds: 1200
-    group_by: hostname
-    level: 13
-    mitre: [T1005, T1074.001]
-  - id: 9225
-    type: sequence
-    title: Removable media access followed by data staging
-    description: Correlates removable media access/PnP correlation and staging directory creation within 20 minutes.
-    stages: [5502, 5510]
-    within_seconds: 1200
-    group_by: hostname
-    level: 13
-    mitre: [T1025, T1074]
-  - id: 9226
-    type: sequence
-    title: Network share access followed by local data staging
-    description: Correlates Security 5145 network share file access and Sysmon 11 local staging creation within 20 minutes.
-    stages: [5503, 5510]
-    within_seconds: 1200
-    group_by: hostname
-    level: 13
-    mitre: [T1039, T1074.001]
-  - id: 9227
-    type: sequence
-    title: Keylogger hook injection followed by local data staging
-    description: Correlates Sysmon 7/8 keylogger hook injection and local staging file creation within 20 minutes.
-    stages: [5867, 5510]
-    within_seconds: 1200
-    group_by: hostname
-    level: 14
-    mitre: [T1056.001, T1074.001]
-  - id: 9228
-    type: sequence
-    title: Credential API hooking followed by outbound script connection
-    description: Correlates browser/LSASS credential hook injection and outbound script transfer within 20 minutes.
-    stages: [5870, 5771]
-    within_seconds: 1200
-    group_by: hostname
-    level: 14
-    mitre: [T1056.004, T1041]
-  - id: 9229
-    type: sequence
-    title: Browser session cookie theft followed by outbound transfer
-    description: Correlates non-browser cookie store access and outbound script transfer within 20 minutes.
-    stages: [5871, 5771]
-    within_seconds: 1200
-    group_by: hostname
-    level: 14
-    mitre: [T1539, T1041]
-  - id: 9230
-    type: sequence
-    title: YARA packed binary dropped followed by outbound C2 transfer
-    description: Correlates YARA packed executable detection in staging path and outbound script/C2 transfer within 20 minutes.
-    stages: [5923, 5771]
-    within_seconds: 1200
-    group_by: hostname
-    level: 14
-    mitre: [T1027.002, T1041]
-  - id: 9231
-    type: sequence
-    title: External perimeter IP sweep followed by remote service exploit or auth attack
-    description: Correlates non-allowlisted external WAF/IP sweep with follow-on remote service exploitation within 20 minutes to eliminate standalone scanner noise.
-    stages: [5941, 5877]
-    within_seconds: 1200
-    group_by: hostname
-    level: 14
-    mitre: [T1590.005, T1210]
-  - id: 9232
-    type: sequence
-    title: Lookalike TLS certificate issuance followed by inbound recon phishing link
-    description: Correlates Certificate Transparency lookalike cert observation with inbound pretexting phishing link within 20 minutes.
-    stages: [5934, 5943]
-    within_seconds: 1200
-    group_by: hostname
-    level: 14
-    mitre: [T1596.003, T1598.001]
-  - id: 9233
-    type: sequence
-    title: Privileged container deployed followed by container admin exec
-    description: Correlates privileged or host-namespace container deployment with interactive container exec within 20 minutes.
-    stages: [5957, 5962]
-    within_seconds: 1200
-    group_by: hostname
-    level: 14
-    mitre: [T1610, T1609]
-  - id: 9234
-    type: sequence
-    title: Sequential port knocking followed by encrypted C2 channel
-    description: Correlates NDR port knocking detection with anomalous encrypted C2 channel establishment within 20 minutes.
-    stages: [5972, 5975]
-    within_seconds: 1200
-    group_by: hostname
-    level: 14
-    mitre: [T1205.001, T1573]
-  - id: 9235
-    type: sequence
-    title: Remote data staging followed by fixed-chunk exfiltration
-    description: Correlates remote data staging with fixed-chunk outbound exfiltration within 20 minutes.
-    stages: [5994, 5982]
-    within_seconds: 1200
-    group_by: hostname
-    level: 14
-    mitre: [T1074.002, T1030]
-  - id: 9236
-    type: sequence
-    title: Drive-by compromise followed by browser session hijacking
-    description: Correlates drive-by browser payload drop with browser remote-debugging session hijack within 20 minutes.
-    stages: [6108, 6107]
-    within_seconds: 1200
-    group_by: hostname
-    level: 14
-    mitre: [T1189, T1185]
+- id: 9201
+  type: sequence
+  title: Office execution followed by download and scheduled task
+  description: Correlates Office child execution, PowerShell download/execute, and task creation on one host.
+  stages:
+  - 4101
+  - 4102
+  - 4305
+  within_seconds: 600
+  group_by: hostname
+  level: 13
+  mitre:
+  - T1059.001
+  - T1053.005
+- id: 9202
+  type: first_seen
+  title: First rule-matched use of a suspicious Windows utility on host
+  description: Highlights the first selected-rule match for a utility on a host; this is not first-ever process
+    telemetry.
+  source_rule_ids:
+  - 4302
+  - 5109
+  - 5110
+  - 5111
+  - 5112
+  - 5113
+  - 5114
+  - 5115
+  - 5116
+  - 5117
+  field: Image
+  scope: hostname
+  level: 6
+  mitre:
+  - T1218
+- id: 9203
+  type: sequence
+  title: Suspicious registry modification followed by untrusted scheduled task
+  description: Correlates suspicious reg.exe add activity and schtasks /create on one host within 20 minutes.
+  stages:
+  - 5713
+  - 5714
+  within_seconds: 1200
+  group_by: hostname
+  level: 13
+  mitre:
+  - T1112
+  - T1053
+- id: 9204
+  type: sequence
+  title: UAC elevation bypass followed by event logging tampering
+  description: Correlates UAC elevation abuse and Windows event log disabling on one host within 20 minutes.
+  stages:
+  - 5716
+  - 5682
+  within_seconds: 1200
+  group_by: hostname
+  level: 14
+  mitre:
+  - T1548
+  - T1562.002
+- id: 9205
+  type: sequence
+  title: PowerShell Win32 API abuse followed by scripted remote lateral movement
+  description: Correlates PowerShell Win32/AMSI abuse and scripted mstsc/winrs execution within 20 minutes.
+  stages:
+  - 5695
+  - 5715
+  within_seconds: 1200
+  group_by: hostname
+  level: 13
+  mitre:
+  - T1059.001
+  - T1021
+- id: 9206
+  type: sequence
+  title: Domain trust discovery followed by WMI execution
+  description: Correlates domain trust discovery (nltest) and WMI execution on one host within 20 minutes.
+  stages:
+  - 5668
+  - 5723
+  within_seconds: 1200
+  group_by: hostname
+  level: 13
+  mitre:
+  - T1482
+  - T1047
+- id: 9207
+  type: sequence
+  title: Password policy discovery followed by AS-REP Roasting
+  description: Correlates password policy enumeration and AS-REP Roasting tooling on one host within 20 minutes.
+  stages:
+  - 5681
+  - 5712
+  within_seconds: 1200
+  group_by: hostname
+  level: 14
+  mitre:
+  - T1201
+  - T1558.004
+- id: 9208
+  type: sequence
+  title: Ingress tool transfer followed by suspicious Windows service persistence
+  description: Correlates remote payload transfer/drop and untrusted Service ImagePath persistence within 20 minutes.
+  stages:
+  - 5724
+  - 5725
+  within_seconds: 1200
+  group_by: hostname
+  level: 14
+  mitre:
+  - T1105
+  - T1543.003
+- id: 9209
+  type: sequence
+  title: Mark-of-the-Web bypass followed by developer utility proxy execution
+  description: Correlates Zone.Identifier removal and msbuild/csi proxy execution on one host within 20 minutes.
+  stages:
+  - 5752
+  - 5754
+  within_seconds: 1200
+  group_by: hostname
+  level: 13
+  mitre:
+  - T1553.005
+  - T1127
+- id: 9210
+  type: sequence
+  title: Token impersonation escalation followed by SID-History injection
+  description: Correlates Potato/token impersonation and SID-History injection on one host within 20 minutes.
+  stages:
+  - 5756
+  - 5747
+  within_seconds: 1200
+  group_by: hostname
+  level: 14
+  mitre:
+  - T1134.002
+  - T1134.005
+- id: 9211
+  type: sequence
+  title: Code signing policy tampering followed by service registry hijack
+  description: Correlates disabling code signing policy and hijacking service ImagePath/ServiceDll within 20 minutes.
+  stages:
+  - 5749
+  - 5755
+  within_seconds: 1200
+  group_by: hostname
+  level: 14
+  mitre:
+  - T1553.006
+  - T1574.011
+- id: 9212
+  type: sequence
+  title: ADCS certificate theft tooling followed by logon script modification
+  description: Correlates ADCS certificate abuse and AD network logon script modification within 20 minutes.
+  stages:
+  - 5732
+  - 5738
+  within_seconds: 1200
+  group_by: hostname
+  level: 14
+  mitre:
+  - T1649
+  - T1037.003
+- id: 9213
+  type: sequence
+  title: Scripted archive staging followed by outbound transfer
+  description: Correlates scripted archive creation in Temp/Public and outbound script network connection within
+    20 minutes.
+  stages:
+  - 5770
+  - 5771
+  within_seconds: 1200
+  group_by: hostname
+  level: 13
+  mitre:
+  - T1560.002
+  - T1041
+- id: 9214
+  type: sequence
+  title: Token impersonation followed by indirect LOLBin execution
+  description: Correlates LogonType 9 / explicit credential token abuse and indirect LOLBin command execution within
+    20 minutes.
+  stages:
+  - 5769
+  - 5753
+  within_seconds: 1200
+  group_by: hostname
+  level: 14
+  mitre:
+  - T1134.003
+  - T1202
+- id: 9216
+  type: sequence
+  title: Defense evasion followed by forced system shutdown/reboot
+  description: Correlates Windows event log clearing and forced shutdown/reboot within 20 minutes.
+  stages:
+  - 5682
+  - 5774
+  within_seconds: 1200
+  group_by: hostname
+  level: 14
+  mitre:
+  - T1562.002
+  - T1529
+- id: 9217
+  type: sequence
+  title: Indirect LOLBin execution followed by clearing persistence
+  description: Correlates indirect LOLBin execution and persistence artifact deletion within 20 minutes.
+  stages:
+  - 5753
+  - 5775
+  within_seconds: 1200
+  group_by: hostname
+  level: 13
+  mitre:
+  - T1202
+  - T1070.009
+- id: 9218
+  type: sequence
+  title: Token impersonation followed by untrusted VNC lateral movement
+  description: Correlates LogonType 9 / explicit credential token abuse and portable VNC execution within 20 minutes.
+  stages:
+  - 5769
+  - 5776
+  within_seconds: 1200
+  group_by: hostname
+  level: 14
+  mitre:
+  - T1134.003
+  - T1021.005
+- id: 9219
+  type: sequence
+  title: Custom encrypted blob staging followed by outbound transfer
+  description: Correlates non-standard encrypted blob creation in Temp/Public and outbound script connection within
+    20 minutes.
+  stages:
+  - 5791
+  - 5771
+  within_seconds: 1200
+  group_by: hostname
+  level: 13
+  mitre:
+  - T1560.003
+  - T1041
+- id: 9220
+  type: sequence
+  title: Office outbound template fetch followed by suspicious child execution
+  description: Correlates external Office network connection and Office child shell execution within 20 minutes.
+  stages:
+  - 5797
+  - 4101
+  within_seconds: 1200
+  group_by: hostname
+  level: 14
+  mitre:
+  - T1221
+  - T1204.002
+- id: 9221
+  type: sequence
+  title: System utility masquerade copy followed by network history clearing
+  description: Correlates copying System32 binaries into Public/Temp and clearing ARP/DNS caches within 20 minutes.
+  stages:
+  - 5823
+  - 5827
+  within_seconds: 1200
+  group_by: hostname
+  level: 13
+  mitre:
+  - T1036.003
+  - T1070.007
+- id: 9222
+  type: sequence
+  title: Clipboard data harvesting followed by outbound script connection
+  description: Correlates PowerShell clipboard harvesting and outbound script transfer within 20 minutes.
+  stages:
+  - 5852
+  - 5771
+  within_seconds: 1200
+  group_by: hostname
+  level: 13
+  mitre:
+  - T1115
+  - T1041
+- id: 9223
+  type: sequence
+  title: Group Policy discovery followed by GPO abuse
+  description: Correlates GPO enumeration and SharpGPOAbuse/SYSVOL modification within 20 minutes.
+  stages:
+  - 5853
+  - 5795
+  within_seconds: 1200
+  group_by: hostname
+  level: 14
+  mitre:
+  - T1615
+  - T1484.001
+- id: 9224
+  type: sequence
+  title: Bulk local file read followed by local data staging
+  description: Correlates Security 4663 bulk local file reads and Sysmon 11 staging directory file creation within
+    20 minutes.
+  stages:
+  - 5501
+  - 5510
+  within_seconds: 1200
+  group_by: hostname
+  level: 13
+  mitre:
+  - T1005
+  - T1074.001
+- id: 9225
+  type: sequence
+  title: Removable media access followed by data staging
+  description: Correlates removable media access/PnP correlation and staging directory creation within 20 minutes.
+  stages:
+  - 5502
+  - 5510
+  within_seconds: 1200
+  group_by: hostname
+  level: 13
+  mitre:
+  - T1025
+  - T1074
+- id: 9226
+  type: sequence
+  title: Network share access followed by local data staging
+  description: Correlates Security 5145 network share file access and Sysmon 11 local staging creation within 20
+    minutes.
+  stages:
+  - 5503
+  - 5510
+  within_seconds: 1200
+  group_by: hostname
+  level: 13
+  mitre:
+  - T1039
+  - T1074.001
+- id: 9227
+  type: sequence
+  title: Keylogger hook injection followed by local data staging
+  description: Correlates Sysmon 7/8 keylogger hook injection and local staging file creation within 20 minutes.
+  stages:
+  - 5867
+  - 5510
+  within_seconds: 1200
+  group_by: hostname
+  level: 14
+  mitre:
+  - T1056.001
+  - T1074.001
+- id: 9228
+  type: sequence
+  title: Credential API hooking followed by outbound script connection
+  description: Correlates browser/LSASS credential hook injection and outbound script transfer within 20 minutes.
+  stages:
+  - 5870
+  - 5771
+  within_seconds: 1200
+  group_by: hostname
+  level: 14
+  mitre:
+  - T1056.004
+  - T1041
+- id: 9229
+  type: sequence
+  title: Browser session cookie theft followed by outbound transfer
+  description: Correlates non-browser cookie store access and outbound script transfer within 20 minutes.
+  stages:
+  - 5871
+  - 5771
+  within_seconds: 1200
+  group_by: hostname
+  level: 14
+  mitre:
+  - T1539
+  - T1041
+- id: 9230
+  type: sequence
+  title: YARA packed binary dropped followed by outbound C2 transfer
+  description: Correlates YARA packed executable detection in staging path and outbound script/C2 transfer within
+    20 minutes.
+  stages:
+  - 5923
+  - 5771
+  within_seconds: 1200
+  group_by: hostname
+  level: 14
+  mitre:
+  - T1027.002
+  - T1041
+- id: 9231
+  type: sequence
+  title: External perimeter IP sweep followed by remote service exploit or auth attack
+  description: Correlates non-allowlisted external WAF/IP sweep with follow-on remote service exploitation within
+    20 minutes to eliminate standalone scanner noise.
+  stages:
+  - 5941
+  - 5877
+  within_seconds: 1200
+  group_by: hostname
+  level: 14
+  mitre:
+  - T1590.005
+  - T1210
+- id: 9232
+  type: sequence
+  title: Lookalike TLS certificate issuance followed by inbound recon phishing link
+  description: Correlates Certificate Transparency lookalike cert observation with inbound pretexting phishing link
+    within 20 minutes.
+  stages:
+  - 5934
+  - 5943
+  within_seconds: 1200
+  group_by: hostname
+  level: 14
+  mitre:
+  - T1596.003
+  - T1598.001
+- id: 9233
+  type: sequence
+  title: Privileged container deployed followed by container admin exec
+  description: Correlates privileged or host-namespace container deployment with interactive container exec within
+    20 minutes.
+  stages:
+  - 5957
+  - 5962
+  within_seconds: 1200
+  group_by: hostname
+  level: 14
+  mitre:
+  - T1610
+  - T1609
+- id: 9234
+  type: sequence
+  title: Sequential port knocking followed by encrypted C2 channel
+  description: Correlates NDR port knocking detection with anomalous encrypted C2 channel establishment within 20
+    minutes.
+  stages:
+  - 5972
+  - 5975
+  within_seconds: 1200
+  group_by: hostname
+  level: 14
+  mitre:
+  - T1205.001
+  - T1573
+- id: 9235
+  type: sequence
+  title: Remote data staging followed by fixed-chunk exfiltration
+  description: Correlates remote data staging with fixed-chunk outbound exfiltration within 20 minutes.
+  stages:
+  - 5994
+  - 5982
+  within_seconds: 1200
+  group_by: hostname
+  level: 14
+  mitre:
+  - T1074.002
+  - T1030
+- id: 9236
+  type: sequence
+  title: Drive-by compromise followed by browser session hijacking
+  description: Correlates drive-by browser payload drop with browser remote-debugging session hijack within 20 minutes.
+  stages:
+  - 6008
+  - 6007
+  within_seconds: 1200
+  group_by: hostname
+  level: 14
+  mitre:
+  - T1189
+  - T1185

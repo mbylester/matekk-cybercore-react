@@ -1,0 +1,55 @@
+title: Ingress tool transfer followed by suspicious Windows service persistence
+id: 00000000-0000-4000-8000-000000009208
+rule_id: 9208
+description: Correlates remote payload transfer/drop and untrusted Service ImagePath persistence within 20 minutes.
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - MATEKK CyberCore curated detection catalog
+falsepositives:
+  - Administrative automation can produce the same observable behavior.
+tags:
+  - attack.t1105
+  - attack.t1543.003
+  - attack.command_and_control
+level: critical
+severity_override: 14
+logsource:
+  product: windows
+  service: security
+  category: process_creation
+detection:
+  selection:
+    log|re: .
+  condition: selection
+mitre:
+  id: T1105
+  name: Ingress Tool Transfer
+required_fields:
+  - Details
+  - EventID
+  - TargetObject
+severity_rationale:
+  - Numeric severity 14 is preserved from yaml-correlation-9208.
+benign_explanations:
+  - Approved administrative or maintenance activity can resemble this behavior.
+tuning:
+  - Baseline approved automation and tune allowlists per source identity.
+known_evasions:
+  - Attackers can avoid the observable behavior or use an alternate telemetry source.
+confidence_rationale:
+  - Confidence reflects the preserved source behavior and normalized event context.
+runtime:
+  type: sequence
+  converted_from: yaml_correlation
+  source_id: yaml-correlation-9208
+  mitre:
+    - T1105
+    - T1543.003
+  stages:
+    - 5724
+    - 5725
+  within_seconds: 1200
+  group_by: hostname

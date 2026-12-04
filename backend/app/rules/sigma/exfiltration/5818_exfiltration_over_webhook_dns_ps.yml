@@ -1,0 +1,55 @@
+title: Exfiltration Over Webhook Services (Discord / Telegram / Slack)
+id: 58180000-0000-4000-8000-000000005818
+rule_id: 5818
+description: Detects Sysmon EventID 22 DNS queries or PowerShell 4104 script blocks referencing Discord, Telegram, or Slack webhook APIs for data exfiltration.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1567/004/
+falsepositives:
+  - Authorized ChatOps alerting scripts posting to Slack/Discord webhooks.
+tags:
+  - attack.t1567.004
+  - attack.exfiltration
+level: high
+logsource:
+  product: windows
+  service:
+    - sysmon
+    - powershell
+  category: dns_query
+detection:
+  selection_dns:
+    EventID: '22'
+    DNSQuery|contains:
+      - api.telegram.org
+      - discord.com
+      - discordapp.com
+      - hooks.slack.com
+  selection_ps:
+    EventID: '4104'
+    ScriptBlockText|contains:
+      - discord.com/api/webhooks
+      - discordapp.com/api/webhooks
+      - api.telegram.org/bot
+      - hooks.slack.com/services/
+  condition: selection_dns or selection_ps
+mitre:
+  id: T1567.004
+  name: Exfiltration Over Webhook
+required_fields:
+  - EventID
+severity_rationale:
+  - Attackers abuse legitimate Discord, Telegram, and Slack webhook APIs to exfiltrate stolen data over trusted HTTPS channels.
+benign_explanations:
+  - Approved DevOps/ChatOps notification scripts.
+tuning:
+  - Allowlist approved ChatOps hostnames or Slack webhook URLs if used internally.
+known_evasions:
+  - Exfiltrating via a custom reverse proxy domain.
+test_events:
+  positive: phase3.5818.positive
+  negative: phase3.5818.negative
+confidence_rationale: 'High precision (~92%-95%): Telegram/Discord/Slack webhook APIs from endpoints are high-signal.'

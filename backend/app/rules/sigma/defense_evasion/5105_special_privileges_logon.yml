@@ -1,0 +1,41 @@
+title: Special privileges assigned at logon
+id: 39b11a40-98df-51bc-8549-04453c67a509
+rule_id: 5105
+description: Surfaces Windows logons that receive sensitive privileges for contextual review.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1078/
+falsepositives:
+  - Expected SYSTEM, service, and administrator logons.
+tags:
+  - attack.t1078
+  - attack.defense_evasion
+level: medium
+logsource:
+  product: windows
+  service: security
+  category: authentication
+detection:
+  selection:
+    EventID: '4672'
+  condition: selection
+mitre:
+  id: T1078
+  name: Valid Accounts
+required_fields:
+  - EventID
+severity_rationale:
+  - Sensitive privilege assignment is important context, not proof of compromise.
+benign_explanations:
+  - Expected SYSTEM, service, and administrator logons.
+tuning:
+  - Allowlist known service identities by host role and alert on new combinations.
+known_evasions:
+  - Privilege use not recorded by event 4672 or missing audit policy is not visible.
+test_events:
+  positive: phase3.5105.positive
+  negative: phase3.5105.negative
+confidence_rationale: 'Low confidence: special privileges assigned at logon is a weak standalone indicator and intent requires host, identity, or sequence context.'

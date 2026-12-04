@@ -470,7 +470,8 @@
 		<!--DATA: UtcTime, SourceProcessGuid, SourceProcessId, SourceThreadId, SourceImage, TargetProcessGuid, TargetProcessId, TargetImage, GrantedAccess, CallTrace-->
 	<RuleGroup name="" groupRelation="or">
 		<ProcessAccess onmatch="include">
-			<!--NOTE: Using "include" with no rules means nothing in this section will be logged-->
+			<!-- T1003.001 LSASS access; detection rule 4303 filters on GrantedAccess. -->
+			<TargetImage condition="end with">lsass.exe</TargetImage>
 		</ProcessAccess>
 	</RuleGroup>
 

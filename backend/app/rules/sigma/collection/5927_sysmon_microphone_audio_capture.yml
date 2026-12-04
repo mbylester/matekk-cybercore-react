@@ -1,0 +1,53 @@
+title: Non-Packaged Process Accessing Windows Microphone ConsentStore
+id: 59270000-0000-4000-8000-000000005927
+rule_id: 5927
+description: Detects Sysmon EventID 12/13/14 registry updates under CapabilityAccessManager\ConsentStore\microphone\NonPackaged indicating an unpackaged binary or script accessing the microphone.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1123/
+falsepositives:
+  - Legitimate desktop conferencing apps (Zoom, Teams, Discord) accessing the microphone.
+tags:
+  - attack.t1123
+  - attack.collection
+level: medium
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection_mic:
+    EventID:
+      - '12'
+      - '13'
+      - '14'
+    TargetObject|contains: \ConsentStore\microphone\NonPackaged\
+  filter_apps:
+    TargetObject|contains:
+      - Teams.exe
+      - Zoom.exe
+      - Discord.exe
+      - chrome.exe
+      - msedge.exe
+  condition: selection_mic and not filter_apps
+mitre:
+  id: T1123
+  name: Audio Capture
+required_fields:
+  - EventID
+  - TargetObject
+severity_rationale:
+  - Unpackaged binaries from user paths accessing the microphone ConsentStore indicate covert audio surveillance.
+benign_explanations:
+  - Approved conferencing or voice-chat software.
+tuning:
+  - Exclude approved conferencing or browser executables in filter_apps.
+known_evasions:
+  - Capturing audio via kernel-mode audio drivers without triggering CapabilityAccessManager.
+test_events:
+  positive: phase3.5927.positive
+  negative: phase3.5927.negative
+confidence_rationale: 'Medium-high precision when approved browsers and conferencing apps are excluded.'

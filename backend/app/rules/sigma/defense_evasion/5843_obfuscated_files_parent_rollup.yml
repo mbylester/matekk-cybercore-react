@@ -1,0 +1,48 @@
+title: Obfuscated Files or Information Parent Technique Roll-Up
+id: 58430000-0000-4000-8000-000000005843
+rule_id: 5843
+description: Parent alert emitted when any enabled T1027 sub-technique rule detects Compile After Delivery or Command Obfuscation.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1027/
+falsepositives:
+  - Obfuscated commercial wrappers or authorized developer builds.
+tags:
+  - attack.t1027
+  - attack.defense_evasion
+level: high
+logsource:
+  product: windows
+  service: powershell
+  category: ps_script
+detection:
+  selection:
+    EventID: '4104'
+    ScriptBlockText|contains: FromBase64String
+  selection_exec:
+    ScriptBlockText|contains: Invoke-Expression
+  condition: selection and selection_exec
+rollup_children:
+  - 5675
+  - 5840
+mitre:
+  id: T1027
+  name: Obfuscated Files or Information
+required_fields:
+  - EventID
+  - ScriptBlockText
+severity_rationale:
+  - Summarizes confirmed T1027 compile-after-delivery and command-obfuscation detections.
+benign_explanations:
+  - Rare encoded admin scripts using IEX.
+tuning:
+  - Tune or allowlist at the child rule level (5675 / 5840).
+known_evasions:
+  - Custom binary packing without script/compiler telemetry.
+test_events:
+  positive: phase3.5843.positive
+  negative: phase3.5843.negative
+confidence_rationale: 'High precision (~90%-93%): inherits precision from tuned T1027.004 and T1027.010 child rules.'

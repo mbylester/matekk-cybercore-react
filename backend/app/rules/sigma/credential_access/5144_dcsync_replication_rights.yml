@@ -1,0 +1,47 @@
+title: Directory replication rights accessed
+id: 8e50014f-b068-53d6-bac5-36ed123b0f02
+rule_id: 5144
+description: Detects audited directory-service access events referencing replication control-access rights.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1003.006/
+falsepositives:
+  - Domain controllers and approved directory synchronization services perform replication.
+tags:
+  - attack.t1003.006
+  - attack.credential_access
+level: high
+logsource:
+  product: windows
+  service: security
+  category: audit
+detection:
+  replication:
+    log|contains:
+      - 1131f6aa-9c07-11d1-f79f-00c04fc2dcd2
+      - 1131f6ad-9c07-11d1-f79f-00c04fc2dcd2
+      - 89e95b76-444d-4c62-991a-0facbeda640c
+  event:
+    EventID: '4662'
+  condition: event and replication
+mitre:
+  id: T1003.006
+  name: DCSync
+required_fields:
+  - EventID
+  - log
+severity_rationale:
+  - Audited use of directory replication rights by an unexpected principal can indicate credential replication.
+benign_explanations:
+  - Domain controllers and authorized synchronization products legitimately use replication rights.
+tuning:
+  - Enable Directory Service Access auditing and directory-object SACLs; allowlist known replication principals.
+known_evasions:
+  - This rule cannot detect replication when the required audit policy or object SACL is absent.
+test_events:
+  positive: phase3.5144.positive
+  negative: phase3.5144.negative
+confidence_rationale: Medium confidence because the audited rights are specific, but authorized replication services use the same permissions.

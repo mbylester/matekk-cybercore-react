@@ -1,0 +1,56 @@
+title: Reverse C2 protocol tunneling via plink, chisel, or ssh
+id: 56700000-0000-4000-8000-000000005670
+rule_id: 5670
+description: Detects execution of plink.exe, chisel.exe, or ssh.exe establishing reverse port forwards (-R) or SOCKS tunnels.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1572/
+falsepositives:
+  - Developer SSH port forwarding to approved jump hosts.
+tags:
+  - attack.t1572
+  - attack.command_and_control
+level: high
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection_img:
+    EventID:
+      - '4688'
+      - '1'
+    Image|endswith:
+      - \plink.exe
+      - \chisel.exe
+      - \ssh.exe
+  selection_tunnel:
+    CommandLine|contains:
+      - ' -R '
+      - ' client '
+      - R:socks
+  condition: selection_img and selection_tunnel
+mitre:
+  id: T1572
+  name: Protocol Tunneling
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+severity_rationale:
+  - Adversaries use chisel and plink -R to encapsulate RDP, SMB, and SOCKS proxy traffic inside outbound SSH or HTTP/WebSocket tunnels.
+benign_explanations:
+  - Authorized developer SSH tunnel.
+tuning:
+  - Verify destination IP and block unauthorized tunneling binaries like chisel.exe.
+known_evasions:
+  - Renaming chisel.exe or using embedded Go/C# SOCKS proxies.
+test_events:
+  positive: phase3.5670.positive
+  negative: phase3.5670.negative
+confidence_rationale: 'High confidence: plink -R and chisel client are staple red-team tunneling commands.'

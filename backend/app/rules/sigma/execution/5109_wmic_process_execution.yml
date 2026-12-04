@@ -1,0 +1,45 @@
+title: WMI process execution utility
+id: aba972dc-89df-5c4f-b198-14db889d7886
+rule_id: 5109
+description: Detects WMIC process-creation arguments that can execute commands through WMI.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1047/
+falsepositives:
+  - Endpoint management and software inventory tools.
+tags:
+  - attack.t1047
+  - attack.execution
+level: medium
+logsource:
+  product: windows
+  service: security
+  category: process_creation
+detection:
+  selection:
+    EventID: '4688'
+    Image|endswith: wmic.exe
+    CommandLine|contains: process call create
+  condition: selection
+mitre:
+  id: T1047
+  name: Windows Management Instrumentation
+required_fields:
+  - CommandLine
+  - EventID
+  - Image
+severity_rationale:
+  - Remote and local WMI process creation is dual-use and should be assessed with parent and destination context.
+benign_explanations:
+  - Endpoint management and software inventory tools.
+tuning:
+  - Review parent process, remote node, account, and command target; tune approved management hosts.
+known_evasions:
+  - PowerShell, COM, or direct WMI API execution may not spawn wmic.exe.
+test_events:
+  positive: phase3.5109.positive
+  negative: phase3.5109.negative
+confidence_rationale: 'Medium confidence: wmi process execution utility is directly observable, but legitimate use and missing corroboration prevent treating a match as proof of malicious activity.'

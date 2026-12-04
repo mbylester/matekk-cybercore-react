@@ -1,0 +1,53 @@
+title: System Service Enumeration via Sc.exe or Net Start
+id: 58910000-0000-4000-8000-000000005891
+rule_id: 5891
+description: Detects sc.exe query/qc or net start service enumeration used to discover running security or target services.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1007/
+falsepositives:
+  - Legitimate administrative scripts and installers checking service state.
+tags:
+  - attack.t1007
+  - attack.discovery
+level: low
+logsource:
+  product: windows
+  service: sysmon
+  category: process_creation
+detection:
+  selection_sc:
+    EventID: '1'
+    Image|endswith: \sc.exe
+    CommandLine|contains:
+      - ' query'
+      - ' qc '
+  selection_net:
+    EventID: '1'
+    Image|endswith:
+      - \net.exe
+      - \net1.exe
+    CommandLine|contains: ' start'
+  condition: selection_sc or selection_net
+mitre:
+  id: T1007
+  name: System Service Discovery
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+severity_rationale:
+  - Service discovery helps attackers identify defensive services to disable or vulnerable services to hijack.
+benign_explanations:
+  - Routine software installers and monitoring scripts.
+tuning:
+  - Exclude known software installers and monitoring tools by ParentImage.
+known_evasions:
+  - Calling EnumServicesStatusEx Win32 API directly.
+test_events:
+  positive: phase3.5891.positive
+  negative: phase3.5891.negative
+confidence_rationale: 'Low standalone precision: sc query and net start are common in normal admin workflows; best used with correlation.'

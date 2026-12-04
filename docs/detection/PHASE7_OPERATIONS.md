@@ -30,6 +30,14 @@ in (0, 1]; `DETECTION_SOURCE_MIN_FIELD_SAMPLE_COUNT` defaults to 10 and accepts
 list only sources deployed in the environment; otherwise an intentionally
 unused default source can appear silent.
 
+The Operations page also estimates ingestion delay as backend receipt time
+minus the event timestamp. `DETECTION_INGESTION_DELAY_WARNING_SECONDS` defaults
+to 30 seconds and accepts values from 1 to 3600. Per-source delay percentiles,
+host counts, and event volumes use the same bounded 24-hour sample shown in the
+page. A delayed status is a warning derived from sampled events, not a direct
+Fluent Bit process heartbeat; negative delays are counted as clock-skew samples
+and excluded from the latency percentiles.
+
 The noisy-rule list includes only rules with production alerts or false-positive
 feedback in the selected window. Feedback is ranked before alert volume. A
 zero-hit rule is listed separately and is not classified as noisy merely
@@ -45,41 +53,57 @@ existing lifecycle audit/history.
 
 ## Coverage and validation status
 
-Runtime snapshot: **2026-11-26**, Windows collector profile, pinned ATT&CK
-Enterprise v14.1 reference. “In scope” excludes techniques explicitly marked
-not applicable; test-referenced is catalog evidence, not independent efficacy
-evidence.
+The current runtime catalog is evaluated against the pinned ATT&CK Enterprise
+v14.1 reference. The working-tree snapshot dated 2026-11-27 is:
 
 | Measure | Current result |
 |---|---:|
-| ATT&CK catalog techniques | 625 |
-| Not applicable / out of scope | 80 |
-| In-scope techniques | 545 |
-| Loaded runtime rule IDs | 617 |
-| Rule IDs mapped to valid v14.1 techniques | 615 |
-| Rule IDs without a valid mapping | 2 |
-| Rule-mapped techniques (claimed) | 447 / 545 (82.0%) |
-| Test-referenced: rule + named test + compatible configured telemetry | 345 / 545 (63.3%) |
-| Independently validated by reviewed evaluation evidence | 0 / 545 |
-| In-scope techniques marked telemetry-unassessed | 98 |
-| Rule-bearing techniques without named test references | 2 |
+| Sigma YAML files in the validator catalog | 525 (473 curated + 52 converted) |
+| Unique exported runtime coverage rules | 523 |
+| Exported rules mapped to a valid v14.1 technique | 523 |
+| Exported rules without a valid mapping | 0 |
+| Techniques with any mapped rule | 384 / 625 |
+| In-scope techniques with a mapped rule (claimed) | 378 / 625 |
+| Techniques with a rule, named test reference, and configured telemetry | 321 / 625 |
+| Partial catalog/test/telemetry coverage | 57 |
+| In-scope gaps | 167 |
+| Techniques explicitly out of telemetry scope | 80 |
+| Techniques independently validated by a reviewed evaluation run | 0 / 625 |
+| Techniques marked telemetry-unassessed | 166 |
+| Rule-bearing techniques without named test references | 0 |
+| Sigma validator errors | 0 |
+| Rules runnable in checked-in profiles | Default 436; Windows lab 248; Linux 55 |
 
-Rule-mapped means at least one valid ATT&CK rule mapping. Test-referenced means
-the rule has named test references and at least one compatible telemetry
-alternative is configured. Neither proves tests passed, live collection, or
-detection efficacy. No representative, labeled, non-synthetic dataset has
-produced per-rule or per-technique precision, recall, false-positive rate, or
+The 384 rule-bearing techniques include six explicitly out-of-scope mappings;
+the in-scope claimed count is therefore 378. Two validator-only numeric IDs,
+`9215` and `9301`, are not members of the exported 523-rule coverage inventory.
+
+The 321 covered techniques are catalog-level evidence: every exported rule
+has named positive and benign-negative fixture references and at least one
+configured telemetry alternative is present. This does not establish detection
+efficacy. No representative, labeled, non-synthetic dataset has produced
+per-rule or per-technique precision, recall, false-positive rate, or
 time-to-detect metrics. The Phase 6 synthetic ingestion smoke test is not
-efficacy evidence. Phase 1's generated coverage matrix and Navigator layer
-remain pinned to the original baseline; consult the live coverage endpoint for
-the current catalog. For API compatibility, `summary.covered` and
-`summary.validated_covered` still alias the test-referenced count; new consumers
-should use `summary.test_referenced_covered`. See the [Detection Capability Gap
-Register](./DETECTION_GAP_REGISTER.md) for evidence requirements and roadmap.
+efficacy evidence. Coverage JSON, the Navigator layer, and the after-state CSV
+are regenerated from the current runtime catalog and checked-in profiles; the
+Phase 1 baseline remains the historical comparison. See the [Detection
+Capability Gap Register](./DETECTION_GAP_REGISTER.md) for the ranked gap
+inventory, evidence requirements, and roadmap.
 
-The Sigma catalog validator and profile-runnable figures are a separate
-inventory from runtime rule IDs. Do not compare those counts as if they were
-the same rule set.
+## Supported source-health identifiers
+
+`DETECTION_EXPECTED_SOURCES` accepts the source IDs registered by the
+collectors and ingestion normalizers:
+
+- `windows-events`, `windows-security`, `windows-sysmon`,
+  `windows-powershell`, `windows-system`, `windows-silketw`, and
+  `windows-defender`
+- `linux-auth` and `linux-auditd`
+- `ndr-suricata` and `ndr-zeek`
+- `aws-cloudtrail` and `m365-audit`
+- `yara`
+
+Configure only identifiers deployed in the target environment.
 
 ## Runtime metrics and performance limits
 
@@ -107,10 +131,13 @@ latency. Current state caps and process-local metrics are documented in
 
 Focused operations tests cover synthetic-event exclusion, source-health
 sampling and missing-field counts, dashboard noisy-rule ranking, feedback
-handling, and evaluation verification. A prior full workspace run completed
-with 353 passed and 2 skipped. These are regression and catalog-integrity
-results, not independent evidence of detection efficacy; they do not change the
-independently validated count above.
+handling, and evaluation verification. The backend test suite is the regression
+gate. The final workspace run on 2026-11-27 completed with 861 passed and 2
+skipped against an isolated temporary SQLite database because Docker and
+PostgreSQL were unavailable in that session. The Sigma catalog validator
+checked 525 YAML files with zero errors. These are regression and
+catalog-integrity results, not independent evidence of detection efficacy;
+they do not change the validated-coverage count above.
 
 ## Next-quarter roadmap
 

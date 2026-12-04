@@ -1,0 +1,41 @@
+title: Linux command and scripting interpreter execution
+id: 226a5d19-4cdc-44ea-b452-e61fcdf98bbf
+rule_id: 6015
+description: Detects common Linux command and scripting interpreters in audit EXECVE records.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1059/
+falsepositives:
+  - Shells and scripting runtimes are used throughout normal system operations.
+tags:
+  - attack.t1059
+  - attack.execution
+level: informational
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection:
+    log|re: 'type=EXECVE.*a0="(bash|sh|dash|zsh|python3?|perl|ruby)"'
+  condition: selection
+mitre:
+  id: T1059
+  name: Command and Scripting Interpreter
+required_fields:
+  - log
+severity_rationale:
+  - Interpreter execution is common and requires command context to assess.
+benign_explanations:
+  - Interactive shells, scripts, applications, and system jobs use these interpreters.
+tuning:
+  - Correlate arguments, user, parent process, and shell history or application context.
+known_evasions:
+  - Alternate interpreters and renamed binaries are not covered.
+test_events:
+  positive: phase3.6015.positive
+  negative: phase3.6015.negative
+confidence_rationale: 'Low confidence: interpreter execution is directly logged but extremely common.'

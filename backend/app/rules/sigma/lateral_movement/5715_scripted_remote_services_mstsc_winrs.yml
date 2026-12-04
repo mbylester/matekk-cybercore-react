@@ -1,0 +1,60 @@
+title: Remote service lateral movement via script-spawned mstsc or winrs
+id: 57150000-0000-4000-8000-000000005715
+rule_id: 5715
+description: 'Detects mstsc.exe /v: launched from shells/script interpreters or winrs.exe remote execution for lateral movement.'
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1021/
+falsepositives:
+  - Authorized helpdesk automation scripts launching RDP or WinRS sessions.
+tags:
+  - attack.t1021
+  - attack.lateral_movement
+level: medium
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection_mstsc:
+    EventID:
+      - '4688'
+      - '1'
+    Image|endswith: \mstsc.exe
+    CommandLine|contains: '/v:'
+    ParentImage|endswith:
+      - \cmd.exe
+      - \powershell.exe
+      - \pwsh.exe
+      - \wscript.exe
+  selection_winrs:
+    EventID:
+      - '4688'
+      - '1'
+    Image|endswith: \winrs.exe
+    CommandLine|contains: '-r:'
+  condition: selection_mstsc or selection_winrs
+mitre:
+  id: T1021
+  name: Remote Services
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+severity_rationale:
+  - Shell-spawned mstsc.exe or WinRS remote execution often follows credential theft for lateral pivoting.
+benign_explanations:
+  - IT support scripts opening RDP jump sessions.
+tuning:
+  - Correlate with PowerShell Win32 API usage (correlation rule 9205).
+known_evasions:
+  - Launching mstsc.exe interactively from explorer.exe.
+test_events:
+  positive: phase3.5715.positive
+  negative: phase3.5715.negative
+confidence_rationale: 'High precision: excludes interactive explorer.exe mstsc launches and targets scripted lateral movement.'

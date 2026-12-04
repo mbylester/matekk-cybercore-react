@@ -14,6 +14,7 @@ import { Pill, Bar, riskColor } from "../components/DataGrid.jsx";
 import { severityColor } from "../lib/badges.js";
 import { entityType } from "../lib/entity.js";
 import { colors, tint } from "../theme.js";
+import IpEnrichmentDetails from "../components/IpEnrichmentDetails.jsx";
 
 const Ctx = createContext({ open: () => {} });
 export const useEntity = () => useContext(Ctx);
@@ -38,8 +39,11 @@ export function EntityProvider({ children }) {
   const [integrationStatus, setIntegrationStatus] = useState(null);
   const [responseActions, setResponseActions] = useState([]);
   const [intelResult, setIntelResult] = useState(null);
+  const [virusTotalResult, setVirusTotalResult] = useState(null);
   const [intelBusy, setIntelBusy] = useState(false);
+  const [virusTotalBusy, setVirusTotalBusy] = useState(false);
   const [intelError, setIntelError] = useState("");
+  const [virusTotalError, setVirusTotalError] = useState("");
   const [responseReason, setResponseReason] = useState("");
   const [confirmationText, setConfirmationText] = useState("");
   const navigate = useNavigate();
@@ -63,7 +67,9 @@ export function EntityProvider({ children }) {
     if (!value) return;
     setData(null);
     setIntelResult(null);
+    setVirusTotalResult(null);
     setIntelError("");
+    setVirusTotalError("");
     setIntegrationStatus(null);
     setResponseActions([]);
     socApi.getEntity(value).then(result => setData(result.data)).catch(() => toast("Could not load entity details", { severity: "error" }));
@@ -89,6 +95,20 @@ export function EntityProvider({ children }) {
     } finally {
       setBusy(false);
       setIntelBusy(false);
+    }
+  }
+
+  async function enrichPublicIpVirusTotal() {
+    setBusy(true);
+    setVirusTotalBusy(true);
+    try {
+      setVirusTotalError("");
+      setVirusTotalResult(await api.lookupVirusTotal(value));
+    } catch (error) {
+      setVirusTotalError(error instanceof Error ? error.message : "VirusTotal lookup failed.");
+    } finally {
+      setBusy(false);
+      setVirusTotalBusy(false);
     }
   }
 
@@ -171,45 +191,49 @@ export function EntityProvider({ children }) {
 
           {type === "IP" && (
             data.ipScope === "public" ? (
-              <Sec title="AbuseIPDB public-IP enrichment">
+              <Sec title="Public-IP enrichment">
                 <MuiAlert severity="info" sx={{ mb: 1.2 }}>
-                  This lookup sends the selected IP address to AbuseIPDB. It is never automatic.
+                  Each lookup sends the selected IP address to that provider. Nothing is sent automatically. VirusTotal may retain or share lookup data under its policies.
                 </MuiAlert>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={intelBusy || !integrationStatus?.threatIntel?.configured}
-                  onClick={enrichPublicIp}
-                  startIcon={intelBusy ? <CircularProgress size={14} /> : null}
-                >
-                  {intelBusy ? "Looking up…" : "Look up public IP"}
-                </Button>
-                {!integrationStatus?.threatIntel?.configured && (
+                <Stack direction="row" gap={1} flexWrap="wrap">
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    disabled={busy || !integrationStatus?.threatIntel?.providers?.abuseipdb?.configured}
+                    onClick={enrichPublicIp}
+                    startIcon={intelBusy ? <CircularProgress size={14} /> : null}
+                  >
+                    {intelBusy ? "Looking up…" : "Look up with AbuseIPDB"}
+                  </Button>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    disabled={busy || !integrationStatus?.threatIntel?.providers?.virustotal?.configured}
+                    onClick={enrichPublicIpVirusTotal}
+                    startIcon={virusTotalBusy ? <CircularProgress size={14} /> : null}
+                  >
+                    {virusTotalBusy ? "Looking up…" : "Look up with VirusTotal"}
+                  </Button>
+                </Stack>
+                {!integrationStatus?.threatIntel?.providers?.abuseipdb?.configured && (
                   <Typography sx={{ mt: 0.8, fontSize: 11.5, color: colors.textFaint }}>
-                    Configure ABUSEIPDB_API_KEY on the backend to enable lookups.
+                    Configure ABUSEIPDB_API_KEY on the backend to enable AbuseIPDB.
+                  </Typography>
+                )}
+                {!integrationStatus?.threatIntel?.providers?.virustotal?.configured && (
+                  <Typography sx={{ mt: 0.8, fontSize: 11.5, color: colors.textFaint }}>
+                    Configure VIRUSTOTAL_API_KEY on the backend to enable VirusTotal.
                   </Typography>
                 )}
                 {intelError && <MuiAlert severity="error" sx={{ mt: 1 }}>{intelError}</MuiAlert>}
-                {intelResult && (
-                  <Box sx={{ mt: 1.2, p: 1.4, borderRadius: "10px", bgcolor: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
-                    <Stack direction="row" justifyContent="space-between" gap={1}>
-                      <KV k="Source" v={intelResult.source} />
-                      <KV k="Confidence" v={`${intelResult.confidence}/100`} />
-                    </Stack>
-                    <Typography sx={{ mt: 1, fontSize: 11, color: colors.textFaint }}>
-                      Looked up {new Date(intelResult.lookedUpAt).toLocaleString()} · expires {new Date(intelResult.expiresAt).toLocaleString()}
-                      {intelResult.cached ? " · cached result" : ""}
-                    </Typography>
-                    <Box component="pre" sx={{ mt: 1, mb: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: 11 }}>
-                      {JSON.stringify(intelResult.evidence, null, 2)}
-                    </Box>
-                  </Box>
-                )}
+                {virusTotalError && <MuiAlert severity="error" sx={{ mt: 1 }}>{virusTotalError}</MuiAlert>}
+                {intelResult && <IpEnrichmentDetails result={intelResult} />}
+                {virusTotalResult && <IpEnrichmentDetails result={virusTotalResult} />}
               </Sec>
             ) : (
               <Sec title="Non-public IP · local detection">
                 <MuiAlert severity="info">
-                  This IP is non-public and is not sent to AbuseIPDB. It can still be detected from locally collected events; matching detections appear under Related alerts.
+                  This IP is non-public and is not sent to external reputation providers. It can still be detected from locally collected events; matching detections appear under Related alerts.
                 </MuiAlert>
               </Sec>
             )

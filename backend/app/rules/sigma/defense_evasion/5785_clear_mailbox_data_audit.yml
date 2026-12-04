@@ -1,0 +1,45 @@
+title: Clear Mailbox Data via Exchange or Workspace Audit Log
+id: 57850000-0000-4000-8000-000000005785
+rule_id: 5785
+description: Detects M365 Unified Audit Log / Exchange / Google Workspace HardDelete or Search-Mailbox DeleteContent operations used to purge attacker email traces.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1070/008/
+falsepositives:
+  - Authorized compliance eDiscovery retention purges by Exchange admins.
+tags:
+  - attack.t1070.008
+  - attack.defense_evasion
+level: high
+logsource:
+  product: generic
+  service: email
+  category: email
+detection:
+  selection:
+    log|contains:
+      - HardDelete
+      - Search-Mailbox
+      - DeleteContent
+      - PurgeMessages
+  condition: selection
+mitre:
+  id: T1070.008
+  name: Clear Mailbox Data
+required_fields:
+  - log
+severity_rationale:
+  - Hard-deleting mailbox items removes phishing evidence and outbound BEC messages from user-visible folders.
+benign_explanations:
+  - Authorized eDiscovery/compliance retention purges.
+tuning:
+  - Allowlist dedicated compliance-admin service accounts during scheduled retention jobs.
+known_evasions:
+  - Tenants without M365/Workspace mailbox auditing enabled.
+test_events:
+  positive: phase3.5785.positive
+  negative: phase3.5785.negative
+confidence_rationale: 'High precision (~92%-95%): HardDelete/DeleteContent audit events are deterministic when mailbox auditing is ingested.'

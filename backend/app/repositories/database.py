@@ -51,7 +51,10 @@ from ..models.database_models import (
 from ..models.soar_models import (SoarConnector, SoarExecutionEvent, SoarOutbox,
                                   SoarStepRun, SoarWorkflowVersion)
 from ..services.attack_taxonomy import classify_attack
-from ..services.telemetry_correlation import CORRELATION_COVERAGE_EVENT_LIMIT
+from ..services.telemetry_correlation import (
+    CORRELATION_COVERAGE_EVENT_LIMIT,
+    CORRELATION_COVERAGE_EVENT_MAX_LIMIT,
+)
 
 if not DATABASE_URL:
     raise RuntimeError("DATABASE_URL must be set before starting the backend.")
@@ -1107,7 +1110,7 @@ def get_ingested_events(
 def get_recent_correlation_coverage_events(
     *,
     start_time: datetime,
-    limit: int = CORRELATION_COVERAGE_EVENT_LIMIT,
+    limit: int = CORRELATION_COVERAGE_EVENT_MAX_LIMIT,
 ) -> list[dict]:
     """Return bounded recent events used for endpoint correlation coverage."""
     stmt = (
@@ -1134,7 +1137,7 @@ def get_recent_correlation_coverage_events(
             ),
         )
         .order_by(IngestedEvent.event_time.desc(), IngestedEvent.id.desc())
-        .limit(max(1, min(limit, CORRELATION_COVERAGE_EVENT_LIMIT)))
+        .limit(max(1, min(limit, CORRELATION_COVERAGE_EVENT_MAX_LIMIT)))
     )
     with SessionLocal() as session:
         rows = session.execute(stmt).all()

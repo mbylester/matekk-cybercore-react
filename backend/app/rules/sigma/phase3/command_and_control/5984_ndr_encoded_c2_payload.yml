@@ -29,7 +29,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- 'Data Encoding (T1132) indicates active adversarial tradecraft.'
+- Data Encoding (T1132) indicates active adversarial tradecraft.
 benign_explanations:
 - Authorized red-team or administrative maintenance.
 tuning:
@@ -39,4 +39,4 @@ known_evasions:
 test_events:
   positive: phase3.5984.positive
   negative: phase3.5984.negative
-confidence_rationale: 'High precision when paired with structured NDR/endpoint telemetry markers.'
+confidence_rationale: High precision when paired with structured NDR/endpoint telemetry markers.

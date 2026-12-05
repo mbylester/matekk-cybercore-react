@@ -1,7 +1,8 @@
 title: External DNS Zone Transfer or ANY Query Enumeration Probe
 id: 59400000-0000-4000-8000-000000005940
 rule_id: 5940
-description: Detects external DNS zone-transfer (AXFR) or ANY record enumeration attempts against authoritative edge DNS servers.
+description: Detects external DNS zone-transfer (AXFR) or ANY record enumeration attempts against authoritative
+  edge DNS servers.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
@@ -42,4 +43,4 @@ known_evasions:
 test_events:
   positive: phase3.5940.positive
   negative: phase3.5940.negative
-confidence_rationale: 'High precision when authorized secondary nameservers are allowlisted.'
+confidence_rationale: High precision when authorized secondary nameservers are allowlisted.

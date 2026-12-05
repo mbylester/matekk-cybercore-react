@@ -199,6 +199,41 @@ class DetectionEvaluationRun(Base):
     )
 
 
+class DetectionSourceHealthState(Base):
+    __tablename__ = "detection_source_health_states"
+
+    source_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    details: Mapped[dict] = mapped_column(JSON, nullable=False)
+    status_since: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_evaluated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class DetectionSourceHealthEvent(Base):
+    __tablename__ = "detection_source_health_events"
+    __table_args__ = (
+        Index(
+            "ix_detection_source_health_events_occurred_at",
+            "occurred_at",
+        ),
+        Index(
+            "ix_detection_source_health_events_source_occurred_at",
+            "source_id",
+            "occurred_at",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    previous_status: Mapped[Optional[str]] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    details: Mapped[dict] = mapped_column(JSON, nullable=False)
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"), nullable=False
+    )
+
+
 class ApplicationState(Base):
     """Persist mutable dashboard state while keeping the existing JSON API."""
 
@@ -267,6 +302,7 @@ class Case(Base):
     owner_sub: Mapped[Optional[str]] = mapped_column(String(255), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"))
     log: Mapped[Optional[str]] = mapped_column(Text)
+    recovery_checklist: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
     notes: Mapped[list["CaseNote"]] = relationship(back_populates="case")
     alerts: Mapped[list["DetectionAlert"]] = relationship(back_populates="case")
     incidents: Mapped[list["DetectionIncident"]] = relationship(back_populates="case")

@@ -8,6 +8,13 @@ function alertUser(alert) {
   return match ? match[1].trim().toLowerCase() : "";
 }
 
+function alertSourceIp(alert) {
+  const value = alert.sourceIp ?? alert.source_ip ?? alert.attacker ?? "";
+  return /^(?:unknown(?:\s+source)?|—)$/i.test(String(value).trim())
+    ? ""
+    : String(value).trim().toLowerCase();
+}
+
 export function groupDuplicateAlerts(alerts, windowSeconds = 300) {
   const groupsByKey = new Map();
   const groups = [];
@@ -24,6 +31,7 @@ export function groupDuplicateAlerts(alerts, windowSeconds = 300) {
       String(ruleId).toLowerCase(),
       String(host).toLowerCase(),
       alertUser(alert),
+      alertSourceIp(alert),
       Boolean(alert.synthetic)
     ].join("|");
     const timestamp = new Date(alert.time).getTime();

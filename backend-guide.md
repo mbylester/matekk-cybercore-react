@@ -213,7 +213,7 @@ section. Search (SIEM) remains the place to inspect retained raw events.
 
 The firewall scan correlations use inbound events normalized with
 `Direction=RECEIVE`: rule 5209 requires nine distinct destination IPs from one
-source within five minutes, and rule 5210 requires five distinct destination
+source within five minutes, and rule 5210 requires four distinct destination
 ports. These thresholds indicate scan-like activity, not a confirmed attack;
 they require target-side firewall logs to be collected and forwarded. Rule
 5141 detects `nmap.exe` process creation on a monitored Windows endpoint from
@@ -450,11 +450,63 @@ and permissions before broadening the Security filter.
 
 ## Install and run the Fluent Bit collector (Linux)
 
-The Linux profile is `collector/fluent-bit-linux.yaml`. It tails
+The host profile is `collector/fluent-bit-linux.yaml`. It tails
 `/var/log/auth.log` and `/var/log/secure` when present, plus
 `/var/log/audit/audit.log`. The auth/syslog lines are parsed by the backend;
-auditd records are retained as raw log messages. The profile does not collect
-Linux process telemetry or file-integrity events.
+auditd records are retained as raw log messages. Linux process execution is
+collected through auditd rather than a separate process agent.
+
+For a Linux host using systemd journald, the Compose `collector` profile runs
+`fluent-bit-linux` with `collector/fluent-bit-linux-docker.yaml`. It reads only
+new journal entries with the `auth` or `authpriv` syslog facility, using
+read-only journal mounts. To enable auditd telemetry, install auditd and the
+CyberCore audit rules on the host:
+
+```bash
+sudo ./collector/setup-auditd.sh
+```
+
+For inbound network-scan telemetry, the Linux host must also produce firewall
+logs. If nftables is available, install the optional CyberCore log-only rule:
+
+```bash
+sudo ./collector/setup-nftables-logging.sh
+```
+
+This installs a dedicated nftables input chain and a systemd unit to restore it
+at boot. It logs new inbound TCP/UDP connections on non-loopback interfaces with
+the `CYBERCORE_SCAN` prefix, capped at 10 records per minute with a 20-packet
+burst. The chain has no drop/reject rules and does not change the verdicts of
+other firewall chains. Fluent Bit forwards these kernel journal records as
+firewall events; the backend normalizes their source, destination, ports, and
+direction for firewall scan correlations such as rule 5210, which requires
+four distinct destination ports from one source within five minutes. No
+firewall logging source is active until this host-side setup is run with root
+privileges.
+
+The rules record metadata for reads of `/etc/shadow` and `/etc/gshadow`,
+changes to cron and systemd service configuration, and execution of audit
+control tools. They also watch `/etc/passwd` and `/etc/group` for account
+creation, account-state, and local group changes, which feed Linux rules
+5142–5144. Syscall rules also record process execution arguments for Linux
+command-based detections, including the Linux counterparts added for portable
+discovery, execution, persistence, impact, and defense-evasion behaviors. This
+is high-volume and may record sensitive command arguments; enable it only in
+the isolated lab. Audit rules record metadata, not file contents. The setup
+script installs the rules in `/etc/audit/rules.d/50-cybercore.rules`, enables
+auditd, loads the rules, and prints the audit subsystem status.
+
+After auditd is active, start or recreate the collector:
+
+```bash
+docker compose --profile identity --profile monitoring --profile collector up -d
+```
+
+The collector uses read-only mounts for the journal and `/var/log/audit`, and
+persists its journal/audit cursors. It needs a local-only `collector/.env`
+containing `SIEM_KEY` equal to the backend's key. General file-integrity
+telemetry is not collected by this setup. Review auditd's status and Fluent
+Bit's `HTTP status=200` logs before relying on coverage.
 
 Run Fluent Bit on a Linux host with the required environment variables set
 through the host's secret/service manager: `SIEM_HOST`, `SIEM_KEY`, and
@@ -769,6 +821,8 @@ disk failure, and lost responses can still cause loss or duplicates.
 | `GET` | `/api/cases` | Cases from PostgreSQL | Analyst/admin Bearer token |
 | `POST` | `/api/cases` | Create a persistent case | Analyst/admin Bearer token |
 | `PATCH` | `/api/cases/{id}` | Persist case status, owner, or note changes | Analyst/admin Bearer token |
+| `PUT` | `/api/cases/{id}/mitigation-checklist` | Save case recovery checklist and analyst progress | Analyst/admin Bearer token |
+| `POST` | `/api/cases/{id}/recover` | Mark fully recovered only after all checklist steps are complete and the analyst confirms | Analyst/admin Bearer token |
 | `GET` | `/api/cases/{id}/history` | Read case history and audit events | Analyst/admin Bearer token |
 | `POST` | `/api/cases/{id}/evidence` | Add an HTTP(S) evidence reference | Analyst/admin Bearer token |
 | `GET` | `/api/audit` | Read the latest identity-attributed workflow audit events | Analyst/admin Bearer token |
@@ -802,6 +856,10 @@ return HTTP 410.
 5. Refresh the app or restart the backend and confirm the case, linked alert,
    evidence, and history remain. `/api/audit` returns the latest global events
    for an authenticated analyst/admin.
+6. In the case details, generate the mitigation checklist, update each item as
+   work is verified, and select **Mark fully recovered** only after every item
+   is complete. Confirm the dialog; the checklist is guidance only and does not
+   execute host, account, or network actions.
 
 History is recorded from the migration onward; existing cases and alerts are
 not backfilled with historical status changes or actor identities.

@@ -113,3 +113,52 @@ includes the 56-technique measured pre-work baseline plus the 17 completed
 entries above. The Linux profile remains at 9 fully covered techniques overall.
 These profile totals are not the same as the number of techniques in this
 additional-work cohort.
+
+## Validation follow-up — 2026-11-27
+
+A detection-validation pass was performed after the Atomic Red Team execution campaign. It did not change the completed/planned counts above. The register still requires rule, named fixture, and rule-compatible source evidence; attack execution alone does not promote a technique, and matcher-only checks do not prove collector delivery or alert creation.
+
+Evidence sources:
+
+- Full execution and validation detail: `docs/ATOMIC_RED_TEAM_TEST_LOG.md`.
+- Synthetic matcher/fixture checks: `C:\Users\MGKKPC08\AppData\Local\Temp\opencode\detection_synthetic_checks.json`.
+- Pipeline validation: `C:\Users\MGKKPC08\AppData\Local\Temp\opencode\detection_pipeline_validation.json`.
+- Persisted alert evidence: `C:\Users\MGKKPC08\AppData\Local\Temp\opencode\detection_window_evidence.json`.
+
+### Real alert-backed validation from atomic execution
+
+| Technique | Rule | Result | Caveat |
+|---|---:|---|---|
+| T1053.002 | 5642 | Real non-synthetic alert from `at 13:20 /interactive cmd` | Rule 5164 did not fire; synthetic fixtures for both 5164 and 5642 passed. |
+| T1218.009 | 5675, 5843, 5627 | Real non-synthetic alerts from `csc.exe` compile and `regasm.exe /U` | Planned entry #22 now has strong rule/fixture/telemetry evidence, but source-specific verification has not been promoted in this register. |
+| T1562.002 | 5682, 5803 | Real non-synthetic alerts from attempted `wevtutil sl ... /e:false` | The attack command failed with access denied; detection matched the attempted command, not a successful state change. |
+
+Additional techniques outside this cohort with real alert-backed evidence: T1007 rule 5891, T1016 rule 5603, and T1120 rule 5882.
+
+A later Batch 11 added ten more techniques outside this cohort. Three gained real mapped rule-backed alerts: T1135 rule 5878, T1140 rule 5624, and T1547.001 rule 5138. T1069.001 and T1087.001 matched only generic rule 5011, not their mapped rules 5607 and 5608. Synthetic matcher/fixture checks passed or partially passed for all ten Batch 11 techniques, but no register counts were promoted. Evidence: `C:\Users\MGKKPC08\AppData\Local\Temp\opencode\batch11_all_window_alerts.json` and `batch11_synthetic_checks.json`.
+
+Batch 12 added ten further non-elevated techniques outside this cohort. Six gained real mapped rule-backed alerts: T1201 rule 5681, T1652 rule 5881, T1497.001 rule 5897, T1202 rule 5753, T1036.005 rule 5833, and T1036.003 rule 5823 (on a corrected retry). T1654, T1615, and T1564.004 produced no alerts despite successful execution; T1036.002 was blocked by Windows Defender. All ten had synthetic matcher/fixture checks, six fully passed and four partially passed because of not-testable correlation rules. No register counts were promoted. Evidence: `C:\Users\MGKKPC08\AppData\Local\Temp\opencode\batch12_alert_evidence.json` and `batch12_synthetic_checks.json`.
+
+Batch 13 added ten advanced but non-elevated techniques outside this cohort. Four gained real mapped rule-backed alerts: T1036.007 rule 5816 (matched on cleanup command lines), T1127.001 rule 5754, T1216.001 rule 5793, and T1222.001 rule 5825. T1112, T1218.005, T1218.010, T1218.011, and T1070.003 produced no mapped alerts; two LOLBin tests were blocked with “Access is denied” and one timed out. Synthetic checks passed for nine techniques and partially passed for T1112. No register counts were promoted. Evidence: `C:\Users\MGKKPC08\AppData\Local\Temp\opencode\batch13_alert_evidence.json` and `batch13_synthetic_checks.json`.
+
+Batch 14 added ten non-elevated collection, staging, loopback transfer, encoding, and read-only enumeration techniques outside this cohort. All ten executed with exit code 0 after a bounded loopback listener retry for T1132.001. No technique-mapped rule fired; only generic rule 5011 (28 alerts) and rule 5009 (4 alerts) appeared in the alert window. Synthetic checks passed for four techniques, partially passed for four, and were not testable for T1496 and T1560. Long inline PowerShell command lines appear truncated in the stored alert log, which is a candidate explanation for the mapped-rule misses. No register counts were promoted. Evidence: `C:\Users\MGKKPC08\AppData\Local\Temp\opencode\batch14_all_window_alerts.json` and `batch14_synthetic_checks.json`.
+
+Batch 15 added ten non-elevated obfuscation/hidden-artifact tests spanning seven unique technique IDs. All ten passed with exit code 0 and clean removal. Only generic rule 5011 fired (36 alerts); no mapped rule hit. Synthetic checks passed for T1027.001, T1027.009, T1036, and T1564.003; T1027.017, T1027.018, and T1216.002 have no rule mapping in `backend/attack_coverage.json`. No register counts were promoted. Evidence: `C:\Users\MGKKPC08\AppData\Local\Temp\opencode\batch15_all_window_alerts.json` and `batch15_synthetic_checks.json`.
+
+Batch 16 added ten non-elevated discovery, loopback-transfer, screen-capture, and browser-bookmark tests spanning nine unique technique IDs. Eight passed, T1217 was PARTIAL (no Firefox DB present), and T1071.001 was blocked by Windows Defender at process start (ThreatID 2147938691) with no bypass attempted. Rule 5851 produced a real mapped alert for T1217 on the exact `where /R C:\Users\ places.sqlite` command line; the T1055 alerts in the same window were incidental to the blocked retry and are not counted. Synthetic checks passed for eight techniques; T1680 has no rule mapping. No register counts were promoted. Evidence: `C:\Users\MGKKPC08\AppData\Local\Temp\opencode\batch16_all_window_alerts.json` and `batch16_synthetic_checks.json`.
+
+Batch 17 added ten payload-free tests spanning ten unique technique IDs: user-hive persistence, clipboard, named-pipe IPC, LOLBins, inert web-shell stubs, removable-media simulation, and local compilers. Nine passed; T1218.008 timed out after 90 s on an inert empty response file and is recorded as TIMEOUT, not PASS. Rule 5661 produced a real mapped alert for T1218.008 on the exact `odbcconf.exe -f "ART_B17_T1218_008.rsp"` command line. Rules 5675/5843 also fired on `csc.exe` compiler activity from the T1010/T1106 stubs, but T1027.004/T1027 were not executed techniques, so those alerts are incidental and not promoted. Synthetic checks passed for nine techniques; T1218 and T1127 were not testable in full because of not-testable/no-fixture correlation rules. No register counts were promoted. Evidence: `C:\Users\MGKKPC08\AppData\Local\Temp\opencode\batch17_all_window_alerts.json` and `batch17_synthetic_checks.json`.
+
+### Synthetic matcher/fixture validation
+
+All 16 checked techniques returned `passed` from `POST /api/detection/coverage/{technique_id}/test`: T1057, T1033, T1124, T1518, T1016, T1049, T1120, T1007, T1059.003, T1083, T1053.002, T1546.008, T1562.003, T1021.003, T1574.001, and T1547.008. This validates loaded Sigma matchers and repository-owned positive/benign fixtures only; no alerts are created and collector delivery is not exercised.
+
+### Remaining validation gaps
+
+- Sysmon and Windows-event sources were healthy in the source-health sample; Security 4688, PowerShell Operational, and System sources were unverified.
+- No real mapped alerts were observed for T1546.008, T1562.003, T1021.003, T1574.001, or T1547.008 despite passing synthetic fixture checks.
+- T1033 `whoami` produced generic T1087 rule 5011 alerts instead of mapped T1033 rule 5604.
+- T1547.008 produced only generic elevated-PowerShell T1134 alerts; mapped rule 5699 did not fire because no reboot loaded the DLL into LSASS.
+- The pipeline-validation event was synthetic and used TEST-NET addresses; it proves intake/field mapping, not real-world efficacy.
+
+The register therefore remains **17 completed / 33 planned / 50 target**, with partial validation evidence recorded for a subset.

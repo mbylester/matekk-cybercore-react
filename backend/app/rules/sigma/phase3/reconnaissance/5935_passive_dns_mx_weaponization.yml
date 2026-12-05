@@ -1,7 +1,8 @@
 title: Passive DNS MX Record Weaponization on Lookalike Domain
 id: 59350000-0000-4000-8000-000000005935
 rule_id: 5935
-description: Detects passive DNS observations showing MX or mail-infrastructure records configured on a lookalike domain, indicating email phishing readiness.
+description: Detects passive DNS observations showing MX or mail-infrastructure records configured on a lookalike
+  domain, indicating email phishing readiness.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
@@ -41,4 +42,5 @@ known_evasions:
 test_events:
   positive: phase3.5935.positive
   negative: phase3.5935.negative
-confidence_rationale: 'High precision: combining lookalike domain detection with MX record creation cuts parked-domain noise.'
+confidence_rationale: 'High precision: combining lookalike domain detection with MX record creation cuts parked-domain
+  noise.'

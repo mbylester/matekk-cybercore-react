@@ -114,6 +114,7 @@ export const api = {
   toggleIntegration: (id) => post(`/integrations/${id}/toggle`),
   entity: (v) => get(`/entity/${encodeURIComponent(v)}`),
   createCase: (body) => post("/cases", body),
+  createCaseFromAlerts: (body) => post("/cases/from-alerts", body),
   updateCase: (id, body) => patch(`/cases/${id}`, body),
   addCaseEvidence: (id, body) => post(`/cases/${id}/evidence`, body),
   caseEvidenceFiles: async (id) => (await get(`/cases/${encodeURIComponent(id)}/evidence-files`)).files,
@@ -134,12 +135,28 @@ export const api = {
   getAuditLog: (limit = 100) => get(`/audit?limit=${limit}`),
   mitre: () => get("/mitre"),
   detectionCoverage: () => get("/detection/coverage", { cache: "no-store" }),
-  detectionOperations: () => get("/detection/operations"),
+  runTechniqueDetectabilityTest: techniqueId =>
+    post(`/detection/coverage/${encodeURIComponent(techniqueId)}/test`, {}),
+  runDetectionPipelineValidation: () => post("/detection/pipeline-validation", {}),
+  detectionEvaluations: (limit = 50) =>
+    get(`/detection/evaluations?limit=${limit}`, { cache: "no-store" }),
+  detectionEvaluation: runId =>
+    get(`/detection/evaluations/${encodeURIComponent(runId)}`, { cache: "no-store" }),
+  submitDetectionEvaluation: body => post("/detection/evaluations", body),
+  verifyDetectionEvaluation: (runId, body) =>
+    post(`/detection/evaluations/${encodeURIComponent(runId)}/verify`, body),
+  detectionOperations: () => get("/detection/operations", { cache: "no-store" }),
+  detectionSourceHealth: () => get("/detection/source-health", { cache: "no-store" }),
   reconTelemetry: (afterId = null, limit = 500) => get(`/recon/telemetry?limit=${limit}${afterId === null ? "" : `&after_id=${afterId}`}`),
   detectionFeedback: alertId => get(`/detection/alerts/${alertId}/feedback`),
   submitDetectionFeedback: (alertId, body) => post(`/detection/alerts/${alertId}/feedback`, body),
   reviewDetectionFeedback: (id, body) => put(`/detection/feedback/${id}/review`, body),
   iocs: () => get("/iocs"),
+  threatIntelFeeds: () => get("/threat-intel/feeds"),
+  threatIntelIndicators: (indicatorType = null, limit = 100) =>
+    get(`/threat-intel/indicators${indicatorType ? `?indicator_type=${encodeURIComponent(indicatorType)}&limit=${limit}` : `?limit=${limit}`}`),
+  addThreatIntelIndicator: body => post("/threat-intel/indicators", body),
+  syncThreatIntelFeed: feedId => post(`/threat-intel/feeds/${encodeURIComponent(feedId)}/sync`, {}),
   assets: () => get("/assets"),
   networkInventory: () => get("/network-inventory", { cache: "no-store" }),
   playbooks: () => get("/playbooks"),
@@ -170,6 +187,8 @@ export const api = {
   cases: () => get("/cases"),
   case: (id) => get(`/cases/${id}`),
   updateCase: (id, data) => patch(`/cases/${id}`, data),
+  updateCaseMitigationChecklist: (id, body) => put(`/cases/${encodeURIComponent(id)}/mitigation-checklist`, body),
+  markCaseRecovered: (id, body) => post(`/cases/${encodeURIComponent(id)}/recover`, body),
   addCaseNote: (id, data) => post(`/cases/${id}/notes`, data),
   createCaseTask: (id, data) => post(`/cases/${id}/tasks`, data),
   updateCaseTask: (id, taskId, data) => patch(`/cases/${id}/tasks/${taskId}`, data),
@@ -225,13 +244,14 @@ export const detectionAgentApi = {
     });
     const suffix = query.toString();
     return get(`/detection/alerts${suffix ? `?${suffix}` : ""}`);
-  }
+  },
+  alert: alertId => get(`/detection/alerts/${encodeURIComponent(alertId)}`)
 };
 
 /**
  * Reads the authenticated SSE stream for live feed lines and alert updates.
  */
-export function useLiveFeed(onFeedLine, onAlertUpdate) {
+export function useLiveFeed(onFeedLine, onAlertUpdate, onAlertCreated) {
   const [connected, setConnected] = useState(false);
   const sourceRef = useRef(null);
 
@@ -270,6 +290,7 @@ export function useLiveFeed(onFeedLine, onAlertUpdate) {
                 const payload = JSON.parse(data.join("\n"));
                 if (event === "feed") onFeedLine?.(payload);
                 if (event === "alert-update") onAlertUpdate?.(payload);
+                if (event === "alert-created") onAlertCreated?.(payload);
               }
               if (event === "hello") setConnected(true);
               boundary = buffer.indexOf("\n\n");

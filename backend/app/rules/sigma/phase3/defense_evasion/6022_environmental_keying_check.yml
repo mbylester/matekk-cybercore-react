@@ -1,6 +1,6 @@
 title: Environmental Keying to Target Domain Hostname or MAC
 id: 60220000-0000-4000-8000-000000006022
-rule_id: 6022
+rule_id: 6113
 description: Detects Environmental Keying (T1480.001) from live CyberCore YARA/NDR/IdP/endpoint telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -29,7 +29,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- 'Environmental Keying (T1480.001) indicates active adversarial tradecraft.'
+- Environmental Keying (T1480.001) indicates active adversarial tradecraft.
 benign_explanations:
 - Authorized red-team or administrative maintenance.
 tuning:
@@ -37,6 +37,6 @@ tuning:
 known_evasions:
 - Low-and-slow execution below detection thresholds.
 test_events:
-  positive: phase3.6022.positive
-  negative: phase3.6022.negative
-confidence_rationale: 'High precision when paired with structured telemetry markers.'
+  positive: phase3.6113.positive
+  negative: phase3.6113.negative
+confidence_rationale: High precision when paired with structured telemetry markers.

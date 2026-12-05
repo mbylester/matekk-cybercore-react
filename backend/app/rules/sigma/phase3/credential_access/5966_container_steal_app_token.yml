@@ -1,7 +1,8 @@
 title: Container or Workload Application Access Token Stolen
 id: 59660000-0000-4000-8000-000000005966
 rule_id: 5966
-description: Detects unauthorized reading or extraction of Docker registry credentials or workload OAuth application access tokens.
+description: Detects unauthorized reading or extraction of Docker registry credentials or workload OAuth application
+  access tokens.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
@@ -31,7 +32,8 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- Stolen registry or workload OAuth tokens allow attackers to pull private images, push trojanized images, or pivot into cloud APIs.
+- Stolen registry or workload OAuth tokens allow attackers to pull private images, push trojanized images, or pivot
+  into cloud APIs.
 benign_explanations:
 - Routine docker pull operations by the kubelet/dockerd service user.
 tuning:
@@ -41,4 +43,4 @@ known_evasions:
 test_events:
   positive: phase3.5966.positive
   negative: phase3.5966.negative
-confidence_rationale: 'High precision on anomalous container/registry token extraction events.'
+confidence_rationale: High precision on anomalous container/registry token extraction events.

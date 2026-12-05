@@ -41,4 +41,5 @@ known_evasions:
 test_events:
   positive: phase3.5959.positive
   negative: phase3.5959.negative
-confidence_rationale: 'Medium standalone precision; high signal when paired with unexpected container exec or socket access.'
+confidence_rationale: Medium standalone precision; high signal when paired with unexpected container exec or socket
+  access.

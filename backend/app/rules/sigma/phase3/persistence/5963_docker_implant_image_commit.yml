@@ -1,7 +1,8 @@
 title: Running Container Committed or Implanted into Internal Image
 id: 59630000-0000-4000-8000-000000005963
 rule_id: 5963
-description: Detects docker commit events creating a modified image from a running container, indicating potential internal image implant persistence.
+description: Detects docker commit events creating a modified image from a running container, indicating potential
+  internal image implant persistence.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'

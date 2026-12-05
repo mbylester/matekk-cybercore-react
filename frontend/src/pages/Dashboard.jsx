@@ -23,6 +23,7 @@ import Panel from "../components/Panel.jsx";
 import { Bar, riskColor } from "../components/DataGrid.jsx";
 import { colors } from "../theme.js";
 import { useConsoleSettings } from "../context/ConsoleSettings.jsx";
+import { groupDuplicateAlerts } from "../utils/selectors.js";
 
 export default function Dashboard({ onOpenPalette }) {
   const [alerts, setAlerts] = useState([]);
@@ -390,8 +391,15 @@ export default function Dashboard({ onOpenPalette }) {
       )}
 
       <Paper sx={{ p: "20px 22px", borderRadius: "16px", mb: 2.5, background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
-        <PanelHead title="Recent backend detections" meta={`${alerts.length} latest records returned`} />
-        <AlertsTable data={alerts.slice(0, 6)} onRowClick={setSelected} />
+        <PanelHead title="Recent backend detections" meta={`${groupDuplicateAlerts(alerts).length} alert groups · ${alerts.length} latest events`} />
+        <AlertsTable
+          data={groupDuplicateAlerts(alerts).slice(0, 6).map(group => ({
+            ...group.alert,
+            occurrenceCount: group.events.length,
+            firstSeen: group.events[group.events.length - 1]?.time || group.alert.time
+          }))}
+          onRowClick={setSelected}
+        />
       </Paper>
 
       <Paper sx={{ p: "20px 22px", borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
@@ -610,9 +618,13 @@ function toDashboardAlert(alert) {
   return {
     id: String(alert.id),
     title: alert.description,
-    classification: `Rule #${alert.rule_id} · ${alert.agent_id}`,
+    classification: `Rule #${alert.rule_id}`,
+    ruleId: alert.rule_id,
+    agentId: alert.agent_id,
     attacker: alert.source_ip || "Unknown",
+    sourceIp: alert.source_ip,
     target: alert.hostname || "Unknown",
+    hostname: alert.hostname,
     severity,
     status: alert.status || "new",
     source: "FastAPI detection",

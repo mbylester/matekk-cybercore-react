@@ -80,9 +80,10 @@ Validation checks required lifecycle metadata, ATT&CK tags, pySigma parsing,
 compiler support, field mappings, configured collector profiles, and
 positive/negative fixture references. Rules without an available collector
 remain explicitly non-runnable for that profile; a mapping alone does not
-claim deployment coverage. The current catalog has 93 Sigma rules; the
-validator reports 64 runnable in the default profile, 62 in the Windows lab
-profile, and 12 in the Linux profile.
+claim deployment coverage. The current catalog has 108 Sigma rules. The
+availability report currently has 22 pre-existing metadata/fixture findings;
+its runnable counts are 61 in the default profile, 58 in the Windows lab
+profile, and 34 in the Linux profile.
 
 Detection alerts persist `mitre_technique`, `matched_fields`,
 `matched_events`, and `confidence` alongside the existing alert fields. These

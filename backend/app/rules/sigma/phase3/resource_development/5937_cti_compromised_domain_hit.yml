@@ -1,7 +1,8 @@
 title: Compromised or URLhaus-Flagged Domain Infrastructure Hit
 id: 59370000-0000-4000-8000-000000005937
 rule_id: 5937
-description: Detects outbound or CTI-correlated hits against domains flagged in URLhaus or threat-intel feeds as compromised malware/C2 infrastructure.
+description: Detects outbound or CTI-correlated hits against domains flagged in URLhaus or threat-intel feeds as
+  compromised malware/C2 infrastructure.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
@@ -41,4 +42,4 @@ known_evasions:
 test_events:
   positive: phase3.5937.positive
   negative: phase3.5937.negative
-confidence_rationale: 'High precision on verified active URLhaus/CTI matches.'
+confidence_rationale: High precision on verified active URLhaus/CTI matches.

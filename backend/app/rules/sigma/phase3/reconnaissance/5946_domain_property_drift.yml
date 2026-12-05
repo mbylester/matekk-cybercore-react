@@ -1,7 +1,8 @@
 title: Unauthorized Domain Property or SPF/DMARC Record Modification
 id: 59460000-0000-4000-8000-000000005946
 rule_id: 5946
-description: Detects unexpected changes to organizational domain properties (registrar lock, SPF, DMARC, or nameservers) via external DNS/WHOIS monitoring.
+description: Detects unexpected changes to organizational domain properties (registrar lock, SPF, DMARC, or nameservers)
+  via external DNS/WHOIS monitoring.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
@@ -39,4 +40,4 @@ known_evasions:
 test_events:
   positive: phase3.5946.positive
   negative: phase3.5946.negative
-confidence_rationale: 'High precision on unauthorized domain configuration drift.'
+confidence_rationale: High precision on unauthorized domain configuration drift.

@@ -1,7 +1,8 @@
 title: Container Runtime Socket or Kubernetes ServiceAccount API Access
 id: 59650000-0000-4000-8000-000000005965
 rule_id: 5965
-description: Detects access to /var/run/docker.sock or Kubernetes serviceaccount token paths for container API credential harvesting or host escape.
+description: Detects access to /var/run/docker.sock or Kubernetes serviceaccount token paths for container API credential
+  harvesting or host escape.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
@@ -31,7 +32,8 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- Access to docker.sock or Kubernetes serviceaccount tokens enables lateral movement across containers and cluster takeover.
+- Access to docker.sock or Kubernetes serviceaccount tokens enables lateral movement across containers and cluster
+  takeover.
 benign_explanations:
 - Approved monitoring or ingress controller pods.
 tuning:
@@ -41,4 +43,4 @@ known_evasions:
 test_events:
   positive: phase3.5965.positive
   negative: phase3.5965.negative
-confidence_rationale: 'High precision on explicit docker.sock and K8s serviceaccount token access events.'
+confidence_rationale: High precision on explicit docker.sock and K8s serviceaccount token access events.

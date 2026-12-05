@@ -1,0 +1,40 @@
+title: Linux security service stopped or disabled
+id: b7f49809-6d3b-48c6-a009-2a194f681203
+rule_id: 6018
+description: Detects systemctl stop or disable commands targeting common Linux security services.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1562/001/
+falsepositives:
+  - Approved security maintenance and service replacement.
+tags:
+  - attack.t1562.001
+level: high
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection:
+    log|re: 'type=EXECVE.*a0="systemctl".*a1="(stop|disable)".*a[0-9]+="(auditd|ufw|apparmor|fail2ban|falco|clamav)(\.service)?"'
+  condition: selection
+mitre:
+  id: T1562.001
+  name: Disable or Modify Tools
+required_fields:
+  - log
+severity_rationale:
+  - Stopping host security services can directly reduce defensive visibility or protection.
+benign_explanations:
+  - Approved maintenance or a managed product migration can stop or disable a service.
+tuning:
+  - Correlate with change tickets, user identity, and subsequent service state.
+known_evasions:
+  - Other service managers, alternate product names, and direct process termination are not covered.
+test_events:
+  positive: phase3.6018.positive
+  negative: phase3.6018.negative
+confidence_rationale: 'Medium confidence: the command targets a security service, although maintenance can be legitimate.'

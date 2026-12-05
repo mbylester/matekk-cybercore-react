@@ -1,7 +1,8 @@
 title: Privileged Container ClusterRoleBinding or RBAC Role Assigned
 id: 59640000-0000-4000-8000-000000005964
 rule_id: 5964
-description: Detects creation of privileged Kubernetes ClusterRoleBindings or RoleBindings granting cluster-admin or elevated permissions to a service account.
+description: Detects creation of privileged Kubernetes ClusterRoleBindings or RoleBindings granting cluster-admin
+  or elevated permissions to a service account.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
@@ -41,4 +42,4 @@ known_evasions:
 test_events:
   positive: phase3.5964.positive
   negative: phase3.5964.negative
-confidence_rationale: 'High precision on K8s audit ClusterRoleBinding creations.'
+confidence_rationale: High precision on K8s audit ClusterRoleBinding creations.

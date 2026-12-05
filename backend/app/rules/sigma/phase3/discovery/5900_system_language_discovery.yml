@@ -11,6 +11,7 @@ references:
 falsepositives:
 - OS localization or language-pack deployment scripts.
 tags:
+- attack.t1614
 - attack.t1614.001
 level: low
 logsource:

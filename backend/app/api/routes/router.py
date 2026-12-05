@@ -16,6 +16,8 @@ from ...core.oidc import require_admin, require_analyst
 from ...ingestion.normalization import normalize_event
 from ...ingestion.records import event_records as _event_records
 from ...services.mitre_coverage import get_mitre_coverage
+from ...services.detectability_test import run_synthetic_rule_check
+from ...services.pipeline_validation import run_pipeline_validation
 from ...services.correlation_engine import correlation_engine
 from ...services.metrics import record_ingest
 from ...rules.sigma_loader import normalized_field_name
@@ -570,7 +572,40 @@ def list_agents():
     return database.get_agents()
 
 
+@router.get("/detection/alerts/{alert_id}", dependencies=[Depends(require_analyst)])
+def get_detection_alert(alert_id: str):
+    """Return one alert with its stored event fields and original log evidence."""
+    alert = database.get_alert(alert_id)
+    if alert is None:
+        raise HTTPException(status_code=404, detail="Detection alert not found")
+    return alert
+
+
 @router.get("/detection/coverage", dependencies=[Depends(require_analyst)])
 def detection_coverage():
     """Report rule-, test-, and collector-backed ATT&CK coverage."""
     return get_mitre_coverage(operations_repository.get_verified_techniques())
+
+
+@router.post(
+    "/detection/coverage/{technique_id}/test",
+    dependencies=[Depends(require_analyst)],
+)
+def run_detection_coverage_test(technique_id: str):
+    coverage = get_mitre_coverage(operations_repository.get_verified_techniques())
+    technique = next(
+        (item for item in coverage["techniques"] if item["id"] == technique_id),
+        None,
+    )
+    if technique is None:
+        raise HTTPException(status_code=404, detail="ATT&CK technique not found")
+    return run_synthetic_rule_check(technique)
+
+
+@router.post(
+    "/detection/pipeline-validation",
+    dependencies=[Depends(require_analyst)],
+)
+def run_detection_pipeline_validation():
+    """Run one synthetic alert through the isolated Fluent Bit intake."""
+    return run_pipeline_validation()

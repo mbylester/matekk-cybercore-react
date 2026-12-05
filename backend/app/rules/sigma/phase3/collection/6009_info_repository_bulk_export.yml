@@ -1,6 +1,6 @@
 title: Bulk Export from Information Repository or Wiki
 id: 60090000-0000-4000-8000-000000006009
-rule_id: 6009
+rule_id: 6101
 description: Detects Data from Information Repositories (T1213) from live CyberCore endpoint/AD/M365 telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -29,7 +29,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- 'Data from Information Repositories (T1213) indicates active adversarial tradecraft.'
+- Data from Information Repositories (T1213) indicates active adversarial tradecraft.
 benign_explanations:
 - Authorized red-team or administrative maintenance.
 tuning:
@@ -37,6 +37,6 @@ tuning:
 known_evasions:
 - Low-and-slow execution below detection thresholds.
 test_events:
-  positive: phase3.6009.positive
-  negative: phase3.6009.negative
-confidence_rationale: 'High precision when paired with structured endpoint/AD telemetry markers.'
+  positive: phase3.6101.positive
+  negative: phase3.6101.negative
+confidence_rationale: High precision when paired with structured endpoint/AD telemetry markers.

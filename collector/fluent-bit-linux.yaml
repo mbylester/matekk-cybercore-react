@@ -102,6 +102,11 @@ pipeline:
         - platform linux
         - channel linux-syslog
 
+    - name: record_modifier
+      match: linux.*
+      record:
+        - host_ip ${HOST_IP}
+
   outputs:
     - name: http
       match: "*"

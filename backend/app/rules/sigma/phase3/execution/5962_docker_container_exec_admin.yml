@@ -1,7 +1,8 @@
 title: Interactive Shell or Admin Command Executed Inside Container
 id: 59620000-0000-4000-8000-000000005962
 rule_id: 5962
-description: Detects docker exec or kubectl exec sessions invoking interactive shells or administrative commands inside running containers.
+description: Detects docker exec or kubectl exec sessions invoking interactive shells or administrative commands
+  inside running containers.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
@@ -39,4 +40,4 @@ known_evasions:
 test_events:
   positive: phase3.5962.positive
   negative: phase3.5962.negative
-confidence_rationale: 'High precision on Docker daemon exec_start audit events.'
+confidence_rationale: High precision on Docker daemon exec_start audit events.

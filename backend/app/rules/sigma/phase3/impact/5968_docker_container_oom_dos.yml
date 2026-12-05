@@ -1,7 +1,8 @@
 title: Container Endpoint Denial of Service or OOM Resource Exhaustion
 id: 59680000-0000-4000-8000-000000005968
 rule_id: 5968
-description: Detects container OOM-kill or PID/memory resource exhaustion events indicating endpoint denial of service or runaway fork/cryptomining abuse.
+description: Detects container OOM-kill or PID/memory resource exhaustion events indicating endpoint denial of service
+  or runaway fork/cryptomining abuse.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
@@ -31,7 +32,8 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- Container OOM/resource exhaustion events disrupt service availability and frequently accompany fork bombs or unauthorized payloads.
+- Container OOM/resource exhaustion events disrupt service availability and frequently accompany fork bombs or unauthorized
+  payloads.
 benign_explanations:
 - Application memory leaks under heavy legitimate load.
 tuning:
@@ -41,4 +43,4 @@ known_evasions:
 test_events:
   positive: phase3.5968.positive
   negative: phase3.5968.negative
-confidence_rationale: 'Medium-high precision on Docker cgroup OOM-kill events.'
+confidence_rationale: Medium-high precision on Docker cgroup OOM-kill events.

@@ -1,7 +1,8 @@
 title: Dangling CDN CNAME or Subdomain Takeover Risk Detected
 id: 59500000-0000-4000-8000-000000005950
 rule_id: 5950
-description: Detects external ASM/CTI checks identifying dangling CNAME records pointing to unclaimed CDN or cloud web-service endpoints.
+description: Detects external ASM/CTI checks identifying dangling CNAME records pointing to unclaimed CDN or cloud
+  web-service endpoints.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
@@ -29,7 +30,8 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- Unclaimed CDN/cloud CNAME targets allow attackers to hijack organizational subdomains for phishing and cookie theft.
+- Unclaimed CDN/cloud CNAME targets allow attackers to hijack organizational subdomains for phishing and cookie
+  theft.
 benign_explanations:
 - In-flight Terraform DNS provisioning.
 tuning:

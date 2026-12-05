@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ...core.oidc import require_admin, require_analyst
 from ...repositories import operations_repository
-from ...services.operations_dashboard import get_operations_dashboard
+from ...services.operations_dashboard import get_operations_dashboard, get_source_health_snapshot
 
 router = APIRouter(prefix="/detection")
 _TECHNIQUE_ID = re.compile(r"^[A-Z]\d{4}(?:\.\d{3})?$")
@@ -113,6 +113,14 @@ def operations_dashboard(
 ):
     try:
         return get_operations_dashboard(window_days=window_days)
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@router.get("/source-health", dependencies=[Depends(require_analyst)])
+def source_health_snapshot():
+    try:
+        return get_source_health_snapshot()
     except ValueError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 

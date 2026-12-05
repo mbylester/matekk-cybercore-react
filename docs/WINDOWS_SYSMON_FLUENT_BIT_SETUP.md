@@ -73,7 +73,7 @@ normalization time for the event-time fallback.
 | --- | --- | --- | --- |
 | Office application launches a script-capable child (rule 4101) | Sysmon Event ID 1 with `Image` and `ParentImage`; fires when Word, Excel, PowerPoint, Outlook, OneNote, or Access directly starts `cmd.exe`, `cscript.exe`, `mshta.exe`, PowerShell, or `wscript.exe`. | Office add-ins, approved macros, document conversion, and enterprise automation can do this. Validate publisher/signature, approved parent paths, user, command line, and expected software workflows before tuning. The current rule has no organization-specific allowlist. | Medium heuristic (level 6), not a confirmed attack. The alert evidence includes parent and child images, command lines, user, PIDs, and process GUIDs when available. |
 | Nmap execution (rule 5141) | Windows Security process-creation events (4688) or Sysmon Process Create events (1) with `Image` ending in `nmap.exe`; matches every Nmap scan mode without depending on command-line flags. | Approved inventory, vulnerability management, and troubleshooting scans are expected false positives. Review user, parent process, host, target, and change window. Renamed binaries and other scanners are not covered. | Low heuristic (level 3); Nmap execution alone does not establish that a scan was unauthorized. |
-| Inbound firewall scan correlation (rules 5209 and 5210) | Normalized inbound firewall events with `Direction=RECEIVE`, source IP, destination IP, and destination port. Rule 5209 requires nine distinct destination IPs per source in five minutes; rule 5210 requires five distinct destination ports. | Approved inventory, monitoring, and troubleshooting can match. A threshold match is a scan-like signal, not proof of an attack. Rules depend on target-side/network firewall visibility and successfully forwarded logs. | Medium heuristic; source and matched-field/correlation context are shown when available. |
+| Inbound firewall scan correlation (rules 5209 and 5210) | Normalized inbound firewall events with `Direction=RECEIVE`, source IP, destination IP, and destination port. Rule 5209 requires nine distinct destination IPs per source in five minutes; rule 5210 requires four distinct destination ports. | Approved inventory, monitoring, and troubleshooting can match. A threshold match is a scan-like signal, not proof of an attack. Rules depend on target-side/network firewall visibility and successfully forwarded logs. | Medium heuristic; source and matched-field/correlation context are shown when available. |
 | Firewall drop (rule 5023) | Historically matched every firewall `DROP` event. | Individual dropped packets include routine local-network and background noise and do not establish an attack. | Disabled in dev, test, and prod. Firewall events continue to be ingested and retained for Search (SIEM); existing alerts are not deleted. |
 | SAM or NTDS access (rule 5009) | Security Event ID 4688 with `reg.exe` saving the `HKLM\SAM`/`HKEY_LOCAL_MACHINE\SAM` hive, or an explicit `ntds.dit` command-line reference. | Authorized registry export, backup, or forensic work may be expected; validate the executable and approved change context. Generic process arguments containing “sam” are not sufficient. | High-severity heuristic; process creation is an indicator, not proof that credential data was successfully extracted. |
 | Linux SSH, sudo, critical-file, and command-line patterns (rules 1001-1003, 2001-2002, 3002, 4001-4004) | Explicit `platform: linux` plus the corresponding log/FIM/process message. | A text pattern alone can be misleading; validate source and event context. Windows collector records are labeled `windows` and do not match these rules. | Existing rule levels; alert evidence is the original event message and any extracted source IP. |
@@ -319,6 +319,29 @@ Get-WinEvent -ListLog 'Microsoft-Windows-Sysmon/Operational' | Select-Object Log
 If the service is named `Sysmon` instead of `Sysmon64`, check `Get-Service
 Sysmon*`. Windows Event Viewer should also show the channel under **Applications
 and Services Logs > Microsoft > Windows > Sysmon > Operational**.
+
+### Enable target-host firewall logs for outside scans
+
+Run this in **Administrator PowerShell** on the Windows host being scanned.
+It enables connection logging for the network profiles currently in use; it
+does not open ports or change firewall allow/block rules:
+
+```powershell
+$activeProfiles = Get-NetConnectionProfile | Select-Object -ExpandProperty NetworkCategory -Unique
+Set-NetFirewallProfile -Profile $activeProfiles -LogAllowed True -LogBlocked True -LogMaxSizeKilobytes 16384
+Get-NetFirewallProfile -Profile $activeProfiles | Select-Object Name, Enabled, LogAllowed, LogBlocked, LogFileName
+```
+
+The project collector tails the configured `pfirewall.log` path and parses
+inbound (`RECEIVE`) source IP, destination IP, and destination port fields.
+Rules 5209 and 5210 need nine distinct destination IPs or four distinct ports
+from one source within five minutes. Fluent Bit discovers newly written log
+entries automatically; check Search (SIEM) for `source_type=firewall` records.
+
+This only sees traffic that reaches the Windows host. If an internet router or
+upstream firewall blocks a scan before forwarding it to this computer, collect
+the scan logs from that network device instead. A logged scan threshold is a
+signal to investigate, not proof of malicious activity.
 
 ### 3. Install and start Fluent Bit
 

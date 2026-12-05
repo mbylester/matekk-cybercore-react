@@ -1,7 +1,8 @@
 title: External Edge Appliance Firmware Version Enumeration Probe
 id: 59480000-0000-4000-8000-000000005948
 rule_id: 5948
-description: Detects external HTTP/SSH/SNMP requests probing edge appliance firmware version strings or known CVE version endpoints.
+description: Detects external HTTP/SSH/SNMP requests probing edge appliance firmware version strings or known CVE
+  version endpoints.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
@@ -39,4 +40,4 @@ known_evasions:
 test_events:
   positive: phase3.5948.positive
   negative: phase3.5948.negative
-confidence_rationale: 'High precision on explicit firmware-version endpoint probes.'
+confidence_rationale: High precision on explicit firmware-version endpoint probes.

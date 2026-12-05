@@ -1,7 +1,8 @@
 title: Rogue or Newly Created Authoritative DNS Server for Lookalike Domain
 id: 59520000-0000-4000-8000-000000005952
 rule_id: 5952
-description: Detects newly delegated or rogue authoritative nameservers hosting lookalike organizational domains in passive DNS telemetry.
+description: Detects newly delegated or rogue authoritative nameservers hosting lookalike organizational domains
+  in passive DNS telemetry.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
@@ -39,4 +40,4 @@ known_evasions:
 test_events:
   positive: phase3.5952.positive
   negative: phase3.5952.negative
-confidence_rationale: 'High precision when tied to non-official lookalike domains.'
+confidence_rationale: High precision when tied to non-official lookalike domains.

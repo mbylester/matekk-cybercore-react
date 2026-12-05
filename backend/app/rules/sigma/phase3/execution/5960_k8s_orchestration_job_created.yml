@@ -1,7 +1,8 @@
 title: Suspicious Container Orchestration Job or CronJob Created
 id: 59600000-0000-4000-8000-000000005960
 rule_id: 5960
-description: Detects creation of Kubernetes CronJobs, Jobs, or DaemonSets in sensitive namespaces via K8s audit telemetry.
+description: Detects creation of Kubernetes CronJobs, Jobs, or DaemonSets in sensitive namespaces via K8s audit
+  telemetry.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
@@ -42,4 +43,4 @@ known_evasions:
 test_events:
   positive: phase3.5960.positive
   negative: phase3.5960.negative
-confidence_rationale: 'High precision on K8s audit creation of CronJobs/DaemonSets.'
+confidence_rationale: High precision on K8s audit creation of CronJobs/DaemonSets.

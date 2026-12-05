@@ -1,7 +1,8 @@
 title: Automated Google-Dork or Sensitive-Path Web Scraping Detected
 id: 59490000-0000-4000-8000-000000005949
 rule_id: 5949
-description: Detects automated external scraping of sensitive paths (.env, .git, backup archives, admin panels) flagged by edge WAF/reverse-proxy logs.
+description: Detects automated external scraping of sensitive paths (.env, .git, backup archives, admin panels)
+  flagged by edge WAF/reverse-proxy logs.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
@@ -39,4 +40,4 @@ known_evasions:
 test_events:
   positive: phase3.5949.positive
   negative: phase3.5949.negative
-confidence_rationale: 'Medium-high precision when verified search crawlers are allowlisted.'
+confidence_rationale: Medium-high precision when verified search crawlers are allowlisted.

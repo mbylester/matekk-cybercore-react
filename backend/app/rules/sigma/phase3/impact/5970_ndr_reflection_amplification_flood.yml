@@ -29,7 +29,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- 'Reflection Amplification (T1498.002) indicates active adversarial tradecraft.'
+- Reflection Amplification (T1498.002) indicates active adversarial tradecraft.
 benign_explanations:
 - Authorized red-team or administrative maintenance.
 tuning:
@@ -39,4 +39,4 @@ known_evasions:
 test_events:
   positive: phase3.5970.positive
   negative: phase3.5970.negative
-confidence_rationale: 'High precision when paired with structured NDR/endpoint telemetry markers.'
+confidence_rationale: High precision when paired with structured NDR/endpoint telemetry markers.

@@ -1,6 +1,6 @@
 title: External Phishing Lure Delivered via Collaboration Service
 id: 60200000-0000-4000-8000-000000006020
-rule_id: 6020
+rule_id: 6118
 description: Detects Spearphishing via Service (T1566.003) from live CyberCore YARA/NDR/IdP/endpoint telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -29,7 +29,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- 'Spearphishing via Service (T1566.003) indicates active adversarial tradecraft.'
+- Spearphishing via Service (T1566.003) indicates active adversarial tradecraft.
 benign_explanations:
 - Authorized red-team or administrative maintenance.
 tuning:
@@ -37,6 +37,6 @@ tuning:
 known_evasions:
 - Low-and-slow execution below detection thresholds.
 test_events:
-  positive: phase3.6020.positive
-  negative: phase3.6020.negative
-confidence_rationale: 'High precision when paired with structured telemetry markers.'
+  positive: phase3.6118.positive
+  negative: phase3.6118.negative
+confidence_rationale: High precision when paired with structured telemetry markers.

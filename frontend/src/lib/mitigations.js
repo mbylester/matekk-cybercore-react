@@ -182,6 +182,44 @@ const attackSteps = {
       detail: "Record the exposure and improve service inventory or scanning detection coverage."
     }
   ],
+  dataStaging: [
+    {
+      id: "identify-staging-locations",
+      phase: "triage",
+      title: "Identify staging locations and data owners",
+      detail: "Correlate endpoint, file-share, cloud-storage, and access logs to identify where data was staged and who owns it."
+    },
+    {
+      id: "scope-staged-data",
+      phase: "triage",
+      title: "Determine what was staged and when",
+      detail: "Review file metadata, access history, and transfer records; preserve relevant evidence before changing the location."
+    },
+    {
+      id: "restrict-staging-access",
+      phase: "containment",
+      title: "Restrict confirmed unauthorized staging access",
+      detail: "After validation and data-owner approval, restrict access or pause the related transfer through approved procedures."
+    },
+    {
+      id: "remove-unauthorized-staging",
+      phase: "eradication",
+      title: "Remove unauthorized staged copies",
+      detail: "Preserve required forensic copies first, then remove confirmed unauthorized copies and document the action."
+    },
+    {
+      id: "verify-data-integrity",
+      phase: "recovery",
+      title: "Verify source and destination data integrity",
+      detail: "Confirm expected content, ownership, permissions, and approved data flows before restoring normal use."
+    },
+    {
+      id: "harden-data-staging-controls",
+      phase: "lessons",
+      title: "Harden staging and monitoring controls",
+      detail: "Review least-privilege access, retention, encryption, and monitoring for unusual staging locations or transfer volume."
+    }
+  ],
   general: [
     {
       id: "review-related-alerts",
@@ -224,6 +262,7 @@ function categoriesFor(attackTypes) {
     if (/command and control|c2|beacon/i.test(type)) categories.add("commandControl");
     if (/lateral movement|smb/i.test(type)) categories.add("lateralMovement");
     if (/reconnaissance|enumerat|scan/i.test(type)) categories.add("reconnaissance");
+    if (/data staging|staging data|exfiltration/i.test(type)) categories.add("dataStaging");
   }
   return categories.size ? [...categories] : ["general"];
 }
@@ -234,6 +273,18 @@ export function getMitigationSteps(attackTypes) {
     steps.push(...attackSteps[category]);
   }
   return steps;
+}
+
+export function getMitreMitigationSteps(technique) {
+  if (!technique) return [];
+  const signals = [
+    technique.name,
+    technique.tactic,
+    ...(technique.tactics || []),
+    ...(technique.rule_ids?.map(id => `rule ${id}`) || []),
+    ...(technique.rules?.map(rule => `${rule.description || ""} ${rule.source || ""} ${rule.platform || ""}`) || [])
+  ].filter(Boolean);
+  return getMitigationSteps(signals);
 }
 
 export const mitigationStatuses = [

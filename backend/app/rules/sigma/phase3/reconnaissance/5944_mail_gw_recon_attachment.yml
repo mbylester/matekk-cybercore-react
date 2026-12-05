@@ -1,7 +1,8 @@
 title: Inbound Pretext or Reconnaissance Phishing Attachment
 id: 59440000-0000-4000-8000-000000005944
 rule_id: 5944
-description: Detects inbound HTML/document attachments containing tracking beacons or information-harvesting forms flagged by the mail gateway.
+description: Detects inbound HTML/document attachments containing tracking beacons or information-harvesting forms
+  flagged by the mail gateway.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
@@ -29,7 +30,8 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- HTML forms and tracking-beacon attachments are used to harvest credentials or fingerprint victim environments during reconnaissance.
+- HTML forms and tracking-beacon attachments are used to harvest credentials or fingerprint victim environments
+  during reconnaissance.
 benign_explanations:
 - External vendor HTML forms with embedded analytics pixels.
 tuning:
@@ -39,4 +41,4 @@ known_evasions:
 test_events:
   positive: phase3.5944.positive
   negative: phase3.5944.negative
-confidence_rationale: 'High precision on quarantined attachments with active tracking beacons.'
+confidence_rationale: High precision on quarantined attachments with active tracking beacons.

@@ -1,7 +1,8 @@
 title: Brand-Impersonating Phishing or C2 Hosted on Cloud Web Service
 id: 59530000-0000-4000-8000-000000005953
 rule_id: 5953
-description: Detects brand-impersonating login or C2 pages hosted on public cloud web services (workers.dev, netlify.app, azurewebsites.net, github.io).
+description: Detects brand-impersonating login or C2 pages hosted on public cloud web services (workers.dev, netlify.app,
+  azurewebsites.net, github.io).
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
@@ -39,4 +40,4 @@ known_evasions:
 test_events:
   positive: phase3.5953.positive
   negative: phase3.5953.negative
-confidence_rationale: 'High precision when brand impersonation is confirmed on unapproved PaaS subdomains.'
+confidence_rationale: High precision when brand impersonation is confirmed on unapproved PaaS subdomains.

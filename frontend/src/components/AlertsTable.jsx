@@ -2,27 +2,91 @@ import { memo } from "react";
 import { useMemo, useRef } from "react";
 import { useReactTable, getCoreRowModel, getSortedRowModel, flexRender, createColumnHelper } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Box, Chip, Typography } from "@mui/material";
+import { Box, Checkbox, Chip, Typography } from "@mui/material";
 import EntityLink from "./EntityLink.jsx";
 import { colors } from "../theme.js";
 import { severityColor, statusColor } from "../lib/badges.js";
 
 const col = createColumnHelper();
 
-function AlertsTable({ data, onRowClick }) {
+function AlertsTable({
+  data,
+  onRowClick,
+  selectedIds = new Set(),
+  onToggleSelection = () => {}
+}) {
   const columns = useMemo(() => [
+    col.display({
+      id: "select",
+      header: () => {
+        const selectableRows = data.filter(alert => !alert.caseId);
+        const selectedCount = selectableRows.filter(alert => selectedIds.has(alert.id)).length;
+        const allSelected = selectableRows.length > 0 && selectedCount === selectableRows.length;
+        return (
+          <Checkbox
+            size="small"
+            checked={allSelected}
+            indeterminate={selectedCount > 0 && !allSelected}
+            onClick={event => event.stopPropagation()}
+            onChange={event => onToggleSelection(selectableRows.map(alert => alert.id), event.target.checked)}
+            inputProps={{ "aria-label": "Select all unlinked visible alerts" }}
+          />
+        );
+      },
+      cell: info => {
+        const alert = info.row.original;
+        return (
+          <Checkbox
+            size="small"
+            checked={selectedIds.has(alert.id)}
+            disabled={Boolean(alert.caseId) && !selectedIds.has(alert.id)}
+            onClick={event => event.stopPropagation()}
+            onChange={event => onToggleSelection([alert.id], event.target.checked)}
+            inputProps={{ "aria-label": `Select alert ${alert.id}` }}
+          />
+        );
+      }
+    }),
     col.accessor("id", { header: "ID", cell: i => `#${i.getValue()}` }),
     col.accessor("title", {
-      header: "Alert",
+      header: "Rule match",
       cell: i => (
         <Box>
           <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{i.getValue()}</Typography>
-          <Typography sx={{ fontSize: 11.5, color: colors.textFaint, mt: 0.3 }}>{i.row.original.classification}</Typography>
+          <Typography sx={{ fontSize: 11.5, color: colors.textFaint, mt: 0.3 }}>
+            {[
+              i.row.original.ruleId ? `Rule #${i.row.original.ruleId}` : i.row.original.classification || "Detection rule",
+              i.row.original.mitreTechnique || null,
+              i.row.original.occurrenceCount > 1 ? `${i.row.original.occurrenceCount} events in 5m` : null
+            ].filter(Boolean).join(" · ")}
+          </Typography>
         </Box>
       )
     }),
-    col.accessor("attacker", { header: "Attacker", cell: i => <EntityLink value={i.getValue()} /> }),
-    col.accessor("target", { header: "Target", cell: i => <EntityLink value={i.getValue()} /> }),
+    col.accessor(row => row.hostname || row.target, {
+      id: "host",
+      header: "Host / target IP",
+      cell: i => (
+        <Box>
+          <EntityLink value={i.getValue() || "—"} />
+          <Typography
+            title={i.row.original.targetIp || "Target IP not recorded in this event"}
+            sx={{ fontSize: 10.5, color: colors.textFaint, mt: 0.25 }}
+          >
+            {i.row.original.targetIp
+              ? <EntityLink value={i.row.original.targetIp} />
+              : "Target IP not recorded"}
+          </Typography>
+        </Box>
+      )
+    }),
+    col.accessor(row => row.sourceIp || (
+      row.attacker && !/^unknown(?: source)?$/i.test(row.attacker) ? row.attacker : ""
+    ), {
+      id: "sourceIp",
+      header: "Source IP",
+      cell: i => i.getValue() ? <EntityLink value={i.getValue()} /> : "Not recorded"
+    }),
     col.accessor("severity", {
       header: "Severity",
       cell: i => <Chip size="small" label={i.getValue()} color={severityColor(i.getValue())} sx={{ fontWeight: 700, textTransform: "capitalize" }} />
@@ -31,15 +95,29 @@ function AlertsTable({ data, onRowClick }) {
       header: "Status",
       cell: i => <Chip size="small" label={i.getValue()} color={statusColor(i.getValue())} sx={{ fontWeight: 700, textTransform: "capitalize" }} />
     }),
-    col.accessor("source", { header: "Source" }),
-    col.accessor("time", { header: "Time", cell: i => new Date(i.getValue()).toLocaleString() })
-  ], []);
+    col.accessor("source", {
+      header: "Source / event",
+      cell: i => <Box title={`${i.row.original.sourceType || "Unknown source"}${i.row.original.eventId ? ` · Event ID ${i.row.original.eventId}` : ""}`}>{i.getValue()}</Box>
+    }),
+    col.accessor("time", {
+      header: "Time",
+      cell: i => {
+        const date = new Date(i.getValue());
+        return Number.isNaN(date.getTime()) ? "—" : (
+          <Box title={date.toLocaleString()}>
+            <Typography sx={{ fontSize: 11.5 }}>{date.toLocaleDateString()}</Typography>
+            <Typography sx={{ fontSize: 10.5, color: colors.textFaint }}>{date.toLocaleTimeString()}</Typography>
+          </Box>
+        );
+      }
+    })
+  ], [data, onToggleSelection, selectedIds]);
 
   const table = useReactTable({ data, columns, getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel() });
   const rows = table.getRowModel().rows;
 
   const parentRef = useRef(null);
-  const ROW_H = 60;
+  const ROW_H = 68;
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => parentRef.current,
@@ -47,9 +125,8 @@ function AlertsTable({ data, onRowClick }) {
     overscan: 8
   });
 
-  // Shared grid so header and rows always line up: ID, Alert, Attacker, Target, Severity, Status, Source, Time
-  const GRID = "70px minmax(220px,2.2fr) minmax(110px,1fr) minmax(110px,1fr) 100px 120px minmax(90px,0.8fr) minmax(150px,1fr)";
-  const MIN_W = 1000;
+  const GRID = "36px 52px minmax(130px,1.8fr) minmax(110px,1.35fr) minmax(86px,1fr) 68px 74px minmax(82px,0.9fr) 92px";
+  const MIN_W = 730;
 
   return (
     <Box ref={parentRef} sx={{ maxHeight: 520, overflow: "auto" }}>

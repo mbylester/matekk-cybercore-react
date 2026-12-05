@@ -1,6 +1,6 @@
 title: Office VBA Stomping or P-Code Source Mismatch Detected
 id: 60170000-0000-4000-8000-000000006017
-rule_id: 6017
+rule_id: 6111
 description: Detects VBA Stomping (T1564.007) from live CyberCore YARA/NDR/IdP/endpoint telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -29,7 +29,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- 'VBA Stomping (T1564.007) indicates active adversarial tradecraft.'
+- VBA Stomping (T1564.007) indicates active adversarial tradecraft.
 benign_explanations:
 - Authorized red-team or administrative maintenance.
 tuning:
@@ -37,6 +37,6 @@ tuning:
 known_evasions:
 - Low-and-slow execution below detection thresholds.
 test_events:
-  positive: phase3.6017.positive
-  negative: phase3.6017.negative
-confidence_rationale: 'High precision when paired with structured telemetry markers.'
+  positive: phase3.6111.positive
+  negative: phase3.6111.negative
+confidence_rationale: High precision when paired with structured telemetry markers.

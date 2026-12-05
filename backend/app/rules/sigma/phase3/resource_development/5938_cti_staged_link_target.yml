@@ -1,7 +1,8 @@
 title: Staged Phishing or Malware Link Target Detected
 id: 59380000-0000-4000-8000-000000005938
 rule_id: 5938
-description: Detects external staging of credential-harvesting or payload-delivery link targets on lookalike or newly observed infrastructure.
+description: Detects external staging of credential-harvesting or payload-delivery link targets on lookalike or
+  newly observed infrastructure.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
@@ -41,4 +42,4 @@ known_evasions:
 test_events:
   positive: phase3.5938.positive
   negative: phase3.5938.negative
-confidence_rationale: 'High precision when tied to confirmed credential-harvesting or payload staging indicators.'
+confidence_rationale: High precision when tied to confirmed credential-harvesting or payload staging indicators.

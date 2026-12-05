@@ -1,7 +1,8 @@
 title: Brand or Installer SEO-Poisoning Redirect URL Detected
 id: 59560000-0000-4000-8000-000000005956
 rule_id: 5956
-description: Detects proxy/CTI alerts where search-engine ad or SEO-poisoning redirects mimic popular enterprise software installers or brand portals.
+description: Detects proxy/CTI alerts where search-engine ad or SEO-poisoning redirects mimic popular enterprise
+  software installers or brand portals.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
@@ -39,4 +40,4 @@ known_evasions:
 test_events:
   positive: phase3.5956.positive
   negative: phase3.5956.negative
-confidence_rationale: 'High precision on confirmed malicious installer redirect chains.'
+confidence_rationale: High precision on confirmed malicious installer redirect chains.

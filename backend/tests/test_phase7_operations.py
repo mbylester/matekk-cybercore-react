@@ -45,6 +45,49 @@ def test_source_health_marks_truncated_absence_unverified_and_counts_missing_fie
     assert truncated_sources["linux-auth"]["status"] == "unverified_sample_limit"
 
 
+def test_source_health_marks_field_quality_degraded_only_after_minimum_sample(
+    monkeypatch,
+):
+    monkeypatch.setenv("DETECTION_EXPECTED_SOURCES", "windows-security")
+    now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    sample = [
+        {
+            "received_at": now,
+            "source_type": "log",
+            "event": {
+                "hostname": "host-1",
+                "event_time": now.isoformat(),
+                "event_id": "4625" if index else None,
+                "channel": "Security",
+            },
+        }
+        for index in range(10)
+    ]
+
+    result = _source_health(
+        sample,
+        10,
+        now=now,
+        stale_after_minutes=15,
+        min_field_completeness=0.95,
+        min_field_sample_count=10,
+    )
+
+    source = result["sources"][0]
+    assert source["status"] == "degraded"
+    assert source["field_completeness_sampled"]["event_id"] == 0.9
+
+    below_minimum = _source_health(
+        sample[:9],
+        9,
+        now=now,
+        stale_after_minutes=15,
+        min_field_completeness=0.95,
+        min_field_sample_count=10,
+    )
+    assert below_minimum["sources"][0]["status"] == "healthy"
+
+
 def test_runtime_metrics_exclude_synthetic_events():
     before = runtime_snapshot({})
 

@@ -1,6 +1,6 @@
 title: Client Software Binary Hash Mismatch Detected by FIM
 id: 60110000-0000-4000-8000-000000006011
-rule_id: 6011
+rule_id: 6120
 description: Detects Compromise Client Software Binary (T1554) from live CyberCore endpoint/AD/M365 telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -29,7 +29,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- 'Compromise Client Software Binary (T1554) indicates active adversarial tradecraft.'
+- Compromise Client Software Binary (T1554) indicates active adversarial tradecraft.
 benign_explanations:
 - Authorized red-team or administrative maintenance.
 tuning:
@@ -37,6 +37,6 @@ tuning:
 known_evasions:
 - Low-and-slow execution below detection thresholds.
 test_events:
-  positive: phase3.6011.positive
-  negative: phase3.6011.negative
-confidence_rationale: 'High precision when paired with structured endpoint/AD telemetry markers.'
+  positive: phase3.6120.positive
+  negative: phase3.6120.negative
+confidence_rationale: High precision when paired with structured endpoint/AD telemetry markers.

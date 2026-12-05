@@ -1,7 +1,8 @@
 title: Lookalike or Typosquat Domain Registered Targeting Brand
 id: 59330000-0000-4000-8000-000000005933
 rule_id: 5933
-description: Detects newly registered lookalike or typosquat domains impersonating organizational brand keywords from CTI brand-monitoring feeds.
+description: Detects newly registered lookalike or typosquat domains impersonating organizational brand keywords
+  from CTI brand-monitoring feeds.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
@@ -41,4 +42,4 @@ known_evasions:
 test_events:
   positive: phase3.5933.positive
   negative: phase3.5933.negative
-confidence_rationale: 'High precision when official organizational domains are excluded via allowlist.'
+confidence_rationale: High precision when official organizational domains are excluded via allowlist.

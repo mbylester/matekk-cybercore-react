@@ -212,6 +212,10 @@ def test_alert_captures_source_ip_aliases_without_using_destination(
     assert count == 1
     assert saved[0][6] == "203.0.113.25"
     assert "203.0.113.25" in saved[0][7]
+    assert saved[0][13]["source_ip"] == "203.0.113.25"
+    assert saved[0][13]["destination_ip"] == "192.0.2.10"
+    assert saved[0][14][0]["source_ip"] == "203.0.113.25"
+    assert saved[0][14][0]["target_ip"] == "192.0.2.10"
 
 
 def test_destination_only_ip_is_not_stored_as_alert_source_ip(monkeypatch):
@@ -232,6 +236,54 @@ def test_destination_only_ip_is_not_stored_as_alert_source_ip(monkeypatch):
 
     assert count == 1
     assert saved[0][6] is None
+    assert saved[0][13]["destination_ip"] == "192.0.2.10"
+    assert saved[0][14][0]["source_ip"] is None
+    assert saved[0][14][0]["target_ip"] == "192.0.2.10"
+
+
+def test_alert_preserves_source_and_target_ip_in_event_context(monkeypatch):
+    monkeypatch.setattr(detection_engine, "is_alert_suppressed", lambda *_args: False)
+    monkeypatch.setattr(detection_engine, "match_event_indicators", lambda _event: [])
+    event = normalize_event(
+        {
+            "source": "log",
+            "source_type": "firewall",
+            "event_id": 42,
+            "timestamp": 1_800_000_000,
+            "src_ip": "203.0.113.25",
+            "dst_ip": "192.0.2.10",
+            "log": "Synthetic firewall connection",
+            "synthetic": True,
+        }
+    )
+    batch = Batch(agent_id="endpoint-01", hostname="workstation-01", events=[event])
+    event = batch.events[0]
+    saved = []
+
+    count = detection_engine._emit_alert(
+        batch,
+        event,
+        4999,
+        7,
+        "Synthetic network detection",
+        None,
+        "Synthetic network event",
+        alert_sink=lambda *args: saved.append(args),
+    )
+
+    assert count == 1
+    assert saved[0][6] == "203.0.113.25"
+    assert saved[0][13]["source_ip"] == "203.0.113.25"
+    assert saved[0][13]["destination_ip"] == "192.0.2.10"
+    assert saved[0][14][0] == {
+        "event_id": "42",
+        "event_time": "2027-01-15T08:00:00.000000Z",
+        "hostname": "workstation-01",
+        "source": "log",
+        "source_type": "firewall",
+        "source_ip": "203.0.113.25",
+        "target_ip": "192.0.2.10",
+    }
 
 
 def test_benign_process_lookalikes_do_not_alert(monkeypatch):

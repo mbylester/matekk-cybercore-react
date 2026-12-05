@@ -16,6 +16,7 @@ import ExtIcon from "@mui/icons-material/ExtensionOutlined";
 import PlaybookIcon from "@mui/icons-material/AccountTreeOutlined";
 import SettingsIcon from "@mui/icons-material/SettingsOutlined";
 import OperationsIcon from "@mui/icons-material/MonitorHeartOutlined";
+import ValidationIcon from "@mui/icons-material/FactCheckOutlined";
 import { colors } from "../theme.js";
 
 const NAV = [
@@ -26,6 +27,7 @@ const NAV = [
   { group: "Investigation", items: [
     { to: "/alerts", label: "Alerts", icon: AlertIcon },
     { to: "/attacker-detection", label: "Detection Center", icon: DetectionIcon },
+    { to: "/validation", label: "Detection Validation", icon: ValidationIcon },
     { to: "/cases", label: "Cases", icon: CaseIcon },
     { to: "/search", label: "Search (SIEM)", icon: SearchIcon }
   ]},

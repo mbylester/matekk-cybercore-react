@@ -18,6 +18,7 @@ _NORMALIZED_FIELDS = {
 }
 
 _YAML = YAML(typ="safe")
+_YAML.default_flow_style = False
 _SUPPORTED_TOP_LEVEL = {
     "title",
     "id",
@@ -558,6 +559,7 @@ def compile_sigma_rule(data: dict[str, Any], path: Path) -> dict[str, Any]:
 
     return {
         "id": data["rule_id"],
+        "tags": data.get("tags", []),
         "level": level,
         "source": source,
         "platform": platform,
@@ -641,6 +643,7 @@ def _evidence(
     )
 
 
+@lru_cache(maxsize=8)
 def load_sigma_rules(directory: Path | None = None) -> list[dict[str, Any]]:
     rules_directory = directory or Path(__file__).with_name("sigma")
     if not rules_directory.is_dir():

@@ -7,6 +7,8 @@ from ruamel.yaml import YAML
 
 from app.rules.rule import CORRELATION, RULES
 from app.services.mitre_coverage import (
+    ATTACK_RELEASE,
+    ATTACK_VERSION,
     COLLECTED_GENERIC_SOURCES,
     COLLECTED_LINUX_EVENTS,
     COLLECTED_WINDOWS_EVENTS,
@@ -47,7 +49,20 @@ def test_coverage_marks_covered_only_when_rule_test_and_telemetry_exist():
     assert newly_covered["has_telemetry"] is True
     assert newly_covered["covered"] is True
     assert newly_covered["coverage_state"] == "covered"
+    for technique_id in ("T1560.002", "T1041", "T1134.003", "T1202"):
+        technique = techniques[technique_id]
+        assert technique["has_rule"] is True
+        assert technique["has_tests"] is True
+        assert technique["has_telemetry"] is True
+        assert technique["coverage_state"] == "covered"
+        assert technique["attack_validated"] is False
     assert coverage["profile_name"] == "windows"
+    assert coverage["summary"]["by_state"]["rule_without_test"] == 0
+    assert all(
+        technique["has_tests"]
+        for technique in coverage["techniques"]
+        if technique["has_rule"] and technique["coverage_state"] != "not_applicable"
+    )
 
 
 def test_coverage_rule_ids_come_from_rule_attack_metadata():
@@ -60,7 +75,24 @@ def test_coverage_rule_ids_come_from_rule_attack_metadata():
     assert techniques["T1496"]["rule_ids"] == [4003]
     assert techniques["T1548.001"]["rule_ids"] == [4004]
     assert techniques["T1547.001"]["rule_ids"] == [5004, 5005, 5138]
+    assert techniques["T1053.006"]["rule_ids"] == [5645, 6008]
+    assert techniques["T1547.013"]["rule_ids"] == [5744, 6014]
+    assert techniques["T1558.003"]["rule_ids"] == [5010, 5107, 6019]
+    assert techniques["T1558.004"]["rule_ids"] == [5108, 5712, 6020, 9207]
+    assert techniques["T1003.007"]["rule_ids"] == [5145, 5676, 6021]
+    assert techniques["T1070.002"]["rule_ids"] == [5741, 6022]
+    assert techniques["T1555.005"]["rule_ids"] == [5159, 5872, 6023]
     assert techniques["T1110.001"]["rule_ids"] == [1001, 1002, 1100, 1201, 5102]
+    assert techniques["T1110.002"]["rule_ids"] == [5147]
+    assert techniques["T1110.003"]["rule_ids"] == [5148]
+    assert techniques["T1110.002"]["covered"] is True
+    assert techniques["T1110.003"]["covered"] is True
+    assert techniques["T1110.002"]["coverage_state"] == "covered"
+    assert techniques["T1110.003"]["coverage_state"] == "covered"
+    assert techniques["T1110.004"]["rule_ids"] == []
+    assert techniques["T1110.004"]["covered"] is False
+    assert techniques["T1110.004"]["coverage_state"] == "neither"
+    assert techniques["T1110.004"]["has_tests"] is True
     assert techniques["T1110.001"]["rules"][0]["source"] == "log"
     assert techniques["T1110.001"]["rules"][0]["platform"] == "linux"
     assert techniques["T1110.001"]["rules"][0]["required_fields"] == ["log", "src_ip", "user"]
@@ -68,7 +100,7 @@ def test_coverage_rule_ids_come_from_rule_attack_metadata():
     assert techniques["T1021.004"]["has_telemetry"] is False
     assert techniques["T1021.004"]["covered"] is False
     assert all("count" not in item for item in coverage["techniques"])
-    assert techniques["T1046"]["rule_ids"] == [5141]
+    assert techniques["T1046"]["rule_ids"] == [5141, 6007]
     assert techniques["T1046"]["has_tests"] is True
     assert techniques["T1046"]["has_telemetry"] is True
     assert techniques["T1046"]["covered"] is True
@@ -80,6 +112,11 @@ def test_coverage_rule_ids_come_from_rule_attack_metadata():
         mitre = rule.get("mitre") or rule.get("metadata", {}).get("mitre")
         if mitre:
             mapped_ids.add(mitre["id"])
+        mapped_ids.update(
+            tag[len("attack."):].upper()
+            for tag in rule.get("tags", [])
+            if isinstance(tag, str) and tag.casefold().startswith("attack.t")
+        )
     assert mapped_ids <= set(techniques)
 
 
@@ -91,7 +128,7 @@ def test_coverage_preserves_collection_gaps_and_generic_dns_telemetry():
         "T1005": [5501, 9224],
         "T1025": [5502, 9225],
         "T1039": [5503, 9226],
-        "T1056": [5504],
+        "T1056": [5504, 5505, 5506, 5507, 5508, 5867, 5868, 5869, 5870],
         "T1056.001": [5505, 5867, 9227],
         "T1056.002": [5506, 5868],
         "T1056.003": [5507, 5869],
@@ -106,13 +143,15 @@ def test_coverage_preserves_collection_gaps_and_generic_dns_telemetry():
         assert technique["status"] == "fully_covered"
 
     for technique_id, rule_ids in {
-        "T1074": [5509, 9225],
+        "T1074": [5509, 5510, 9225],
         "T1074.001": [5510, 9224, 9226, 9227],
     }.items():
         technique = techniques[technique_id]
         assert technique["rule_ids"] == rule_ids
         assert technique["has_tests"] is True
-        assert technique["coverage_state"] == "partial"
+        assert technique["has_telemetry"] is True
+        assert technique["coverage_state"] == "covered"
+        assert technique["telemetry_gaps"] == []
 
     assert techniques["T1074.001"]["parent"] == "T1074"
     assert COLLECTED_GENERIC_SOURCES["dns"] == {"*"}
@@ -127,6 +166,68 @@ def test_coverage_preserves_collection_gaps_and_generic_dns_telemetry():
     assert dns["covered"] is True
     assert techniques["T1590.002"]["rule_ids"] == [5940]
     assert techniques["T1590.003"]["rule_ids"] == []
+
+
+def test_sysmon_partial_techniques_have_compatible_configured_telemetry():
+    coverage = get_mitre_coverage()
+    techniques = {item["id"]: item for item in coverage["techniques"]}
+
+    expected_event_ids = {
+        "T1074": {"11"},
+        "T1074.001": {"11"},
+        "T1006": {"9"},
+        "T1014": {"6"},
+        "T1055.012": {"25"},
+        "T1055.013": {"25"},
+        "T1564.010": {"25"},
+        "T1123": {"12", "13", "14"},
+        "T1125": {"12", "13", "14"},
+    }
+    for technique_id, event_ids in expected_event_ids.items():
+        technique = techniques[technique_id]
+        assert technique["has_rule"] is True
+        assert technique["has_tests"] is True
+        assert technique["has_telemetry"] is True
+        assert technique["status"] == "fully_covered"
+        assert any(
+            telemetry["channel"] == "Microsoft-Windows-Sysmon/Operational"
+            and telemetry["configured"]
+            and telemetry["rule_compatible"]
+            and event_ids.intersection(telemetry["event_ids"])
+            for telemetry in technique["telemetry"]
+        )
+
+    scan_technique = techniques["T1595.001"]
+    assert scan_technique["has_rule"] is True
+    assert scan_technique["has_tests"] is True
+    assert scan_technique["has_telemetry"] is True
+    assert scan_technique["status"] == "fully_covered"
+    assert any(
+        telemetry["channel"] == "firewall"
+        and telemetry["configured"]
+        and telemetry["rule_compatible"]
+        for telemetry in scan_technique["telemetry"]
+    )
+
+
+def test_parent_and_hardware_coverage_uses_loaded_sigma_attack_tags():
+    coverage = get_mitre_coverage()
+    techniques = {item["id"]: item for item in coverage["techniques"]}
+
+    for technique_id, rule_ids in {
+        "T1052": [5885],
+        "T1561": [5887, 5893],
+        "T1568": [5860, 5861],
+        "T1614": [5900],
+        "T1200": [6050],
+        "T1074.002": [6051],
+        "T1091": [6052],
+    }.items():
+        technique = techniques[technique_id]
+        assert technique["rule_ids"] == rule_ids
+        assert technique["has_tests"] is True
+        assert technique["has_telemetry"] is True
+        assert technique["status"] == "fully_covered"
 
 
 def test_coverage_uses_only_the_selected_profile_and_required_source_fields():
@@ -233,7 +334,8 @@ def test_exported_attack_coverage_artifacts_match_live_coverage():
 
     assert exported_matrix == matrix
     assert exported_layer == layer
-    assert exported_matrix["attack_version"] == "16"
+    assert exported_matrix["attack_version"] == ATTACK_RELEASE
+    assert exported_layer["versions"]["attack"] == ATTACK_VERSION
     assert any(
         rule["id"] == 5141 and rule["mitre"] == "T1046"
         for rule in exported_matrix["rules"]
@@ -381,3 +483,41 @@ def test_coverage_telemetry_inventory_matches_linux_fluent_bit_profile():
         "linux-cron",
         "linux-syslog",
     } <= set(linux_profile)
+
+def test_coverage_dns_telemetry_inventory_matches_fluent_bit_profile():
+    from tools.validate_rules import read_profiles
+
+    default_profile = read_profiles()["default"]
+    assert {
+        source: default_profile[source]
+        for source in COLLECTED_GENERIC_SOURCES
+    } == COLLECTED_GENERIC_SOURCES
+
+    yaml = YAML(typ="safe")
+    profile = yaml.load((ROOT / "collector" / "fluent-bit.yaml").read_text(encoding="utf-8"))
+    inputs = {
+        item["tag"]: item
+        for item in profile["pipeline"]["inputs"]
+        if item.get("tag") == "events.suricata_dns"
+    }
+    assert inputs["events.suricata_dns"]["name"] == "tail"
+    assert inputs["events.suricata_dns"]["parser"] == "json"
+    filters = profile["pipeline"]["filters"]
+    assert any(
+        item.get("name") == "lua"
+        and item.get("match") == "events.suricata_dns"
+        and item.get("script")
+        == "${MATEKK_ROOT}\\collector\\parsers\\suricata_dns.lua"
+        and item.get("call") == "normalize_dns"
+        for item in filters
+    )
+    assert any(
+        item.get("name") == "record_modifier"
+        and item.get("match") == "events.suricata_dns"
+        and "source_type dns" in item.get("record", [])
+        and "platform generic" in item.get("record", [])
+        for item in filters
+    )
+    assert (
+        ROOT / "collector" / "parsers" / "suricata_dns.lua"
+    ).is_file()

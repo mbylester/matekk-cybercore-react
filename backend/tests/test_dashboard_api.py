@@ -22,6 +22,7 @@ from app.models.database_models import (
     IngestedEvent,
 )
 from app.repositories import database
+from app.repositories import operations_repository
 from app.main import app
 from app.api.routes.dashboard import _stream_clients, broadcast
 
@@ -222,13 +223,63 @@ def test_detection_coverage_endpoint_reports_rules_tests_and_collection_state(
     assert response.status_code == 200
     coverage = {item["id"]: item for item in response.json()["techniques"]}
     assert coverage["T1059.001"]["covered"] is True
-    assert coverage["T1059.001"]["rule_ids"] == [4102, 4301, 5695, 5696, 9201, 9205]
+    assert coverage["T1059.001"]["rule_ids"] == [
+        4102,
+        4301,
+        5695,
+        5696,
+        6017,
+        9201,
+        9205,
+    ]
     assert coverage["T1059.003"]["coverage_state"] == "covered"
     assert coverage["T1562.002"]["coverage_state"] == "covered"
     assert 5170 in coverage["T1562.002"]["rule_ids"]
     assert coverage["T1562.002"]["has_tests"] is True
     assert "count" not in coverage["T1059.001"]
     assert "Test references are not run-result evidence" in response.json()["note"]
+
+
+def test_controlled_detectability_check_reports_synthetic_rule_matches(
+    supabase_test_database,
+):
+    response = client.post("/api/detection/coverage/T1059.001/test")
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["technique_id"] == "T1059.001"
+    assert result["alert_created"] is False
+    assert result["summary"]["tested_rules"] >= 5
+    assert "collector delivery" in result["scope"]
+    assert any(rule["status"] == "passed" for rule in result["rules"])
+    correlation_results = [
+        rule for rule in result["rules"] if rule["rule_id"] in {9201, 9205}
+    ]
+    assert correlation_results
+    assert all(rule["status"] == "not_testable" for rule in correlation_results)
+    assert all("multi-event sequence" in rule["reason"] for rule in correlation_results)
+    assert all(rule["title"] for rule in correlation_results)
+    newly_fixture_backed_rules = [
+        rule for rule in result["rules"] if rule["rule_id"] in {4102, 4301}
+    ]
+    assert len(newly_fixture_backed_rules) == 2
+    assert all(rule["status"] == "passed" for rule in newly_fixture_backed_rules)
+    assert all(
+        rule["positive"]["matched"] and not rule["negative"]["matched"]
+        for rule in newly_fixture_backed_rules
+    )
+    for rule in result["rules"]:
+        if rule["status"] == "passed":
+            assert rule["positive"]["matched"] is True
+            assert rule["negative"]["matched"] is False
+
+
+def test_controlled_detectability_check_rejects_unknown_technique(
+    supabase_test_database,
+):
+    response = client.post("/api/detection/coverage/T0000/test")
+
+    assert response.status_code == 404
 
 
 def test_detection_operations_dashboard_excludes_synthetic_activity(supabase_test_database):
@@ -268,6 +319,22 @@ def test_detection_operations_dashboard_excludes_synthetic_activity(supabase_tes
         session.add(
             IngestedEvent(
                 agent_id="test-agent",
+                hostname="host-1",
+                event_time=datetime.now(timezone.utc),
+                source_type="log",
+                normalized_event={
+                    "hostname": "host-1",
+                    "event_time": datetime.now(timezone.utc).isoformat(),
+                    "fields": {"EventID": "4625", "Channel": "Security"},
+                    "log": "nested event fields",
+                    "synthetic": False,
+                },
+                received_at=datetime.now(timezone.utc),
+            )
+        )
+        session.add(
+            IngestedEvent(
+                agent_id="test-agent",
                 hostname="lab-host",
                 event_time=datetime.now(timezone.utc),
                 source_type="log",
@@ -293,19 +360,68 @@ def test_detection_operations_dashboard_excludes_synthetic_activity(supabase_tes
     assert [
         rule["rule_id"] for rule in metrics["rules"]["top_noisy"]
     ] == [1001]
-    assert metrics["sources"]["total_events"] == 1
+    assert metrics["sources"]["total_events"] == 2
+    assert metrics["source_alerts"] == {"active": [], "history": []}
     security_source = next(
         source for source in metrics["sources"]["sources"]
         if source["source_id"] == "windows-security"
     )
     assert security_source["status"] == "healthy"
-    assert security_source["events_sampled_24h"] == 1
+    assert security_source["events_sampled_24h"] == 2
+    assert security_source["missing_field_counts_sampled"]["event_id"] == 0
     assert metrics["coverage"]["summary"]["attack_validated"] == 0
     coverage = metrics["coverage"]
     assert coverage["summary"]["claimed_covered"] == sum(
         technique["claimed_covered"] for technique in coverage["techniques"]
     )
     assert coverage["summary"]["claimed_covered"] > coverage["summary"]["covered"]
+
+
+def test_source_health_alerts_are_idempotent_and_recover(supabase_test_database):
+    now = datetime(2026, 11, 21, tzinfo=timezone.utc)
+    stale_source = {
+        "source_id": "windows-sysmon",
+        "status": "stale",
+        "events_sampled_24h": 3,
+    }
+
+    opened = operations_repository.record_source_health_statuses(
+        [stale_source],
+        evaluated_at=now,
+    )
+    repeated = operations_repository.record_source_health_statuses(
+        [stale_source],
+        evaluated_at=now + timedelta(minutes=1),
+    )
+    unknown_sample = operations_repository.record_source_health_statuses(
+        [{**stale_source, "status": "unverified_sample_limit"}],
+        evaluated_at=now + timedelta(minutes=2),
+    )
+    active = operations_repository.get_source_health_alerts(["windows-sysmon"])
+
+    assert opened == [{
+        "source_id": "windows-sysmon",
+        "event_type": "opened",
+        "previous_status": None,
+        "status": "stale",
+    }]
+    assert repeated == []
+    assert unknown_sample == []
+    assert len(active["active"]) == 1
+    assert active["history"][0]["event_type"] == "opened"
+
+    recovered = operations_repository.record_source_health_statuses(
+        [{**stale_source, "status": "healthy"}],
+        evaluated_at=now + timedelta(minutes=3),
+    )
+    result = operations_repository.get_source_health_alerts(["windows-sysmon"])
+
+    assert recovered[0]["event_type"] == "recovered"
+    assert result["active"] == []
+    assert [event["event_type"] for event in result["history"]] == [
+        "recovered",
+        "opened",
+    ]
 
 
 def test_analyst_feedback_and_reviewed_evaluation_gate(supabase_test_database, monkeypatch):
@@ -410,19 +526,31 @@ def test_analyst_feedback_and_reviewed_evaluation_gate(supabase_test_database, m
     assert reviewed.json()["review_status"] == "reviewed"
 
 
-def test_synthetic_fixture_evaluation_cannot_validate_techniques(
-    supabase_test_database, monkeypatch
+@pytest.mark.parametrize(
+    ("dataset_kind", "synthetic_records_included", "expected_error"),
+    [
+        ("synthetic_fixture", False, "attack-capable"),
+        ("atomic_lab", True, "synthetic records"),
+    ],
+)
+def test_synthetic_evaluation_cannot_validate_techniques(
+    supabase_test_database,
+    monkeypatch,
+    dataset_kind,
+    synthetic_records_included,
+    expected_error,
 ):
     submitted = client.post(
         "/api/detection/evaluations",
         json={
             "run_name": "fixture-only run",
             "dataset_name": "local fixture",
-            "dataset_kind": "synthetic_fixture",
+            "dataset_kind": dataset_kind,
             "report": {
                 "validation_status": "metrics_available",
                 "labeled_attack_events": 10,
                 "labeled_benign_events": 10,
+                "synthetic_records_included": synthetic_records_included,
                 "per_technique": {},
             },
             "positive_test_ids": ["fixture-positive"],
@@ -447,7 +575,7 @@ def test_synthetic_fixture_evaluation_cannot_validate_techniques(
     )
     assert response.status_code == 422
     error = response.json().get("detail") or response.json().get("error")
-    assert "attack-capable" in error
+    assert expected_error in error
 
 
 def test_custom_correlation_rules_support_enablement_and_window_tuning(
@@ -832,6 +960,46 @@ def test_search_route_rejects_unbounded_or_unsupported_requests(supabase_test_da
     assert client.post("/api/search", json={"offset": 10001}).status_code == 422
 
 
+def test_alert_api_returns_recorded_endpoint_and_telemetry_context(supabase_test_database):
+    seed_detection_alert()
+    with database.SessionLocal() as session:
+        alert = session.get(DetectionAlert, 1159)
+        alert.matched_fields = {
+            "source_ip": "203.0.113.25",
+            "destination_ip": "192.0.2.10",
+        }
+        alert.matched_events = [
+            {
+                "event_id": "42",
+                "event_time": "2027-01-15T08:00:00.000000Z",
+                "source": "log",
+                "source_type": "firewall",
+                "source_ip": "203.0.113.25",
+                "target_ip": "192.0.2.10",
+            }
+        ]
+        session.commit()
+
+    response = client.get("/api/alerts")
+
+    assert response.status_code == 200
+    alert = response.json()[0]
+    assert alert["source"] == "firewall"
+    assert alert["target_ip"] == "192.0.2.10"
+    assert alert["matched_events"][0]["source_ip"] == "203.0.113.25"
+
+    detection_response = client.get("/api/detection/alerts")
+
+    assert detection_response.status_code == 200
+    detection_alert = detection_response.json()[0]
+    assert detection_alert["source"] == "firewall"
+    assert detection_alert["target_ip"] == "192.0.2.10"
+    assert (
+        detection_alert["matched_events"][0]["event_time"]
+        == "2027-01-15T08:00:00.000000Z"
+    )
+
+
 def test_alert_and_case_mutations_are_persisted(supabase_test_database):
     seed_detection_alert()
     alert = client.patch("/api/alerts/1159", json={"status": "acknowledged"})
@@ -897,6 +1065,8 @@ def test_alert_and_case_mutations_are_persisted(supabase_test_database):
     assert linked_alert.json()["caseId"] == "C-001"
     case = client.get("/api/cases").json()[0]
     assert case["alerts"][0]["id"] == "1159"
+    assert case["alerts"][0]["rule_id"] == 1001
+    assert case["alerts"][0]["mitre_technique"] is None
     unlinked_alert = client.patch(
         "/api/alerts/1159/case", json={"case_id": None}
     )
@@ -942,6 +1112,140 @@ def test_alert_and_case_mutations_are_persisted(supabase_test_database):
         saved_alert = session.get(DetectionAlert, 1159)
         assert saved_alert.status == "investigating"
     assert client.patch("/api/cases/C-001", json={"status": "invalid"}).status_code == 400
+    assert client.patch("/api/cases/C-001", json={"status": "recovered"}).status_code == 400
+
+
+def test_case_requires_completed_checklist_and_analyst_confirmation(supabase_test_database):
+    created = client.post(
+        "/api/cases",
+        json={"title": "Recovery workflow test", "severity": "medium"},
+    )
+    assert created.status_code == 201
+    no_checklist = client.post(
+        "/api/cases/C-001/recover",
+        json={"confirmed": True},
+    )
+    assert no_checklist.status_code == 409
+    step = {
+        "id": "verify-integrity",
+        "phase": "recovery",
+        "title": "Verify system integrity",
+        "detail": "Confirm the affected system is clean and operating normally.",
+        "technique_ids": ["T1059.001"],
+        "status": "not_started",
+    }
+    saved_checklist = client.put(
+        "/api/cases/C-001/mitigation-checklist",
+        json={"steps": [step]},
+    )
+    assert saved_checklist.status_code == 200
+    assert saved_checklist.json()["recoveryChecklist"] == [step]
+
+    incomplete = client.post(
+        "/api/cases/C-001/recover",
+        json={"confirmed": True},
+    )
+    assert incomplete.status_code == 409
+    assert client.get("/api/cases").json()[0]["status"] == "open"
+
+    assert client.post(
+        "/api/cases/C-001/recover",
+        json={"confirmed": False},
+    ).status_code == 422
+    completed_step = {**step, "status": "done"}
+    completed = client.put(
+        "/api/cases/C-001/mitigation-checklist",
+        json={"steps": [completed_step]},
+    )
+    assert completed.status_code == 200
+
+    recovered = client.post(
+        "/api/cases/C-001/recover",
+        json={"confirmed": True},
+    )
+    assert recovered.status_code == 200
+    assert recovered.json()["status"] == "recovered"
+    history = client.get("/api/cases/C-001/history").json()
+    assert any(
+        item["action"] == "status_changed"
+        and item["details"]["to"] == "recovered"
+        for item in history
+    )
+    assert client.get("/api/stats").json()["casesOpen"] == 0
+    assert client.put(
+        "/api/cases/C-001/mitigation-checklist",
+        json={"steps": [completed_step]},
+    ).status_code == 409
+
+
+def test_bulk_case_creation_links_alerts_atomically(supabase_test_database):
+    seed_detection_alert(1159)
+    with database.SessionLocal() as session:
+        session.add_all(
+            [
+                DetectionAlert(
+                    id=1160,
+                    agent_id="test-agent",
+                    hostname="host-1",
+                    rule_id=1002,
+                    level=8,
+                    description="Suspicious process execution",
+                    source_ip="192.0.2.2",
+                    log="Unexpected process",
+                ),
+                DetectionAlert(
+                    id=1170,
+                    agent_id="test-agent",
+                    hostname="host-1",
+                    rule_id=1003,
+                    level=5,
+                    description="Unusual login",
+                    source_ip="192.0.2.3",
+                    log="Login outside baseline",
+                ),
+            ]
+        )
+        session.commit()
+
+    body = {
+        "alert_ids": ["1159", "1160"],
+        "title": "Related authentication and process alerts",
+        "severity": "high",
+        "summary": "Investigate the related activity.",
+        "owner": "Threat Hunter",
+    }
+    assert client.post(
+        "/api/cases/from-alerts",
+        json={**body, "alert_ids": ["1159", "1159"]},
+    ).status_code == 422
+    assert client.post(
+        "/api/cases/from-alerts",
+        json={**body, "alert_ids": ["999999999999999999999999999999"]},
+    ).status_code == 422
+    assert client.post(
+        "/api/cases/from-alerts",
+        json={**body, "alert_ids": ["1159", "9999"]},
+    ).status_code == 404
+
+    created = client.post("/api/cases/from-alerts", json=body)
+    assert created.status_code == 201
+    assert created.json()["id"] == "C-001"
+    assert created.json()["severity"] == "high"
+    assert created.json()["owner"] == "Threat Hunter"
+    assert {alert["id"] for alert in created.json()["alerts"]} == {"1159", "1160"}
+    assert client.get("/api/alerts/1159/history").json()[0]["action"] == "case_linked"
+    assert client.get("/api/alerts/1160/history").json()[0]["action"] == "case_linked"
+
+    conflict = client.post(
+        "/api/cases/from-alerts",
+        json={**body, "alert_ids": ["1159", "1170"]},
+    )
+    assert conflict.status_code == 409
+    cases = client.get("/api/cases").json()
+    assert len(cases) == 1
+    assert {alert["id"] for alert in cases[0]["alerts"]} == {"1159", "1160"}
+    with database.SessionLocal() as session:
+        assert session.get(DetectionAlert, 1170).case_id is None
     assert client.patch("/api/cases/missing", json={}).status_code == 404
 
 

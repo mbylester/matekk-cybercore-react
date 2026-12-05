@@ -161,11 +161,56 @@ services:
         VITE_KEYCLOAK_URL: "${VITE_KEYCLOAK_URL:-http://localhost:8081}"
         VITE_KEYCLOAK_REALM: "${VITE_KEYCLOAK_REALM:-cybercore}"
         VITE_KEYCLOAK_CLIENT_ID: "${VITE_KEYCLOAK_CLIENT_ID:-cybercore-web}"
+        VITE_AUTH_MODE: "${VITE_AUTH_MODE:-oidc}"
+        VITE_DEMO_USERNAME: "${VITE_DEMO_USERNAME:-demo-user}"
+        VITE_DEMO_ROLES: "${VITE_DEMO_ROLES:-}"
     restart: unless-stopped
     ports: ["127.0.0.1:${FRONTEND_PORT:-5173}:80"]
     depends_on:
       api:
         condition: service_started
+
+  fluent-bit-linux:
+    image: cr.fluentbit.io/fluent/fluent-bit:3.2.10
+    profiles: ["collector"]
+    restart: unless-stopped
+    command: ["-c", "/fluent-bit/etc/fluent-bit-linux-docker.yaml"]
+    env_file:
+      - ./collector/.env
+    environment:
+      SIEM_HOST: api
+      HOSTNAME: "${COLLECTOR_HOSTNAME:-linux-lab}"
+    depends_on:
+      api:
+        condition: service_started
+    volumes:
+      - ./collector/fluent-bit-linux-docker.yaml:/fluent-bit/etc/fluent-bit-linux-docker.yaml:ro
+      - /run/log/journal:/run/log/journal:ro
+      - /var/log/journal:/var/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro
+      - type: bind
+        source: /var/log/audit
+        target: /var/log/audit
+        read_only: true
+        bind:
+          create_host_path: false
+      - fluentbitstorage:/var/lib/fluent-bit
+
+  fluent-bit-validation:
+    image: cr.fluentbit.io/fluent/fluent-bit:3.2.10
+    restart: unless-stopped
+    hostname: validation-lab
+    command: ["-c", "/fluent-bit/etc/fluent-bit-validation.yaml"]
+    env_file:
+      - ./backend/.env
+    environment:
+      HOSTNAME: validation-lab
+    depends_on:
+      api:
+        condition: service_started
+    volumes:
+      - ./collector/fluent-bit-validation.yaml:/fluent-bit/etc/fluent-bit-validation.yaml:ro
+      - fluentbitvalidationstorage:/var/lib/fluent-bit
 
 volumes:
   pgdata:
@@ -173,3 +218,5 @@ volumes:
   keycloakdata:
   osdata:
   seaweeddata:
+  fluentbitstorage:
+  fluentbitvalidationstorage:

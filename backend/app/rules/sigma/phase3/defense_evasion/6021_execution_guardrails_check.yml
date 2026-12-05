@@ -1,6 +1,6 @@
 title: Payload Execution Guardrail Condition Check
 id: 60210000-0000-4000-8000-000000006021
-rule_id: 6021
+rule_id: 6112
 description: Detects Execution Guardrails (T1480) from live CyberCore YARA/NDR/IdP/endpoint telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -29,7 +29,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- 'Execution Guardrails (T1480) indicates active adversarial tradecraft.'
+- Execution Guardrails (T1480) indicates active adversarial tradecraft.
 benign_explanations:
 - Authorized red-team or administrative maintenance.
 tuning:
@@ -37,6 +37,6 @@ tuning:
 known_evasions:
 - Low-and-slow execution below detection thresholds.
 test_events:
-  positive: phase3.6021.positive
-  negative: phase3.6021.negative
-confidence_rationale: 'High precision when paired with structured telemetry markers.'
+  positive: phase3.6112.positive
+  negative: phase3.6112.negative
+confidence_rationale: High precision when paired with structured telemetry markers.

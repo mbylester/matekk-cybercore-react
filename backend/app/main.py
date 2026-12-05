@@ -59,6 +59,7 @@ from .services.metrics import (
     refresh_queue_metrics,
     render_metrics,
 )
+from .services.operations_dashboard import run_source_health_check
 
 # REDIS_EVENT_QUEUE_ENABLED is defined in app.queue.redis_stream
 
@@ -221,6 +222,38 @@ async def _soar_expiry_loop():
         await asyncio.sleep(30)
 
 
+async def _source_health_monitor_loop():
+    try:
+        interval = int(os.getenv("DETECTION_SOURCE_HEALTH_INTERVAL_SECONDS", "60"))
+        if not 15 <= interval <= 3600:
+            raise ValueError(
+                "DETECTION_SOURCE_HEALTH_INTERVAL_SECONDS must be in 15..3600"
+            )
+    except ValueError:
+        logger.exception("Invalid source-health monitor interval; monitor not started")
+        return
+    while True:
+        try:
+            transitions = await asyncio.to_thread(run_source_health_check)
+            for transition in transitions:
+                message = (
+                    "Telemetry source health %s: source=%s status=%s previous_status=%s",
+                    transition["event_type"],
+                    transition["source_id"],
+                    transition["status"],
+                    transition["previous_status"],
+                )
+                if transition["event_type"] == "recovered":
+                    logger.info(*message)
+                else:
+                    logger.warning(*message)
+            record_job("source_health", "success")
+        except Exception:
+            record_job("source_health", "failure")
+            logger.exception("Scheduled telemetry source-health check failed")
+        await asyncio.sleep(interval)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     tasks = [
@@ -229,6 +262,7 @@ async def lifespan(_app: FastAPI):
         asyncio.create_task(_evidence_retention_scheduler()),
         asyncio.create_task(_soar_worker_loop()),
         asyncio.create_task(_soar_expiry_loop()),
+        asyncio.create_task(_source_health_monitor_loop()),
     ]
     if SIMULATED_ATTACKS_ENABLED:
         tasks.append(asyncio.create_task(_simulated_attack_loop()))

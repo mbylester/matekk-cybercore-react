@@ -1,7 +1,8 @@
 title: Honeypot or WAF Client-Configuration Fingerprinting Hit
 id: 59420000-0000-4000-8000-000000005942
 rule_id: 5942
-description: Detects attacker banner grabbing or client-configuration fingerprinting against DMZ honeypots or edge WAF sensors.
+description: Detects attacker banner grabbing or client-configuration fingerprinting against DMZ honeypots or edge
+  WAF sensors.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'

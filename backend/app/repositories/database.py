@@ -94,6 +94,10 @@ class IncidentCaseConflict(ValueError):
     """An incident contains alerts that are already assigned to another case."""
 
 
+class CaseAlertConflict(ValueError):
+    """One or more selected alerts are already assigned to a case."""
+
+
 def _seed_application_state() -> dict:
     """Load the bundled demo content once as initial persisted application data."""
     seed = json.loads(_SEED_PATH.read_text(encoding="utf-8"))
@@ -237,6 +241,41 @@ def _case_number(case_id: str) -> Optional[int]:
     return value if value > 0 else None
 
 
+def _serialize_case_alert(alert: DetectionAlert) -> dict:
+    matched_fields = alert.matched_fields or {}
+    matched_events = alert.matched_events or []
+    latest_event = next(
+        (event for event in reversed(matched_events) if isinstance(event, dict)),
+        {},
+    )
+    source_ip = alert.source_ip or latest_event.get("source_ip") or next((
+        matched_fields.get(key) for key in (
+            "source_ip", "src_ip", "SourceIp", "SourceAddress",
+            "SourceNetworkAddress", "IpAddress",
+        ) if matched_fields.get(key)
+    ), None)
+    target_ip = next((value for value in (
+        latest_event.get("target_ip"), matched_fields.get("destination_ip"),
+        matched_fields.get("dst_ip"), matched_fields.get("DestinationIp"),
+        matched_fields.get("DestinationAddress"), latest_event.get("host_ip"),
+        matched_fields.get("host_ip"),
+    ) if value), None)
+    return {
+        "id": str(alert.id),
+        "rule_id": alert.rule_id,
+        "mitre_technique": alert.mitre_technique,
+        "title": alert.description,
+        "status": alert.status,
+        "severity": _severity(alert.level),
+        "createdAt": alert.ts.isoformat(),
+        "hostname": alert.hostname or latest_event.get("hostname"),
+        "source_ip": source_ip,
+        "target_ip": target_ip,
+        "event_id": alert.event_id or latest_event.get("event_id") or latest_event.get("EventID"),
+        "source": latest_event.get("source_type") or latest_event.get("source"),
+    }
+
+
 def _serialize_case(case: Case) -> dict:
     opened = case.created_at
     if opened.tzinfo is not None:
@@ -248,7 +287,9 @@ def _serialize_case(case: Case) -> dict:
         "owner": case.owner,
         "status": case.status,
         "severity": _severity(case.level),
+        "openedAt": opened.isoformat(),
         "opened": opened.date().isoformat(),
+        "recoveryChecklist": case.recovery_checklist or [],
         "notes": [
             {
                 "text": note.content,
@@ -262,13 +303,7 @@ def _serialize_case(case: Case) -> dict:
             )
         ],
         "alerts": [
-            {
-                "id": str(alert.id),
-                "title": alert.description,
-                "status": alert.status,
-                "severity": _severity(alert.level),
-                "createdAt": alert.ts.isoformat(),
-            }
+            _serialize_case_alert(alert)
             for alert in sorted(case.alerts, key=lambda item: item.id, reverse=True)
         ],
         "evidence": [
@@ -291,6 +326,23 @@ def _serialize_case(case: Case) -> dict:
 
 def _serialize_alert(alert: DetectionAlert) -> dict:
     intel_matches = alert.threat_intel_matches or []
+    matched_fields = alert.matched_fields or {}
+    matched_events = alert.matched_events or []
+    latest_event = next(
+        (event for event in reversed(matched_events) if isinstance(event, dict)),
+        {},
+    )
+    source_ip = alert.source_ip or latest_event.get("source_ip")
+    if not source_ip:
+        source_ip = next((matched_fields.get(key) for key in (
+            "source_ip", "src_ip", "SourceIp", "SourceAddress", "SourceNetworkAddress", "IpAddress"
+        ) if matched_fields.get(key)), None)
+    target_ip = next((value for value in (
+        latest_event.get("target_ip"), matched_fields.get("destination_ip"),
+        matched_fields.get("dst_ip"), matched_fields.get("DestinationIp"),
+        matched_fields.get("DestinationAddress"), matched_fields.get("host_ip"),
+        latest_event.get("host_ip"),
+    ) if value), None)
     return {
         "id": alert.id,
         "ts": alert.ts,
@@ -300,7 +352,7 @@ def _serialize_alert(alert: DetectionAlert) -> dict:
         "level": alert.level,
         "status": alert.status,
         "description": alert.description,
-        "source_ip": alert.source_ip,
+        "source_ip": source_ip,
         "log": alert.log,
         "event_id": alert.event_id,
         "synthetic": alert.synthetic,
@@ -314,8 +366,10 @@ def _serialize_alert(alert: DetectionAlert) -> dict:
             default=None,
         ),
         "mitre_technique": alert.mitre_technique,
-        "matched_fields": alert.matched_fields or {},
-        "matched_events": alert.matched_events or [],
+        "matched_fields": matched_fields,
+        "matched_events": matched_events,
+        "source": latest_event.get("source_type") or latest_event.get("source"),
+        "target_ip": target_ip,
         "confidence": alert.confidence,
     }
 
@@ -1495,6 +1549,97 @@ def create_case(
         return _serialize_case(saved)
 
 
+def create_case_from_alerts(
+    alert_ids: list[str],
+    title: str,
+    severity: str,
+    actor: dict[str, Any],
+    *,
+    summary: Optional[str] = None,
+    owner: Optional[str] = None,
+) -> Optional[dict]:
+    if (
+        not alert_ids
+        or len(alert_ids) > 50
+        or len(set(alert_ids)) != len(alert_ids)
+        or any(
+            not alert_id.isascii()
+            or not alert_id.isdecimal()
+            or len(alert_id) > 19
+            or alert_id.startswith("0")
+            for alert_id in alert_ids
+        )
+    ):
+        raise ValueError("alert_ids must contain 1 to 50 unique positive integer IDs")
+
+    alert_numbers = [int(alert_id) for alert_id in alert_ids]
+    with SessionLocal() as session:
+        alerts = session.scalars(
+            select(DetectionAlert)
+            .where(DetectionAlert.id.in_(alert_numbers))
+            .order_by(DetectionAlert.id)
+            .with_for_update()
+        ).all()
+        if len(alerts) != len(alert_numbers):
+            return None
+
+        linked_alerts = [alert for alert in alerts if alert.case_id is not None]
+        if linked_alerts:
+            ids = ", ".join(str(alert.id) for alert in linked_alerts)
+            raise CaseAlertConflict(f"alerts already linked to a case: {ids}")
+
+        username = str(
+            actor.get("preferred_username") or actor.get("name") or actor["sub"]
+        )
+        case = Case(
+            title=title,
+            status="open",
+            level=SEVERITY_LEVELS[severity],
+            owner=owner or username[:64],
+            owner_sub=str(actor["sub"]),
+            log=summary,
+        )
+        session.add(case)
+        session.flush()
+
+        case_id = f"C-{case.id:03d}"
+        for alert in alerts:
+            alert.case_id = case.id
+            _record_audit(
+                session,
+                "alert",
+                str(alert.id),
+                "case_linked",
+                actor,
+                {"fromCaseId": None, "toCaseId": case_id},
+            )
+        _record_audit(
+            session,
+            "case",
+            case_id,
+            "case_created_from_alerts",
+            actor,
+            {
+                "status": case.status,
+                "severity": severity,
+                "title": title,
+                "alertIds": [str(alert.id) for alert in alerts],
+                "alertCount": len(alerts),
+            },
+        )
+        session.commit()
+        saved = session.scalar(
+            select(Case)
+            .options(
+                selectinload(Case.notes),
+                selectinload(Case.alerts),
+                selectinload(Case.evidence),
+            )
+            .where(Case.id == case.id)
+        )
+        return _serialize_case(saved)
+
+
 def update_case(
     case_id: str,
     actor: dict[str, Any],
@@ -1603,6 +1748,93 @@ def update_case(
                 selectinload(Case.evidence),
             )
             .where(Case.id == number)
+        )
+        return _serialize_case(saved)
+
+
+def update_case_mitigation_checklist(
+    case_id: str,
+    actor: dict[str, Any],
+    steps: list[dict],
+) -> Optional[dict]:
+    number = _case_number(case_id)
+    if number is None:
+        return None
+
+    with SessionLocal() as session:
+        case = session.get(Case, number)
+        if case is None:
+            return None
+        if case.status == "recovered":
+            raise ValueError("Reopen the case before changing its recovery checklist.")
+
+        case.recovery_checklist = steps
+        _record_audit(
+            session,
+            "case",
+            f"C-{case.id:03d}",
+            "mitigation_checklist_updated",
+            actor,
+            {
+                "step_count": len(steps),
+                "completed_count": sum(step["status"] == "done" for step in steps),
+            },
+        )
+        session.commit()
+        saved = session.scalar(
+            select(Case)
+            .options(
+                selectinload(Case.notes),
+                selectinload(Case.alerts),
+                selectinload(Case.evidence),
+            )
+            .where(Case.id == case.id)
+        )
+        return _serialize_case(saved)
+
+
+def mark_case_fully_recovered(
+    case_id: str,
+    actor: dict[str, Any],
+) -> Optional[dict]:
+    number = _case_number(case_id)
+    if number is None:
+        return None
+
+    with SessionLocal() as session:
+        case = session.get(Case, number)
+        if case is None:
+            return None
+
+        steps = case.recovery_checklist or []
+        if not steps or any(step.get("status") != "done" for step in steps):
+            raise ValueError("Complete every mitigation checklist item before marking this case fully recovered.")
+
+        if case.status != "recovered":
+            previous_status = case.status
+            case.status = "recovered"
+            _record_audit(
+                session,
+                "case",
+                f"C-{case.id:03d}",
+                "status_changed",
+                actor,
+                {
+                    "from": previous_status,
+                    "to": "recovered",
+                    "checklist_step_count": len(steps),
+                },
+            )
+
+        session.commit()
+        saved = session.scalar(
+            select(Case)
+            .options(
+                selectinload(Case.notes),
+                selectinload(Case.alerts),
+                selectinload(Case.evidence),
+            )
+            .where(Case.id == case.id)
         )
         return _serialize_case(saved)
 

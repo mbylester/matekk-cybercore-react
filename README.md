@@ -25,11 +25,13 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 ## Documentation
 
 - [Windows Sysmon and Fluent Bit Setup](docs/WINDOWS_SYSMON_FLUENT_BIT_SETUP.md): beginner walkthrough for the Windows collector, what changed, local setup, multi-computer setup, and verification.
+- [Real alert source and endpoint IPs](docs/WINDOWS_ALERT_IPS.md): address extraction, endpoint IP enrichment, and blocked network event collection.
 - [Backend guide](backend-guide.md): setup, migrations, API usage, and current
   limitations, including [Windows Fluent Bit installation and setup](backend-guide.md#install-and-run-the-fluent-bit-collector-windows).
 - [Operations guide](backend/docs/operations.md): evidence storage, monitoring, alerts, retention, and local verification.
 - [Unified security platform roadmap](docs/UNIFIED_SECURITY_PLATFORM_ROADMAP.md): approval-gated milestones toward trusted telemetry, validated detections, unified investigations, safe integrations, and production readiness.
 - [Detection capability gap register](docs/detection/DETECTION_GAP_REGISTER.md): current coverage evidence, open gaps, and closure criteria.
+- [MITRE ATT&CK technique detection gap register](docs/detection/MITRE_TECHNIQUE_GAP_REGISTER.md): per-technique evidence gaps and recommended defensive telemetry/tool profiles for the pinned 625-technique ATT&CK v14.1 catalog.
 - [Ingestion contract and JSONL producers](backend-guide.md#fim-and-process-jsonl-inputs): supported event fields, local producer scripts, and recovery limits.
 - [Changelog](changelog.md): notable backend and database changes.
 
@@ -41,11 +43,11 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 |---|---|---|
 | Overview | **Dashboard** | KPI cards (open cases, assigned alerts, MTTD, MTTR), 7-day alert volume, severity donut, threat-level gauge, live operations feed, analyst workload and SLA, top ATT&CK techniques, recent alerts and open cases |
 | Overview | **Threat Map** | Global attack map with animated arcs, top origins, attack types, plus a network topology tab and defense-stack coverage |
-| Investigation | **Alerts** | Filterable PostgreSQL detections with analyst workflow, advanced severity/status/source/host/IP/rule/time filters, structured evidence, and investigation exports |
+| Investigation | **Alerts** | Filterable PostgreSQL detections with analyst workflow, advanced severity/status/source/host/IP/rule/time filters, structured evidence, investigation exports, and atomic case creation from up to 50 selected alerts |
 | Investigation | **Detection Agents** | PostgreSQL-backed agent status and rule-based detection alerts |
 | Investigation | **Cases** | PostgreSQL-backed cases with status/owner history, linked alerts, notes, evidence references, and Keycloak-attributed audit history |
 | Investigation | **Search (SIEM)** | Time-bounded literal-text and structured-filter search over retained PostgreSQL events and detection alerts |
-| Intelligence | **MITRE ATT&CK** | Heatmap of 12 tactics and their techniques, shaded by detection count |
+| Intelligence | **MITRE ATT&CK** | Complete Enterprise v14.1 inventory of 625 techniques across 14 tactics, with filters for tactic and rule/test/telemetry evidence; independent evaluation status is shown separately |
 | Intelligence | **Threat Intel** | IOC watchlist (IP, domain, hash, URL) with reputation score, verdict, source, tags, type filter and text search |
 | Intelligence | **Assets & Endpoints** | Reference inventory with an explicitly confirmed shuffle isolation request when configured |
 | System | **Integrations** | Live server configuration status for AbuseIPDB and shuffle |

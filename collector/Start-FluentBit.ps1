@@ -5,6 +5,21 @@ Set-Location -LiteralPath $repositoryRoot
 
 $env:MATEKK_ROOT = $repositoryRoot
 $env:HOSTNAME = $env:COMPUTERNAME
+$defaultRoute = Get-NetIPConfiguration -ErrorAction SilentlyContinue |
+    Where-Object { $_.IPv4DefaultGateway -and $_.IPv4Address } |
+    Select-Object -First 1
+$env:HOST_IP = if ($defaultRoute) {
+    [string]$defaultRoute.IPv4Address[0].IPAddress
+} else {
+    $address = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+        Where-Object {
+            $_.IPAddress -notlike '127.*' -and
+            $_.IPAddress -notlike '169.254.*' -and
+            -not $_.SkipAsSource
+        } |
+        Select-Object -First 1
+    if ($address) { [string]$address.IPAddress } else { "" }
+}
 $env:SIEM_HOST = if ([string]::IsNullOrWhiteSpace($env:SIEM_HOST)) { "127.0.0.1" } else { $env:SIEM_HOST }
 $env:SIEM_PORT = if ([string]::IsNullOrWhiteSpace($env:SIEM_PORT)) { "8000" } else { $env:SIEM_PORT }
 if ($env:SIEM_PORT -notmatch '^[0-9]{1,5}$' -or [int]$env:SIEM_PORT -lt 1 -or [int]$env:SIEM_PORT -gt 65535) {
@@ -34,6 +49,7 @@ while ([string]::IsNullOrWhiteSpace($env:SIEM_KEY)) {
 $fimFiles = @(Get-ChildItem -LiteralPath (Join-Path $repositoryRoot "collector\data") `
     -Filter "fim-*.jsonl" -File -ErrorAction SilentlyContinue)
 Write-Host "Repository root: $repositoryRoot"
+Write-Host "Host IPv4 address: $(if ($env:HOST_IP) { $env:HOST_IP } else { 'not detected' })"
 Write-Host "FIM JSONL files found: $($fimFiles.Count)"
 Write-Host "Backend host: $env:SIEM_HOST"
 Write-Host "Backend port: $env:SIEM_PORT"

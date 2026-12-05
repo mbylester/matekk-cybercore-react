@@ -1,7 +1,8 @@
 title: Newly Registered Domain Accessed via RDAP Age Check
 id: 59360000-0000-4000-8000-000000005936
 rule_id: 5936
-description: Detects internal or CTI-observed access to domains registered fewer than 30 days ago based on cached RDAP/WHOIS registration age.
+description: Detects internal or CTI-observed access to domains registered fewer than 30 days ago based on cached
+  RDAP/WHOIS registration age.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
@@ -29,7 +30,8 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- Newly registered domains (<30 days) are disproportionately used by red teams and threat actors to bypass static reputation blocklists.
+- Newly registered domains (<30 days) are disproportionately used by red teams and threat actors to bypass static
+  reputation blocklists.
 benign_explanations:
 - Access to newly launched legitimate partner domains.
 tuning:
@@ -39,4 +41,4 @@ known_evasions:
 test_events:
   positive: phase3.5936.positive
   negative: phase3.5936.negative
-confidence_rationale: 'Medium-high precision when combined with internal DNS/proxy access or lookalike matching.'
+confidence_rationale: Medium-high precision when combined with internal DNS/proxy access or lookalike matching.

@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Alert,
+  Accordion,
+  AccordionDetails,
+  AccordionSummary,
   Box,
   Button,
   Chip,
@@ -19,6 +22,7 @@ import {
 import SearchIcon from "@mui/icons-material/SearchOutlined";
 import RefreshIcon from "@mui/icons-material/RefreshRounded";
 import DownloadIcon from "@mui/icons-material/DownloadOutlined";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMoreRounded";
 import Layout from "../components/Layout.jsx";
 import DataSourceNotice from "../components/DataSourceNotice.jsx";
 import StatCard from "../components/StatCard.jsx";
@@ -26,6 +30,7 @@ import Panel from "../components/Panel.jsx";
 import { api } from "../api/client.js";
 import { useLiveConnection } from "../context/LiveContext.jsx";
 import { colors } from "../theme.js";
+import { getDetectionNextStep } from "../lib/mitreGuidance.js";
 
 const STATUS_COLORS = {
   fully_covered: "success",
@@ -39,41 +44,18 @@ const STATUS_COLORS = {
   not_applicable: "default"
 };
 
-const TECHNIQUE_FAMILY_ALIASES = {
-  "T1110.002": "T1110.001",
-  "T1110.003": "T1110.001",
-  "T1110.004": "T1110.001"
+const DETECTABILITY_STATUS_COLORS = {
+  passed: "success",
+  failed: "error",
+  partial: "warning",
+  missing_fixture: "warning",
+  no_fixtures: "warning",
+  unavailable: "default",
+  not_testable: "default"
 };
 
 function stateLabel(state) {
   return (state || "unknown").replaceAll("_", " ");
-}
-
-function normalizeCoverageTechniques(techniques) {
-  const byId = new Map((techniques || []).map(item => [item.id, item]));
-
-  return (techniques || []).map(item => {
-    const parentId = TECHNIQUE_FAMILY_ALIASES[item.id];
-    if (!parentId) return item;
-
-    const parent = byId.get(parentId);
-    if (!parent) return item;
-
-    const inherited = {
-      ...(item.rule_ids?.length ? {} : { rule_ids: parent.rule_ids || [] }),
-      ...(item.rules?.length ? {} : { rules: parent.rules || [] }),
-      ...(item.coverage_state && item.coverage_state !== "telemetry_unassessed" ? {} : { coverage_state: parent.coverage_state || item.coverage_state }),
-      ...(item.has_rule || item.has_telemetry ? {} : {
-        has_rule: parent.has_rule ?? false,
-        has_telemetry: parent.has_telemetry ?? false,
-        covered: parent.covered ?? false
-      }),
-      ...(item.test_cases?.length ? {} : { test_cases: parent.test_cases || [] }),
-      ...(item.telemetry?.length ? {} : { telemetry: parent.telemetry || [] })
-    };
-
-    return { ...item, ...inherited };
-  });
 }
 
 function coverageStatus(item) {
@@ -98,43 +80,40 @@ function downloadFile(filename, contents, type) {
   URL.revokeObjectURL(url);
 }
 
-function buildGapCsv(techniques) {
+function buildEvidenceCsv(techniques) {
   const columns = [
     "technique_id",
     "name",
     "tactic",
-    "has_rule",
-    "has_test",
-    "has_telemetry",
-    "status",
-    "data_source_needed",
-    "platform"
+    "platforms",
+    "coverage_state",
+    "rule_ids",
+    "rule_titles",
+    "named_test_references",
+    "configured_telemetry",
+    "compatible_telemetry",
+    "required_fields",
+    "coverage_reason",
+    "limitation"
   ];
-  const rows = techniques
-    .filter(item => item.status !== "fully_covered")
-    .map(item => {
-      const sourceNeeded = item.out_of_scope_reason
-        || (item.telemetry || []).map(source => {
-          const readiness = source.configured && source.rule_compatible
-            ? "configured and rule-compatible"
-            : source.configured
-              ? "configured but rule-incompatible"
-              : "not configured in selected profile";
-          return `${source.channel} EventID ${(source.event_ids || []).join(",")}: ${readiness}`;
-        }).join("; ")
-        || "Unassessed: no technique-specific telemetry alternative is mapped.";
-      return [
-        item.id,
-        item.name,
-        item.tactic,
-        item.has_rule,
-        item.has_tests,
-        item.has_telemetry,
-        stateLabel(item.status),
-        sourceNeeded,
-        (item.platforms || []).join("; ") || "Unknown"
-      ];
-    });
+  const rows = techniques.map(item => {
+    const telemetry = item.telemetry || [];
+    const compatible = telemetry.filter(source => source.configured && source.rule_compatible);
+    const reason = item.evidenceStatus === "fully_covered"
+      ? "Mapped rule, named regression test reference, and compatible configured telemetry are present."
+      : item.out_of_scope_reason
+        || (!item.has_rule ? "No mapped detection rule." : !item.has_tests ? "No named detection test reference." : !compatible.length ? "No configured telemetry alternative is compatible with a mapped rule." : "Coverage criteria are incomplete; inspect telemetry and rule fields.");
+    return [
+      item.id, item.name, item.tactic, (item.platforms || []).join("; "), stateLabel(item.evidenceStatus),
+      (item.rule_ids || []).join("; "), (item.rules || []).map(rule => `${rule.id}: ${rule.description}`).join("; "),
+      (item.test_cases || []).join("; "),
+      telemetry.filter(source => source.configured).map(source => `${source.channel} (${(source.event_ids || []).join(",")})`).join("; "),
+      compatible.map(source => `${source.channel} (${(source.event_ids || []).join(",")}; rules ${(source.compatible_rule_ids || []).join(",")})`).join("; "),
+      (item.rules || []).map(rule => `${rule.id}: ${(rule.required_fields || []).join(",")}`).join("; "),
+      reason,
+      "Catalog evidence only; test references are not execution results, and configured telemetry does not prove live collection or alerting."
+    ];
+  });
   return [columns, ...rows].map(row => row.map(csvCell).join(",")).join("\r\n");
 }
 
@@ -189,6 +168,9 @@ export default function Mitre({ onOpenPalette }) {
   const [coverage, setCoverage] = useState(null);
   const [error, setError] = useState("");
   const [tech, setTech] = useState(null);
+  const [detectabilityResult, setDetectabilityResult] = useState(null);
+  const [detectabilityError, setDetectabilityError] = useState(null);
+  const [testingTechniqueId, setTestingTechniqueId] = useState(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [refreshing, setRefreshing] = useState(false);
@@ -206,6 +188,19 @@ export default function Mitre({ onOpenPalette }) {
     }
   }
 
+  async function runDetectabilityCheck(techniqueId) {
+    setDetectabilityResult(null);
+    setDetectabilityError(null);
+    setTestingTechniqueId(techniqueId);
+    try {
+      setDetectabilityResult(await api.runTechniqueDetectabilityTest(techniqueId));
+    } catch (requestError) {
+      setDetectabilityError({ techniqueId, message: requestError.message });
+    } finally {
+      setTestingTechniqueId(null);
+    }
+  }
+
   useEffect(() => {
     let active = true;
     api.detectionCoverage().then(result => {
@@ -216,15 +211,15 @@ export default function Mitre({ onOpenPalette }) {
     return () => { active = false; };
   }, []);
 
-  const techniques = useMemo(
-    () => normalizeCoverageTechniques(
-      (coverage?.techniques ?? []).map(item => ({ ...item, status: coverageStatus(item) }))
-    ),
-    [coverage]
-  );
-  const inScopeTechniques = techniques.filter(item => item.status !== "not_applicable");
+  const techniques = useMemo(() => {
+    return (coverage?.techniques ?? []).map(item => {
+      const evidenceStatus = coverageStatus(item);
+      return { ...item, evidenceStatus, status: evidenceStatus };
+    });
+  }, [coverage]);
+  const inScopeTechniques = techniques.filter(item => item.evidenceStatus !== "not_applicable");
   const ruleBacked = inScopeTechniques.filter(item => item.has_rule);
-  const fullyCovered = inScopeTechniques.filter(item => item.status === "fully_covered");
+  const fullyCovered = inScopeTechniques.filter(item => item.evidenceStatus === "fully_covered");
   const collectorReady = ruleBacked.filter(item => item.has_telemetry);
   const staleDnsMapping = techniques.some(item =>
     item.id === "T1590.002" && item.rule_ids?.includes(5203)
@@ -237,12 +232,12 @@ export default function Mitre({ onOpenPalette }) {
         stats[tactic] ??= { total: 0, out_of_scope: 0, in_scope_total: 0, validated_covered: 0 };
         const tacticStat = stats[tactic];
         tacticStat.total += 1;
-        if (item.status === "not_applicable") {
+        if (item.evidenceStatus === "not_applicable") {
           tacticStat.out_of_scope += 1;
           continue;
         }
         tacticStat.in_scope_total += 1;
-        if (item.status === "fully_covered") tacticStat.validated_covered += 1;
+        if (item.evidenceStatus === "fully_covered") tacticStat.validated_covered += 1;
       }
     }
     for (const tacticStat of Object.values(stats)) {
@@ -252,13 +247,66 @@ export default function Mitre({ onOpenPalette }) {
     }
     return stats;
   }, [techniques]);
-  const notApplicable = techniques.filter(item => item.status === "not_applicable");
+  const notApplicable = techniques.filter(item => item.evidenceStatus === "not_applicable");
+  const nextStepActions = [
+    {
+      filter: "needs-tests",
+      title: "Add positive and benign tests",
+      count: ruleBacked.filter(item => !item.has_tests).length,
+      detail: "Mapped detections still need named regression tests."
+    },
+    {
+      filter: "needs-telemetry",
+      title: "Configure compatible telemetry",
+      count: ruleBacked.filter(item => !item.has_telemetry).length,
+      detail: "Check collector configuration and confirm events arrive."
+    },
+    {
+      filter: "needs-validation",
+      title: "Verify an alert end to end",
+      count: ruleBacked.filter(item =>
+        item.has_tests && item.has_telemetry && !item.attack_validated
+      ).length,
+      detail: "Send a controlled lab event through ingestion and verify the alert."
+    },
+    {
+      filter: "no-rule",
+      title: "Prioritize unruled techniques",
+      count: inScopeTechniques.filter(item => !item.has_rule).length,
+      detail: "Select gaps relevant to the assets and telemetry in scope."
+    }
+  ];
   const visibleTechniques = useMemo(() => techniques.filter(item => {
     const matchesFilter = filter === "all"
-      || (filter === "rule-backed" && item.has_rule && item.status !== "not_applicable")
-      || (filter === "covered" && item.status === "fully_covered")
-      || (filter === "gaps" && item.status !== "fully_covered" && item.status !== "not_applicable")
-      || (filter === "not-applicable" && item.status === "not_applicable");
+      || (filter === "rule-backed" && item.has_rule && item.evidenceStatus !== "not_applicable")
+      || (filter === "covered" && item.evidenceStatus === "fully_covered")
+      || (filter === "gaps" && item.evidenceStatus !== "fully_covered" && item.evidenceStatus !== "not_applicable")
+      || (filter === "not-applicable" && item.evidenceStatus === "not_applicable")
+      || (
+        filter === "needs-tests"
+        && item.has_rule
+        && !item.has_tests
+        && item.evidenceStatus !== "not_applicable"
+      )
+      || (
+        filter === "needs-telemetry"
+        && item.has_rule
+        && !item.has_telemetry
+        && item.evidenceStatus !== "not_applicable"
+      )
+      || (
+        filter === "needs-validation"
+        && item.has_rule
+        && item.has_tests
+        && item.has_telemetry
+        && !item.attack_validated
+        && item.evidenceStatus !== "not_applicable"
+      )
+      || (
+        filter === "no-rule"
+        && !item.has_rule
+        && item.evidenceStatus !== "not_applicable"
+      );
     const searchable = [
       item.id,
       item.name,
@@ -276,8 +324,8 @@ export default function Mitre({ onOpenPalette }) {
   }), [filter, query, techniques]);
 
   const downloadCsv = () => downloadFile(
-    "attack-coverage-gap.csv",
-    `\uFEFF${buildGapCsv(techniques)}`,
+    "attack-coverage-evidence.csv",
+    `\uFEFF${buildEvidenceCsv(techniques)}`,
     "text/csv;charset=utf-8"
   );
   const downloadNavigator = () => downloadFile(
@@ -285,6 +333,21 @@ export default function Mitre({ onOpenPalette }) {
     `${JSON.stringify(buildNavigatorLayer(techniques), null, 2)}\n`,
     "application/json"
   );
+
+  const activeDetectabilityResult = detectabilityResult?.technique_id === tech?.id
+    ? detectabilityResult
+    : null;
+  const compatibleTelemetry = (tech?.telemetry || []).filter(source => source.configured && source.rule_compatible);
+  const coverageReason = tech?.evidenceStatus === "fully_covered"
+    ? "This catalog entry has a mapped rule, at least one named regression test reference, and a configured telemetry source compatible with a mapped rule."
+    : tech?.out_of_scope_reason
+      || (!tech?.has_rule
+        ? "No rule is mapped directly to this technique."
+        : !tech?.has_tests
+          ? "No named regression test reference is linked to this technique."
+          : !compatibleTelemetry.length
+            ? "No configured telemetry alternative satisfies a mapped rule for this profile."
+            : "Evidence criteria are incomplete; review the source fields and telemetry gaps below.");
 
   return (
     <Layout
@@ -299,7 +362,25 @@ export default function Mitre({ onOpenPalette }) {
         {coverage?.profile_name === "linux" && " Linux audit records remain raw and are not counted as normalized process-creation telemetry."}
       </DataSourceNotice>
 
-      {error && <Alert severity="error" sx={{ mb: 2 }}>Could not load detection coverage: {error}</Alert>}
+      {error && (
+        <Alert
+          severity="error"
+          sx={{ mb: 2 }}
+          action={
+            <Button
+              color="inherit"
+              size="small"
+              startIcon={<RefreshIcon />}
+              onClick={refreshCoverage}
+              disabled={refreshing}
+            >
+              {refreshing ? "Retrying" : "Retry"}
+            </Button>
+          }
+        >
+          Could not load detection coverage: {error}
+        </Alert>
+      )}
       {staleDnsMapping && (
         <Alert severity="warning" sx={{ mb: 2 }}>
           The coverage API still maps rule 5203 to T1590.002. Restart or redeploy the backend with the current coverage changes, then refresh this report.
@@ -308,7 +389,7 @@ export default function Mitre({ onOpenPalette }) {
 
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard source="configured" label="Fully covered" value={coverage ? `${fullyCovered.length}/${inScopeTechniques.length}` : "—"} hint="rule + test + configured telemetry; N/A excluded" tone={colors.ok} />
+          <StatCard source="configured" label="Evidence-backed" value={coverage ? `${fullyCovered.length}/${inScopeTechniques.length}` : "—"} hint="Mapped rule, named test reference, and compatible configured telemetry" tone={colors.ok} />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
           <StatCard source="configured" label="Rule-backed techniques" value={coverage ? ruleBacked.length : "—"} hint="in-scope ATT&CK IDs present in loaded rules" tone={colors.accent} />
@@ -321,6 +402,48 @@ export default function Mitre({ onOpenPalette }) {
         </Grid>
       </Grid>
 
+      {coverage && (
+        <Panel title="What's next" meta="Prioritized actions from the current evidence" sx={{ mb: 2.5 }}>
+          <Grid container spacing={1.2}>
+            {nextStepActions.map(action => (
+              <Grid item xs={12} sm={6} md={3} key={action.filter}>
+                <Box sx={{
+                  height: "100%",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "flex-start",
+                  gap: 0.8,
+                  p: 1.2,
+                  border: `1px solid ${colors.panelBorder}`,
+                  borderRadius: "10px"
+                }}>
+                  <Typography sx={{ fontSize: 12, fontWeight: 700 }}>{action.title}</Typography>
+                  <Typography sx={{ fontSize: 22, lineHeight: 1, fontWeight: 800, color: colors.accent }}>
+                    {action.count}
+                  </Typography>
+                  <Typography sx={{ flex: 1, fontSize: 11, color: colors.textDim }}>
+                    {action.detail}
+                    {action.filter === "needs-validation"
+                      && " Synthetic matcher checks do not create or verify alerts."}
+                  </Typography>
+                  <Button
+                    size="small"
+                    variant={filter === action.filter ? "contained" : "outlined"}
+                    disabled={action.count === 0}
+                    onClick={() => {
+                      setFilter(action.filter);
+                      setQuery("");
+                    }}
+                  >
+                    Show candidates
+                  </Button>
+                </Box>
+              </Grid>
+            ))}
+          </Grid>
+        </Panel>
+      )}
+
       <Stack direction="row" justifyContent="flex-end" sx={{ mb: 1 }}>
         <Button
           size="small"
@@ -331,45 +454,45 @@ export default function Mitre({ onOpenPalette }) {
           Refresh coverage
         </Button>
       </Stack>
-      <Panel source="configured" title="ATT&CK coverage inventory" meta={coverage?.profile || "Loading collector profile"}>
-        {coverage && (
-          <Box sx={{ mb: 2.2 }}>
-            <Typography sx={{ fontSize: 13, fontWeight: 700, mb: 1.2 }}>Fully covered by tactic</Typography>
-            <Grid container spacing={1.2}>
-              {Object.entries(tacticStats).map(([tactic, stats]) => (
-                <Grid item xs={12} sm={6} md={4} key={tactic}>
-                  <Box sx={{ p: 1.1, border: `1px solid ${colors.panelBorder}`, borderRadius: "10px" }}>
-                    <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.6 }}>
-                      <Typography sx={{ fontSize: 11, fontWeight: 700 }}>{tacticLabel(tactic)}</Typography>
-                      <Typography sx={{ fontSize: 11, color: colors.textDim }}>
-                        {stats.in_scope_total
-                          ? `${stats.validated_covered}/${stats.in_scope_total} (${stats.fully_covered_percentage}%)`
-                          : "N/A"}
-                      </Typography>
-                    </Stack>
-                    <LinearProgress
-                      variant="determinate"
-                      value={stats.in_scope_total ? stats.fully_covered_percentage : 0}
-                      sx={{ height: 5, borderRadius: 4, bgcolor: "rgba(120,150,180,.15)", "& .MuiLinearProgress-bar": { bgcolor: colors.ok } }}
-                    />
-                    <Typography sx={{ fontSize: 10, color: colors.textFaint, mt: 0.5 }}>
+      {coverage && (
+        <Panel source="configured" title="Tactic coverage" meta="Fully covered techniques by ATT&CK tactic" sx={{ mb: 2.5 }}>
+          <Grid container spacing={1.2}>
+            {Object.entries(tacticStats).map(([tactic, stats]) => (
+              <Grid item xs={12} sm={6} md={4} key={tactic}>
+                <Box sx={{ p: 1.1, border: `1px solid ${colors.panelBorder}`, borderRadius: "10px" }}>
+                  <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.6 }}>
+                    <Typography sx={{ fontSize: 11, fontWeight: 700 }}>{tacticLabel(tactic)}</Typography>
+                    <Typography sx={{ fontSize: 11, color: colors.textDim }}>
                       {stats.in_scope_total
-                        ? `${stats.out_of_scope} not applicable excluded from ${stats.in_scope_total} in-scope techniques`
-                        : `${stats.out_of_scope} not applicable; no in-scope techniques`}
+                        ? `${stats.validated_covered}/${stats.in_scope_total} (${stats.fully_covered_percentage}%)`
+                        : "N/A"}
                     </Typography>
-                  </Box>
-                </Grid>
-              ))}
-            </Grid>
-          </Box>
-        )}
+                  </Stack>
+                  <LinearProgress
+                    variant="determinate"
+                    value={stats.in_scope_total ? stats.fully_covered_percentage : 0}
+                    sx={{ height: 5, borderRadius: 4, bgcolor: "rgba(120,150,180,.15)", "& .MuiLinearProgress-bar": { bgcolor: colors.ok } }}
+                  />
+                  <Typography sx={{ fontSize: 10, color: colors.textFaint, mt: 0.5 }}>
+                    {stats.in_scope_total
+                      ? `${stats.out_of_scope} not applicable excluded from ${stats.in_scope_total} in-scope techniques`
+                      : `${stats.out_of_scope} not applicable; no in-scope techniques`}
+                  </Typography>
+                </Box>
+              </Grid>
+            ))}
+          </Grid>
+        </Panel>
+      )}
+
+      <Panel source="configured" title="ATT&CK technique inventory" meta={`${Object.keys(tacticStats).length || "—"} tactics · ${coverage?.profile || "Loading collector profile"}`}>
         <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ sm: "center" }} justifyContent="space-between" gap={1.4} sx={{ mb: 1.7 }}>
           <Stack direction="row" gap={0.8} flexWrap="wrap">
             {[
               ["all", `All (${techniques.length})`],
               ["rule-backed", `Rule-backed (${ruleBacked.length})`],
-              ["covered", `Fully covered (${fullyCovered.length})`],
-              ["gaps", `Gaps (${coverage ? inScopeTechniques.length - fullyCovered.length : 0})`],
+              ["covered", `Evidence-backed (${fullyCovered.length})`],
+              ["gaps", `Evidence gaps (${coverage ? inScopeTechniques.length - fullyCovered.length : 0})`],
               ["not-applicable", `Not applicable (${notApplicable.length})`]
             ].map(([value, label]) => (
               <Chip
@@ -392,7 +515,7 @@ export default function Mitre({ onOpenPalette }) {
               InputProps={{ startAdornment: <SearchIcon sx={{ mr: 1, color: colors.textFaint, fontSize: 18 }} /> }}
               sx={{ width: { xs: "100%", sm: 300 } }}
             />
-            <Button size="small" startIcon={<DownloadIcon />} onClick={downloadCsv} disabled={!coverage}>CSV</Button>
+            <Button size="small" startIcon={<DownloadIcon />} onClick={downloadCsv} disabled={!coverage}>Evidence CSV</Button>
             <Button size="small" startIcon={<DownloadIcon />} onClick={downloadNavigator} disabled={!coverage}>Navigator</Button>
           </Stack>
         </Stack>
@@ -434,9 +557,15 @@ export default function Mitre({ onOpenPalette }) {
                         : "No mapped detection rule"}
                   </Typography>
                 </Box>
-                <Tooltip title="Click for rule tests, required collector events, and status explanation">
-                  <Chip size="small" color={STATUS_COLORS[item.status] || "default"} label={stateLabel(item.status)} />
-                </Tooltip>
+                <Stack direction="row" justifyContent="flex-end" gap={0.6} flexWrap="wrap">
+                  <Tooltip title="Click to inspect mapped rules, test references, and compatible collector telemetry">
+                    <Chip
+                      size="small"
+                      color={STATUS_COLORS[item.status] || "default"}
+                      label={stateLabel(item.status)}
+                    />
+                  </Tooltip>
+                </Stack>
               </Box>
             ))}
           </Stack>
@@ -454,65 +583,186 @@ export default function Mitre({ onOpenPalette }) {
         )}
       </Panel>
 
-      <Dialog open={!!tech} onClose={() => setTech(null)} fullWidth maxWidth="sm">
-        <DialogTitle>
-          <Typography sx={{ fontSize: 11, fontWeight: 800, color: colors.accent, letterSpacing: "0.08em" }}>
-            {tech?.id}
-          </Typography>
-          {tech?.name}
-        </DialogTitle>
-        <DialogContent>
-          <Stack spacing={2}>
+      <Dialog
+        open={!!tech}
+        onClose={() => setTech(null)}
+        fullWidth
+        maxWidth="md"
+        PaperProps={{
+          sx: {
+            maxHeight: "90vh",
+            borderRadius: "16px",
+            border: `1px solid ${colors.panelBorder}`,
+            backgroundImage: "none"
+          }
+        }}
+      >
+        <DialogTitle sx={{ px: { xs: 2, sm: 3 }, pt: 2.5, pb: 1.5 }}>
+          <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={2}>
             <Box>
-              <Typography sx={{ fontSize: 12, fontWeight: 700, mb: 0.6 }}>Coverage state</Typography>
-              <Chip size="small" color={STATUS_COLORS[tech?.status] || "default"} label={stateLabel(tech?.status)} />
-              {tech?.out_of_scope_reason && (
-                <Typography sx={{ fontSize: 12, color: colors.textDim, mt: 0.8 }}>{tech.out_of_scope_reason}</Typography>
-              )}
-              <Typography sx={{ fontSize: 12, color: colors.textDim, mt: 0.8 }}>
-                Coverage requires a mapped rule, a named test, and at least one configured telemetry alternative. It does not establish that every mapped rule is collected.
+              <Typography sx={{ fontSize: 11, fontWeight: 800, color: colors.accent, letterSpacing: "0.1em", textTransform: "uppercase" }}>
+                ATT&CK technique · {tech?.id}
+              </Typography>
+              <Typography component="h2" sx={{ fontSize: { xs: 20, sm: 24 }, fontWeight: 800, mt: 0.4, lineHeight: 1.2 }}>
+                {tech?.name}
+              </Typography>
+              <Typography sx={{ fontSize: 12, color: colors.textFaint, mt: 0.5 }}>
+                {[tech?.tactic && tacticLabel(tech.tactic), ...(tech?.platforms || [])].filter(Boolean).join(" · ")}
               </Typography>
             </Box>
-            <Box>
-              <Typography sx={{ fontSize: 12, fontWeight: 700, mb: 0.6 }}>Mapped rules</Typography>
-              {tech?.rules?.length
-                ? tech.rules.map(rule => (
-                  <Box key={rule.id} sx={{ mb: 1 }}>
-                    <Typography sx={{ fontSize: 12, fontWeight: 600 }}>
-                      Rule {rule.id} · severity {rule.severity} · {rule.platform} / {rule.source}
-                    </Typography>
-                    <Typography sx={{ fontSize: 12, color: colors.textDim }}>{rule.description}</Typography>
-                    <Typography sx={{ fontSize: 11, color: colors.textFaint }}>
-                      Required fields: {rule.required_fields.join(", ") || "not specified"}
-                    </Typography>
-                  </Box>
-                ))
-                : <Typography sx={{ fontSize: 12, color: colors.textDim }}>No loaded rule maps to this technique.</Typography>}
+            <Stack alignItems="flex-end" spacing={0.7} sx={{ flexShrink: 0 }}>
+              <Chip size="small" color={STATUS_COLORS[tech?.status] || "default"} label={stateLabel(tech?.status)} />
+              <Typography sx={{ fontSize: 10, color: colors.textFaint }}>Catalog evidence</Typography>
+            </Stack>
+          </Stack>
+        </DialogTitle>
+        <DialogContent dividers sx={{ px: { xs: 2, sm: 3 }, py: 2, borderColor: colors.panelBorder }}>
+          <Stack spacing={1.5}>
+            <Box sx={{ p: 1.5, border: `1px solid ${colors.panelBorder}`, borderRadius: "12px", bgcolor: colors.panel2 }}>
+              <Typography sx={{ fontSize: 13, fontWeight: 800, mb: 0.45 }}>Evidence assessment</Typography>
+              <Typography sx={{ fontSize: 12, color: colors.textDim, lineHeight: 1.55 }}>{coverageReason}</Typography>
+              {tech?.out_of_scope_reason && <Typography sx={{ fontSize: 12, color: colors.textDim, mt: 0.7 }}>{tech.out_of_scope_reason}</Typography>}
+              <Grid container spacing={1} sx={{ mt: 0.8 }}>
+                {[
+                  { label: "Mapped rules", value: tech?.rules?.length || 0, detail: (tech?.rule_ids || []).join(", ") || "No direct mapping" },
+                  { label: "Test references", value: tech?.test_cases?.length || 0, detail: tech?.has_tests ? "Linked in the test catalog" : "None linked" },
+                  { label: "Compatible sources", value: compatibleTelemetry.length, detail: compatibleTelemetry.map(source => `${source.channel} · ${(source.event_ids || []).join(", ")}`).join("; ") || "None for this profile" }
+                ].map(item => (
+                  <Grid item xs={12} sm={4} key={item.label}>
+                    <Box sx={{ height: "100%", p: 1, border: `1px solid ${colors.panelBorder}`, borderRadius: "9px", bgcolor: colors.panel }}>
+                      <Typography sx={{ fontSize: 10, fontWeight: 800, color: colors.textFaint, textTransform: "uppercase", letterSpacing: "0.06em" }}>{item.label}</Typography>
+                      <Typography sx={{ fontSize: 20, lineHeight: 1.2, fontWeight: 800, color: colors.accent, mt: 0.4 }}>{item.value}</Typography>
+                      <Typography sx={{ fontSize: 10.5, color: colors.textDim, mt: 0.35, overflowWrap: "anywhere" }}>{item.detail}</Typography>
+                    </Box>
+                  </Grid>
+                ))}
+              </Grid>
+              <Typography sx={{ fontSize: 10.5, color: colors.textFaint, mt: 1 }}>
+                Catalog coverage is not proof of live event delivery or alert effectiveness. A compatible source may support only some of the mapped rules.
+              </Typography>
             </Box>
-            <Box>
-              <Typography sx={{ fontSize: 12, fontWeight: 700, mb: 0.6 }}>Test cases</Typography>
-              {tech?.test_cases?.length
-                ? tech.test_cases.map(test => <Typography key={test} sx={{ fontSize: 12, color: colors.textDim }}>{test}</Typography>)
-                : <Typography sx={{ fontSize: 12, color: colors.textDim }}>No named detection tests.</Typography>}
-            </Box>
-            <Box>
-              <Typography sx={{ fontSize: 12, fontWeight: 700, mb: 0.6 }}>Collector telemetry</Typography>
-              {tech?.telemetry?.length
-                ? tech.telemetry.map(source => (
-                  <Typography key={`${source.channel}-${source.event_ids.join(",")}`} sx={{ fontSize: 12, color: colors.textDim }}>
-                    {source.configured ? "Configured" : "Not configured"}: {source.channel} · {
-                      source.event_ids.includes("*")
-                        ? "all records"
-                        : `Event IDs ${source.event_ids.join(", ")}`
-                    }
-                  </Typography>
-                ))
-                : <Typography sx={{ fontSize: 12, color: colors.textDim }}>No matching source is collected by this profile.</Typography>}
-            </Box>
+
+            <Accordion defaultExpanded disableGutters elevation={0} sx={{ border: `1px solid ${colors.panelBorder}`, borderRadius: "10px !important", bgcolor: "transparent", "&:before": { display: "none" } }}>
+              <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ minHeight: 48, "& .MuiAccordionSummary-content": { my: 1 } }}>
+                <Typography sx={{ fontSize: 13, fontWeight: 800 }}>Rule evidence <Typography component="span" sx={{ color: colors.textFaint, fontSize: 11, fontWeight: 600 }}>({tech?.rules?.length || 0})</Typography></Typography>
+              </AccordionSummary>
+              <AccordionDetails sx={{ pt: 0 }}>
+                <Stack spacing={1}>
+                  {tech?.rules?.length
+                    ? tech.rules.map(rule => {
+                      const logsource = Object.entries(rule.logsource || {})
+                        .map(([key, value]) => `${key}=${Array.isArray(value) ? value.join(", ") : value}`)
+                        .join(", ") || "Not specified";
+                      const matchingSources = compatibleTelemetry.filter(source => (source.compatible_rule_ids || []).some(id => String(id) === String(rule.id)));
+                      return (
+                        <Box key={rule.id} sx={{ p: 1.2, border: `1px solid ${colors.panelBorder}`, borderRadius: "9px", bgcolor: colors.panel2 }}>
+                          <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} gap={0.8}>
+                            <Box>
+                              <Typography sx={{ fontSize: 12, fontWeight: 800 }}>Rule {rule.id} <Typography component="span" sx={{ fontSize: 10.5, fontWeight: 600, color: colors.textFaint }}>· Severity {rule.severity} · {rule.platform} / {rule.source}</Typography></Typography>
+                              <Typography sx={{ fontSize: 12, color: colors.textDim, mt: 0.25 }}>{rule.description}</Typography>
+                            </Box>
+                            <Chip size="small" variant="outlined" color={matchingSources.length ? "success" : "warning"} label={matchingSources.length ? "Source compatible" : "No compatible source"} />
+                          </Stack>
+                          <Typography sx={{ fontSize: 10.5, color: colors.textFaint, mt: 0.8 }}>Log source: {logsource}</Typography>
+                          <Typography sx={{ fontSize: 10.5, color: colors.textFaint, overflowWrap: "anywhere" }}>Required fields: {(rule.required_fields || []).join(", ") || "Not specified"}</Typography>
+                          <Typography sx={{ fontSize: 10.5, color: matchingSources.length ? colors.textDim : colors.warn, mt: 0.3 }}>
+                            {matchingSources.length ? `Compatible evidence: ${matchingSources.map(source => `${source.channel} · Event ${source.event_ids?.join(", ")}`).join("; ")}` : "This rule is mapped, but no configured source in the selected profile is declared compatible with it."}
+                          </Typography>
+                        </Box>
+                      );
+                    })
+                    : <Typography sx={{ fontSize: 12, color: colors.textDim }}>No loaded rule maps directly to this technique.</Typography>}
+                </Stack>
+              </AccordionDetails>
+            </Accordion>
+
+            <Accordion disableGutters elevation={0} sx={{ border: `1px solid ${colors.panelBorder}`, borderRadius: "10px !important", bgcolor: "transparent", "&:before": { display: "none" } }}>
+              <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ minHeight: 48, "& .MuiAccordionSummary-content": { my: 1 } }}>
+                <Typography sx={{ fontSize: 13, fontWeight: 800 }}>Test references <Typography component="span" sx={{ color: colors.textFaint, fontSize: 11, fontWeight: 600 }}>({tech?.test_cases?.length || 0})</Typography></Typography>
+              </AccordionSummary>
+              <AccordionDetails sx={{ pt: 0 }}>
+                <Typography sx={{ fontSize: 11, color: colors.textFaint, mb: 0.8 }}>These names indicate linked tests; they do not show that a test ran or passed.</Typography>
+                {tech?.test_cases?.length
+                  ? <Stack direction="row" gap={0.7} flexWrap="wrap">{tech.test_cases.map(test => <Chip key={test} size="small" variant="outlined" label={test} sx={{ maxWidth: "100%", "& .MuiChip-label": { overflowWrap: "anywhere", whiteSpace: "normal", py: 0.4 } }} />)}</Stack>
+                  : <Typography sx={{ fontSize: 12, color: colors.textDim }}>No named test references are linked.</Typography>}
+              </AccordionDetails>
+            </Accordion>
+
+            <Accordion disableGutters elevation={0} sx={{ border: `1px solid ${colors.panelBorder}`, borderRadius: "10px !important", bgcolor: "transparent", "&:before": { display: "none" } }}>
+              <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ minHeight: 48, "& .MuiAccordionSummary-content": { my: 1 } }}>
+                <Typography sx={{ fontSize: 13, fontWeight: 800 }}>Collector sources <Typography component="span" sx={{ color: colors.textFaint, fontSize: 11, fontWeight: 600 }}>({tech?.telemetry?.length || 0})</Typography></Typography>
+              </AccordionSummary>
+              <AccordionDetails sx={{ pt: 0 }}>
+                {tech?.telemetry?.length
+                  ? <Stack spacing={0.8}>{tech.telemetry.map(source => (
+                    <Box key={`${source.channel}-${source.event_ids.join(",")}`} sx={{ p: 1, border: `1px solid ${colors.panelBorder}`, borderRadius: "9px" }}>
+                      <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1} flexWrap="wrap">
+                        <Typography sx={{ fontSize: 12, fontWeight: 700 }}>{source.channel} <Typography component="span" sx={{ fontSize: 10.5, color: colors.textFaint }}>· {source.event_ids.includes("*") ? "All records" : `Event ${source.event_ids.join(", ")}`}</Typography></Typography>
+                        <Chip size="small" color={source.configured && source.rule_compatible ? "success" : source.configured ? "warning" : "default"} variant="outlined" label={!source.configured ? "Not configured" : source.rule_compatible ? "Configured · compatible" : "Configured · incompatible"} />
+                      </Stack>
+                      <Typography sx={{ fontSize: 10.5, color: colors.textDim, mt: 0.45 }}>{source.rule_compatible ? `Compatible rules: ${(source.compatible_rule_ids || []).join(", ") || "Not listed"}` : "No mapped rule is compatible with this source."}</Typography>
+                      {source.field_contract && <Typography sx={{ fontSize: 10.5, color: colors.textFaint, mt: 0.25 }}>{source.field_contract}</Typography>}
+                      {source.fields?.length > 0 && <Typography sx={{ fontSize: 10.5, color: colors.textFaint }}>Field contract: {source.fields.includes("*") ? "Event fields passed through; individual field availability depends on the event schema." : source.fields.join(", ")}</Typography>}
+                    </Box>
+                  ))}</Stack>
+                  : <Typography sx={{ fontSize: 12, color: colors.textDim }}>No telemetry alternatives are mapped for this technique.</Typography>}
+              </AccordionDetails>
+            </Accordion>
+
+            <Accordion disableGutters elevation={0} sx={{ border: `1px solid ${colors.panelBorder}`, borderRadius: "10px !important", bgcolor: "transparent", "&:before": { display: "none" } }}>
+              <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ minHeight: 48, "& .MuiAccordionSummary-content": { my: 1 } }}>
+                <Typography sx={{ fontSize: 13, fontWeight: 800 }}>Synthetic rule check <Typography component="span" sx={{ color: colors.textFaint, fontSize: 11, fontWeight: 600 }}>· Not an alert</Typography></Typography>
+              </AccordionSummary>
+              <AccordionDetails sx={{ pt: 0 }}>
+              <Stack spacing={1}>
+              <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ sm: "center" }} justifyContent="space-between" gap={1}>
+                <Typography sx={{ fontSize: 11, color: colors.textDim, maxWidth: 600 }}>
+                  Fixture checks test single-event Sigma rules. Correlation rules need a separate multi-event check. This does not send events through collectors or verify alert delivery.
+                </Typography>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  onClick={() => tech && runDetectabilityCheck(tech.id)}
+                  disabled={!tech || testingTechniqueId !== null}
+                >
+                  {testingTechniqueId === tech?.id ? <CircularProgress size={16} /> : "Run check"}
+                </Button>
+              </Stack>
+              <Box sx={{ p: 1, border: `1px solid ${colors.panelBorder}`, borderRadius: "9px", bgcolor: colors.panel2 }}>
+                <Typography sx={{ fontSize: 10, fontWeight: 800, color: colors.textFaint, textTransform: "uppercase", letterSpacing: "0.06em", mb: 0.3 }}>Recommended next step</Typography>
+                <Typography sx={{ fontSize: 11, color: colors.textDim }}>{getDetectionNextStep(tech, activeDetectabilityResult)}</Typography>
+              </Box>
+              {detectabilityError && detectabilityError.techniqueId === tech?.id && <Alert severity="error">{detectabilityError.message}</Alert>}
+              {activeDetectabilityResult && (
+                <Box>
+                  <Stack direction="row" spacing={0.7} flexWrap="wrap" sx={{ mb: 0.8 }}>
+                    <Chip size="small" color={DETECTABILITY_STATUS_COLORS[activeDetectabilityResult.status] || "default"} label={stateLabel(activeDetectabilityResult.status)} />
+                    <Chip size="small" variant="outlined" label={`${activeDetectabilityResult.summary.passed_rules} passed`} />
+                    <Chip size="small" variant="outlined" label={`${activeDetectabilityResult.summary.failed_rules} failed`} />
+                    <Chip size="small" variant="outlined" label={`${activeDetectabilityResult.summary.untestable_rules} untestable`} />
+                  </Stack>
+                  {activeDetectabilityResult.checked_at && <Typography sx={{ fontSize: 10, color: colors.textFaint, mb: 0.8 }}>Checked: {new Date(activeDetectabilityResult.checked_at).toLocaleString()}</Typography>}
+                  <Stack spacing={0.7}>{activeDetectabilityResult.rules.map(result => (
+                    <Box key={result.rule_id} sx={{ p: 0.9, border: `1px solid ${colors.panelBorder}`, borderRadius: "8px" }}>
+                      <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
+                        <Typography sx={{ fontSize: 11, fontWeight: 700 }}>Rule {result.rule_id}{result.title ? ` · ${result.title}` : ""}</Typography>
+                        <Chip size="small" color={DETECTABILITY_STATUS_COLORS[result.status] || "default"} label={stateLabel(result.status)} />
+                      </Stack>
+                      {result.reason && <Typography sx={{ fontSize: 11, color: colors.textDim }}>{result.reason}</Typography>}
+                      {result.positive && <Typography sx={{ fontSize: 11, color: colors.textDim }}>Positive {result.positive.fixture_id}: {result.positive.matched === null ? "Fixture missing" : result.positive.matched ? "Matched" : "Did not match"}</Typography>}
+                      {result.negative && <Typography sx={{ fontSize: 11, color: colors.textDim }}>Benign {result.negative.fixture_id}: {result.negative.matched === null ? "Fixture missing" : result.negative.matched ? "Matched" : "Did not match"}</Typography>}
+                    </Box>
+                  ))}</Stack>
+                  <Typography sx={{ fontSize: 10, color: colors.textFaint, mt: 0.6 }}>{activeDetectabilityResult.scope}</Typography>
+                </Box>
+              )}
+              </Stack>
+              </AccordionDetails>
+            </Accordion>
           </Stack>
         </DialogContent>
-        <DialogActions sx={{ p: 2, pt: 0 }}>
-          {tech && <Button component="a" href={`https://attack.mitre.org/techniques/${tech.id}/`} target="_blank" rel="noreferrer">MITRE page</Button>}
+        <DialogActions sx={{ px: { xs: 2, sm: 3 }, py: 1.5 }}>
+          {tech && <Button component="a" href={`https://attack.mitre.org/techniques/${tech.id}/`} target="_blank" rel="noreferrer">ATT&CK reference</Button>}
           <Button variant="contained" onClick={() => setTech(null)}>Close</Button>
         </DialogActions>
       </Dialog>

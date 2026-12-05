@@ -1,7 +1,8 @@
 title: NDR Symmetric Encrypted Exfiltration Over Non-C2 Protocol
 id: 59830000-0000-4000-8000-000000005983
 rule_id: 5983
-description: Detects Exfiltration Over Symmetric Encrypted Non-C2 Protocol (T1048.001) from live CyberCore NDR/endpoint telemetry.
+description: Detects Exfiltration Over Symmetric Encrypted Non-C2 Protocol (T1048.001) from live CyberCore NDR/endpoint
+  telemetry.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
@@ -29,7 +30,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- 'Exfiltration Over Symmetric Encrypted Non-C2 Protocol (T1048.001) indicates active adversarial tradecraft.'
+- Exfiltration Over Symmetric Encrypted Non-C2 Protocol (T1048.001) indicates active adversarial tradecraft.
 benign_explanations:
 - Authorized red-team or administrative maintenance.
 tuning:
@@ -39,4 +40,4 @@ known_evasions:
 test_events:
   positive: phase3.5983.positive
   negative: phase3.5983.negative
-confidence_rationale: 'High precision when paired with structured NDR/endpoint telemetry markers.'
+confidence_rationale: High precision when paired with structured NDR/endpoint telemetry markers.

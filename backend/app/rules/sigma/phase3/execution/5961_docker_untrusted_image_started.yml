@@ -1,7 +1,8 @@
 title: Container Started from Untrusted Registry Image
 id: 59610000-0000-4000-8000-000000005961
 rule_id: 5961
-description: Detects containers started from untrusted or unapproved external image registries in Docker runtime audit events.
+description: Detects containers started from untrusted or unapproved external image registries in Docker runtime
+  audit events.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
@@ -39,4 +40,4 @@ known_evasions:
 test_events:
   positive: phase3.5961.positive
   negative: phase3.5961.negative
-confidence_rationale: 'High precision against an approved registry allowlist.'
+confidence_rationale: High precision against an approved registry allowlist.

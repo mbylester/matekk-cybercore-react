@@ -1,6 +1,6 @@
 title: Anomalous Domain Account Logon Activity
 id: 60030000-0000-4000-8000-000000006003
-rule_id: 6003
+rule_id: 6105
 description: Detects Domain Accounts (T1078.002) from live CyberCore endpoint/AD/M365 telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -29,7 +29,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- 'Domain Accounts (T1078.002) indicates active adversarial tradecraft.'
+- Domain Accounts (T1078.002) indicates active adversarial tradecraft.
 benign_explanations:
 - Authorized red-team or administrative maintenance.
 tuning:
@@ -37,6 +37,6 @@ tuning:
 known_evasions:
 - Low-and-slow execution below detection thresholds.
 test_events:
-  positive: phase3.6003.positive
-  negative: phase3.6003.negative
-confidence_rationale: 'High precision when paired with structured endpoint/AD telemetry markers.'
+  positive: phase3.6105.positive
+  negative: phase3.6105.negative
+confidence_rationale: High precision when paired with structured endpoint/AD telemetry markers.

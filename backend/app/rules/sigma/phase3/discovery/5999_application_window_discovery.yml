@@ -29,7 +29,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- 'Application Window Discovery (T1010) indicates active adversarial tradecraft.'
+- Application Window Discovery (T1010) indicates active adversarial tradecraft.
 benign_explanations:
 - Authorized red-team or administrative maintenance.
 tuning:
@@ -39,4 +39,4 @@ known_evasions:
 test_events:
   positive: phase3.5999.positive
   negative: phase3.5999.negative
-confidence_rationale: 'High precision when paired with structured NDR/endpoint telemetry markers.'
+confidence_rationale: High precision when paired with structured NDR/endpoint telemetry markers.

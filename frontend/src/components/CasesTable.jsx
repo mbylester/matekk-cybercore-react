@@ -1,22 +1,50 @@
 import { memo, useMemo } from "react";
 import { useReactTable, getCoreRowModel, getSortedRowModel, flexRender, createColumnHelper } from "@tanstack/react-table";
-import { Box, Chip } from "@mui/material";
+import { Box, Chip, Stack } from "@mui/material";
 import { colors } from "../theme.js";
 import { severityColor, statusColor } from "../lib/badges.js";
+import { getCaseSla } from "../lib/caseSla.js";
 
 const col = createColumnHelper();
 
-const columns = [
+const createColumns = now => [
   col.accessor("id", { header: "Case" }),
   col.accessor("title", { header: "Title", cell: i => <Box sx={{ fontWeight: 600 }}>{i.getValue()}</Box> }),
   col.accessor("owner", { header: "Owner" }),
   col.accessor("severity", { header: "Severity", cell: i => <Chip size="small" label={i.getValue()} color={severityColor(i.getValue())} sx={{ fontWeight: 700, textTransform: "capitalize" }} /> }),
-  col.accessor("status", { header: "Status", cell: i => <Chip size="small" label={i.getValue()} color={statusColor(i.getValue())} sx={{ fontWeight: 700, textTransform: "capitalize" }} /> }),
+  col.accessor("status", { header: "Status", cell: i => <Chip size="small" label={i.getValue() === "recovered" ? "Fully recovered" : i.getValue()} color={statusColor(i.getValue())} sx={{ fontWeight: 700, textTransform: "capitalize" }} /> }),
+  col.accessor(row => getCaseSla(row, now), {
+    id: "responseSla",
+    header: "Response SLA",
+    enableSorting: false,
+    cell: info => {
+      const sla = info.getValue();
+      const color = sla.state === "overdue" ? "error" : sla.state === "within_target" ? "warning" : sla.state === "in_progress" ? "info" : "success";
+      return <Stack gap={0.25} alignItems="flex-start"><Chip size="small" label={sla.label} color={color} sx={{ fontWeight: 700 }} /><Box sx={{ fontSize: 10, color: colors.textFaint }}>{sla.elapsed || sla.target}</Box></Stack>;
+    }
+  }),
+  col.accessor("alerts", { header: "Alerts", cell: i => i.row.original.alerts?.length ?? 0 }),
+  col.accessor(
+    row => [...new Set((row.alerts || []).map(alert => alert.rule_id).filter(Number.isInteger))],
+    {
+      id: "mappedRules",
+      header: "Mapped rules",
+      cell: info => info.getValue().length
+        ? <Stack direction="row" gap={0.4} flexWrap="wrap">
+          {info.getValue().map(ruleId => (
+            <Chip key={ruleId} size="small" label={`#${ruleId}`} variant="outlined" />
+          ))}
+        </Stack>
+        : "—"
+    }
+  ),
+  col.accessor("evidence", { header: "Evidence", cell: i => i.row.original.evidence?.length ?? 0 }),
   col.accessor("opened", { header: "Opened" })
 ];
 
-function CasesTable({ data, onRowClick }) {
-  const table = useReactTable({ data, columns: useMemo(() => columns, []), getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel() });
+function CasesTable({ data, onRowClick, now }) {
+  const columns = useMemo(() => createColumns(now), [now]);
+  const table = useReactTable({ data, columns, getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel() });
 
   return (
     <Box component="table" sx={{ width: "100%", borderCollapse: "collapse" }}>

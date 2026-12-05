@@ -1,7 +1,8 @@
 title: External Firewall or VPN Appliance Enumeration Probe
 id: 59470000-0000-4000-8000-000000005947
 rule_id: 5947
-description: Detects non-allowlisted external probing targeting VPN portals, firewall management interfaces, or WAF endpoints.
+description: Detects non-allowlisted external probing targeting VPN portals, firewall management interfaces, or
+  WAF endpoints.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
@@ -39,4 +40,4 @@ known_evasions:
 test_events:
   positive: phase3.5947.positive
   negative: phase3.5947.negative
-confidence_rationale: 'High precision on targeted VPN/firewall management path probing.'
+confidence_rationale: High precision on targeted VPN/firewall management path probing.

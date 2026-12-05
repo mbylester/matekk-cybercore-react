@@ -1,6 +1,6 @@
 title: Malicious Post-Install Script in DEB RPM or MSI Package
 id: 60100000-0000-4000-8000-000000006010
-rule_id: 6010
+rule_id: 6119
 description: Detects Installer Packages (T1546.016) from live CyberCore endpoint/AD/M365 telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -29,7 +29,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- 'Installer Packages (T1546.016) indicates active adversarial tradecraft.'
+- Installer Packages (T1546.016) indicates active adversarial tradecraft.
 benign_explanations:
 - Authorized red-team or administrative maintenance.
 tuning:
@@ -37,6 +37,6 @@ tuning:
 known_evasions:
 - Low-and-slow execution below detection thresholds.
 test_events:
-  positive: phase3.6010.positive
-  negative: phase3.6010.negative
-confidence_rationale: 'High precision when paired with structured endpoint/AD telemetry markers.'
+  positive: phase3.6119.positive
+  negative: phase3.6119.negative
+confidence_rationale: High precision when paired with structured endpoint/AD telemetry markers.

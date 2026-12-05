@@ -1,7 +1,8 @@
 title: Certificate Transparency TLS Cert Issued for Lookalike Domain
 id: 59340000-0000-4000-8000-000000005934
 rule_id: 5934
-description: Detects public Certificate Transparency log entries where a TLS certificate is issued for a lookalike domain matching organization keywords.
+description: Detects public Certificate Transparency log entries where a TLS certificate is issued for a lookalike
+  domain matching organization keywords.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'

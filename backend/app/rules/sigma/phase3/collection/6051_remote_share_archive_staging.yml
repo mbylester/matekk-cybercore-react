@@ -1,0 +1,47 @@
+title: Archive Written to a Remote SMB Share
+id: 60510000-0000-4000-8000-000000005051
+rule_id: 6051
+description: Detects Security 5145 write access for an archive file on a remote share, a lead for data staged on another system.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1074/002/
+  - https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-5145
+falsepositives:
+  - Approved backup, synchronization, software distribution, and file-server workflows.
+tags:
+  - attack.t1074.002
+level: medium
+logsource:
+  product: windows
+  service: security
+  category: audit
+detection:
+  selection:
+    EventID: '5145'
+    AccessMask: '0x2'
+    ShareName|re: '.+'
+    RelativeTargetName|re: '(?i).+\.(zip|7z|rar|cab|tar|gz)$'
+  condition: selection
+mitre:
+  id: T1074.002
+  name: Remote Data Staging
+required_fields:
+  - EventID
+  - AccessMask
+  - ShareName
+  - RelativeTargetName
+severity_rationale:
+  - Writing an archive to an SMB share may indicate remote staging, but event 5145 does not expose file content or establish intent.
+benign_explanations:
+  - Approved backup jobs, file synchronization, installers, and software deployment.
+tuning:
+  - Baseline service accounts and file servers; join the event to host process and user activity before escalation.
+known_evasions:
+  - Slow transfers, alternate archive types, and non-SMB protocols do not match this rule.
+test_events:
+  positive: phase3.6051.positive
+  negative: phase3.6051.negative
+confidence_rationale: Low confidence because the audit event records share access rights but not transfer completion or file contents.

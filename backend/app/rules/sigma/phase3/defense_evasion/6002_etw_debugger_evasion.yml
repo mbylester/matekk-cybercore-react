@@ -1,6 +1,6 @@
 title: Anti-Debug IsDebuggerPresent or CheckRemoteDebuggerPresent Check
 id: 60020000-0000-4000-8000-000000006002
-rule_id: 6002
+rule_id: 6104
 description: Detects Debugger Evasion (T1622) from live CyberCore NDR/endpoint telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -29,7 +29,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- 'Debugger Evasion (T1622) indicates active adversarial tradecraft.'
+- Debugger Evasion (T1622) indicates active adversarial tradecraft.
 benign_explanations:
 - Authorized red-team or administrative maintenance.
 tuning:
@@ -37,6 +37,6 @@ tuning:
 known_evasions:
 - Low-and-slow execution below detection thresholds.
 test_events:
-  positive: phase3.6002.positive
-  negative: phase3.6002.negative
-confidence_rationale: 'High precision when paired with structured NDR/endpoint telemetry markers.'
+  positive: phase3.6104.positive
+  negative: phase3.6104.negative
+confidence_rationale: High precision when paired with structured NDR/endpoint telemetry markers.

@@ -1,7 +1,8 @@
 title: Privileged or Host-Namespace Container Deployed
 id: 59570000-0000-4000-8000-000000005957
 rule_id: 5957
-description: Detects deployment of a privileged container or a container sharing host PID/network/IPC namespaces or docker.sock.
+description: Detects deployment of a privileged container or a container sharing host PID/network/IPC namespaces
+  or docker.sock.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
@@ -41,4 +42,4 @@ known_evasions:
 test_events:
   positive: phase3.5957.positive
   negative: phase3.5957.negative
-confidence_rationale: 'High precision on explicit privileged/host-namespace container deployments.'
+confidence_rationale: High precision on explicit privileged/host-namespace container deployments.

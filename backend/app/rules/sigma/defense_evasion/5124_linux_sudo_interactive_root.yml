@@ -1,0 +1,43 @@
+title: Linux sudo starts an interactive root shell
+id: dc21a881-349d-57ec-8b21-c7f5c5449d94
+rule_id: 5124
+description: Detects auth log records showing sudo launching an interactive root shell.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1548.003/
+falsepositives:
+  - Approved on-call and maintenance sessions.
+tags:
+  - attack.t1548.003
+  - attack.defense_evasion
+level: medium
+logsource:
+  product: linux
+  service: auth
+  category: authentication
+detection:
+  selection:
+    log|contains:
+      - sudo -i
+      - su -
+  condition: selection
+mitre:
+  id: T1548.003
+  name: Sudo and Sudo Caching
+required_fields:
+  - log
+severity_rationale:
+  - Interactive root shells warrant review, but are common for system administration.
+benign_explanations:
+  - Approved on-call and maintenance sessions.
+tuning:
+  - Correlate user, TTY, source, host role, and maintenance window.
+known_evasions:
+  - Direct setuid execution, alternate sudo options, and shell sessions not logged by PAM are not detected.
+test_events:
+  positive: phase3.5124.positive
+  negative: phase3.5124.negative
+confidence_rationale: 'Medium confidence: linux sudo starts an interactive root shell is directly observable, but legitimate use and missing corroboration prevent treating a match as proof of malicious activity.'

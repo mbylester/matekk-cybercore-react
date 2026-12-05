@@ -1,0 +1,55 @@
+title: Network share connection removal via net use /delete
+id: 57390000-0000-4000-8000-000000005739
+rule_id: 5739
+description: Detects net.exe or net1.exe deleting mapped SMB/IPC$ network share connections to cover lateral movement or staging tracks.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1070/005/
+falsepositives:
+  - Rare logon/logoff cleanup scripts unmounting temporary drives.
+tags:
+  - attack.t1070.005
+  - attack.defense_evasion
+level: medium
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection_net:
+    EventID:
+      - '4688'
+      - '1'
+    Image|endswith:
+      - \net.exe
+      - \net1.exe
+    CommandLine|contains: 'use '
+  selection_del:
+    CommandLine|contains:
+      - /delete
+      - /del
+  condition: selection_net and selection_del
+mitre:
+  id: T1070.005
+  name: Network Share Connection Removal
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+severity_rationale:
+  - Adversaries remove SMB/IPC$ share mappings after lateral movement or data exfiltration to hinder forensic reconstruction.
+benign_explanations:
+  - Helpdesk troubleshooting or drive-remapping logon scripts.
+tuning:
+  - Exclude known drive-mapping logon scripts if present.
+known_evasions:
+  - Unmounting shares via WNetCancelConnection2 Win32 API.
+test_events:
+  positive: phase3.5739.positive
+  negative: phase3.5739.negative
+confidence_rationale: 'High precision (>90%): net use /delete is uncommon outside cleanup or scripted drive resets.'

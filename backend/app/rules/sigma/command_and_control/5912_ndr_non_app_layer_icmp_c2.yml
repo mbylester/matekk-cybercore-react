@@ -1,0 +1,49 @@
+title: NDR Non-Application Layer Protocol (ICMP Tunnel / Raw Socket C2)
+id: 59120000-0000-4000-8000-000000005912
+rule_id: 5912
+description: Detects Suricata EVE or Zeek alerts for ICMP tunneling, oversized ICMP payloads, or raw non-application-layer C2 channels.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1095/
+falsepositives:
+  - Network MTU path discovery diagnostics using large ping packets.
+tags:
+  - attack.t1095
+  - attack.command_and_control
+level: high
+logsource:
+  product: generic
+  service:
+    - suricata
+    - suricata_alert
+    - suricata_flow
+    - zeek
+  category: web_access
+detection:
+  selection_icmp:
+    log|contains:
+      - 'ET TROJAN ICMP'
+      - 'icmp_tunnel'
+      - 'ICMP Large Payload'
+      - 'raw_socket_c2'
+  condition: selection_icmp
+mitre:
+  id: T1095
+  name: Non-Application Layer Protocol
+required_fields:
+  - log
+severity_rationale:
+  - ICMP tunneling and raw socket C2 bypass HTTP/TLS application proxies.
+benign_explanations:
+  - Manual ping -l MTU diagnostic tests by network engineers.
+tuning:
+  - Exclude network engineering diagnostic hosts if large ICMP pings are routine.
+known_evasions:
+  - Low-volume ICMP beacons matching standard 32-byte ping payload sizes.
+test_events:
+  positive: phase3.5912.positive
+  negative: phase3.5912.negative
+confidence_rationale: 'High precision: ICMP tunnel signatures and oversized ICMP payloads rarely occur in normal traffic.'

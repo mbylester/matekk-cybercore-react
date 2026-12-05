@@ -119,12 +119,29 @@ class IngestedEvent(Base):
     """Retain normalized and OCSF event records for investigation."""
 
     __tablename__ = "ingested_events"
+    __table_args__ = (
+        Index(
+            "ix_ingested_events_coverage",
+            "source_type",
+            "event_id",
+            "event_time",
+        ),
+        Index(
+            "ix_ingested_events_synthetic_received_at",
+            "synthetic",
+            "received_at",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     agent_id: Mapped[str] = mapped_column(String(64), ForeignKey("agents.agent_id"), index=True)
     hostname: Mapped[str] = mapped_column(String(128), index=True)
     event_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     source_type: Mapped[str] = mapped_column(String(32), index=True)
+    event_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    synthetic: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
     normalized_event: Mapped[dict] = mapped_column(JSON)
     ocsf_event: Mapped[Optional[dict]] = mapped_column(JSON)
     received_at: Mapped[datetime] = mapped_column(
@@ -303,12 +320,257 @@ class Case(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"))
     log: Mapped[Optional[str]] = mapped_column(Text)
     recovery_checklist: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
+    closure_review: Mapped[Optional["CaseClosureReview"]] = relationship(
+        back_populates="case",
+        cascade="all, delete-orphan",
+        uselist=False,
+    )
+    detection_feedback: Mapped[list["CaseDetectionFeedback"]] = relationship(
+        back_populates="case",
+        cascade="all, delete-orphan",
+    )
     notes: Mapped[list["CaseNote"]] = relationship(back_populates="case")
     alerts: Mapped[list["DetectionAlert"]] = relationship(back_populates="case")
     incidents: Mapped[list["DetectionIncident"]] = relationship(back_populates="case")
     evidence: Mapped[list["CaseEvidence"]] = relationship(back_populates="case")
     evidence_files: Mapped[list["EvidenceFile"]] = relationship(back_populates="case")
     access_grants: Mapped[list["CaseAccessGrant"]] = relationship(back_populates="case")
+
+
+class CaseClosureReview(Base):
+    __tablename__ = "case_closure_reviews"
+
+    case_id: Mapped[int] = mapped_column(
+        ForeignKey("cases.id", ondelete="CASCADE"), primary_key=True
+    )
+    outcome: Mapped[Optional[str]] = mapped_column(String(32))
+    root_cause: Mapped[Optional[str]] = mapped_column(Text)
+    impact: Mapped[Optional[str]] = mapped_column(Text)
+    resolution: Mapped[Optional[str]] = mapped_column(Text)
+    lessons_learned: Mapped[Optional[str]] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=text("CURRENT_TIMESTAMP"),
+        nullable=False,
+    )
+    updated_by_sub: Mapped[Optional[str]] = mapped_column(String(255))
+    updated_by_username: Mapped[Optional[str]] = mapped_column(String(256))
+    closed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    closed_by_sub: Mapped[Optional[str]] = mapped_column(String(255))
+    closed_by_username: Mapped[Optional[str]] = mapped_column(String(256))
+
+    case: Mapped["Case"] = relationship(back_populates="closure_review")
+
+
+class CaseDetectionFeedback(Base):
+    __tablename__ = "case_detection_feedback"
+    __table_args__ = (
+        CheckConstraint(
+            "review_status IN ('pending', 'reviewed')",
+            name="ck_case_detection_feedback_review_status",
+        ),
+        UniqueConstraint(
+            "case_id",
+            "closed_at",
+            name="uq_case_detection_feedback_closure",
+        ),
+        Index("ix_case_detection_feedback_status_created", "review_status", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    case_id: Mapped[int] = mapped_column(
+        ForeignKey("cases.id", ondelete="CASCADE"), nullable=False
+    )
+    case_title: Mapped[str] = mapped_column(String(128), nullable=False)
+    closed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    outcome: Mapped[str] = mapped_column(String(32), nullable=False)
+    root_cause: Mapped[Optional[str]] = mapped_column(Text)
+    impact: Mapped[Optional[str]] = mapped_column(Text)
+    resolution: Mapped[str] = mapped_column(Text, nullable=False)
+    lessons_learned: Mapped[Optional[str]] = mapped_column(Text)
+    alert_ids: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    rule_ids: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    technique_ids: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    unmapped_alert_ids: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    review_status: Mapped[str] = mapped_column(
+        String(16), default="pending", server_default="pending", nullable=False
+    )
+    review_note: Mapped[Optional[str]] = mapped_column(Text)
+    submitted_by_sub: Mapped[str] = mapped_column(String(255), nullable=False)
+    submitted_by_username: Mapped[str] = mapped_column(String(256), nullable=False)
+    reviewed_by_sub: Mapped[Optional[str]] = mapped_column(String(255))
+    reviewed_by_username: Mapped[Optional[str]] = mapped_column(String(256))
+    reviewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"), nullable=False
+    )
+
+    case: Mapped["Case"] = relationship(back_populates="detection_feedback")
+    action: Mapped[Optional["CaseDetectionFeedbackAction"]] = relationship(
+        back_populates="feedback",
+        cascade="all, delete-orphan",
+        uselist=False,
+    )
+
+
+class CaseDetectionFeedbackAction(Base):
+    __tablename__ = "case_detection_feedback_actions"
+    __table_args__ = (
+        CheckConstraint(
+            "disposition IN ('create_rule', 'update_rule', 'add_coverage', "
+            "'add_regression_tests', 'improve_telemetry', 'no_action', 'duplicate')",
+            name="ck_case_detection_feedback_action_disposition",
+        ),
+        CheckConstraint(
+            "action_status IN ('open', 'in_progress', 'blocked', 'completed')",
+            name="ck_case_detection_feedback_action_status",
+        ),
+        Index("ix_case_detection_feedback_action_status_due", "action_status", "action_due_at"),
+    )
+
+    feedback_id: Mapped[int] = mapped_column(
+        ForeignKey("case_detection_feedback.id", ondelete="CASCADE"), primary_key=True
+    )
+    disposition: Mapped[str] = mapped_column(String(32), nullable=False)
+    action_status: Mapped[str] = mapped_column(
+        String(16), default="open", server_default="open", nullable=False
+    )
+    action_owner_sub: Mapped[Optional[str]] = mapped_column(String(255))
+    action_owner_username: Mapped[Optional[str]] = mapped_column(String(256))
+    action_due_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    regression_baseline_run_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("detection_evaluation_runs.id", ondelete="SET NULL")
+    )
+    regression_validation_run_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("detection_evaluation_runs.id", ondelete="SET NULL")
+    )
+    regression_details: Mapped[Optional[list]] = mapped_column(JSON)
+    validation_run_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("detection_evaluation_runs.id", ondelete="SET NULL")
+    )
+    completion_note: Mapped[Optional[str]] = mapped_column(Text)
+    completed_by_sub: Mapped[Optional[str]] = mapped_column(String(255))
+    completed_by_username: Mapped[Optional[str]] = mapped_column(String(256))
+    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=text("CURRENT_TIMESTAMP"),
+        onupdate=text("CURRENT_TIMESTAMP"),
+        nullable=False,
+    )
+
+    feedback: Mapped["CaseDetectionFeedback"] = relationship(back_populates="action")
+    baseline: Mapped[Optional["CaseDetectionActionBaseline"]] = relationship(
+        back_populates="action",
+        cascade="all, delete-orphan",
+        uselist=False,
+    )
+
+
+class CaseDetectionActionBaseline(Base):
+    __tablename__ = "case_detection_action_baselines"
+
+    feedback_id: Mapped[int] = mapped_column(
+        ForeignKey("case_detection_feedback_actions.feedback_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    validation_run_id: Mapped[int] = mapped_column(
+        ForeignKey("detection_evaluation_runs.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    selected_by_sub: Mapped[str] = mapped_column(String(255), nullable=False)
+    selected_by_username: Mapped[str] = mapped_column(String(256), nullable=False)
+    selected_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"), nullable=False
+    )
+
+    action: Mapped["CaseDetectionFeedbackAction"] = relationship(back_populates="baseline")
+    validation_run: Mapped["DetectionEvaluationRun"] = relationship()
+
+
+class CaseTask(Base):
+    __tablename__ = "case_tasks"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('not_started', 'in_progress', 'done', 'blocked')",
+            name="ck_case_tasks_status",
+        ),
+        Index("ix_case_tasks_case_due", "case_id", "due_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    case_id: Mapped[int] = mapped_column(
+        ForeignKey("cases.id", ondelete="CASCADE"), nullable=False
+    )
+    title: Mapped[str] = mapped_column(String(128), nullable=False)
+    description: Mapped[Optional[str]] = mapped_column(Text)
+    assignee: Mapped[str] = mapped_column(String(64), nullable=False, default="Unassigned")
+    assignee_sub: Mapped[Optional[str]] = mapped_column(String(255), index=True)
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="not_started", server_default="not_started"
+    )
+    due_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    created_by_sub: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_by_username: Mapped[str] = mapped_column(String(256), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=text("CURRENT_TIMESTAMP"),
+        onupdate=text("CURRENT_TIMESTAMP"),
+        nullable=False,
+    )
+    detection_follow_up: Mapped[Optional["CaseTaskDetectionFollowUp"]] = relationship(
+        back_populates="task",
+        cascade="all, delete-orphan",
+        uselist=False,
+    )
+
+
+class CaseTaskDetectionFollowUp(Base):
+    __tablename__ = "case_task_detection_followups"
+
+    case_task_id: Mapped[int] = mapped_column(
+        ForeignKey("case_tasks.id", ondelete="CASCADE"), primary_key=True
+    )
+    technique_ids: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    validation_run_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("detection_evaluation_runs.id", ondelete="SET NULL")
+    )
+    review_note: Mapped[Optional[str]] = mapped_column(Text)
+    reviewed_by_sub: Mapped[Optional[str]] = mapped_column(String(255))
+    reviewed_by_username: Mapped[Optional[str]] = mapped_column(String(256))
+    reviewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+    task: Mapped["CaseTask"] = relationship(back_populates="detection_follow_up")
+
+
+class CaseSlaNotification(Base):
+    __tablename__ = "case_sla_notifications"
+    __table_args__ = (
+        Index("ix_case_sla_notifications_user", "recipient_sub", "created_at"),
+        Index("ix_case_sla_notifications_team", "recipient_team", "created_at"),
+    )
+
+    notification_key: Mapped[str] = mapped_column(String(320), primary_key=True)
+    case_id: Mapped[int] = mapped_column(
+        ForeignKey("cases.id", ondelete="CASCADE"), nullable=False
+    )
+    task_id: Mapped[Optional[int]] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    severity: Mapped[str] = mapped_column(String(8), nullable=False)
+    title: Mapped[str] = mapped_column(String(256), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    recipient_sub: Mapped[Optional[str]] = mapped_column(String(255))
+    recipient_team: Mapped[Optional[str]] = mapped_column(String(64))
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"), nullable=False
+    )
 
 
 class CaseAccessGrant(Base):
@@ -526,6 +788,7 @@ class SoarExecution(Base):
 
 class AuditLog(Base):
     __tablename__ = "audit_logs"
+    __table_args__ = (Index("ix_audit_logs_action", "action"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     action: Mapped[str] = mapped_column(String(128))
@@ -547,7 +810,7 @@ class ThreatIntelLookup(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     indicator: Mapped[str] = mapped_column(String(64), index=True)
     source: Mapped[str] = mapped_column(String(32))
-    confidence: Mapped[int] = mapped_column(Integer)
+    confidence: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     looked_up_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP")
     )
@@ -602,4 +865,56 @@ class ThreatIntelFeedState(Base):
     )
     indicator_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     last_error: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
+
+
+class RegressionFilterPreset(Base):
+    __tablename__ = "regression_filter_presets"
+    __table_args__ = (
+        UniqueConstraint(
+            "owner_sub",
+            "name_key",
+            name="uq_regression_filter_preset_owner_name",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    owner_sub: Mapped[str] = mapped_column(String(255), nullable=False)
+    name: Mapped[str] = mapped_column(String(50), nullable=False)
+    name_key: Mapped[str] = mapped_column(String(150), nullable=False)
+    filters: Mapped[dict] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=text("CURRENT_TIMESTAMP"),
+        nullable=False,
+    )
+
+
+class SharedRegressionFilterPreset(Base):
+    __tablename__ = "shared_regression_filter_presets"
+    __table_args__ = (
+        UniqueConstraint(
+            "team",
+            "name_key",
+            name="uq_shared_regression_filter_preset_team_name",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    team: Mapped[str] = mapped_column(String(255), nullable=False)
+    name: Mapped[str] = mapped_column(String(50), nullable=False)
+    name_key: Mapped[str] = mapped_column(String(150), nullable=False)
+    filters: Mapped[dict] = mapped_column(JSON, nullable=False)
+    created_by_sub: Mapped[str] = mapped_column(String(255), nullable=False)
+    updated_by_sub: Mapped[Optional[str]] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=text("CURRENT_TIMESTAMP"),
+        nullable=False,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=text("CURRENT_TIMESTAMP"),
+        onupdate=text("CURRENT_TIMESTAMP"),
+        nullable=False,
+    )
 

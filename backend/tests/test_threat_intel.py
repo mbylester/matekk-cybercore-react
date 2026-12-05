@@ -162,8 +162,27 @@ def test_indicator_store_persists_and_matches_exact_active_values(monkeypatch):
             {},
             {"sub": "analyst", "preferred_username": "analyst"},
         )
+        database.save_threat_intel_lookup(
+            "2606:4700:4700::1111",
+            None,
+            now,
+            now + timedelta(hours=24),
+            {"reputation": -3, "lastAnalysisStats": {"malicious": 2}},
+            {"sub": "analyst", "preferred_username": "analyst"},
+            source="VirusTotal",
+            persist_indicator=False,
+        )
+        assert database.get_threat_intel_lookup(
+            "2606:4700:4700::1111", "VirusTotal"
+        )["confidence"] is None
+        assert database.get_threat_intel_lookup(
+            "198.51.100.77", "AbuseIPDB"
+        )["confidence"] == 0
         assert database.lookup_threat_intel_indicators(
             [("ip", "198.51.100.77")], now
+        ) == []
+        assert database.lookup_threat_intel_indicators(
+            [("ip", "2606:4700:4700::1111")], now
         ) == []
     finally:
         engine.dispose()

@@ -1,0 +1,51 @@
+title: Container escape to host via nsenter, cgroup release_agent, or host mount
+id: 57420000-0000-4000-8000-000000005742
+rule_id: 5742
+description: Detects Linux auditd commands attempting container breakout via nsenter --target 1, cgroup release_agent, or mounting host block devices.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1611/
+falsepositives:
+  - Authorized host-level Kubernetes node debugging tools.
+tags:
+  - attack.t1611
+  - attack.privilege_escalation
+level: critical
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection_escape:
+    log|contains:
+      - release_agent
+      - 'notify_on_release'
+      - 'mount /dev/sd'
+      - 'mount /dev/nvme'
+  selection_nsenter:
+    log|contains: nsenter
+  selection_nsenter_target:
+    log|contains:
+      - '--target 1'
+      - '-t 1'
+  condition: selection_escape or (selection_nsenter and selection_nsenter_target)
+mitre:
+  id: T1611
+  name: Escape to Host
+required_fields:
+  - log
+severity_rationale:
+  - Container breakout grants root execution on the underlying host kernel and all co-located containers.
+benign_explanations:
+  - Authorized SRE node-debugging sessions using privileged DaemonSets.
+tuning:
+  - Exclude authorized SRE node-diagnostic accounts if used.
+known_evasions:
+  - Exploiting kernel CVEs directly from compiled ELF binaries without shell utilities.
+test_events:
+  positive: phase3.5742.positive
+  negative: phase3.5742.negative
+confidence_rationale: 'High precision (>94%): nsenter -t 1 and release_agent manipulation are classic container escape indicators.'

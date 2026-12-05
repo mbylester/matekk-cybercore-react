@@ -12,6 +12,7 @@ falsepositives:
   - Authorized monitoring, support diagnostics, and vulnerability management.
 tags:
   - attack.t1592.002
+  - attack.reconnaissance
 level: low
 logsource:
   product: generic
@@ -27,7 +28,7 @@ correlation:
   timeframe: 5m
 mitre:
   id: T1592.002
-  name: "Gather Victim Host Information: Software"
+  name: "Software"
 required_fields:
   - SourceIp
   - URL
@@ -40,7 +41,7 @@ tuning:
   - Requires normalized web access events with source_type web_server and fields SourceIp and URL.
 known_evasions:
   - Host information gathered from public documentation or third-party sources is not visible here.
-confidence_rationale: Low confidence because endpoint requests are an indirect signal and may be benign.
 test_events:
   positive: recon.5206.positive
   negative: recon.5206.negative
+confidence_rationale: Low confidence because endpoint requests are an indirect signal and may be benign.

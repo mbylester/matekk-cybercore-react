@@ -59,6 +59,20 @@ assert firewall_rule_spec is not None and firewall_rule_spec.loader is not None
 firewall_rule_migration = importlib.util.module_from_spec(firewall_rule_spec)
 firewall_rule_spec.loader.exec_module(firewall_rule_migration)
 
+DNS_RULE_MIGRATION_PATH = (
+    Path(__file__).parents[1]
+    / "migrations"
+    / "versions"
+    / "a7f4c2d91e30_disable_noisy_dns_query_bursts.py"
+)
+dns_rule_spec = importlib.util.spec_from_file_location(
+    "disable_noisy_dns_query_burst_migration",
+    DNS_RULE_MIGRATION_PATH,
+)
+assert dns_rule_spec is not None and dns_rule_spec.loader is not None
+dns_rule_migration = importlib.util.module_from_spec(dns_rule_spec)
+dns_rule_spec.loader.exec_module(dns_rule_migration)
+
 
 def test_rule_lifecycle_migration_preserves_legacy_state_and_history(monkeypatch):
     engine = create_engine("sqlite://")
@@ -303,6 +317,68 @@ def test_firewall_drop_rule_migration_disables_only_missing_environment_states(m
             assert connection.execute(
                 sa.text(
                     "SELECT count(*) FROM detection_rule_state_history WHERE rule_id=5023"
+                )
+            ).scalar_one() == 2
+    finally:
+        engine.dispose()
+
+
+def test_dns_burst_rule_migration_disables_only_missing_environment_states(monkeypatch):
+    engine = create_engine("sqlite://")
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                sa.text(
+                    "CREATE TABLE detection_rule_states ("
+                    "rule_id INTEGER NOT NULL, environment VARCHAR NOT NULL, "
+                    "enabled BOOLEAN NOT NULL, tuning JSON NOT NULL, "
+                    "reason TEXT NOT NULL, updated_by_sub VARCHAR NOT NULL, "
+                    "updated_by_username VARCHAR NOT NULL, updated_at DATETIME NOT NULL, "
+                    "PRIMARY KEY (rule_id, environment))"
+                )
+            )
+            connection.execute(
+                sa.text(
+                    "CREATE TABLE detection_rule_state_history ("
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT, rule_id INTEGER NOT NULL, "
+                    "environment VARCHAR NOT NULL, enabled BOOLEAN NOT NULL, "
+                    "tuning JSON NOT NULL, reason TEXT NOT NULL, "
+                    "changed_by_sub VARCHAR NOT NULL, "
+                    "changed_by_username VARCHAR NOT NULL, changed_at DATETIME NOT NULL)"
+                )
+            )
+            connection.execute(
+                sa.text(
+                    "INSERT INTO detection_rule_states "
+                    "(rule_id, environment, enabled, tuning, reason, "
+                    "updated_by_sub, updated_by_username, updated_at) "
+                    "VALUES (5203, 'dev', 1, '{}', 'Existing operator decision', "
+                    "'admin-1', 'Existing Admin', '2026-11-28T00:00:00Z')"
+                )
+            )
+            monkeypatch.setattr(
+                dns_rule_migration,
+                "op",
+                Operations(MigrationContext.configure(connection)),
+            )
+
+            dns_rule_migration.upgrade()
+            dns_rule_migration.upgrade()
+
+            states = connection.execute(
+                sa.text(
+                    "SELECT environment, enabled, reason FROM detection_rule_states "
+                    "WHERE rule_id=5203 ORDER BY environment"
+                )
+            ).all()
+            assert states == [
+                ("dev", 1, "Existing operator decision"),
+                ("prod", 0, dns_rule_migration.REASON),
+                ("test", 0, dns_rule_migration.REASON),
+            ]
+            assert connection.execute(
+                sa.text(
+                    "SELECT count(*) FROM detection_rule_state_history WHERE rule_id=5203"
                 )
             ).scalar_one() == 2
     finally:

@@ -1,0 +1,45 @@
+title: Regsvr32 references a scriptlet handler
+id: baadbc7d-0c21-522d-af74-84a8a6dcfb57
+rule_id: 5111
+description: Detects regsvr32 process arguments referencing scriptlet execution components.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1218.010/
+falsepositives:
+  - Approved COM registration and application setup.
+tags:
+  - attack.t1218.010
+  - attack.defense_evasion
+level: high
+logsource:
+  product: windows
+  service: security
+  category: process_creation
+detection:
+  selection:
+    EventID: '4688'
+    Image|endswith: regsvr32.exe
+    CommandLine|contains: scrobj.dll
+  condition: selection
+mitre:
+  id: T1218.010
+  name: Regsvr32
+required_fields:
+  - CommandLine
+  - EventID
+  - Image
+severity_rationale:
+  - Scriptlet-handler use by regsvr32 can proxy execution but can also occur in specialized software.
+benign_explanations:
+  - Approved COM registration and application setup.
+tuning:
+  - Review URL, parent, signer, user, and installation context.
+known_evasions:
+  - Other regsvr32 proxy patterns or renamed executables are not covered.
+test_events:
+  positive: phase3.5111.positive
+  negative: phase3.5111.negative
+confidence_rationale: 'Medium confidence: regsvr32 references a scriptlet handler is directly observable, but legitimate use and missing corroboration prevent treating a match as proof of malicious activity.'

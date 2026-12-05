@@ -128,6 +128,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       REDIS_EVENT_QUEUE_ENABLED: "true"
       OIDC_JWKS_URL: http://keycloak:8080/realms/cybercore/protocol/openid-connect/certs
+      KEYCLOAK_DIRECTORY_ADMIN_BASE_URL: "${KEYCLOAK_DIRECTORY_ADMIN_BASE_URL:-http://keycloak:8080}"
       EVIDENCE_S3_ENDPOINT_URL: http://seaweedfs:8333
       EVIDENCE_S3_REGION: us-east-1
       EVIDENCE_S3_BUCKET: matekk-evidence
@@ -143,6 +144,8 @@ services:
       - ./collector/fluent-bit.yaml:/collector/fluent-bit.yaml:ro
       - ./collector/fluent-bit-windows-lab.yaml:/collector/fluent-bit-windows-lab.yaml:ro
       - ./collector/fluent-bit-linux.yaml:/collector/fluent-bit-linux.yaml:ro
+      - ./collector/fluent-bit-windows-filters.yaml:/collector/fluent-bit-windows-filters.yaml:ro
+      - ./collector/fluent-bit-delivery.yaml:/collector/fluent-bit-delivery.yaml:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -179,12 +182,15 @@ services:
       - ./collector/.env
     environment:
       SIEM_HOST: api
+      SIEM_PORT: "${SIEM_PORT:-8000}"
       HOSTNAME: "${COLLECTOR_HOSTNAME:-linux-lab}"
     depends_on:
       api:
         condition: service_started
     volumes:
       - ./collector/fluent-bit-linux-docker.yaml:/fluent-bit/etc/fluent-bit-linux-docker.yaml:ro
+      - ./collector/fluent-bit-delivery.yaml:/fluent-bit/etc/fluent-bit-delivery.yaml:ro
+      - ./collector/data:/collector/data:ro
       - /run/log/journal:/run/log/journal:ro
       - /var/log/journal:/var/log/journal:ro
       - /etc/machine-id:/etc/machine-id:ro
@@ -195,6 +201,23 @@ services:
         bind:
           create_host_path: false
       - fluentbitstorage:/var/lib/fluent-bit
+
+  # Optional network sensor for scan detection when host firewall logs are
+  # unavailable/off. Runs Suricata and writes EVE JSON to collector/data/,
+  # which Fluent Bit already tails as events.suricata_dns. Best used on
+  # Linux hosts with host networking; Windows Docker Desktop capture is limited.
+  suricata:
+    image: jasonish/suricata:7.0
+    profiles: ["network-sensor"]
+    restart: unless-stopped
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - SYS_NICE
+    command: ["-i", "${SURICATA_INTERFACE:-eth0}", "-l", "/var/log/suricata", "-k", "none"]
+    volumes:
+      - ./collector/data:/var/log/suricata
 
   fluent-bit-validation:
     image: cr.fluentbit.io/fluent/fluent-bit:3.2.10

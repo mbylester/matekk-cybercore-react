@@ -1,0 +1,41 @@
+title: Linux process-memory access tooling
+id: 20c91cd0-9aa4-461d-a225-52e66b10e34f
+rule_id: 6021
+description: Detects common Linux utilities and arguments used to read another process's memory.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1003/007/
+falsepositives:
+  - Debuggers, crash collectors, and approved endpoint diagnostics can inspect process memory.
+tags:
+  - attack.t1003.007
+  - attack.credential_access
+level: high
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection:
+    log|re: 'type=EXECVE.*(a[0-9]+="gcore"|a[0-9]+="gdb".*a[0-9]+="-p"|a[0-9]+="/proc/[0-9]+/mem")'
+  condition: selection
+mitre:
+  id: T1003.007
+  name: Proc Filesystem
+required_fields:
+  - log
+severity_rationale:
+  - Process-memory access can expose credentials, but diagnostic tools also use it legitimately.
+benign_explanations:
+  - Crash collection, debugging, and approved diagnostics may inspect processes.
+tuning:
+  - Review target process, user, parent process, and approved diagnostic tooling.
+known_evasions:
+  - Direct syscalls and renamed or custom memory readers are not covered by this utility rule.
+test_events:
+  positive: phase3.6021.positive
+  negative: phase3.6021.negative
+confidence_rationale: 'Low confidence: utility execution is visible, but legitimate diagnostics can read process memory.'

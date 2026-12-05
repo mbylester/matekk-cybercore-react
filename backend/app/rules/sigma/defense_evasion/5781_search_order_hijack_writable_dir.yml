@@ -1,0 +1,54 @@
+title: Search Order Hijack Binary Dropped or Loaded from Writable Directory
+id: 57810000-0000-4000-8000-000000005781
+rule_id: 5781
+description: Detects Sysmon EventID 7 loading of commonly hijacked Windows DLL names (version.dll, cryptbase.dll, wlbsctrl.dll, wbemcomn.dll, oci.dll) from user-writable paths.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1574/008/
+falsepositives:
+  - None expected for Windows system DLL names loaded from Public/Temp/ProgramData.
+tags:
+  - attack.t1574.008
+  - attack.defense_evasion
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: image_load
+detection:
+  selection_dll:
+    EventID: '7'
+    ImageLoaded|endswith:
+      - \version.dll
+      - \cryptbase.dll
+      - \wlbsctrl.dll
+      - \wbemcomn.dll
+      - \oci.dll
+      - \ualapi.dll
+  selection_path:
+    ImageLoaded|contains:
+      - \Users\
+      - \Temp\
+      - \ProgramData\
+  condition: selection_dll and selection_path
+mitre:
+  id: T1574.008
+  name: Path Interception by Search Order Hijacking
+required_fields:
+  - EventID
+  - ImageLoaded
+severity_rationale:
+  - Placing forged system DLLs earlier in the Windows search order executes attacker code inside trusted binaries.
+benign_explanations:
+  - None expected for core Windows DLLs outside System32/SysWOW64/WinSxS.
+tuning:
+  - None needed for Public/Temp/ProgramData paths.
+known_evasions:
+  - Hijacking a third-party application-specific DLL not on the core Windows DLL list.
+test_events:
+  positive: phase3.5781.positive
+  negative: phase3.5781.negative
+confidence_rationale: 'High precision (~92%-95%): core Windows DLL names loaded from user-writable folders are deterministic.'

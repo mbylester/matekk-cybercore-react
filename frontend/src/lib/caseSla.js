@@ -1,4 +1,8 @@
-const TARGET_HOURS = { critical: 1, high: 4, medium: 24, low: 72 };
+export const DEFAULT_CASE_SLA_POLICY = {
+  caseTargetHours: { critical: 1, high: 4, medium: 24, low: 72 },
+  caseDueSoonHours: 1,
+  taskDueSoonHours: 24
+};
 
 export function formatCaseDuration(milliseconds) {
   if (!Number.isFinite(milliseconds) || milliseconds < 0) return "—";
@@ -12,15 +16,18 @@ export function formatCaseDuration(milliseconds) {
   return `${remainder}m`;
 }
 
-export function getCaseSla(item, now = Date.now()) {
+export function getCaseSla(item, now = Date.now(), policy = DEFAULT_CASE_SLA_POLICY) {
   const openedAt = Date.parse(item?.openedAt || item?.opened || "");
   if (!Number.isFinite(openedAt)) {
     return { state: "unknown", label: "Clock unavailable", elapsed: "", overdue: false, dueSoon: false, target: "" };
   }
   const elapsedMs = Math.max(0, now - openedAt);
-  const targetMs = (TARGET_HOURS[String(item?.severity || "low").toLowerCase()] || TARGET_HOURS.low) * 3600000;
+  const targets = policy.caseTargetHours || DEFAULT_CASE_SLA_POLICY.caseTargetHours;
+  const targetHours = targets[String(item?.severity || "low").toLowerCase()]
+    || DEFAULT_CASE_SLA_POLICY.caseTargetHours.low;
+  const targetMs = targetHours * 3600000;
   const elapsed = formatCaseDuration(elapsedMs);
-  const target = `${TARGET_HOURS[String(item?.severity || "low").toLowerCase()] || TARGET_HOURS.low}h target`;
+  const target = `${targetHours}h target`;
 
   if (["closed", "recovered"].includes(item?.status)) {
     return { state: "resolved", label: "Resolved", elapsed: `Open ${elapsed}`, overdue: false, dueSoon: false, target };
@@ -32,5 +39,12 @@ export function getCaseSla(item, now = Date.now()) {
   if (remainingMs < 0) {
     return { state: "overdue", label: `Overdue by ${formatCaseDuration(Math.abs(remainingMs))}`, elapsed: `Open ${elapsed}`, overdue: true, dueSoon: false, target };
   }
-  return { state: "within_target", label: `Due in ${formatCaseDuration(remainingMs)}`, elapsed: `Open ${elapsed}`, overdue: false, dueSoon: remainingMs <= 3600000, target };
+  return {
+    state: "within_target",
+    label: `Due in ${formatCaseDuration(remainingMs)}`,
+    elapsed: `Open ${elapsed}`,
+    overdue: false,
+    dueSoon: remainingMs <= (policy.caseDueSoonHours || DEFAULT_CASE_SLA_POLICY.caseDueSoonHours) * 3600000,
+    target
+  };
 }

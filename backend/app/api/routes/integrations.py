@@ -7,11 +7,11 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from ...core.config import ABUSEIPDB_API_KEY
+from ...core.config import ABUSEIPDB_API_KEY, VIRUSTOTAL_API_KEY
 from ...core.oidc import require_analyst
 from ...repositories import database
 from ...services.response_actions import shuffle_configuration_error
-from ...services.threat_intel import lookup_abuseipdb
+from ...services.threat_intel import lookup_abuseipdb, lookup_virustotal
 from ...services.threat_intel_feeds import public_feed_status, sync_feed
 from ...services.threat_intel_matching import canonicalize_indicator, clear_match_cache
 from ...services import safety
@@ -19,7 +19,7 @@ from ...services import safety
 router = APIRouter()
 
 
-class AbuseIPDBLookupRequest(BaseModel):
+class PublicIPLookupRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     indicator: str = Field(min_length=1, max_length=45)
@@ -75,6 +75,10 @@ def integrations_status():
         "threatIntel": {
             "provider": "AbuseIPDB",
             "configured": bool(ABUSEIPDB_API_KEY),
+            "providers": {
+                "abuseipdb": {"configured": bool(ABUSEIPDB_API_KEY)},
+                "virustotal": {"configured": bool(VIRUSTOTAL_API_KEY)},
+            },
         },
         "response": {
             "provider": "shuffle",
@@ -86,10 +90,18 @@ def integrations_status():
 
 @router.post("/threat-intel/abuseipdb", dependencies=[Depends(require_analyst)])
 async def enrich_public_ip(
-    body: AbuseIPDBLookupRequest,
+    body: PublicIPLookupRequest,
     actor: dict[str, Any] = Depends(require_analyst),
 ):
     return await lookup_abuseipdb(body.indicator, actor)
+
+
+@router.post("/threat-intel/virustotal", dependencies=[Depends(require_analyst)])
+async def enrich_public_ip_virustotal(
+    body: PublicIPLookupRequest,
+    actor: dict[str, Any] = Depends(require_analyst),
+):
+    return await lookup_virustotal(body.indicator, actor)
 
 
 @router.get("/threat-intel/feeds", dependencies=[Depends(require_analyst)])

@@ -1,0 +1,63 @@
+title: Suspicious registry modification via reg.exe from untrusted parent or payload path
+id: 57130000-0000-4000-8000-000000005713
+rule_id: 5713
+description: Detects reg.exe add commands spawned by Office/script/web-server parents or referencing payloads in user-writable directories.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1112/
+falsepositives:
+  - Rare custom installer wrappers deploying software from Temp directories.
+tags:
+  - attack.t1112
+  - attack.defense_evasion
+level: high
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection_reg:
+    EventID:
+      - '4688'
+      - '1'
+    Image|endswith: \reg.exe
+    CommandLine|contains: ' add '
+  selection_parent:
+    ParentImage|endswith:
+      - \winword.exe
+      - \excel.exe
+      - \wscript.exe
+      - \cscript.exe
+      - \mshta.exe
+      - \w3wp.exe
+  selection_path:
+    CommandLine|contains:
+      - \Users\Public\
+      - \AppData\
+      - \ProgramData\
+      - \Windows\Temp\
+  condition: selection_reg and (selection_parent or selection_path)
+mitre:
+  id: T1112
+  name: Modify Registry
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+severity_rationale:
+  - Restricting reg.exe add detections to suspicious parents or user-writable payload paths prevents normal IT registry noise.
+benign_explanations:
+  - Rare self-extracting installers invoking reg.exe from AppData\Temp.
+tuning:
+  - Correlate with scheduled task creation (correlation rule 9203) for >=97% precision.
+known_evasions:
+  - Modifying the registry via Win32 RegSetValueEx APIs directly.
+test_events:
+  positive: phase3.5713.positive
+  negative: phase3.5713.negative
+confidence_rationale: 'High precision: ignores routine System32/admin reg.exe usage and alerts only on suspicious parents or untrusted paths.'

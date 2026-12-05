@@ -13,8 +13,10 @@ volumes into a test VM/container.
 - `fixtures/replay_examples.jsonl` demonstrates one synthetic positive and one
   benign look-alike. It validates software behavior only.
 - `test_case_catalog.json` maps selected ATT&CK techniques to expected sources,
-  event IDs, rule IDs, and required fields. All cases remain planned or
-  fixture-only; none is marked attack-validated.
+  event IDs, rule IDs, and required fields. It includes `planned`,
+  `fixture_only`, and `live_single_run_detected` cases; every case remains
+  `attack_validated=false` because single-run evidence is not independent
+  validation.
 - `tools/replay_jsonl.py` submits normalized, labeled events through the
   standard `/api/events` ingestion endpoint, forces `synthetic=true`, and
   refuses non-loopback URLs. It contains no attack commands and does not run
@@ -169,7 +171,9 @@ keeping fixture tests separate from attack validation.
 Configure `DETECTION_EXPECTED_SOURCES` to the sources actually deployed (the
 `.env.example` value is only a starting point). Supported source IDs are
 `windows-events`, `windows-security`, `windows-sysmon`, `windows-powershell`,
-`windows-system`, `linux-auth`, and `linux-auditd`.
+`windows-system`, `linux-auth`, `linux-auditd`, `ndr-suricata`, `ndr-zeek`,
+`aws-cloudtrail`, `m365-audit`, `yara`, `windows-silketw`, and
+`windows-defender`.
 `DETECTION_SOURCE_STALE_MINUTES` defaults to 15 and accepts 1–1440. Health counts and field completeness use at most the
 most recent 10,000 non-synthetic events from 24 hours; when truncated, a source
 missing from the sample is reported as unverified, not silent. Windows records

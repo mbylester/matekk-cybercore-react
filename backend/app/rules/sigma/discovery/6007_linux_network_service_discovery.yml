@@ -1,0 +1,41 @@
+title: Linux network service scanning command
+id: 690a1d3d-0a40-425a-975d-94dce1adf206
+rule_id: 6007
+description: Detects Linux nmap execution, a common network service discovery utility.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1046/
+falsepositives:
+  - Authorized vulnerability assessment and network inventory.
+tags:
+  - attack.t1046
+  - attack.discovery
+level: high
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection:
+    log|re: 'type=EXECVE.*a0="([^"]*/)?nmap"'
+  condition: selection
+mitre:
+  id: T1046
+  name: Network Service Discovery
+required_fields:
+  - log
+severity_rationale:
+  - Network scanning is directly observable and merits review, but may be authorized.
+benign_explanations:
+  - Approved network discovery, compliance, and vulnerability scanning.
+tuning:
+  - Allowlist approved scanner accounts and correlate target range and scan arguments.
+known_evasions:
+  - Other scanners and renamed binaries are not covered.
+test_events:
+  positive: phase3.6007.positive
+  negative: phase3.6007.negative
+confidence_rationale: 'Medium confidence: nmap execution is explicit in the audit record, but authorized scans are common.'

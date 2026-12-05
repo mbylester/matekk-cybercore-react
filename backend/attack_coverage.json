@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-26",
+  "generated_at": "2026-12-03",
   "attack_version": "14.1",
   "domain": "enterprise-attack",
   "description": "Rule mappings from the live rule catalog. Coverage state also requires referenced tests and configured collector telemetry.",
@@ -59,11 +59,31 @@
       ]
     },
     {
+      "id": 2001,
+      "name": "sudo command executed",
+      "mitre": "T1548.003",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
       "id": 2002,
       "name": "sudo authentication failure",
       "mitre": "T1548.003",
       "source": "linux log",
       "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 3002,
+      "name": "Critical system file changed",
+      "mitre": "T1098",
+      "source": "linux fim",
+      "fields": [
+        "file_path",
+        "change_type",
         "log"
       ]
     },
@@ -307,7 +327,8 @@
       "mitre": "T1003.002",
       "source": "windows process",
       "fields": [
-        "command_line"
+        "EventID",
+        "CommandLine"
       ]
     },
     {
@@ -1267,7 +1288,8 @@
         "SourceIp",
         "DestinationIp",
         "DestinationPort",
-        "Direction"
+        "Direction",
+        "FirewallActionClass"
       ]
     },
     {
@@ -1279,7 +1301,55 @@
         "SourceIp",
         "DestinationIp",
         "DestinationPort",
-        "Direction"
+        "Direction",
+        "FirewallActionClass",
+        "Protocol"
+      ]
+    },
+    {
+      "id": 5211,
+      "name": "Inbound WFP blocked connections to multiple destination ports",
+      "mitre": "T1046",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "SourceIp",
+        "DestinationPort",
+        "DestinationIp",
+        "Protocol"
+      ]
+    },
+    {
+      "id": 5212,
+      "name": "Suricata network scan alert detected",
+      "mitre": "T1046",
+      "source": "generic log",
+      "fields": [
+        "AlertSignature",
+        "SourceIp",
+        "DestinationIp"
+      ]
+    },
+    {
+      "id": 5213,
+      "name": "Repeated web login failures from one client",
+      "mitre": "T1110.001",
+      "source": "generic log",
+      "fields": [
+        "SourceIp",
+        "HTTPStatus"
+      ]
+    },
+    {
+      "id": 5214,
+      "name": "Web request contains SQL injection payload",
+      "mitre": "T1190",
+      "source": "generic log",
+      "fields": [
+        "SourceIp",
+        "HttpRequestBodyNormalized",
+        "URLNormalized",
+        "CookieNormalized"
       ]
     },
     {
@@ -1499,7 +1569,7 @@
     },
     {
       "id": 5604,
-      "name": "Logged-on user session discovery via quser",
+      "name": "Local user and session discovery via whoami or quser",
       "mitre": "T1033",
       "source": "windows process",
       "fields": [
@@ -1532,7 +1602,7 @@
     },
     {
       "id": 5607,
-      "name": "Local privileged group enumeration via net1 localgroup",
+      "name": "Local group enumeration via net or net1 localgroup",
       "mitre": "T1069.001",
       "source": "windows process",
       "fields": [
@@ -4903,7 +4973,7 @@
       "id": 5930,
       "name": "ETW or SilkETW Direct Native Win32/NTAPI Invocation",
       "mitre": "T1106",
-      "source": "generic log",
+      "source": "windows log",
       "fields": [
         "log"
       ]
@@ -4912,7 +4982,7 @@
       "id": 5931,
       "name": "EDR or ETW-TI Local Privilege Escalation Exploitation",
       "mitre": "T1068",
-      "source": "generic log",
+      "source": "windows log",
       "fields": [
         "log"
       ]
@@ -4921,7 +4991,7 @@
       "id": 5932,
       "name": "EDR or Exploit Guard Client Execution Exploitation",
       "mitre": "T1203",
-      "source": "generic log",
+      "source": "windows log",
       "fields": [
         "log"
       ]
@@ -6684,129 +6754,21 @@
         "Image",
         "log"
       ]
-    },
-    {
-      "id": 9231,
-      "name": "External perimeter IP sweep followed by remote service exploit or auth attack",
-      "mitre": "T1210",
-      "source": "correlation",
-      "fields": [
-        "log"
-      ]
-    },
-    {
-      "id": 9231,
-      "name": "External perimeter IP sweep followed by remote service exploit or auth attack",
-      "mitre": "T1590.005",
-      "source": "correlation",
-      "fields": [
-        "log"
-      ]
-    },
-    {
-      "id": 9232,
-      "name": "Lookalike TLS certificate issuance followed by inbound recon phishing link",
-      "mitre": "T1596.003",
-      "source": "correlation",
-      "fields": [
-        "log"
-      ]
-    },
-    {
-      "id": 9232,
-      "name": "Lookalike TLS certificate issuance followed by inbound recon phishing link",
-      "mitre": "T1598.001",
-      "source": "correlation",
-      "fields": [
-        "log"
-      ]
-    },
-    {
-      "id": 9233,
-      "name": "Privileged container deployed followed by container admin exec",
-      "mitre": "T1609",
-      "source": "correlation",
-      "fields": [
-        "log"
-      ]
-    },
-    {
-      "id": 9233,
-      "name": "Privileged container deployed followed by container admin exec",
-      "mitre": "T1610",
-      "source": "correlation",
-      "fields": [
-        "log"
-      ]
-    },
-    {
-      "id": 9234,
-      "name": "Sequential port knocking followed by encrypted C2 channel",
-      "mitre": "T1205.001",
-      "source": "correlation",
-      "fields": [
-        "log"
-      ]
-    },
-    {
-      "id": 9234,
-      "name": "Sequential port knocking followed by encrypted C2 channel",
-      "mitre": "T1573",
-      "source": "correlation",
-      "fields": [
-        "log"
-      ]
-    },
-    {
-      "id": 9235,
-      "name": "Remote data staging followed by fixed-chunk exfiltration",
-      "mitre": "T1030",
-      "source": "correlation",
-      "fields": [
-        "log"
-      ]
-    },
-    {
-      "id": 9235,
-      "name": "Remote data staging followed by fixed-chunk exfiltration",
-      "mitre": "T1074.002",
-      "source": "correlation",
-      "fields": [
-        "log"
-      ]
-    },
-    {
-      "id": 9236,
-      "name": "Drive-by compromise followed by browser session hijacking",
-      "mitre": "T1185",
-      "source": "correlation",
-      "fields": [
-        "log"
-      ]
-    },
-    {
-      "id": 9236,
-      "name": "Drive-by compromise followed by browser session hijacking",
-      "mitre": "T1189",
-      "source": "correlation",
-      "fields": [
-        "log"
-      ]
     }
   ],
   "summary": {
-    "total_rules": 620,
+    "total_rules": 618,
     "unique_techniques": 475,
     "total_techniques": 625,
     "mapped_rules": 618,
-    "unmapped_rules": 2,
+    "unmapped_rules": 0,
     "invalid_mappings": [],
-    "covered": 376,
+    "covered": 398,
     "telemetry_only": 0,
     "neither": 1,
     "claimed_covered": 447,
-    "test_referenced_covered": 376,
-    "validated_covered": 376,
+    "test_referenced_covered": 398,
+    "validated_covered": 398,
     "attack_validated": 0,
     "independently_validated_covered": 0,
     "out_of_scope": 80,
@@ -6814,14 +6776,14 @@
       "neither": 1,
       "telemetry_only": 0,
       "rule_without_test": 0,
-      "partial": 71,
-      "covered": 376,
+      "partial": 49,
+      "covered": 398,
       "telemetry_unassessed": 97,
       "not_applicable": 80
     },
     "by_status": {
-      "fully_covered": 376,
-      "partial": 71,
+      "fully_covered": 398,
+      "partial": 49,
       "rule_only": 0,
       "telemetry_only": 0,
       "test_missing": 0,
@@ -6834,24 +6796,24 @@
         "out_of_scope": 0,
         "in_scope_total": 37,
         "claimed_covered": 32,
-        "validated_covered": 25,
-        "fully_covered_percentage": 67.6
+        "validated_covered": 29,
+        "fully_covered_percentage": 78.4
       },
       "command-and-control": {
         "total": 40,
         "out_of_scope": 0,
         "in_scope_total": 40,
         "claimed_covered": 34,
-        "validated_covered": 23,
-        "fully_covered_percentage": 57.5
+        "validated_covered": 34,
+        "fully_covered_percentage": 85.0
       },
       "credential-access": {
         "total": 64,
         "out_of_scope": 0,
         "in_scope_total": 64,
         "claimed_covered": 56,
-        "validated_covered": 45,
-        "fully_covered_percentage": 70.3
+        "validated_covered": 49,
+        "fully_covered_percentage": 76.6
       },
       "defense-evasion": {
         "total": 191,
@@ -6882,8 +6844,8 @@
         "out_of_scope": 0,
         "in_scope_total": 19,
         "claimed_covered": 16,
-        "validated_covered": 14,
-        "fully_covered_percentage": 73.7
+        "validated_covered": 15,
+        "fully_covered_percentage": 78.9
       },
       "impact": {
         "total": 27,
@@ -6906,24 +6868,24 @@
         "out_of_scope": 0,
         "in_scope_total": 23,
         "claimed_covered": 20,
-        "validated_covered": 17,
-        "fully_covered_percentage": 73.9
+        "validated_covered": 18,
+        "fully_covered_percentage": 78.3
       },
       "persistence": {
         "total": 115,
         "out_of_scope": 0,
         "in_scope_total": 115,
         "claimed_covered": 96,
-        "validated_covered": 79,
-        "fully_covered_percentage": 68.7
+        "validated_covered": 81,
+        "fully_covered_percentage": 70.4
       },
       "privilege-escalation": {
         "total": 104,
         "out_of_scope": 0,
         "in_scope_total": 104,
         "claimed_covered": 86,
-        "validated_covered": 67,
-        "fully_covered_percentage": 64.4
+        "validated_covered": 69,
+        "fully_covered_percentage": 66.3
       },
       "reconnaissance": {
         "total": 44,

@@ -1,0 +1,4808 @@
+{
+  "gaps": {
+    "missing_confidence_rationale": [
+      1001,
+      1002,
+      1003,
+      2001,
+      2002,
+      3002,
+      4001,
+      4002,
+      4003,
+      4004,
+      4101,
+      4102,
+      4201,
+      4202,
+      4301,
+      4302,
+      4303,
+      4304,
+      4305,
+      4306
+    ],
+    "missing_known_evasions": [
+      1001,
+      1002,
+      1003,
+      2001,
+      2002,
+      3002,
+      4001,
+      4002,
+      4003,
+      4004,
+      4101,
+      4102,
+      4201,
+      4202,
+      4301,
+      4302,
+      4303,
+      4304,
+      4305,
+      4306
+    ],
+    "missing_test_events": [
+      1001,
+      1002,
+      1003,
+      2001,
+      2002,
+      3002,
+      4001,
+      4002,
+      4003,
+      4004,
+      4101,
+      4201,
+      4202,
+      4302,
+      4303,
+      4304,
+      4305,
+      4306,
+      5211,
+      5212
+    ],
+    "parent_technique_tags": [
+      {
+        "known_technique": true,
+        "rule_id": 4002,
+        "tag": "attack.t1105"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 4003,
+        "tag": "attack.t1496"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 4101,
+        "tag": "attack.t1059"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 4202,
+        "tag": "attack.t1098"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 4302,
+        "tag": "attack.t1218"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5103,
+        "tag": "attack.t1078"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5104,
+        "tag": "attack.t1078"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5105,
+        "tag": "attack.t1078"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5106,
+        "tag": "attack.t1098"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5109,
+        "tag": "attack.t1047"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5116,
+        "tag": "attack.t1197"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5118,
+        "tag": "attack.t1059"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5136,
+        "tag": "attack.t1018"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5140,
+        "tag": "attack.t1490"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5141,
+        "tag": "attack.t1046"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5146,
+        "tag": "attack.t1040"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5151,
+        "tag": "attack.t1112"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5155,
+        "tag": "attack.t1187"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5156,
+        "tag": "attack.t1649"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5205,
+        "tag": "attack.t1594"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5211,
+        "tag": "attack.t1046"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5212,
+        "tag": "attack.t1046"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5501,
+        "tag": "attack.t1005"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5502,
+        "tag": "attack.t1025"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5503,
+        "tag": "attack.t1039"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5504,
+        "tag": "attack.t1056"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5505,
+        "tag": "attack.t1056"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5506,
+        "tag": "attack.t1056"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5507,
+        "tag": "attack.t1056"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5508,
+        "tag": "attack.t1056"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5509,
+        "tag": "attack.t1074"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5510,
+        "tag": "attack.t1074"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5601,
+        "tag": "attack.t1082"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5602,
+        "tag": "attack.t1083"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5603,
+        "tag": "attack.t1016"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5604,
+        "tag": "attack.t1033"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5605,
+        "tag": "attack.t1049"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5606,
+        "tag": "attack.t1057"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5624,
+        "tag": "attack.t1140"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5628,
+        "tag": "attack.t1220"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5630,
+        "tag": "attack.t1485"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5635,
+        "tag": "attack.t1041"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5636,
+        "tag": "attack.t1020"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5637,
+        "tag": "attack.t1190"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5640,
+        "tag": "attack.t1133"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5646,
+        "tag": "attack.t1129"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5667,
+        "tag": "attack.t1570"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5668,
+        "tag": "attack.t1482"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5670,
+        "tag": "attack.t1572"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5671,
+        "tag": "attack.t1490"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5677,
+        "tag": "attack.t1040"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5680,
+        "tag": "attack.t1187"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5681,
+        "tag": "attack.t1201"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5697,
+        "tag": "attack.t1055"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5698,
+        "tag": "attack.t1055"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5713,
+        "tag": "attack.t1112"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5714,
+        "tag": "attack.t1053"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5715,
+        "tag": "attack.t1021"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5716,
+        "tag": "attack.t1548"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5719,
+        "tag": "attack.t1490"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5723,
+        "tag": "attack.t1047"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5724,
+        "tag": "attack.t1105"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5732,
+        "tag": "attack.t1649"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5742,
+        "tag": "attack.t1611"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5751,
+        "tag": "attack.t1006"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5753,
+        "tag": "attack.t1202"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5754,
+        "tag": "attack.t1127"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5758,
+        "tag": "attack.t1574"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5759,
+        "tag": "attack.t1037"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5760,
+        "tag": "attack.t1136"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5761,
+        "tag": "attack.t1137"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5762,
+        "tag": "attack.t1505"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5763,
+        "tag": "attack.t1543"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5764,
+        "tag": "attack.t1546"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5765,
+        "tag": "attack.t1547"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5767,
+        "tag": "attack.t1014"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5771,
+        "tag": "attack.t1041"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5772,
+        "tag": "attack.t1563"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5774,
+        "tag": "attack.t1529"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5784,
+        "tag": "attack.t1491"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5797,
+        "tag": "attack.t1221"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5798,
+        "tag": "attack.t1003"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5799,
+        "tag": "attack.t1110"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5800,
+        "tag": "attack.t1558"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5801,
+        "tag": "attack.t1595"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5802,
+        "tag": "attack.t1070"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5803,
+        "tag": "attack.t1562"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5804,
+        "tag": "attack.t1564"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5805,
+        "tag": "attack.t1552"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5806,
+        "tag": "attack.t1553"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5807,
+        "tag": "attack.t1556"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5808,
+        "tag": "attack.t1550"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5809,
+        "tag": "attack.t1069"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5810,
+        "tag": "attack.t1204"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5811,
+        "tag": "attack.t1566"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5812,
+        "tag": "attack.t1555"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5813,
+        "tag": "attack.t1216"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5814,
+        "tag": "attack.t1484"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5815,
+        "tag": "attack.t1569"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5828,
+        "tag": "attack.t1222"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5829,
+        "tag": "attack.t1567"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5830,
+        "tag": "attack.t1036"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5831,
+        "tag": "attack.t1559"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5842,
+        "tag": "attack.t1557"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5843,
+        "tag": "attack.t1027"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5844,
+        "tag": "attack.t1518"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5845,
+        "tag": "attack.t1090"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5846,
+        "tag": "attack.t1071"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5847,
+        "tag": "attack.t1048"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5849,
+        "tag": "attack.t1219"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5850,
+        "tag": "attack.t1113"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5851,
+        "tag": "attack.t1217"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5852,
+        "tag": "attack.t1115"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5853,
+        "tag": "attack.t1615"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5855,
+        "tag": "attack.t1098"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5856,
+        "tag": "attack.t1114"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5862,
+        "tag": "attack.t1571"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5867,
+        "tag": "attack.t1056"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5868,
+        "tag": "attack.t1056"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5869,
+        "tag": "attack.t1056"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5870,
+        "tag": "attack.t1056"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5871,
+        "tag": "attack.t1539"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5875,
+        "tag": "attack.t1012"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5876,
+        "tag": "attack.t1176"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5877,
+        "tag": "attack.t1210"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5878,
+        "tag": "attack.t1135"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5879,
+        "tag": "attack.t1654"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5880,
+        "tag": "attack.t1124"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5881,
+        "tag": "attack.t1652"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5882,
+        "tag": "attack.t1120"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5883,
+        "tag": "attack.t1653"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5886,
+        "tag": "attack.t1531"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5888,
+        "tag": "attack.t1080"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5889,
+        "tag": "attack.t1498"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5891,
+        "tag": "attack.t1007"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5892,
+        "tag": "attack.t1119"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5896,
+        "tag": "attack.t1620"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5907,
+        "tag": "attack.t1534"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5909,
+        "tag": "attack.t1102"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5912,
+        "tag": "attack.t1095"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5914,
+        "tag": "attack.t1621"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5916,
+        "tag": "attack.t1530"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5918,
+        "tag": "attack.t1537"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5927,
+        "tag": "attack.t1123"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5928,
+        "tag": "attack.t1125"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5929,
+        "tag": "attack.t1495"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5930,
+        "tag": "attack.t1106"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5931,
+        "tag": "attack.t1068"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 5932,
+        "tag": "attack.t1203"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 6002,
+        "tag": "attack.t1098"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 6003,
+        "tag": "attack.t1098"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 6004,
+        "tag": "attack.t1087"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 6006,
+        "tag": "attack.t1018"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 6007,
+        "tag": "attack.t1046"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 6012,
+        "tag": "attack.t1489"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 6013,
+        "tag": "attack.t1490"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 6015,
+        "tag": "attack.t1059"
+      },
+      {
+        "known_technique": true,
+        "rule_id": 6016,
+        "tag": "attack.t1078"
+      }
+    ],
+    "tactic_conflicts": [
+      {
+        "rule_id": 5211,
+        "tags": [
+          "attack.reconnaissance",
+          "attack.discovery"
+        ]
+      },
+      {
+        "rule_id": 5212,
+        "tags": [
+          "attack.reconnaissance",
+          "attack.discovery"
+        ]
+      }
+    ]
+  },
+  "generated_by": "backend/tools/migrate/phase2_schema_normalization.py",
+  "stats": {
+    "changes": {
+      "1001": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": true,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "1002": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": true,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "1003": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": true,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "2001": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": true,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "2002": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": true,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "3002": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": true,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "4001": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": true,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "4002": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": true,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "4003": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": true,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "4004": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": true,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "4101": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": true,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "4102": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": true,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "4201": {
+        "key_order": true,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": true,
+        "tags_after": [
+          "attack.t1136.001",
+          "attack.persistence"
+        ],
+        "tags_before": [
+          "attack.persistence",
+          "attack.t1136.001"
+        ]
+      },
+      "4202": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": true,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "4301": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": true,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "4302": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": true,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "4303": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": true,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "4304": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": true,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "4305": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": true,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "4306": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": true,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5009": {
+        "key_order": true,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": true,
+        "tags_after": [
+          "attack.t1003.002",
+          "attack.credential_access"
+        ],
+        "tags_before": [
+          "attack.credential-access",
+          "attack.t1003.002",
+          "attack.credential_access"
+        ]
+      },
+      "5101": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5102": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5103": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5104": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5105": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5106": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5107": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5108": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5109": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5110": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5111": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5112": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5113": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5114": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5115": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5116": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5117": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5118": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5119": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5120": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5121": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5122": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5123": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5124": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5125": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5126": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5127": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5128": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5129": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5130": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5131": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5132": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5133": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5134": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5135": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5136": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5137": {
+        "key_order": false,
+        "mitre_name_after": "Domain Groups",
+        "mitre_name_before": "Permission Groups Discovery: Domain Groups",
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5138": {
+        "key_order": true,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5139": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5140": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5141": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5142": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5143": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5144": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5145": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5146": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5147": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5148": {
+        "key_order": true,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5149": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5150": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5151": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5152": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5153": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5154": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5155": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5156": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5157": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5158": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5159": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5160": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5161": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5162": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5163": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5164": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5165": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5166": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5167": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5168": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5169": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5170": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5171": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5172": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5173": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5201": {
+        "key_order": true,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5202": {
+        "key_order": true,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5203": {
+        "key_order": true,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5204": {
+        "key_order": true,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5205": {
+        "key_order": true,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5206": {
+        "key_order": true,
+        "mitre_name_after": "Software",
+        "mitre_name_before": "Gather Victim Host Information: Software",
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5207": {
+        "key_order": true,
+        "mitre_name_after": "Employee Names",
+        "mitre_name_before": "Gather Victim Identity Information: Employee Names",
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5208": {
+        "key_order": true,
+        "mitre_name_after": "Determine Physical Locations",
+        "mitre_name_before": "Gather Victim Org Information: Physical Locations",
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5209": {
+        "key_order": true,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5210": {
+        "key_order": true,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5211": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5212": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5301": {
+        "key_order": true,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5302": {
+        "key_order": true,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5501": {
+        "key_order": true,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5502": {
+        "key_order": true,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5503": {
+        "key_order": true,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5504": {
+        "key_order": true,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5505": {
+        "key_order": true,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5506": {
+        "key_order": true,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5507": {
+        "key_order": true,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5508": {
+        "key_order": true,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5509": {
+        "key_order": true,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5510": {
+        "key_order": true,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5601": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5602": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5603": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5604": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5605": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5606": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5607": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5608": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5609": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5610": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5611": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5612": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5613": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5614": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5615": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5616": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5617": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5618": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5619": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5620": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5621": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5622": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5623": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5624": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5625": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5626": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5627": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5628": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5629": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5630": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5631": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5632": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5633": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5634": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5635": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5636": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5637": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5638": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5639": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5640": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5641": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5642": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5643": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5644": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5645": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5646": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5647": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5648": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5649": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5650": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5651": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5652": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5653": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5654": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5655": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5656": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5657": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5658": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5659": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5660": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5661": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5662": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5663": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5664": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5665": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5666": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5667": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5668": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5669": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5670": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5671": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5672": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5673": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5674": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5675": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5676": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5677": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5678": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5679": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5680": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5681": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5682": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5683": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5684": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5685": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5686": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5687": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5688": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5689": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5690": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5691": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5692": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5693": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5694": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5695": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5696": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5697": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5698": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5699": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5700": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5701": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5702": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5703": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5704": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5705": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5706": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5707": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5708": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5709": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5710": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5711": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5712": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5713": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5714": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5715": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5716": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5717": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5718": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5719": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5720": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5721": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5722": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5723": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5724": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5725": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5726": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5727": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5728": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5729": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5730": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5731": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5732": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5733": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5734": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5735": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5736": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5737": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5738": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5739": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5740": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5741": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5742": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5743": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5744": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5745": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5746": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5747": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5748": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5749": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5750": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5751": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5752": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5753": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5754": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5755": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5756": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5757": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5758": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5759": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5760": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5761": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5762": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5763": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5764": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5765": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5766": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5767": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5768": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5769": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5770": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5771": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5772": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5773": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5774": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5775": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5776": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5777": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5778": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5779": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5780": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5781": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5782": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5783": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5784": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5785": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5786": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5787": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5788": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5789": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5790": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5791": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5792": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5793": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5794": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5795": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5796": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5797": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5798": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5799": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5800": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5801": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5802": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5803": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5804": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5805": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5806": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5807": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5808": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5809": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5810": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5811": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5812": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5813": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5814": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5815": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5816": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5817": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5818": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5819": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5820": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5821": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5822": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5823": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5824": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5825": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5826": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5827": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5828": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5829": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5830": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5831": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5832": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5833": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5834": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5835": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5836": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5837": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5838": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5839": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5840": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5841": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5842": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5843": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5844": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5845": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5846": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5847": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5848": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5849": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5850": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5851": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5852": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5853": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5854": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5855": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5856": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5857": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5858": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5859": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5860": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5861": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5862": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5863": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5864": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5865": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5866": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5867": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5868": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5869": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5870": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5871": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5872": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5873": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5874": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5875": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5876": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5877": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5878": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5879": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5880": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5881": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5882": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5883": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5884": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5885": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5886": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5887": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5888": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5889": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5890": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5891": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5892": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5893": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5894": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5895": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5896": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5897": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5898": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5899": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5900": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5901": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5902": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5903": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5904": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5905": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5906": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5907": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5908": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5909": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5910": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5911": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5912": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5913": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5914": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5915": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5916": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5917": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5918": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5919": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5920": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5921": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5922": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5923": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5924": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5925": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5926": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5927": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5928": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5929": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5930": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5931": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "5932": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "6001": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "6002": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "6003": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "6004": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "6005": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "6006": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "6007": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "6008": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "6009": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "6010": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "6011": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "6012": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "6013": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "6014": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "6015": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "6016": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "6017": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "6018": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "6019": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "6020": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "6021": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "6022": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      },
+      "6023": {
+        "key_order": false,
+        "mitre_name_after": null,
+        "mitre_name_before": null,
+        "severity_rationale_wrapped": false,
+        "tags_after": null,
+        "tags_before": null
+      }
+    },
+    "files_rewritten": 46,
+    "key_order_normalized": 26,
+    "line_endings_normalized": [
+      1001,
+      1002,
+      1003,
+      2001,
+      2002,
+      3002,
+      4001,
+      4002,
+      4003,
+      4004,
+      4101,
+      4102,
+      4201,
+      4202,
+      4301,
+      4302,
+      4303,
+      4304,
+      4305,
+      4306,
+      5009,
+      5137,
+      5138,
+      5148,
+      5201,
+      5202,
+      5203,
+      5204,
+      5205,
+      5206,
+      5207,
+      5208,
+      5209,
+      5210,
+      5301,
+      5302,
+      5501,
+      5502,
+      5503,
+      5504,
+      5505,
+      5506,
+      5507,
+      5508,
+      5509,
+      5510
+    ],
+    "loaded": 473,
+    "mitre_names_updated": [
+      {
+        "after": "Domain Groups",
+        "before": "Permission Groups Discovery: Domain Groups",
+        "rule_id": 5137,
+        "technique": "T1069.002"
+      },
+      {
+        "after": "Software",
+        "before": "Gather Victim Host Information: Software",
+        "rule_id": 5206,
+        "technique": "T1592.002"
+      },
+      {
+        "after": "Employee Names",
+        "before": "Gather Victim Identity Information: Employee Names",
+        "rule_id": 5207,
+        "technique": "T1589.003"
+      },
+      {
+        "after": "Determine Physical Locations",
+        "before": "Gather Victim Org Information: Physical Locations",
+        "rule_id": 5208,
+        "technique": "T1591.001"
+      }
+    ],
+    "protected_fingerprints_unchanged": true,
+    "rules": 473,
+    "severity_rationale_wrapped": [
+      1001,
+      1002,
+      1003,
+      2001,
+      2002,
+      3002,
+      4001,
+      4002,
+      4003,
+      4004,
+      4101,
+      4102,
+      4201,
+      4202,
+      4301,
+      4302,
+      4303,
+      4304,
+      4305,
+      4306,
+      5009
+    ],
+    "tags_normalized": [
+      {
+        "after": [
+          "attack.t1136.001",
+          "attack.persistence"
+        ],
+        "before": [
+          "attack.persistence",
+          "attack.t1136.001"
+        ],
+        "rule_id": 4201
+      },
+      {
+        "after": [
+          "attack.t1003.002",
+          "attack.credential_access"
+        ],
+        "before": [
+          "attack.credential-access",
+          "attack.t1003.002",
+          "attack.credential_access"
+        ],
+        "rule_id": 5009
+      }
+    ]
+  },
+  "version": 1
+}

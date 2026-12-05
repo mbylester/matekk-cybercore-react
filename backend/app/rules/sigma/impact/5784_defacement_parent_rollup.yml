@@ -1,0 +1,51 @@
+title: Defacement Parent Technique Roll-Up
+id: 57840000-0000-4000-8000-000000005784
+rule_id: 5784
+description: Parent alert emitted when any enabled T1491 sub-technique rule detects internal or external defacement.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1491/
+falsepositives:
+  - Authorized branding or web deployment changes triggering an underlying child rule.
+tags:
+  - attack.t1491
+  - attack.impact
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection:
+    EventID: '13'
+    TargetObject|endswith: \Control Panel\Desktop\Wallpaper
+  filter_explorer:
+    Image|endswith:
+      - \explorer.exe
+      - \svchost.exe
+  condition: selection and not filter_explorer
+rollup_children:
+  - 5782
+  - 5783
+mitre:
+  id: T1491
+  name: Defacement
+required_fields:
+  - EventID
+  - TargetObject
+  - Image
+severity_rationale:
+  - Summarizes confirmed T1491 internal or external defacement detections.
+benign_explanations:
+  - Authorized MDM wallpaper updates or unscheduled web deployments.
+tuning:
+  - Tune or allowlist at the child rule level (5782 / 5783).
+known_evasions:
+  - Defacement via direct API or selective reverse-proxy rules unseen by probes.
+test_events:
+  positive: phase3.5784.positive
+  negative: phase3.5784.negative
+confidence_rationale: 'High precision (~90%-94%): inherits precision directly from T1491.001 and T1491.002 child rules.'

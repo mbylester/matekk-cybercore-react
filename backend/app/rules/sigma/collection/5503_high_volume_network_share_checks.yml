@@ -9,8 +9,11 @@ confidence: low
 references:
   - https://attack.mitre.org/techniques/T1039/
   - https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-5145
+falsepositives:
+  - High-volume file servers and approved backup or synchronization jobs.
 tags:
   - attack.t1039
+  - attack.collection
 level: medium
 logsource:
   product: windows
@@ -39,8 +42,6 @@ severity_rationale:
   - A burst of detailed share checks can indicate file-share discovery or collection; event 5145 alone does not identify a process or prove data transfer.
 benign_explanations:
   - Backup, indexing, antivirus, file synchronization, document management, and RMM tools may enumerate shares.
-falsepositives:
-  - High-volume file servers and approved backup or synchronization jobs.
 tuning:
   - Enable Audit Detailed File Share success; baseline per account, source address, server role, and share. Join event 5145 with endpoint process telemetry where available.
 known_evasions:

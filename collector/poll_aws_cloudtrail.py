@@ -16,6 +16,8 @@ import time
 import urllib.request
 from pathlib import Path
 
+from state_store import load_state, save_state
+
 SAMPLE_EVENTS = [
     {
         "eventSource": "cloudtrail.amazonaws.com",
@@ -89,9 +91,9 @@ def _to_cybercore_event(record: dict) -> dict:
         f"raw={json.dumps(record, separators=(',', ':'))}"
     )
     return {
-        "timestamp": time.time(),
+        "timestamp": record.get("eventTime") or time.time(),
         "source": "log",
-        "source_type": "firewall",
+        "source_type": "aws_cloudtrail",
         "platform": "generic",
         "channel": "aws-cloudtrail",
         "hostname": "aws-cloudtrail",
@@ -121,24 +123,44 @@ def _post_to_cybercore(events: list[dict], host: str, port: str, api_key: str) -
         print(f"Shipped {len(events)} AWS CloudTrail events -> HTTP {resp.status}")
 
 
-def _fetch_s3_cloudtrail(bucket: str, prefix: str, max_objects: int) -> list[dict]:
+def _fetch_s3_cloudtrail(
+    bucket: str, prefix: str, max_objects: int, start_after: str = ""
+) -> tuple[list[dict], str]:
     try:
         import boto3  # type: ignore
     except ImportError as exc:
         raise SystemExit("boto3 is required for live S3 CloudTrail polling (or run with --sample).") from exc
 
     s3 = boto3.client("s3", region_name=os.getenv("AWS_REGION", "us-east-1"))
-    resp = s3.list_objects_v2(Bucket=bucket, Prefix=prefix, MaxKeys=max_objects)
     records: list[dict] = []
-    for obj in resp.get("Contents", []):
-        key = obj["Key"]
-        if not key.endswith(".json.gz") and not key.endswith(".json"):
-            continue
-        body = s3.get_object(Bucket=bucket, Key=key)["Body"].read()
-        raw = gzip.decompress(body) if key.endswith(".gz") else body
-        parsed = json.loads(raw.decode("utf-8"))
-        records.extend(parsed.get("Records", []))
-    return records
+    last_key = start_after
+    continuation_token = None
+    listed = 0
+    while listed < max_objects:
+        request = {
+            "Bucket": bucket,
+            "Prefix": prefix,
+            "MaxKeys": max_objects - listed,
+        }
+        if continuation_token:
+            request["ContinuationToken"] = continuation_token
+        elif last_key:
+            request["StartAfter"] = last_key
+        resp = s3.list_objects_v2(**request)
+        for obj in resp.get("Contents", []):
+            key = obj["Key"]
+            last_key = max(last_key, key)
+            listed += 1
+            if not key.endswith(".json.gz") and not key.endswith(".json"):
+                continue
+            body = s3.get_object(Bucket=bucket, Key=key)["Body"].read()
+            raw = gzip.decompress(body) if key.endswith(".gz") else body
+            parsed = json.loads(raw.decode("utf-8"))
+            records.extend(parsed.get("Records", []))
+        if not resp.get("IsTruncated") or not resp.get("NextContinuationToken"):
+            break
+        continuation_token = resp["NextContinuationToken"]
+    return records, last_key
 
 
 def main() -> None:
@@ -146,7 +168,11 @@ def main() -> None:
     parser.add_argument("--sample", action="store_true", help="Replay built-in sample CloudTrail events")
     parser.add_argument("--prefix", default="AWSLogs/", help="S3 key prefix for CloudTrail logs")
     parser.add_argument("--max-objects", type=int, default=20, help="Max S3 objects to read per poll")
+    parser.add_argument("--state-file", type=Path, help="Durable S3 checkpoint path")
     args = parser.parse_args()
+
+    if args.max_objects < 1:
+        parser.error("--max-objects must be positive")
 
     _load_dotenv_into_env()
     siem_host = os.getenv("SIEM_HOST", "127.0.0.1")
@@ -163,8 +189,22 @@ def main() -> None:
     if not bucket:
         raise SystemExit("Set AWS_CLOUDTRAIL_BUCKET in backend/.env (or run with --sample).")
 
-    records = _fetch_s3_cloudtrail(bucket, args.prefix, args.max_objects)
+    state_path = args.state_file or Path(
+        os.getenv(
+            "AWS_CLOUDTRAIL_STATE_FILE",
+            Path(__file__).resolve().parent / "data" / "aws-cloudtrail-state.json",
+        )
+    )
+    state = load_state(state_path)
+    last_key = state.get("last_key", "")
+    if not isinstance(last_key, str):
+        raise RuntimeError(f"{state_path}: last_key must be a string")
+
+    records, last_key = _fetch_s3_cloudtrail(
+        bucket, args.prefix, args.max_objects, start_after=last_key
+    )
     _post_to_cybercore([_to_cybercore_event(r) for r in records], siem_host, siem_port, siem_key)
+    save_state(state_path, {**state, "last_key": last_key})
 
 
 if __name__ == "__main__":

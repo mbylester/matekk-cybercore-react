@@ -12,6 +12,7 @@ falsepositives:
   - Broken links, browser extensions, crawlers, and authorized content discovery.
 tags:
   - attack.t1595.003
+  - attack.reconnaissance
 level: medium
 logsource:
   product: generic
@@ -40,7 +41,7 @@ tuning:
   - Requires normalized web access events with source_type web_server and fields SourceIp and HTTPStatus.
 known_evasions:
   - Scans that avoid 404 responses or distribute requests across source addresses may not reach the threshold.
-confidence_rationale: Medium confidence because a 404 burst is a behavioral signal and does not prove a wordlist was used.
 test_events:
   positive: recon.5202.positive
   negative: recon.5202.negative
+confidence_rationale: Medium confidence because a 404 burst is a behavioral signal and does not prove a wordlist was used.

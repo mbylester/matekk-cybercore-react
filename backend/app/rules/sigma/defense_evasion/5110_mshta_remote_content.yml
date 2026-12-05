@@ -1,0 +1,45 @@
+title: MSHTA launches remote or script content
+id: d398cea6-5abc-5010-b0f8-69ad0c0b559e
+rule_id: 5110
+description: Detects MSHTA command lines referencing script execution or remote content.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1218.005/
+falsepositives:
+  - Legacy line-of-business HTA applications.
+tags:
+  - attack.t1218.005
+  - attack.defense_evasion
+level: high
+logsource:
+  product: windows
+  service: security
+  category: process_creation
+detection:
+  selection:
+    EventID: '4688'
+    Image|endswith: mshta.exe
+    CommandLine|contains: 'javascript:'
+  condition: selection
+mitre:
+  id: T1218.005
+  name: Mshta
+required_fields:
+  - CommandLine
+  - EventID
+  - Image
+severity_rationale:
+  - MSHTA script execution is unusual on most endpoints and merits review.
+benign_explanations:
+  - Legacy line-of-business HTA applications.
+tuning:
+  - Inspect command line, parent, signer, and URL; allowlist approved HTA deployments.
+known_evasions:
+  - Renamed binaries, alternate script schemes, and non-process execution paths may evade.
+test_events:
+  positive: phase3.5110.positive
+  negative: phase3.5110.negative
+confidence_rationale: 'Medium confidence: mshta launches remote or script content is directly observable, but legitimate use and missing corroboration prevent treating a match as proof of malicious activity.'

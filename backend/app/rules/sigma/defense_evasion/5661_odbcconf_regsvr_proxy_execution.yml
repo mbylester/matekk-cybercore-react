@@ -1,0 +1,52 @@
+title: Odbcconf REGSVR or RSP DLL proxy execution
+id: 56610000-0000-4000-8000-000000005661
+rule_id: 5661
+description: Detects odbcconf.exe executing a DLL via the REGSVR action or loading a response file (-f) to bypass application control.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1218/008/
+falsepositives:
+  - Legacy database driver installer registering ODBC drivers.
+tags:
+  - attack.t1218.008
+  - attack.defense_evasion
+level: high
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection_img:
+    EventID:
+      - '4688'
+      - '1'
+    Image|endswith: \odbcconf.exe
+  selection_arg:
+    CommandLine|contains:
+      - regsvr
+      - ' -f '
+  condition: selection_img and selection_arg
+mitre:
+  id: T1218.008
+  name: Odbcconf
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+severity_rationale:
+  - Odbcconf.exe /a {REGSVR payload.dll} or -f file.rsp executes arbitrary DLL exports under a signed Microsoft binary.
+benign_explanations:
+  - Legacy SQL/ODBC driver setup.
+tuning:
+  - Verify DLL path and parent process.
+known_evasions:
+  - Renamed odbcconf.exe binary.
+test_events:
+  positive: phase3.5661.positive
+  negative: phase3.5661.negative
+confidence_rationale: 'High confidence: odbcconf.exe with regsvr or -f is a classic LOLBin proxy execution vector.'

@@ -1,0 +1,46 @@
+title: Print Processor DLL registry persistence
+id: 56870000-0000-4000-8000-000000005687
+rule_id: 5687
+description: Detects Sysmon EventID 13 registry modifications registering a Print Processor Driver DLL, which spoolsv.exe loads as SYSTEM.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1547/012/
+falsepositives:
+  - Authorized vendor printer driver installations.
+tags:
+  - attack.t1547.012
+  - attack.persistence
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection_env:
+    EventID: '13'
+    TargetObject|contains: \Control\Print\Environments\
+    TargetObject|endswith: \Driver
+  selection_proc:
+    TargetObject|contains: \Print Processors\
+  condition: selection_env and selection_proc
+mitre:
+  id: T1547.012
+  name: Print Processors
+required_fields:
+  - EventID
+  - TargetObject
+severity_rationale:
+  - Print processor DLLs execute inside spoolsv.exe as SYSTEM on service start.
+benign_explanations:
+  - Legitimate printer driver deployment.
+tuning:
+  - Baseline standard vendor print processor names such as winprint.
+known_evasions:
+  - Registering a Port Monitor DLL instead.
+test_events:
+  positive: phase3.5687.positive
+  negative: phase3.5687.negative
+confidence_rationale: 'High confidence: non-standard Print Processor Driver registrations are rare.'

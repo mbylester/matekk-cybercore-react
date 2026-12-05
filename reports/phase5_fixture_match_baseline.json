@@ -1,0 +1,4576 @@
+{
+  "fixture_ids": [
+    "collection.5501.negative",
+    "collection.5501.positive",
+    "collection.5502.negative",
+    "collection.5502.positive",
+    "collection.5503.negative",
+    "collection.5503.positive",
+    "collection.5504.negative",
+    "collection.5504.positive",
+    "collection.5505.negative",
+    "collection.5505.positive",
+    "collection.5506.negative",
+    "collection.5506.positive",
+    "collection.5507.negative",
+    "collection.5507.positive",
+    "collection.5508.negative",
+    "collection.5508.positive",
+    "collection.5509.negative",
+    "collection.5509.positive",
+    "collection.5510.negative",
+    "collection.5510.positive",
+    "phase3.3002.negative",
+    "phase3.3002.positive",
+    "phase3.4102.negative",
+    "phase3.4102.positive",
+    "phase3.4301.negative",
+    "phase3.4301.positive",
+    "phase3.5009.negative",
+    "phase3.5009.positive",
+    "phase3.5101.negative",
+    "phase3.5101.positive",
+    "phase3.5102.negative",
+    "phase3.5102.positive",
+    "phase3.5103.negative",
+    "phase3.5103.positive",
+    "phase3.5104.negative",
+    "phase3.5104.positive",
+    "phase3.5105.negative",
+    "phase3.5105.positive",
+    "phase3.5106.negative",
+    "phase3.5106.positive",
+    "phase3.5107.negative",
+    "phase3.5107.positive",
+    "phase3.5108.negative",
+    "phase3.5108.positive",
+    "phase3.5109.negative",
+    "phase3.5109.positive",
+    "phase3.5110.negative",
+    "phase3.5110.positive",
+    "phase3.5111.negative",
+    "phase3.5111.positive",
+    "phase3.5112.negative",
+    "phase3.5112.positive",
+    "phase3.5113.negative",
+    "phase3.5113.positive",
+    "phase3.5114.negative",
+    "phase3.5114.positive",
+    "phase3.5115.negative",
+    "phase3.5115.positive",
+    "phase3.5116.negative",
+    "phase3.5116.positive",
+    "phase3.5117.negative",
+    "phase3.5117.positive",
+    "phase3.5118.negative",
+    "phase3.5118.positive",
+    "phase3.5119.negative",
+    "phase3.5119.positive",
+    "phase3.5120.negative",
+    "phase3.5120.positive",
+    "phase3.5121.negative",
+    "phase3.5121.positive",
+    "phase3.5122.negative",
+    "phase3.5122.positive",
+    "phase3.5123.negative",
+    "phase3.5123.positive",
+    "phase3.5124.negative",
+    "phase3.5124.positive",
+    "phase3.5125.negative",
+    "phase3.5125.positive",
+    "phase3.5126.negative",
+    "phase3.5126.positive",
+    "phase3.5127.negative",
+    "phase3.5127.positive",
+    "phase3.5128.negative",
+    "phase3.5128.positive",
+    "phase3.5129.negative",
+    "phase3.5129.positive",
+    "phase3.5130.negative",
+    "phase3.5130.positive",
+    "phase3.5131.negative",
+    "phase3.5131.positive",
+    "phase3.5132.negative",
+    "phase3.5132.positive",
+    "phase3.5133.negative",
+    "phase3.5133.positive",
+    "phase3.5134.negative",
+    "phase3.5134.positive",
+    "phase3.5135.negative",
+    "phase3.5135.positive",
+    "phase3.5136.negative",
+    "phase3.5136.positive",
+    "phase3.5137.negative",
+    "phase3.5137.positive",
+    "phase3.5138.negative",
+    "phase3.5138.positive",
+    "phase3.5139.negative",
+    "phase3.5139.positive",
+    "phase3.5140.negative",
+    "phase3.5140.positive",
+    "phase3.5141.negative",
+    "phase3.5141.positive",
+    "phase3.5142.negative",
+    "phase3.5142.positive",
+    "phase3.5143.negative",
+    "phase3.5143.positive",
+    "phase3.5144.negative",
+    "phase3.5144.positive",
+    "phase3.5145.negative",
+    "phase3.5145.positive",
+    "phase3.5146.negative",
+    "phase3.5146.positive",
+    "phase3.5147.negative",
+    "phase3.5147.positive",
+    "phase3.5148.negative",
+    "phase3.5148.positive",
+    "phase3.5149.negative",
+    "phase3.5149.positive",
+    "phase3.5150.negative",
+    "phase3.5150.positive",
+    "phase3.5151.negative",
+    "phase3.5151.positive",
+    "phase3.5152.negative",
+    "phase3.5152.positive",
+    "phase3.5153.negative",
+    "phase3.5153.positive",
+    "phase3.5154.negative",
+    "phase3.5154.positive",
+    "phase3.5155.negative",
+    "phase3.5155.positive",
+    "phase3.5156.negative",
+    "phase3.5156.positive",
+    "phase3.5211.negative",
+    "phase3.5211.positive",
+    "phase3.5212.negative",
+    "phase3.5212.positive",
+    "phase3.5301.negative",
+    "phase3.5301.positive",
+    "phase3.5302.negative",
+    "phase3.5302.positive",
+    "phase3.5601.negative",
+    "phase3.5601.positive",
+    "phase3.5602.negative",
+    "phase3.5602.positive",
+    "phase3.5603.negative",
+    "phase3.5603.positive",
+    "phase3.5604.negative",
+    "phase3.5604.positive",
+    "phase3.5605.negative",
+    "phase3.5605.positive",
+    "phase3.5606.negative",
+    "phase3.5606.positive",
+    "phase3.5607.negative",
+    "phase3.5607.positive",
+    "phase3.5608.negative",
+    "phase3.5608.positive",
+    "phase3.5609.negative",
+    "phase3.5609.positive",
+    "phase3.5610.negative",
+    "phase3.5610.positive",
+    "phase3.5611.negative",
+    "phase3.5611.positive",
+    "phase3.5612.negative",
+    "phase3.5612.positive",
+    "phase3.5613.negative",
+    "phase3.5613.positive",
+    "phase3.5614.negative",
+    "phase3.5614.positive",
+    "phase3.5615.negative",
+    "phase3.5615.positive",
+    "phase3.5616.negative",
+    "phase3.5616.positive",
+    "phase3.5617.negative",
+    "phase3.5617.positive",
+    "phase3.5618.negative",
+    "phase3.5618.positive",
+    "phase3.5619.negative",
+    "phase3.5619.positive",
+    "phase3.5620.negative",
+    "phase3.5620.positive",
+    "phase3.5621.negative",
+    "phase3.5621.positive",
+    "phase3.5622.negative",
+    "phase3.5622.positive",
+    "phase3.5623.negative",
+    "phase3.5623.positive",
+    "phase3.5624.negative",
+    "phase3.5624.positive",
+    "phase3.5625.negative",
+    "phase3.5625.positive",
+    "phase3.5626.negative",
+    "phase3.5626.positive",
+    "phase3.5627.negative",
+    "phase3.5627.positive",
+    "phase3.5628.negative",
+    "phase3.5628.positive",
+    "phase3.5629.negative",
+    "phase3.5629.positive",
+    "phase3.5630.negative",
+    "phase3.5630.positive",
+    "phase3.5631.negative",
+    "phase3.5631.positive",
+    "phase3.5632.negative",
+    "phase3.5632.positive",
+    "phase3.5633.negative",
+    "phase3.5633.positive",
+    "phase3.5634.negative",
+    "phase3.5634.positive",
+    "phase3.5635.negative",
+    "phase3.5635.positive",
+    "phase3.5636.negative",
+    "phase3.5636.positive",
+    "phase3.5637.negative",
+    "phase3.5637.positive",
+    "phase3.5638.negative",
+    "phase3.5638.positive",
+    "phase3.5639.negative",
+    "phase3.5639.positive",
+    "phase3.5640.negative",
+    "phase3.5640.positive",
+    "phase3.5641.negative",
+    "phase3.5641.positive",
+    "phase3.5642.negative",
+    "phase3.5642.positive",
+    "phase3.5643.negative",
+    "phase3.5643.positive",
+    "phase3.5644.negative",
+    "phase3.5644.positive",
+    "phase3.5645.negative",
+    "phase3.5645.positive",
+    "phase3.5646.negative",
+    "phase3.5646.positive",
+    "phase3.5647.negative",
+    "phase3.5647.positive",
+    "phase3.5648.negative",
+    "phase3.5648.positive",
+    "phase3.5649.negative",
+    "phase3.5649.positive",
+    "phase3.5650.negative",
+    "phase3.5650.positive",
+    "phase3.5651.negative",
+    "phase3.5651.positive",
+    "phase3.5652.negative",
+    "phase3.5652.positive",
+    "phase3.5653.negative",
+    "phase3.5653.positive",
+    "phase3.5654.negative",
+    "phase3.5654.positive",
+    "phase3.5655.negative",
+    "phase3.5655.positive",
+    "phase3.5656.negative",
+    "phase3.5656.positive",
+    "phase3.5657.negative",
+    "phase3.5657.positive",
+    "phase3.5658.negative",
+    "phase3.5658.positive",
+    "phase3.5659.negative",
+    "phase3.5659.positive",
+    "phase3.5660.negative",
+    "phase3.5660.positive",
+    "phase3.5661.negative",
+    "phase3.5661.positive",
+    "phase3.5662.negative",
+    "phase3.5662.positive",
+    "phase3.5663.negative",
+    "phase3.5663.positive",
+    "phase3.5664.negative",
+    "phase3.5664.positive",
+    "phase3.5665.negative",
+    "phase3.5665.positive",
+    "phase3.5666.negative",
+    "phase3.5666.positive",
+    "phase3.5667.negative",
+    "phase3.5667.positive",
+    "phase3.5668.negative",
+    "phase3.5668.positive",
+    "phase3.5669.negative",
+    "phase3.5669.positive",
+    "phase3.5670.negative",
+    "phase3.5670.positive",
+    "phase3.5671.negative",
+    "phase3.5671.positive",
+    "phase3.5672.negative",
+    "phase3.5672.positive",
+    "phase3.5673.negative",
+    "phase3.5673.positive",
+    "phase3.5674.negative",
+    "phase3.5674.positive",
+    "phase3.5675.negative",
+    "phase3.5675.positive",
+    "phase3.5676.negative",
+    "phase3.5676.positive",
+    "phase3.5677.negative",
+    "phase3.5677.positive",
+    "phase3.5678.negative",
+    "phase3.5678.positive",
+    "phase3.5679.negative",
+    "phase3.5679.positive",
+    "phase3.5680.negative",
+    "phase3.5680.positive",
+    "phase3.5681.negative",
+    "phase3.5681.positive",
+    "phase3.5682.negative",
+    "phase3.5682.positive",
+    "phase3.5683.negative",
+    "phase3.5683.positive",
+    "phase3.5684.negative",
+    "phase3.5684.positive",
+    "phase3.5685.negative",
+    "phase3.5685.positive",
+    "phase3.5686.negative",
+    "phase3.5686.positive",
+    "phase3.5687.negative",
+    "phase3.5687.positive",
+    "phase3.5688.negative",
+    "phase3.5688.positive",
+    "phase3.5689.negative",
+    "phase3.5689.positive",
+    "phase3.5690.negative",
+    "phase3.5690.positive",
+    "phase3.5691.negative",
+    "phase3.5691.positive",
+    "phase3.5692.negative",
+    "phase3.5692.positive",
+    "phase3.5693.negative",
+    "phase3.5693.positive",
+    "phase3.5694.negative",
+    "phase3.5694.positive",
+    "phase3.5695.negative",
+    "phase3.5695.positive",
+    "phase3.5696.negative",
+    "phase3.5696.positive",
+    "phase3.5697.negative",
+    "phase3.5697.positive",
+    "phase3.5698.negative",
+    "phase3.5698.positive",
+    "phase3.5699.negative",
+    "phase3.5699.positive",
+    "phase3.5700.negative",
+    "phase3.5700.positive",
+    "phase3.5701.negative",
+    "phase3.5701.positive",
+    "phase3.5702.negative",
+    "phase3.5702.positive",
+    "phase3.5703.negative",
+    "phase3.5703.positive",
+    "phase3.5704.negative",
+    "phase3.5704.positive",
+    "phase3.5705.negative",
+    "phase3.5705.positive",
+    "phase3.5706.negative",
+    "phase3.5706.positive",
+    "phase3.5707.negative",
+    "phase3.5707.positive",
+    "phase3.5708.negative",
+    "phase3.5708.positive",
+    "phase3.5709.negative",
+    "phase3.5709.positive",
+    "phase3.5710.negative",
+    "phase3.5710.positive",
+    "phase3.5711.negative",
+    "phase3.5711.positive",
+    "phase3.5712.negative",
+    "phase3.5712.positive",
+    "phase3.5713.negative",
+    "phase3.5713.positive",
+    "phase3.5714.negative",
+    "phase3.5714.positive",
+    "phase3.5715.negative",
+    "phase3.5715.positive",
+    "phase3.5716.negative",
+    "phase3.5716.positive",
+    "phase3.5717.negative",
+    "phase3.5717.positive",
+    "phase3.5718.negative",
+    "phase3.5718.positive",
+    "phase3.5719.negative",
+    "phase3.5719.positive",
+    "phase3.5720.negative",
+    "phase3.5720.positive",
+    "phase3.5721.negative",
+    "phase3.5721.positive",
+    "phase3.5722.negative",
+    "phase3.5722.positive",
+    "phase3.5723.negative",
+    "phase3.5723.positive",
+    "phase3.5724.negative",
+    "phase3.5724.positive",
+    "phase3.5725.negative",
+    "phase3.5725.positive",
+    "phase3.5726.negative",
+    "phase3.5726.positive",
+    "phase3.5727.negative",
+    "phase3.5727.positive",
+    "phase3.5728.negative",
+    "phase3.5728.positive",
+    "phase3.5729.negative",
+    "phase3.5729.positive",
+    "phase3.5730.negative",
+    "phase3.5730.positive",
+    "phase3.5731.negative",
+    "phase3.5731.positive",
+    "phase3.5732.negative",
+    "phase3.5732.positive",
+    "phase3.5733.negative",
+    "phase3.5733.positive",
+    "phase3.5734.negative",
+    "phase3.5734.positive",
+    "phase3.5735.negative",
+    "phase3.5735.positive",
+    "phase3.5736.negative",
+    "phase3.5736.positive",
+    "phase3.5737.negative",
+    "phase3.5737.positive",
+    "phase3.5738.negative",
+    "phase3.5738.positive",
+    "phase3.5739.negative",
+    "phase3.5739.positive",
+    "phase3.5740.negative",
+    "phase3.5740.positive",
+    "phase3.5741.negative",
+    "phase3.5741.positive",
+    "phase3.5742.negative",
+    "phase3.5742.positive",
+    "phase3.5743.negative",
+    "phase3.5743.positive",
+    "phase3.5744.negative",
+    "phase3.5744.positive",
+    "phase3.5745.negative",
+    "phase3.5745.positive",
+    "phase3.5746.negative",
+    "phase3.5746.positive",
+    "phase3.5747.negative",
+    "phase3.5747.positive",
+    "phase3.5748.negative",
+    "phase3.5748.positive",
+    "phase3.5749.negative",
+    "phase3.5749.positive",
+    "phase3.5750.negative",
+    "phase3.5750.positive",
+    "phase3.5751.negative",
+    "phase3.5751.positive",
+    "phase3.5752.negative",
+    "phase3.5752.positive",
+    "phase3.5753.negative",
+    "phase3.5753.positive",
+    "phase3.5754.negative",
+    "phase3.5754.positive",
+    "phase3.5755.negative",
+    "phase3.5755.positive",
+    "phase3.5756.negative",
+    "phase3.5756.positive",
+    "phase3.5757.negative",
+    "phase3.5757.positive",
+    "phase3.5758.negative",
+    "phase3.5758.positive",
+    "phase3.5759.negative",
+    "phase3.5759.positive",
+    "phase3.5760.negative",
+    "phase3.5760.positive",
+    "phase3.5761.negative",
+    "phase3.5761.positive",
+    "phase3.5762.negative",
+    "phase3.5762.positive",
+    "phase3.5763.negative",
+    "phase3.5763.positive",
+    "phase3.5764.negative",
+    "phase3.5764.positive",
+    "phase3.5765.negative",
+    "phase3.5765.positive",
+    "phase3.5766.negative",
+    "phase3.5766.positive",
+    "phase3.5767.negative",
+    "phase3.5767.positive",
+    "phase3.5768.negative",
+    "phase3.5768.positive",
+    "phase3.5769.negative",
+    "phase3.5769.positive",
+    "phase3.5770.negative",
+    "phase3.5770.positive",
+    "phase3.5771.negative",
+    "phase3.5771.positive",
+    "phase3.5772.negative",
+    "phase3.5772.positive",
+    "phase3.5773.negative",
+    "phase3.5773.positive",
+    "phase3.5774.negative",
+    "phase3.5774.positive",
+    "phase3.5775.negative",
+    "phase3.5775.positive",
+    "phase3.5776.negative",
+    "phase3.5776.positive",
+    "phase3.5777.negative",
+    "phase3.5777.positive",
+    "phase3.5778.negative",
+    "phase3.5778.positive",
+    "phase3.5779.negative",
+    "phase3.5779.positive",
+    "phase3.5780.negative",
+    "phase3.5780.positive",
+    "phase3.5781.negative",
+    "phase3.5781.positive",
+    "phase3.5782.negative",
+    "phase3.5782.positive",
+    "phase3.5783.negative",
+    "phase3.5783.positive",
+    "phase3.5784.negative",
+    "phase3.5784.positive",
+    "phase3.5785.negative",
+    "phase3.5785.positive",
+    "phase3.5786.negative",
+    "phase3.5786.positive",
+    "phase3.5787.negative",
+    "phase3.5787.positive",
+    "phase3.5788.negative",
+    "phase3.5788.positive",
+    "phase3.5789.negative",
+    "phase3.5789.positive",
+    "phase3.5790.negative",
+    "phase3.5790.positive",
+    "phase3.5791.negative",
+    "phase3.5791.positive",
+    "phase3.5792.negative",
+    "phase3.5792.positive",
+    "phase3.5793.negative",
+    "phase3.5793.positive",
+    "phase3.5794.negative",
+    "phase3.5794.positive",
+    "phase3.5795.negative",
+    "phase3.5795.positive",
+    "phase3.5796.negative",
+    "phase3.5796.positive",
+    "phase3.5797.negative",
+    "phase3.5797.positive",
+    "phase3.5798.negative",
+    "phase3.5798.positive",
+    "phase3.5799.negative",
+    "phase3.5799.positive",
+    "phase3.5800.negative",
+    "phase3.5800.positive",
+    "phase3.5801.negative",
+    "phase3.5801.positive",
+    "phase3.5802.negative",
+    "phase3.5802.positive",
+    "phase3.5803.negative",
+    "phase3.5803.positive",
+    "phase3.5804.negative",
+    "phase3.5804.positive",
+    "phase3.5805.negative",
+    "phase3.5805.positive",
+    "phase3.5806.negative",
+    "phase3.5806.positive",
+    "phase3.5807.negative",
+    "phase3.5807.positive",
+    "phase3.5808.negative",
+    "phase3.5808.positive",
+    "phase3.5809.negative",
+    "phase3.5809.positive",
+    "phase3.5810.negative",
+    "phase3.5810.positive",
+    "phase3.5811.negative",
+    "phase3.5811.positive",
+    "phase3.5812.negative",
+    "phase3.5812.positive",
+    "phase3.5813.negative",
+    "phase3.5813.positive",
+    "phase3.5814.negative",
+    "phase3.5814.positive",
+    "phase3.5815.negative",
+    "phase3.5815.positive",
+    "phase3.5816.negative",
+    "phase3.5816.positive",
+    "phase3.5817.negative",
+    "phase3.5817.positive",
+    "phase3.5818.negative",
+    "phase3.5818.positive",
+    "phase3.5819.negative",
+    "phase3.5819.positive",
+    "phase3.5820.negative",
+    "phase3.5820.positive",
+    "phase3.5821.negative",
+    "phase3.5821.positive",
+    "phase3.5822.negative",
+    "phase3.5822.positive",
+    "phase3.5823.negative",
+    "phase3.5823.positive",
+    "phase3.5824.negative",
+    "phase3.5824.positive",
+    "phase3.5825.negative",
+    "phase3.5825.positive",
+    "phase3.5826.negative",
+    "phase3.5826.positive",
+    "phase3.5827.negative",
+    "phase3.5827.positive",
+    "phase3.5828.negative",
+    "phase3.5828.positive",
+    "phase3.5829.negative",
+    "phase3.5829.positive",
+    "phase3.5830.negative",
+    "phase3.5830.positive",
+    "phase3.5831.negative",
+    "phase3.5831.positive",
+    "phase3.5832.negative",
+    "phase3.5832.positive",
+    "phase3.5833.negative",
+    "phase3.5833.positive",
+    "phase3.5834.negative",
+    "phase3.5834.positive",
+    "phase3.5835.negative",
+    "phase3.5835.positive",
+    "phase3.5836.negative",
+    "phase3.5836.positive",
+    "phase3.5837.negative",
+    "phase3.5837.positive",
+    "phase3.5838.negative",
+    "phase3.5838.positive",
+    "phase3.5839.negative",
+    "phase3.5839.positive",
+    "phase3.5840.negative",
+    "phase3.5840.positive",
+    "phase3.5841.negative",
+    "phase3.5841.positive",
+    "phase3.5842.negative",
+    "phase3.5842.positive",
+    "phase3.5843.negative",
+    "phase3.5843.positive",
+    "phase3.5844.negative",
+    "phase3.5844.positive",
+    "phase3.5845.negative",
+    "phase3.5845.positive",
+    "phase3.5846.negative",
+    "phase3.5846.positive",
+    "phase3.5847.negative",
+    "phase3.5847.positive",
+    "phase3.5848.negative",
+    "phase3.5848.positive",
+    "phase3.5849.negative",
+    "phase3.5849.positive",
+    "phase3.5850.negative",
+    "phase3.5850.positive",
+    "phase3.5851.negative",
+    "phase3.5851.positive",
+    "phase3.5852.negative",
+    "phase3.5852.positive",
+    "phase3.5853.negative",
+    "phase3.5853.positive",
+    "phase3.5854.negative",
+    "phase3.5854.positive",
+    "phase3.5855.negative",
+    "phase3.5855.positive",
+    "phase3.5856.negative",
+    "phase3.5856.positive",
+    "phase3.5857.negative",
+    "phase3.5857.positive",
+    "phase3.5858.negative",
+    "phase3.5858.positive",
+    "phase3.5859.negative",
+    "phase3.5859.positive",
+    "phase3.5860.negative",
+    "phase3.5860.positive",
+    "phase3.5861.negative",
+    "phase3.5861.positive",
+    "phase3.5862.negative",
+    "phase3.5862.positive",
+    "phase3.5863.negative",
+    "phase3.5863.positive",
+    "phase3.5864.negative",
+    "phase3.5864.positive",
+    "phase3.5865.negative",
+    "phase3.5865.positive",
+    "phase3.5866.negative",
+    "phase3.5866.positive",
+    "phase3.5867.negative",
+    "phase3.5867.positive",
+    "phase3.5868.negative",
+    "phase3.5868.positive",
+    "phase3.5869.negative",
+    "phase3.5869.positive",
+    "phase3.5870.negative",
+    "phase3.5870.positive",
+    "phase3.5871.negative",
+    "phase3.5871.positive",
+    "phase3.5872.negative",
+    "phase3.5872.positive",
+    "phase3.5873.negative",
+    "phase3.5873.positive",
+    "phase3.5874.negative",
+    "phase3.5874.positive",
+    "phase3.5875.negative",
+    "phase3.5875.positive",
+    "phase3.5876.negative",
+    "phase3.5876.positive",
+    "phase3.5877.negative",
+    "phase3.5877.positive",
+    "phase3.5878.negative",
+    "phase3.5878.positive",
+    "phase3.5879.negative",
+    "phase3.5879.positive",
+    "phase3.5880.negative",
+    "phase3.5880.positive",
+    "phase3.5881.negative",
+    "phase3.5881.positive",
+    "phase3.5882.negative",
+    "phase3.5882.positive",
+    "phase3.5883.negative",
+    "phase3.5883.positive",
+    "phase3.5884.negative",
+    "phase3.5884.positive",
+    "phase3.5885.negative",
+    "phase3.5885.positive",
+    "phase3.5886.negative",
+    "phase3.5886.positive",
+    "phase3.5887.negative",
+    "phase3.5887.positive",
+    "phase3.5888.negative",
+    "phase3.5888.positive",
+    "phase3.5889.negative",
+    "phase3.5889.positive",
+    "phase3.5890.negative",
+    "phase3.5890.positive",
+    "phase3.5891.negative",
+    "phase3.5891.positive",
+    "phase3.5892.negative",
+    "phase3.5892.positive",
+    "phase3.5893.negative",
+    "phase3.5893.positive",
+    "phase3.5894.negative",
+    "phase3.5894.positive",
+    "phase3.5895.negative",
+    "phase3.5895.positive",
+    "phase3.5896.negative",
+    "phase3.5896.positive",
+    "phase3.5897.negative",
+    "phase3.5897.positive",
+    "phase3.5898.negative",
+    "phase3.5898.positive",
+    "phase3.5899.negative",
+    "phase3.5899.positive",
+    "phase3.5900.negative",
+    "phase3.5900.positive",
+    "phase3.5901.negative",
+    "phase3.5901.positive",
+    "phase3.5902.negative",
+    "phase3.5902.positive",
+    "phase3.5903.negative",
+    "phase3.5903.positive",
+    "phase3.5904.negative",
+    "phase3.5904.positive",
+    "phase3.5905.negative",
+    "phase3.5905.positive",
+    "phase3.5906.negative",
+    "phase3.5906.positive",
+    "phase3.5907.negative",
+    "phase3.5907.positive",
+    "phase3.5908.negative",
+    "phase3.5908.positive",
+    "phase3.5909.negative",
+    "phase3.5909.positive",
+    "phase3.5910.negative",
+    "phase3.5910.positive",
+    "phase3.5911.negative",
+    "phase3.5911.positive",
+    "phase3.5912.negative",
+    "phase3.5912.positive",
+    "phase3.5913.negative",
+    "phase3.5913.positive",
+    "phase3.5914.negative",
+    "phase3.5914.positive",
+    "phase3.5915.negative",
+    "phase3.5915.positive",
+    "phase3.5916.negative",
+    "phase3.5916.positive",
+    "phase3.5917.negative",
+    "phase3.5917.positive",
+    "phase3.5918.negative",
+    "phase3.5918.positive",
+    "phase3.5919.negative",
+    "phase3.5919.positive",
+    "phase3.5920.negative",
+    "phase3.5920.positive",
+    "phase3.5921.negative",
+    "phase3.5921.positive",
+    "phase3.5922.negative",
+    "phase3.5922.positive",
+    "phase3.5923.negative",
+    "phase3.5923.positive",
+    "phase3.5924.negative",
+    "phase3.5924.positive",
+    "phase3.5925.negative",
+    "phase3.5925.positive",
+    "phase3.5926.negative",
+    "phase3.5926.positive",
+    "phase3.5927.negative",
+    "phase3.5927.positive",
+    "phase3.5928.negative",
+    "phase3.5928.positive",
+    "phase3.5929.negative",
+    "phase3.5929.positive",
+    "phase3.5930.negative",
+    "phase3.5930.positive",
+    "phase3.5931.negative",
+    "phase3.5931.positive",
+    "phase3.5932.negative",
+    "phase3.5932.positive",
+    "phase3.6001.negative",
+    "phase3.6001.positive",
+    "phase3.6002.negative",
+    "phase3.6002.positive",
+    "phase3.6003.negative",
+    "phase3.6003.positive",
+    "phase3.6004.negative",
+    "phase3.6004.positive",
+    "phase3.6005.negative",
+    "phase3.6005.positive",
+    "phase3.6006.negative",
+    "phase3.6006.positive",
+    "phase3.6007.negative",
+    "phase3.6007.positive",
+    "phase3.6008.negative",
+    "phase3.6008.positive",
+    "phase3.6009.negative",
+    "phase3.6009.positive",
+    "phase3.6010.negative",
+    "phase3.6010.positive",
+    "phase3.6011.negative",
+    "phase3.6011.positive",
+    "phase3.6012.negative",
+    "phase3.6012.positive",
+    "phase3.6013.negative",
+    "phase3.6013.positive",
+    "phase3.6014.negative",
+    "phase3.6014.positive",
+    "phase3.6015.negative",
+    "phase3.6015.positive",
+    "phase3.6016.negative",
+    "phase3.6016.positive",
+    "phase3.6017.negative",
+    "phase3.6017.positive",
+    "phase3.6018.negative",
+    "phase3.6018.positive",
+    "phase3.6019.negative",
+    "phase3.6019.positive",
+    "phase3.6020.negative",
+    "phase3.6020.positive",
+    "phase3.6021.negative",
+    "phase3.6021.positive",
+    "phase3.6022.negative",
+    "phase3.6022.positive",
+    "phase3.6023.negative",
+    "phase3.6023.positive",
+    "phase5.5157.negative",
+    "phase5.5157.positive",
+    "phase5.5158.negative",
+    "phase5.5158.positive",
+    "phase5.5159.negative",
+    "phase5.5159.positive",
+    "phase5.5160.negative",
+    "phase5.5160.positive",
+    "phase5.5161.negative",
+    "phase5.5161.positive",
+    "phase5.5162.negative",
+    "phase5.5162.positive",
+    "phase5.5163.negative",
+    "phase5.5163.positive",
+    "phase5.5164.negative",
+    "phase5.5164.positive",
+    "phase5.5165.negative",
+    "phase5.5165.positive",
+    "phase5.5166.negative",
+    "phase5.5166.positive",
+    "phase5.5167.negative",
+    "phase5.5167.positive",
+    "phase5.5168.negative",
+    "phase5.5168.positive",
+    "phase5.5169.negative",
+    "phase5.5169.positive",
+    "phase5.5170.negative",
+    "phase5.5170.positive",
+    "phase5.5171.negative",
+    "phase5.5171.positive",
+    "phase5.5172.negative",
+    "phase5.5172.positive",
+    "phase5.5173.negative",
+    "phase5.5173.positive",
+    "recon.5201.negative",
+    "recon.5201.positive",
+    "recon.5202.negative",
+    "recon.5202.positive",
+    "recon.5203.negative",
+    "recon.5203.positive",
+    "recon.5204.negative",
+    "recon.5204.positive",
+    "recon.5205.negative",
+    "recon.5205.positive",
+    "recon.5206.negative",
+    "recon.5206.positive",
+    "recon.5207.negative",
+    "recon.5207.positive",
+    "recon.5208.negative",
+    "recon.5208.positive",
+    "recon.5209.negative",
+    "recon.5209.positive",
+    "recon.5210.negative",
+    "recon.5210.positive"
+  ],
+  "fixture_rule_count": 457,
+  "results": [
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 2001,
+      "title": "sudo command executed"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 3002,
+      "title": "Critical system file changed"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 4102,
+      "title": "PowerShell script retrieves remote content and dynamically executes it"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 4301,
+      "title": "Encoded or hidden PowerShell process"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5009,
+      "title": "SAM or NTDS access"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5101,
+      "title": "Built-in Administrator account logs in over RDP"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5102,
+      "title": "Remote interactive logon targets an unknown account"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5103,
+      "title": "Process supplied alternate credentials"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5104,
+      "title": "New-credentials network logon"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5105,
+      "title": "Special privileges assigned at logon"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5106,
+      "title": "Windows account enabled"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5107,
+      "title": "Kerberos service ticket uses RC4"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5108,
+      "title": "Kerberos account without pre-authentication"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5109,
+      "title": "WMI process execution utility"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5110,
+      "title": "MSHTA launches remote or script content"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5111,
+      "title": "Regsvr32 references a scriptlet handler"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5112,
+      "title": "Rundll32 uses a script or URL handler"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5113,
+      "title": "Windows Installer references remote package"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5114,
+      "title": "Script host references remote content"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5115,
+      "title": "InstallUtil runs an uninstall action"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5116,
+      "title": "BITSAdmin creates a remote transfer"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5117,
+      "title": "MSBuild invoked on a user-writable project"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5118,
+      "title": "Office process launches a script interpreter"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5119,
+      "title": "Scheduled task contains script execution"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5120,
+      "title": "Scheduled task action uses a user-writable path"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5121,
+      "title": "New service image uses a user-writable path"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5122,
+      "title": "Audit record references a cron configuration path"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5123,
+      "title": "Audit record references a systemd unit path"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5124,
+      "title": "Linux sudo starts an interactive root shell"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5125,
+      "title": "PowerShell changes real-time protection settings"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5126,
+      "title": "PowerShell references an endpoint-protection exclusion"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5127,
+      "title": "PowerShell changes script-block logging policy"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5128,
+      "title": "Audit record shows audit service disabled"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5129,
+      "title": "Registry utility saves the SAM hive"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5130,
+      "title": "Directory services utility uses IFM mode"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5131,
+      "title": "Windows Credential Manager enumeration"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5132,
+      "title": "Audit record references the Linux shadow file"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5133,
+      "title": "Audit record references an SSH private key"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5134,
+      "title": "PsExec utility launched"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5135,
+      "title": "Windows Remote Management provider process"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5136,
+      "title": "Nltest queries domain controller discovery"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5137,
+      "title": "Net command enumerates domain administrators"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5138,
+      "title": "Sysmon reports a Run key value change"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5139,
+      "title": "Taskkill targets an endpoint security process"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5140,
+      "title": "Vssadmin requests shadow-copy deletion"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5141,
+      "title": "Nmap network scanner execution"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5142,
+      "title": "LSA Secrets registry hive export"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5143,
+      "title": "Cached domain credentials hive export"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5144,
+      "title": "Directory replication rights accessed"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5145,
+      "title": "Audit record references process memory in procfs"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5146,
+      "title": "Network capture utility started"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5147,
+      "title": "Password hash cracking utility launched"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5148,
+      "title": "Password failures across distinct Windows accounts"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5149,
+      "title": "Credential-named file created in a user-writable location"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5150,
+      "title": "Registry default password value accessed"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5151,
+      "title": "WDigest credential caching setting modified"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5152,
+      "title": "Password filter package registry changed"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5153,
+      "title": "Kerberos golden ticket command observed"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5154,
+      "title": "Kerberos service ticket forging command observed"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5155,
+      "title": "Suspicious process initiates outbound SMB"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5156,
+      "title": "Certificate utility exports a private key"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5157,
+      "title": "Search for Group Policy Preferences embedded credentials"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5158,
+      "title": "Query or copy a browser credential database"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5159,
+      "title": "Archive a password manager vault"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5160,
+      "title": "LSA authentication package registry changed"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5161,
+      "title": "Windows network provider registration changed"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5162,
+      "title": "Windows per-user logon script registry value changed"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5163,
+      "title": "Logon script created in a SYSVOL scripts directory"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5164,
+      "title": "Windows at utility used to schedule a job"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5165,
+      "title": "Windows Winlogon Notify key changed"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5166,
+      "title": "Shortcut created in a Windows Startup folder"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5167,
+      "title": "Windows Active Setup StubPath changed"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5168,
+      "title": "Windows AppInit DLL registration changed"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5169,
+      "title": "COM server registration changed under Classes"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5170,
+      "title": "Windows audit policy changed"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5171,
+      "title": "Windows event log file deleted"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5172,
+      "title": "Remote access to a Windows administrative share"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5173,
+      "title": "CMSTP launched with a silent INF"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5201,
+      "title": "Scanner user agent or sensitive web path"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5202,
+      "title": "Repeated web not-found responses from one source"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5203,
+      "title": "High-volume DNS queries from one source"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5204,
+      "title": "Inbound email with credential-harvesting URL indicators"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5205,
+      "title": "Repeated sensitive-path requests from one web client"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5206,
+      "title": "Repeated host software information endpoint requests"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5207,
+      "title": "Repeated employee directory and contact page requests"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5208,
+      "title": "Repeated organization location and relationship page requests"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5209,
+      "title": "Inbound firewall source scans multiple destination IP addresses"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5210,
+      "title": "Firewall source scans multiple destination ports on one host"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5211,
+      "title": "Inbound WFP blocked connections to multiple destination ports"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5212,
+      "title": "Suricata network scan alert detected"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5301,
+      "title": "Windows command shell execution"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5302,
+      "title": "Malicious file execution from temp"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5501,
+      "title": "Repeated Reads of User Documents by One Process"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5502,
+      "title": "Repeated Reads from a Non-System Volume"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5503,
+      "title": "High-Volume Network Share File Checks"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5504,
+      "title": "Input Capture Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5505,
+      "title": "Script References to Keyboard Hooking APIs"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5506,
+      "title": "Script Reads GUI Input and Persists or Sends It"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5507,
+      "title": "Script Collects Credential Fields and Posts Them to a Web Endpoint"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5508,
+      "title": "Script Combines Credential APIs with Hooking Primitives"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5509,
+      "title": "Data Staged Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5510,
+      "title": "Repeated Archive or Data Writes to Local Staging Paths"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5601,
+      "title": "System information discovery via systeminfo"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5602,
+      "title": "Recursive sensitive file and directory discovery"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5603,
+      "title": "System network configuration discovery via ipconfig all"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5604,
+      "title": "Logged-on user session discovery via quser"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5605,
+      "title": "Active network connection enumeration via netstat"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5606,
+      "title": "Running process discovery via qprocess"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5607,
+      "title": "Local privileged group enumeration via net1 localgroup"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5608,
+      "title": "Local account enumeration via net1 user"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5609,
+      "title": "Domain account enumeration via net1 user domain"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5610,
+      "title": "Password-protected archive creation via 7-Zip or RAR"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5611,
+      "title": "Windows Firewall disabled via netsh advfirewall"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5612,
+      "title": "USN change journal deletion via fsutil"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5613,
+      "title": "LSA Secrets registry hive export via reg.exe"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5614,
+      "title": "Cached domain credentials extraction via lsadump cache or Security Cache"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5615,
+      "title": "Registry credential hunting via reg query"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5616,
+      "title": "PowerShell access to Chromium browser Login Data credential store"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5617,
+      "title": "Pass-the-Hash execution via sekurlsa pth or Invoke-TheHash"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5618,
+      "title": "Kerberos Pass-the-Ticket injection via Rubeus or Mimikatz"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5619,
+      "title": "Remote Windows hidden admin share mount via net use"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5620,
+      "title": "Accessibility utility IFEO Debugger registry backdoor"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5621,
+      "title": "Image File Execution Options Debugger or SilentProcessExit persistence"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5622,
+      "title": "Winlogon Shell or Userinit registry persistence"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5623,
+      "title": "Per-user COM InprocServer32 registry hijacking"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5624,
+      "title": "Payload deobfuscation via certutil decode"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5625,
+      "title": "Suspicious Compiled HTML Help payload execution via hh.exe"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5626,
+      "title": "CMSTP silent INF proxy execution"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5627,
+      "title": "Regsvcs or Regasm proxy execution from user-writable directory"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5628,
+      "title": "XSL script processing via wmic format switch"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5629,
+      "title": "Internal TCP port forwarding proxy via netsh portproxy"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5630,
+      "title": "Destructive file wiping via Sysinternals SDelete"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5631,
+      "title": "Web scraping of contact and mailto directory endpoints"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5632,
+      "title": "Web scraping of vendor and partner portal endpoints"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5633,
+      "title": "Outbound file upload via curl or FTP command-line utility"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5634,
+      "title": "Bulk cloud storage upload via rclone or azcopy"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5635,
+      "title": "PowerShell HTTP POST file exfiltration via Invoke-RestMethod or UploadFile"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5636,
+      "title": "Automated non-interactive SSH file exfiltration via pscp or scp"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5637,
+      "title": "Web server worker process spawned a command shell"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5638,
+      "title": "Inbound email containing high-risk executable or container attachment"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5639,
+      "title": "Email client spawned browser or script host with payload URL"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5640,
+      "title": "External RemoteInteractive RDP logon from public IP range"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5641,
+      "title": "Visual Basic script execution from user-writable directory"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5642,
+      "title": "Legacy at.exe scheduled job creation"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5643,
+      "title": "User execution of remote WebDAV link via rundll32 davclnt"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5644,
+      "title": "Python inline socket or subprocess command execution"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5645,
+      "title": "Linux systemd timer unit creation or activation"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5646,
+      "title": "Shared module execution from remote UNC share"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5647,
+      "title": "Shortcut (.lnk) creation or modification in Windows Startup folder"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5648,
+      "title": "Active Setup StubPath registry persistence"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5649,
+      "title": "Netsh helper DLL registration"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5650,
+      "title": "AppInit_DLLs registry persistence modification"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5651,
+      "title": "Custom Application Compatibility Shim database installation via sdbinst"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5652,
+      "title": "Token impersonation and Potato privilege escalation utility execution"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5653,
+      "title": "Dynamic-link library injection via mavinject.exe"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5654,
+      "title": "Linux kernel module loaded from temporary or non-standard path"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5655,
+      "title": "PowerShell PSReadLine command history deletion or disabling"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5656,
+      "title": "File timestamp manipulation (Timestomping) via PowerShell"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5657,
+      "title": "File or directory hidden with both System and Hidden attributes via attrib"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5658,
+      "title": "Hidden local user account via Winlogon SpecialAccounts UserList registry key"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5659,
+      "title": "Silent hidden script execution via wscript or cscript batch mode"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5660,
+      "title": "NTFS Alternate Data Stream payload write or execution via PowerShell"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5661,
+      "title": "Odbcconf REGSVR or RSP DLL proxy execution"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5662,
+      "title": "Trusted Root CA certificate installation via certutil"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5663,
+      "title": "Linux bash_history credential harvesting"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5664,
+      "title": "Group Policy Preferences cpassword harvesting from SYSVOL"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5665,
+      "title": "Kerberos Golden Ticket forgery via kerberos::golden krbtgt"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5666,
+      "title": "Kerberos Silver Ticket service forgery via kerberos::golden service"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5667,
+      "title": "Lateral tool transfer to remote ADMIN$ or C$ share via robocopy or xcopy"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5668,
+      "title": "Active Directory domain trust enumeration via nltest"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5669,
+      "title": "Security software discovery via WMI AntiVirusProduct or Get-MpComputerStatus"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5670,
+      "title": "Reverse C2 protocol tunneling via plink, chisel, or ssh"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5671,
+      "title": "Inhibit system recovery via shadow copy or boot recovery deletion"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5672,
+      "title": "RDP session hijacking via tscon.exe"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5673,
+      "title": "Active Directory DCSync credential replication execution"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5674,
+      "title": "Windows logon script persistence via UserInitMprLogonScript"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5675,
+      "title": "Compile after delivery via csc.exe or vbc.exe in user-writable path"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5676,
+      "title": "Linux /proc filesystem memory dumping for credential access"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5677,
+      "title": "Network sniffing via packet capture tools"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5678,
+      "title": "Linux SSH authorized_keys persistence modification"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5679,
+      "title": "Linux ptrace system call or gdb process injection"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5680,
+      "title": "Forced NTLM authentication coercion attempt"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5681,
+      "title": "Domain or local password policy discovery via net accounts"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5682,
+      "title": "Disable or clear Windows event logging via wevtutil, auditpol, or sc"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5683,
+      "title": "AppCert DLLs registry persistence modification"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5684,
+      "title": "LSA Security Support Provider (SSP) registry persistence"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5685,
+      "title": "LSA Authentication Package registry persistence"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5686,
+      "title": "Print Port Monitor DLL registry persistence"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5687,
+      "title": "Print Processor DLL registry persistence"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5688,
+      "title": "Windows screensaver registry persistence via SCRNSAVE.EXE"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5689,
+      "title": "Default file association hijacking via assoc or ftype"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5690,
+      "title": "PowerShell profile script creation or modification"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5691,
+      "title": "Active Directory domain account creation via net or dsadd"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5692,
+      "title": "Web server process spawning command shell or reconnaissance binary"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5693,
+      "title": "DCOM lateral movement via mmc.exe or dllhost.exe spawning shell"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5694,
+      "title": "Linux Unix shell configuration persistence modification"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5695,
+      "title": "PowerShell Win32 API P/Invoke or AMSI bypass in ScriptBlock"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5696,
+      "title": "Unmanaged PowerShell CLR / Automation DLL loaded by non-PowerShell host"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5697,
+      "title": "Cross-process remote thread injection via Win32 CreateRemoteThread"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5698,
+      "title": "High-privilege Win32 OpenProcess handle to sensitive Windows process"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5699,
+      "title": "Non-System32 DLL loaded into LSASS (LSASS Driver persistence)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5700,
+      "title": "Windows Time Provider DLL registry persistence"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5701,
+      "title": "Terminal Services ServiceDll registry persistence"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5702,
+      "title": "LSA Password Filter DLL persistence via Notification Packages"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5703,
+      "title": "COR_PROFILER .NET profiling DLL hijack persistence"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5704,
+      "title": "SIP and Trust Provider Hijacking via Cryptography OID registry"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5705,
+      "title": "Microsoft Office Test registry persistence"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5706,
+      "title": "Outlook Home Page URL registry persistence"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5707,
+      "title": "Process injection via Microsoft Mavinject.exe LOLBin"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5708,
+      "title": "Safe Mode Boot configuration via bcdedit.exe"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5709,
+      "title": "Impair command history logging in PowerShell or Linux shell"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5710,
+      "title": "Linux SSH agent socket hijacking (SSH_AUTH_SOCK)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5711,
+      "title": "LLMNR/NBT-NS poisoning and SMB relay tooling (Responder / Inveigh / ntlmrelayx)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5712,
+      "title": "Kerberos AS-REP Roasting tooling execution"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5713,
+      "title": "Suspicious registry modification via reg.exe from untrusted parent or payload path"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5714,
+      "title": "Suspicious scheduled task creation from untrusted parent or payload path"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5715,
+      "title": "Remote service lateral movement via script-spawned mstsc or winrs"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5716,
+      "title": "UAC bypass registry hijack or auto-elevating LOLBin spawning shell"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5717,
+      "title": "DLL search order hijacking by System32 binary from user-writable path"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5718,
+      "title": "PowerShell ScriptBlock LSASS memory dump via MiniDumpWriteDump or comsvcs"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5719,
+      "title": "PowerShell ScriptBlock shadow copy deletion (Inhibit System Recovery)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5720,
+      "title": "PowerShell ScriptBlock disabling Windows event logging"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5721,
+      "title": "PowerShell ScriptBlock DCSync replication attack"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5722,
+      "title": "PowerShell ScriptBlock DCOM lateral movement via MMC20 or ShellWindows"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5723,
+      "title": "WMI execution via PowerShell Win32_Process or wmiprvse spawning shell"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5724,
+      "title": "Ingress tool transfer via PowerShell download or untrusted executable drop"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5725,
+      "title": "Windows Service ImagePath registry persistence to user-writable path"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5726,
+      "title": "Scheduled Task creation via PowerShell or direct System32 Tasks XML write"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5727,
+      "title": "Rundll32 execution from user-writable path or script protocol handler"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5728,
+      "title": "VBScript/WSH execution from Office parent or user-writable path"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5729,
+      "title": "JScript or HTML Application (HTA) script execution via WSH/mshta"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5730,
+      "title": "Suspicious cmd.exe spawned by Office, Web Server, SQL, or WMI host"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5731,
+      "title": "PowerShell v2 downgrade attack execution"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5732,
+      "title": "Active Directory Certificate Services (ADCS) theft/forgery tooling"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5733,
+      "title": "Control Panel (.cpl) execution from user-writable directory"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5734,
+      "title": "MMC.exe executing untrusted .msc console from user-writable path"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5735,
+      "title": "Malicious Office template macro drop in Templates or Startup folder"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5736,
+      "title": "Microsoft Office Add-in registry or XLL/WLL file persistence"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5737,
+      "title": "IIS native module or applicationHost.config persistence"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5738,
+      "title": "Active Directory Network Logon Script attribute modification"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5739,
+      "title": "Network share connection removal via net use /delete"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5740,
+      "title": "Linux dynamic linker hijacking via LD_PRELOAD or /etc/ld.so.preload"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5741,
+      "title": "Clear or truncate Linux system log files"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5742,
+      "title": "Container escape to host via nsenter, cgroup release_agent, or host mount"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5743,
+      "title": "Linux Pluggable Authentication Modules (PAM) tampering"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5744,
+      "title": "Linux XDG Autostart .desktop persistence creation"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5745,
+      "title": "Linux RC scripts persistence modification (/etc/rc.local or /etc/rc.d)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5746,
+      "title": "Linux shell trap signal persistence hook"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5747,
+      "title": "Active Directory SID-History Injection"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5748,
+      "title": "SQL Server Stored Procedure Command Execution (xp_cmdshell)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5749,
+      "title": "Windows Code Signing Policy Modification"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5750,
+      "title": "Unquoted Service Path Interception"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5751,
+      "title": "Direct Volume Access for Raw Disk or NTFS Bypass"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5752,
+      "title": "Mark-of-the-Web (Zone.Identifier) Bypass"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5753,
+      "title": "Indirect Command Execution via LOLBins"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5754,
+      "title": "Trusted Developer Utilities Proxy Execution"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5755,
+      "title": "Windows Service Registry ImagePath or ServiceDll Hijack"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5756,
+      "title": "Create Process with Token Abuse (Potato / Runas Netonly)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5757,
+      "title": "Domain Controller LSASS Authentication Package / Skeleton Key"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5758,
+      "title": "Hijack Execution Flow Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5759,
+      "title": "Boot or Logon Initialization Scripts Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5760,
+      "title": "Create Account Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5761,
+      "title": "Office Application Startup Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5762,
+      "title": "Server Software Component Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5763,
+      "title": "Create or Modify System Process Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5764,
+      "title": "Event Triggered Execution Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5765,
+      "title": "Boot or Logon Autostart Execution Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5766,
+      "title": "Process Argument Spoofing / Tampering (Sysmon 25)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5767,
+      "title": "Untrusted Kernel Driver Load (Sysmon 6)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5768,
+      "title": "KernelCallbackTable GUI Process Memory Write (Sysmon 10)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5769,
+      "title": "Make and Impersonate Token Abuse (LogonType 9 / Explicit Creds)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5770,
+      "title": "Scripted Archive Staging in User-Writable Directory"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5771,
+      "title": "Outbound Network Connection from Scripting Engine or Curl"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5772,
+      "title": "Remote Service Session Hijacking Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5773,
+      "title": "Indicator Blocking via ETW, Audit Policy, or Trace Stopping"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5774,
+      "title": "Suspicious Forced System Shutdown or Reboot"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5775,
+      "title": "Clear Persistence Artifacts (Tasks, Services, or Run Keys)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5776,
+      "title": "VNC Execution from Untrusted Path or Suspicious Parent"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5777,
+      "title": "Headless Virtual Machine or WSL Instance Evasion"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5778,
+      "title": "Hidden File System / Loopback or VHD Mount from Untrusted Path"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5779,
+      "title": "PATH Environment Variable Hijack via Registry or setx"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5780,
+      "title": "Service Binary Overwrite in Program Files by Non-Installer"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5781,
+      "title": "Search Order Hijack Binary Dropped or Loaded from Writable Directory"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5782,
+      "title": "Internal Defacement via Desktop Wallpaper or Web Root Modification"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5783,
+      "title": "External Website Defacement Integrity Hash Mismatch"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5784,
+      "title": "Defacement Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5785,
+      "title": "Clear Mailbox Data via Exchange or Workspace Audit Log"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5786,
+      "title": "Email Hiding Inbox Rules via Exchange or Workspace Audit Log"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5787,
+      "title": "Outlook Forms Persistence via Office Registry or Exchange Audit"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5788,
+      "title": "Malicious Outlook Rules Persistence (Client/Audit)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5789,
+      "title": "Exchange Transport Agent Installation Persistence"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5790,
+      "title": "Parent PID Spoofing (EDR Creator Mismatch or Impossible Parent)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5791,
+      "title": "Custom Archive or Encrypted Blob Staging in User-Writable Path"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5792,
+      "title": "Windows Network Provider DLL Registry Persistence"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5793,
+      "title": "PubPrn.vbs System Script Proxy Execution"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5794,
+      "title": "Verclsid.exe COM Object Proxy Execution"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5795,
+      "title": "Active Directory Group Policy Object (GPO) Abuse"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5796,
+      "title": "DLL Side-Loading from User-Writable Directory (Sysmon 7)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5797,
+      "title": "Office Application Outbound Template Injection Connection (Sysmon 3)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5798,
+      "title": "OS Credential Dumping Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5799,
+      "title": "Brute Force Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5800,
+      "title": "Steal or Forge Kerberos Tickets Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5801,
+      "title": "Active Scanning Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5802,
+      "title": "Indicator Removal Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5803,
+      "title": "Impair Defenses Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5804,
+      "title": "Hide Artifacts Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5805,
+      "title": "Unsecured Credentials Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5806,
+      "title": "Subvert Trust Controls Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5807,
+      "title": "Modify Authentication Process Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5808,
+      "title": "Use Alternate Authentication Material Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5809,
+      "title": "Permission Groups Discovery Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5810,
+      "title": "User Execution Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5811,
+      "title": "Phishing Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5812,
+      "title": "Credentials from Password Stores Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5813,
+      "title": "System Script Proxy Execution Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5814,
+      "title": "Domain Policy Modification Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5815,
+      "title": "System Services Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5816,
+      "title": "Double File Extension Masquerading Execution"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5817,
+      "title": "Process Hollowing Detection via Sysmon ProcessTampering"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5818,
+      "title": "Exfiltration Over Webhook Services (Discord / Telegram / Slack)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5819,
+      "title": "Exfiltration to Text Storage Sites (Pastebin / Transfer.sh / Gist)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5820,
+      "title": "Microsoft Office DDEAUTO / Dynamic Data Exchange Execution"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5821,
+      "title": "Active Directory Domain Trust Modification"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5822,
+      "title": "Active Directory Reversible Password Encryption Enabled"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5823,
+      "title": "Rename or Copy System Utilities to User-Writable Path"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5824,
+      "title": "Asynchronous Procedure Call (APC) Process Injection (Sysmon 10)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5825,
+      "title": "Windows File and Directory Permissions Modification (icacls / takeown)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5826,
+      "title": "Linux File and Directory Permissions Modification in Staging Paths"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5827,
+      "title": "Clear Network Connection History and ARP/DNS Cache"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5828,
+      "title": "File and Directory Permissions Modification Parent Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5829,
+      "title": "Exfiltration Over Web Service Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5830,
+      "title": "Masquerading Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5831,
+      "title": "Inter-Process Communication Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5832,
+      "title": "Right-to-Left Override (RLO) Unicode Filename Masquerading"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5833,
+      "title": "System Binary Masquerading in User-Writable Location"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5834,
+      "title": "Process Doppelganging / Transaction Tampering (Sysmon 25)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5835,
+      "title": "Azure AD Connect (miiserver.exe) Credential Access (Sysmon 10)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5836,
+      "title": "ARP Cache Poisoning Tool Execution (Linux auditd)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5837,
+      "title": "Local Email Store (.ost / .pst) Collection via CLI or Script"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5838,
+      "title": "Masquerade Scheduled Task or Service Name with Untrusted Path"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5839,
+      "title": "Linux /proc/*/mem Process Memory Injection or Dumping"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5840,
+      "title": "PowerShell Command Obfuscation (Char Array / Join / Base64 IEX)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5841,
+      "title": "Linux Execution with Trailing Space After Filename"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5842,
+      "title": "Adversary-in-the-Middle Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5843,
+      "title": "Obfuscated Files or Information Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5844,
+      "title": "Software Discovery Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5845,
+      "title": "Proxy Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5846,
+      "title": "Application Layer Protocol Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5847,
+      "title": "Exfiltration Over Alternative Protocol Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5848,
+      "title": "PowerShell Component Object Model (COM) Instantiation Abuse"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5849,
+      "title": "Unauthorized Remote Access Software from User-Writable Path"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5850,
+      "title": "PowerShell Screen Capture via CopyFromScreen"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5851,
+      "title": "Browser History and Bookmarks Discovery via CLI or Script"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5852,
+      "title": "PowerShell Clipboard Data Harvesting"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5853,
+      "title": "Group Policy Discovery via gpresult or PowerView Get-GPO"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5854,
+      "title": "IdP / Keycloak Multi-Factor Authentication (TOTP) Tampering"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5855,
+      "title": "IdP / Keycloak Privileged Account Role Manipulation"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5856,
+      "title": "Email Collection Parent Technique Roll-Up"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5857,
+      "title": "NDR Web Protocol C2 Beacon Indicators (Zeek HTTP / Suricata)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5858,
+      "title": "NDR Encrypted Channel Symmetric / Weak C2 Cipher (Zeek SSL / Suricata)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5859,
+      "title": "NDR Self-Signed or Untrusted External TLS Certificate (Zeek SSL / Suricata)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5860,
+      "title": "NDR Fast Flux DNS Short-TTL Multi-IP Response (Zeek DNS / Suricata)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5861,
+      "title": "NDR Domain Generation Algorithm (DGA) NXDOMAIN Anomaly (Zeek DNS / Suricata)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5862,
+      "title": "NDR Non-Standard Port Protocol C2 (Zeek Conn / Suricata)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5863,
+      "title": "NDR External Proxy / Tunneling Service (Zeek / Suricata)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5864,
+      "title": "NDR Multi-Hop Proxy / Tor Network Traffic (Zeek / Suricata)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5865,
+      "title": "NDR Rogue DHCP Server / DHCP Spoofing (Zeek DHCP / Suricata)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5866,
+      "title": "NDR Encrypted Non-C2 Protocol Exfiltration (Zeek SSH/FTPS / Suricata)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5867,
+      "title": "Keylogger Hook Injection into Interactive Session Processes"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5868,
+      "title": "GUI Input Capture or Credential Prompt Spoofing"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5869,
+      "title": "NDR Web Portal Credential Capture / Phishing Exfiltration"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5870,
+      "title": "Credential API Hooking via Browser or LSASS Injection"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5871,
+      "title": "Non-Browser Access or Copy of Browser Session Cookies"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5872,
+      "title": "Unauthorized Process Access to Password Manager Vaults"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5873,
+      "title": "Netsh WLAN Cleartext Wi-Fi Key Discovery"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5874,
+      "title": "External IP and Internet Connectivity Discovery via Lookup Services"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5875,
+      "title": "Sensitive Registry Credential and Persistence Key Enumeration"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5876,
+      "title": "Malicious Browser Extension Force-Install Registry Persistence"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5877,
+      "title": "NDR Exploitation of Remote Services (SMB / RDP / Netlogon)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5878,
+      "title": "Network Share Enumeration via Net or PowerShell"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5879,
+      "title": "Security and PowerShell Event Log Enumeration"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5880,
+      "title": "Domain and System Time Discovery via Net Time or W32tm"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5881,
+      "title": "Loaded Device Driver Enumeration via Driverquery or PowerShell"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5882,
+      "title": "Peripheral and Drive Discovery via Fsutil or PnP Queries"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5883,
+      "title": "Power Settings Tampering via Powercfg to Prevent Sleep"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5884,
+      "title": "Suspicious Data Exfiltration to Public Code Repository APIs"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5885,
+      "title": "Archive or Sensitive File Copy to Removable USB Drive Letter"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5886,
+      "title": "Account Deletion or Disablement via Net or PowerShell"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5887,
+      "title": "Disk Content Wipe or Secure Deletion Tool Execution"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5888,
+      "title": "Suspicious Shortcut or Payload Dropped on Network Share"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5889,
+      "title": "NDR Network Denial of Service / Flood Detection"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5890,
+      "title": "Fileless Payload Storage in Registry or WMI via PowerShell"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5891,
+      "title": "System Service Enumeration via Sc.exe or Net Start"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5892,
+      "title": "Automated Recursive File Collection and Archiving via PowerShell"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5893,
+      "title": "Disk Structure or Boot Sector Wipe Execution"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5894,
+      "title": "HTML Smuggling Payload Drop from Browser Process"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5895,
+      "title": "Invalid Code Signature Detected on Loaded Image"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5896,
+      "title": "Reflective .NET Assembly or PE Loading via PowerShell"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5897,
+      "title": "Virtualization or Sandbox System Check Enumeration"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5898,
+      "title": "Built-in Default Account Logon or Brute-Force Activity"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5899,
+      "title": "Remote Network or RDP Logon Using Built-in Local Administrator"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5900,
+      "title": "System Language or Locale Discovery for Geofencing"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5901,
+      "title": "Msiexec Executing Installer Package from User-Writable Path"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5902,
+      "title": "M365 Exchange Suspicious Inbox Forwarding Rule Created"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5903,
+      "title": "M365 Remote Email Collection via MailItemsAccessed or EWS/IMAP"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5904,
+      "title": "M365 SharePoint or OneDrive File Download Collection"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5905,
+      "title": "M365 Exchange Mailbox Delegate Permission Added"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5906,
+      "title": "Entra ID Rogue Device Registration or Owner Addition"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5907,
+      "title": "M365 Internal Spearphishing or SendAs Spoofing Activity"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5908,
+      "title": "Entra ID Federation Trust Tampering or Forged SAML Token Indicators"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5909,
+      "title": "C2 or Exfiltration via Public Web Service APIs (Discord / Telegram / Pastebin)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5910,
+      "title": "NDR File Transfer Protocol (FTP) C2 or Cleartext Exfiltration"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5911,
+      "title": "NDR Anomalous Outbound Mail Protocol (SMTP / IMAP / POP3) C2"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5912,
+      "title": "NDR Non-Application Layer Protocol (ICMP Tunnel / Raw Socket C2)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5913,
+      "title": "NDR Domain Fronting via TLS SNI and HTTP Host Mismatch"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5914,
+      "title": "Entra ID MFA Fatigue or Repeated Push Denial Activity"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5915,
+      "title": "AWS CloudTrail Logging Disabled or Tampered"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5916,
+      "title": "AWS S3 Bucket Public Access Exposure or Policy Weakening"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5917,
+      "title": "AWS Root Account or MFA-Less Console Login"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5918,
+      "title": "AWS Cross-Account EBS Snapshot, AMI, or S3 Replication Sharing"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5919,
+      "title": "AWS Security Group Opened to World (0.0.0.0/0)"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5920,
+      "title": "AWS Secrets Manager or SSM Parameter Secret Retrieval"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5921,
+      "title": "Cloud Instance Metadata API (IMDS) Credential Access"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5922,
+      "title": "YARA Binary Padding or Large Overlay Detected"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5923,
+      "title": "YARA Packed Executable (UPX / MPRESS / PyInstaller) in Staging Path"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5924,
+      "title": "YARA Steganography Payload Embedded in Image File"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5925,
+      "title": "YARA Reflective Loader or Stripped PE Payload Detected"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5926,
+      "title": "YARA Embedded Base64 PE Payload in Script or Container File"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5927,
+      "title": "Non-Packaged Process Accessing Windows Microphone ConsentStore"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5928,
+      "title": "Non-Packaged Process Accessing Windows Webcam ConsentStore"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5929,
+      "title": "Firmware Flashing or TPM Destruction Tool Execution"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5930,
+      "title": "ETW or SilkETW Direct Native Win32/NTAPI Invocation"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5931,
+      "title": "EDR or ETW-TI Local Privilege Escalation Exploitation"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 5932,
+      "title": "EDR or Exploit Guard Client Execution Exploitation"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 6001,
+      "title": "Linux local account created"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 6002,
+      "title": "Linux local group membership changed"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 6003,
+      "title": "Linux account database changed"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 6004,
+      "title": "Linux account discovery utility execution"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 6005,
+      "title": "Linux group discovery utility execution"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 6006,
+      "title": "Linux neighbor and remote system discovery"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 6007,
+      "title": "Linux network service scanning command"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 6008,
+      "title": "Linux systemd timer enabled"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 6009,
+      "title": "Linux Node.js script execution"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 6010,
+      "title": "Linux executable launched from temporary storage"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 6011,
+      "title": "Linux service started from command line"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 6012,
+      "title": "Linux service stopped from command line"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 6013,
+      "title": "Linux recovery data removal command"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 6014,
+      "title": "Linux XDG autostart entry reference"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 6015,
+      "title": "Linux command and scripting interpreter execution"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 6016,
+      "title": "Successful Linux SSH authentication"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 6017,
+      "title": "Linux PowerShell execution"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 6018,
+      "title": "Linux security service stopped or disabled"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 6019,
+      "title": "Linux Kerberoasting tool execution"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 6020,
+      "title": "Linux AS-REP roasting tool execution"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 6021,
+      "title": "Linux process-memory access tooling"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 6022,
+      "title": "Linux system log clearing command"
+    },
+    {
+      "matches": {
+        "negative": false,
+        "positive": true
+      },
+      "rule_id": 6023,
+      "title": "Linux password manager CLI access"
+    }
+  ],
+  "rule_count": 473
+}

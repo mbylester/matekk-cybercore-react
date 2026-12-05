@@ -1,0 +1,55 @@
+title: Disk Content Wipe or Secure Deletion Tool Execution
+id: 58870000-0000-4000-8000-000000005887
+rule_id: 5887
+description: Detects sdelete, cipher /w, or diskpart clean used to securely wipe disk free space or destroy partitions and data.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1561/001/
+falsepositives:
+  - Authorized IT workstation decommissioning or sanitization workflows.
+tags:
+  - attack.t1561
+  - attack.t1561.001
+  - attack.impact
+level: critical
+logsource:
+  product: windows
+  service: sysmon
+  category: process_creation
+detection:
+  selection_sdelete:
+    EventID: '1'
+    Image|endswith:
+      - \sdelete.exe
+      - \sdelete64.exe
+  selection_cipher:
+    EventID: '1'
+    Image|endswith: \cipher.exe
+    CommandLine|contains: '/w:'
+  selection_diskpart:
+    EventID: '1'
+    Image|endswith: \diskpart.exe
+    CommandLine|contains: clean
+  condition: selection_sdelete or selection_cipher or selection_diskpart
+mitre:
+  id: T1561.001
+  name: Disk Content Wipe
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+severity_rationale:
+  - Wiping tools destroy forensic artifacts and render host data unrecoverable.
+benign_explanations:
+  - IT asset sanitization prior to hardware disposal.
+tuning:
+  - Exclude IT imaging/decommissioning hosts if applicable.
+known_evasions:
+  - Direct raw disk sector writes via DeviceIoControl or CreateFile(\\.\\PhysicalDrive0).
+test_events:
+  positive: phase3.5887.positive
+  negative: phase3.5887.negative
+confidence_rationale: 'High precision: sdelete, cipher /w:, and diskpart clean rarely occur on active endpoints.'

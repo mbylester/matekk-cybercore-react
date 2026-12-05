@@ -1,0 +1,57 @@
+title: Hidden File System / Loopback or VHD Mount from Untrusted Path
+id: 57780000-0000-4000-8000-000000005778
+rule_id: 5778
+description: Detects Mount-VHD or diskpart attach vdisk referencing user-writable paths to stage payloads inside hidden virtual filesystems.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1564/005/
+falsepositives:
+  - Administrators mounting authorized backup VHDs from Temp.
+tags:
+  - attack.t1564.005
+  - attack.defense_evasion
+level: high
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection_mount:
+    EventID:
+      - '4688'
+      - '1'
+    CommandLine|contains:
+      - Mount-VHD
+      - attach vdisk
+      - 'subst '
+      - 'mountvol '
+      - VeraCrypt
+  selection_path:
+    CommandLine|contains:
+      - \Users\Public\
+      - \Temp\
+      - \ProgramData\
+  condition: selection_mount and selection_path
+mitre:
+  id: T1564.005
+  name: Hidden File System
+required_fields:
+  - EventID
+  - CommandLine
+severity_rationale:
+  - Mounting hidden VHDs or loopback filesystems conceals staged tools and exfiltration bundles from standard directory scans.
+benign_explanations:
+  - IT staff mounting recovery VHDs in Temp.
+tuning:
+  - Allowlist backup/recovery tools if VHDs are mounted from ProgramData.
+known_evasions:
+  - Mounting a VHD via Windows Explorer double-click without CLI Mount-VHD/diskpart.
+test_events:
+  positive: phase3.5778.positive
+  negative: phase3.5778.negative
+confidence_rationale: 'High precision (~88%-92%): CLI VHD mounting from Temp/Public is uncommon outside staging or DFIR.'

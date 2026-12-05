@@ -1,5 +1,14 @@
 # ATT&CK priority-50 coverage cohort
 
+> **Correction (2026-11-27):** This register preserves the original
+> priority-50 planning cohort and its 17-completed/33-planned split. That split
+> is historical, not a statement about the current catalog. Later rules and
+> profile changes must be checked against each row before claiming
+> retrospective completion. Current profile totals are Windows 321 and Linux 45
+> fully covered techniques at the catalog/test/configured-telemetry level;
+> independent attack-validation coverage remains zero. See
+> [attack-coverage-phase5.md](attack-coverage-phase5.md) for current exports.
+
 ## Scope and counting
 
 This is the working register for the request to fully cover **50 additional
@@ -100,20 +109,37 @@ detected with the existing profiles, it must be replaced with another
 observable candidate or left as an honest gap. Do not count it toward the 50
 until all three evidence requirements pass.
 
-## Current progress
+## Historical cohort progress
 
 | State | Count |
 |---|---:|
-| Completed additional techniques | 17 |
-| Planned additional techniques | 33 |
+| Completed additional techniques at register snapshot | 17 |
+| Planned additional techniques at register snapshot | 33 |
 | Total target | 50 |
 
-Current Windows profile coverage is 73 fully covered techniques overall; this
-includes the 56-technique measured pre-work baseline plus the 17 completed
-entries above. The Linux profile remains at 9 fully covered techniques overall.
-These profile totals are not the same as the number of techniques in this
+At that snapshot, Windows profile coverage was 73 fully covered techniques
+overall: the measured 56-technique pre-work baseline plus 17 completed cohort
+entries. Linux was 9 fully covered techniques overall. Those 73/9 totals are
+retained as historical evidence and are superseded by the current figures
+below. Profile totals are not the same as the number of techniques in this
 additional-work cohort.
 
+## Current profile coverage (2026-11-27)
+
+| Measure | Windows | Linux |
+|---|---:|---:|
+| Fully covered at catalog/test/configured-telemetry level | 321 | 45 |
+| Partial | 57 | 333 |
+| Telemetry only | 0 | 1 |
+| Gap | 167 | 166 |
+| Not applicable | 80 | 80 |
+| Independently attack-validated | 0 | 0 |
+
+The current exported coverage inventory contains 523 unique runtime rules
+across 384 techniques with any mapping, including six out-of-scope mappings;
+378 techniques are in-scope claimed coverage. No row in this historical cohort
+is retroactively marked complete without re-verifying its rule, named fixtures,
+and profile-compatible telemetry.
 ## Validation follow-up — 2026-11-27
 
 A detection-validation pass was performed after the Atomic Red Team execution campaign. It did not change the completed/planned counts above. The register still requires rule, named fixture, and rule-compatible source evidence; attack execution alone does not promote a technique, and matcher-only checks do not prove collector delivery or alert creation.

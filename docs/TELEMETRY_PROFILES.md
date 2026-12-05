@@ -1,82 +1,147 @@
 # Collector telemetry profiles
 
-`collector/telemetry-to-technique.yml` is the registry for the selectable
-collector profiles and the technique-to-event alternatives used by coverage.
-Coverage reads only the selected profile, controlled by
-`MATEKK_TELEMETRY_PROFILE` (`windows` by default; `linux` and `windows_lab`
-are also available). The API container mounts the registry and collector
+`collector/telemetry-to-technique.yml` is the registry for selectable collector
+profiles and the technique-to-event alternatives used by coverage. Coverage
+reads only the selected profile, controlled by `MATEKK_TELEMETRY_PROFILE`
+(`windows` by default). The API container mounts the registry and collector
 configuration files read-only.
 
-To select Linux for the API coverage view, set `MATEKK_TELEMETRY_PROFILE=linux`
-in the environment used by Docker Compose and recreate the API service. Linux
-Fluent Bit itself must run on a Linux host:
+| Profile | Collector / entry point | Telemetry contract |
+| --- | --- | --- |
+| `windows` | `fluent-bit.yaml` | Windows event logs, unfiltered primary Sysmon, WFP/firewall, JSONL producers, and Suricata EVE JSON |
+| `windows_lab` | `fluent-bit-windows-lab.yaml` | Isolated Windows lab inputs with a Sysmon event-ID allowlist and CodeIntegrity |
+| `linux` | `fluent-bit-linux.yaml` | Raw Linux auth, auditd, journal, cron, and syslog records with durable input offsets |
+| `ndr` | `fluent-bit-ndr.yaml` | Native Zeek and Suricata JSON without relabeling either producer as firewall |
+| `cloud` | `poll_aws_cloudtrail.py`, `poll_m365_audit.py` | AWS CloudTrail and Microsoft 365 audit records with durable delivery checkpoints |
+| `yara` | `watch_yara.py` | File-scan matches with rule name, path, SHA-256, and persistent deduplication |
+| `windows_etw` | `fluent-bit-windows-etw.yaml` | SilkETW JSON from the configured agent output |
+| `threat_intel` | Local indicator runtime | Normalized events evaluated against local intelligence; no single collector producer |
+
+To select a profile for the API coverage view, set `MATEKK_TELEMETRY_PROFILE` in
+the environment used by Docker Compose and recreate the API service. Selecting a
+profile changes coverage accounting; it does not start the collector.
+
+## Shared Fluent Bit configuration
+
+Windows profiles include `fluent-bit-windows-filters.yaml` for common event
+normalization/filtering and `fluent-bit-delivery.yaml` for HTTP delivery and
+bounded filesystem buffering. Linux and NDR profiles share the delivery file as
+well. Input SQLite databases persist read offsets, and the filesystem queue is
+capped at 1 GiB. At capacity Fluent Bit discards the oldest queued chunks; this
+is outage protection, not an unlimited or exactly-once queue.
+
+The Windows Lua deduplication cache is bounded and in memory. It reduces repeated
+channel/record-number delivery while the process is running, but it does not
+survive restarts and cannot provide durable exactly-once semantics. The cloud and
+YARA producers instead use atomic state files written through a temporary file,
+flush/fsync, and `os.replace`; corrupt state stops the producer rather than
+silently resetting progress.
+
+## Windows inputs
+
+The primary Windows profile collects:
+
+| Channel | Collected event IDs | Main use / mapped examples |
+| --- | --- | --- |
+| Setup, Application, Windows PowerShell | Available channel records | Host/application context |
+| Security | 4624, 4625, 4648, 4657, 4662, 4663, 4672, 4688, 4697, 4698, 4702, 4719, 4720, 4722, 4728, 4732, 4733, 4756, 4768, 4769, 4771, 4776, 5140, 5145, 5156, 5157, 6416, 1102 | Authentication, process creation, account/group changes, scheduled tasks, audit/log clearing, WFP connections and blocks |
+| Microsoft-Windows-PowerShell/Operational | 4104 | PowerShell script-block logging |
+| System | 7045 | Service installation |
+| Microsoft-Windows-Sysmon/Operational | Events available in the channel; unfiltered in the primary profile | Process, network, image-load, process-access, file, registry and DNS events |
+| Microsoft-Windows-WMI-Activity/Operational | 5857-5861 | WMI activity |
+| Microsoft-Windows-TaskScheduler/Operational | 106, 140, 141, 200, 201 | Task registration, update and execution |
+| Microsoft-Windows-Windows Defender/Operational | 1116-1119, 5001, 5007 | Defender detections, actions, protection/configuration changes |
+| Windows Firewall `pfirewall.log` | Parsed W3C rows | Firewall action, addresses, ports, protocol, direction and rule |
+
+The Windows lab profile applies a Sysmon allowlist of event IDs
+`1, 3, 6, 7, 8, 10, 11, 12, 13, 14, 22, 25` and additionally collects
+`Microsoft-Windows-CodeIntegrity/Operational` events `3076` and `3077`. The
+primary profile does not apply that Sysmon allowlist.
+
+These are collection filters, not proof that local audit policy, Sysmon, WFP
+auditing, or Defender is enabled. Security 4657/4663 require corresponding audit
+policy/object SACLs, and process command lines in event 4688 require the Windows
+process-creation command-line policy. Security 4662 requires Directory Service
+Access auditing and suitable directory-object SACLs on domain controllers.
+Security 5156 can be high volume; enable WFP auditing only where that volume is
+acceptable. The backend retains firewall/WFP telemetry but marks routine
+allowed/benign endpoint traffic `alert_eligible=false`; blocked or unknown
+activity can remain eligible for scan/action review.
+
+## Linux inputs and limitations
+
+The Linux profile tails `/var/log/auth.log` and `/var/log/secure`, auditd's
+`/var/log/audit/audit.log`, cron/syslog files, and systemd journal records.
+Paths absent on a distribution simply produce no records from that input. Run
+the collector with permission to read system logs and create
+`/var/lib/fluent-bit`:
 
 ```sh
 sudo env SIEM_KEY='your-api-key' SIEM_HOST='api-host' SIEM_PORT=8000 bash ./collector/Start-FluentBit-Linux.sh
 ```
 
-The Windows launcher remains `collector/Start-FluentBit.ps1`; it runs the
-Windows profile by default. Windows Event Log access requires an elevated
-PowerShell session.
+The collector does not install or enable auditd or firewall logging rules.
+Auditd must already emit the required records. Fluent Bit forwards audit records
+as raw text; the application does not currently turn audit `EXECVE` records into
+normalized process events, so auditd is not counted as process-creation
+telemetry. SSH authentication messages are parsed for username and source IP;
+unrelated auth messages remain raw text. Process/FIM JSONL, firewall-log, and
+Suricata EVE inputs are not configured in this Linux endpoint profile; network
+sensor collection uses the separate NDR profile.
 
-## Windows inputs
+Shell-history collection is intentionally omitted because it is often incomplete
+and can contain credentials or other sensitive data. No macOS profile is
+registered because a supported and tested Unified Log collector path is not
+available in this setup.
 
-The active Windows profile collects:
+## NDR profile
 
-| Channel | Collected event IDs | Main use / mapped examples |
-|---|---|---|
-| Security | 4624, 4625, 4648, 4657, 4662, 4663, 4672, 4688, 4697, 4698, 4702, 4719, 4720, 4722, 4728, 4732, 4733, 4756, 4768, 4769, 4771, 4776, 5140, 5145, 1102 | Authentication, directory-service access, process creation, account/group changes, scheduled tasks, audit policy and log clearing. Exact technique/event pairs are listed in the YAML registry. |
-| Microsoft-Windows-PowerShell/Operational | 4104 | PowerShell script block logging |
-| System | 7045 | Service installation |
-| Microsoft-Windows-Sysmon/Operational | Events available in the channel (unfiltered in the primary profile) | Process, network, image-load, process-access, file, registry and DNS events |
-| Microsoft-Windows-WMI-Activity/Operational | 5857-5861 | WMI activity |
-| Microsoft-Windows-TaskScheduler/Operational | 106, 140, 141, 200, 201 | Task registration, update and execution |
-| Microsoft-Windows-Windows Defender/Operational | 1116-1119, 5001, 5007 | Defender detections, actions, protection/configuration changes |
+The NDR profile reads Zeek JSON and Suricata EVE JSON with a JSON parser and the
+shared Suricata Lua normalization. Suricata alert, flow, and DNS records retain
+native signature, endpoint, protocol, query, and flow fields; Zeek records retain
+connection, DNS, HTTP, TLS/JA3, certificate, and byte-count context. The backend
+maps these sources to OCSF Network Activity (`4001`) and keeps their real
+`source_type` instead of calling them firewall traffic.
 
-These are collection filters, not proof that local audit policy, Sysmon, or
-Defender is enabled. In particular, Security 4657/4663 require corresponding
-audit policy/object SACLs, and process command lines in event 4688 require the
-Windows process-creation command-line policy. Security 4662 is used by the
-DCSync rule and requires Directory Service Access auditing plus suitable
-directory-object SACLs on domain controllers; collecting the event alone does
-not make it appear. Enable those policies separately where needed. The primary
-Windows config does not filter Sysmon event IDs; the Windows lab config applies
-a narrower filter.
+The Windows collector tails `collector/data/*eve.json`. The Linux Docker
+collector mounts `./collector/data:/collector/data:ro` and tails the same glob;
+the optional Docker Suricata service writes `collector/data/eve.json`. Generated
+EVE JSON is ignored runtime data. Sensors only see their capture interface, so
+network-wide visibility requires mirrored/SPAN traffic, a TAP, or firewall/flow
+logs from the relevant devices.
 
-The credential-access rule batch maps Sysmon process creation (event 1),
-network connections (event 3), file creation (event 11), and registry value
-changes (event 13), plus Security 4625 failures and 4662 directory-service
-access. Linux auditd remains raw text and is used only for the procfs memory
-access heuristic when audit policy emits those records. The per-technique event
-and field contracts live in `collector/telemetry-to-technique.yml`.
+Suricata DNS requests and responses remain searchable. Responses are marked not
+alert-eligible so resolver replies are not counted as client queries, and the
+broad rule-5203 query-burst alert is disabled by default without dropping DNS
+telemetry.
 
-## Linux inputs and limitations
+## Cloud and YARA producers
 
-The Linux profile tails `/var/log/auth.log` and `/var/log/secure`, auditd's
-`/var/log/audit/audit.log`, cron logs, and common syslog files; it also reads
-systemd journal records. Paths absent on a particular distribution simply
-produce no records from that input. Run the collector with permission to read
-the system logs and create `/var/lib/fluent-bit`.
+These standalone producers send normalized records to
+`POST /api/events/fluent-bit` using `SIEM_HOST`, `SIEM_PORT`, and `SIEM_KEY`.
+They use plain HTTP and are intended for a trusted network or loopback boundary.
 
-The collector does not install or enable auditd rules. Auditd must already be
-configured to emit the events needed by the host's policy. Fluent Bit forwards
-audit records as raw log text; the application does not currently turn audit
-`EXECVE` records into normalized process events. The profile therefore does not count auditd
-as process-creation telemetry. SSH authentication messages from auth logs are
-parsed for their username and source IP; unrelated auth messages remain raw
-text.
+- `poll_aws_cloudtrail.py` requires `boto3` for live S3 polling. Configure
+  `AWS_REGION` (default `us-east-1`) and `AWS_CLOUDTRAIL_BUCKET`; use
+  `AWS_CLOUDTRAIL_STATE_FILE` or `--state-file` for the checkpoint. `--sample`,
+  `--prefix`, and `--max-objects` support bounded runs. The `last_key` advances
+  only after a successful POST.
+- `poll_m365_audit.py` requires `M365_TENANT_ID`, `M365_CLIENT_ID`, and
+  `M365_CLIENT_SECRET`; use `M365_STATE_FILE` or `--state-file`. `--sample`,
+  `--minutes`, and `--state-file` support bounded runs. `window_end` and the
+  bounded seen-content-URI set advance only after successful delivery.
+- `watch_yara.py` uses `YARA_STATE_FILE` or `--state-file` for path-to-SHA256
+  deduplication. `--sample`, `--watch`, `--max-mb`, `--interval`, and
+  `--state-file` control execution. It uses `yara64`/`yara` when available and
+  otherwise a limited Python fallback.
 
-Shell history collection is intentionally omitted: it is often disabled or
-incomplete and can contain credentials and other sensitive user data. No
-macOS profile is registered because a supported and tested Unified Log
-collector path is not available in this setup.
+## Coverage interpretation
 
-Coverage's configured telemetry check is based on the selected Fluent Bit
-config, mapped event IDs, rule source/platform compatibility, and the field
-contract in the registry. It does not claim that events were observed on a
-host; the existing warning banner remains applicable. Technique entries may
-also declare `telemetry_status` and `telemetry_gaps` when the configured event
-is only a partial signal or when required telemetry is absent. Partial entries
+Coverage's configured telemetry check is based on the selected collector,
+mapped event IDs, rule source/platform compatibility, and the field contract in
+the registry. It does not claim events were observed on a host. Technique
+entries can declare `telemetry_status` and `telemetry_gaps`; partial entries
 remain visible as gaps rather than being counted as fully covered. Generic
-sources such as DNS use the collector's configured source types rather than
-Windows Event Log event IDs.
+sources such as DNS use configured source types rather than Windows Event Log
+IDs. All catalog cases remain `attack_validated=false` until independent attack
+execution evidence is recorded.

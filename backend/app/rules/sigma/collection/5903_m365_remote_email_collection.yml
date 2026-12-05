@@ -1,0 +1,49 @@
+title: M365 Remote Email Collection via MailItemsAccessed or EWS/IMAP
+id: 59030000-0000-4000-8000-000000005903
+rule_id: 5903
+description: Detects M365 Exchange audit events for MailItemsAccessed Bind/Sync operations or SearchQueryInitiatedExchange bulk mailbox harvesting.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1114/002/
+falsepositives:
+  - Authorized eDiscovery searches or legitimate mail client syncs.
+tags:
+  - attack.t1114.002
+  - attack.collection
+level: medium
+logsource:
+  product: generic
+  service: m365_audit
+  category: audit
+detection:
+  selection_op:
+    log|contains:
+      - MailItemsAccessed
+      - SearchQueryInitiatedExchange
+  selection_detail:
+    log|contains:
+      - Bind
+      - ExchangeWebServices
+      - IMAP4
+      - POP3
+  condition: selection_op and selection_detail
+mitre:
+  id: T1114.002
+  name: Remote Email Collection
+required_fields:
+  - log
+severity_rationale:
+  - MailItemsAccessed with Bind or legacy EWS/IMAP access indicates automated remote mailbox harvesting.
+benign_explanations:
+  - Authorized Outlook or backup service syncs.
+tuning:
+  - Exclude known corporate backup AppIds and eDiscovery admin accounts.
+known_evasions:
+  - Throttled interactive webmail reading.
+test_events:
+  positive: phase3.5903.positive
+  negative: phase3.5903.negative
+confidence_rationale: 'Medium precision: MailItemsAccessed Bind/EWS/IMAP requires tuning against legitimate sync apps.'

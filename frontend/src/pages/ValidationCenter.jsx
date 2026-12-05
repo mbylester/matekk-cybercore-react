@@ -24,6 +24,7 @@ import {
   Tooltip,
   Typography
 } from "@mui/material";
+import { useSearchParams } from "react-router-dom";
 import AddIcon from "@mui/icons-material/AddRounded";
 import NetworkCheckIcon from "@mui/icons-material/NetworkCheckRounded";
 import RefreshIcon from "@mui/icons-material/RefreshRounded";
@@ -149,6 +150,11 @@ function MetricTable({ title, rows, type }) {
 }
 
 export default function ValidationCenter({ onOpenPalette }) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedRunId = searchParams.get("run");
+  const validRequestedRunId = /^[1-9]\d*$/.test(requestedRunId || "")
+    ? requestedRunId
+    : "";
   const { connected } = useLiveConnection();
   const isAdmin = getIdentity().roles.some(role => role.toLowerCase() === "admin");
   const [runs, setRuns] = useState([]);
@@ -184,11 +190,11 @@ export default function ValidationCenter({ onOpenPalette }) {
     if (runsResult.status === "fulfilled") {
       const nextRuns = Array.isArray(runsResult.value) ? runsResult.value : [];
       setRuns(nextRuns);
-      setSelectedRunId(current => (
-        nextRuns.some(run => String(run.id) === current)
-          ? current
-          : nextRuns[0] ? String(nextRuns[0].id) : ""
-      ));
+      setSelectedRunId(current => {
+        if (validRequestedRunId) return validRequestedRunId;
+        if (nextRuns.some(run => String(run.id) === current)) return current;
+        return nextRuns[0] ? String(nextRuns[0].id) : "";
+      });
     } else {
       failures.push("Evaluation runs could not be loaded.");
     }
@@ -202,7 +208,7 @@ export default function ValidationCenter({ onOpenPalette }) {
     setPageError(failures.join(" "));
     setLoading(false);
     setRefreshing(false);
-  }, []);
+  }, [validRequestedRunId]);
 
   useEffect(() => {
     refresh();
@@ -219,7 +225,14 @@ export default function ValidationCenter({ onOpenPalette }) {
     setDetailError("");
     api.detectionEvaluation(selectedRunId)
       .then(result => {
-        if (active) setSelectedRun(result);
+        if (active) {
+          setSelectedRun(result);
+          setRuns(current => (
+            current.some(run => String(run.id) === String(result.id))
+              ? current
+              : [result, ...current]
+          ));
+        }
       })
       .catch(() => {
         if (active) {
@@ -232,6 +245,14 @@ export default function ValidationCenter({ onOpenPalette }) {
       });
     return () => { active = false; };
   }, [selectedRunId]);
+
+  function selectRun(runId) {
+    const selected = String(runId);
+    setSelectedRunId(selected);
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set("run", selected);
+    setSearchParams(nextParams, { replace: true });
+  }
 
   const report = selectedRun?.report || {};
   const summary = coverage?.summary || {};
@@ -469,7 +490,7 @@ export default function ValidationCenter({ onOpenPalette }) {
                       key={run.id}
                       component="button"
                       type="button"
-                      onClick={() => setSelectedRunId(String(run.id))}
+                      onClick={() => selectRun(run.id)}
                       aria-pressed={String(run.id) === selectedRunId}
                       sx={{
                         width: "100%",

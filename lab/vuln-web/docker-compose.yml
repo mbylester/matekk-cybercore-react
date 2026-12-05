@@ -1,0 +1,25 @@
+# Deliberately vulnerable MATEKK web lab target.
+# Run from the repository root:
+#   docker compose -f lab/vuln-web/docker-compose.yml up -d --build
+#
+# PUBLIC EXPOSURE - explicit risk acceptance recorded in chat.
+# This binds all host interfaces and depends on the Windows Firewall rule
+# "Lab Web 8088 (Kali VM)" being widened to any remote address. Stop exposure
+# immediately with lab/vuln-web/Stop-PublicExposure.ps1.
+services:
+  vuln-web:
+    build:
+      context: ../..
+      dockerfile: lab/vuln-web/Dockerfile
+    image: matekk-vuln-web:local
+    container_name: matekk-vuln-web
+    restart: unless-stopped
+    ports:
+      - "0.0.0.0:8088:8088"
+    volumes:
+      - ../../collector/data:/app/collector/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true

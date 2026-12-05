@@ -1,0 +1,45 @@
+title: Taskkill targets an endpoint security process
+id: 77a5325b-15cf-576a-b819-f14f7a9ac700
+rule_id: 5139
+description: Detects taskkill commands naming a selected security process.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1562.001/
+falsepositives:
+  - Authorized endpoint-security upgrades and troubleshooting.
+tags:
+  - attack.t1562.001
+  - attack.defense_evasion
+level: high
+logsource:
+  product: windows
+  service: security
+  category: process_creation
+detection:
+  selection:
+    EventID: '4688'
+    Image|endswith: taskkill.exe
+    CommandLine|contains: MsMpEng.exe
+  condition: selection
+mitre:
+  id: T1562.001
+  name: Disable or Modify Tools
+required_fields:
+  - CommandLine
+  - EventID
+  - Image
+severity_rationale:
+  - Attempting to stop an endpoint protection process is high risk, although approved maintenance is possible.
+benign_explanations:
+  - Authorized endpoint-security upgrades and troubleshooting.
+tuning:
+  - Validate target process, actor, parent, and signed maintenance activity.
+known_evasions:
+  - Other process names, service-control methods, or renamed utilities are not matched.
+test_events:
+  positive: phase3.5139.positive
+  negative: phase3.5139.negative
+confidence_rationale: 'Medium confidence: taskkill targets an endpoint security process is directly observable, but legitimate use and missing corroboration prevent treating a match as proof of malicious activity.'

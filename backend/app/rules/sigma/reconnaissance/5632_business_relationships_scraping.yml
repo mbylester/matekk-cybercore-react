@@ -1,18 +1,18 @@
 title: Web scraping of vendor and partner portal endpoints
 id: 56320000-0000-4000-8000-000000005632
 rule_id: 5632
-description: Detects web requests enumerating supplier, vendor, and partner 
-  directory endpoints for supply-chain reconnaissance.
+description: Detects web requests enumerating supplier, vendor, and partner directory endpoints for supply-chain reconnaissance.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: low
 references:
-- https://attack.mitre.org/techniques/T1591/002/
+  - https://attack.mitre.org/techniques/T1591/002/
 falsepositives:
-- Legitimate B2B partners browsing partner portals.
+  - Legitimate B2B partners browsing partner portals.
 tags:
-- attack.t1591.002
+  - attack.t1591.002
+  - attack.reconnaissance
 level: low
 logsource:
   product: generic
@@ -26,19 +26,17 @@ mitre:
   id: T1591.002
   name: Business Relationships
 required_fields:
-- SourceIp
-- URL
+  - SourceIp
+  - URL
 severity_rationale:
-- Enumerating third-party vendors and partners supports trusted-relationship 
-  phishing.
+  - Enumerating third-party vendors and partners supports trusted-relationship phishing.
 benign_explanations:
-- Partner portal navigation.
+  - Partner portal navigation.
 tuning:
-- Baseline known partner IP ranges.
+  - Baseline known partner IP ranges.
 known_evasions:
-- Gathering partner data from public press releases or SEC filings.
+  - Gathering partner data from public press releases or SEC filings.
 test_events:
   positive: phase3.5632.positive
   negative: phase3.5632.negative
-confidence_rationale: 'Low confidence: public web requests are indirect reconnaissance
-  indicators.'
+confidence_rationale: 'Low confidence: public web requests are indirect reconnaissance indicators.'

@@ -1,0 +1,46 @@
+title: Entra ID MFA Fatigue or Repeated Push Denial Activity
+id: 59140000-0000-4000-8000-000000005914
+rule_id: 5914
+description: Detects Entra ID sign-in/audit logs indicating MFA push fatigue attacks (500121 MFA denied, MFA_FATIGUE, or fraud reported).
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1621/
+falsepositives:
+  - Users accidentally tapping Deny once on a legitimate MFA prompt.
+tags:
+  - attack.t1621
+  - attack.credential_access
+level: high
+logsource:
+  product: generic
+  service: m365_audit
+  category: audit
+detection:
+  selection_mfa:
+    log|contains:
+      - '500121'
+      - 'MFA_DENIED'
+      - 'MFA_FATIGUE'
+      - 'FraudReported'
+      - 'User declined the authentication'
+  condition: selection_mfa
+mitre:
+  id: T1621
+  name: Multi-Factor Authentication Request Generation
+required_fields:
+  - log
+severity_rationale:
+  - Repeated MFA denials and user-reported MFA fraud indicate an attacker with valid credentials spamming MFA prompts.
+benign_explanations:
+  - Isolated accidental MFA prompt denial by a legitimate user.
+tuning:
+  - Correlate with repeated denials or anomalous source IPs.
+known_evasions:
+  - Using stolen session cookies/tokens to bypass MFA prompts altogether.
+test_events:
+  positive: phase3.5914.positive
+  negative: phase3.5914.negative
+confidence_rationale: 'High precision: Entra error 500121 / FraudReported are deterministic MFA rejection signals.'

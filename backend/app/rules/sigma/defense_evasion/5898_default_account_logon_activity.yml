@@ -1,0 +1,48 @@
+title: Built-in Default Account Logon or Brute-Force Activity
+id: 58980000-0000-4000-8000-000000005898
+rule_id: 5898
+description: Detects Windows Security EventID 4624/4625 logon attempts targeting built-in default accounts (Guest, DefaultAccount, WDAGUtilityAccount).
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1078/001/
+falsepositives:
+  - Misconfigured legacy scanners probing Guest accounts.
+tags:
+  - attack.t1078.001
+  - attack.defense_evasion
+level: high
+logsource:
+  product: windows
+  service: security
+  category: authentication
+detection:
+  selection_logon:
+    EventID:
+      - '4624'
+      - '4625'
+    TargetUserName:
+      - Guest
+      - DefaultAccount
+      - WDAGUtilityAccount
+  condition: selection_logon
+mitre:
+  id: T1078.001
+  name: Default Accounts
+required_fields:
+  - EventID
+  - TargetUserName
+severity_rationale:
+  - Built-in default accounts should be disabled; any logon or authentication attempt indicates default-credential abuse or probing.
+benign_explanations:
+  - Authorized vulnerability scanners checking for enabled Guest accounts.
+tuning:
+  - Allowlist authorized scanner IPs if Guest-account checks are part of compliance scans.
+known_evasions:
+  - Using renamed local administrator accounts instead of Guest/DefaultAccount.
+test_events:
+  positive: phase3.5898.positive
+  negative: phase3.5898.negative
+confidence_rationale: 'High precision: Guest, DefaultAccount, and WDAGUtilityAccount should never authenticate normally.'

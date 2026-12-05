@@ -1,0 +1,52 @@
+title: File or directory hidden with both System and Hidden attributes via attrib
+id: 56570000-0000-4000-8000-000000005657
+rule_id: 5657
+description: Detects attrib.exe setting both +h (Hidden) and +s (System) attributes on files to conceal staged payloads from Explorer and dir listings.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1564/001/
+falsepositives:
+  - Desktop.ini folder customization scripts.
+tags:
+  - attack.t1564.001
+  - attack.defense_evasion
+level: medium
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection_img:
+    EventID:
+      - '4688'
+      - '1'
+    Image|endswith: \attrib.exe
+  selection_hidden:
+    CommandLine|contains: +h
+  selection_system:
+    CommandLine|contains: +s
+  condition: selection_img and selection_hidden and selection_system
+mitre:
+  id: T1564.001
+  name: Hidden Files and Directories
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+severity_rationale:
+  - Combining +h and +s marks a file as a protected operating system file, hiding it even when 'Show hidden files' is enabled.
+benign_explanations:
+  - OS folder icon customization on desktop.ini.
+tuning:
+  - Ignore desktop.ini targets if noisy.
+known_evasions:
+  - SetFileAttributesW Win32 API calls.
+test_events:
+  positive: phase3.5657.positive
+  negative: phase3.5657.negative
+confidence_rationale: 'Medium confidence: attrib +h +s on executable or archive files is a common staging concealment technique.'

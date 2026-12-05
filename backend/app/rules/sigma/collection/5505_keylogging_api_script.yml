@@ -9,9 +9,12 @@ confidence: low
 references:
   - https://attack.mitre.org/techniques/T1056/001/
   - https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowshookexa
+falsepositives:
+  - Accessibility tools, hotkey managers, test automation, password managers, and approved RMM tools.
 tags:
   - attack.t1056.001
   - attack.t1056
+  - attack.collection
 level: high
 logsource:
   product: windows
@@ -31,8 +34,6 @@ required_fields:
 severity_rationale:
   - Keyboard polling or hook API references in a script merit review but do not prove that a hook was installed or keystrokes were captured.
 benign_explanations:
-  - Accessibility tools, hotkey managers, test automation, password managers, and approved RMM tools.
-falsepositives:
   - Accessibility tools, hotkey managers, test automation, password managers, and approved RMM tools.
 tuning:
   - Validate script signer, parent process, user, and whether the script also stores or transmits captured input.

@@ -1,0 +1,47 @@
+title: PowerShell changes script-block logging policy
+id: 018fc6d1-cbbb-50d3-9a96-c5131eb87771
+rule_id: 5127
+description: Detects script-block content referencing policy settings that can reduce PowerShell audit visibility.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1562.001/
+falsepositives:
+  - Approved Group Policy and endpoint baseline enforcement.
+tags:
+  - attack.t1562.001
+  - attack.defense_evasion
+level: medium
+logsource:
+  product: windows
+  service: powershell
+  category: ps_script
+detection:
+  setting_name:
+    EventID: '4104'
+    ScriptBlockText|contains: EnableScriptBlockLogging
+  registry_write:
+    ScriptBlockText|contains: Set-ItemProperty
+  disabled_value:
+    ScriptBlockText|contains: '-Value 0'
+  condition: setting_name and registry_write and disabled_value
+mitre:
+  id: T1562.001
+  name: Disable or Modify Tools
+required_fields:
+  - EventID
+  - ScriptBlockText
+severity_rationale:
+  - Logging-policy changes can create visibility gaps but configuration scripts may legitimately manage policy.
+benign_explanations:
+  - Approved Group Policy and endpoint baseline enforcement.
+tuning:
+  - Confirm resulting registry policy, actor, host, and management deployment.
+known_evasions:
+  - Direct registry APIs or alternate logging controls are outside this string-based rule.
+test_events:
+  positive: phase3.5127.positive
+  negative: phase3.5127.negative
+confidence_rationale: 'Low confidence: powershell changes script-block logging policy is a weak standalone indicator and intent requires host, identity, or sequence context.'

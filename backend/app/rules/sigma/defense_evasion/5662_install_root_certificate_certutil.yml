@@ -1,0 +1,54 @@
+title: Trusted Root CA certificate installation via certutil
+id: 56620000-0000-4000-8000-000000005662
+rule_id: 5662
+description: Detects certutil.exe -addstore Root installing a certificate into the Windows Trusted Root Certification Authorities store.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1553/004/
+falsepositives:
+  - Enterprise PKI deployment scripts (usually deployed via Group Policy rather than certutil).
+tags:
+  - attack.t1553.004
+  - attack.defense_evasion
+level: high
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection_img:
+    EventID:
+      - '4688'
+      - '1'
+    Image|endswith: \certutil.exe
+  selection_add:
+    CommandLine|contains:
+      - -addstore
+      - /addstore
+  selection_root:
+    CommandLine|contains: root
+  condition: selection_img and selection_add and selection_root
+mitre:
+  id: T1553.004
+  name: Install Root Certificate
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+severity_rationale:
+  - Installing a rogue Root CA certificate allows attackers to sign malicious binaries/drivers and intercept TLS traffic without warnings.
+benign_explanations:
+  - Developer installing a local mkcert root CA.
+tuning:
+  - Verify certificate thumbprint and change ticket.
+known_evasions:
+  - PowerShell Import-Certificate or CertAddEncodedCertificateToStore API.
+test_events:
+  positive: phase3.5662.positive
+  negative: phase3.5662.negative
+confidence_rationale: 'High confidence: certutil -addstore Root directly modifies the system trust anchor store.'

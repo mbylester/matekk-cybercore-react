@@ -1,0 +1,50 @@
+title: Web request contains SQL injection payload
+id: 52140000-0000-4000-8000-000000000014
+rule_id: 5214
+description: Detects SQL injection syntax in web request bodies, URLs, and cookies, including form, JSON, encoded, and obfuscated payloads.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1190/
+  - https://owasp.org/www-project-top-ten/2017/A1_2017-Injection
+falsepositives:
+  - Authorized penetration testing and application debugging with deliberate SQL-like input.
+tags:
+  - attack.t1190
+  - attack.initial_access
+level: high
+logsource:
+  product: generic
+  service: webserver
+  category: web_access
+detection:
+  selection_body:
+    HttpRequestBodyNormalized|re: '(?i)(\bunion\b\s+\bselect\b|''\s*(?:or|and)\s*|''\s*--|\bor\b\s+1\s*=\s*1|\bsqlite_version\s*\(|\binformation_schema\b|\bpg_sleep\s*\(|\bsleep\s*\(|\bbenchmark\s*\(|\bwaitfor\s+delay\b|\bxp_cmdshell\b|/\*.*\*/)'
+  selection_url:
+    URLNormalized|re: '(?i)(\bunion\b\s+\bselect\b|''\s*(?:or|and)\s*|''\s*--|\bor\b\s+1\s*=\s*1|\bsqlite_version\s*\(|\binformation_schema\b|\bpg_sleep\s*\(|\bsleep\s*\(|\bbenchmark\s*\(|\bwaitfor\s+delay\b|\bxp_cmdshell\b|/\*.*\*/)'
+  selection_cookie:
+    CookieNormalized|re: '(?i)(\bunion\b\s+\bselect\b|''\s*(?:or|and)\s*|''\s*--|\bor\b\s+1\s*=\s*1|\bsqlite_version\s*\(|\binformation_schema\b|\bpg_sleep\s*\(|\bsleep\s*\(|\bbenchmark\s*\(|\bwaitfor\s+delay\b|\bxp_cmdshell\b|/\*.*\*/)'
+  condition: selection_body or selection_url or selection_cookie
+mitre:
+  id: T1190
+  name: Exploit Public-Facing Application
+required_fields:
+  - SourceIp
+  - HttpRequestBodyNormalized
+  - URLNormalized
+  - CookieNormalized
+severity_rationale:
+  - SQL metacharacters and database keywords in request input are a strong indicator of injection attempts against a web application.
+benign_explanations:
+  - Developers or testers intentionally submitting SQL syntax to a lab application.
+tuning:
+  - Requires web access events with source_type web_server. HttpRequestBodyNormalized, URLNormalized, and CookieNormalized combine raw values with decoded variants produced by repeated URL decoding, HTML entity unescaping, unicode escape decoding, and full or embedded base64/hex decoding.
+  - Tune the regex to reduce matches on legitimate free-text fields that contain SQL-like words.
+known_evasions:
+  - Payloads carried in other headers, compressed bodies, or custom application encodings still require dedicated decoding.
+test_events:
+  positive: web.5214.positive
+  negative: web.5214.negative
+confidence_rationale: High confidence because the matched strings are specific SQL injection constructs rather than ordinary web traffic.

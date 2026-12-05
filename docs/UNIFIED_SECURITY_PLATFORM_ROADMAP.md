@@ -1,7 +1,7 @@
 # Unified Security Platform Roadmap
 
 Status: **Proposed — execute one milestone at a time with an explicit review gate**
-Planning basis: repository state and detection evidence reviewed on 2026-11-02
+Planning basis: repository state and detection evidence reviewed on 2026-11-27
 
 ## Goal
 
@@ -21,12 +21,14 @@ reliably.
 - The React console and FastAPI backend already have alert, case, search,
   ATT&CK coverage, operations, threat-intelligence, and SOAR surfaces.
 - Authenticated event endpoints accept Fluent Bit and normalized events.
-  Windows/Sysmon collection is documented; a controlled Linux endpoint
-  collection deployment is not established by this plan.
+  Windows and Linux collector profiles are documented; deployed-host
+  completeness and attribution still require environment-specific evidence.
 - Events can be processed directly or through the optional Redis Streams
   worker. PostgreSQL stores normalized events and detections.
-- ATT&CK v14.1 coverage is currently 65/625 techniques claimed and 0/625
-  independently validated. These are catalog counts, not efficacy scores.
+- ATT&CK v14.1 coverage is currently 378/625 in-scope techniques claimed and
+  0/625 independently validated. At the catalog/test/configured-telemetry
+  level, Windows has 321 fully covered techniques and Linux has 45. These are
+  catalog counts, not efficacy scores.
 - Production identity binding, representative benign/attack-aligned
   evaluations, and the specified production SLOs remain open.
 - Alert-created SOAR workflows are disabled by default using

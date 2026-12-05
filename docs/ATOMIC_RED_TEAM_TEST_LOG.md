@@ -1169,3 +1169,35 @@ Not established:
 - OpenSearch contained no application indices; detection evidence came from the API/database layer.
 
 Status after the original follow-up: **partial end-to-end validation**, not full validated coverage. Six techniques had real rule-backed alerts, 16 had matcher/fixture validation, and the intake pipeline was proven. Batch 11 extended this to 26 synthetically checked techniques and three additional real mapped rule-backed alerts (T1135, T1140, T1547.001). Batch 12 extended it to 36 synthetically checked techniques and six more real mapped rule-backed alerts (T1201, T1652, T1497.001, T1202, T1036.005, T1036.003). Batch 13 extended it to 46 synthetically checked techniques and four more real mapped rule-backed alerts (T1036.007, T1127.001, T1216.001, T1222.001). Batch 14 added eight synthetically checked techniques with no mapped alerts; Batch 15 added four more with no mapped alerts and found three techniques with no rule mapping at all. Batch 16 added eight more synthetically checked techniques and one real mapped rule-backed alert (T1217 / 5851), while finding T1680 unmapped and T1071.001 blocked by Windows Defender. Batch 17 added nine more synthetically checked techniques and one real mapped rule-backed alert from its own test (T1218.008 / 5661), plus incidental T1027.x compiler alerts and one ODBCCONF timeout. Overall status remains partial validation. The remaining gaps are rule-condition mismatches, missing mappings, inline-script command-line truncation, unverified sources, endpoint-protection blocks, and techniques whose atomic behavior was not observable by the mapped rule.
+
+## Batch 18 — T1082 system information discovery and live alert check — 2026-11-30
+
+A read-only Windows Atomic test was run after capturing the pre-run maximum persisted alert ID (`16062`). The test queried local system information and a read-only disk registry key; it created no persistent artifacts, so no cleanup command was required.
+
+| Test | Result | Observed backend evidence |
+|---|---|---|
+| T1082-1 System Information Discovery — GUID `66703791-c902-4560-8770-42b8a91f7667` | PASS; Atomic exit code 0 | Two new persisted alerts from mapped rule 5601, “System information discovery via systeminfo,” ATT&CK T1082 (IDs 16065 and 16066). |
+| Incidental discovery-burst alerts | Not counted as T1082 | Two alerts from rule 5011 / T1087 (IDs 16063 and 16064) appeared in the same window. They are recorded as incidental and not credited to T1082. |
+
+Fluent Bit metrics after the run reported Windows event inputs (`winlog.0` and `winevtlog.1`), HTTP output errors 0, failed retries 0, and dropped records 0. The persisted alerts establish that this particular test reached the backend and matched rule 5601 on this host. They do not establish benign false-positive rates, performance, or broad T1082 effectiveness. The collector still reported a large retried-record counter and a storage backlog; those counters need separate drain-age and recovery analysis. Windows Security, PowerShell Operational, and System source health were not established by this test.
+
+This is execution and observed alert evidence, not an independent efficacy evaluation. It does not change the ATT&CK register’s independently validated technique count without a reviewed evaluation record.
+
+## Follow-up — T1033 rule mapping correction — 2026-11-30
+
+The T1033 `whoami` mismatch was corrected in the local rule catalog. Rule 5604 now matches Sysmon process creation events for `whoami.exe` as well as `quser.exe`; the broad rule 5011 no longer treats `whoami` as T1087 account discovery. `net user` and `nltest` remain mapped to T1087.
+
+| Verification | Result | Evidence |
+|---|---|---|
+| Targeted Sigma matcher test | PASS | `test_t1033_rule_matches_whoami_atomic_behavior` |
+| Targeted alert-mapping test | PASS | `test_t1087_account_discovery_and_t1033_whoami_map_separately`; verifies whoami maps to 5604/T1033 and `net user` stays T1087 |
+| Backend container rebuild and restart | PASS | Docker API container started; `/api/ready` returned HTTP 200 with database and Redis available |
+| Live Atomic T1033 rerun | NOT RUN | Existing prior Atomic run established the mismatch; the correction is currently verified by targeted automated tests only |
+
+Do not count this as end-to-end T1033 validation until the Atomic test is rerun and the resulting persisted alert is confirmed. This rule/fixture correction does not establish independent efficacy.
+
+## Follow-up — T1069.001 local group mapping correction — 2026-11-30
+
+Rule 5607 previously required `net1.exe localgroup administrators`, while the recorded Atomic test ran `net localgroup` and `net localgroup "Administrators"`. Rule 5607 now matches localgroup enumeration from either `net.exe` or `net1.exe`, and generic rule 5011 no longer claims `net localgroup` as T1087. Generic `net user`, `net group`, `net view`, and `nltest` account-discovery matches remain under T1087.
+
+Focused validation passed: the Phase 3 fixture suite and alert-mapping checks completed with **546 passed**. The specific T1069.001 rule fires for `net.exe localgroup`; a parent rollup may create an additional related alert. A backend rebuild was attempted, but Docker Engine stopped before completion and the API became unreachable; the new image and running deployment are therefore not confirmed. No live Atomic rerun was performed, so end-to-end T1069.001 alert delivery is not yet confirmed.

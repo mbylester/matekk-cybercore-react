@@ -1,0 +1,45 @@
+title: PowerShell references an endpoint-protection exclusion
+id: 041f8554-daf8-5e1a-8c2e-7f169c21a2c7
+rule_id: 5126
+description: Detects script-block telemetry referencing an endpoint-protection exclusion setting.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1562.001/
+falsepositives:
+  - Approved security-agent deployment and troubleshooting.
+tags:
+  - attack.t1562.001
+  - attack.defense_evasion
+level: high
+logsource:
+  product: windows
+  service: powershell
+  category: ps_script
+detection:
+  cmdlet:
+    EventID: '4104'
+    ScriptBlockText|contains: Add-MpPreference
+  exclusion:
+    ScriptBlockText|contains: ExclusionPath
+  condition: cmdlet and exclusion
+mitre:
+  id: T1562.001
+  name: Disable or Modify Tools
+required_fields:
+  - EventID
+  - ScriptBlockText
+severity_rationale:
+  - Exclusions can blind endpoint protection and should be tightly controlled.
+benign_explanations:
+  - Approved security-agent deployment and troubleshooting.
+tuning:
+  - Review the exclusion target and correlate with approved policy changes.
+known_evasions:
+  - Other cmdlets, aliases, obfuscation, and API-based changes may evade.
+test_events:
+  positive: phase3.5126.positive
+  negative: phase3.5126.negative
+confidence_rationale: 'Medium confidence: powershell references an endpoint-protection exclusion is directly observable, but legitimate use and missing corroboration prevent treating a match as proof of malicious activity.'

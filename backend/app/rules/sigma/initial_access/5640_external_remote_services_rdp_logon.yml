@@ -1,0 +1,49 @@
+title: External RemoteInteractive RDP logon from public IP range
+id: 56400000-0000-4000-8000-000000005640
+rule_id: 5640
+description: Detects Windows Security Event 4624 LogonType 10 (RemoteInteractive RDP) originating from a non-loopback remote IP address.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1133/
+falsepositives:
+  - Authorized external contractors connecting via direct RDP gateway.
+tags:
+  - attack.t1133
+  - attack.initial_access
+level: high
+logsource:
+  product: windows
+  service: security
+  category: authentication
+detection:
+  selection_rdp:
+    EventID: '4624'
+    LogonType: '10'
+  selection_external:
+    IpAddress|startswith:
+      - 198.51.100.
+      - 203.0.113.
+  condition: selection_rdp and selection_external
+mitre:
+  id: T1133
+  name: External Remote Services
+required_fields:
+  - EventID
+  - LogonType
+  - IpAddress
+  - TargetUserName
+severity_rationale:
+  - Direct external RDP logons are a leading initial access vector for ransomware and intrusion campaigns.
+benign_explanations:
+  - Approved external vendor maintenance session.
+tuning:
+  - Enforce VPN/Zero-Trust bastions and alert on any non-RFC1918 LogonType 10 source IP.
+known_evasions:
+  - Internal pivoting over LogonType 3 after compromising a VPN appliance.
+test_events:
+  positive: phase3.5640.positive
+  negative: phase3.5640.negative
+confidence_rationale: 'Medium confidence: LogonType 10 from external IP ranges indicates direct remote interactive access.'

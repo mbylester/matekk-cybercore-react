@@ -1,0 +1,45 @@
+title: Remote interactive logon targets an unknown account
+id: 60b5523a-24df-50cc-9205-96aad7ebe1db
+rule_id: 5102
+description: Identifies a failed Windows remote interactive logon that references a nonexistent account.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1110.001/
+falsepositives:
+  - Routine scanning and mistyped account names.
+tags:
+  - attack.t1110.001
+  - attack.credential_access
+level: low
+logsource:
+  product: windows
+  service: security
+  category: authentication
+detection:
+  selection:
+    EventID: '4625'
+    LogonType: '10'
+    SubStatus: '0xC0000064'
+  condition: selection
+mitre:
+  id: T1110.001
+  name: Password Guessing
+required_fields:
+  - EventID
+  - LogonType
+  - SubStatus
+severity_rationale:
+  - A single unknown-account failure is weak evidence; repeated failures require correlation.
+benign_explanations:
+  - Routine scanning and mistyped account names.
+tuning:
+  - Confirm the SubStatus representation on deployed Windows versions; aggregate by source and host.
+known_evasions:
+  - Password spraying over non-RDP protocols or successful attempts without failures are not detected.
+test_events:
+  positive: phase3.5102.positive
+  negative: phase3.5102.negative
+confidence_rationale: 'Low confidence: an unknown-account RDP failure is a weak standalone indicator and may be routine scanning or a mistyped account.'

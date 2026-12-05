@@ -8,9 +8,12 @@ rule_version: '1'
 confidence: low
 references:
   - https://attack.mitre.org/techniques/T1056/002/
+falsepositives:
+  - Accessibility tools, UI automation, password managers, test harnesses, and approved RMM tools.
 tags:
   - attack.t1056.002
   - attack.t1056
+  - attack.collection
 level: high
 logsource:
   product: windows
@@ -32,8 +35,6 @@ required_fields:
 severity_rationale:
   - GUI input access combined with persistence or transmission is more specific than either API use or output alone.
 benign_explanations:
-  - Accessibility tools, UI automation, password managers, test harnesses, and approved RMM tools.
-falsepositives:
   - Accessibility tools, UI automation, password managers, test harnesses, and approved RMM tools.
 tuning:
   - Baseline signed UI automation and assistive software; require contextual review of parent, signer, user, and destination.

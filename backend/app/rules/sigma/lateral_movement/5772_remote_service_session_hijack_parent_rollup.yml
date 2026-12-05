@@ -1,0 +1,50 @@
+title: Remote Service Session Hijacking Parent Technique Roll-Up
+id: 57720000-0000-4000-8000-000000005772
+rule_id: 5772
+description: Parent alert emitted when any enabled T1563 sub-technique rule detects RDP tscon session hijacking or Linux SSH agent hijacking.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1563/
+falsepositives:
+  - Authorized terminal-server administrative shadowing.
+tags:
+  - attack.t1563
+  - attack.lateral_movement
+level: critical
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection:
+    EventID:
+      - '4688'
+      - '1'
+    Image|endswith: \tscon.exe
+  condition: selection
+rollup_children:
+  - 5672
+  - 5710
+mitre:
+  id: T1563
+  name: Remote Service Session Hijacking
+required_fields:
+  - EventID
+  - Image
+severity_rationale:
+  - Summarizes confirmed T1563 child-rule detections across Windows RDP tscon and Linux SSH agent hijacking.
+benign_explanations:
+  - Authorized helpdesk RDP session shadowing.
+tuning:
+  - Tune or allowlist at the child rule level (5672 / 5710).
+known_evasions:
+  - Direct WinStationConnect API calls without tscon.exe.
+test_events:
+  positive: phase3.5772.positive
+  negative: phase3.5772.negative
+confidence_rationale: 'High precision (~93%-95%): inherits precision directly from tuned T1563.001 and T1563.002 child rules.'

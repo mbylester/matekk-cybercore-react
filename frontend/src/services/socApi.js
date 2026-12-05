@@ -22,30 +22,10 @@ const {
 
 let liveFeed = [];
 
-const demoOverview = {
-  posture: { level: "ELEVATED", score: demoStats.threatLevel, unackedCritical: 1, isolated: 0, playbookRunsToday: 9 },
-  trends: {
-    casesOpen: { delta: -8, good: "down", spark: [9, 11, 10, 13, 14, 12, 12] },
-    alertsAssigned: { delta: 14, good: "down", spark: [4, 6, 5, 9, 11, 7, 8] },
-    mttd: { delta: -12, good: "down", spark: [19, 18, 17, 17, 16, 15, 14] },
-    mttr: { delta: -6, good: "down", spark: [64, 61, 60, 58, 57, 55, 52] }
-  },
-  mini: { blockedToday: 1284, assetsAtRisk: 3, iocMatches: 5, autoResolvedPct: 68, slaBreaches: 2, uniqueAttackers: 168 },
-  topAttackers: [],
-  topTargets: [],
-  bySource: [],
-  killChain: [
-    { stage: "Reconnaissance", count: 12 }, { stage: "Initial Access", count: 8 },
-    { stage: "Execution", count: 6 }, { stage: "Credential Access", count: 15 },
-    { stage: "Lateral Movement", count: 7 }, { stage: "Command & Control", count: 10 }
-  ],
-  heatmap: Array.from({ length: 7 }, () => Array.from({ length: 24 }, (_, hour) => hour >= 8 && hour <= 18 ? 4 : 1))
-};
-
 async function read(getter, fallback, transform = value => value) {
   try {
     const result = await getter();
-    return { data: transform(result), source: "demo", error: null };
+    return { data: transform(result), source: "recorded", error: null };
   } catch (error) {
     return {
       data: typeof fallback === "function" ? fallback() : fallback,
@@ -59,7 +39,7 @@ export const socApi = {
   getAlerts: async () => {
     try {
       const data = await api.alerts();
-      return { data, source: "demo", error: null };
+      return { data, source: "recorded", error: null };
     } catch (error) {
       return { data: demoAlerts, source: "demo", error: error instanceof Error ? error.message : String(error) };
     }
@@ -92,7 +72,12 @@ export const socApi = {
   getCsf: () => read(api.csf, () => demoCsf),
   getGeo: () => read(api.geo, () => ({ target: demoGeoTarget, origins: demoGeo })),
   getNetwork: () => read(api.network, () => ({ nodes: demoNetworkNodes, links: demoNetworkLinks })),
-  getOverview: () => read(api.overview, () => demoOverview),
+  getOverview: () => read(api.overview, () => ({
+    record_limit: 100,
+    topAttackers: [],
+    topTargets: [],
+    bySource: []
+  })),
   getSearch: async query => {
     try {
       return { data: await api.search(query), source: "postgresql", error: null };

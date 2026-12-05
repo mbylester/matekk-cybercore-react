@@ -1,3 +1,6 @@
+includes:
+  - fluent-bit-delivery.yaml
+
 service:
   flush: 5
   daemon: off
@@ -17,19 +20,21 @@ pipeline:
   inputs:
     - name: tail
       tag: ndr.zeek.dns
-      path: /logs/zeek/dns.log
+      path: /logs/zeek/dns.json.log
       path_key: log_file
       refresh_interval: 2
       read_from_head: false
+      parser: json
       db: /var/lib/fluent-bit/zeek-dns.sqlite
       storage.type: filesystem
 
     - name: tail
       tag: ndr.zeek.net
-      path: /logs/zeek/conn.log,/logs/zeek/ssl.log,/logs/zeek/http.log,/logs/zeek/dhcp.log
+      path: /logs/zeek/conn.json.log,/logs/zeek/ssl.json.log,/logs/zeek/http.json.log,/logs/zeek/dhcp.json.log
       path_key: log_file
       refresh_interval: 2
       read_from_head: false
+      parser: json
       db: /var/lib/fluent-bit/zeek-net.sqlite
       storage.type: filesystem
 
@@ -39,6 +44,7 @@ pipeline:
       path_key: log_file
       refresh_interval: 2
       read_from_head: false
+      parser: json
       db: /var/lib/fluent-bit/suricata.sqlite
       storage.type: filesystem
 
@@ -47,7 +53,7 @@ pipeline:
       match: ndr.zeek.dns
       record:
         - source log
-        - source_type dns
+        - source_type zeek
         - platform linux
         - channel ndr-zeek-dns
 
@@ -55,7 +61,7 @@ pipeline:
       match: ndr.zeek.net
       record:
         - source log
-        - source_type firewall
+        - source_type zeek
         - platform linux
         - channel ndr-zeek-net
 
@@ -63,24 +69,6 @@ pipeline:
       match: ndr.suricata
       record:
         - source log
-        - source_type firewall
+        - source_type suricata
         - platform linux
         - channel ndr-suricata
-
-  outputs:
-    - name: http
-      match: "*"
-      host: ${SIEM_HOST}
-      port: ${SIEM_PORT:-8000}
-      uri: /api/events/fluent-bit
-      format: json
-      json_date_key: timestamp
-      json_date_format: double
-      workers: 1
-      net.keepalive_idle_timeout: 2s
-      retry_limit: false
-      storage.total_limit_size: 1G
-      header:
-        - X-API-Key ${SIEM_KEY}
-        - agent-id ${HOSTNAME}
-        - hostname ${HOSTNAME}

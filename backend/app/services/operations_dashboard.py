@@ -5,6 +5,7 @@ from typing import Any
 
 from ..repositories import operations_repository, rule_repository
 from ..rules.rule import CORRELATION, RULES
+from ..rules.rule_lifecycle import rule_status
 from .correlation_engine import correlation_engine
 from .detection_engine import THREAT_INTEL_RULE, get_runtime_metrics
 from .mitre_coverage import get_mitre_coverage
@@ -54,6 +55,41 @@ _SOURCE_DEFINITIONS = {
         "label": "Linux auditd",
         "channels": {"linux-auditd", "auditd"},
         "source_types": {"auditd"},
+        "required_fields": ("hostname", "event_time", "log"),
+    },
+    "ndr-suricata": {
+        "label": "Suricata NDR",
+        "source_types": {"suricata", "suricata_alert", "suricata_flow"},
+        "required_fields": ("hostname", "event_time", "log"),
+    },
+    "ndr-zeek": {
+        "label": "Zeek NDR",
+        "source_types": {"zeek"},
+        "required_fields": ("hostname", "event_time", "log"),
+    },
+    "aws-cloudtrail": {
+        "label": "AWS CloudTrail",
+        "source_types": {"aws_cloudtrail"},
+        "required_fields": ("hostname", "event_time", "log"),
+    },
+    "m365-audit": {
+        "label": "Microsoft 365 audit",
+        "source_types": {"m365_audit"},
+        "required_fields": ("hostname", "event_time", "log"),
+    },
+    "yara": {
+        "label": "YARA file scanner",
+        "source_types": {"yara"},
+        "required_fields": ("hostname", "event_time", "log"),
+    },
+    "windows-silketw": {
+        "label": "Windows SilkETW/ETW-TI",
+        "channels": {"windows-silketw"},
+        "required_fields": ("hostname", "event_time", "log"),
+    },
+    "windows-defender": {
+        "label": "Windows Defender Operational",
+        "channels": {"microsoft-windows-windows defender/operational"},
         "required_fields": ("hostname", "event_time", "log"),
     },
 }
@@ -256,13 +292,12 @@ def _rule_inventory() -> list[dict[str, Any]]:
         for rule in correlation_engine.rules
     ]
     for rule in [*RULES, *CORRELATION.values(), *custom_rules, THREAT_INTEL_RULE]:
-        metadata = rule.get("metadata") or {}
         inventory[int(rule["id"])] = {
             "rule_id": int(rule["id"]),
             "title": rule.get("desc") or str(rule["id"]),
             "severity": int(rule.get("level", 3)),
             "source": rule.get("source"),
-            "status": metadata.get("status", "stable"),
+            "status": rule_status(int(rule["id"])),
         }
     return list(inventory.values())
 
@@ -361,14 +396,13 @@ def get_operations_dashboard(*, window_days: int = 30) -> dict[str, Any]:
         now - timedelta(hours=24)
     )
     inventory = _rule_inventory()
-    states = rule_repository.get_states()
     rule_metrics = []
     for rule in inventory:
-        saved = states.get(str(rule["rule_id"]), {})
+        lifecycle = rule_repository.lifecycle_state(rule["rule_id"])
         count = activity["counts_by_rule"].get(rule["rule_id"], 0)
         rule_metrics.append({
             **rule,
-            "enabled": saved.get("enabled", True),
+            **lifecycle,
             "alert_count_window": count,
             "pending_false_positive_feedback": feedback[
                 "pending_false_positive_counts_by_rule"

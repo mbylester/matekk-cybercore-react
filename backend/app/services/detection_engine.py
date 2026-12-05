@@ -12,7 +12,7 @@ from ..models.detection import Batch, Event
 from ..repositories.database import save_alert
 from ..repositories import rule_repository
 from ..rules.rule import CORRELATION, PARENT_ROLLUPS, RULES
-from ..rules.sigma_loader import event_field_value
+from ..rules.sigma_loader import event_field_value, load_converted_rules
 from .correlation_engine import correlation_engine, validate_correlation_sources
 from .operational_metrics import record_detection, runtime_snapshot
 from .threat_intel_matching import match_event_indicators
@@ -37,20 +37,7 @@ _sigma_watermarks: OrderedDict[tuple[int, str, str, bool], float] = OrderedDict(
 _sigma_distinct_watermarks: OrderedDict[
     tuple[int, str, str, bool], float
 ] = OrderedDict()
-THREAT_INTEL_RULE = {
-    "id": 9301,
-    "desc": "Local threat-intelligence indicator match",
-    "source": "threat-intel",
-    "platform": None,
-    "metadata": {
-        "description": "Matches structured event indicators against unexpired local feeds",
-        "mitre": [],
-        "status": "stable",
-        "confidence": "medium",
-        "confidence_rationale": "Uses source indicator confidence; no ATT&CK behavior is inferred",
-        "default_min_confidence": 50,
-    },
-}
+THREAT_INTEL_RULE = load_converted_rules()["threat_intel"]
 _RULES_BY_ID = {
     int(rule["id"]): rule
     for rule in [
@@ -280,6 +267,8 @@ def _rule_evidence(rule: dict[str, Any], event: Event) -> str:
             "SourceIp",
             "SourceAddress",
             "DestinationIp",
+            "AlertSignature",
+            "AlertCategory",
         )
     )
     matched = []
@@ -370,18 +359,18 @@ def _emit_alert(
     host_ip = _host_ip(ev)
     if host_ip:
         matched_fields["host_ip"] = host_ip
-    matched_events = [
-        {
-            "event_id": str(ev.event_id) if ev.event_id is not None else None,
-            "event_time": _event_time_utc(ev.ts),
-            "hostname": batch.hostname,
-            "source": ev.source,
-            "source_type": ev.source_type or ev.source,
-            "source_ip": ip,
-            "target_ip": target_ip,
-            "host_ip": host_ip,
-        }
-    ]
+    matched_event = {
+        "event_id": str(ev.event_id) if ev.event_id is not None else None,
+        "event_time": _event_time_utc(ev.ts),
+        "hostname": batch.hostname,
+        "source": ev.source,
+        "source_type": ev.source_type or ev.source,
+        "source_ip": ip,
+        "target_ip": target_ip,
+    }
+    if host_ip:
+        matched_event["host_ip"] = host_ip
+    matched_events = [matched_event]
     alert_sink(
         batch.agent_id,
         batch.hostname,
@@ -445,12 +434,31 @@ def _correlate_windows_logon(
     if getattr(ev, "platform", None) != "windows":
         return 0
     event_id = str(ev.event_id or "")
-    if event_id not in {"4624", "4625"}:
+    failure_event_id = str(correlation.get("failure_event_id", "4625"))
+    success_event_id = str(correlation.get("success_event_id", "4624"))
+    if event_id not in {failure_event_id, success_event_id}:
         return 0
 
-    ip = _source_ip(ev)
-    username = _field(ev, "TargetUserName", "user")
-    logon_type = _field(ev, "LogonType")
+    group_fields = correlation.get("group_fields") or [
+        "IpAddress",
+        "TargetUserName",
+        "LogonType",
+    ]
+    grouped: dict[str, str] = {}
+    for field in group_fields:
+        name = str(field).casefold()
+        if name in {"ipaddress", "sourceip", "srcip"}:
+            value = _source_ip(ev)
+        elif name == "targetusername":
+            value = _field(ev, "TargetUserName", "user")
+        else:
+            value = _field(ev, str(field))
+        if not value:
+            return 0
+        grouped[name] = value
+    ip = grouped.get("ipaddress") or _source_ip(ev)
+    username = grouped.get("targetusername") or _field(ev, "TargetUserName", "user")
+    logon_type = grouped.get("logontype") or _field(ev, "LogonType")
     if not ip or not username or not logon_type:
         return 0
 
@@ -467,7 +475,7 @@ def _correlate_windows_logon(
     window = int(tuning.get("window_seconds", correlation["window"]))
     threshold = int(tuning.get("threshold", correlation["count"]))
 
-    if event_id == "4625":
+    if event_id == failure_event_id:
         _window_state(
             _windows_logon_failures,
             key,
@@ -491,12 +499,14 @@ def _correlate_windows_logon(
 
     failure_count = len(failures)
     failure_evidence = ", ".join(
-        f"4625 failure {index} at {_event_time_utc(failure_time)}"
+        f"{failure_event_id} failure {index} at {_event_time_utc(failure_time)}"
         for index, failure_time in enumerate(failures, start=1)
     )
+    mitre = correlation.get("mitre") or {}
+    mitre_id = mitre.get("id", "T1110.001") if isinstance(mitre, dict) else "T1110.001"
     evidence = (
         f"FailureCount={failure_count}; LogonType={logon_type}; "
-        f"TargetUserName={username}; MITRE=T1110.001; "
+        f"TargetUserName={username}; MITRE={mitre_id}; "
         f"EventTimeUTC={_event_time_utc(timestamp)}; Failures={failure_evidence}"
     )
     emitted = _emit_alert(
@@ -696,6 +706,8 @@ def _analyze_event(
     alert_sink: Callable[..., None] | None = None,
 ) -> int:
     """Run one event through the rules and correlation windows."""
+    if not getattr(ev, "alert_eligible", True):
+        return 0
     save = alert_sink or save_alert
     threat_intel_matches = match_event_indicators(ev)
     intel_fired = 0
@@ -706,7 +718,10 @@ def _analyze_event(
     ):
         confidence = max(int(match["confidence"]) for match in threat_intel_matches)
         tuning = rule_repository.tuning_for(THREAT_INTEL_RULE["id"])
-        minimum_confidence = tuning.get("min_confidence", 50)
+        minimum_confidence = tuning.get(
+            "min_confidence",
+            THREAT_INTEL_RULE["metadata"]["default_min_confidence"],
+        )
         if (
             not isinstance(minimum_confidence, int)
             or isinstance(minimum_confidence, bool)
@@ -715,29 +730,24 @@ def _analyze_event(
             raise ValueError("Threat-intelligence min_confidence tuning is invalid")
         if confidence >= minimum_confidence:
             source_ip = _source_ip(ev)
-            level = 10 if confidence >= 80 else 6 if confidence >= 50 else 3
+            matched_level = THREAT_INTEL_RULE["level_rules"][-1]
+            for candidate in THREAT_INTEL_RULE["level_rules"]:
+                if confidence >= candidate["minimum_confidence"]:
+                    matched_level = candidate
+                    break
             intel_fired += _emit_alert(
                 batch,
                 ev,
                 THREAT_INTEL_RULE["id"],
-                level,
-                "Threat-intelligence indicator matched",
+                matched_level["level"],
+                THREAT_INTEL_RULE["title"],
                 source_ip,
-                "Local indicator match; ATT&CK=not-applicable",
+                THREAT_INTEL_RULE["evidence"],
                 alert_sink=save,
                 threat_intel_matches=threat_intel_matches,
-                alert_confidence=(
-                    "high"
-                    if confidence >= 80
-                    else "medium"
-                    if confidence >= 50
-                    else "low"
-                ),
+                alert_confidence=matched_level["id"],
             )
-    window_fired = _correlate_windows_logon(batch, ev, alert_sink=save)
-    if window_fired:
-        return intel_fired + window_fired
-    fired = intel_fired
+    fired = intel_fired + _correlate_windows_logon(batch, ev, alert_sink=save)
 
     for rule in RULES:
         if not rule_repository.is_enabled(rule["id"]):

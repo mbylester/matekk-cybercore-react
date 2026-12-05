@@ -51,3 +51,49 @@ test("does not group alerts from different source IPs", () => {
 
   assert.equal(grouped.length, 2);
 });
+
+test("groups parent and sub-technique detections across rules in the same ATT&CK family", () => {
+  const grouped = groupDuplicateAlerts([
+    alert(16257, 1_800_000_000_000, {
+      rule_id: 5201,
+      mitreTechnique: "T1595.002",
+      attackTool: "SpiderFoot"
+    }),
+    alert(16258, 1_800_000_001_000, {
+      rule_id: 5801,
+      mitreTechnique: "T1595",
+      attackTool: "Hydra"
+    })
+  ]);
+
+  assert.equal(grouped.length, 1);
+  assert.deepEqual(grouped[0].groupedAlertIds, ["16258", "16257"]);
+  assert.deepEqual(grouped[0].groupedTools, ["Hydra", "SpiderFoot"]);
+  assert.equal(grouped[0].techniqueFamily, "T1595");
+  assert.equal(grouped[0].groupedByTechnique, true);
+  assert.deepEqual(
+    grouped[0].groupedDetections.map(({ ruleId, mitreTechnique }) => [ruleId, mitreTechnique]),
+    [[5801, "T1595"], [5201, "T1595.002"]]
+  );
+});
+
+test("keeps ATT&CK-family groups separate across technique, case, and time boundaries", () => {
+  const grouped = groupDuplicateAlerts([
+    alert(1, 1_800_000_000_000, { mitreTechnique: "T1595.002" }),
+    alert(2, 1_800_000_001_000, { mitreTechnique: "T1596" }),
+    alert(3, 1_800_000_002_000, { mitreTechnique: "T1595", caseId: "CASE-1" }),
+    alert(4, 1_800_000_301_000, { mitreTechnique: "T1595" })
+  ]);
+
+  assert.equal(grouped.length, 4);
+  assert.ok(grouped.every(group => group.events.length === 1));
+});
+
+test("falls back to rule grouping for invalid ATT&CK technique identifiers", () => {
+  const grouped = groupDuplicateAlerts([
+    alert(1, 1_800_000_000_000, { rule_id: 1201, mitreTechnique: "T1595.bad" }),
+    alert(2, 1_800_000_001_000, { rule_id: 4301, mitreTechnique: "T1595.bad" })
+  ]);
+
+  assert.equal(grouped.length, 2);
+});

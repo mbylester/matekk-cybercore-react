@@ -1,0 +1,55 @@
+title: Domain trust discovery followed by WMI execution
+id: 00000000-0000-4000-8000-000000009206
+rule_id: 9206
+description: Correlates domain trust discovery (nltest) and WMI execution on one host within 20 minutes.
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - MATEKK CyberCore curated detection catalog
+falsepositives:
+  - Administrative automation can produce the same observable behavior.
+tags:
+  - attack.t1482
+  - attack.t1047
+  - attack.discovery
+level: critical
+severity_override: 13
+logsource:
+  product: windows
+  service: security
+  category: process_creation
+detection:
+  selection:
+    log|re: .
+  condition: selection
+mitre:
+  id: T1482
+  name: Domain Trust Discovery
+required_fields:
+  - CommandLine
+  - EventID
+  - Image
+severity_rationale:
+  - Numeric severity 13 is preserved from yaml-correlation-9206.
+benign_explanations:
+  - Approved administrative or maintenance activity can resemble this behavior.
+tuning:
+  - Baseline approved automation and tune allowlists per source identity.
+known_evasions:
+  - Attackers can avoid the observable behavior or use an alternate telemetry source.
+confidence_rationale:
+  - Confidence reflects the preserved source behavior and normalized event context.
+runtime:
+  type: sequence
+  converted_from: yaml_correlation
+  source_id: yaml-correlation-9206
+  mitre:
+    - T1482
+    - T1047
+  stages:
+    - 5668
+    - 5723
+  within_seconds: 1200
+  group_by: hostname

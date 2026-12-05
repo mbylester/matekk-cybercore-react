@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from app.rules.rule_lifecycle import default_enabled  # noqa: E402
+from app.rules.sigma_compiler import _select_sigma_rule_candidates  # noqa: E402
 from app.rules.sigma_loader import (  # noqa: E402
     SigmaRuleError,
     _read_yaml,
@@ -302,6 +303,9 @@ def validate() -> dict[str, Any]:
     results = []
     failures = []
     loaded_ids: dict[int, str] = {}
+    canonical_sigma_paths = {
+        path for path, _ in _select_sigma_rule_candidates(ROOT / "app/rules/sigma")
+    }
 
     def add_result(result: dict[str, Any]) -> None:
         # Stateful required_fields are interpreted by their runtime, not by the
@@ -472,7 +476,8 @@ def validate() -> dict[str, Any]:
         fixture = fixtures.get(rule_id, fixtures.get(str(rule_id), {}))
         if not isinstance(fixture, dict) or not fixture.get("positive") or not fixture.get("negative"):
             failures.append(f"{path}: rule {rule_id} needs positive and negative fixture references")
-        add_result(_rule_result(path, raw, profiles))
+        if path in canonical_sigma_paths:
+            add_result(_rule_result(path, raw, profiles))
     try:
         load_converted_rules()
     except SigmaRuleError as exc:

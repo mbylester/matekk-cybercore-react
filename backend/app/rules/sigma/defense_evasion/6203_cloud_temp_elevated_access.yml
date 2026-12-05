@@ -1,6 +1,6 @@
 title: Temporary Elevated Cloud Role Assumption
-id: 60520000-0000-4000-8000-000000006052
-rule_id: 6052
+id: 62030000-0000-4000-8000-000000006203
+rule_id: 6203
 description: Detects Temporary Elevated Cloud Access (T1548.005) from CloudTrail
   / Azure / GCP / SaaS audit telemetry.
 status: experimental
@@ -39,7 +39,7 @@ tuning:
 known_evasions:
 - Splitting API calls across multiple source accounts or regions.
 test_events:
-  positive: phase3.6052.positive
-  negative: phase3.6052.negative
+  positive: phase3.6203.positive
+  negative: phase3.6203.negative
 confidence_rationale: High precision on structured CloudTrail and SaaS audit log
   events.

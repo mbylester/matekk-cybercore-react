@@ -29,6 +29,7 @@ from .core.observability import (
 )
 from .core.rate_limit import (
     AUTH_RATE_LIMIT_ENABLED,
+    auth_attempt_identity,
     auth_rate_limiter,
     client_identity,
 )
@@ -346,8 +347,9 @@ async def auth_rate_limit(request: Request, call_next):
     """Reject locked-out clients before auth work runs; count 401s as failures."""
     if not AUTH_RATE_LIMIT_ENABLED or request.url.path in {"/health", "/api/health", "/ready", "/api/ready"}:
         return await call_next(request)
+    attempt = auth_attempt_identity(request)
     client = client_identity(request)
-    wait = auth_rate_limiter.retry_after(client)
+    wait = auth_rate_limiter.retry_after(attempt)
     if wait:
         logger.warning("Auth rate limit lockout active client=%s retry_after=%ss", client, wait)
         return JSONResponse(
@@ -357,13 +359,13 @@ async def auth_rate_limit(request: Request, call_next):
         )
     response = await call_next(request)
     if response.status_code == 401:
-        lockout = auth_rate_limiter.record_failure(client)
+        lockout = auth_rate_limiter.record_failure(attempt)
         if lockout:
             logger.warning(
                 "Auth rate limit triggered client=%s lockout=%ss", client, lockout
             )
     elif response.status_code < 400:
-        auth_rate_limiter.record_success(client)
+        auth_rate_limiter.record_success(attempt)
     return response
 
 

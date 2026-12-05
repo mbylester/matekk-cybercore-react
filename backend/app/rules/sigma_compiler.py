@@ -1,4 +1,5 @@
 """Compile and load the documented, deliberately limited Sigma YAML subset."""
+import logging
 import re
 from functools import lru_cache
 from io import StringIO
@@ -23,6 +24,8 @@ from .sigma_schema import (
     _as_string_list,
     _read_yaml,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def _compile_selector(
@@ -427,6 +430,70 @@ def _evidence(
     )
 
 
+def _select_sigma_rule_candidates(
+    rules_directory: Path,
+) -> list[tuple[Path, dict[str, Any]]]:
+    paths = sorted(rules_directory.rglob("*.y*ml"))
+    if not paths:
+        raise SigmaRuleError(f"{rules_directory}: no Sigma YAML rules found")
+
+    candidates = []
+    for path in paths:
+        data = _read_yaml(path)
+        candidates.append((path, data))
+
+    def candidate_rank(candidate: tuple[Path, dict[str, Any]]) -> tuple[Any, ...]:
+        candidate_path, candidate_data = candidate
+        relative_parts = candidate_path.relative_to(rules_directory).parts
+        rule_id = candidate_data.get("rule_id")
+        return (
+            "phase3" in relative_parts,
+            candidate_path.parent == rules_directory,
+            -(rule_id if isinstance(rule_id, int) and not isinstance(rule_id, bool) else 0),
+            str(candidate_path),
+        )
+
+    by_sigma_id: dict[str, tuple[Path, dict[str, Any]]] = {}
+    conflicting_copies = 0
+    for path, data in candidates:
+        sigma_id = data.get("id")
+        if not isinstance(sigma_id, str):
+            continue
+        previous = by_sigma_id.get(sigma_id)
+        if previous is None:
+            by_sigma_id[sigma_id] = (path, data)
+            continue
+
+        _, previous_data = previous
+        if (
+            previous_data.get("detection") != data.get("detection")
+            or previous_data.get("logsource") != data.get("logsource")
+        ):
+            conflicting_copies += 1
+
+        if candidate_rank((path, data)) < candidate_rank(previous):
+            by_sigma_id[sigma_id] = (path, data)
+
+    selected_paths = {path for path, _ in by_sigma_id.values()}
+    selected_paths.update(
+        path for path, data in candidates if not isinstance(data.get("id"), str)
+    )
+    skipped_copies = len(candidates) - len(selected_paths)
+    if skipped_copies:
+        logger.info(
+            "Skipped %d mirrored Sigma rule file(s) with matching UUIDs",
+            skipped_copies,
+        )
+    if conflicting_copies:
+        logger.warning(
+            "Selected canonical files for %d duplicate Sigma rule copy/copies "
+            "with different detection sources",
+            conflicting_copies,
+        )
+
+    return [candidate for candidate in candidates if candidate[0] in selected_paths]
+
+
 @lru_cache(maxsize=8)
 def load_sigma_rules(directory: Path | None = None) -> list[dict[str, Any]]:
     rules_directory = directory or Path(__file__).with_name("sigma")
@@ -434,12 +501,9 @@ def load_sigma_rules(directory: Path | None = None) -> list[dict[str, Any]]:
         raise SigmaRuleError(f"{rules_directory}: Sigma rules directory does not exist")
     compiled = []
     used_ids = set()
-    paths = sorted(rules_directory.rglob("*.y*ml"))
-    if not paths:
-        raise SigmaRuleError(f"{rules_directory}: no Sigma YAML rules found")
-    for path in paths:
+    for path, data in _select_sigma_rule_candidates(rules_directory):
         validate_with_pysigma(path)
-        rule = compile_sigma_rule(_read_yaml(path), path)
+        rule = compile_sigma_rule(data, path)
         if rule["id"] in used_ids:
             raise SigmaRuleError(f"{path}: duplicate rule_id {rule['id']}")
         used_ids.add(rule["id"])

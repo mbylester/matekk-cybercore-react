@@ -11841,3 +11841,67 @@ events:
     channel: firewall
     event_type: modsec_waf_alert
     log: MODSEC_WAF_ALERT runtime_tamper=true rules=941100,930120 msg=XSS and URI restriction alert
+  phase3.6196.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    log: DLP_OOB_ALERT bluetooth_exfil=true
+  phase3.6196.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    log: DLP_OOB_ALERT bluetooth_exfil=false
+  phase3.6201.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    log: CLOUD_AUDIT_ALERT action=SendSSHPublicKey
+  phase3.6201.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    log: CLOUD_AUDIT_ALERT action=DescribeInstances
+  phase3.6202.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    log: CLOUD_AUDIT_ALERT unused_region=true
+  phase3.6202.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    log: CLOUD_AUDIT_ALERT unused_region=false
+  phase3.6203.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    log: CLOUD_AUDIT_ALERT action=AssumeRole
+  phase3.6203.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    log: CLOUD_AUDIT_ALERT action=DescribeInstances

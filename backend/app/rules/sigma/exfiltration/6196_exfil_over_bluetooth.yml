@@ -1,6 +1,6 @@
 title: Bulk File Exfiltration Over Bluetooth OBEX
-id: 61000000-0000-4000-8000-000000006100
-rule_id: 6100
+id: 61960000-0000-4000-8000-000000006196
+rule_id: 6196
 description: Detects Exfiltration Over Bluetooth (T1011.001) from firmware/TPM, 
   supply-chain SBOM, and DLP/OOB telemetry.
 status: experimental
@@ -39,7 +39,7 @@ tuning:
 known_evasions:
 - Offline flashing without host telemetry.
 test_events:
-  positive: phase3.6100.positive
-  negative: phase3.6100.negative
+  positive: phase3.6196.positive
+  negative: phase3.6196.negative
 confidence_rationale: High precision on structured integrity, SBOM, and DLP 
   alert tokens.

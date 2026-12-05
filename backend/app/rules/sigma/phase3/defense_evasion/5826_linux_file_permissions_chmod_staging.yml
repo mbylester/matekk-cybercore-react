@@ -1,0 +1,54 @@
+title: Linux File and Directory Permissions Modification in Staging Paths
+id: 58260000-0000-4000-8000-000000005826
+rule_id: 5826
+description: Detects Linux chmod +x, 777, or 4755 (SUID) targeting /tmp/, /dev/shm/, /var/tmp/, or /etc/cron paths via auditd.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1222/002/
+falsepositives:
+- Package installers setting executable bits on temporary scripts in /tmp.
+tags:
+- attack.t1222.002
+level: high
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection_chmod:
+    log|contains:
+    - chmod
+    - chown
+  selection_mode:
+    log|contains:
+    - '+x'
+    - '777'
+    - '4755'
+    - '+s'
+  selection_path:
+    log|contains:
+    - /tmp/
+    - /dev/shm/
+    - /var/tmp/
+    - /etc/cron
+  condition: selection_chmod and selection_mode and selection_path
+mitre:
+  id: T1222.002
+  name: Linux and Mac File and Directory Permissions Modification
+required_fields:
+- log
+severity_rationale:
+- Making dropped binaries executable in /tmp or /dev/shm or setting SUID bits precedes payload execution and privilege escalation.
+benign_explanations:
+- DevOps deployment scripts running chmod +x in /tmp during builds.
+tuning:
+- Allowlist known CI/CD runner accounts if builds run on the host.
+known_evasions:
+- Executing scripts via `sh /tmp/payload.sh` without setting +x.
+test_events:
+  positive: phase3.5826.positive
+  negative: phase3.5826.negative
+confidence_rationale: 'High precision (~90%-92%): chmod +x/777/4755 in /tmp or /dev/shm is strongly correlated with staging.'

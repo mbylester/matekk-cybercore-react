@@ -1,0 +1,45 @@
+title: SPAN or ERSPAN Mirror Traffic Duplication
+id: 60770000-0000-4000-8000-000000006077
+rule_id: 6077
+description: Detects Traffic Duplication (T1020.001) from Cloud, SaaS, or 
+  Network Device/Hardware telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1020/001/
+falsepositives:
+- Authorized infrastructure automation, maintenance, or scheduled backups.
+tags:
+- attack.t1020.001
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: NETDEV_SYSLOG_ALERT
+  selection_ind:
+    log|contains: traffic_duplication=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1020.001
+  name: Traffic Duplication
+required_fields:
+- log
+severity_rationale:
+- Traffic Duplication (T1020.001) indicates unauthorized cloud compute, network 
+  device, or hardware activity.
+benign_explanations:
+- Approved change-management ticket or scheduled backup window.
+tuning:
+- Exclude approved automation service accounts and jump hosts.
+known_evasions:
+- Out-of-band console access without syslog forwarding.
+test_events:
+  positive: phase3.6077.positive
+  negative: phase3.6077.negative
+confidence_rationale: High precision on structured cloud audit and network 
+  syslog indicators.

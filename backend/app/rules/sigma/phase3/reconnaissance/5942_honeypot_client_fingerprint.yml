@@ -1,0 +1,45 @@
+title: Honeypot or WAF Client-Configuration Fingerprinting Hit
+id: 59420000-0000-4000-8000-000000005942
+rule_id: 5942
+description: Detects attacker banner grabbing or client-configuration fingerprinting against DMZ honeypots or edge
+  WAF sensors.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1592/004/
+falsepositives:
+- Vulnerability scanner checks if not excluded from honeypot subnets.
+tags:
+- attack.t1592.004
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_hp:
+    log|contains: HONEYPOT_HIT
+  selection_fp:
+    log|contains:
+    - banner_grab
+    - client_fingerprint=
+  condition: selection_hp and selection_fp
+mitre:
+  id: T1592.004
+  name: Client Configurations
+required_fields:
+- log
+severity_rationale:
+- No legitimate user should interact with a dedicated decoy honeypot service.
+benign_explanations:
+- Internal vulnerability scanner sweeps touching the honeypot IP.
+tuning:
+- Exclude internal vulnerability-scanner IPs from honeypot alerts.
+known_evasions:
+- Fingerprinting passive TLS responses without completing an application-layer handshake.
+test_events:
+  positive: phase3.5942.positive
+  negative: phase3.5942.negative
+confidence_rationale: 'High precision: decoy honeypots have zero legitimate business traffic.'

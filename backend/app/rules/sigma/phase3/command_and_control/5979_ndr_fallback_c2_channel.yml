@@ -1,0 +1,42 @@
+title: NDR C2 Fallback Channel Switch Detected
+id: 59790000-0000-4000-8000-000000005979
+rule_id: 5979
+description: Detects Fallback Channels (T1008) from live CyberCore NDR/endpoint telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1008/
+falsepositives:
+- Authorized administrative or testing activity matching the telemetry pattern.
+tags:
+- attack.t1008
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: NDR_C2_FALLBACK
+  selection_ind:
+    log|contains: fallback_switch=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1008
+  name: Fallback Channels
+required_fields:
+- log
+severity_rationale:
+- Fallback Channels (T1008) indicates active adversarial tradecraft.
+benign_explanations:
+- Authorized red-team or administrative maintenance.
+tuning:
+- Exclude approved maintenance hosts or authorized testing tools.
+known_evasions:
+- Low-and-slow execution below detection thresholds.
+test_events:
+  positive: phase3.5979.positive
+  negative: phase3.5979.negative
+confidence_rationale: High precision when paired with structured NDR/endpoint telemetry markers.

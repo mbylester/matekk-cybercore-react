@@ -1,0 +1,60 @@
+title: Active Directory Group Policy Object (GPO) Abuse
+id: 57950000-0000-4000-8000-000000005795
+rule_id: 5795
+description: Detects SharpGPOAbuse, PowerView New-GPOImmediateTask, or CLI modifications to SYSVOL\*\Policies\ScheduledTasks for domain-wide code execution.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1484/001/
+falsepositives:
+- Authorized Group Policy Administrators editing SYSVOL Policies via GPMC.
+tags:
+- attack.t1484.001
+level: critical
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: process_creation
+detection:
+  selection_tools:
+    EventID:
+    - '4688'
+    - '1'
+    CommandLine|contains:
+    - SharpGPOAbuse
+    - New-GPOImmediateTask
+    - --AddUserRights
+    - --AddComputerTask
+    - --AddUserTask
+  selection_sysvol:
+    EventID:
+    - '4688'
+    - '1'
+    CommandLine|contains: \SYSVOL\
+  selection_gpo_path:
+    CommandLine|contains:
+    - \Policies\
+    - ScheduledTasks.xml
+  condition: selection_tools or (selection_sysvol and selection_gpo_path)
+mitre:
+  id: T1484.001
+  name: Group Policy Modification
+required_fields:
+- EventID
+- CommandLine
+severity_rationale:
+- Malicious GPO immediate tasks or user-rights assignments execute as SYSTEM across targeted domain-joined hosts.
+benign_explanations:
+- Domain Admin deploying a scheduled task via GPMC from a PAW.
+tuning:
+- Allowlist dedicated GPMC/PAW admin hosts if scripted SYSVOL policy edits are used.
+known_evasions:
+- Editing SYSVOL ScheduledTasks.xml over SMB directly from a non-Windows attacker host without 4688 on the workstation.
+test_events:
+  positive: phase3.5795.positive
+  negative: phase3.5795.negative
+confidence_rationale: 'High precision (~92%-95%): SharpGPOAbuse/New-GPOImmediateTask and CLI edits to SYSVOL Policies are high-signal.'

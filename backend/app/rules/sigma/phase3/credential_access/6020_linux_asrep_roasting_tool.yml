@@ -1,0 +1,40 @@
+title: Linux AS-REP roasting tool execution
+id: 8f9b2516-b952-4a2d-b51d-0b7920471e65
+rule_id: 6020
+description: Detects common Impacket AS-REP roasting client tooling in Linux audit EXECVE records.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1558/004/
+falsepositives:
+  - Approved identity security assessments and authorized Kerberos testing.
+tags:
+  - attack.t1558.004
+level: high
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection:
+    log|re: 'type=EXECVE.*(a[0-9]+="[^"]*GetNPUsers(\.py)?"|a[0-9]+="[^"]*getnpusers")'
+  condition: selection
+mitre:
+  id: T1558.004
+  name: AS-REP Roasting
+required_fields:
+  - log
+severity_rationale:
+  - AS-REP roasting utilities are uncommon and directly associated with Kerberos account enumeration.
+benign_explanations:
+  - Approved penetration tests and identity security assessments.
+tuning:
+  - Correlate with account, host, command arguments, and approved assessment windows.
+known_evasions:
+  - Custom Kerberos clients and renamed scripts are not covered.
+test_events:
+  positive: phase3.6020.positive
+  negative: phase3.6020.negative
+confidence_rationale: 'Low confidence: the tool name is visible, but authorized assessments can use the same utility.'

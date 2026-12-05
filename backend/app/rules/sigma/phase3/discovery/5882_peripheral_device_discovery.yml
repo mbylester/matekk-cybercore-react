@@ -1,0 +1,49 @@
+title: Peripheral and Drive Discovery via Fsutil or PnP Queries
+id: 58820000-0000-4000-8000-000000005882
+rule_id: 5882
+description: Detects fsutil fsinfo drives, Win32_PnPEntity WMI queries, or Get-PnpDevice used to discover attached peripherals and removable drives.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1120/
+falsepositives:
+- Hardware diagnostic or endpoint inventory scripts.
+tags:
+- attack.t1120
+level: low
+logsource:
+  product: windows
+  service: sysmon
+  category: process_creation
+detection:
+  selection_fsutil:
+    EventID: '1'
+    Image|endswith: \fsutil.exe
+    CommandLine|contains: drives
+  selection_pnp:
+    EventID: '1'
+    CommandLine|contains:
+    - Win32_PnPEntity
+    - Get-PnpDevice
+  condition: selection_fsutil or selection_pnp
+mitre:
+  id: T1120
+  name: Peripheral Device Discovery
+required_fields:
+- EventID
+- Image
+- CommandLine
+severity_rationale:
+- Enumerating attached drives and PnP devices helps attackers locate USB targets, smartcards, or VM environments.
+benign_explanations:
+- Hardware troubleshooting scripts.
+tuning:
+- Exclude approved endpoint inventory tools.
+known_evasions:
+- Calling GetLogicalDrives or SetupDiGetClassDevs APIs directly.
+test_events:
+  positive: phase3.5882.positive
+  negative: phase3.5882.negative
+confidence_rationale: 'Medium precision: fsutil fsinfo drives and Win32_PnPEntity CLI calls are uncommon in normal user sessions.'

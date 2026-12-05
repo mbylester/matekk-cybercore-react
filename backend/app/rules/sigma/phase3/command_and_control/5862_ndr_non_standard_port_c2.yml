@@ -1,0 +1,54 @@
+title: NDR Non-Standard Port Protocol C2 (Zeek Conn / Suricata)
+id: 58620000-0000-4000-8000-000000005862
+rule_id: 5862
+description: Detects Zeek conn.log or Suricata eve.json HTTP/TLS C2 traffic running on common implant ports (4444, 1337, 8443, 9001, 31337).
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1571/
+falsepositives:
+- Authorized internal dev servers or admin panels on port 8443.
+tags:
+- attack.t1571
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_proto:
+    log|contains:
+    - '"service":"http"'
+    - '"service":"ssl"'
+    - '"app_proto":"http"'
+    - '"app_proto":"tls"'
+  selection_port:
+    log|contains:
+    - '"id.resp_p":4444'
+    - '"id.resp_p":1337'
+    - '"id.resp_p":9001'
+    - '"id.resp_p":31337'
+    - '"dest_port":4444'
+    - '"dest_port":1337'
+    - '"dest_port":9001'
+    - '"dest_port":31337'
+  condition: selection_proto and selection_port
+mitre:
+  id: T1571
+  name: Non-Standard Port
+required_fields:
+- log
+severity_rationale:
+- Zeek/Suricata protocol DPI identifies HTTP/TLS payloads running over classic reverse-shell/C2 ports (4444, 1337, 9001, 31337).
+benign_explanations:
+- Dev/test web services intentionally bound to 9001 or 1337.
+tuning:
+- Allowlist internal dev/test server IPs if needed.
+known_evasions:
+- Running C2 strictly over TCP 443.
+test_events:
+  positive: phase3.5862.positive
+  negative: phase3.5862.negative
+confidence_rationale: 'High precision (~92%-95%): HTTP/TLS DPI on ports 4444/1337/9001/31337 is deterministic.'

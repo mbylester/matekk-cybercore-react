@@ -1,0 +1,53 @@
+title: HTML Smuggling Payload Drop from Browser Process
+id: 58940000-0000-4000-8000-000000005894
+rule_id: 5894
+description: Detects Sysmon EventID 11 file creation where a web browser drops container/script payloads (.iso, .img, .vhd, .vhdx, .hta) into Downloads or Temp, characteristic of HTML smuggling.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1027/006/
+falsepositives:
+- Users legitimately downloading OS ISO images via a browser.
+tags:
+- attack.t1027.006
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: file_event
+detection:
+  selection_browser:
+    EventID: '11'
+    Image|endswith:
+    - \chrome.exe
+    - \msedge.exe
+    - \firefox.exe
+  selection_ext:
+    TargetFilename|endswith:
+    - .iso
+    - .img
+    - .vhd
+    - .vhdx
+    - .hta
+  condition: selection_browser and selection_ext
+mitre:
+  id: T1027.006
+  name: HTML Smuggling
+required_fields:
+- EventID
+- Image
+- TargetFilename
+severity_rationale:
+- HTML smuggling decodes embedded base64 blobs in-browser to drop ISO/IMG/VHD/HTA payloads that bypass perimeter email/web gateways.
+benign_explanations:
+- Administrators downloading Linux or Windows ISO installers.
+tuning:
+- Exclude large known OS ISO downloads or correlate with follow-on execution.
+known_evasions:
+- Smuggling .zip archives instead of disk-image containers.
+test_events:
+  positive: phase3.5894.positive
+  negative: phase3.5894.negative
+confidence_rationale: 'Medium-high precision: browser-dropped .hta/.vhd/.iso files in Downloads/Temp are a primary HTML smuggling indicator.'

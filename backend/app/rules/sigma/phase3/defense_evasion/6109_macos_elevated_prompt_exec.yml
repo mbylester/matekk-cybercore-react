@@ -1,0 +1,45 @@
+title: macOS Elevated Execution with User Prompt
+id: 61090000-0000-4000-8000-000000006109
+rule_id: 6109
+description: Detects macOS Elevated Execution with Prompt (T1548.004) from 
+  Unified Logs and persistence path monitoring.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1548/004/
+falsepositives:
+- Authorized MDM software deployment or macOS system updates.
+tags:
+- attack.t1548.004
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: MACOS_AUDIT_ALERT
+  selection_ind:
+    log|contains: elevated_prompt_exec=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1548.004
+  name: Elevated Execution with Prompt
+required_fields:
+- log
+severity_rationale:
+- Elevated Execution with Prompt (T1548.004) indicates suspicious macOS 
+  execution, persistence, or credential access.
+benign_explanations:
+- Signed MDM installer or developer Xcode workflow.
+tuning:
+- Exclude signed MDM agent processes and approved developer tools.
+known_evasions:
+- Direct Mach-O syscalls without spawning CLI utilities.
+test_events:
+  positive: phase3.6109.positive
+  negative: phase3.6109.negative
+confidence_rationale: High precision on macOS Unified Log and persistence path 
+  indicators.

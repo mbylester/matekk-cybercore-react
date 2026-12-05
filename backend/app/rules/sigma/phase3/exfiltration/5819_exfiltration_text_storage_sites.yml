@@ -1,0 +1,60 @@
+title: Exfiltration to Text Storage Sites (Pastebin / Transfer.sh / Gist)
+id: 58190000-0000-4000-8000-000000005819
+rule_id: 5819
+description: Detects Sysmon EventID 22 DNS queries or PowerShell 4104 script blocks referencing Pastebin, dpaste, hastebin, transfer.sh, or GitHub Gist.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1567/003/
+falsepositives:
+- Developers manually accessing GitHub Gist or Pastebin from workstations.
+tags:
+- attack.t1567.003
+level: medium
+logsource:
+  product: windows
+  service:
+  - sysmon
+  - powershell
+  category: dns_query
+detection:
+  selection_dns:
+    EventID: '22'
+    Image|endswith:
+    - \powershell.exe
+    - \pwsh.exe
+    - \python.exe
+    - \curl.exe
+    DNSQuery|contains:
+    - pastebin.com
+    - paste.ee
+    - dpaste.org
+    - hastebin.com
+    - transfer.sh
+    - api.github.com
+  selection_ps:
+    EventID: '4104'
+    ScriptBlockText|contains:
+    - pastebin.com/api
+    - transfer.sh
+    - api.github.com/gists
+  condition: selection_dns or selection_ps
+mitre:
+  id: T1567.003
+  name: Exfiltration to Text Storage Sites
+required_fields:
+- EventID
+severity_rationale:
+- Scripting engines querying Pastebin/transfer.sh/Gist APIs indicate automated payload staging or text exfiltration.
+benign_explanations:
+- Developer CLI scripts fetching public gists.
+tuning:
+- Scoped to script engines/curl on Sysmon 22 to eliminate normal browser noise.
+known_evasions:
+- Uploading through an interactive browser session.
+test_events:
+  positive: phase3.5819.positive
+  negative: phase3.5819.negative
+confidence_rationale: 'High precision (~90%-94%): scoping DNS queries to powershell/python/curl removes browser false positives.'

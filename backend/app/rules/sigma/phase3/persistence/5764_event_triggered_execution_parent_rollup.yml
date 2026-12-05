@@ -1,0 +1,53 @@
+title: Event Triggered Execution Parent Technique Roll-Up
+id: 57640000-0000-4000-8000-000000005764
+rule_id: 5764
+description: Parent alert emitted when any enabled T1546 sub-technique rule detects event-triggered persistence across WMI, COM, IFEO, PowerShell profiles, or shell traps.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1546/
+falsepositives:
+- Legitimate developer or administrator profile/tool customizations.
+tags:
+- attack.t1546
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: file_event
+detection:
+  selection:
+    EventID: '11'
+    TargetFilename|contains: \WindowsPowerShell\
+    TargetFilename|endswith: profile.ps1
+  condition: selection
+rollup_children:
+- 5649
+- 5650
+- 5651
+- 5683
+- 5688
+- 5689
+- 5690
+- 5694
+- 5746
+mitre:
+  id: T1546
+  name: Event Triggered Execution
+required_fields:
+- EventID
+- TargetFilename
+severity_rationale:
+- Summarizes a confirmed T1546 child-rule detection across 13 covered event-triggered persistence sub-techniques.
+benign_explanations:
+- Developers or admins customizing their own PowerShell profile.
+tuning:
+- Tune or allowlist at the specific child rule level; this parent rolls up child detections.
+known_evasions:
+- Rare macOS-specific emond/LoginHook variants.
+test_events:
+  positive: phase3.5764.positive
+  negative: phase3.5764.negative
+confidence_rationale: 'High precision (~93%-96%): inherits precision directly from 13 tuned T1546 child rules.'

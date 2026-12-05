@@ -1,0 +1,43 @@
+title: Interactive Shell or Admin Command Executed Inside Container
+id: 59620000-0000-4000-8000-000000005962
+rule_id: 5962
+description: Detects docker exec or kubectl exec sessions invoking interactive shells or administrative commands
+  inside running containers.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1609/
+falsepositives:
+- Interactive debugging by SREs in non-production environments.
+tags:
+- attack.t1609
+level: medium
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_docker:
+    log|contains: DOCKER_AUDIT
+  selection_exec:
+    log|contains: action=exec_start
+  condition: selection_docker and selection_exec
+mitre:
+  id: T1609
+  name: Container Administration Command
+required_fields:
+- log
+severity_rationale:
+- Container exec allows attackers with runtime/API access to execute arbitrary commands inside live workloads.
+benign_explanations:
+- Authorized troubleshooting in dev/staging clusters.
+tuning:
+- Alert at higher severity in production namespaces or when paired with correlation rule 9233.
+known_evasions:
+- Running commands via a pre-existing entrypoint or SSH daemon inside the container.
+test_events:
+  positive: phase3.5962.positive
+  negative: phase3.5962.negative
+confidence_rationale: High precision on Docker daemon exec_start audit events.

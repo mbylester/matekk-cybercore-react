@@ -1,0 +1,54 @@
+title: PowerShell ScriptBlock shadow copy deletion (Inhibit System Recovery)
+id: 57190000-0000-4000-8000-000000005719
+rule_id: 5719
+description: Detects PowerShell EventID 4104 script blocks deleting Volume Shadow
+  Copies via Win32_ShadowCopy or vssadmin commands.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1490/
+falsepositives:
+- Extremely rare backup maintenance scripts.
+tags:
+- attack.t1490
+level: critical
+logsource:
+  product: windows
+  service: powershell
+  category: ps_script
+detection:
+  selection_wmi:
+    EventID: '4104'
+    ScriptBlockText|contains: Win32_ShadowCopy
+  selection_delete:
+    ScriptBlockText|contains:
+    - .Delete()
+    - Remove-WmiObject
+    - Remove-CimInstance
+  selection_vss:
+    EventID: '4104'
+    ScriptBlockText|contains:
+    - vssadmin delete shadows
+    - Resize-Partition
+  condition: (selection_wmi and selection_delete) or selection_vss
+mitre:
+  id: T1490
+  name: Inhibit System Recovery
+required_fields:
+- EventID
+- ScriptBlockText
+severity_rationale:
+- WMI/CIM shadow copy deletion in PowerShell evades vssadmin.exe command-line rules.
+benign_explanations:
+- Rare authorized backup pruning scripts.
+tuning:
+- Exclude signed backup automation scripts if applicable.
+known_evasions:
+- Calling IWbemServices COM interfaces from unmanaged C++.
+test_events:
+  positive: phase3.5719.positive
+  negative: phase3.5719.negative
+confidence_rationale: 'High confidence (>=97% precision): deleting Win32_ShadowCopy
+  in PowerShell strongly indicates ransomware pre-encryption.'

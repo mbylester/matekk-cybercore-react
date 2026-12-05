@@ -1,0 +1,50 @@
+title: Power Settings Tampering via Powercfg to Prevent Sleep
+id: 58830000-0000-4000-8000-000000005883
+rule_id: 5883
+description: Detects powercfg.exe modifying sleep, standby, or hibernate timeouts to keep a compromised host awake for persistent C2 access.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1653/
+falsepositives:
+- Workstation provisioning or imaging scripts setting power plans.
+tags:
+- attack.t1653
+level: medium
+logsource:
+  product: windows
+  service: sysmon
+  category: process_creation
+detection:
+  selection_powercfg:
+    EventID: '1'
+    Image|endswith: \powercfg.exe
+    CommandLine|contains:
+    - standby-timeout
+    - hibernate-timeout
+    - -setacvalueindex
+    - /setacvalueindex
+    - -hibernate off
+    - /hibernate off
+  condition: selection_powercfg
+mitre:
+  id: T1653
+  name: Power Settings
+required_fields:
+- EventID
+- Image
+- CommandLine
+severity_rationale:
+- Disabling sleep or hibernation ensures continuous remote C2 availability on laptops and workstations.
+benign_explanations:
+- IT provisioning scripts during initial OS deployment.
+tuning:
+- Exclude SCCM/Intune provisioning scripts.
+known_evasions:
+- Calling SetThreadExecutionState Win32 API in memory without powercfg.exe.
+test_events:
+  positive: phase3.5883.positive
+  negative: phase3.5883.negative
+confidence_rationale: 'High precision: powercfg timeout/hibernate changes rarely happen outside OS provisioning.'

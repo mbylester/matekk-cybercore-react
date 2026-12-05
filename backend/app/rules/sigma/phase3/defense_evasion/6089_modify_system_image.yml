@@ -1,0 +1,45 @@
+title: Unauthorized OS or Firmware System Image Modification
+id: 60890000-0000-4000-8000-000000006089
+rule_id: 6089
+description: Detects Modify System Image (T1601) from firmware/TPM, supply-chain
+  SBOM, and DLP/OOB telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1601/
+falsepositives:
+- Authorized BIOS/firmware updates or approved CI/CD rebuilds.
+tags:
+- attack.t1601
+level: critical
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: INTEGRITY_ALERT
+  selection_ind:
+    log|contains: modify_system_image=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1601
+  name: Modify System Image
+required_fields:
+- log
+severity_rationale:
+- Modify System Image (T1601) indicates firmware, supply-chain, or out-of-band 
+  exfiltration risk.
+benign_explanations:
+- Approved vendor maintenance or scheduled image upgrade.
+tuning:
+- Exclude signed vendor maintenance windows.
+known_evasions:
+- Offline flashing without host telemetry.
+test_events:
+  positive: phase3.6089.positive
+  negative: phase3.6089.negative
+confidence_rationale: High precision on structured integrity, SBOM, and DLP 
+  alert tokens.

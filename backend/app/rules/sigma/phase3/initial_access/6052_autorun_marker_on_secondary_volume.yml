@@ -1,0 +1,43 @@
+title: Autorun Marker Written to a Secondary Volume
+id: 60520000-0000-4000-8000-000000005052
+rule_id: 6052
+description: Detects an autorun.inf file created at the root of a non-system drive, a reviewable indicator of removable-media replication.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1091/
+  - https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon
+falsepositives:
+  - Fixed secondary volumes, installation media, and authorized device provisioning.
+tags:
+  - attack.t1091
+level: medium
+logsource:
+  product: windows
+  service: sysmon
+  category: file_event
+detection:
+  selection:
+    EventID: '11'
+    TargetFilename|re: '^[D-Z]:\\autorun\.inf$'
+  condition: selection
+mitre:
+  id: T1091
+  name: Replication Through Removable Media
+required_fields:
+  - EventID
+  - TargetFilename
+severity_rationale:
+  - An autorun marker written to another volume can be associated with removable-media propagation but does not prove that the volume is removable or malicious.
+benign_explanations:
+  - Approved device imaging, software installers, and fixed secondary volumes.
+tuning:
+  - Correlate with device-recognition events and an approved removable-device inventory before escalation.
+known_evasions:
+  - Propagation without autorun.inf, or creation outside a drive root, will not match.
+test_events:
+  positive: phase3.6052.positive
+  negative: phase3.6052.negative
+confidence_rationale: Low confidence because Sysmon file creation records the path but not whether its volume is removable.

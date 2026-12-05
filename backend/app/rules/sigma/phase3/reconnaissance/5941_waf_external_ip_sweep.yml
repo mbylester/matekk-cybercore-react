@@ -1,0 +1,44 @@
+title: Non-Allowlisted External Perimeter IP or Port Sweep
+id: 59410000-0000-4000-8000-000000005941
+rule_id: 5941
+description: Detects external perimeter IP or port sweeps after suppressing known benign internet scanners (Shodan,
+  Censys, Qualys, Rapid7).
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1590/005/
+falsepositives:
+- Unlisted research scanners or newly added external monitoring probes.
+tags:
+- attack.t1590.005
+level: low
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_sweep:
+    log|contains: WAF_PORT_SWEEP
+  selection_untrusted:
+    log|contains: allowlisted=false
+  condition: selection_sweep and selection_untrusted
+mitre:
+  id: T1590.005
+  name: IP Addresses
+required_fields:
+- log
+severity_rationale:
+- Standalone sweeps are low severity to avoid alert fatigue and escalate via correlation rule 9231 when followed
+  by auth or exploit activity.
+benign_explanations:
+- Legitimate internet-wide research crawlers not yet in the scanner allowlist.
+tuning:
+- Keep standalone alerts at low severity and rely on correlation rule 9231 for high-confidence escalation.
+known_evasions:
+- Very slow scanning or rotating source IPs across cloud proxies.
+test_events:
+  positive: phase3.5941.positive
+  negative: phase3.5941.negative
+confidence_rationale: Medium standalone precision; high precision when correlated with follow-on auth/exploit attempts.

@@ -1,0 +1,54 @@
+title: Internal TCP port forwarding proxy via netsh portproxy
+id: 56290000-0000-4000-8000-000000005629
+rule_id: 5629
+description: Detects netsh.exe interface portproxy add commands establishing host-based TCP traffic redirection for C2 or lateral movement.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1090/001/
+falsepositives:
+  - WSL2 port-forwarding helpers on developer workstations.
+tags:
+  - attack.t1090.001
+  - attack.command_and_control
+level: high
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection_img:
+    EventID:
+      - '4688'
+      - '1'
+    Image|endswith: \netsh.exe
+  selection_proxy:
+    CommandLine|contains: portproxy
+  selection_add:
+    CommandLine|contains:
+      - v4tov4
+      - connectaddress=
+  condition: selection_img and selection_proxy and selection_add
+mitre:
+  id: T1090.001
+  name: Internal Proxy
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+severity_rationale:
+  - Adversaries use netsh portproxy to relay RDP, SMB, or C2 traffic across segmented internal networks using a built-in Windows binary.
+benign_explanations:
+  - Developer forwarding localhost WSL ports.
+tuning:
+  - Inspect listenport and connectaddress; alert on all servers and non-developer endpoints.
+known_evasions:
+  - Direct registry writes to HKLM\SYSTEM\CurrentControlSet\Services\PortProxy\v4tov4.
+test_events:
+  positive: phase3.5629.positive
+  negative: phase3.5629.negative
+confidence_rationale: 'High confidence: netsh interface portproxy v4tov4 is a canonical living-off-the-land internal relay technique.'

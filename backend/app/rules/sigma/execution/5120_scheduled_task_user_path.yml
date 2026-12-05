@@ -1,0 +1,43 @@
+title: Scheduled task action uses a user-writable path
+id: 4f77b7d1-30fa-544d-a98a-e111ddff93a6
+rule_id: 5120
+description: Detects task-creation events whose task content references an AppData executable path.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1053.005/
+falsepositives:
+  - Per-user application updaters and approved user-level automation.
+tags:
+  - attack.t1053.005
+  - attack.execution
+level: high
+logsource:
+  product: windows
+  service: security
+  category: scheduled_task
+detection:
+  selection:
+    EventID: '4698'
+    TaskContent|contains: \AppData\
+  condition: selection
+mitre:
+  id: T1053.005
+  name: Scheduled Task
+required_fields:
+  - EventID
+  - TaskContent
+severity_rationale:
+  - Persistence from a user-writable task action is suspicious on managed endpoints.
+benign_explanations:
+  - Per-user application updaters and approved user-level automation.
+tuning:
+  - Inspect task action, signer, account, trigger, and executable location.
+known_evasions:
+  - Tasks stored or encoded differently, and other writable directories, are not matched.
+test_events:
+  positive: phase3.5120.positive
+  negative: phase3.5120.negative
+confidence_rationale: 'Medium confidence: scheduled task action uses a user-writable path is directly observable, but legitimate use and missing corroboration prevent treating a match as proof of malicious activity.'

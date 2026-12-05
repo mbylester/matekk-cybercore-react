@@ -1,0 +1,57 @@
+title: Suricata network scan alert detected
+id: 52120000-0000-4000-8000-000000000012
+rule_id: 5212
+description: Detects Suricata EVE alert events whose signature or category indicates network scanning/reconnaissance (Nmap, masscan, ZMap, or ET/GPL SCAN signatures).
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1046/
+  - https://suricata.io/
+falsepositives:
+  - Authorized vulnerability scanners, asset inventory, and penetration testing.
+tags:
+  - attack.t1046
+  - attack.reconnaissance
+  - attack.discovery
+level: medium
+logsource:
+  product: generic
+  service: suricata_alert
+  category: network_connection
+detection:
+  selection_signature:
+    AlertSignature|contains:
+      - 'SCAN'
+      - 'Nmap'
+      - 'nmap'
+      - 'masscan'
+      - 'ZMap'
+      - 'Reconnaissance'
+  selection_category:
+    AlertCategory|contains:
+      - 'Scan'
+      - 'Reconnaissance'
+      - 'Attempted Information Leak'
+  condition: selection_signature or selection_category
+mitre:
+  id: T1046
+  name: Network Service Discovery
+required_fields:
+  - AlertSignature
+  - SourceIp
+  - DestinationIp
+severity_rationale:
+  - Scan alerts indicate reconnaissance activity but do not confirm compromise or authorization.
+benign_explanations:
+  - Authorized vulnerability scans, penetration tests, and network inventory tools.
+tuning:
+  - Exclude approved scanner IPs by SourceIp.
+  - Narrow AlertSignature patterns if generic SCAN signatures are noisy in your environment.
+known_evasions:
+  - Slow/distributed scans or traffic not matching loaded Suricata rules may evade detection.
+test_events:
+  positive: phase3.5212.positive
+  negative: phase3.5212.negative
+confidence_rationale: Medium confidence because Suricata scan signatures are strong indicators, but authorization/intent is unknown.

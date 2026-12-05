@@ -1,0 +1,51 @@
+title: PowerShell Component Object Model (COM) Instantiation Abuse
+id: 58480000-0000-4000-8000-000000005848
+rule_id: 5848
+description: Detects PowerShell 4104 script blocks instantiating high-risk COM ProgIDs (MMC20.Application, ShellWindows, ShellBrowserWindow) via GetTypeFromProgID or CreateInstance.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1559/001/
+falsepositives:
+  - None expected for MMC20.Application or ShellWindows COM instantiation in PowerShell.
+tags:
+  - attack.t1559.001
+  - attack.execution
+level: high
+logsource:
+  product: windows
+  service: powershell
+  category: ps_script
+detection:
+  selection_com:
+    EventID: '4104'
+    ScriptBlockText|contains:
+      - CreateInstance
+      - GetTypeFromProgID
+  selection_progid:
+    ScriptBlockText|contains:
+      - MMC20.Application
+      - ShellWindows
+      - ShellBrowserWindow
+      - 9BA05972-F6A8-11CF-A442-00A0C90A8F39
+  condition: selection_com and selection_progid
+mitre:
+  id: T1559.001
+  name: Component Object Model
+required_fields:
+  - EventID
+  - ScriptBlockText
+severity_rationale:
+  - Abusing MMC20.Application or ShellWindows COM objects executes commands via explorer.exe or mmc.exe to bypass parent-child monitoring and AppLocker.
+benign_explanations:
+  - None expected.
+tuning:
+  - None needed.
+known_evasions:
+  - Calling CoCreateInstance from compiled C++/C# without PowerShell 4104.
+test_events:
+  positive: phase3.5848.positive
+  negative: phase3.5848.negative
+confidence_rationale: 'High precision (~93%-95%): MMC20.Application/ShellWindows COM instantiation in PowerShell is near-zero FP.'

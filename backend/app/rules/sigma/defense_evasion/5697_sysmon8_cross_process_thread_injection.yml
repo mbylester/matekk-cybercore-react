@@ -1,0 +1,51 @@
+title: Cross-process remote thread injection via Win32 CreateRemoteThread
+id: 56970000-0000-4000-8000-000000005697
+rule_id: 5697
+description: Detects Sysmon EventID 8 CreateRemoteThread events from non-system processes, indicating Win32 API cross-process code injection.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1055/
+falsepositives:
+  - Occasional EDR, debugger, or accessibility hooks if not excluded.
+tags:
+  - attack.t1055
+  - attack.defense_evasion
+level: critical
+logsource:
+  product: windows
+  service: sysmon
+  category: create_remote_thread
+detection:
+  selection_thread:
+    EventID: '8'
+  filter_benign:
+    SourceImage|endswith:
+      - \csrss.exe
+      - \lsass.exe
+      - \services.exe
+      - \svchost.exe
+      - \wininit.exe
+      - \MsMpEng.exe
+  condition: selection_thread and not filter_benign
+mitre:
+  id: T1055
+  name: Process Injection
+required_fields:
+  - EventID
+  - SourceImage
+  - TargetImage
+severity_rationale:
+  - CreateRemoteThread from user-mode processes is a primary indicator of Win32 shellcode or DLL injection.
+benign_explanations:
+  - Legitimate security agents or developer debuggers.
+tuning:
+  - Exclude verified EDR/AV agent binaries in SourceImage.
+known_evasions:
+  - APC injection or threadless process hollowing.
+test_events:
+  positive: phase3.5697.positive
+  negative: phase3.5697.negative
+confidence_rationale: 'High confidence (>=95% precision): user-mode CreateRemoteThread is rare outside injection.'

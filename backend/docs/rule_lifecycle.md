@@ -37,6 +37,14 @@ negative event in the synthetic fixture catalog. Sigma's
 canonical spelling `test` is accepted as an alias for the project status
 `testing` during validation.
 
+The migrated catalog uses a canonical top-level key order, list-valued
+`severity_rationale`, unique lowercase tags, tactic tags spelled with
+underscores, and MITRE technique names aligned to the bundled Enterprise v14.1
+reference. Parent-technique tags such as `attack.t1056` are retained alongside
+sub-technique and tactic tags. These conventions are enforced by the idempotent
+migrations in `backend/tools/migrate/`; details are recorded in
+`reports/schema_normalization.md`.
+
 Do not import community rules wholesale. Review the SigmaHQ rule's source,
 license, attribution, required product/service/category, field semantics,
 false positives, and operational fit before adapting it. Preserve original
@@ -51,8 +59,36 @@ attribution are documented in `backend/app/rules/SIGMAHQ_ATTRIBUTION.md`.
 - `stable`: passed the project's declared telemetry, fixture, and evaluation
   gates for its intended deployment profile. This status alone is not a promise
   of universal precision or recall.
-- `deprecated`: retained for history/compatibility but should not be enabled in
-  a new environment.
+- `deprecated`: retained for history/compatibility but disabled by default in
+  every environment.
+
+Default enablement is explicit and environment-aware:
+
+| Status | dev | test | prod |
+| --- | --- | --- | --- |
+| `experimental` | enabled | disabled | disabled |
+| `testing` | enabled | enabled | disabled |
+| `stable` | enabled | enabled | enabled |
+| `deprecated` | disabled | disabled | disabled |
+| unknown/missing | disabled | disabled | disabled |
+
+A persisted per-environment `enabled` value always overrides the lifecycle
+default, including an administrator's explicit decision to enable a deprecated
+rule. The rules-state API reports `status`, `default_enabled`, `overridden`, and
+the effective `enabled` value so the reason for activation is visible.
+
+### Default noise controls
+
+Rule 5203 (`High-volume DNS queries from one source`) is disabled in `dev`, `test`,
+and `prod` by the audited migration `a7f4c2d91e30`. Ordinary clients and resolvers
+can exceed its low-confidence threshold of 12 distinct names in five minutes, so
+query diversity alone is not used as a default alert. DNS requests and responses
+remain retained and searchable, and Suricata DNS responses are explicitly marked
+not alert-eligible so resolver replies cannot be counted as client queries.
+Existing alerts are preserved. An administrator can explicitly re-enable rule
+5203 through the audited rule-state API after tuning the threshold/window and
+validating the environment's traffic. The migration preserves any existing
+explicit state and is idempotent.
 
 Every rule needs at least one positive and one benign negative fixture, indexed
 in `backend/tests/rule_fixture_manifest.yml`; Phase 3 also stores the
@@ -62,8 +98,9 @@ events; independent attack and benign replay results are reported separately.
 
 ## Phase 3 rule pack
 
-The 40 additional experimental rules use IDs 5101-5140 and are grouped under
-`backend/app/rules/sigma/phase3/` by tactic. They target collected Windows
+The 40 additional experimental rules use IDs 5101-5140 and are grouped with all
+other curated rules under `backend/app/rules/sigma/<tactic>/` by ATT&CK tactic.
+They target collected Windows
 Security, PowerShell Operational, and System records plus Linux auth and auditd
 records. The collection profile does not include DNS/network flow, Windows
 registry telemetry, email, identity-provider, or Linux process/FIM streams, so
@@ -95,15 +132,16 @@ negative fixture tests remain the behavior gate for each rule ID.
 
 Enabled state, environment overrides, and tuning payloads are durably stored in
 the existing PostgreSQL-backed `application_state` record and exposed through
-the API-key-protected `/api/detection/rules/state` and
-`PUT /api/detection/rules/{rule_id}/state` routes. Runtime enablement is cached
-for at most five seconds per environment. State changes are also recorded in
-the existing audit log. Suppressions (including reason and expiry) are stored
-in the same persistent state document. The evaluator applies allowlists by
-normalized event field and `threshold` / `window_seconds` overrides to
-correlation rules. Allowlists map a field name to string values; a matching
-value suppresses that rule for the event. Threshold and window settings are
-validated as integers and apply only where the rule has correlation state.
+`GET /api/detection/rules/state` (machine API key) and
+`PUT /api/detection/rules/{rule_id}/state` (OIDC administrator). Runtime
+enablement is cached for at most five seconds per environment. State changes
+are also recorded in the existing audit log. Suppressions (including reason
+and expiry) are stored in the same persistent state document. The evaluator
+applies allowlists by normalized event field and `threshold` / `window_seconds`
+overrides to correlation rules. Allowlists map a field name to string values;
+a matching value suppresses that rule for the event. Threshold and window
+settings are validated as integers and apply only where the rule has
+correlation state.
 
 ## Alert explainability
 

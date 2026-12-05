@@ -1,0 +1,50 @@
+title: Safe Mode Boot configuration via bcdedit.exe
+id: 57080000-0000-4000-8000-000000005708
+rule_id: 5708
+description: Detects bcdedit.exe configuring safeboot (minimal or network) to reboot a host into Safe Mode where EDR/AV drivers may be disabled.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1562/009/
+falsepositives:
+  - Rare manual IT troubleshooting requiring Safe Mode recovery.
+tags:
+  - attack.t1562.009
+  - attack.defense_evasion
+level: high
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection_img:
+    EventID:
+      - '4688'
+      - '1'
+    Image|endswith: \bcdedit.exe
+  selection_safeboot:
+    CommandLine|contains: safeboot
+  condition: selection_img and selection_safeboot
+mitre:
+  id: T1562.009
+  name: Safe Mode Boot
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+severity_rationale:
+  - Ransomware operators force Safe Mode reboots via bcdedit to bypass security software before encrypting disks.
+benign_explanations:
+  - Interactive IT helpdesk troubleshooting.
+tuning:
+  - Correlate with shutdown.exe /r or automated scripting parents.
+known_evasions:
+  - Modifying BCD store directly via registry or WMI.
+test_events:
+  positive: phase3.5708.positive
+  negative: phase3.5708.negative
+confidence_rationale: 'High confidence (>=95% precision): bcdedit safeboot is extremely rare outside ransomware or manual recovery.'

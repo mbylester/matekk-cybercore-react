@@ -1,0 +1,50 @@
+title: Custom Application Compatibility Shim database installation via sdbinst
+id: 56510000-0000-4000-8000-000000005651
+rule_id: 5651
+description: Detects sdbinst.exe installing a custom .sdb shim database for persistence or privilege escalation.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1546/011/
+falsepositives:
+  - Enterprise application compatibility shims deployed by IT.
+tags:
+  - attack.t1546.011
+  - attack.persistence
+level: high
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection_img:
+    EventID:
+      - '4688'
+      - '1'
+    Image|endswith: \sdbinst.exe
+  selection_sdb:
+    CommandLine|contains: .sdb
+  condition: selection_img and selection_sdb
+mitre:
+  id: T1546.011
+  name: Application Shimming
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+severity_rationale:
+  - Malicious .sdb shims inject DLLs or redirect API calls in targeted Windows executables.
+benign_explanations:
+  - Approved compatibility database deployment.
+tuning:
+  - Verify .sdb path and author.
+known_evasions:
+  - Direct registry writes to HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\InstalledSDB.
+test_events:
+  positive: phase3.5651.positive
+  negative: phase3.5651.negative
+confidence_rationale: 'High confidence: sdbinst.exe installing .sdb files is very rare in production environments.'

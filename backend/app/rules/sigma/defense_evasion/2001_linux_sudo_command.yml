@@ -1,0 +1,31 @@
+title: sudo command executed
+id: 00000000-0000-4000-8000-000000002001
+rule_id: 2001
+description: Records a sudo command for audit and investigation; this signal alone is not an ATT&CK detection.
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1548.003/
+falsepositives: [Routine administrator and service-account use of sudo.]
+tags:
+  - attack.t1548.003
+  - attack.defense_evasion
+level: informational
+logsource: {product: linux, service: auth, category: authentication}
+detection:
+  selection:
+    log|re: 'sudo:.*COMMAND='
+  condition: selection
+mitre:
+  id: T1548.003
+  name: Sudo and Sudo Caching
+required_fields: [log]
+severity_rationale:
+  - Broad audit signal retained for investigation; no technique mapping is asserted.
+benign_explanations: [Most sudo use is authorized administration.]
+tuning: [Use as audit context; do not treat routine sudo execution as an incident.]
+test_events:
+  positive: phase3.5124.positive
+  negative: phase3.5124.negative

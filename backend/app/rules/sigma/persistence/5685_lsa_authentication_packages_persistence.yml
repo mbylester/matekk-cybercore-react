@@ -1,0 +1,43 @@
+title: LSA Authentication Package registry persistence
+id: 56850000-0000-4000-8000-000000005685
+rule_id: 5685
+description: Detects Sysmon EventID 13 registry modifications to Control\Lsa\Authentication Packages, allowing attackers to load custom DLLs into LSASS at boot.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1547/002/
+falsepositives:
+  - Rare enterprise MFA or third-party authentication provider installations.
+tags:
+  - attack.t1547.002
+  - attack.persistence
+level: critical
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection_reg:
+    EventID: '13'
+    TargetObject|endswith: \Control\Lsa\Authentication Packages
+  condition: selection_reg
+mitre:
+  id: T1547.002
+  name: Authentication Package
+required_fields:
+  - EventID
+  - TargetObject
+severity_rationale:
+  - Custom LSA authentication packages execute inside LSASS with SYSTEM privileges.
+benign_explanations:
+  - Authorized deployment of an enterprise MFA credential provider.
+tuning:
+  - Exclude signed enterprise MFA installers if deployed.
+known_evasions:
+  - Using Notification Packages or Security Packages instead.
+test_events:
+  positive: phase3.5685.positive
+  negative: phase3.5685.negative
+confidence_rationale: 'High confidence: Authentication Packages key is rarely modified outside OS or MFA installation.'

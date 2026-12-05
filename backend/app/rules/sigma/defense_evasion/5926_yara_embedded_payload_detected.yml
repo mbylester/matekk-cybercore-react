@@ -1,0 +1,43 @@
+title: YARA Embedded Base64 PE Payload in Script or Container File
+id: 59260000-0000-4000-8000-000000005926
+rule_id: 5926
+description: Detects YARA matches for embedded base64-encoded PE executables (TVqQ...) inside scripts, SVG/HTML, or staging files.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1027/009/
+falsepositives:
+  - Legitimate software packaging scripts embedding small helper binaries.
+tags:
+  - attack.t1027.009
+  - attack.defense_evasion
+level: high
+logsource:
+  product: generic
+  service: yara
+  category: audit
+detection:
+  selection_yara:
+    log|contains:
+      - CyberCore_Embedded_Base64_PE_In_File
+      - yara_embedded_payload
+  condition: selection_yara
+mitre:
+  id: T1027.009
+  name: Embedded Payloads
+required_fields:
+  - log
+severity_rationale:
+  - Embedding base64-encoded PE executables inside scripts or SVG/HTML files bypasses file-extension controls.
+benign_explanations:
+  - Rare self-extracting installer scripts.
+tuning:
+  - Exclude approved build/packaging directories if needed.
+known_evasions:
+  - XOR-encoding or reversing the base64 payload string.
+test_events:
+  positive: phase3.5926.positive
+  negative: phase3.5926.negative
+confidence_rationale: 'High precision: base64 MZ header strings inside staging files are strongly indicative of embedded payloads.'

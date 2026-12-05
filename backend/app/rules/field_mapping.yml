@@ -6,6 +6,7 @@ transformations:
     mapping:
       EventID: event_id
       Channel: channel
+      Protocol: protocol
       Image: process_name
       ParentImage: parent_process_name
       CommandLine: command_line
@@ -53,6 +54,7 @@ transformations:
       DestinationPort: dst_port
       dst_port: dst_port
       Direction: direction
+      FirewallActionClass: firewall_action_class
       TargetFilename: file_path
       ObjectName: object_name
       ObjectType: object_type
@@ -76,6 +78,10 @@ transformations:
       KeyName: key_name
       TargetObject: target_object
       ServicePrincipalName: service_principal_name
+      AlertSignature: alert_signature
+      AlertCategory: alert_category
+      alert_signature: alert_signature
+      alert_category: alert_category
       SourceIp: src_ip
       SourceNetworkAddress: src_ip
       ClientIp: src_ip
@@ -85,6 +91,11 @@ transformations:
       URL: url
       URLPath: url_path
       UserAgent: user_agent
+      HttpRequestBody: http_request_body
+      HttpRequestBodyNormalized: http_request_body_normalized
+      Cookie: cookie
+      CookieNormalized: cookie_normalized
+      URLNormalized: url_normalized
       HTTPStatus: http_status
       DNSQuery: dns_query
       EmailURL: email_url

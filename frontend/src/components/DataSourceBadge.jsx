@@ -4,14 +4,20 @@ export default function DataSourceBadge({ type = "demo", compact = false }) {
   const live = type === "live";
   const configured = type === "configured";
   const recorded = type === "recorded";
-  const label = live ? "Live" : configured ? "Configured" : recorded ? "Recorded" : "Demo";
+  const stale = type === "stale";
+  const unavailable = type === "unavailable";
+  const label = live ? "API" : configured ? "Configured" : recorded ? "Recorded" : stale ? "Stale" : unavailable ? "Unavailable" : "Demo";
   const description = live
-    ? "Connected live collector data"
+    ? "Current data returned by the CyberCore API; this does not verify upstream collector freshness."
     : configured
-      ? "Coverage reflects loaded rules, named tests, and configured collector profile; it does not represent observed events"
+      ? "Configuration is present; this does not confirm a successful connection or observed events."
       : recorded
         ? "Detection records returned by the application API. Records may be historical or seeded; this does not confirm a live upstream collector."
-      : "Simulated sample data; no connected live source";
+        : stale
+          ? "Showing the last loaded data because the latest refresh failed."
+          : unavailable
+            ? "No current data is available from the requested source."
+            : "Simulated sample data; no connected live source";
   return (
     <Tooltip title={description}>
       <Chip

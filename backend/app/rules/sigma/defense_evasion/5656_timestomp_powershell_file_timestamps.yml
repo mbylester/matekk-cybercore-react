@@ -1,0 +1,47 @@
+title: File timestamp manipulation (Timestomping) via PowerShell
+id: 56560000-0000-4000-8000-000000005656
+rule_id: 5656
+description: Detects PowerShell script blocks modifying file CreationTime, LastWriteTime, or LastAccessTime attributes to blend malicious files with OS binaries.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1070/006/
+falsepositives:
+  - Build archive scripts preserving original file timestamps.
+tags:
+  - attack.t1070.006
+  - attack.defense_evasion
+level: high
+logsource:
+  product: windows
+  service: powershell
+  category: ps_script
+detection:
+  selection_event:
+    EventID: '4104'
+  selection_prop:
+    ScriptBlockText|contains:
+      - .CreationTime =
+      - .LastWriteTime =
+      - .CreationTimeUtc =
+  condition: selection_event and selection_prop
+mitre:
+  id: T1070.006
+  name: Timestomp
+required_fields:
+  - EventID
+  - ScriptBlockText
+severity_rationale:
+  - Timestomping alters NTFS $STANDARD_INFORMATION timestamps to frustrate incident response timeline analysis.
+benign_explanations:
+  - Release packaging script.
+tuning:
+  - Inspect the target file being modified.
+known_evasions:
+  - Native SetFileInformationByHandle API calls.
+test_events:
+  positive: phase3.5656.positive
+  negative: phase3.5656.negative
+confidence_rationale: 'High confidence: direct assignment to .CreationTime or .LastWriteTime in PowerShell is a classic timestomp pattern.'

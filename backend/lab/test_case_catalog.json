@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "status": "planned_not_attack_validated",
+  "status": "partial_live_evidence_not_attack_validated",
   "safety": {
     "execution": "manual_in_isolated_lab_only",
     "atomic_red_team": "Operator must select and review the exact current Atomic test before execution; no test commands or execution automation are included.",
@@ -25,49 +25,94 @@
       "technique_id": "T1053.005",
       "title": "Scheduled task creation",
       "atomic_red_team_technique_reference": "T1053.005",
-      "atomic_test_guid": null,
+      "atomic_test_guid": "42f53695-ad4a-4546-abb6-7d837f644a71",
+      "atomic_test_number": 2,
       "expected_sources": ["Windows Security"],
       "expected_event_ids": ["4698"],
       "expected_rule_ids": [4305],
       "required_fields": ["event_id", "hostname", "TaskName"],
-      "validation_status": "planned",
-      "attack_validated": false
+      "validation_status": "live_single_run_detected",
+      "attack_validated": false,
+      "live_evidence": {
+        "executed_at_utc": "2026-11-23T14:45:31Z",
+        "host": "TAPSILOG",
+        "windows_event_record_number": 55022,
+        "alert_ids": [160],
+        "observed_rule_ids": [4305],
+        "duplicate_control": "Fluent Bit Lua dedupe filter; one ingested event per Windows RecordNumber",
+        "limitation": "Single positive run without a negative control or repeated labeled dataset; not attack-validated per lab/README.md"
+      }
     },
     {
       "technique_id": "T1543.003",
       "title": "Windows service installation",
       "atomic_red_team_technique_reference": "T1543.003",
-      "atomic_test_guid": null,
+      "atomic_test_guid": "981e2942-e433-44e9-afc1-8c957a1496b6",
+      "atomic_test_number": 2,
       "expected_sources": ["Windows System"],
       "expected_event_ids": ["7045"],
       "expected_rule_ids": [4304],
       "required_fields": ["event_id", "hostname", "ServiceName"],
-      "validation_status": "planned",
-      "attack_validated": false
+      "validation_status": "live_single_run_detected",
+      "attack_validated": false,
+      "live_evidence": {
+        "executed_at_utc": "2026-11-23T14:51:02Z",
+        "host": "TAPSILOG",
+        "windows_event_record_number": 3795,
+        "alert_ids": [167],
+        "observed_rule_ids": [4304],
+        "cleanup_verified": "AtomicTestService_CMD service removed",
+        "limitation": "Single positive run without a negative control or repeated labeled dataset; not attack-validated per lab/README.md"
+      }
     },
     {
       "technique_id": "T1136.001",
       "title": "Local account creation",
       "atomic_red_team_technique_reference": "T1136.001",
-      "atomic_test_guid": null,
+      "atomic_test_guid": "bc8be0ac-475c-4fbf-9b1d-9fffd77afbde",
+      "atomic_test_number": 5,
       "expected_sources": ["Windows Security"],
       "expected_event_ids": ["4720"],
       "expected_rule_ids": [4201],
       "required_fields": ["event_id", "hostname", "TargetUserName"],
-      "validation_status": "planned",
-      "attack_validated": false
+      "validation_status": "live_single_run_detected",
+      "attack_validated": false,
+      "live_evidence": {
+        "executed_at_utc": "2026-11-23T15:02:25Z",
+        "host": "TAPSILOG",
+        "windows_event_record_number": 62389,
+        "alert_ids": [187],
+        "observed_rule_ids": [4201],
+        "target_user": "T1136.001_PowerShell",
+        "cleanup_verified": "T1136.001_PowerShell local user removed",
+        "parser_fix": "Normalizer now strips indented message keys and maps Account Name to TargetUserName; the initial 14:54 UTC run did not detect because TargetUserName was empty",
+        "limitation": "Single positive run without a negative control or repeated labeled dataset; not attack-validated per lab/README.md"
+      }
     },
     {
       "technique_id": "T1098.007",
       "title": "Add member to local Administrators group",
       "atomic_red_team_technique_reference": "T1098.007",
-      "atomic_test_guid": null,
+      "atomic_test_guid": "a524ce99-86de-4db6-b4f9-e08f35a47a15",
+      "atomic_test_number": 1,
+      "atomic_test_technique": "T1078.003",
       "expected_sources": ["Windows Security"],
       "expected_event_ids": ["4732"],
       "expected_rule_ids": [4202],
       "required_fields": ["event_id", "hostname", "TargetSid", "MemberName"],
-      "validation_status": "planned",
-      "attack_validated": false
+      "validation_status": "live_single_run_detected",
+      "attack_validated": false,
+      "live_evidence": {
+        "executed_at_utc": "2026-11-23T15:15:49Z",
+        "host": "TAPSILOG",
+        "windows_event_record_number": 67847,
+        "alert_ids": [217],
+        "observed_rule_ids": [4202],
+        "side_effect_alert_ids": [215],
+        "cleanup_pending_confirmation": "User should confirm art-test removed and not in Administrators if not already done",
+        "parser_fix": "Normalizer extracts MemberName/TargetSid/TargetUserName from Windows group-membership message sections; initial 15:07 UTC run ingested 4732 but missed 4202",
+        "limitation": "Single positive run without a negative control or repeated labeled dataset; not attack-validated per lab/README.md"
+      }
     },
     {
       "technique_id": "T1003.001",

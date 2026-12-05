@@ -1,0 +1,54 @@
+title: CMSTP silent INF proxy execution
+id: 56260000-0000-4000-8000-000000005626
+rule_id: 5626
+description: Detects cmstp.exe executing an INF profile with silent flags (/s or /au) to proxy execution of scriptlets or COM objects.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1218/003/
+falsepositives:
+  - Legacy corporate VPN profile installation via Connection Manager.
+tags:
+  - attack.t1218.003
+  - attack.defense_evasion
+level: high
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection_img:
+    EventID:
+      - '4688'
+      - '1'
+    Image|endswith: \cmstp.exe
+  selection_silent:
+    CommandLine|contains:
+      - /s
+      - -s
+  selection_inf:
+    CommandLine|contains: '.inf'
+  condition: selection_img and selection_silent and selection_inf
+mitre:
+  id: T1218.003
+  name: CMSTP
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+severity_rationale:
+  - CMSTP with silent INF files bypasses AppLocker and UAC by executing RegisterOCX or RunPreSetupCommands sections.
+benign_explanations:
+  - IT-deployed legacy VPN Connection Manager profile.
+tuning:
+  - Allowlist known corporate VPN .inf file hashes.
+known_evasions:
+  - Omitting the .inf extension in the INF file name.
+test_events:
+  positive: phase3.5626.positive
+  negative: phase3.5626.negative
+confidence_rationale: 'High confidence: cmstp.exe /s with .inf files is rarely used in modern enterprise networks outside LOLBin abuse.'

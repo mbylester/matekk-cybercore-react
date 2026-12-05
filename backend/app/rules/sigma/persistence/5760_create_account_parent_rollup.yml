@@ -1,0 +1,53 @@
+title: Create Account Parent Technique Roll-Up
+id: 57600000-0000-4000-8000-000000005760
+rule_id: 5760
+description: Parent alert emitted when any enabled T1136 sub-technique rule detects unauthorized local or domain account creation.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1136/
+falsepositives:
+  - Authorized IT helpdesk or IAM provisioning creating accounts.
+tags:
+  - attack.t1136
+  - attack.persistence
+level: high
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection:
+    EventID:
+      - '4688'
+      - '1'
+    CommandLine|contains:
+      - 'net user '
+      - 'net1 user '
+  selection_add:
+    CommandLine|contains: ' /add'
+  condition: selection and selection_add
+rollup_children:
+  - 5691
+mitre:
+  id: T1136
+  name: Create Account
+required_fields:
+  - EventID
+  - CommandLine
+severity_rationale:
+  - Summarizes a confirmed T1136 child-rule detection for local or domain account creation.
+benign_explanations:
+  - Authorized IT provisioning or automated onboarding pipelines.
+tuning:
+  - Tune or allowlist at the specific child rule level; this parent rolls up child detections.
+known_evasions:
+  - Cloud account creation (T1136.003) requires Entra ID / AWS / GCP audit logs.
+test_events:
+  positive: phase3.5760.positive
+  negative: phase3.5760.negative
+confidence_rationale: 'High precision (~92%-94%): inherits precision directly from tuned T1136 child rules.'

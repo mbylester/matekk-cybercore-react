@@ -1,0 +1,47 @@
+title: Remote Network or RDP Logon Using Built-in Local Administrator
+id: 58990000-0000-4000-8000-000000005899
+rule_id: 5899
+description: Detects Security EventID 4624 network (LogonType 3) or RDP (LogonType 10) logons authenticating with the built-in local Administrator account.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1078/003/
+falsepositives:
+  - IT administrators using LAPS or local Administrator during emergency recovery.
+tags:
+  - attack.t1078.003
+  - attack.defense_evasion
+level: medium
+logsource:
+  product: windows
+  service: security
+  category: authentication
+detection:
+  selection_local_admin:
+    EventID: '4624'
+    LogonType:
+      - '3'
+      - '10'
+    TargetUserName: Administrator
+  condition: selection_local_admin
+mitre:
+  id: T1078.003
+  name: Local Accounts
+required_fields:
+  - EventID
+  - LogonType
+  - TargetUserName
+severity_rationale:
+  - Remote lateral movement using the built-in Administrator account is common in Pass-the-Hash and local-admin reuse attacks.
+benign_explanations:
+  - Break-glass IT administration or LAPS-managed troubleshooting.
+tuning:
+  - Exclude dedicated jump-host IPs if administrators legitimately use remote local Administrator.
+known_evasions:
+  - Authenticating with custom-named secondary local administrator accounts.
+test_events:
+  positive: phase3.5899.positive
+  negative: phase3.5899.negative
+confidence_rationale: 'Medium-high precision: remote LogonType 3/10 as built-in Administrator warrants review in domain-joined environments.'

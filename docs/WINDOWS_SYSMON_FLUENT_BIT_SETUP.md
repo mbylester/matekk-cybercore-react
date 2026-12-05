@@ -50,14 +50,15 @@ production-grade identity controls and availability.
 
 The default Fluent Bit config collects `Setup`, `Windows PowerShell`,
 `Application`, selected events from the Windows `Security` channel, `System`,
-PowerShell Operational, and Sysmon `Operational`. Security, System, and
-PowerShell Operational inputs are filtered to configured event IDs. The
-isolated lab profile additionally filters and collects Sysmon IDs 1, 3, 7, 8,
-10, 11, 12, 13, 14, and 22; Security IDs 4624, 4625, 4648, 4672, 4688, 4698,
-4720, 4722, 4732, 4768, 4769, and 1102; PowerShell Operational ID 4104; and
-System ID 7045. Check the Windows audit policies,
-PowerShell logging policy, collector permissions, and installed Sysmon
-configuration; collection cannot recover events the endpoint did not record.
+PowerShell Operational, WMI, TaskScheduler, Defender, and the entire Sysmon
+`Operational` channel. Security, System, PowerShell Operational, WMI,
+TaskScheduler, and Defender inputs are filtered to configured event IDs. The
+isolated lab profile uses a narrower Sysmon allowlist (1, 3, 6, 7, 8, 10, 11, 12,
+13, 14, 22, 25), the same shared Security allowlist as the primary profile,
+PowerShell 4104, System 7045, and CodeIntegrity 3076/3077. Check Windows audit
+policies, PowerShell logging policy, collector permissions, and installed
+Sysmon configuration; collection cannot recover events the endpoint did not
+record.
 
 The normalizer maps supported process, file, logon, PowerShell, account, and
 group event IDs to typed event properties. Every normalized record also has a
@@ -73,8 +74,9 @@ normalization time for the event-time fallback.
 | --- | --- | --- | --- |
 | Office application launches a script-capable child (rule 4101) | Sysmon Event ID 1 with `Image` and `ParentImage`; fires when Word, Excel, PowerPoint, Outlook, OneNote, or Access directly starts `cmd.exe`, `cscript.exe`, `mshta.exe`, PowerShell, or `wscript.exe`. | Office add-ins, approved macros, document conversion, and enterprise automation can do this. Validate publisher/signature, approved parent paths, user, command line, and expected software workflows before tuning. The current rule has no organization-specific allowlist. | Medium heuristic (level 6), not a confirmed attack. The alert evidence includes parent and child images, command lines, user, PIDs, and process GUIDs when available. |
 | Nmap execution (rule 5141) | Windows Security process-creation events (4688) or Sysmon Process Create events (1) with `Image` ending in `nmap.exe`; matches every Nmap scan mode without depending on command-line flags. | Approved inventory, vulnerability management, and troubleshooting scans are expected false positives. Review user, parent process, host, target, and change window. Renamed binaries and other scanners are not covered. | Low heuristic (level 3); Nmap execution alone does not establish that a scan was unauthorized. |
-| Inbound firewall scan correlation (rules 5209 and 5210) | Normalized inbound firewall events with `Direction=RECEIVE`, source IP, destination IP, and destination port. Rule 5209 requires nine distinct destination IPs per source in five minutes; rule 5210 requires four distinct destination ports. | Approved inventory, monitoring, and troubleshooting can match. A threshold match is a scan-like signal, not proof of an attack. Rules depend on target-side/network firewall visibility and successfully forwarded logs. | Medium heuristic; source and matched-field/correlation context are shown when available. |
-| Firewall drop (rule 5023) | Historically matched every firewall `DROP` event. | Individual dropped packets include routine local-network and background noise and do not establish an attack. | Disabled in dev, test, and prod. Firewall events continue to be ingested and retained for Search (SIEM); existing alerts are not deleted. |
+| Inbound firewall/WFP scan correlation (rules 5209, 5210, 5211) | Alert-eligible inbound firewall/WFP events with `Direction=RECEIVE`, source IP, destination IP, and destination port. Rule 5209 requires nine distinct destination IPs per source in five minutes; 5210 requires four distinct destination ports in five minutes; 5211 requires five distinct blocked WFP ports in two minutes. | Approved inventory, monitoring, and troubleshooting can match. A threshold match is a scan-like signal, not proof of an attack. Rules depend on target-side/network visibility and successfully forwarded logs. Routine allowed traffic is excluded. | Medium heuristic; source and matched-field/correlation context are shown when available. |
+| Suricata network scan signature (rule 5212) | Suricata EVE alert records with a scan signature/category observed on the sensor interface. | Approved scans and sensor tuning can match. Visibility is limited to the capture interface; encrypted or unmonitored paths are not covered. | Medium heuristic; signature and endpoint context are review evidence, not a confirmed attack label. |
+| Firewall drop (rule 5023) | Historically matched every firewall `DROP` event. | Individual dropped packets include routine local-network and background noise and do not establish an attack. | Disabled in dev, test, and prod. Firewall/WFP events continue to be ingested and retained for Search (SIEM); existing alerts are not deleted. |
 | SAM or NTDS access (rule 5009) | Security Event ID 4688 with `reg.exe` saving the `HKLM\SAM`/`HKEY_LOCAL_MACHINE\SAM` hive, or an explicit `ntds.dit` command-line reference. | Authorized registry export, backup, or forensic work may be expected; validate the executable and approved change context. Generic process arguments containing “sam” are not sufficient. | High-severity heuristic; process creation is an indicator, not proof that credential data was successfully extracted. |
 | Linux SSH, sudo, critical-file, and command-line patterns (rules 1001-1003, 2001-2002, 3002, 4001-4004) | Explicit `platform: linux` plus the corresponding log/FIM/process message. | A text pattern alone can be misleading; validate source and event context. Windows collector records are labeled `windows` and do not match these rules. | Existing rule levels; alert evidence is the original event message and any extracted source IP. |
 
@@ -141,17 +143,26 @@ investigation establishes that conclusion.
 | --- | --- |
 | Sysmon now uses Fluent Bit's `winevtlog` input. | This input uses the modern Windows Event Log API. The older `winlog` input remains for `Application`, `Setup`, and `Windows PowerShell`. |
 | Sysmon has its own `sysmon.sqlite` offset file. | Its read position is kept separate from the other Windows channels. |
+| Windows filter and delivery policy is shared. | `fluent-bit-windows-filters.yaml` owns common normalization/filtering and `fluent-bit-delivery.yaml` owns HTTP delivery, retries, and bounded storage. |
+| The primary Sysmon input is unfiltered; the lab input is allowlisted. | The primary profile retains all Sysmon channel records. The lab profile keeps IDs 1, 3, 6, 7, 8, 10, 11, 12, 13, 14, 22, and 25 and adds CodeIntegrity 3076/3077. |
 | The temporary `stdout` debug output was removed. | Raw event records no longer flood the collector terminal. Fluent Bit still prints errors and HTTP delivery status. |
 | `Start-FluentBit.ps1` sets the repository root and hostname. | File paths and agent identity work consistently when the script is launched from a different folder. |
-| The launcher reads `SIEM_KEY` from the local `backend\.env` when available, or asks for it securely on collector-only machines. | Fluent Bit receives the secret without putting it into the command text or PowerShell history. |
+| The launcher imports `collector\.env`, then `backend\.env`, without replacing existing process variables. | Local configuration has one precedence rule. If no key is configured, the launcher asks for it securely without echoing it. |
+| `Setup-WindowsCollector.ps1` and `Restart-FluentBit.ps1` use shared helpers. | Setup applies Sysmon/audit/firewall settings and starts the collector; restart stops an existing process and starts the current configuration hidden. Both require elevation. |
 | `SIEM_HOST` and `SIEM_PORT` select the backend address. | They default to `127.0.0.1:8000` and can be set for a different API port or remote backend. |
 | JSONL tail inputs use an absolute repository path and a two-second refresh. | New JSONL files in the project data folder are found reliably on Windows. |
 | Filesystem buffering and retry settings are enabled. | Fluent Bit can keep and retry records during a temporary backend outage, within the configured 1 GiB queue limit. This is not a guarantee against every kind of data loss or duplication. |
-| Runtime SQLite files and generated JSONL files are ignored by Git. | Machine-specific read offsets, local queue data, and probe data should not be treated as application source. Existing SQLite files already tracked by Git may still appear modified until they are removed from the repository history/index. |
+| Runtime SQLite files, generated JSON/JSONL, EVE logs, and collector logs are ignored by Git. | Machine-specific offsets, queue data, sensor output, and probe data are runtime state, not application source. |
 | Setup and troubleshooting instructions were expanded. | A new Windows machine needs the right software, matching key, Sysmon rules, collector configuration, and network access. |
 
 The main configuration is [`collector/fluent-bit.yaml`](../collector/fluent-bit.yaml).
-The launcher is [`collector/Start-FluentBit.ps1`](../collector/Start-FluentBit.ps1).
+Shared policy is in
+[`collector/fluent-bit-windows-filters.yaml`](../collector/fluent-bit-windows-filters.yaml)
+and [`collector/fluent-bit-delivery.yaml`](../collector/fluent-bit-delivery.yaml).
+The launcher is [`collector/Start-FluentBit.ps1`](../collector/Start-FluentBit.ps1);
+setup and restart use
+[`collector/Setup-WindowsCollector.ps1`](../collector/Setup-WindowsCollector.ps1)
+and [`collector/Restart-FluentBit.ps1`](../collector/Restart-FluentBit.ps1).
 The Sysmon example configuration is
 [`Sysmon/sysmonconfig-export.xml`](../Sysmon/sysmonconfig-export.xml).
 
@@ -249,7 +260,7 @@ REDIS_URL=redis://127.0.0.1:6379/0
 ```
 
 Keep this file private and do not commit it. Point `DATABASE_URL` at the local
-PostgreSQL service (`postgresql+psycopg://matekk:matekk@127.0.0.1:5432/cybercore`).
+PostgreSQL service (`postgresql+psycopg://matekk:matekk@127.0.0.1:5433/cybercore`).
 Redis queueing requires the Redis
 service above and starts the backend's background event worker. To run without
 Redis, set `REDIS_EVENT_QUEUE_ENABLED=false`. Apply database migrations:
@@ -320,28 +331,37 @@ If the service is named `Sysmon` instead of `Sysmon64`, check `Get-Service
 Sysmon*`. Windows Event Viewer should also show the channel under **Applications
 and Services Logs > Microsoft > Windows > Sysmon > Operational**.
 
-### Enable target-host firewall logs for outside scans
+### Enable target-host firewall and WFP logs for outside scans
 
-Run this in **Administrator PowerShell** on the Windows host being scanned.
-It enables connection logging for the network profiles currently in use; it
-does not open ports or change firewall allow/block rules:
+Run the checked-in script in **Administrator PowerShell** on the Windows host
+being scanned:
 
 ```powershell
-$activeProfiles = Get-NetConnectionProfile | Select-Object -ExpandProperty NetworkCategory -Unique
-Set-NetFirewallProfile -Profile $activeProfiles -LogAllowed True -LogBlocked True -LogMaxSizeKilobytes 16384
-Get-NetFirewallProfile -Profile $activeProfiles | Select-Object Name, Enabled, LogAllowed, LogBlocked, LogFileName
+powershell -ExecutionPolicy Bypass -File .\collector\Enable-NetworkScanTelemetry.ps1
+powershell -ExecutionPolicy Bypass -File .\collector\Restart-FluentBit.ps1
 ```
 
-The project collector tails the configured `pfirewall.log` path and parses
-inbound (`RECEIVE`) source IP, destination IP, and destination port fields.
-Rules 5209 and 5210 need nine distinct destination IPs or four distinct ports
-from one source within five minutes. Fluent Bit discovers newly written log
-entries automatically; check Search (SIEM) for `source_type=firewall` records.
+It enables Filtering Platform Connection failure auditing (Security 5157),
+Filtering Platform Packet Drop auditing, and Defender Firewall allowed/blocked
+logging. It does not open ports or change firewall allow/block rules. Security
+5156 connection-success auditing is optional because it can be extremely high
+volume; add `-EnableWfpConnectionSuccess` only on an isolated lab/diagnostic host
+or with downstream filtering:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\collector\Enable-NetworkScanTelemetry.ps1 -EnableWfpConnectionSuccess
+```
+
+The collector parses `pfirewall.log` and Security 5156/5157. Rules 5209 and 5210
+need nine distinct destination IPs or four distinct destination ports from one
+source within five minutes; rule 5211 needs five distinct blocked WFP ports
+within two minutes. Routine allowed/benign endpoint traffic remains searchable
+but is not alert-eligible and does not feed scan correlations.
 
 This only sees traffic that reaches the Windows host. If an internet router or
-upstream firewall blocks a scan before forwarding it to this computer, collect
-the scan logs from that network device instead. A logged scan threshold is a
-signal to investigate, not proof of malicious activity.
+upstream firewall blocks a scan before forwarding it, collect logs from that
+network device or mirror traffic to Suricata/Zeek. A scan threshold is a signal
+to investigate, not proof of malicious activity.
 
 ### 3. Install and start Fluent Bit
 
@@ -361,27 +381,38 @@ published on port `8001`; the launcher defaults to `8000` on other setups. The
 collector stays in the foreground:
 
 ```powershell
-Set-Location 'C:\Users\MGKKPC07\Downloads\REPO\matekk-cybercore-react'
+Set-Location 'C:\path\to\matekk-cybercore-react'
 $env:SIEM_PORT = '8001'
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 .\collector\Start-FluentBit.ps1
 ```
 
-When run from the backend checkout, the launcher reads the same `SIEM_KEY`
-from `backend\.env`. On a collector-only computer without that file, it asks
-for the key through a secure prompt. Leave the Fluent Bit terminal open. If
-the script is blocked, `-ExecutionPolicy Bypass` applies only to that launched
-PowerShell process; it does not change the computer's policy.
+When run from the backend checkout, the launcher imports `collector\.env` and
+then `backend\.env`; existing process variables win. On a collector-only
+computer without a configured key, it asks through a secure prompt. Leave the
+Fluent Bit terminal open. If the script is blocked, `-ExecutionPolicy Bypass`
+applies only to that launched PowerShell process; it does not change the
+computer's policy.
+
+For automated endpoint preparation, run
+`.\collector\Setup-WindowsCollector.ps1` from an elevated PowerShell terminal. It
+applies the bundled Sysmon configuration, enables the required audit settings
+and command-line capture, configures firewall logging, and starts Fluent Bit in
+the foreground. To replace an already running collector after a configuration
+change, run `.\collector\Restart-FluentBit.ps1` from an elevated terminal; it
+starts the current configuration as a hidden background process and checks
+loopback health.
 
 ### Verify Nmap process collection and detection
 
 Rule 5141 detects the launch of `nmap.exe` on the monitored Windows endpoint;
 it does not inspect scan packets. Running Nmap only on a phone will not produce
 this endpoint process event on Windows. The rule does not require firewall
-logging. For target-side scan visibility, use firewall/network telemetry and
-the inbound correlation rules 5209/5210 described above; a scan threshold is
-not proof of malicious intent. Rule 5023's per-drop alerts are disabled, while
-raw firewall records continue to be retained.
+logging. For target-side scan visibility, use firewall/WFP telemetry and rules
+5209/5210/5211, or Suricata scan signatures for rule 5212; a scan threshold is
+not proof of malicious intent. Rule 5023's per-drop alerts are disabled. Raw
+firewall/WFP records remain searchable, while routine allowed traffic is marked
+not alert-eligible and excluded from scan correlations.
 
 Either Windows Security Event ID 4688 or Sysmon Event ID 1 can supply the
 process-start event. To enable Security process-creation auditing, run this
@@ -500,8 +531,10 @@ trusted server while several endpoints run Fluent Bit.
 The `0.0.0.0` option makes the development server listen on all network
 interfaces. Restrict access with the firewall. This prototype uses plain HTTP;
 do not send the SIEM key over the public Internet or an untrusted network. For
-deployment beyond a trusted lab, put the API behind HTTPS and add analyst
-authentication and authorization.
+deployment beyond a trusted lab, put the API behind HTTPS and complete
+production Keycloak/RBAC and audit hardening. Analyst/detection read endpoints
+already require Keycloak analyst/admin tokens; ingestion remains machine-key
+protected.
 
 ### Each collector endpoint
 
@@ -532,11 +565,13 @@ authentication and authorization.
 
 Each collector needs its own local offset databases and `collector\storage`
 directory. Keep them between restarts on the same endpoint. Do not share these
-files between endpoints. If the repository already contains historical
-SQLite files, remove those files from a **new endpoint clone before its first
-collector start only**; never delete active offset databases or storage on a
-machine that is already collecting, because it can cause rereads, duplicates,
-or loss of queued records.
+files between endpoints. The Windows event deduplication cache is bounded and
+in memory, so it reduces duplicate channel/record-number delivery only while the
+process is running; it is not durable or exactly-once. If the repository already
+contains historical SQLite files, remove those files from a **new endpoint clone
+before its first collector start only**; never delete active offset databases or
+storage on a machine that is already collecting, because it can cause rereads,
+duplicates, or loss of queued records.
 
 ## Read health and delivery counters
 

@@ -1,0 +1,43 @@
+title: YARA Binary Padding or Large Overlay Detected
+id: 59220000-0000-4000-8000-000000005922
+rule_id: 5922
+description: Detects YARA matches for PE binaries padded with large null-byte or NOP overlays in staging directories to evade hash or AV checks.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1027/001/
+falsepositives:
+  - Unsigned custom installers with large unstripped resource overlays.
+tags:
+  - attack.t1027.001
+  - attack.defense_evasion
+level: high
+logsource:
+  product: generic
+  service: yara
+  category: audit
+detection:
+  selection_yara:
+    log|contains:
+      - CyberCore_Binary_Padding_Overlay
+      - yara_binary_padding
+  condition: selection_yara
+mitre:
+  id: T1027.001
+  name: Binary Padding
+required_fields:
+  - log
+severity_rationale:
+  - Appending large null-byte or NOP overlays inflates file size past AV/sandbox limits and alters cryptographic hashes.
+benign_explanations:
+  - Rare unsigned self-extracting archives.
+tuning:
+  - Exclude known signed vendor installer directories from watch_yara.py.
+known_evasions:
+  - Padding with random high-entropy data instead of repeated null bytes.
+test_events:
+  positive: phase3.5922.positive
+  negative: phase3.5922.negative
+confidence_rationale: 'High precision: large repeated null/NOP overlays in user-writable staging directories are strong evasion indicators.'

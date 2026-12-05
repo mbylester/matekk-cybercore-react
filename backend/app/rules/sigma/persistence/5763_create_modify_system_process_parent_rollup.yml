@@ -1,0 +1,54 @@
+title: Create or Modify System Process Parent Technique Roll-Up
+id: 57630000-0000-4000-8000-000000005763
+rule_id: 5763
+description: Parent alert emitted when any enabled T1543 sub-technique rule detects suspicious Windows Service or Linux systemd service creation/modification.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1543/
+falsepositives:
+  - Authorized software installation registering a new system service.
+tags:
+  - attack.t1543
+  - attack.persistence
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection:
+    EventID: '13'
+    TargetObject|contains: \Services\
+    TargetObject|endswith: \ImagePath
+    Details|contains:
+      - \Users\Public\
+      - \Temp\
+      - \AppData\
+  condition: selection
+rollup_children:
+  - 5002
+  - 5121
+  - 5123
+  - 5725
+mitre:
+  id: T1543
+  name: Create or Modify System Process
+required_fields:
+  - EventID
+  - TargetObject
+  - Details
+severity_rationale:
+  - Summarizes a confirmed T1543 child-rule detection for Windows or Linux system service persistence.
+benign_explanations:
+  - Approved system administration or package upgrades.
+tuning:
+  - Tune or allowlist at the specific child rule level; this parent rolls up child detections.
+known_evasions:
+  - macOS LaunchAgent/LaunchDaemon (T1543.001, T1543.004) are out of Windows/Linux endpoint scope.
+test_events:
+  positive: phase3.5763.positive
+  negative: phase3.5763.negative
+confidence_rationale: 'High precision (~93%-95%): inherits precision directly from tuned T1543 child rules.'

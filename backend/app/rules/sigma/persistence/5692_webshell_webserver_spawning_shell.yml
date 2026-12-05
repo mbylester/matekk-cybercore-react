@@ -1,0 +1,60 @@
+title: Web server process spawning command shell or reconnaissance binary
+id: 56920000-0000-4000-8000-000000005692
+rule_id: 5692
+description: Detects IIS, Apache, Nginx, Tomcat, or PHP-CGI worker processes spawning interactive shells or discovery tools indicative of a web shell.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1505/003/
+falsepositives:
+  - Legacy CGI web applications invoking shell utilities for legitimate tasks.
+tags:
+  - attack.t1505.003
+  - attack.persistence
+level: critical
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection_parent:
+    EventID:
+      - '4688'
+      - '1'
+    ParentImage|endswith:
+      - \w3wp.exe
+      - \httpd.exe
+      - \nginx.exe
+      - \tomcat.exe
+      - \php-cgi.exe
+  selection_child:
+    Image|endswith:
+      - \cmd.exe
+      - \powershell.exe
+      - \pwsh.exe
+      - \whoami.exe
+      - \net.exe
+  condition: selection_parent and selection_child
+mitre:
+  id: T1505.003
+  name: Web Shell
+required_fields:
+  - EventID
+  - ParentImage
+  - Image
+severity_rationale:
+  - Web server worker processes spawning command shells strongly indicates active web shell execution or remote code execution.
+benign_explanations:
+  - Rare legacy web applications shelling out to helper utilities.
+tuning:
+  - Exclude specific verified application pool command lines if required.
+known_evasions:
+  - Executing .NET assemblies in-memory within w3wp.exe without spawning child processes.
+test_events:
+  positive: phase3.5692.positive
+  negative: phase3.5692.negative
+confidence_rationale: 'High confidence: web worker processes should rarely spawn cmd.exe, PowerShell, or whoami.'

@@ -1,0 +1,41 @@
+title: Linux recovery data removal command
+id: 84aa2278-74d0-41c4-a33a-e7cc8f4618db
+rule_id: 6013
+description: Detects commands that remove common Linux snapshot or backup data.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1490/
+falsepositives:
+  - Authorized backup retention and storage maintenance.
+tags:
+  - attack.t1490
+  - attack.impact
+level: high
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection:
+    log|re: 'type=EXECVE.*(a0="(lvremove|btrfs|zfs)"|a0="rm".*(\.snapshot|/snapshots/|/backup/))'
+  condition: selection
+mitre:
+  id: T1490
+  name: Inhibit System Recovery
+required_fields:
+  - log
+severity_rationale:
+  - Snapshot or backup removal can inhibit recovery, but approved retention tasks exist.
+benign_explanations:
+  - Storage administrators and backup software may remove expired snapshots.
+tuning:
+  - Verify the target dataset and correlate with the operator and backup schedule.
+known_evasions:
+  - Other backup systems and indirect deletion methods are not covered.
+test_events:
+  positive: phase3.6013.positive
+  negative: phase3.6013.negative
+confidence_rationale: 'Low confidence: commands and paths are observable, but the activity can be authorized retention.'

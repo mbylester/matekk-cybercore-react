@@ -106,6 +106,270 @@ def test_cleanup_ingested_events_deletes_records_past_retention(monkeypatch):
         engine.dispose()
 
 
+def test_get_ingested_events_filters_multiple_source_types(monkeypatch):
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine)
+    now = datetime.now(timezone.utc)
+    with session_factory() as session:
+        session.add(Agent(agent_id="recon-agent", hostname="host-1"))
+        session.flush()
+        session.add_all(
+            [
+                IngestedEvent(
+                    agent_id="recon-agent",
+                    hostname="host-1",
+                    event_time=now,
+                    source_type=source_type,
+                    normalized_event={"id": event_id},
+                    received_at=now,
+                )
+                for event_id, source_type in (
+                    (1, "firewall"),
+                    (2, "web_server"),
+                    (3, "dns"),
+                )
+            ]
+        )
+        session.commit()
+    monkeypatch.setattr(database, "SessionLocal", session_factory)
+
+    try:
+        records = database.get_ingested_events(
+            source_types=("firewall", "web_server"),
+            after_id=0,
+            limit=10,
+        )
+        assert [record["source_type"] for record in records] == ["firewall", "web_server"]
+        assert database.get_ingested_events(source_types=[], limit=10) == []
+        assert [
+            record["source_type"]
+            for record in database.get_ingested_events(source_type="dns", limit=10)
+        ] == ["dns"]
+    finally:
+        engine.dispose()
+
+
+def test_correlation_coverage_event_query_is_recent_and_source_bounded(monkeypatch):
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine)
+    now = datetime.now(timezone.utc)
+    with session_factory() as session:
+        session.add(Agent(agent_id="coverage-agent", hostname="host-1"))
+        session.flush()
+        session.add_all(
+            [
+                IngestedEvent(
+                    id=901,
+                    agent_id="coverage-agent",
+                    hostname="host-1",
+                    event_time=now,
+                    source_type="log",
+                    event_id="3",
+                    synthetic=False,
+                    normalized_event={"fields": {"EventID": "3"}},
+                    received_at=now,
+                ),
+                IngestedEvent(
+                    id=902,
+                    agent_id="coverage-agent",
+                    hostname="host-1",
+                    event_time=now - timedelta(minutes=1),
+                    source_type="process",
+                    event_id="1",
+                    synthetic=False,
+                    normalized_event={"fields": {"EventID": "1"}},
+                    received_at=now,
+                ),
+                IngestedEvent(
+                    id=903,
+                    agent_id="coverage-agent",
+                    hostname="host-1",
+                    event_time=now,
+                    source_type="firewall",
+                    event_id="3",
+                    synthetic=False,
+                    normalized_event={"fields": {"EventID": "3"}},
+                    received_at=now,
+                ),
+                IngestedEvent(
+                    id=904,
+                    agent_id="coverage-agent",
+                    hostname="host-1",
+                    event_time=now - timedelta(days=2),
+                    source_type="log",
+                    event_id="3",
+                    synthetic=False,
+                    normalized_event={"fields": {"EventID": "3"}},
+                    received_at=now,
+                ),
+                IngestedEvent(
+                    id=905,
+                    agent_id="coverage-agent",
+                    hostname="host-1",
+                    event_time=now,
+                    source_type="log",
+                    event_id="4625",
+                    synthetic=False,
+                    normalized_event={"fields": {"EventID": "4625"}},
+                    received_at=now,
+                ),
+                IngestedEvent(
+                    id=906,
+                    agent_id="coverage-agent",
+                    hostname="host-1",
+                    event_time=now,
+                    source_type="log",
+                    event_id="3",
+                    synthetic=True,
+                    normalized_event={"fields": {"EventID": "3"}, "synthetic": True},
+                    received_at=now,
+                ),
+            ]
+        )
+        session.commit()
+    monkeypatch.setattr(database, "SessionLocal", session_factory)
+
+    try:
+        records = database.get_recent_correlation_coverage_events(
+            start_time=now - timedelta(hours=24),
+            limit=10,
+        )
+        assert [(record["id"], record["source_type"]) for record in records] == [
+            (901, "log"),
+            (902, "process"),
+        ]
+    finally:
+        engine.dispose()
+
+
+def test_correlation_coverage_query_exceeds_legacy_sample_limit(monkeypatch):
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine)
+    now = datetime.now(timezone.utc)
+    with session_factory() as session:
+        session.add(Agent(agent_id="coverage-agent", hostname="host-1"))
+        session.flush()
+        session.add_all(
+            [
+                IngestedEvent(
+                    id=event_id,
+                    agent_id="coverage-agent",
+                    hostname="host-1",
+                    event_time=now,
+                    source_type="log",
+                    event_id="3",
+                    synthetic=False,
+                    normalized_event={"fields": {"EventID": "3"}},
+                    received_at=now,
+                )
+                for event_id in range(1, 2002)
+            ]
+        )
+        session.commit()
+    monkeypatch.setattr(database, "SessionLocal", session_factory)
+
+    try:
+        records = database.get_recent_correlation_coverage_events(
+            start_time=now - timedelta(hours=24),
+        )
+        assert len(records) == 2001
+        assert all(record["source_type"] == "log" for record in records)
+    finally:
+        engine.dispose()
+
+
+def test_process_correlation_queries_are_endpoint_and_time_bounded(monkeypatch):
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine)
+    now = datetime.now(timezone.utc)
+    process_guid = "{11111111-1111-1111-1111-111111111111}"
+    with session_factory() as session:
+        session.add(Agent(agent_id="correlation-agent", hostname="LAB-WEB-01"))
+        session.flush()
+        session.add_all(
+            [
+                IngestedEvent(
+                    id=801,
+                    agent_id="correlation-agent",
+                    hostname="LAB-WEB-01",
+                    event_time=now,
+                    source_type="log",
+                    normalized_event={
+                        "event_id": "3",
+                        "fields": {"EventID": "3", "SourceIp": "192.0.2.25"},
+                    },
+                    received_at=now,
+                ),
+                IngestedEvent(
+                    id=802,
+                    agent_id="correlation-agent",
+                    hostname="LAB-WEB-01",
+                    event_time=now - timedelta(minutes=5),
+                    source_type="process",
+                    normalized_event={
+                        "event_id": "1",
+                        "fields": {"EventID": "1", "ProcessGuid": process_guid},
+                    },
+                    received_at=now,
+                ),
+                IngestedEvent(
+                    id=803,
+                    agent_id="correlation-agent",
+                    hostname="OTHER-HOST",
+                    event_time=now,
+                    source_type="process",
+                    normalized_event={
+                        "event_id": "1",
+                        "fields": {"EventID": "1", "ProcessGuid": process_guid},
+                    },
+                    received_at=now,
+                ),
+            ]
+        )
+        session.commit()
+    monkeypatch.setattr(database, "SessionLocal", session_factory)
+
+    try:
+        window = database.get_ingested_events_in_window(
+            agent_id="correlation-agent",
+            hostname="LAB-WEB-01",
+            start_time=now - timedelta(seconds=30),
+            end_time=now + timedelta(seconds=30),
+        )
+        process_events = database.get_process_creation_events_by_guid(
+            agent_id="correlation-agent",
+            hostname="LAB-WEB-01",
+            process_guids=[process_guid.strip("{}").casefold()],
+            start_time=now - timedelta(hours=1),
+            end_time=now,
+        )
+
+        assert [record["id"] for record in window] == [801]
+        assert [record["id"] for record in process_events] == [802]
+    finally:
+        engine.dispose()
+
+
 def test_detection_rule_state_and_alert_explainability_persist_per_environment(
     monkeypatch,
 ):

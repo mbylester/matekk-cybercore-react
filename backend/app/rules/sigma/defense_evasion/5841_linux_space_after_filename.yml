@@ -1,0 +1,45 @@
+title: Linux Execution with Trailing Space After Filename
+id: 58410000-0000-4000-8000-000000005841
+rule_id: 5841
+description: Detects Linux auditd execution of binaries in /tmp/ or /dev/shm/ containing a trailing space before the closing quote to masquerade as system utilities.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1036/006/
+falsepositives:
+  - None expected for binaries in /tmp or /dev/shm ending in a trailing space.
+tags:
+  - attack.t1036.006
+  - attack.defense_evasion
+level: high
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection_path:
+    log|contains:
+      - /tmp/
+      - /dev/shm/
+  selection_space:
+    log|re: 'a0="[^"]+ "'
+  condition: selection_path and selection_space
+mitre:
+  id: T1036.006
+  name: Space after Filename
+required_fields:
+  - log
+severity_rationale:
+  - Appending a trailing space to an executable filename in /tmp or /dev/shm disguises payloads in ps/top output.
+benign_explanations:
+  - None expected.
+tuning:
+  - None needed.
+known_evasions:
+  - Executing a space-suffixed binary outside /tmp or /dev/shm.
+test_events:
+  positive: phase3.5841.positive
+  negative: phase3.5841.negative
+confidence_rationale: 'High precision (~92%-95%): trailing spaces in a0="/tmp/... " are deterministic masquerading.'

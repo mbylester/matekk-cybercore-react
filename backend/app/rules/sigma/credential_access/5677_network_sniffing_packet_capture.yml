@@ -1,0 +1,58 @@
+title: Network sniffing via packet capture tools
+id: 56770000-0000-4000-8000-000000005677
+rule_id: 5677
+description: Detects execution of Windows packet capture utilities such as pktmon.exe, tshark.exe, dumpcap.exe, or windump.exe capturing live traffic.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1040/
+falsepositives:
+  - Network troubleshooting by IT operations staff.
+tags:
+  - attack.t1040
+  - attack.credential_access
+level: high
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection_img:
+    EventID:
+      - '4688'
+      - '1'
+    Image|endswith:
+      - \pktmon.exe
+      - \tshark.exe
+      - \windump.exe
+      - \dumpcap.exe
+  selection_capture:
+    CommandLine|contains:
+      - start
+      - --etw
+      - -i
+      - -w
+  condition: selection_img and selection_capture
+mitre:
+  id: T1040
+  name: Network Sniffing
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+severity_rationale:
+  - Packet capture tools allow adversaries to harvest cleartext credentials, hashes, and session tokens from network traffic.
+benign_explanations:
+  - Scheduled or ticketed network diagnostics by administrators.
+tuning:
+  - Exclude approved network engineering workstations or maintenance windows.
+known_evasions:
+  - Custom WinPcap/Npcap binaries or raw socket sniffers.
+test_events:
+  positive: phase3.5677.positive
+  negative: phase3.5677.negative
+confidence_rationale: 'High confidence: packet capture execution on standard user workstations or application servers is unusual.'

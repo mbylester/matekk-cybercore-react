@@ -1,0 +1,46 @@
+title: Cron persistence modification
+id: 00000000-0000-4000-8000-000000005001
+rule_id: 5001
+description: Cron persistence modification
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - MATEKK CyberCore curated detection catalog
+falsepositives:
+  - Administrative automation can produce the same observable behavior.
+tags:
+  - attack.t1053.003
+  - attack.execution
+level: medium
+severity_override: 6
+logsource:
+  product: linux
+  service: process
+  category: process_creation
+detection:
+  selection:
+    log|re: crontab|/etc/cron|/var/spool/cron
+  condition: selection
+mitre:
+  id: T1053.003
+  name: Cron
+required_fields:
+  - command_line
+severity_rationale:
+  - Numeric severity 6 is preserved from python-builtin-5001.
+benign_explanations:
+  - Approved administrative or maintenance activity can resemble this behavior.
+tuning:
+  - Baseline approved automation and tune allowlists per source identity.
+known_evasions:
+  - Attackers can avoid the observable behavior or use an alternate telemetry source.
+confidence_rationale:
+  - Confidence reflects the preserved source behavior and normalized event context.
+runtime:
+  type: matcher
+  converted_from: python_builtin
+  source_id: python-builtin-5001
+  mitre:
+    - T1053.003

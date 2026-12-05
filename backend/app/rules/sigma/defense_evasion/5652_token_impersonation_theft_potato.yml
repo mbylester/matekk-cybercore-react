@@ -1,0 +1,53 @@
+title: Token impersonation and Potato privilege escalation utility execution
+id: 56520000-0000-4000-8000-000000005652
+rule_id: 5652
+description: Detects execution of token-theft and SeImpersonatePrivilege escalation tools (PrintSpoofer, GodPotato, RoguePotato, incognito, Invoke-TokenManipulation).
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1134/001/
+falsepositives:
+  - Authorized penetration testing.
+tags:
+  - attack.t1134.001
+  - attack.defense_evasion
+level: critical
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection_event:
+    EventID:
+      - '4688'
+      - '1'
+  selection_tool:
+    CommandLine|contains:
+      - PrintSpoofer
+      - GodPotato
+      - SweetPotato
+      - Invoke-TokenManipulation
+      - impersonate_token
+  condition: selection_event and selection_tool
+mitre:
+  id: T1134.001
+  name: Token Impersonation/Theft
+required_fields:
+  - EventID
+  - CommandLine
+severity_rationale:
+  - Potato family tools and token manipulation utilities escalate service accounts (IIS, SQL) directly to NT AUTHORITY\SYSTEM.
+benign_explanations:
+  - Authorized security validation.
+tuning:
+  - Escalate all matches immediately.
+known_evasions:
+  - Custom compiled ImpersonateNamedPipeClient binaries with obfuscated CLI flags.
+test_events:
+  positive: phase3.5652.positive
+  negative: phase3.5652.negative
+confidence_rationale: 'High confidence: explicit references to Potato tools or token impersonation commands have no benign administrative use.'

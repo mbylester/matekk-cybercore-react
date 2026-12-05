@@ -1,0 +1,43 @@
+title: Audit record references process memory in procfs
+id: 99a6285f-c91a-593b-8a5e-b72c820f2938
+rule_id: 5145
+description: Surfaces Linux audit records that reference a process memory file under procfs.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1003.007/
+falsepositives:
+  - Approved diagnostics, debuggers, and endpoint security tools may inspect procfs.
+tags:
+  - attack.t1003.007
+  - attack.credential_access
+level: high
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  procfs:
+    log|contains: /proc/
+  memory:
+    log|contains: /mem
+  condition: procfs and memory
+mitre:
+  id: T1003.007
+  name: Proc Filesystem
+required_fields:
+  - log
+severity_rationale:
+  - Reads of process memory through procfs can expose credentials, but context is needed to determine intent.
+benign_explanations:
+  - Debuggers and approved monitoring agents may inspect procfs.
+tuning:
+  - Configure auditd path or syscall rules for procfs access and review the process, user, and result.
+known_evasions:
+  - No event is available unless the host audit policy records the access; other memory interfaces are not covered.
+test_events:
+  positive: phase3.5145.positive
+  negative: phase3.5145.negative
+confidence_rationale: Low confidence because raw audit text is only a path indicator and does not prove a successful credential read.

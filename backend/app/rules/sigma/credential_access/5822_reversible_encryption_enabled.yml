@@ -1,0 +1,45 @@
+title: Active Directory Reversible Password Encryption Enabled
+id: 58220000-0000-4000-8000-000000005822
+rule_id: 5822
+description: Detects PowerShell 4104 commands enabling AllowReversiblePasswordEncryption or ClearTextPassword in AD/GPO policies to harvest plaintext credentials.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1556/005/
+falsepositives:
+  - None expected on modern Active Directory environments.
+tags:
+  - attack.t1556.005
+  - attack.credential_access
+level: critical
+logsource:
+  product: windows
+  service: powershell
+  category: ps_script
+detection:
+  selection:
+    EventID: '4104'
+    ScriptBlockText|contains:
+      - AllowReversiblePasswordEncryption
+      - ClearTextPassword = 1
+  condition: selection
+mitre:
+  id: T1556.005
+  name: Reversible Encryption
+required_fields:
+  - EventID
+  - ScriptBlockText
+severity_rationale:
+  - Enabling reversible encryption allows attackers to recover plaintext passwords from AD upon subsequent password changes.
+benign_explanations:
+  - Legacy RADIUS/CHAP environments (strongly discouraged).
+tuning:
+  - None needed.
+known_evasions:
+  - Modifying userAccountControl bitmask 0x0080 directly via raw LDAP.
+test_events:
+  positive: phase3.5822.positive
+  negative: phase3.5822.negative
+confidence_rationale: 'High precision (~92%-95%): AllowReversiblePasswordEncryption is near-zero false positive.'

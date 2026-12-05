@@ -7,13 +7,13 @@ import { getCaseSla } from "../lib/caseSla.js";
 
 const col = createColumnHelper();
 
-const createColumns = now => [
+const createColumns = (now, policy) => [
   col.accessor("id", { header: "Case" }),
   col.accessor("title", { header: "Title", cell: i => <Box sx={{ fontWeight: 600 }}>{i.getValue()}</Box> }),
   col.accessor("owner", { header: "Owner" }),
   col.accessor("severity", { header: "Severity", cell: i => <Chip size="small" label={i.getValue()} color={severityColor(i.getValue())} sx={{ fontWeight: 700, textTransform: "capitalize" }} /> }),
   col.accessor("status", { header: "Status", cell: i => <Chip size="small" label={i.getValue() === "recovered" ? "Fully recovered" : i.getValue()} color={statusColor(i.getValue())} sx={{ fontWeight: 700, textTransform: "capitalize" }} /> }),
-  col.accessor(row => getCaseSla(row, now), {
+  col.accessor(row => getCaseSla(row, now, policy), {
     id: "responseSla",
     header: "Response SLA",
     enableSorting: false,
@@ -42,8 +42,8 @@ const createColumns = now => [
   col.accessor("opened", { header: "Opened" })
 ];
 
-function CasesTable({ data, onRowClick, now }) {
-  const columns = useMemo(() => createColumns(now), [now]);
+function CasesTable({ data, onRowClick, now, slaPolicy }) {
+  const columns = useMemo(() => createColumns(now, slaPolicy), [now, slaPolicy]);
   const table = useReactTable({ data, columns, getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel() });
 
   return (

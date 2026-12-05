@@ -1,0 +1,47 @@
+title: Process Argument Spoofing / Tampering (Sysmon 25)
+id: 57660000-0000-4000-8000-000000005766
+rule_id: 5766
+description: Detects Sysmon EventID 25 ProcessTampering events indicating process hollowing, herpaderping, or command-line argument spoofing, excluding known browser sandboxes.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1564/010/
+falsepositives:
+  - Signed browser renderers, DRM engines, or anti-cheat drivers not on the exclusion list.
+tags:
+  - attack.t1564.010
+  - attack.defense_evasion
+level: critical
+logsource:
+  product: windows
+  service: sysmon
+  category: audit
+detection:
+  selection:
+    EventID: '25'
+  filter_browsers:
+    Image|endswith:
+      - \chrome.exe
+      - \msedge.exe
+      - \firefox.exe
+  condition: selection and not filter_browsers
+mitre:
+  id: T1564.010
+  name: Process Argument Spoofing
+required_fields:
+  - EventID
+  - Image
+severity_rationale:
+  - Process image/PEB tampering lets attackers spoof benign command lines or swap executables after process creation.
+benign_explanations:
+  - Browser renderer sandboxing or DRM copy-protection routines.
+tuning:
+  - Exclude verified signed browser or DRM executables in Sysmon ProcessTampering config.
+known_evasions:
+  - Direct syscall memory manipulation when Sysmon 25 is not enabled on the endpoint.
+test_events:
+  positive: phase3.5766.positive
+  negative: phase3.5766.negative
+confidence_rationale: 'High precision (~90%-93%): Sysmon 25 outside browser sandboxes strongly indicates process tampering.'

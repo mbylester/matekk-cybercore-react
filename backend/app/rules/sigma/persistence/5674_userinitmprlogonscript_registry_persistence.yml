@@ -1,0 +1,43 @@
+title: Windows logon script persistence via UserInitMprLogonScript
+id: 56740000-0000-4000-8000-000000005674
+rule_id: 5674
+description: Detects Sysmon registry value modifications setting UserInitMprLogonScript under Environment to execute payloads automatically at user logon.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1037/001/
+falsepositives:
+  - Legacy Group Policy or custom enterprise logon script deployments.
+tags:
+  - attack.t1037.001
+  - attack.persistence
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection_reg:
+    EventID: '13'
+    TargetObject|endswith: \Environment\UserInitMprLogonScript
+  condition: selection_reg
+mitre:
+  id: T1037.001
+  name: Logon Script (Windows)
+required_fields:
+  - EventID
+  - TargetObject
+severity_rationale:
+  - UserInitMprLogonScript runs silently during user logon without requiring elevated privileges.
+benign_explanations:
+  - Rare legacy corporate logon scripts.
+tuning:
+  - Exclude verified GPO script paths if used in legacy environments.
+known_evasions:
+  - Modifying Run/RunOnce or Scheduled Tasks instead.
+test_events:
+  positive: phase3.5674.positive
+  negative: phase3.5674.negative
+confidence_rationale: 'High confidence: UserInitMprLogonScript is rarely modified outside legacy IT tooling or persistence.'

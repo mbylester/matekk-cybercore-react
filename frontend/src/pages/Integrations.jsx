@@ -27,6 +27,13 @@ export default function Integrations({ onOpenPalette }) {
       setup: "Set ABUSEIPDB_API_KEY in backend/.env. No indicator is submitted automatically."
     },
     {
+      name: "VirusTotal",
+      category: "Threat intelligence",
+      configured: status?.threatIntel?.providers?.virustotal?.configured,
+      description: "Explicit lookups of public IP reports only. Reputation and vendor detections are shown separately and cached for 24 hours.",
+      setup: "Set VIRUSTOTAL_API_KEY in backend/.env. No indicator is submitted automatically."
+    },
+    {
       name: "shuffle",
       category: "Response orchestration",
       configured: status?.response?.configured,

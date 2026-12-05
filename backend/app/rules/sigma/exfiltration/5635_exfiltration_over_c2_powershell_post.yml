@@ -1,0 +1,50 @@
+title: PowerShell HTTP POST file exfiltration via Invoke-RestMethod or UploadFile
+id: 56350000-0000-4000-8000-000000005635
+rule_id: 5635
+description: Detects PowerShell script blocks uploading local files over HTTP/HTTPS using -Method Post with -InFile or WebClient.UploadFile.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1041/
+falsepositives:
+  - Internal automation scripts uploading diagnostic bundles to an internal API.
+tags:
+  - attack.t1041
+  - attack.exfiltration
+level: high
+logsource:
+  product: windows
+  service: powershell
+  category: ps_script
+detection:
+  selection_event:
+    EventID: '4104'
+  selection_cmdlet:
+    ScriptBlockText|contains:
+      - Invoke-RestMethod
+      - Invoke-WebRequest
+  selection_post:
+    ScriptBlockText|contains: -Method Post
+  selection_infile:
+    ScriptBlockText|contains: -InFile
+  condition: selection_event and selection_cmdlet and selection_post and selection_infile
+mitre:
+  id: T1041
+  name: Exfiltration Over C2 Channel
+required_fields:
+  - EventID
+  - ScriptBlockText
+severity_rationale:
+  - Adversaries use Invoke-RestMethod/Invoke-WebRequest -Method Post -InFile to exfiltrate staged archives over encrypted HTTPS C2 channels.
+benign_explanations:
+  - Internal telemetry upload script.
+tuning:
+  - Allowlist known internal API endpoints.
+known_evasions:
+  - Chunked Base64 exfiltration in HTTP headers or cookies.
+test_events:
+  positive: phase3.5635.positive
+  negative: phase3.5635.negative
+confidence_rationale: 'High confidence: combining Invoke-RestMethod/WebRequest, -Method Post, and -InFile explicitly transmits a local file over HTTP/S.'

@@ -1,3 +1,7 @@
+includes:
+  - fluent-bit-windows-filters.yaml
+  - fluent-bit-delivery.yaml
+
 service:
   flush: 5
   daemon: off
@@ -91,7 +95,7 @@ pipeline:
       refresh_interval: 2
       parser: json
       db: fim.sqlite
-      read_from_head: true
+      read_from_head: false
       storage.type: filesystem
 
     - name: tail
@@ -100,7 +104,7 @@ pipeline:
       refresh_interval: 2
       parser: json
       db: process.sqlite
-      read_from_head: true
+      read_from_head: false
       storage.type: filesystem
 
     - name: tail
@@ -109,17 +113,18 @@ pipeline:
       refresh_interval: 30
       parser: json
       db: network-inventory.sqlite
-      read_from_head: true
+      read_from_head: false
       storage.type: filesystem
 
-    # Configure Suricata EVE JSON output at this path to collect DNS events.
+    # Configure Suricata EVE JSON output at this path. Fluent Bit forwards
+    # DNS and alert events; flow can be added but is high volume.
     - name: tail
       tag: events.suricata_dns
-      path: '${MATEKK_ROOT}\collector\data\suricata-eve.json'
+      path: '${MATEKK_ROOT}\collector\data\*eve.json'
       refresh_interval: 2
       parser: json
-      db: suricata-dns.sqlite
-      read_from_head: true
+      db: suricata-eve.sqlite
+      read_from_head: false
       storage.type: filesystem
 
     - name: tail
@@ -128,7 +133,7 @@ pipeline:
       refresh_interval: 2
       parser: json
       db: web-access.sqlite
-      read_from_head: true
+      read_from_head: false
       storage.type: filesystem
 
     - name: tail
@@ -137,7 +142,19 @@ pipeline:
       refresh_interval: 2
       parser: json
       db: email-gateway.sqlite
-      read_from_head: true
+      read_from_head: false
+      storage.type: filesystem
+
+    # Synthetic M365 Unified Audit logs for mailbox collection, forwarding, and
+    # delegate-permission rules. Kept separate from the gateway email events so
+    # the source_type filter can label them m365_audit.
+    - name: tail
+      tag: events.m365
+      path: '${MATEKK_ROOT}\collector\data\m365-audit-*.jsonl'
+      refresh_interval: 2
+      parser: json
+      db: m365-audit.sqlite
+      read_from_head: false
       storage.type: filesystem
 
     - name: tail
@@ -150,58 +167,11 @@ pipeline:
       storage.type: filesystem
 
   filters:
-    - name: grep
-      match: events.firewall
-      exclude: log ^#
-
-    - name: grep
-      match: windows.security
-      regex:
-        - EventID ^(4624|4625|4648|4657|4662|4663|4672|4688|4697|4698|4702|4719|4720|4722|4728|4732|4733|4756|4768|4769|4771|4776|5140|5145|5152|5157|6416|1102)$
-
-    - name: grep
-      match: windows.powershell
-      regex:
-        - EventID ^4104$
-
-    - name: grep
-      match: windows.system
-      regex:
-        - EventID ^7045$
-
-    - name: grep
-      match: windows.wmi
-      regex:
-        - EventID ^(5857|5858|5859|5860|5861)$
-
-    - name: grep
-      match: windows.taskscheduler
-      regex:
-        - EventID ^(106|140|141|200|201)$
-
-    - name: grep
-      match: windows.defender
-      regex:
-        - EventID ^(1116|1117|1118|1119|5001|5007)$
-
-    - name: modify
-      match: windows.*
-      Rename:
-        - Message message
-      Add:
-        - source log
-
-    - name: record_modifier
-      match: windows.*
-      record:
-        - platform windows
-        - host_ip ${HOST_IP}
-
     - name: record_modifier
       match: events.fim
       record:
         - source fim
-        - platform windows
+        - platform generic
 
     - name: record_modifier
       match: events.process
@@ -209,15 +179,10 @@ pipeline:
         - source process
         - platform windows
 
-    - name: record_modifier
-      match: events.*
-      record:
-        - host_ip ${HOST_IP}
-
     - name: grep
       match: events.suricata_dns
       regex:
-        - event_type ^dns$
+        - event_type ^(dns|alert)$
 
     - name: lua
       match: events.suricata_dns
@@ -227,13 +192,13 @@ pipeline:
     - name: record_modifier
       match: events.suricata_dns
       record:
-        - source_type dns
         - platform generic
 
     - name: record_modifier
       match: events.firewall
       record:
         - source_type firewall
+        - platform generic
         - parser_name windows_firewall_w3c
 
     - name: record_modifier
@@ -248,22 +213,8 @@ pipeline:
         - source_type email
         - platform generic
 
-  outputs:
-    - name: http
-      match: "*"
-      host: ${SIEM_HOST}
-      port: ${SIEM_PORT}
-      uri: /api/events/fluent-bit
-      format: json
-      json_date_key: timestamp
-      json_date_format: double
-      workers: 1
-      # Uvicorn closes idle keep-alive connections after 5 seconds by default.
-      # Retire the client connection sooner to avoid reusing a socket the API closed.
-      net.keepalive_idle_timeout: 2s
-      retry_limit: false
-      storage.total_limit_size: 1G
-      header:
-        - X-API-Key ${SIEM_KEY}
-        - agent-id ${HOSTNAME}
-        - hostname ${HOSTNAME}
+    - name: record_modifier
+      match: events.m365
+      record:
+        - source_type m365_audit
+        - platform generic

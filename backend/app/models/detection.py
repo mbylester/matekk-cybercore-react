@@ -25,7 +25,8 @@ class NormalizedEvent(BaseModel):
     level: str = ""
     source_type: Literal[
         "log", "fim", "process", "syslog", "firewall", "web_server", "dns", "email",
-        "network_inventory",
+        "network_inventory", "suricata", "suricata_alert", "suricata_flow", "zeek",
+        "yara", "aws_cloudtrail", "m365_audit",
     ] | None = None
     hostname: str | None = None
     host_ip: str | None = None
@@ -41,6 +42,8 @@ class NormalizedEvent(BaseModel):
     src_ip: str | None = None
     dst_ip: str | None = None
     action: str | None = None
+    alert_eligible: bool = True
+    firewall_action_class: Literal["allowed", "blocked", "unknown"] | None = None
     parser_name: str = "unspecified"
     parser_version: str = "1.1.0"
     raw_event: dict[str, Any] | None = None

@@ -1,0 +1,30 @@
+[22204 - Suricata-Main] 2026-12-03 21:02:48 Notice: suricata: This is Suricata version 8.0.8 RELEASE running in SYSTEM mode
+[22204 - Suricata-Main] 2026-12-03 21:02:48 Info: cpu: CPUs/cores online: 12
+[22204 - Suricata-Main] 2026-12-03 21:02:48 Notice: runmodes: thread stack size of 0 too small: setting to 512k
+[22204 - Suricata-Main] 2026-12-03 21:02:48 Info: device: \Device\NPF_{8DE176E9-38C4-45E7-B4B5-67D28594E304}: shortening device name to \Dev..304}
+[22204 - Suricata-Main] 2026-12-03 21:02:48 Info: suricata: Setting engine mode to IDS mode by default
+[22204 - Suricata-Main] 2026-12-03 21:02:48 Info: exception-policy: master exception-policy set to: auto
+[22204 - Suricata-Main] 2026-12-03 21:02:48 Info: win32-syscall: Found an MTU of 1492 for '\Device\NPF_{8DE176E9-38C4-45E7-B4B5-67D28594E304}'
+[22204 - Suricata-Main] 2026-12-03 21:02:48 Info: coredump-config: Configuring core dump is not yet supported on Windows.
+[22204 - Suricata-Main] 2026-12-03 21:02:49 Info: logopenfile: fast output device (regular) initialized: fast.log
+[22204 - Suricata-Main] 2026-12-03 21:02:49 Info: logopenfile: eve-log output device (regular) initialized: C:\Users\Bryan\Documents\matekk-cybercore-react/collector/data/suricata-eve.json
+[22204 - Suricata-Main] 2026-12-03 21:02:49 Info: logopenfile: stats output device (regular) initialized: stats.log
+[22204 - Suricata-Main] 2026-12-03 21:02:49 Error: detect-parse: unknown rule keyword 'file.magic'.
+[22204 - Suricata-Main] 2026-12-03 21:02:49 Error: detect: error parsing signature "alert tcp any any -> $HOME_NET any (msg:"ET EXPLOIT 7-Zip 7z File PPMd Properties Parsing Integer Underflow (CVE-2023-31102)"; flow:established,to_client; file.magic; content:"7-zip archive"; startswith; file.data; content:"7z|bc af 27 1c 00 30 00 00|"; startswith; fast_pattern; pcre:"/\x30{24,}\x00\x30{24,}\x17\x06\x1a\x01/"; filesize:<10000; reference:url,ds-security.com/post/integer-overflow-in-7-zip-cve-2023-31102/; reference:cve,2023-31102; classtype:misc-attack; sid:2065690; rev:1; metadata:attack_target Client_Endpoint, created_at 2025_11_06, cve CVE_2023_31102, deployment Perimeter, deployment Internal, confidence Low, signature_severity Minor, tag Description_Generated_By_Proofpoint_Nexus, updated_at 2025_11_06; target:dest_ip;)" from file C:\\Program Files\\Suricata\\rules\\emerging-exploit.rules at line 3995
+[22204 - Suricata-Main] 2026-12-03 21:02:50 Error: detect: opening rule file C:\\Program Files\\Suricata\\rules\\emerging-icmp_info.rules: No such file or directory.
+[22204 - Suricata-Main] 2026-12-03 21:02:55 Error: detect: opening rule file C:\\Program Files\\Suricata\\rules\\emerging-policy.rules: No such file or directory.
+[22204 - Suricata-Main] 2026-12-03 21:02:57 Info: detect: 47 rule files processed. 41988 rules successfully loaded, 1 rules failed, 0 rules skipped
+[22204 - Suricata-Main] 2026-12-03 21:02:57 Warning: threshold-config: Error opening file: "C:\Program Files\Suricata\\\threshold.config": No such file or directory
+[22204 - Suricata-Main] 2026-12-03 21:02:58 Info: detect: 41992 signatures processed. 1246 are IP-only rules, 3834 are inspecting packet payload, 36875 inspect application layer, 0 are decoder event only
+[22204 - Suricata-Main] 2026-12-03 21:02:58 Warning: detect-flowbits: flowbit 'et.DocVBAProject' is checked but not set. Checked in 2020170 and 0 other sigs
+[22204 - Suricata-Main] 2026-12-03 21:02:58 Warning: detect-flowbits: flowbit 'ET.generictelegram' is checked but not set. Checked in 2045614 and 0 other sigs
+[22204 - Suricata-Main] 2026-12-03 21:02:58 Warning: detect-flowbits: flowbit 'ET.implantjs.syn' is checked but not set. Checked in 2060257 and 2 other sigs
+[22204 - Suricata-Main] 2026-12-03 21:02:58 Warning: detect-flowbits: flowbit 'ET.telnet.busybox' is checked but not set. Checked in 2023019 and 2 other sigs
+[22204 - Suricata-Main] 2026-12-03 21:02:58 Warning: detect-flowbits: flowbit 'ET.JS.Obfus.Func' is checked but not set. Checked in 2017247 and 0 other sigs
+[22204 - Suricata-Main] 2026-12-03 21:02:58 Warning: detect-flowbits: flowbit 'ET.ZIP.Symlink.Inbound' is checked but not set. Checked in 2059742 and 2 other sigs
+[22204 - Suricata-Main] 2026-12-03 21:03:06 Info: runmodes: Using 1 live device(s).
+[13660 - RX#01-\Dev..304] 2026-12-03 21:03:25 Info: pcap: \Device\NPF_{8DE176E9-38C4-45E7-B4B5-67D28594E304}: running in 'auto' checksum mode. Detection of interface state will require 1000 packets
+[13660 - RX#01-\Dev..304] 2026-12-03 21:03:25 Info: pcap: \Device\NPF_{8DE176E9-38C4-45E7-B4B5-67D28594E304}: snaplen set to 1516
+[22204 - Suricata-Main] 2026-12-03 21:03:26 Warning: suricata: setrlimit unavailable.
+[22204 - Suricata-Main] 2026-12-03 21:03:26 Notice: threads: Threads created -> RX: 1 W: 12 FM: 1 FR: 1   Engine started.
+[13660 - RX#01-\Dev..304] 2026-12-03 21:03:39 Info: checksum: No packets with invalid checksum, assuming checksum offloading is NOT used

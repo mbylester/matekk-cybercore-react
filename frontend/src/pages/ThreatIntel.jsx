@@ -24,6 +24,7 @@ import DataSourceNotice from "../components/DataSourceNotice.jsx";
 import StatCard from "../components/StatCard.jsx";
 import Panel from "../components/Panel.jsx";
 import DataGrid, { Pill, Bar, riskColor } from "../components/DataGrid.jsx";
+import IpEnrichmentDetails from "../components/IpEnrichmentDetails.jsx";
 import { api } from "../api/client.js";
 import { useLiveConnection } from "../context/LiveContext.jsx";
 import EntityLink from "../components/EntityLink.jsx";
@@ -34,6 +35,11 @@ const verdictColor = value => (
   value === "malicious" ? colors.crit : value === "suspicious" ? colors.warn : colors.ok
 );
 const mono = { fontFamily: "ui-monospace, Consolas, monospace", fontSize: 12.5 };
+
+function sourceAfterLoad(previous, succeeded) {
+  if (succeeded) return "recorded";
+  return previous === "recorded" || previous === "stale" ? "stale" : "unavailable";
+}
 
 function normalizeIndicator(indicator) {
   if (indicator.type && indicator.value) {
@@ -51,9 +57,12 @@ function normalizeIndicator(indicator) {
 }
 
 export default function ThreatIntel({ onOpenPalette }) {
-  const [iocs, setIocs] = useState([]);
   const [indicators, setIndicators] = useState([]);
+  const [indicatorsSource, setIndicatorsSource] = useState("unavailable");
   const [feeds, setFeeds] = useState([]);
+  const [feedsSource, setFeedsSource] = useState("unavailable");
+  const [integrationStatus, setIntegrationStatus] = useState(null);
+  const [integrationSource, setIntegrationSource] = useState("unavailable");
   const [type, setType] = useState("All");
   const [q, setQ] = useState("");
   const [error, setError] = useState("");
@@ -77,13 +86,16 @@ export default function ThreatIntel({ onOpenPalette }) {
     setLoading(true);
     setError("");
     const results = await Promise.allSettled([
-      api.iocs(),
       api.threatIntelIndicators(null, 250),
-      api.threatIntelFeeds()
+      api.threatIntelFeeds(),
+      api.integrationStatus()
     ]);
-    if (results[0].status === "fulfilled") setIocs(results[0].value);
-    if (results[1].status === "fulfilled") setIndicators(results[1].value.map(normalizeIndicator));
-    if (results[2].status === "fulfilled") setFeeds(results[2].value);
+    if (results[0].status === "fulfilled") setIndicators(results[0].value.map(normalizeIndicator));
+    if (results[1].status === "fulfilled") setFeeds(results[1].value);
+    if (results[2].status === "fulfilled") setIntegrationStatus(results[2].value);
+    setIndicatorsSource(previous => sourceAfterLoad(previous, results[0].status === "fulfilled"));
+    setFeedsSource(previous => sourceAfterLoad(previous, results[1].status === "fulfilled"));
+    setIntegrationSource(previous => sourceAfterLoad(previous, results[2].status === "fulfilled"));
     const failures = results.filter(result => result.status === "rejected");
     if (failures.length) setError("Some threat-intelligence services could not be loaded.");
     setLoading(false);
@@ -92,16 +104,11 @@ export default function ThreatIntel({ onOpenPalette }) {
   useEffect(() => { load(); }, []);
 
   const rows = useMemo(() => {
-    const realValues = new Set(indicators.map(item => `${item.type}:${item.value}`));
-    const combined = [
-      ...indicators,
-      ...iocs.filter(item => !realValues.has(`${item.type?.toLowerCase()}:${item.value}`))
-    ];
-    return combined.filter(item =>
+    return indicators.filter(item =>
       (type === "All" || item.type?.toLowerCase() === type.toLowerCase()) &&
       (`${item.value} ${(item.tags || []).join(" ")} ${item.source || ""}`.toLowerCase().includes(q.toLowerCase()))
     );
-  }, [iocs, indicators, type, q]);
+  }, [indicators, type, q]);
 
   async function addIndicator() {
     setActionBusy(true);
@@ -125,12 +132,13 @@ export default function ThreatIntel({ onOpenPalette }) {
     }
   }
 
-  async function lookupIndicator() {
+  async function lookupIndicator(provider) {
     setActionBusy(true);
     setActionError("");
     setLookupResult(null);
     try {
-      setLookupResult(await api.lookupAbuseIPDB(lookupValue));
+      const lookup = provider === "VirusTotal" ? api.lookupVirusTotal : api.lookupAbuseIPDB;
+      setLookupResult(await lookup(lookupValue));
     } catch (requestError) {
       setActionError(requestError.message);
     } finally {
@@ -164,17 +172,17 @@ export default function ThreatIntel({ onOpenPalette }) {
   return (
     <Layout title="Threat Intelligence" subtitle="IOC operations · feeds · enrichment" connected={connected} onOpenPalette={onOpenPalette}>
       <DataSourceNotice>
-        External indicators are loaded only from configured feeds or explicit analyst actions. AbuseIPDB lookups require public IPs and server-side credentials.
+        External indicators are loaded only from configured feeds or explicit analyst actions. AbuseIPDB and VirusTotal lookups require public IPs and server-side credentials.
       </DataSourceNotice>
       {error && <Alert severity="warning" sx={{ mb: 2 }}>{error}</Alert>}
 
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
-        <Grid item xs={12} sm={4}><StatCard label="Indicators tracked" value={rows.length} hint="active watchlist view" icon={<BugIcon sx={{ fontSize: 16 }} />} tone={colors.accent} /></Grid>
-        <Grid item xs={12} sm={4}><StatCard label="High-confidence" value={rows.filter(item => (item.score ?? 0) >= 80).length} hint="confidence 80 or higher" icon={<WarnIcon sx={{ fontSize: 16 }} />} tone={colors.crit} /></Grid>
-        <Grid item xs={12} sm={4}><StatCard label="Intel feeds" value={feeds.filter(feed => feed.enabled).length} hint={`${feeds.filter(feed => feed.lastStatus === "succeeded").length} recently successful`} icon={<FeedIcon sx={{ fontSize: 16 }} />} tone={colors.ok} /></Grid>
+        <Grid item xs={12} sm={4}><StatCard source={indicatorsSource} label="Indicators tracked" value={rows.length} hint="active watchlist view" icon={<BugIcon sx={{ fontSize: 16 }} />} tone={colors.accent} /></Grid>
+        <Grid item xs={12} sm={4}><StatCard source={indicatorsSource} label="High-confidence" value={rows.filter(item => (item.score ?? 0) >= 80).length} hint="confidence 80 or higher" icon={<WarnIcon sx={{ fontSize: 16 }} />} tone={colors.crit} /></Grid>
+        <Grid item xs={12} sm={4}><StatCard source={feedsSource} label="Intel feeds" value={feeds.filter(feed => feed.enabled).length} hint={`${feeds.filter(feed => feed.lastStatus === "succeeded").length} recently successful`} icon={<FeedIcon sx={{ fontSize: 16 }} />} tone={colors.ok} /></Grid>
       </Grid>
 
-      <Panel title="External enrichment" meta="AbuseIPDB" sx={{ mb: 2.5 }} source="live">
+      <Panel title="External enrichment" meta="AbuseIPDB · VirusTotal" sx={{ mb: 2.5 }} source={integrationSource}>
         <Stack direction={{ xs: "column", sm: "row" }} gap={1} alignItems={{ sm: "center" }}>
           <TextField
             size="small"
@@ -183,20 +191,32 @@ export default function ThreatIntel({ onOpenPalette }) {
             onChange={event => setLookupValue(event.target.value)}
             sx={{ maxWidth: 360, flex: 1 }}
           />
-          <Button variant="contained" disabled={!lookupValue.trim() || actionBusy} onClick={lookupIndicator}>
-            Lookup IP
+          <Button
+            variant="contained"
+            disabled={!lookupValue.trim() || actionBusy || !integrationStatus?.threatIntel?.providers?.abuseipdb?.configured}
+            onClick={() => lookupIndicator("AbuseIPDB")}
+          >
+            Look up with AbuseIPDB
+          </Button>
+          <Button
+            variant="outlined"
+            disabled={!lookupValue.trim() || actionBusy || !integrationStatus?.threatIntel?.providers?.virustotal?.configured}
+            onClick={() => lookupIndicator("VirusTotal")}
+          >
+            Look up with VirusTotal
           </Button>
         </Stack>
-        {lookupResult && (
-          <Alert severity="info" sx={{ mt: 1.5 }}>
-            {lookupResult.indicator}: abuse confidence {lookupResult.confidence}/100
-            {lookupResult.cached ? " · cached" : " · provider lookup"}
-          </Alert>
-        )}
+        <Typography sx={{ mt: 1, fontSize: 11.5, color: colors.textFaint }}>
+          Each lookup sends this public IP to the selected provider. Lookups are never automatic.
+          VirusTotal may retain or share lookup data under its policies.
+          {!integrationStatus?.threatIntel?.providers?.abuseipdb?.configured && " Configure ABUSEIPDB_API_KEY on the backend to enable AbuseIPDB."}
+          {!integrationStatus?.threatIntel?.providers?.virustotal?.configured && " Configure VIRUSTOTAL_API_KEY on the backend to enable VirusTotal."}
+        </Typography>
+        {lookupResult && <IpEnrichmentDetails result={lookupResult} />}
         {actionError && <Alert severity="error" sx={{ mt: 1.5 }}>{actionError}</Alert>}
       </Panel>
 
-      <Panel title="Configured feeds" meta={`${feeds.length} configured`} sx={{ mb: 2.5 }} source={feeds.length ? "live" : "demo"}>
+      <Panel title="Configured feeds" meta={`${feeds.length} configured`} sx={{ mb: 2.5 }} source={feedsSource}>
         {feeds.length ? (
           <Grid container spacing={1.2}>
             {feeds.map(feed => (
@@ -231,7 +251,7 @@ export default function ThreatIntel({ onOpenPalette }) {
         )}
       </Panel>
 
-      <Panel title="IOC Watchlist" meta={`${rows.length} shown`} source={indicators.length ? "live" : "demo"}>
+      <Panel title="IOC Watchlist" meta={`${rows.length} shown`} source={indicatorsSource}>
         <Stack direction={{ xs: "column", sm: "row" }} gap={1.5} sx={{ mb: 2 }} alignItems={{ sm: "center" }}>
           <Stack direction="row" gap={0.8} flexWrap="wrap">
             {["All", "IP", "Domain", "Hash", "URL"].map(t => (

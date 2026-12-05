@@ -1,0 +1,53 @@
+title: Service Binary Overwrite in Program Files by Non-Installer
+id: 57800000-0000-4000-8000-000000005780
+rule_id: 5780
+description: Detects Sysmon EventID 11 executable or DLL writes inside Program Files by non-installer/script processes, indicative of service file permission abuse.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1574/010/
+falsepositives:
+  - Custom enterprise software updaters deploying binaries outside msiexec/TrustedInstaller.
+tags:
+  - attack.t1574.010
+  - attack.defense_evasion
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: file_event
+detection:
+  selection:
+    EventID: '11'
+    TargetFilename|contains: \Program Files
+    TargetFilename|endswith:
+      - .exe
+      - .dll
+  filter_installers:
+    Image|endswith:
+      - \TrustedInstaller.exe
+      - \msiexec.exe
+      - \TiWorker.exe
+      - \setup.exe
+  condition: selection and not filter_installers
+mitre:
+  id: T1574.010
+  name: Services File Permissions Weakness
+required_fields:
+  - EventID
+  - Image
+  - TargetFilename
+severity_rationale:
+  - Weak ACLs on service binary directories allow unprivileged users to replace executables for SYSTEM escalation.
+benign_explanations:
+  - Signed third-party auto-updaters replacing their own files in Program Files.
+tuning:
+  - Allowlist approved third-party software updaters (e.g. GoogleUpdate, EdgeUpdate) if present.
+known_evasions:
+  - Replacing a service binary installed outside Program Files (e.g. C:\VendorSvc\).
+test_events:
+  positive: phase3.5780.positive
+  negative: phase3.5780.negative
+confidence_rationale: 'High precision (~88%-92%): writes to Program Files executables outside TrustedInstaller/msiexec are strong hijack indicators.'

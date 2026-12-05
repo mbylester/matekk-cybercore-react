@@ -1,4 +1,5 @@
-import { Box, Button, FormControl, FormLabel, MenuItem, Select, Stack, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
+import { useEffect, useState } from "react";
+import { Alert, Box, Button, CircularProgress, FormControl, FormLabel, Grid, MenuItem, Select, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import PaletteIcon from "@mui/icons-material/PaletteOutlined";
 import RefreshIcon from "@mui/icons-material/RefreshRounded";
 import ScheduleIcon from "@mui/icons-material/ScheduleOutlined";
@@ -9,11 +10,87 @@ import { useConsoleSettings } from "../context/ConsoleSettings.jsx";
 import { useThemeMode } from "../context/ThemeMode.jsx";
 import { useLiveConnection } from "../context/LiveContext.jsx";
 import { colors } from "../theme.js";
+import { api } from "../api/client.js";
+import { DEFAULT_CASE_SLA_POLICY } from "../lib/caseSla.js";
 
 export default function Settings({ onOpenPalette }) {
   const { settings, updateSettings } = useConsoleSettings();
   const { mode, setMode } = useThemeMode();
   const { connected } = useLiveConnection();
+  const [slaPolicy, setSlaPolicy] = useState(DEFAULT_CASE_SLA_POLICY);
+  const [slaTeams, setSlaTeams] = useState([]);
+  const [slaLoading, setSlaLoading] = useState(true);
+  const [slaSaving, setSlaSaving] = useState(false);
+  const [slaError, setSlaError] = useState("");
+  const [slaSuccess, setSlaSuccess] = useState("");
+  const [teamDirectoryError, setTeamDirectoryError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    api.caseSlaPolicy()
+      .then(policy => {
+        if (active) {
+          setSlaPolicy(policy);
+          setSlaError("");
+        }
+      })
+      .catch(error => {
+        if (active) setSlaError(error instanceof Error ? error.message : "Could not load SLA policy.");
+      })
+      .finally(() => {
+        if (active) setSlaLoading(false);
+      });
+    api.caseAssignees()
+      .then(directory => {
+        if (active) {
+          setSlaTeams(directory.teams || []);
+          setTeamDirectoryError("");
+        }
+      })
+      .catch(error => {
+        if (active) {
+          setTeamDirectoryError(
+            error instanceof Error ? error.message : "Could not load escalation teams."
+          );
+        }
+      });
+    return () => { active = false; };
+  }, []);
+
+  function updateCaseTarget(severity, value) {
+    setSlaPolicy(current => ({
+      ...current,
+      caseTargetHours: {
+        ...current.caseTargetHours,
+        [severity]: Number(value)
+      }
+    }));
+  }
+
+  async function saveSlaPolicy() {
+    setSlaSaving(true);
+    setSlaError("");
+    setSlaSuccess("");
+    try {
+      const saved = await api.updateCaseSlaPolicy({
+        caseTargetHours: {
+          critical: Number(slaPolicy.caseTargetHours.critical),
+          high: Number(slaPolicy.caseTargetHours.high),
+          medium: Number(slaPolicy.caseTargetHours.medium),
+          low: Number(slaPolicy.caseTargetHours.low)
+        },
+        caseDueSoonHours: Number(slaPolicy.caseDueSoonHours),
+        taskDueSoonHours: Number(slaPolicy.taskDueSoonHours),
+        escalationTeam: slaPolicy.escalationTeam || null
+      });
+      setSlaPolicy(saved);
+      setSlaSuccess("SLA policy saved. The escalation worker will use it on its next scan.");
+    } catch (error) {
+      setSlaError(error instanceof Error ? error.message : "Could not save SLA policy.");
+    } finally {
+      setSlaSaving(false);
+    }
+  }
 
   function resetPreferences() {
     updateSettings({ refreshSeconds: 5, clockFormat: "24h" });
@@ -21,8 +98,109 @@ export default function Settings({ onOpenPalette }) {
   }
 
   return (
-    <Layout title="Settings" subtitle="Console appearance, data refresh and time display" connected={connected} onOpenPalette={onOpenPalette}>
+    <Layout title="Settings" subtitle="Console preferences and case management policies" connected={connected} onOpenPalette={onOpenPalette}>
       <Stack spacing={2} sx={{ maxWidth: 920 }}>
+        <Panel title="Case & Task SLA Policy" meta="Persisted centrally | applied by the escalation worker without a restart">
+          {slaError && <Alert severity="error" sx={{ mb: 1.5 }}>{slaError}</Alert>}
+          {slaSuccess && <Alert severity="success" sx={{ mb: 1.5 }}>{slaSuccess}</Alert>}
+          {teamDirectoryError && <Alert severity="warning" sx={{ mb: 1.5 }}>Could not load escalation teams: {teamDirectoryError}</Alert>}
+          {slaLoading && (
+            <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1.5 }}>
+              <CircularProgress size={16} />
+              <Typography sx={{ fontSize: 12, color: colors.textFaint }}>Loading SLA policy...</Typography>
+            </Stack>
+          )}
+          {!slaPolicy.canEdit && !slaLoading && !slaError && (
+            <Alert severity="info" sx={{ mb: 1.5 }}>Only Keycloak administrators can change SLA policy.</Alert>
+          )}
+          {slaPolicy.updatedAt && (
+            <Typography sx={{ mb: 1.5, fontSize: 11.5, color: colors.textFaint }}>
+              Last updated by {slaPolicy.updatedBy || "administrator"} | {new Date(slaPolicy.updatedAt).toLocaleString()}
+            </Typography>
+          )}
+          <Grid container spacing={1.5}>
+            {["critical", "high", "medium", "low"].map(severity => (
+              <Grid item xs={6} sm={3} key={severity}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  type="number"
+                  label={`${severity} case target (hours)`}
+                  value={slaPolicy.caseTargetHours[severity]}
+                  onChange={event => updateCaseTarget(severity, event.target.value)}
+                  inputProps={{ min: 1, max: 720, "aria-label": `${severity} case target in hours` }}
+                  disabled={slaLoading || !slaPolicy.canEdit}
+                />
+              </Grid>
+            ))}
+            <Grid item xs={6} sm={4}>
+              <TextField
+                fullWidth
+                size="small"
+                type="number"
+                label="Case due-soon window (hours)"
+                value={slaPolicy.caseDueSoonHours}
+                onChange={event => setSlaPolicy(current => ({
+                  ...current,
+                  caseDueSoonHours: Number(event.target.value)
+                }))}
+                inputProps={{ min: 1, max: 720, "aria-label": "Case due-soon window in hours" }}
+                disabled={slaLoading || !slaPolicy.canEdit}
+              />
+            </Grid>
+            <Grid item xs={6} sm={4}>
+              <TextField
+                fullWidth
+                size="small"
+                type="number"
+                label="Task due-soon window (hours)"
+                value={slaPolicy.taskDueSoonHours}
+                onChange={event => setSlaPolicy(current => ({
+                  ...current,
+                  taskDueSoonHours: Number(event.target.value)
+                }))}
+                inputProps={{ min: 1, max: 720, "aria-label": "Task due-soon window in hours" }}
+                disabled={slaLoading || !slaPolicy.canEdit}
+              />
+            </Grid>
+            <Grid item xs={12} sm={4}>
+              <FormControl fullWidth size="small">
+                <FormLabel sx={{ display: "none" }}>Overdue escalation team</FormLabel>
+                <Select
+                  value={slaPolicy.escalationTeam || ""}
+                  onChange={event => setSlaPolicy(current => ({
+                    ...current,
+                    escalationTeam: event.target.value || null
+                  }))}
+                  inputProps={{ "aria-label": "Overdue escalation team" }}
+                  disabled={slaLoading || !slaPolicy.canEdit || Boolean(teamDirectoryError)}
+                  displayEmpty
+                >
+                  <MenuItem value="">No additional escalation team</MenuItem>
+                  {slaPolicy.escalationTeam && !slaTeams.includes(slaPolicy.escalationTeam) && (
+                    <MenuItem value={slaPolicy.escalationTeam}>
+                      {slaPolicy.escalationTeam} (not in current directory)
+                    </MenuItem>
+                  )}
+                  {slaTeams.map(team => <MenuItem key={team} value={team}>{team}</MenuItem>)}
+                </Select>
+              </FormControl>
+            </Grid>
+          </Grid>
+          {slaPolicy.canEdit && (
+            <Stack direction="row" justifyContent="flex-end" sx={{ mt: 1.5 }}>
+              <Button
+                variant="contained"
+                onClick={saveSlaPolicy}
+                disabled={slaLoading || slaSaving}
+                startIcon={slaSaving ? <CircularProgress size={14} /> : null}
+              >
+                Save SLA policy
+              </Button>
+            </Stack>
+          )}
+        </Panel>
+
         <Panel title="Appearance" meta="Applied across the console">
           <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ sm: "center" }} justifyContent="space-between" gap={2}>
             <Stack direction="row" gap={1.2} alignItems="center">

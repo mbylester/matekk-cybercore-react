@@ -1,0 +1,50 @@
+title: RDP session hijacking via tscon.exe
+id: 56720000-0000-4000-8000-000000005672
+rule_id: 5672
+description: "Detects execution of tscon.exe with /dest: to attach to another user's disconnected or active RDP session without knowing their password."
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1563/002/
+falsepositives:
+  - Extremely rare on standard endpoints; legitimate session switching uses native UI.
+tags:
+  - attack.t1563.002
+  - attack.lateral_movement
+level: critical
+logsource:
+  product: windows
+  service:
+    - security
+    - sysmon
+  category: process_creation
+detection:
+  selection_img:
+    EventID:
+      - '4688'
+      - '1'
+    Image|endswith: \tscon.exe
+  selection_dest:
+    CommandLine|contains: '/dest:'
+  condition: selection_img and selection_dest
+mitre:
+  id: T1563.002
+  name: RDP Hijacking
+required_fields:
+  - EventID
+  - Image
+  - CommandLine
+severity_rationale:
+  - "Attackers with SYSTEM privileges use tscon.exe /dest: to hijack active RDP sessions and bypass authentication."
+benign_explanations:
+  - None expected in normal enterprise operations.
+tuning:
+  - Alert on all occurrences on servers and jump hosts.
+known_evasions:
+  - Calling WinStationConnectW Windows API directly.
+test_events:
+  positive: phase3.5672.positive
+  negative: phase3.5672.negative
+confidence_rationale: 'High confidence: tscon.exe /dest: is a well-known RDP session hijacking indicator with minimal legitimate usage.'

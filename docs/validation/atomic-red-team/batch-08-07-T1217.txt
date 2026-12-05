@@ -1,0 +1,22 @@
+batch: 8
+technique_id: T1217
+test: List Mozilla Firefox bookmarks on Windows with command prompt
+guid: 4312cdbc-79fc-4a9c-becc-53d49c734bc5
+executor: command_prompt
+command:
+where /R C:\Users\ places.sqlite
+
+resolved_command:
+where /R C:\Users\ places.sqlite
+
+started_at: 2026-11-27T06:20:08.600670+00:00
+duration_seconds: 5.639
+exit_code: 0
+timed_out: False
+
+stdout:
+C:\Users\MGKKPC09\AppData\Roaming\Mozilla\Firefox\Background Tasks Profiles\vsi4ay0u.MozillaBackgroundTask-308046B0AF4A39CB-backgroundupdate\places.sqlite
+C:\Users\MGKKPC09\AppData\Roaming\Mozilla\Firefox\Profiles\ylxhqr0m.default-release\places.sqlite
+
+
+stderr:

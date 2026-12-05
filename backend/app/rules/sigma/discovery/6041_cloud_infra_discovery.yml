@@ -1,7 +1,7 @@
 title: Cloud Infrastructure Resource Enumeration
 id: 60410000-0000-4000-8000-000000006041
 rule_id: 6041
-description: Detects Cloud Infrastructure Discovery (T1580) from CloudTrail / 
+description: Detects Cloud Infrastructure Discovery (T1580) from CloudTrail /
   Azure / GCP / SaaS audit telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -30,7 +30,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- Cloud Infrastructure Discovery (T1580) indicates suspicious cloud 
+- Cloud Infrastructure Discovery (T1580) indicates suspicious cloud
   control-plane or SaaS audit activity.
 benign_explanations:
 - Approved DevOps or Terraform CI/CD pipeline execution.

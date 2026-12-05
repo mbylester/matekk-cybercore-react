@@ -1,0 +1,38 @@
+batch: 10
+technique_id: T1018
+test: Enumerate Active Directory Computers with ADSISearcher
+guid: 64ede6ac-b57a-41c2-a7d1-32c6cd35397d
+executor: powershell
+command:
+([adsisearcher]"objectcategory=computer").FindAll(); ([adsisearcher]"objectcategory=computer").FindOne()
+
+resolved_command:
+([adsisearcher]"objectcategory=computer").FindAll(); ([adsisearcher]"objectcategory=computer").FindOne()
+
+started_at: 2026-11-27T06:46:44.404932+00:00
+duration_seconds: 0.26
+exit_code: 1
+timed_out: False
+
+stdout:
+
+
+stderr:
+Exception calling "FindAll" with "0" argument(s): "The specified domain either does not exist or could not be 
+contacted.
+"
+At line:1 char:1
++ ([adsisearcher]"objectcategory=computer").FindAll(); ([adsisearcher]" ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : COMException
+ 
+Exception calling "FindOne" with "0" argument(s): "The specified domain either does not exist or could not be 
+contacted.
+"
+At line:1 char:54
++ ... uter").FindAll(); ([adsisearcher]"objectcategory=computer").FindOne()
++                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : COMException
+ 

@@ -1,7 +1,7 @@
 title: Thread Local Storage Callback Code Injection
 id: 60650000-0000-4000-8000-000000006065
 rule_id: 6065
-description: Detects Thread Local Storage (T1055.005) via Windows Sysmon 
+description: Detects Thread Local Storage (T1055.005) via Windows Sysmon
   telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -31,7 +31,7 @@ required_fields:
 - EventID
 - CallTrace
 severity_rationale:
-- Thread Local Storage (T1055.005) indicates advanced in-memory injection or 
+- Thread Local Storage (T1055.005) indicates advanced in-memory injection or
   local exploitation.
 benign_explanations:
 - Signed vendor diagnostic or accessibility software.
@@ -42,5 +42,5 @@ known_evasions:
 test_events:
   positive: phase3.6065.positive
   negative: phase3.6065.negative
-confidence_rationale: High precision on Sysmon EventID 8/10 injection and 
+confidence_rationale: High precision on Sysmon EventID 8/10 injection and
   exploit telemetry.

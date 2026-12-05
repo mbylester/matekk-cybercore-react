@@ -1,7 +1,7 @@
 title: Cloud IAM Group Enumeration
 id: 60370000-0000-4000-8000-000000006037
 rule_id: 6037
-description: Detects Cloud Groups (T1069.003) from CloudTrail / Azure / GCP / 
+description: Detects Cloud Groups (T1069.003) from CloudTrail / Azure / GCP /
   SaaS audit telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -30,7 +30,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- Cloud Groups (T1069.003) indicates suspicious cloud control-plane or SaaS 
+- Cloud Groups (T1069.003) indicates suspicious cloud control-plane or SaaS
   audit activity.
 benign_explanations:
 - Approved DevOps or Terraform CI/CD pipeline execution.

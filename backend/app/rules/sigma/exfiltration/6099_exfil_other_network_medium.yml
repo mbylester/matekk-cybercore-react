@@ -1,7 +1,7 @@
 title: Exfiltration Over Out-of-Band Cellular or Secondary Medium
 id: 60990000-0000-4000-8000-000000006099
 rule_id: 6099
-description: Detects Exfiltration Over Other Network Medium (T1011) from 
+description: Detects Exfiltration Over Other Network Medium (T1011) from
   firmware/TPM, supply-chain SBOM, and DLP/OOB telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -30,7 +30,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- Exfiltration Over Other Network Medium (T1011) indicates firmware, 
+- Exfiltration Over Other Network Medium (T1011) indicates firmware,
   supply-chain, or out-of-band exfiltration risk.
 benign_explanations:
 - Approved vendor maintenance or scheduled image upgrade.
@@ -41,5 +41,5 @@ known_evasions:
 test_events:
   positive: phase3.6099.positive
   negative: phase3.6099.negative
-confidence_rationale: High precision on structured integrity, SBOM, and DLP 
+confidence_rationale: High precision on structured integrity, SBOM, and DLP
   alert tokens.

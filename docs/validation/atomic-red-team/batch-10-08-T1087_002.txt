@@ -1,0 +1,45 @@
+batch: 10
+technique_id: T1087.002
+test: Enumerate all accounts via PowerShell (Domain)
+guid: 8b8a6449-be98-4f42-afd2-dedddc7453b2
+executor: powershell
+command:
+net user /domain
+get-localgroupmember -group Users
+get-aduser -filter *
+
+resolved_command:
+net user /domain
+get-localgroupmember -group Users
+get-aduser -filter *
+
+started_at: 2026-11-27T06:46:45.652760+00:00
+duration_seconds: 0.367
+exit_code: 1
+timed_out: False
+
+stdout:
+The request will be processed at a domain controller for domain WORKGROUP.
+
+
+ObjectClass Name                             PrincipalSource
+----------- ----                             ---------------
+Group       NT AUTHORITY\Authenticated Users Unknown        
+Group       NT AUTHORITY\INTERACTIVE         Unknown        
+
+
+
+
+stderr:
+System error 1355 has occurred.
+
+The specified domain either does not exist or could not be contacted.
+
+get-aduser : The term 'get-aduser' is not recognized as the name of a cmdlet, function, script file, or operable 
+program. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
+At line:3 char:1
++ get-aduser -filter *
++ ~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (get-aduser:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 

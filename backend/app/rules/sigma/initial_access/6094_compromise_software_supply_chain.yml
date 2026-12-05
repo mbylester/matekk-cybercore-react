@@ -1,7 +1,7 @@
 title: Signed Release Artifact Checksum Mismatch
 id: 60940000-0000-4000-8000-000000006094
 rule_id: 6094
-description: Detects Compromise Software Supply Chain (T1195.002) from 
+description: Detects Compromise Software Supply Chain (T1195.002) from
   firmware/TPM, supply-chain SBOM, and DLP/OOB telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -41,5 +41,5 @@ known_evasions:
 test_events:
   positive: phase3.6094.positive
   negative: phase3.6094.negative
-confidence_rationale: High precision on structured integrity, SBOM, and DLP 
+confidence_rationale: High precision on structured integrity, SBOM, and DLP
   alert tokens.

@@ -1,0 +1,31 @@
+batch: 3
+technique_id: T1201
+test: Examine local password policy - Windows
+guid: 4588d243-f24e-4549-b2e3-e627acc089f6
+executor: command_prompt
+command:
+net accounts
+
+resolved_command:
+net accounts
+
+started_at: 2026-11-27T05:53:09.389526+00:00
+duration_seconds: 0.044
+exit_code: 0
+timed_out: False
+
+stdout:
+Force user logoff how long after time expires?:       Never
+Minimum password age (days):                          0
+Maximum password age (days):                          42
+Minimum password length:                              0
+Length of password history maintained:                None
+Lockout threshold:                                    10
+Lockout duration (minutes):                           10
+Lockout observation window (minutes):                 10
+Computer role:                                        WORKSTATION
+The command completed successfully.
+
+
+
+stderr:

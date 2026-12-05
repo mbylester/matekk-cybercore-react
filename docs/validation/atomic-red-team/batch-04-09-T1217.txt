@@ -1,0 +1,46 @@
+batch: 4
+technique_id: T1217
+test: List Google Chrome / Opera Bookmarks on Windows with powershell
+guid: faab755e-4299-48ec-8202-fc7885eb6545
+executor: powershell
+command:
+Get-ChildItem -Path C:\Users\ -Filter Bookmarks -Recurse -ErrorAction SilentlyContinue -Force
+
+resolved_command:
+Get-ChildItem -Path C:\Users\ -Filter Bookmarks -Recurse -ErrorAction SilentlyContinue -Force
+
+started_at: 2026-11-27T05:56:41.044477+00:00
+duration_seconds: 39.42
+exit_code: 1
+timed_out: False
+
+stdout:
+
+
+    Directory: C:\Users\MGKKPC09\AppData\Local\Google\Chrome\User Data\Default
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----        10/17/2026   5:55 PM           1030 Bookmarks                                                            
+
+
+    Directory: C:\Users\MGKKPC09\AppData\Local\Microsoft\Edge\User Data\Guest Profile
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----          8/5/2026   4:00 PM           1466 Bookmarks                                                            
+
+
+    Directory: C:\Users\MGKKPC09\AppData\Local\Microsoft\Edge\User Data\Profile 1
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         8/31/2026  10:43 AM           1898 Bookmarks                                                            
+
+
+
+
+stderr:

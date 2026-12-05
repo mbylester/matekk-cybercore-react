@@ -1,7 +1,7 @@
 title: Cloud Privileged Role or Policy Attachment
 id: 60440000-0000-4000-8000-000000006044
 rule_id: 6044
-description: Detects Additional Cloud Roles (T1098.003) from CloudTrail / Azure 
+description: Detects Additional Cloud Roles (T1098.003) from CloudTrail / Azure
   / GCP / SaaS audit telemetry.
 status: experimental
 author: MATEKK CyberCore

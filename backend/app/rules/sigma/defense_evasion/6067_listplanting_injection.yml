@@ -30,7 +30,7 @@ required_fields:
 - EventID
 - CallTrace
 severity_rationale:
-- ListPlanting (T1055.015) indicates advanced in-memory injection or local 
+- ListPlanting (T1055.015) indicates advanced in-memory injection or local
   exploitation.
 benign_explanations:
 - Signed vendor diagnostic or accessibility software.
@@ -41,5 +41,5 @@ known_evasions:
 test_events:
   positive: phase3.6067.positive
   negative: phase3.6067.negative
-confidence_rationale: High precision on Sysmon EventID 8/10 injection and 
+confidence_rationale: High precision on Sysmon EventID 8/10 injection and
   exploit telemetry.

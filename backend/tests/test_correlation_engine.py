@@ -1,6 +1,12 @@
+from pathlib import Path
 from types import SimpleNamespace
 
 from app.services.correlation_engine import CorrelationEngine, load_correlation_rules
+
+
+_CORRELATION_RULES_PATH = (
+    Path(__file__).resolve().parents[1] / "app" / "rules" / "correlation_rules.yml"
+)
 
 
 def _event(event_id: str, image: str = "C:\\Windows\\System32\\rundll32.exe"):
@@ -128,7 +134,7 @@ def test_sequence_uses_tuned_window_override():
 
 
 def test_checked_in_correlation_rules_validate():
-    rules = load_correlation_rules()
+    rules = load_correlation_rules(_CORRELATION_RULES_PATH)
     assert {rule["id"] for rule in rules} == {
         9201,
         9202,
@@ -171,6 +177,8 @@ def test_checked_in_correlation_rules_validate():
         9240,
         9241,
         9242,
+        9243,
+        9244,
     }
     by_id = {rule["id"]: rule for rule in rules}
     for rid in (9203, 9204, 9205, 9206, 9207, 9208, 9209, 9210, 9211, 9212, 9213, 9214, 9216, 9217, 9218, 9219, 9220, 9221, 9222, 9223, 9224, 9225, 9226, 9227, 9228, 9229, 9230, 9231, 9232, 9233, 9234, 9235, 9236, 9237):
@@ -208,7 +216,7 @@ def test_exfil_and_token_sequences_9213_9214_and_heartbeat_watchdog():
 
 
 def test_collection_read_then_stage_sequences_9224_9225_9226():
-    engine = CorrelationEngine(load_correlation_rules())
+    engine = CorrelationEngine(load_correlation_rules(_CORRELATION_RULES_PATH))
     engine.observe_rule(5501, "WKSTN-13", 1000, _event("4663"), synthetic=False)
     signals_9224 = engine.observe_rule(5510, "WKSTN-13", 1080, _event("sysmon11"), synthetic=False)
     assert [s.rule_id for s in signals_9224] == [9224]
@@ -269,8 +277,8 @@ def test_collection_read_then_stage_sequences_9224_9225_9226():
     assert [s.rule_id for s in signals_9235] == [9235]
     assert signals_9235[0].mitre == ("T1074.002", "T1030")
 
-    engine.observe_rule(6008, "WKSTN-21", 13000, _event("driveby"), synthetic=False)
-    signals_9236 = engine.observe_rule(6007, "WKSTN-21", 13120, _event("hijack"), synthetic=False)
+    engine.observe_rule(6117, "WKSTN-21", 13000, _event("driveby"), synthetic=False)
+    signals_9236 = engine.observe_rule(6100, "WKSTN-21", 13120, _event("hijack"), synthetic=False)
     assert [s.rule_id for s in signals_9236] == [9236]
     assert signals_9236[0].mitre == ("T1189", "T1185")
 
@@ -299,7 +307,17 @@ def test_collection_read_then_stage_sequences_9224_9225_9226():
     assert [s.rule_id for s in signals_9241] == [9241]
     assert signals_9241[0].mitre == ("T1195.001", "T1601")
 
-    engine.observe_rule(6110, "MAC-01", 19000, _event("gk"), synthetic=False)
-    signals_9242 = engine.observe_rule(6103, "MAC-01", 19120, _event("la"), synthetic=False)
+    engine.observe_rule(6183, "MAC-01", 19000, _event("gk"), synthetic=False)
+    signals_9242 = engine.observe_rule(6176, "MAC-01", 19120, _event("la"), synthetic=False)
     assert [s.rule_id for s in signals_9242] == [9242]
     assert signals_9242[0].mitre == ("T1553.001", "T1543.001")
+
+    engine.observe_rule(6192, "CTI-01", 20000, _event("vps"), synthetic=False)
+    signals_9243 = engine.observe_rule(6145, "CTI-01", 20120, _event("mal"), synthetic=False)
+    assert [s.rule_id for s in signals_9243] == [9243]
+    assert signals_9243[0].mitre == ("T1583.003", "T1588.001")
+
+    engine.observe_rule(6172, "VOIP-01", 21000, _event("vish_info"), synthetic=False)
+    signals_9244 = engine.observe_rule(6171, "VOIP-01", 21120, _event("vish_ia"), synthetic=False)
+    assert [s.rule_id for s in signals_9244] == [9244]
+    assert signals_9244[0].mitre == ("T1598.004", "T1566.004")

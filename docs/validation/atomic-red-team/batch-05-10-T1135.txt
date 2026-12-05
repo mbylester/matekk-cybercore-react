@@ -1,0 +1,30 @@
+batch: 5
+technique_id: T1135
+test: Network Share Discovery command prompt
+guid: 20f1097d-81c1-405c-8380-32174d493bbb
+executor: command_prompt
+command:
+net view \\#{computer_name}
+
+resolved_command:
+net view \\localhost
+
+started_at: 2026-11-27T06:01:04.315559+00:00
+duration_seconds: 0.071
+exit_code: 0
+timed_out: False
+
+stdout:
+Shared resources at \\localhost
+
+
+
+Share name  Type  Used as  Comment  
+
+-------------------------------------------------------------------------------
+Users       Disk                    
+The command completed successfully.
+
+
+
+stderr:

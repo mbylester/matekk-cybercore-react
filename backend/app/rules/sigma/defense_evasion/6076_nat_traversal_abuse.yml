@@ -1,7 +1,7 @@
 title: Network Address Translation Traversal Tunnel
 id: 60760000-0000-4000-8000-000000006076
 rule_id: 6076
-description: Detects Network Address Translation Traversal (T1599.001) from 
+description: Detects Network Address Translation Traversal (T1599.001) from
   Cloud, SaaS, or Network Device/Hardware telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -41,5 +41,5 @@ known_evasions:
 test_events:
   positive: phase3.6076.positive
   negative: phase3.6076.negative
-confidence_rationale: High precision on structured cloud audit and network 
+confidence_rationale: High precision on structured cloud audit and network
   syslog indicators.

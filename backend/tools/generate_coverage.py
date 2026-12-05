@@ -12,7 +12,6 @@ if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
 from app.services.mitre_coverage import ATTACK_RELEASE, ATTACK_VERSION, get_mitre_coverage
-
 GAP_CSV_COLUMNS = (
     "technique_id",
     "name",
@@ -28,7 +27,7 @@ GAP_CSV_COLUMNS = (
 
 def build_gap_csv(coverage: dict[str, Any]) -> str:
     output = io.StringIO(newline="")
-    writer = csv.writer(output)
+    writer = csv.writer(output, lineterminator="\n")
     writer.writerow(GAP_CSV_COLUMNS)
     for technique in coverage["techniques"]:
         if technique["status"] == "fully_covered":

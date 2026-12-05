@@ -465,13 +465,13 @@ export default function ValidationCenter({ onOpenPalette }) {
 
         <Grid container spacing={1.5}>
           <Grid item xs={6} md={3}>
-            <StatCard source="live" label="Claimed coverage" value={count(summary.claimed_covered)} hint="Rules mapped to ATT&CK" loading={loading} />
+            <StatCard source="live" label="Rule-mapped (claimed)" value={`${count(summary.claimed_covered)}/${count(summary.in_scope_techniques)}`} hint="At least one valid ATT&CK mapping" loading={loading} />
           </Grid>
           <Grid item xs={6} md={3}>
-            <StatCard source="live" label="Test-referenced" value={count(summary.test_referenced_covered)} hint="Named tests and configured telemetry" tone={colors.accent2} loading={loading} />
+            <StatCard source="live" label="Test-referenced" value={`${count(summary.test_referenced_covered)}/${count(summary.in_scope_techniques)}`} hint="Rule + named test + compatible configured telemetry" tone={colors.accent2} loading={loading} />
           </Grid>
           <Grid item xs={6} md={3}>
-            <StatCard source="live" label="Independently verified" value={count(summary.independently_validated_covered)} hint="Admin-reviewed evaluation runs" tone={colors.ok} loading={loading} />
+            <StatCard source="live" label="Independently validated" value={`${count(summary.independently_validated_covered)}/${count(summary.in_scope_techniques)}`} hint="Admin-reviewed evaluation runs" tone={colors.ok} loading={loading} />
           </Grid>
           <Grid item xs={6} md={3}>
             <StatCard source="live" label="Recorded evaluations" value={count(runs.length)} hint="Most recent 50 runs" loading={loading} />

@@ -1,0 +1,29 @@
+batch: 4
+technique_id: T1120
+test: Get Printer Device List via PowerShell Command
+guid: 5c876daf-db1e-41cf-988d-139a7443ccd4
+executor: powershell
+command:
+Get-Printer
+
+resolved_command:
+Get-Printer
+
+started_at: 2026-11-27T05:56:34.731341+00:00
+duration_seconds: 1.05
+exit_code: 0
+timed_out: False
+
+stdout:
+
+Name                           ComputerName    Type         DriverName                PortName        Shared   Publishe
+                                                                                                               d       
+----                           ------------    ----         ----------                --------        ------   --------
+Microsoft Print to PDF                         Local        Microsoft Print To PDF    PORTPROMPT:     False    False   
+OneNote (Desktop)                              Local        Send to Microsoft OneN... nul:            False    False   
+RustDesk Printer                               Local        RustDesk v4 Printer Dr... RustDesk Pri... False    False   
+
+
+
+
+stderr:

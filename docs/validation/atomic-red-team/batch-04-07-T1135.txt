@@ -1,0 +1,29 @@
+batch: 4
+technique_id: T1135
+test: Network Share Discovery PowerShell
+guid: 1b0814d1-bb24-402d-9615-1b20c50733fb
+executor: powershell
+command:
+get-smbshare
+
+resolved_command:
+get-smbshare
+
+started_at: 2026-11-27T05:56:39.617769+00:00
+duration_seconds: 1.1
+exit_code: 0
+timed_out: False
+
+stdout:
+
+Name   ScopeName Path       Description  
+----   --------- ----       -----------  
+ADMIN$ *         C:\WINDOWS Remote Admin 
+C$     *         C:\        Default share
+IPC$   *                    Remote IPC   
+Users  *         C:\Users                
+
+
+
+
+stderr:

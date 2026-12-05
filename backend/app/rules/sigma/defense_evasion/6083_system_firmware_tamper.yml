@@ -30,7 +30,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- System Firmware (T1542.001) indicates firmware, supply-chain, or out-of-band 
+- System Firmware (T1542.001) indicates firmware, supply-chain, or out-of-band
   exfiltration risk.
 benign_explanations:
 - Approved vendor maintenance or scheduled image upgrade.
@@ -41,5 +41,5 @@ known_evasions:
 test_events:
   positive: phase3.6083.positive
   negative: phase3.6083.negative
-confidence_rationale: High precision on structured integrity, SBOM, and DLP 
+confidence_rationale: High precision on structured integrity, SBOM, and DLP
   alert tokens.

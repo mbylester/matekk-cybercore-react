@@ -1,0 +1,25 @@
+batch: 6
+technique_id: T1082
+test: Check computer location
+guid: 96be6002-9200-47db-94cb-c3e27de1cb36
+executor: command_prompt
+command:
+reg query "HKEY_CURRENT_USER\Control Panel\International\Geo"
+
+resolved_command:
+reg query "HKEY_CURRENT_USER\Control Panel\International\Geo"
+
+started_at: 2026-11-27T06:03:30.221488+00:00
+duration_seconds: 0.033
+exit_code: 0
+timed_out: False
+
+stdout:
+
+HKEY_CURRENT_USER\Control Panel\International\Geo
+    Nation    REG_SZ    244
+    Name    REG_SZ    US
+
+
+
+stderr:

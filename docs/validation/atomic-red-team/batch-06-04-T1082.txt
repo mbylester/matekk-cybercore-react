@@ -1,0 +1,18 @@
+batch: 6
+technique_id: T1082
+test: operating system discovery 
+guid: 70e13ef4-5a74-47e4-9d16-760b41b0e2db
+executor: powershell
+command:
+Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, ServicePackMajorVersion, OSArchitecture, CSName, WindowsDirectory | Out-null
+resolved_command:
+Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, ServicePackMajorVersion, OSArchitecture, CSName, WindowsDirectory | Out-null
+started_at: 2026-11-27T06:03:30.284928+00:00
+duration_seconds: 0.508
+exit_code: 0
+timed_out: False
+
+stdout:
+
+
+stderr:

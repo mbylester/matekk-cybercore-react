@@ -30,7 +30,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- Impersonation (T1656) indicates firmware, supply-chain, or out-of-band 
+- Impersonation (T1656) indicates firmware, supply-chain, or out-of-band
   exfiltration risk.
 benign_explanations:
 - Approved vendor maintenance or scheduled image upgrade.
@@ -41,5 +41,5 @@ known_evasions:
 test_events:
   positive: phase3.6097.positive
   negative: phase3.6097.negative
-confidence_rationale: High precision on structured integrity, SBOM, and DLP 
+confidence_rationale: High precision on structured integrity, SBOM, and DLP
   alert tokens.

@@ -63,6 +63,44 @@ def test_coverage_marks_covered_only_when_rule_test_and_telemetry_exist():
         if technique["has_rule"] and technique["coverage_state"] != "not_applicable"
     )
 
+    focused_coverage = {
+        "T1003": 5798,
+        "T1110": 5799,
+        "T1113": 5850,
+        "T1115": 5852,
+        "T1560.001": 5610,
+    }
+    for technique_id, rule_id in focused_coverage.items():
+        technique = techniques[technique_id]
+        assert rule_id in technique["rule_ids"]
+        assert technique["has_tests"] is True
+        assert technique["has_telemetry"] is True
+        assert technique["status"] == "fully_covered"
+
+
+def test_coverage_summary_separates_catalog_claims_test_references_and_evaluations():
+    coverage = get_mitre_coverage(profile_name="windows")
+    summary = coverage["summary"]
+
+    assert summary["total_techniques"] == len(coverage["techniques"])
+    assert summary["in_scope_techniques"] == (
+        summary["total_techniques"] - summary["out_of_scope"]
+    )
+    assert summary["claimed_covered"] == sum(
+        technique["claimed_covered"] for technique in coverage["techniques"]
+    )
+    assert summary["test_referenced_covered"] == sum(
+        technique["covered"] for technique in coverage["techniques"]
+    )
+    assert summary["covered"] == summary["test_referenced_covered"]
+    assert summary["independently_validated_covered"] == sum(
+        technique["attack_validated"] for technique in coverage["techniques"]
+    )
+    assert summary["independently_validated_covered"] <= summary["test_referenced_covered"]
+    for tactic in summary["by_tactic"].values():
+        assert tactic["test_referenced_covered"] == tactic["validated_covered"]
+        assert tactic["test_referenced_percentage"] == tactic["fully_covered_percentage"]
+
 
 def test_coverage_rule_ids_come_from_rule_attack_metadata():
     coverage = get_mitre_coverage()
@@ -164,6 +202,7 @@ def test_coverage_preserves_collection_gaps_and_generic_dns_telemetry():
     assert dns["has_telemetry"] is True
     assert dns["covered"] is True
     assert techniques["T1590.002"]["rule_ids"] == [5940]
+    assert techniques["T1590.003"]["rule_ids"] == [6159]
 
 
 def test_sysmon_partial_techniques_have_compatible_configured_telemetry():
@@ -217,7 +256,7 @@ def test_parent_and_hardware_coverage_uses_loaded_sigma_attack_tags():
         "T1561": [5887, 5893, 5995],
         "T1568": [5860, 5861, 5973],
         "T1614": [5900, 6000],
-        "T1200": [6050],
+        "T1200": [6050, 6081],
         "T1074.002": [5994, 6051],
         "T1091": [5992, 6052],
     }.items():
@@ -337,6 +376,12 @@ def test_exported_attack_coverage_artifacts_match_live_coverage():
     assert exported_layer == layer
     assert exported_matrix["attack_version"] == ATTACK_RELEASE
     assert exported_layer["versions"]["attack"] == ATTACK_VERSION
+    baseline_layer = json.loads(
+        (ROOT / "backend" / "phase1_attack_navigator_layer.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert baseline_layer["versions"]["attack"] == ATTACK_VERSION
     assert any(
         rule["id"] == 5141 and rule["mitre"] == "T1046"
         for rule in exported_matrix["rules"]

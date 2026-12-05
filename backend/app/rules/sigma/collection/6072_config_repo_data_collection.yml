@@ -1,7 +1,7 @@
 title: Configuration Repository Bulk Export
 id: 60720000-0000-4000-8000-000000006072
 rule_id: 6072
-description: Detects Data from Configuration Repository (T1602) from Cloud, 
+description: Detects Data from Configuration Repository (T1602) from Cloud,
   SaaS, or Network Device/Hardware telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -30,7 +30,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- Data from Configuration Repository (T1602) indicates unauthorized cloud 
+- Data from Configuration Repository (T1602) indicates unauthorized cloud
   compute, network device, or hardware activity.
 benign_explanations:
 - Approved change-management ticket or scheduled backup window.
@@ -41,5 +41,5 @@ known_evasions:
 test_events:
   positive: phase3.6072.positive
   negative: phase3.6072.negative
-confidence_rationale: High precision on structured cloud audit and network 
+confidence_rationale: High precision on structured cloud audit and network
   syslog indicators.

@@ -33,6 +33,7 @@ A security operations center (SOC) dashboard built with React. It brings SIEM de
 - [Rule lifecycle](backend/docs/rule_lifecycle.md): status defaults, environment behavior, validation, and promotion requirements.
 - [Unified security platform roadmap](docs/UNIFIED_SECURITY_PLATFORM_ROADMAP.md): approval-gated milestones toward trusted telemetry, validated detections, unified investigations, safe integrations, and production readiness.
 - [Detection capability gap register](docs/detection/DETECTION_GAP_REGISTER.md): current coverage evidence, open gaps, and closure criteria.
+- [Atomic and detection test run](docs/ATOMIC_AND_DETECTION_TEST_RUN.md): batched route/rule test results, the local Atomic Red Team execution, and its validation limits.
 - [MITRE ATT&CK technique detection gap register](docs/detection/MITRE_TECHNIQUE_GAP_REGISTER.md): per-technique evidence gaps and recommended defensive telemetry/tool profiles for the pinned 625-technique ATT&CK v14.1 catalog.
 - [Ingestion contract and JSONL producers](backend-guide.md#fim-and-process-jsonl-inputs): supported event fields, local producer scripts, and recovery limits.
 - [Lab web target](lab/vuln-web/README.md): deliberately vulnerable local web app for Kali practice, web-access telemetry, and detection verification.
@@ -191,8 +192,10 @@ docker compose --profile identity up --build -d
 ```
 
 This builds and starts the web frontend, API, PostgreSQL, Redis, and SeaweedFS,
-creates the private evidence bucket, runs migrations, and starts local Keycloak
-for OIDC login. Open **http://localhost:5173** to use the app. The frontend
+creates the private evidence bucket, runs migrations, and starts Keycloak behind
+the local ModSecurity/OWASP CRS WAF for OIDC login. The WAF runs in detection-only
+mode and forwards SQLi detections as non-synthetic CyberCore alerts. Open
+**http://localhost:5173** to use the app. The frontend
 container serves the optimized React build and forwards `/api` requests to the
 API container, so the browser does not need to reach the API container directly.
 The API is also available on port 8001 on this workstation; PostgreSQL uses host
@@ -238,6 +241,7 @@ To start the optional local Keycloak identity provider, follow
 [Keycloak local setup](docs/KEYCLOAK_LOCAL_SETUP.md). It is isolated behind the
 `identity` Compose profile. The frontend uses OIDC/PKCE and FastAPI validates
 Keycloak RS256 tokens and analyst/admin roles when this profile is configured.
+The optional ModSecurity WAF sits in front of the local identity provider.
 
 ### Production build
 

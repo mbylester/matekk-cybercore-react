@@ -1,7 +1,7 @@
 title: Supply Chain Build or SBOM Attestation Failure
 id: 60920000-0000-4000-8000-000000006092
 rule_id: 6092
-description: Detects Supply Chain Compromise (T1195) from firmware/TPM, 
+description: Detects Supply Chain Compromise (T1195) from firmware/TPM,
   supply-chain SBOM, and DLP/OOB telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -30,7 +30,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- Supply Chain Compromise (T1195) indicates firmware, supply-chain, or 
+- Supply Chain Compromise (T1195) indicates firmware, supply-chain, or
   out-of-band exfiltration risk.
 benign_explanations:
 - Approved vendor maintenance or scheduled image upgrade.
@@ -41,5 +41,5 @@ known_evasions:
 test_events:
   positive: phase3.6092.positive
   negative: phase3.6092.negative
-confidence_rationale: High precision on structured integrity, SBOM, and DLP 
+confidence_rationale: High precision on structured integrity, SBOM, and DLP
   alert tokens.

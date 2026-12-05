@@ -1,7 +1,7 @@
 title: Thread Execution Hijacking via Suspend and SetThreadContext
 id: 60640000-0000-4000-8000-000000006064
 rule_id: 6064
-description: Detects Thread Execution Hijacking (T1055.003) via Windows Sysmon 
+description: Detects Thread Execution Hijacking (T1055.003) via Windows Sysmon
   telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -31,7 +31,7 @@ required_fields:
 - EventID
 - CallTrace
 severity_rationale:
-- Thread Execution Hijacking (T1055.003) indicates advanced in-memory injection 
+- Thread Execution Hijacking (T1055.003) indicates advanced in-memory injection
   or local exploitation.
 benign_explanations:
 - Signed vendor diagnostic or accessibility software.
@@ -42,5 +42,5 @@ known_evasions:
 test_events:
   positive: phase3.6064.positive
   negative: phase3.6064.negative
-confidence_rationale: High precision on Sysmon EventID 8/10 injection and 
+confidence_rationale: High precision on Sysmon EventID 8/10 injection and
   exploit telemetry.

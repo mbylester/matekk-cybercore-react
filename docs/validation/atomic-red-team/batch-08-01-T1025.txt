@@ -1,0 +1,21 @@
+batch: 8
+technique_id: T1025
+test: Identify Documents on USB and Removable Media via PowerShell
+guid: 0b29f7e3-a050-44b7-bf05-9fb86af1ec2e
+executor: command_prompt
+command:
+powershell.exe -c "Get-Volume | Where-Object {$_.DriveType -eq 'Removable'} | ForEach-Object { Get-ChildItem -Path ($_.DriveLetter + ':\*') -Recurse -Include '*.doc*','*.xls*','*.txt','*.pdf' -ErrorAction SilentlyContinue | ForEach-Object {Write-Output $_.FullName} } ; if (-not (Get-Volume | Where-Object {$_.DriveType -eq 'Removable'})) { Write-Output 'No removable media.' }"
+
+resolved_command:
+powershell.exe -c "Get-Volume | Where-Object {$_.DriveType -eq 'Removable'} | ForEach-Object { Get-ChildItem -Path ($_.DriveLetter + ':\*') -Recurse -Include '*.doc*','*.xls*','*.txt','*.pdf' -ErrorAction SilentlyContinue | ForEach-Object {Write-Output $_.FullName} } ; if (-not (Get-Volume | Where-Object {$_.DriveType -eq 'Removable'})) { Write-Output 'No removable media.' }"
+
+started_at: 2026-11-27T06:17:46.280907+00:00
+duration_seconds: 2.601
+exit_code: 0
+timed_out: False
+
+stdout:
+No removable media.
+
+
+stderr:

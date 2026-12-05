@@ -64,3 +64,18 @@ def test_api_returns_429_after_repeated_invalid_api_keys(monkeypatch):
         assert client.get("/health").status_code == 200  # health stays reachable
     finally:
         auth_rate_limiter.reset()
+
+
+def test_client_identity_respects_trust_proxy_headers(monkeypatch):
+    from types import SimpleNamespace
+    from app.core.rate_limit import client_identity
+
+    req = SimpleNamespace(
+        client=SimpleNamespace(host="127.0.0.1"),
+        headers={"x-forwarded-for": "203.0.113.55, 10.0.0.1"},
+    )
+    monkeypatch.delenv("TRUST_PROXY_HEADERS", raising=False)
+    assert client_identity(req) == "127.0.0.1"
+
+    monkeypatch.setenv("TRUST_PROXY_HEADERS", "true")
+    assert client_identity(req) == "203.0.113.55"

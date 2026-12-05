@@ -1,7 +1,7 @@
 title: Hardware Supply Chain Serial or BMC Tampering
 id: 60950000-0000-4000-8000-000000006095
 rule_id: 6095
-description: Detects Compromise Hardware Supply Chain (T1195.003) from 
+description: Detects Compromise Hardware Supply Chain (T1195.003) from
   firmware/TPM, supply-chain SBOM, and DLP/OOB telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -41,5 +41,5 @@ known_evasions:
 test_events:
   positive: phase3.6095.positive
   negative: phase3.6095.negative
-confidence_rationale: High precision on structured integrity, SBOM, and DLP 
+confidence_rationale: High precision on structured integrity, SBOM, and DLP
   alert tokens.

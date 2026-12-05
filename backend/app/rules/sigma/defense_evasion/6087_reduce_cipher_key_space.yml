@@ -1,7 +1,7 @@
 title: Cryptographic Key Space Reduction or Export Cipher
 id: 60870000-0000-4000-8000-000000006087
 rule_id: 6087
-description: Detects Reduce Key Space (T1600.001) from firmware/TPM, 
+description: Detects Reduce Key Space (T1600.001) from firmware/TPM,
   supply-chain SBOM, and DLP/OOB telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -30,7 +30,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- Reduce Key Space (T1600.001) indicates firmware, supply-chain, or out-of-band 
+- Reduce Key Space (T1600.001) indicates firmware, supply-chain, or out-of-band
   exfiltration risk.
 benign_explanations:
 - Approved vendor maintenance or scheduled image upgrade.
@@ -41,5 +41,5 @@ known_evasions:
 test_events:
   positive: phase3.6087.positive
   negative: phase3.6087.negative
-confidence_rationale: High precision on structured integrity, SBOM, and DLP 
+confidence_rationale: High precision on structured integrity, SBOM, and DLP
   alert tokens.

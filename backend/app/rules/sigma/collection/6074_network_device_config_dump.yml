@@ -1,7 +1,7 @@
 title: Network Device Running Configuration Dump
 id: 60740000-0000-4000-8000-000000006074
 rule_id: 6074
-description: Detects Network Device Configuration Dump (T1602.002) from Cloud, 
+description: Detects Network Device Configuration Dump (T1602.002) from Cloud,
   SaaS, or Network Device/Hardware telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -30,7 +30,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- Network Device Configuration Dump (T1602.002) indicates unauthorized cloud 
+- Network Device Configuration Dump (T1602.002) indicates unauthorized cloud
   compute, network device, or hardware activity.
 benign_explanations:
 - Approved change-management ticket or scheduled backup window.
@@ -41,5 +41,5 @@ known_evasions:
 test_events:
   positive: phase3.6074.positive
   negative: phase3.6074.negative
-confidence_rationale: High precision on structured cloud audit and network 
+confidence_rationale: High precision on structured cloud audit and network
   syslog indicators.

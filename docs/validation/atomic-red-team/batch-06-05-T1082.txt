@@ -1,0 +1,27 @@
+batch: 6
+technique_id: T1082
+test: Enumerate Available Drives via gdr
+guid: c187c9bc-4511-40b3-aa10-487b2c70b6a5
+executor: command_prompt
+command:
+powershell.exe -c "gdr -PSProvider 'FileSystem'"
+
+resolved_command:
+powershell.exe -c "gdr -PSProvider 'FileSystem'"
+
+started_at: 2026-11-27T06:03:30.818209+00:00
+duration_seconds: 0.581
+exit_code: 0
+timed_out: False
+
+stdout:
+
+Name           Used (GB)     Free (GB) Provider      Root                                               CurrentLocation
+----           ---------     --------- --------      ----                                               ---------------
+C                 369.79        106.07 FileSystem    C:\                                 ...TOOL\matekk-cybercore-react
+D                                      FileSystem    D:\                                                               
+
+
+
+
+stderr:

@@ -30,7 +30,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- Confluence (T1213.001) indicates suspicious cloud control-plane or SaaS audit 
+- Confluence (T1213.001) indicates suspicious cloud control-plane or SaaS audit
   activity.
 benign_explanations:
 - Approved DevOps or Terraform CI/CD pipeline execution.

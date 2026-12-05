@@ -1,0 +1,77 @@
+{
+  "batch": 9,
+  "source": "Atomic Red Team (pinned local YAML definitions under atomics/)",
+  "safety_note": "Only reviewed, non-elevated, read-only discovery/enumeration commands with no dependencies, downloads, file writes, privilege changes, or external network scans were selected. Read-only domain/workgroup queries are included and their environment-dependent failures are recorded without interpretation.",
+  "tests": [
+    {
+      "technique_id": "T1057",
+      "name": "Process Discovery - Get-Process",
+      "guid": "3b3809b6-a54b-4f5b-8aff-cb51f2e97b34",
+      "executor": "powershell",
+      "command": "Get-Process\n"
+    },
+    {
+      "technique_id": "T1057",
+      "name": "Process Discovery - get-wmiObject",
+      "guid": "b51239b4-0129-474f-a2b4-70f855b9f2c2",
+      "executor": "powershell",
+      "command": "get-wmiObject -class Win32_Process\n"
+    },
+    {
+      "technique_id": "T1057",
+      "name": "Discover Specific Process - tasklist",
+      "guid": "11ba69ee-902e-4a0f-b3b6-418aed7d7ddb",
+      "executor": "command_prompt",
+      "command": "tasklist | findstr #{process_to_enumerate}\n"
+    },
+    {
+      "technique_id": "T1680",
+      "name": "Local Storage Discovery via PSDrive",
+      "guid": "3a4d51bd-b0f5-4249-821c-ba8997c42c00",
+      "executor": "powershell",
+      "command": "Get-PSDrive -PSProvider FileSystem\nGet-Volume"
+    },
+    {
+      "technique_id": "T1069.002",
+      "name": "Basic Permission Groups Discovery Windows (Domain)",
+      "guid": "dd66d77d-8998-48c0-8024-df263dc2ce5d",
+      "executor": "command_prompt",
+      "command": "net localgroup\nnet group /domain\nnet group \"enterprise admins\" /domain\nnet group \"domain admins\" /domain\n"
+    },
+    {
+      "technique_id": "T1087.002",
+      "name": "Enumerate all accounts (Domain)",
+      "guid": "6fbc9e68-5ad7-444a-bd11-8bf3136c477e",
+      "executor": "command_prompt",
+      "command": "net user /domain\nnet group /domain\n"
+    },
+    {
+      "technique_id": "T1087.002",
+      "name": "Enumerate Default Domain Admin Details (Domain)",
+      "guid": "c70ab9fd-19e2-4e02-a83c-9cfa8eaa8fef",
+      "executor": "command_prompt",
+      "command": "net user administrator /domain\n"
+    },
+    {
+      "technique_id": "T1201",
+      "name": "Enumerate Active Directory Password Policy with get-addefaultdomainpasswordpolicy",
+      "guid": "b2698b33-984c-4a1c-93bb-e4ba72a0babb",
+      "executor": "powershell",
+      "command": "get-addefaultdomainpasswordpolicy\n"
+    },
+    {
+      "technique_id": "T1018",
+      "name": "Remote System Discovery - net group Domain Computers",
+      "guid": "f1bf6c8f-9016-4edf-aff9-80b65f5d711f",
+      "executor": "command_prompt",
+      "command": "net group \"Domain Computers\" /domain\n"
+    },
+    {
+      "technique_id": "T1018",
+      "name": "Remote System Discovery - net group Domain Controller",
+      "guid": "5843529a-5056-4bc1-9c13-a311e2af4ca0",
+      "executor": "command_prompt",
+      "command": "net group /domain \"Domain controllers\"\n"
+    }
+  ]
+}

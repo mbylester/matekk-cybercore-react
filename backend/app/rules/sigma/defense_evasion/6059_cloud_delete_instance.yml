@@ -1,7 +1,7 @@
 title: Cloud Compute Instance Deletion
 id: 60590000-0000-4000-8000-000000006059
 rule_id: 6059
-description: Detects Delete Cloud Instance (T1578.003) from Cloud, SaaS, or 
+description: Detects Delete Cloud Instance (T1578.003) from Cloud, SaaS, or
   Network Device/Hardware telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -30,7 +30,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- Delete Cloud Instance (T1578.003) indicates unauthorized cloud compute, 
+- Delete Cloud Instance (T1578.003) indicates unauthorized cloud compute,
   network device, or hardware activity.
 benign_explanations:
 - Approved change-management ticket or scheduled backup window.
@@ -41,5 +41,5 @@ known_evasions:
 test_events:
   positive: phase3.6059.positive
   negative: phase3.6059.negative
-confidence_rationale: High precision on structured cloud audit and network 
+confidence_rationale: High precision on structured cloud audit and network
   syslog indicators.

@@ -1,0 +1,32 @@
+batch: 10
+technique_id: T1069.002
+test: Elevated group enumeration using net group (Domain)
+guid: 0afb5163-8181-432e-9405-4322710c0c37
+executor: command_prompt
+command:
+net groups "Account Operators" /domain
+net groups "Exchange Organization Management" /domain
+net group "BUILTIN\Backup Operators" /domain
+net group "Domain Admins" /domain
+
+resolved_command:
+net groups "Account Operators" /domain
+net groups "Exchange Organization Management" /domain
+net group "BUILTIN\Backup Operators" /domain
+net group "Domain Admins" /domain
+
+started_at: 2026-11-27T06:46:45.302511+00:00
+duration_seconds: 0.045
+exit_code: 2
+timed_out: False
+
+stdout:
+The request will be processed at a domain controller for domain WORKGROUP.
+
+
+
+stderr:
+System error 1355 has occurred.
+
+The specified domain either does not exist or could not be contacted.
+

@@ -1,0 +1,30 @@
+batch: 3
+technique_id: T1135
+test: View available share drives
+guid: ab39a04f-0c93-4540-9ff2-83f862c385ae
+executor: command_prompt
+command:
+net share
+
+resolved_command:
+net share
+
+started_at: 2026-11-27T05:53:09.337509+00:00
+duration_seconds: 0.045
+exit_code: 0
+timed_out: False
+
+stdout:
+
+Share name   Resource                        Remark
+
+-------------------------------------------------------------------------------
+C$           C:\                             Default share                     
+IPC$                                         Remote IPC                        
+ADMIN$       C:\WINDOWS                      Remote Admin                      
+Users        C:\Users                        
+The command completed successfully.
+
+
+
+stderr:

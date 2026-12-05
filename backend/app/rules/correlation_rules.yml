@@ -3,7 +3,8 @@ rules:
 - id: 9201
   type: sequence
   title: Office execution followed by download and scheduled task
-  description: Correlates Office child execution, PowerShell download/execute, and task creation on one host.
+  description: Correlates Office child execution, PowerShell download/execute, and
+    task creation on one host.
   stages:
   - 4101
   - 4102
@@ -17,8 +18,8 @@ rules:
 - id: 9202
   type: first_seen
   title: First rule-matched use of a suspicious Windows utility on host
-  description: Highlights the first selected-rule match for a utility on a host; this is not first-ever process
-    telemetry.
+  description: Highlights the first selected-rule match for a utility on a host; this
+    is not first-ever process telemetry.
   source_rule_ids:
   - 4302
   - 5109
@@ -38,7 +39,8 @@ rules:
 - id: 9203
   type: sequence
   title: Suspicious registry modification followed by untrusted scheduled task
-  description: Correlates suspicious reg.exe add activity and schtasks /create on one host within 20 minutes.
+  description: Correlates suspicious reg.exe add activity and schtasks /create on
+    one host within 20 minutes.
   stages:
   - 5713
   - 5714
@@ -51,7 +53,8 @@ rules:
 - id: 9204
   type: sequence
   title: UAC elevation bypass followed by event logging tampering
-  description: Correlates UAC elevation abuse and Windows event log disabling on one host within 20 minutes.
+  description: Correlates UAC elevation abuse and Windows event log disabling on one
+    host within 20 minutes.
   stages:
   - 5716
   - 5682
@@ -64,7 +67,8 @@ rules:
 - id: 9205
   type: sequence
   title: PowerShell Win32 API abuse followed by scripted remote lateral movement
-  description: Correlates PowerShell Win32/AMSI abuse and scripted mstsc/winrs execution within 20 minutes.
+  description: Correlates PowerShell Win32/AMSI abuse and scripted mstsc/winrs execution
+    within 20 minutes.
   stages:
   - 5695
   - 5715
@@ -77,7 +81,8 @@ rules:
 - id: 9206
   type: sequence
   title: Domain trust discovery followed by WMI execution
-  description: Correlates domain trust discovery (nltest) and WMI execution on one host within 20 minutes.
+  description: Correlates domain trust discovery (nltest) and WMI execution on one
+    host within 20 minutes.
   stages:
   - 5668
   - 5723
@@ -90,7 +95,8 @@ rules:
 - id: 9207
   type: sequence
   title: Password policy discovery followed by AS-REP Roasting
-  description: Correlates password policy enumeration and AS-REP Roasting tooling on one host within 20 minutes.
+  description: Correlates password policy enumeration and AS-REP Roasting tooling
+    on one host within 20 minutes.
   stages:
   - 5681
   - 5712
@@ -103,7 +109,8 @@ rules:
 - id: 9208
   type: sequence
   title: Ingress tool transfer followed by suspicious Windows service persistence
-  description: Correlates remote payload transfer/drop and untrusted Service ImagePath persistence within 20 minutes.
+  description: Correlates remote payload transfer/drop and untrusted Service ImagePath
+    persistence within 20 minutes.
   stages:
   - 5724
   - 5725
@@ -116,7 +123,8 @@ rules:
 - id: 9209
   type: sequence
   title: Mark-of-the-Web bypass followed by developer utility proxy execution
-  description: Correlates Zone.Identifier removal and msbuild/csi proxy execution on one host within 20 minutes.
+  description: Correlates Zone.Identifier removal and msbuild/csi proxy execution
+    on one host within 20 minutes.
   stages:
   - 5752
   - 5754
@@ -129,7 +137,8 @@ rules:
 - id: 9210
   type: sequence
   title: Token impersonation escalation followed by SID-History injection
-  description: Correlates Potato/token impersonation and SID-History injection on one host within 20 minutes.
+  description: Correlates Potato/token impersonation and SID-History injection on
+    one host within 20 minutes.
   stages:
   - 5756
   - 5747
@@ -142,7 +151,8 @@ rules:
 - id: 9211
   type: sequence
   title: Code signing policy tampering followed by service registry hijack
-  description: Correlates disabling code signing policy and hijacking service ImagePath/ServiceDll within 20 minutes.
+  description: Correlates disabling code signing policy and hijacking service ImagePath/ServiceDll
+    within 20 minutes.
   stages:
   - 5749
   - 5755
@@ -155,7 +165,8 @@ rules:
 - id: 9212
   type: sequence
   title: ADCS certificate theft tooling followed by logon script modification
-  description: Correlates ADCS certificate abuse and AD network logon script modification within 20 minutes.
+  description: Correlates ADCS certificate abuse and AD network logon script modification
+    within 20 minutes.
   stages:
   - 5732
   - 5738
@@ -168,8 +179,8 @@ rules:
 - id: 9213
   type: sequence
   title: Scripted archive staging followed by outbound transfer
-  description: Correlates scripted archive creation in Temp/Public and outbound script network connection within
-    20 minutes.
+  description: Correlates scripted archive creation in Temp/Public and outbound script
+    network connection within 20 minutes.
   stages:
   - 5770
   - 5771
@@ -182,8 +193,8 @@ rules:
 - id: 9214
   type: sequence
   title: Token impersonation followed by indirect LOLBin execution
-  description: Correlates LogonType 9 / explicit credential token abuse and indirect LOLBin command execution within
-    20 minutes.
+  description: Correlates LogonType 9 / explicit credential token abuse and indirect
+    LOLBin command execution within 20 minutes.
   stages:
   - 5769
   - 5753
@@ -196,7 +207,8 @@ rules:
 - id: 9216
   type: sequence
   title: Defense evasion followed by forced system shutdown/reboot
-  description: Correlates Windows event log clearing and forced shutdown/reboot within 20 minutes.
+  description: Correlates Windows event log clearing and forced shutdown/reboot within
+    20 minutes.
   stages:
   - 5682
   - 5774
@@ -209,7 +221,8 @@ rules:
 - id: 9217
   type: sequence
   title: Indirect LOLBin execution followed by clearing persistence
-  description: Correlates indirect LOLBin execution and persistence artifact deletion within 20 minutes.
+  description: Correlates indirect LOLBin execution and persistence artifact deletion
+    within 20 minutes.
   stages:
   - 5753
   - 5775
@@ -222,7 +235,8 @@ rules:
 - id: 9218
   type: sequence
   title: Token impersonation followed by untrusted VNC lateral movement
-  description: Correlates LogonType 9 / explicit credential token abuse and portable VNC execution within 20 minutes.
+  description: Correlates LogonType 9 / explicit credential token abuse and portable
+    VNC execution within 20 minutes.
   stages:
   - 5769
   - 5776
@@ -235,8 +249,8 @@ rules:
 - id: 9219
   type: sequence
   title: Custom encrypted blob staging followed by outbound transfer
-  description: Correlates non-standard encrypted blob creation in Temp/Public and outbound script connection within
-    20 minutes.
+  description: Correlates non-standard encrypted blob creation in Temp/Public and
+    outbound script connection within 20 minutes.
   stages:
   - 5791
   - 5771
@@ -249,7 +263,8 @@ rules:
 - id: 9220
   type: sequence
   title: Office outbound template fetch followed by suspicious child execution
-  description: Correlates external Office network connection and Office child shell execution within 20 minutes.
+  description: Correlates external Office network connection and Office child shell
+    execution within 20 minutes.
   stages:
   - 5797
   - 4101
@@ -262,7 +277,8 @@ rules:
 - id: 9221
   type: sequence
   title: System utility masquerade copy followed by network history clearing
-  description: Correlates copying System32 binaries into Public/Temp and clearing ARP/DNS caches within 20 minutes.
+  description: Correlates copying System32 binaries into Public/Temp and clearing
+    ARP/DNS caches within 20 minutes.
   stages:
   - 5823
   - 5827
@@ -275,7 +291,8 @@ rules:
 - id: 9222
   type: sequence
   title: Clipboard data harvesting followed by outbound script connection
-  description: Correlates PowerShell clipboard harvesting and outbound script transfer within 20 minutes.
+  description: Correlates PowerShell clipboard harvesting and outbound script transfer
+    within 20 minutes.
   stages:
   - 5852
   - 5771
@@ -288,7 +305,8 @@ rules:
 - id: 9223
   type: sequence
   title: Group Policy discovery followed by GPO abuse
-  description: Correlates GPO enumeration and SharpGPOAbuse/SYSVOL modification within 20 minutes.
+  description: Correlates GPO enumeration and SharpGPOAbuse/SYSVOL modification within
+    20 minutes.
   stages:
   - 5853
   - 5795
@@ -301,8 +319,8 @@ rules:
 - id: 9224
   type: sequence
   title: Bulk local file read followed by local data staging
-  description: Correlates Security 4663 bulk local file reads and Sysmon 11 staging directory file creation within
-    20 minutes.
+  description: Correlates Security 4663 bulk local file reads and Sysmon 11 staging
+    directory file creation within 20 minutes.
   stages:
   - 5501
   - 5510
@@ -315,7 +333,8 @@ rules:
 - id: 9225
   type: sequence
   title: Removable media access followed by data staging
-  description: Correlates removable media access/PnP correlation and staging directory creation within 20 minutes.
+  description: Correlates removable media access/PnP correlation and staging directory
+    creation within 20 minutes.
   stages:
   - 5502
   - 5510
@@ -328,8 +347,8 @@ rules:
 - id: 9226
   type: sequence
   title: Network share access followed by local data staging
-  description: Correlates Security 5145 network share file access and Sysmon 11 local staging creation within 20
-    minutes.
+  description: Correlates Security 5145 network share file access and Sysmon 11 local
+    staging creation within 20 minutes.
   stages:
   - 5503
   - 5510
@@ -342,7 +361,8 @@ rules:
 - id: 9227
   type: sequence
   title: Keylogger hook injection followed by local data staging
-  description: Correlates Sysmon 7/8 keylogger hook injection and local staging file creation within 20 minutes.
+  description: Correlates Sysmon 7/8 keylogger hook injection and local staging file
+    creation within 20 minutes.
   stages:
   - 5867
   - 5510
@@ -355,7 +375,8 @@ rules:
 - id: 9228
   type: sequence
   title: Credential API hooking followed by outbound script connection
-  description: Correlates browser/LSASS credential hook injection and outbound script transfer within 20 minutes.
+  description: Correlates browser/LSASS credential hook injection and outbound script
+    transfer within 20 minutes.
   stages:
   - 5870
   - 5771
@@ -368,7 +389,8 @@ rules:
 - id: 9229
   type: sequence
   title: Browser session cookie theft followed by outbound transfer
-  description: Correlates non-browser cookie store access and outbound script transfer within 20 minutes.
+  description: Correlates non-browser cookie store access and outbound script transfer
+    within 20 minutes.
   stages:
   - 5871
   - 5771
@@ -381,8 +403,8 @@ rules:
 - id: 9230
   type: sequence
   title: YARA packed binary dropped followed by outbound C2 transfer
-  description: Correlates YARA packed executable detection in staging path and outbound script/C2 transfer within
-    20 minutes.
+  description: Correlates YARA packed executable detection in staging path and outbound
+    script/C2 transfer within 20 minutes.
   stages:
   - 5923
   - 5771
@@ -395,8 +417,8 @@ rules:
 - id: 9231
   type: sequence
   title: External perimeter IP sweep followed by remote service exploit or auth attack
-  description: Correlates non-allowlisted external WAF/IP sweep with follow-on remote service exploitation within
-    20 minutes to eliminate standalone scanner noise.
+  description: Correlates non-allowlisted external WAF/IP sweep with follow-on remote
+    service exploitation within 20 minutes to eliminate standalone scanner noise.
   stages:
   - 5941
   - 5877
@@ -409,8 +431,8 @@ rules:
 - id: 9232
   type: sequence
   title: Lookalike TLS certificate issuance followed by inbound recon phishing link
-  description: Correlates Certificate Transparency lookalike cert observation with inbound pretexting phishing link
-    within 20 minutes.
+  description: Correlates Certificate Transparency lookalike cert observation with
+    inbound pretexting phishing link within 20 minutes.
   stages:
   - 5934
   - 5943
@@ -423,8 +445,8 @@ rules:
 - id: 9233
   type: sequence
   title: Privileged container deployed followed by container admin exec
-  description: Correlates privileged or host-namespace container deployment with interactive container exec within
-    20 minutes.
+  description: Correlates privileged or host-namespace container deployment with interactive
+    container exec within 20 minutes.
   stages:
   - 5957
   - 5962
@@ -437,8 +459,8 @@ rules:
 - id: 9234
   type: sequence
   title: Sequential port knocking followed by encrypted C2 channel
-  description: Correlates NDR port knocking detection with anomalous encrypted C2 channel establishment within 20
-    minutes.
+  description: Correlates NDR port knocking detection with anomalous encrypted C2
+    channel establishment within 20 minutes.
   stages:
   - 5972
   - 5975
@@ -451,7 +473,8 @@ rules:
 - id: 9235
   type: sequence
   title: Remote data staging followed by fixed-chunk exfiltration
-  description: Correlates remote data staging with fixed-chunk outbound exfiltration within 20 minutes.
+  description: Correlates remote data staging with fixed-chunk outbound exfiltration
+    within 20 minutes.
   stages:
   - 5994
   - 5982
@@ -464,13 +487,126 @@ rules:
 - id: 9236
   type: sequence
   title: Drive-by compromise followed by browser session hijacking
-  description: Correlates drive-by browser payload drop with browser remote-debugging session hijack within 20 minutes.
+  description: Correlates drive-by browser payload drop with browser remote-debugging
+    session hijack within 20 minutes.
   stages:
-  - 6008
-  - 6007
+  - 6117
+  - 6100
   within_seconds: 1200
   group_by: hostname
   level: 14
   mitre:
   - T1189
   - T1185
+- id: 9237
+  type: sequence
+  title: Inline TLS content injection followed by WAF runtime data manipulation
+  description: Correlates mitmproxy inline TLS content injection with ModSecurity
+    WAF runtime payload tampering within 20 minutes.
+  stages:
+  - 6030
+  - 6035
+  within_seconds: 1200
+  group_by: hostname
+  level: 14
+  mitre:
+  - T1659
+  - T1565.003
+- id: 9238
+  type: sequence
+  title: Cloud access key creation followed by remote admin command
+  description: Correlates persistent cloud access key creation with remote instance
+    administration command within 20 minutes.
+  stages:
+  - 6043
+  - 6048
+  within_seconds: 1200
+  group_by: hostname
+  level: 14
+  mitre:
+  - T1098.001
+  - T1651
+- id: 9239
+  type: sequence
+  title: Cloud snapshot creation followed by unauthorized instance launch
+  description: Correlates cloud volume/instance snapshot creation with new cloud compute
+    instance launch within 20 minutes.
+  stages:
+  - 6057
+  - 6058
+  within_seconds: 1200
+  group_by: hostname
+  level: 13
+  mitre:
+  - T1578.001
+  - T1578.002
+- id: 9240
+  type: sequence
+  title: Network device CLI execution followed by running configuration dump
+  description: Correlates administrative CLI execution on a network device with configuration
+    dump within 20 minutes.
+  stages:
+  - 6070
+  - 6074
+  within_seconds: 1200
+  group_by: hostname
+  level: 14
+  mitre:
+  - T1059.008
+  - T1602.002
+- id: 9241
+  type: sequence
+  title: Compromised software dependency followed by system image modification
+  description: Correlates supply-chain dependency compromise with unauthorized OS
+    or firmware system image modification within 20 minutes.
+  stages:
+  - 6093
+  - 6089
+  within_seconds: 1200
+  group_by: hostname
+  level: 15
+  mitre:
+  - T1195.001
+  - T1601
+- id: 9242
+  type: sequence
+  title: macOS Gatekeeper bypass followed by Launch Agent persistence
+  description: Correlates macOS Gatekeeper quarantine bypass with Launch Agent plist
+    creation within 20 minutes.
+  stages:
+  - 6183
+  - 6176
+  within_seconds: 1200
+  group_by: hostname
+  level: 14
+  mitre:
+  - T1553.001
+  - T1543.001
+- id: 9243
+  type: sequence
+  title: Adversary VPS infrastructure correlated with malware acquisition
+  description: Correlates external adversary VPS infrastructure indicator with commodity
+    malware acquisition within 20 minutes.
+  stages:
+  - 6192
+  - 6145
+  within_seconds: 1200
+  group_by: hostname
+  level: 13
+  mitre:
+  - T1583.003
+  - T1588.001
+- id: 9244
+  type: sequence
+  title: Vishing reconnaissance pretext followed by voice spearphishing
+  description: Correlates external voice pretexting for information with initial-access
+    vishing attempt within 20 minutes.
+  stages:
+  - 6172
+  - 6171
+  within_seconds: 1200
+  group_by: hostname
+  level: 14
+  mitre:
+  - T1598.004
+  - T1566.004

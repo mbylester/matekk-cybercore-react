@@ -1,7 +1,7 @@
 title: Cloud Instance Remote Administration Command
 id: 60480000-0000-4000-8000-000000006048
 rule_id: 6048
-description: Detects Cloud Administration Command (T1651) from CloudTrail / 
+description: Detects Cloud Administration Command (T1651) from CloudTrail /
   Azure / GCP / SaaS audit telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -30,7 +30,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- Cloud Administration Command (T1651) indicates suspicious cloud control-plane 
+- Cloud Administration Command (T1651) indicates suspicious cloud control-plane
   or SaaS audit activity.
 benign_explanations:
 - Approved DevOps or Terraform CI/CD pipeline execution.

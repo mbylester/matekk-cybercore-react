@@ -1,0 +1,29 @@
+batch: 10
+technique_id: T1018
+test: Get-WmiObject to Enumerate Domain Controllers
+guid: e3cf5123-f6c9-4375-bdf2-1bb3ba43a1ad
+executor: powershell
+command:
+try { get-wmiobject -class ds_computer -namespace root\directory\ldap -ErrorAction Stop }
+catch { $_; exit $_.Exception.HResult }
+
+resolved_command:
+try { get-wmiobject -class ds_computer -namespace root\directory\ldap -ErrorAction Stop }
+catch { $_; exit $_.Exception.HResult }
+
+started_at: 2026-11-27T06:46:44.683742+00:00
+duration_seconds: 0.331
+exit_code: 2148734209
+timed_out: False
+
+stdout:
+get-wmiobject : Invalid query "select * from ds_computer"
+At line:1 char:7
++ try { get-wmiobject -class ds_computer -namespace root\directory\ldap ...
++       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidArgument: (:) [Get-WmiObject], ManagementException
+    + FullyQualifiedErrorId : GetWMIManagementException,Microsoft.PowerShell.Commands.GetWmiObjectCommand
+ 
+
+
+stderr:

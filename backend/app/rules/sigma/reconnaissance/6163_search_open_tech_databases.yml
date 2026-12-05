@@ -1,0 +1,45 @@
+title: Open Technical Database Exposure Hit
+id: 61630000-0000-4000-8000-000000006163
+rule_id: 6163
+description: Detects Search Open Technical Databases (T1596) from live Shodan /
+  Censys external attack-surface telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1596/
+falsepositives:
+- Expected public-facing services or authorized external scanners.
+tags:
+- attack.t1596
+level: medium
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: CTI_RECON_ALERT
+  selection_ind:
+    log|contains: open_tech_db_query=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1596
+  name: Search Open Technical Databases
+required_fields:
+- log
+severity_rationale:
+- Search Open Technical Databases (T1596) indicates exposed external attack
+  surface indexed by Shodan/Censys.
+benign_explanations:
+- Intentionally exposed public web or VPN gateway.
+tuning:
+- Allowlist expected public ports (e.g. 80/443).
+known_evasions:
+- Recently exposed hosts not yet re-indexed by Shodan.
+test_events:
+  positive: phase3.6163.positive
+  negative: phase3.6163.negative
+confidence_rationale: Live Shodan and Censys external exposure lookup
+  indicators.

@@ -377,7 +377,10 @@ def _normalized_record(
             normalized.get("action")
         )
     if source_type == "firewall" or str(event_id or "") in {"5156", "5157"}:
-        normalized["alert_eligible"] = not (
+        is_modsecurity_alert = str(normalized.get("log") or "").startswith(
+            "MODSEC_WAF_ALERT"
+        )
+        normalized["alert_eligible"] = is_modsecurity_alert or not (
             _non_unicast_or_loopback(normalized.get("src_ip"))
             or _non_unicast_or_loopback(normalized.get("dst_ip"))
         )

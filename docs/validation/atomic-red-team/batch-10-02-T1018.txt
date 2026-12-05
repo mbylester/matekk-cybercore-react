@@ -1,0 +1,29 @@
+batch: 10
+technique_id: T1018
+test: Enumerate Active Directory Computers with Get-AdComputer
+guid: 97e89d9e-e3f5-41b5-a90f-1e0825df0fdf
+executor: powershell
+command:
+Get-AdComputer -Filter *
+
+resolved_command:
+Get-AdComputer -Filter *
+
+started_at: 2026-11-27T06:46:44.101201+00:00
+duration_seconds: 0.285
+exit_code: 1
+timed_out: False
+
+stdout:
+
+
+stderr:
+Get-AdComputer : The term 'Get-AdComputer' is not recognized as the name of a cmdlet, function, script file, or 
+operable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try 
+again.
+At line:1 char:1
++ Get-AdComputer -Filter *
++ ~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (Get-AdComputer:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 

@@ -1,0 +1,36 @@
+services:
+  ssh-target:
+    image: lscr.io/linuxserver/openssh-server:latest
+    restart: "no"
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: "UTC"
+      PASSWORD_ACCESS: "true"
+      USER_NAME: "labuser"
+      USER_PASSWORD: "LabPassword123"
+      SUDO_ACCESS: "false"
+    networks:
+      - bruteforce_lab
+  ssh-attacker:
+    build:
+      context: .
+      dockerfile: Dockerfile.ssh-attacker
+    restart: "no"
+    depends_on:
+      - ssh-target
+    networks:
+      - bruteforce_lab
+    command:
+      - sh
+      - -c
+      - |
+        sleep 10
+        for attempt in 1 2 3 4 5; do
+          sshpass -p "wrong-password-$${attempt}" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 -p 2222 labuser@ssh-target true >/dev/null 2>&1 || true
+          sleep 1
+        done
+
+networks:
+  bruteforce_lab:
+    internal: true

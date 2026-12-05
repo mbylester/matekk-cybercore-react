@@ -1,7 +1,7 @@
 title: Cloud Volume or Instance Snapshot Creation
 id: 60570000-0000-4000-8000-000000006057
 rule_id: 6057
-description: Detects Create Snapshot (T1578.001) from Cloud, SaaS, or Network 
+description: Detects Create Snapshot (T1578.001) from Cloud, SaaS, or Network
   Device/Hardware telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -30,7 +30,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- Create Snapshot (T1578.001) indicates unauthorized cloud compute, network 
+- Create Snapshot (T1578.001) indicates unauthorized cloud compute, network
   device, or hardware activity.
 benign_explanations:
 - Approved change-management ticket or scheduled backup window.
@@ -41,5 +41,5 @@ known_evasions:
 test_events:
   positive: phase3.6057.positive
   negative: phase3.6057.negative
-confidence_rationale: High precision on structured cloud audit and network 
+confidence_rationale: High precision on structured cloud audit and network
   syslog indicators.

@@ -1,0 +1,45 @@
+title: Open Website or Domain OSINT Monitoring Hit
+id: 61680000-0000-4000-8000-000000006168
+rule_id: 6168
+description: Detects Search Open Websites/Domains (T1593) from OTX, URLScan.io,
+  and WAF org-scraping telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1593/
+falsepositives:
+- Normal search-engine indexing or authorized OSINT audits.
+tags:
+- attack.t1593
+level: low
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: CTI_RECON_ALERT
+  selection_ind:
+    log|contains: open_website_osint=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1593
+  name: Search Open Websites/Domains
+required_fields:
+- log
+severity_rationale:
+- Search Open Websites/Domains (T1593) indicates external OSINT, credential
+  leak, or org-scraping reconnaissance.
+benign_explanations:
+- Authorized brand-protection or SEO crawler.
+tuning:
+- Allowlist verified search-engine crawlers.
+known_evasions:
+- Low-rate scraping distributed across residential proxies.
+test_events:
+  positive: phase3.6168.positive
+  negative: phase3.6168.negative
+confidence_rationale: Live OTX, URLScan.io, and ModSecurity org-scraping
+  indicators.

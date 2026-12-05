@@ -1,7 +1,7 @@
 title: Extra Window Memory Injection via SetWindowLong
 id: 60660000-0000-4000-8000-000000006066
 rule_id: 6066
-description: Detects Extra Window Memory Injection (T1055.011) via Windows 
+description: Detects Extra Window Memory Injection (T1055.011) via Windows
   Sysmon telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -31,7 +31,7 @@ required_fields:
 - EventID
 - CallTrace
 severity_rationale:
-- Extra Window Memory Injection (T1055.011) indicates advanced in-memory 
+- Extra Window Memory Injection (T1055.011) indicates advanced in-memory
   injection or local exploitation.
 benign_explanations:
 - Signed vendor diagnostic or accessibility software.
@@ -42,5 +42,5 @@ known_evasions:
 test_events:
   positive: phase3.6066.positive
   negative: phase3.6066.negative
-confidence_rationale: High precision on Sysmon EventID 8/10 injection and 
+confidence_rationale: High precision on Sysmon EventID 8/10 injection and
   exploit telemetry.

@@ -1,7 +1,7 @@
 title: Cloud Service and Region Discovery
 id: 60390000-0000-4000-8000-000000006039
 rule_id: 6039
-description: Detects Cloud Service Discovery (T1526) from CloudTrail / Azure / 
+description: Detects Cloud Service Discovery (T1526) from CloudTrail / Azure /
   GCP / SaaS audit telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -30,7 +30,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- Cloud Service Discovery (T1526) indicates suspicious cloud control-plane or 
+- Cloud Service Discovery (T1526) indicates suspicious cloud control-plane or
   SaaS audit activity.
 benign_explanations:
 - Approved DevOps or Terraform CI/CD pipeline execution.

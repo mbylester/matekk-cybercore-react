@@ -1,0 +1,49 @@
+batch: 6
+technique_id: T1069.001
+test: WMIObject Group Discovery
+guid: 69119e58-96db-4110-ad27-954e48f3bb13
+executor: powershell
+command:
+Get-WMIObject Win32_Group
+
+resolved_command:
+Get-WMIObject Win32_Group
+
+started_at: 2026-11-27T06:03:31.404980+00:00
+duration_seconds: 0.322
+exit_code: 0
+timed_out: False
+
+stdout:
+
+Caption                                             Domain          Name                                SID            
+-------                                             ------          ----                                ---            
+DESKTOP-QPVSHTP\Access Control Assistance Operators DESKTOP-QPVSHTP Access Control Assistance Operators S-1-5-32-579   
+DESKTOP-QPVSHTP\Administrators                      DESKTOP-QPVSHTP Administrators                      S-1-5-32-544   
+DESKTOP-QPVSHTP\Agent Users                         DESKTOP-QPVSHTP Agent Users                         S-1-5-32-586   
+DESKTOP-QPVSHTP\Backup Operators                    DESKTOP-QPVSHTP Backup Operators                    S-1-5-32-551   
+DESKTOP-QPVSHTP\Cryptographic Operators             DESKTOP-QPVSHTP Cryptographic Operators             S-1-5-32-569   
+DESKTOP-QPVSHTP\Device Owners                       DESKTOP-QPVSHTP Device Owners                       S-1-5-32-583   
+DESKTOP-QPVSHTP\Distributed COM Users               DESKTOP-QPVSHTP Distributed COM Users               S-1-5-32-562   
+DESKTOP-QPVSHTP\Event Log Readers                   DESKTOP-QPVSHTP Event Log Readers                   S-1-5-32-573   
+DESKTOP-QPVSHTP\Guests                              DESKTOP-QPVSHTP Guests                              S-1-5-32-546   
+DESKTOP-QPVSHTP\Hyper-V Administrators              DESKTOP-QPVSHTP Hyper-V Administrators              S-1-5-32-578   
+DESKTOP-QPVSHTP\IIS_IUSRS                           DESKTOP-QPVSHTP IIS_IUSRS                           S-1-5-32-568   
+DESKTOP-QPVSHTP\Network Configuration Operators     DESKTOP-QPVSHTP Network Configuration Operators     S-1-5-32-556   
+DESKTOP-QPVSHTP\OpenSSH Users                       DESKTOP-QPVSHTP OpenSSH Users                       S-1-5-32-585   
+DESKTOP-QPVSHTP\Performance Log Users               DESKTOP-QPVSHTP Performance Log Users               S-1-5-32-559   
+DESKTOP-QPVSHTP\Performance Monitor Users           DESKTOP-QPVSHTP Performance Monitor Users           S-1-5-32-558   
+DESKTOP-QPVSHTP\Power Users                         DESKTOP-QPVSHTP Power Users                         S-1-5-32-547   
+DESKTOP-QPVSHTP\Remote Desktop Users                DESKTOP-QPVSHTP Remote Desktop Users                S-1-5-32-555   
+DESKTOP-QPVSHTP\Remote Management Users             DESKTOP-QPVSHTP Remote Management Users             S-1-5-32-580   
+DESKTOP-QPVSHTP\Replicator                          DESKTOP-QPVSHTP Replicator                          S-1-5-32-552   
+DESKTOP-QPVSHTP\System Managed Accounts Group       DESKTOP-QPVSHTP System Managed Accounts Group       S-1-5-32-581   
+DESKTOP-QPVSHTP\User Mode Hardware Operators        DESKTOP-QPVSHTP User Mode Hardware Operators        S-1-5-32-584   
+DESKTOP-QPVSHTP\Users                               DESKTOP-QPVSHTP Users                               S-1-5-32-545   
+DESKTOP-QPVSHTP\docker-users                        DESKTOP-QPVSHTP docker-users                        S-1-5-21-424...
+DESKTOP-QPVSHTP\__vmware__                          DESKTOP-QPVSHTP __vmware__                          S-1-5-21-424...
+
+
+
+
+stderr:

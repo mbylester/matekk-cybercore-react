@@ -45,6 +45,7 @@ export default function Dashboard({ onOpenPalette }) {
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState(null);
   const refreshInFlight = useRef(false);
+  const operationsRefreshInFlight = useRef(false);
   const { settings } = useConsoleSettings();
 
   async function refreshDashboard() {
@@ -54,9 +55,9 @@ export default function Dashboard({ onOpenPalette }) {
     try {
       const results = await Promise.allSettled([
         detectionAgentApi.readiness(), detectionAgentApi.agents(),
-        detectionAgentApi.alerts(), api.cases(), api.detectionOperations()
+        detectionAgentApi.alerts(), api.cases()
       ]);
-      const [health, agentResult, alertResult, caseResult, operationResult] = results;
+      const [health, agentResult, alertResult, caseResult] = results;
       setServiceHealth(health.status === "fulfilled" ? health.value : null);
       setFastApiConnected(health.status === "fulfilled" && health.value.ready === true);
       if (agentResult.status === "fulfilled") {
@@ -77,12 +78,6 @@ export default function Dashboard({ onOpenPalette }) {
       } else {
         setCasesSource(previous => previous === "recorded" || previous === "stale" ? "stale" : "unavailable");
       }
-      if (operationResult.status === "fulfilled") {
-        setOperations(operationResult.value);
-        setOperationsError("");
-      } else {
-        setOperationsError(operationResult.reason instanceof Error ? operationResult.reason.message : "Operational metrics unavailable.");
-      }
       setUpdatedAt(new Date());
     } finally {
       refreshInFlight.current = false;
@@ -90,11 +85,32 @@ export default function Dashboard({ onOpenPalette }) {
     }
   }
 
+  async function refreshOperations() {
+    if (operationsRefreshInFlight.current) return;
+    operationsRefreshInFlight.current = true;
+    try {
+      setOperations(await api.detectionOperations());
+      setOperationsError("");
+    } catch (error) {
+      setOperationsError(error instanceof Error ? error.message : "Operational metrics unavailable.");
+    } finally {
+      operationsRefreshInFlight.current = false;
+    }
+  }
+
   useEffect(() => {
     refreshDashboard();
+    refreshOperations();
     if (!settings.refreshSeconds) return undefined;
-    const timer = window.setInterval(refreshDashboard, settings.refreshSeconds * 1000);
-    return () => window.clearInterval(timer);
+    const dashboardTimer = window.setInterval(refreshDashboard, settings.refreshSeconds * 1000);
+    const operationsTimer = window.setInterval(
+      refreshOperations,
+      Math.max(settings.refreshSeconds, 30) * 1000
+    );
+    return () => {
+      window.clearInterval(dashboardTimer);
+      window.clearInterval(operationsTimer);
+    };
   }, [settings.refreshSeconds]);
 
   useEffect(() => {
@@ -160,12 +176,12 @@ export default function Dashboard({ onOpenPalette }) {
       connected={fastApiConnected} onOpenPalette={onOpenPalette} topRight={(
         <Stack direction="row" alignItems="center" gap={0.75}>
           <Typography sx={{ display: { xs: "none", lg: "block" }, fontSize: 11, color: colors.textFaint, mr: 0.5 }}>
-            {updatedAt ? `Updated ${updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "Loading dashboard"}
+            {updatedAt ? `Updated ${updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}` : "Loading dashboard"}
           </Typography>
           <Button aria-label="Export alerts" size="small" onClick={exportAlerts} disabled={!alerts.length} startIcon={<DownloadIcon />} sx={{ minWidth: { xs: 34, sm: "auto" }, px: { xs: 0.7, sm: 1.2 }, border: `1px solid ${colors.panelBorder}`, color: colors.textDim }}>
             <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>Export</Box>
           </Button>
-          <Button aria-label="Refresh dashboard" size="small" onClick={refreshDashboard} disabled={refreshing} startIcon={refreshing ? <CircularProgress size={14} /> : <RefreshIcon />} sx={{ minWidth: { xs: 34, sm: "auto" }, px: { xs: 0.7, sm: 1.2 }, bgcolor: colors.accent, color: colors.onAccent, "&:hover": { bgcolor: colors.accent, filter: "brightness(1.08)" } }}>
+          <Button aria-label="Refresh dashboard" size="small" onClick={() => { refreshDashboard(); refreshOperations(); }} disabled={refreshing} startIcon={refreshing ? <CircularProgress size={14} /> : <RefreshIcon />} sx={{ minWidth: { xs: 34, sm: "auto" }, px: { xs: 0.7, sm: 1.2 }, bgcolor: colors.accent, color: colors.onAccent, "&:hover": { bgcolor: colors.accent, filter: "brightness(1.08)" } }}>
             <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>{refreshing ? "Refreshing" : "Refresh"}</Box>
           </Button>
         </Stack>
@@ -283,12 +299,12 @@ export default function Dashboard({ onOpenPalette }) {
           </Panel>
         </Grid>
         <Grid item xs={12} md={6}>
-          <Panel source={coverage ? "configured" : "unavailable"} title="Rule-backed ATT&CK coverage" meta={coverage ? `${coverage.summary.covered} fully covered · ${coverage.techniques.filter(item => item.has_rule).length} rule-backed` : "Coverage unavailable"}>
+          <Panel title="ATT&CK coverage evidence" meta={coverage ? `${coverage.summary.test_referenced_covered}/${coverage.summary.in_scope_techniques} test-referenced · ${coverage.summary.claimed_covered}/${coverage.summary.in_scope_techniques} rule-mapped` : "Coverage unavailable"}>
             {topTech.map(t => (
               <Box key={t.id} onClick={() => navigate("/mitre")} sx={{ display: "grid", gridTemplateColumns: "60px 1fr 140px", alignItems: "center", gap: 1.5, mb: 1, p: "6px 8px", borderRadius: "8px", cursor: "pointer", "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.07)" } }}>
                 <Typography sx={{ fontSize: 12, fontFamily: "ui-monospace, Consolas, monospace", color: colors.accent, fontWeight: 700 }}>{t.id}</Typography>
                 <Box><Typography sx={{ fontSize: 13, fontWeight: 600 }}>{t.name}</Typography><Typography sx={{ fontSize: 11, color: colors.textFaint }}>Rules {t.rule_ids.join(", ")}</Typography></Box>
-                <Typography sx={{ fontSize: 11, fontWeight: 700, textAlign: "right", color: t.covered ? colors.ok : colors.textDim, textTransform: "capitalize" }}>{t.coverage_state.replaceAll("_", " ")}</Typography>
+                <Typography sx={{ fontSize: 11, fontWeight: 700, textAlign: "right", color: t.attack_validated ? colors.ok : t.covered ? colors.accent : colors.textDim, textTransform: "capitalize" }}>{t.status === "fully_covered" ? "test-referenced" : t.coverage_state.replaceAll("_", " ")}</Typography>
               </Box>
             ))}
             {coverage && topTech.length === 0 && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>No rule-backed ATT&CK techniques are available.</Typography>}
@@ -386,7 +402,7 @@ function OperationsSummary({ data, coverageTechniques = [], error, onRefresh }) 
         </Grid>
         <Grid item xs={6} md={2}>
           <OperationMetric label="Claimed coverage" value={coverage.claimed_covered ?? 0}
-            detail={`Attack validated: ${coverage.attack_validated ?? 0}`} />
+            detail={`Independently validated: ${coverage.attack_validated ?? 0}`} />
         </Grid>
         <Grid item xs={6} md={2}>
           <OperationMetric label="Events / second" value={runtime.events_per_second ?? 0}

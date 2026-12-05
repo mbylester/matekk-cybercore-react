@@ -1,0 +1,143 @@
+batch: 3
+technique_id: T1518
+test: Applications Installed
+guid: c49978f6-bd6e-4221-ad2c-9e3e30cc1e3b
+executor: powershell
+command:
+Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\* | Select-Object DisplayName, DisplayVersion, Publisher, InstallDate | Format-Table -Autosize
+Get-ItemProperty HKLM:\Software\Wow6432Node\Microsoft\Windows\CurrentVersion\Uninstall\* | Select-Object DisplayName, DisplayVersion, Publisher, InstallDate | Format-Table -Autosize
+
+resolved_command:
+Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\* | Select-Object DisplayName, DisplayVersion, Publisher, InstallDate | Format-Table -Autosize
+Get-ItemProperty HKLM:\Software\Wow6432Node\Microsoft\Windows\CurrentVersion\Uninstall\* | Select-Object DisplayName, DisplayVersion, Publisher, InstallDate | Format-Table -Autosize
+
+started_at: 2026-11-27T05:53:07.346560+00:00
+duration_seconds: 0.499
+exit_code: 0
+timed_out: False
+
+stdout:
+
+DisplayName                                                    DisplayVersion      Publisher                           
+-----------                                                    --------------      ---------                           
+draw.io 29.0.3                                                 29.0.3              JGraph                              
+AMD Software                                                   25.8.1              Advanced Micro Devices, Inc.        
+Autodesk Identity Manager                                      1.10.4.0            Autodesk                            
+Cisco Packet Tracer 9.0.0 64Bit                                9.0.0.810           Cisco Systems, Inc.                 
+                                                                                                                       
+Docker Desktop                                                 4.50.0              Docker Inc.                         
+Git                                                            2.56.0.2            The Git Development Community       
+Mozilla Firefox (x64 en-US)                                    160.0.1             Mozilla                             
+Mozilla Maintenance Service                                    150.0.2             Mozilla                             
+                                                                                   Microsoft Corporation               
+Notepad++ (64-bit x64)                                         8.8.8               Notepad++ Team                      
+Microsoft 365 Apps for enterprise - en-us                      16.0.20625.20142    Microsoft Corporation               
+Microsoft OneDrive                                             26.198.1011.0006    Microsoft Corporation               
+RustDesk                                                       1.4.5               RustDesk                            
+UltraVnc                                                       1.2.3.0             uvnc bvba                           
+Microsoft Visio - en-us                                        16.0.20625.20142    Microsoft Corporation               
+VLC media player                                               3.0.21              VideoLAN                            
+                                                                                                                       
+WinRAR 7.13 (64-bit)                                           7.13.0              win.rar GmbH                        
+WizTree v4.33                                                  4.33                Antibody Software                   
+                                                                                                                       
+RyzenMasterSDK                                                 1.2.3.5             Advanced Micro Devices, Inc.        
+Python 3.14.0 Development Libraries (64-bit)                   3.14.150.0          Python Software Foundation          
+Python 3.14.5 Executables (64-bit)                             3.14.5150.0         Python Software Foundation          
+Microsoft Windows Application Compatibility Fix Database                                                               
+ACAD Private                                                   24.2.53.0           Autodesk                            
+AutoCAD 2023 Shared                                            24.2.53.0           Autodesk                            
+AutoCAD 2023 - English                                         24.2.53.0           Autodesk                            
+AutoCAD 2023 Shared Language Pack - English                    24.2.53.0           Autodesk                            
+AutoCAD Open in Desktop                                        1.0.26.0            Autodesk                            
+AMD DVR64                                                      1.0.2               Advanced Micro Devices, Inc.        
+Microsoft Visual C++ 2012 x64 Additional Runtime - 11.0.61030  11.0.61030          Microsoft Corporation               
+Microsoft .NET Core Runtime - 3.1.10 (x64)                     24.104.29419        Microsoft Corporation               
+Suricata IDS/IPS 8.0.5-1-64bit                                 8.0.5               Open Information Security Foundation
+Branding64                                                     1.00.0009           Advanced Micro Devices, Inc.        
+Python 3.14.5 Tcl/Tk Support (64-bit)                          3.14.5150.0         Python Software Foundation          
+Microsoft .NET Core Host - 3.1.10 (x64)                        24.104.29419        Microsoft Corporation               
+Python 3.14.5 Development Libraries (64-bit)                   3.14.5150.0         Python Software Foundation          
+Autodesk Save to Web and Mobile                                3.0.30              Autodesk                            
+Python 3.14.0 Tcl/Tk Support (64-bit)                          3.14.150.0          Python Software Foundation          
+Microsoft Visual C++ 2022 X64 Minimum Runtime - 14.50.35719    14.50.35719         Microsoft Corporation               
+VanDyke Software SecureCRT and SecureFX 9.4                    9.4.1               VanDyke Software, Inc.              
+Python 3.14.0 pip Bootstrap (64-bit)                           3.14.150.0          Python Software Foundation          
+VMware Workstation                                             17.6.4              VMware, Inc.                        
+Python 3.14.5 pip Bootstrap (64-bit)                           3.14.5150.0         Python Software Foundation          
+Autodesk AutoCAD 2023 - English                                24.2.53.0           Autodesk, Inc.                      
+Microsoft .NET Core Host FX Resolver - 3.1.10 (x64)            24.104.29419        Microsoft Corporation               
+AMD WVR64                                                      1.0.2               Advanced Micro Devices, Inc.        
+Microsoft ASP.NET Core 3.1.10 Shared Framework (x64)           3.1.10.20520        Microsoft Corporation               
+Python 3.14.0 Standard Library (64-bit)                        3.14.150.0          Python Software Foundation          
+Python 3.14.0 Core Interpreter (64-bit)                        3.14.150.0          Python Software Foundation          
+Windows Subsystem for Linux                                    3.0.5.0             Microsoft Corporation               
+ACA & MEP 2023 Object Enabler                                  8.5.46.0            Autodesk                            
+Office 16 Click-to-Run Extensibility Component                 16.0.20527.20112    Microsoft Corporation               
+Python 3.14.0 Documentation (64-bit)                           3.14.150.0          Python Software Foundation          
+Python 3.14.5 Standard Library (64-bit)                        3.14.5150.0         Python Software Foundation          
+CrowdSec                                                       1.7.8               CrowdSecurity                       
+Microsoft Teams Meeting Add-in for Microsoft Office            1.26.27102          Microsoft                           
+Microsoft Visual C++ 2022 X64 Additional Runtime - 14.50.35719 14.50.35719         Microsoft Corporation               
+Python 3.14.0 Test Suite (64-bit)                              3.14.150.0          Python Software Foundation          
+WifiAutoInstall version 2.0.0.8                                2.0.0.8             Realtek, Inc.                       
+AMD Settings                                                   2025.0701.0345.1996 Advanced Micro Devices, Inc.        
+Python 3.14.0 Executables (64-bit)                             3.14.150.0          Python Software Foundation          
+Autodesk Interoperability Engine Manager                       1.0.0.11            Autodesk.com                        
+Microsoft Visual C++ 2012 x64 Minimum Runtime - 11.0.61030     11.0.61030          Microsoft Corporation               
+Node.js                                                        24.20.0             Node.js Foundation                  
+Autodesk Inventor Interoperability 2023                        27.0.13400.0000     Autodesk                            
+Python 3.14.5 Core Interpreter (64-bit)                        3.14.5150.0         Python Software Foundation          
+PuTTY release 0.83 (64-bit)                                    0.83.0.0            Simon Tatham                        
+Python 3.14.5 Documentation (64-bit)                           3.14.5150.0         Python Software Foundation          
+Python 3.14.5 Test Suite (64-bit)                              3.14.5150.0         Python Software Foundation          
+
+
+
+DisplayName                                                    DisplayVersion Publisher                                
+-----------                                                    -------------- ---------                                
+AnyDesk                                                        ad 9.6.5       AnyDesk Software GmbH                    
+                                                                                                                       
+EVE-NG-Win-Client-Pack version 2.0                             2.0            EVE-NG Ltd                               
+GNS3                                                           2.2.59         GNS3 Technology Inc.                     
+Google Chrome                                                  158.0.8127.38  Google LLC                               
+Copilot                                                        158.0.4370.33  Microsoft Corporation                    
+Microsoft Edge                                                 158.0.4370.33  Microsoft Corporation                    
+                                                               1.3.319.43                                              
+Microsoft Edge WebView2 Runtime                                158.0.4370.33  Microsoft Corporation                    
+Nmap 7.95                                                      7.95           Nmap Project                             
+Npcap                                                          1.88           Nmap Project                             
+PowerISO                                                       9.2            Power Software Ltd                       
+Tftpd32                                                        4.74           Ph. Jounin                               
+Tftpd64                                                        4.74           Ph. Jounin                               
+                                                                                                                       
+WinSCP 6.5.5                                                   6.5.5          Martin Prikryl                           
+Wireshark 4.6.4 x64                                            4.6.4          The Wireshark developer community, htt...
+Zoiper5                                                        5.6.13         Securax Ltd.                             
+Microsoft Visual C++ v14 Redistributable (x86) - 14.50.35719   14.50.35719.0  Microsoft Corporation                    
+Cisco Jabber                                                   15.2.1.60627   Cisco Systems, Inc                       
+Autodesk AutoCAD Performance Feedback Tool 1.3.12              1.3.12.0       Autodesk                                 
+Microsoft Visual C++ 2012 Redistributable (x86) - 11.0.61030   11.0.61030.0   Microsoft Corporation                    
+Autodesk Material Library Base Resolution Image Library 2023   21.0.1.1       Autodesk                                 
+Microsoft .NET Core Runtime - 3.1.10 (x64)                     3.1.10.29419   Microsoft Corporation                    
+Autodesk App Manager                                           3.3.0          Autodesk                                 
+Microsoft Visual C++ 2022 X86 Minimum Runtime - 14.50.35719    14.50.35719    Microsoft Corporation                    
+PL23XX USB-to-Serial                                           4.0.0          Prolific Technology INC                  
+Microsoft ASP.NET Core 3.1.10 - Shared Framework               3.1.10.20520   Microsoft Corporation                    
+Microsoft Visual C++ 2022 X86 Additional Runtime - 14.50.35719 14.50.35719    Microsoft Corporation                    
+Python Launcher                                                3.14.150.0     Python Software Foundation               
+Wazuh Agent                                                    4.9.2          Wazuh, Inc.                              
+Autodesk Material Library 2023                                 21.0.1.1       Autodesk                                 
+Microsoft Visual C++ v14 Redistributable (x64) - 14.50.35719   14.50.35719.0  Microsoft Corporation                    
+Python Launcher                                                3.14.5150.0    Python Software Foundation               
+Microsoft Visual C++ 2012 x86 Additional Runtime - 11.0.61030  11.0.61030     Microsoft Corporation                    
+WonderCast version 3.4.1                                       3.4.1          hikvision                                
+Microsoft Visual C++ 2012 x86 Minimum Runtime - 11.0.61030     11.0.61030     Microsoft Corporation                    
+Microsoft Visual C++ 2012 Redistributable (x64) - 11.0.61030   11.0.61030.0   Microsoft Corporation                    
+Autodesk Featured Apps                                         3.3.0          Autodesk                                 
+PL-2303 USB-to-Serial                                          1.12.0         Prolific Technology INC                  
+
+
+
+
+stderr:

@@ -1,0 +1,77 @@
+{
+  "batch": 2,
+  "source": "Atomic Red Team (pinned local YAML definitions under atomics/)",
+  "safety_note": "Only reviewed, read-only discovery commands with no dependencies, downloads, file writes, privilege changes, or external scans were selected.",
+  "tests": [
+    {
+      "technique_id": "T1049",
+      "name": "System Network Connections Discovery",
+      "guid": "0940a971-809a-48f1-9c4d-b1d785e96ee5",
+      "executor": "command_prompt",
+      "command": "netstat -ano\nnet use\nnet sessions 2>nul"
+    },
+    {
+      "technique_id": "T1082",
+      "name": "System Information Discovery",
+      "guid": "66703791-c902-4560-8770-42b8a91f7667",
+      "executor": "command_prompt",
+      "command": "systeminfo\nreg query HKLM\\SYSTEM\\CurrentControlSet\\Services\\Disk\\Enum"
+    },
+    {
+      "technique_id": "T1016",
+      "name": "System Network Configuration Discovery on Windows",
+      "guid": "970ab6a1-0157-4f3f-9a73-ec4166754b23",
+      "executor": "command_prompt",
+      "command": "ipconfig /all\nnetsh interface show interface\narp -a\nnbtstat -n\nnet config"
+    },
+    {
+      "technique_id": "T1007",
+      "name": "Get-Service Execution",
+      "guid": "51f17016-d8fa-4360-888a-df4bf92c4a04",
+      "executor": "command_prompt",
+      "command": "powershell.exe Get-Service"
+    },
+    {
+      "technique_id": "T1124",
+      "name": "System Time Discovery - PowerShell",
+      "guid": "1d5711d6-655c-4a47-ae9c-6503c74fa877",
+      "executor": "powershell",
+      "command": "Get-Date"
+    },
+    {
+      "technique_id": "T1018",
+      "name": "Remote System Discovery - arp",
+      "guid": "2d5a61f5-0447-4be4-944a-1f8530ed6574",
+      "executor": "command_prompt",
+      "command": "arp -a"
+    },
+    {
+      "technique_id": "T1012",
+      "name": "Inspect SystemStartOptions Value in Registry",
+      "guid": "96257079-cdc1-4aba-8705-3146e94b6dce",
+      "executor": "command_prompt",
+      "command": "reg.exe query HKLM\\SYSTEM\\CurrentControlSet\\Control /v SystemStartOptions"
+    },
+    {
+      "technique_id": "T1033",
+      "name": "User Discovery - whoami",
+      "guid": "aab580c7-cc30-4a7c-b5a9-46a29066b022",
+      "executor": "command_prompt",
+      "command": "whoami #{whoami_args}"
+    },
+    {
+      "technique_id": "T1087.001",
+      "name": "Enumerate all accounts on Windows (Local)",
+      "guid": "80887bec-5a9b-4efc-a81d-f83eb2eb32ab",
+      "executor": "command_prompt",
+      "command": "net user\ndir c:\\Users\\\ncmdkey.exe /list\nnet localgroup \"Users\"\nnet localgroup"
+    },
+    {
+      "technique_id": "T1069.001",
+      "name": "Basic Permission Groups Discovery Windows (Local)",
+      "guid": "1f454dd6-e134-44df-bebb-67de70fb6cd8",
+      "executor": "command_prompt",
+      "command": "net localgroup\nnet localgroup \"Administrators\""
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 title: Cloud Serverless Function Invocation
 id: 60470000-0000-4000-8000-000000006047
 rule_id: 6047
-description: Detects Serverless Execution (T1648) from CloudTrail / Azure / GCP 
+description: Detects Serverless Execution (T1648) from CloudTrail / Azure / GCP
   / SaaS audit telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -30,7 +30,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- Serverless Execution (T1648) indicates suspicious cloud control-plane or SaaS 
+- Serverless Execution (T1648) indicates suspicious cloud control-plane or SaaS
   audit activity.
 benign_explanations:
 - Approved DevOps or Terraform CI/CD pipeline execution.

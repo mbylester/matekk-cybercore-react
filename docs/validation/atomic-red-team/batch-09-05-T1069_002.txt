@@ -1,0 +1,56 @@
+batch: 9
+technique_id: T1069.002
+test: Basic Permission Groups Discovery Windows (Domain)
+guid: dd66d77d-8998-48c0-8024-df263dc2ce5d
+executor: command_prompt
+command:
+net localgroup
+net group /domain
+net group "enterprise admins" /domain
+net group "domain admins" /domain
+
+resolved_command:
+net localgroup
+net group /domain
+net group "enterprise admins" /domain
+net group "domain admins" /domain
+
+started_at: 2026-11-27T06:34:06.844707+00:00
+duration_seconds: 0.047
+exit_code: 0
+timed_out: False
+
+stdout:
+
+Aliases for \\DESKTOP-QPVSHTP
+
+-------------------------------------------------------------------------------
+*__vmware__
+*Access Control Assistance Operators
+*Administrators
+*Agent Users
+*Backup Operators
+*Cryptographic Operators
+*Device Owners
+*Distributed COM Users
+*docker-users
+*Event Log Readers
+*Guests
+*Hyper-V Administrators
+*IIS_IUSRS
+*Network Configuration Operators
+*OpenSSH Users
+*Performance Log Users
+*Performance Monitor Users
+*Power Users
+*Remote Desktop Users
+*Remote Management Users
+*Replicator
+*System Managed Accounts Group
+*User Mode Hardware Operators
+*Users
+The command completed successfully.
+
+
+
+stderr:

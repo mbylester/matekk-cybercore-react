@@ -1,7 +1,13 @@
 # Local Keycloak setup
 
-The Compose stack includes a development-only Keycloak instance. It binds to
-`127.0.0.1:8081` and imports the checked-in `cybercore` realm on first startup.
+The Compose stack includes a development-only Keycloak instance behind a
+loopback-only ModSecurity/OWASP CRS proxy at `127.0.0.1:8081`. The proxy runs in
+detection-only mode: it forwards sign-in traffic without blocking it, and its
+SQLi detections are forwarded to CyberCore as non-synthetic alerts. The
+Keycloak container has no published host port, so browser traffic cannot bypass
+the WAF. The forwarder sends matched rule IDs and the request path, not matched
+input values; the audit configuration omits request bodies. Keycloak imports
+the checked-in `cybercore` realm on first startup.
 The realm configures a public OIDC client for the Vite app, PKCE-compatible
 authorization code flow, the `viewer`, `analyst`, `approver`, and `admin` realm
 roles, and the `cybercore-api` token audience.
@@ -22,7 +28,7 @@ Set-Content -Path ".env.keycloak" -Value @(
     "KC_BOOTSTRAP_ADMIN_USERNAME=admin"
     "KC_BOOTSTRAP_ADMIN_PASSWORD=$password"
 ) -Encoding ascii
-docker compose --profile identity up -d keycloak
+docker compose --profile identity up -d keycloak-waf waf-event-forwarder
 ```
 
 Open the administration console at <http://localhost:8081/admin/> and sign in
@@ -54,7 +60,7 @@ without deleting that volume:
 docker compose stop keycloak
 docker compose run --rm --no-deps keycloak bootstrap-admin user --no-prompt `
     --username cybercore-recovery --password:env KC_BOOTSTRAP_ADMIN_PASSWORD
-docker compose --profile identity up -d keycloak
+docker compose --profile identity up -d keycloak-waf waf-event-forwarder
 ```
 
 Sign in to the Admin Console with username `cybercore-recovery` and the
@@ -139,7 +145,7 @@ because 5173 is occupied, use `http://localhost:5174` or
   current localhost-only Compose configuration:
 
   ```powershell
-  docker compose --profile identity up -d --force-recreate keycloak
+  docker compose --profile identity up -d --force-recreate keycloak-waf
   ```
 
   This recreates only the container and preserves the `keycloakdata` volume.

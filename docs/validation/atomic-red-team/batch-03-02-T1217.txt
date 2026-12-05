@@ -1,0 +1,22 @@
+batch: 3
+technique_id: T1217
+test: List Internet Explorer Bookmarks using the command prompt
+guid: 727dbcdb-e495-4ab1-a6c4-80c7f77aef85
+executor: command_prompt
+command:
+dir /s /b %USERPROFILE%\Favorites
+
+resolved_command:
+dir /s /b %USERPROFILE%\Favorites
+
+started_at: 2026-11-27T05:53:06.281412+00:00
+duration_seconds: 0.019
+exit_code: 0
+timed_out: False
+
+stdout:
+C:\Users\MGKKPC09\Favorites\Bing.url
+C:\Users\MGKKPC09\Favorites\Links
+
+
+stderr:

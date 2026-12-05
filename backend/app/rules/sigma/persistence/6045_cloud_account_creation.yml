@@ -1,7 +1,7 @@
 title: Cloud IAM Account Creation
 id: 60450000-0000-4000-8000-000000006045
 rule_id: 6045
-description: Detects Cloud Account (T1136.003) from CloudTrail / Azure / GCP / 
+description: Detects Cloud Account (T1136.003) from CloudTrail / Azure / GCP /
   SaaS audit telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -30,7 +30,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- Cloud Account (T1136.003) indicates suspicious cloud control-plane or SaaS 
+- Cloud Account (T1136.003) indicates suspicious cloud control-plane or SaaS
   audit activity.
 benign_explanations:
 - Approved DevOps or Terraform CI/CD pipeline execution.

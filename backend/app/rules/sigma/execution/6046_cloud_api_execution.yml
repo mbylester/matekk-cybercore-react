@@ -1,7 +1,7 @@
 title: Cloud API Automated Scripted Execution
 id: 60460000-0000-4000-8000-000000006046
 rule_id: 6046
-description: Detects Cloud API (T1059.009) from CloudTrail / Azure / GCP / SaaS 
+description: Detects Cloud API (T1059.009) from CloudTrail / Azure / GCP / SaaS
   audit telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -30,7 +30,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- Cloud API (T1059.009) indicates suspicious cloud control-plane or SaaS audit 
+- Cloud API (T1059.009) indicates suspicious cloud control-plane or SaaS audit
   activity.
 benign_explanations:
 - Approved DevOps or Terraform CI/CD pipeline execution.

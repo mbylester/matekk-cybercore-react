@@ -1,0 +1,68 @@
+batch: 2
+technique_id: T1018
+test: Remote System Discovery - arp
+guid: 2d5a61f5-0447-4be4-944a-1f8530ed6574
+executor: command_prompt
+command:
+arp -a
+resolved_command:
+arp -a
+started_at: 2026-11-27T05:45:51.509157+00:00
+duration_seconds: 0.046
+exit_code: 0
+timed_out: False
+
+stdout:
+
+Interface: 192.168.254.1 --- 0x17
+  Internet Address      Physical Address      Type
+  192.168.254.254       00-50-56-f6-9d-22     dynamic   
+  192.168.254.255       ff-ff-ff-ff-ff-ff     static    
+  224.0.0.22            01-00-5e-00-00-16     static    
+  224.0.0.251           01-00-5e-00-00-fb     static    
+  224.0.0.252           01-00-5e-00-00-fc     static    
+  239.255.255.250       01-00-5e-7f-ff-fa     static    
+  255.255.255.255       ff-ff-ff-ff-ff-ff     static    
+
+Interface: 172.20.203.233 --- 0x1b
+  Internet Address      Physical Address      Type
+  172.20.200.1          d4-01-c3-45-c4-71     dynamic   
+  172.20.200.38         0c-91-60-7a-b5-10     dynamic   
+  172.20.201.70         fc-ca-10-0e-bc-2e     dynamic   
+  172.20.201.226        c8-94-02-11-4c-f1     dynamic   
+  172.20.201.236        b0-60-88-70-54-40     dynamic   
+  172.20.202.129        90-10-57-7e-b8-0f     dynamic   
+  172.20.203.80         8c-8b-5b-43-fb-bd     dynamic   
+  172.20.203.129        6c-94-66-fc-50-94     dynamic   
+  172.20.203.148        ac-a0-16-f1-db-56     dynamic   
+  172.20.203.149        6c-d5-52-79-fb-2b     dynamic   
+  172.20.203.155        78-be-81-d6-61-64     dynamic   
+  172.20.203.255        ff-ff-ff-ff-ff-ff     static    
+  224.0.0.22            01-00-5e-00-00-16     static    
+  224.0.0.251           01-00-5e-00-00-fb     static    
+  224.0.0.252           01-00-5e-00-00-fc     static    
+  239.255.255.250       01-00-5e-7f-ff-fa     static    
+  255.255.255.255       ff-ff-ff-ff-ff-ff     static    
+
+Interface: 192.168.197.1 --- 0x1f
+  Internet Address      Physical Address      Type
+  192.168.197.254       00-50-56-f3-cc-92     dynamic   
+  192.168.197.255       ff-ff-ff-ff-ff-ff     static    
+  224.0.0.22            01-00-5e-00-00-16     static    
+  224.0.0.251           01-00-5e-00-00-fb     static    
+  224.0.0.252           01-00-5e-00-00-fc     static    
+  239.255.255.250       01-00-5e-7f-ff-fa     static    
+  255.255.255.255       ff-ff-ff-ff-ff-ff     static    
+
+Interface: 172.31.96.1 --- 0x46
+  Internet Address      Physical Address      Type
+  172.31.108.233        00-15-5d-d1-0f-aa     dynamic   
+  172.31.111.255        ff-ff-ff-ff-ff-ff     static    
+  224.0.0.2             01-00-5e-00-00-02     static    
+  224.0.0.22            01-00-5e-00-00-16     static    
+  224.0.0.251           01-00-5e-00-00-fb     static    
+  224.0.0.252           01-00-5e-00-00-fc     static    
+  239.255.255.250       01-00-5e-7f-ff-fa     static    
+
+
+stderr:

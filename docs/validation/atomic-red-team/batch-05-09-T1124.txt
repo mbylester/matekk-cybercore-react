@@ -1,0 +1,24 @@
+batch: 5
+technique_id: T1124
+test: Discover System Time Zone via Registry
+guid: 25c5d1f1-a24b-494a-a6c5-5f50a1ae7f47
+executor: command_prompt
+command:
+reg query "HKLM\SYSTEM\CurrentControlSet\Control\TimeZoneInformation" /v TimeZoneKeyName
+
+resolved_command:
+reg query "HKLM\SYSTEM\CurrentControlSet\Control\TimeZoneInformation" /v TimeZoneKeyName
+
+started_at: 2026-11-27T06:01:04.273211+00:00
+duration_seconds: 0.031
+exit_code: 0
+timed_out: False
+
+stdout:
+
+HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\TimeZoneInformation
+    TimeZoneKeyName    REG_SZ    Singapore Standard Time
+
+
+
+stderr:

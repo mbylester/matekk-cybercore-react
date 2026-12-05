@@ -1,0 +1,105 @@
+batch: 4
+technique_id: T1518.001
+test: Security Software Discovery
+guid: f92a380f-ced9-491f-b338-95a991418ce2
+executor: command_prompt
+command:
+netsh.exe advfirewall  show allprofiles 
+netsh.exe advfirewall firewall dump
+netsh.exe advfirewall show currentprofile
+netsh.exe advfirewall firewall show rule name=all
+netsh.exe firewall show state
+netsh.exe firewall show config
+sc query windefend
+powershell.exe /c "Get-Process | Where-Object { $_.ProcessName -eq 'Sysmon' }"
+powershell.exe /c "Get-Service | where-object {$_.DisplayName -like '*sysm*'}"
+powershell.exe /c "Get-CimInstance Win32_Service -Filter 'Description = ''System Monitor service'''"
+tasklist.exe
+tasklist.exe | findstr /i virus
+tasklist.exe | findstr /i cb
+tasklist.exe | findstr /i defender
+tasklist.exe | findstr /i cylance
+tasklist.exe | findstr /i mc
+tasklist.exe | findstr /i "virus cb defender cylance mc"
+
+resolved_command:
+netsh.exe advfirewall  show allprofiles 
+netsh.exe advfirewall firewall dump
+netsh.exe advfirewall show currentprofile
+netsh.exe advfirewall firewall show rule name=all
+netsh.exe firewall show state
+netsh.exe firewall show config
+sc query windefend
+powershell.exe /c "Get-Process | Where-Object { $_.ProcessName -eq 'Sysmon' }"
+powershell.exe /c "Get-Service | where-object {$_.DisplayName -like '*sysm*'}"
+powershell.exe /c "Get-CimInstance Win32_Service -Filter 'Description = ''System Monitor service'''"
+tasklist.exe
+tasklist.exe | findstr /i virus
+tasklist.exe | findstr /i cb
+tasklist.exe | findstr /i defender
+tasklist.exe | findstr /i cylance
+tasklist.exe | findstr /i mc
+tasklist.exe | findstr /i "virus cb defender cylance mc"
+
+started_at: 2026-11-27T05:56:36.130595+00:00
+duration_seconds: 0.245
+exit_code: 0
+timed_out: False
+
+stdout:
+
+Domain Profile Settings: 
+----------------------------------------------------------------------
+State                                 OFF
+Firewall Policy                       BlockInbound,AllowOutbound
+LocalFirewallRules                    N/A (GPO-store only)
+LocalConSecRules                      N/A (GPO-store only)
+InboundUserNotification               Enable
+RemoteManagement                      Disable
+UnicastResponseToMulticast            Enable
+
+Logging:
+LogAllowedConnections                 Disable
+LogDroppedConnections                 Disable
+FileName                              %systemroot%\system32\LogFiles\Firewall\pfirewall.log
+MaxFileSize                           4096
+
+
+Private Profile Settings: 
+----------------------------------------------------------------------
+State                                 OFF
+Firewall Policy                       BlockInbound,AllowOutbound
+LocalFirewallRules                    N/A (GPO-store only)
+LocalConSecRules                      N/A (GPO-store only)
+InboundUserNotification               Enable
+RemoteManagement                      Disable
+UnicastResponseToMulticast            Enable
+
+Logging:
+LogAllowedConnections                 Disable
+LogDroppedConnections                 Disable
+FileName                              %systemroot%\system32\LogFiles\Firewall\pfirewall.log
+MaxFileSize                           4096
+
+
+Public Profile Settings: 
+----------------------------------------------------------------------
+State                                 OFF
+Firewall Policy                       BlockInbound,AllowOutbound
+LocalFirewallRules                    N/A (GPO-store only)
+LocalConSecRules                      N/A (GPO-store only)
+InboundUserNotification               Enable
+RemoteManagement                      Disable
+UnicastResponseToMulticast            Enable
+
+Logging:
+LogAllowedConnections                 Disable
+LogDroppedConnections                 Disable
+FileName                              %systemroot%\system32\LogFiles\Firewall\pfirewall.log
+MaxFileSize                           4096
+
+Ok.
+
+
+
+stderr:

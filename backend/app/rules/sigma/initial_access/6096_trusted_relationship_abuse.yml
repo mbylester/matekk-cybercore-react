@@ -1,7 +1,7 @@
 title: Third-Party Vendor or MSP Trusted Relationship Abuse
 id: 60960000-0000-4000-8000-000000006096
 rule_id: 6096
-description: Detects Trusted Relationship (T1199) from firmware/TPM, 
+description: Detects Trusted Relationship (T1199) from firmware/TPM,
   supply-chain SBOM, and DLP/OOB telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -30,7 +30,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- Trusted Relationship (T1199) indicates firmware, supply-chain, or out-of-band 
+- Trusted Relationship (T1199) indicates firmware, supply-chain, or out-of-band
   exfiltration risk.
 benign_explanations:
 - Approved vendor maintenance or scheduled image upgrade.
@@ -41,5 +41,5 @@ known_evasions:
 test_events:
   positive: phase3.6096.positive
   negative: phase3.6096.negative
-confidence_rationale: High precision on structured integrity, SBOM, and DLP 
+confidence_rationale: High precision on structured integrity, SBOM, and DLP
   alert tokens.

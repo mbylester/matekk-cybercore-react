@@ -1,0 +1,166 @@
+batch: 5
+technique_id: T1049
+test: System Network Connections Discovery via PowerShell (Process Mapping)
+guid: b52c8233-8f71-4bd7-9928-49fec8215cf5
+executor: powershell
+command:
+Get-NetTCPConnection | ForEach-Object {
+  $p = Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue
+  [pscustomobject]@{
+    Local   = "$($_.LocalAddress):$($_.LocalPort)"
+    Remote  = "$($_.RemoteAddress):$($_.RemotePort)"
+    State   = $_.State
+    PID     = $_.OwningProcess
+    Process = if ($p) { $p.ProcessName } else { $null }
+  }
+} | Sort-Object State,Process | Format-Table -AutoSize
+
+resolved_command:
+Get-NetTCPConnection | ForEach-Object {
+  $p = Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue
+  [pscustomobject]@{
+    Local   = "$($_.LocalAddress):$($_.LocalPort)"
+    Remote  = "$($_.RemoteAddress):$($_.RemotePort)"
+    State   = $_.State
+    PID     = $_.OwningProcess
+    Process = if ($p) { $p.ProcessName } else { $null }
+  }
+} | Sort-Object State,Process | Format-Table -AutoSize
+
+started_at: 2026-11-27T06:01:02.383522+00:00
+duration_seconds: 1.324
+exit_code: 0
+timed_out: False
+
+stdout:
+
+Local                Remote                     State   PID Process             
+-----                ------                     -----   --- -------             
+127.0.0.1:57287      0.0.0.0:0                 Listen 15400 AdskIdentityManager 
+127.0.0.1:57288      0.0.0.0:0                 Listen 15400 AdskIdentityManager 
+127.0.0.1:57060      0.0.0.0:0                 Listen  5200 AdskLicensingService
+:::7070              :::0                      Listen  4688 AnyDesk             
+0.0.0.0:7070         0.0.0.0:0                 Listen  4688 AnyDesk             
+127.0.0.1:8828       0.0.0.0:0                 Listen 16092 Code                
+127.0.0.1:58704      0.0.0.0:0                 Listen 16092 Code                
+127.0.0.1:1464       0.0.0.0:0                 Listen 20692 Code                
+127.0.0.1:13152      0.0.0.0:0                 Listen 18576 Code                
+127.0.0.1:8000       0.0.0.0:0                 Listen 11684 com.docker.backend  
+127.0.0.1:9200       0.0.0.0:0                 Listen 11684 com.docker.backend  
+127.0.0.1:8333       0.0.0.0:0                 Listen 11684 com.docker.backend  
+127.0.0.1:8081       0.0.0.0:0                 Listen 11684 com.docker.backend  
+127.0.0.1:4173       0.0.0.0:0                 Listen 11684 com.docker.backend  
+127.0.0.1:5433       0.0.0.0:0                 Listen 11684 com.docker.backend  
+127.0.0.1:2020       0.0.0.0:0                 Listen 12128 fluent-bit          
+0.0.0.0:49664        0.0.0.0:0                 Listen  1344 lsass               
+:::49664             :::0                      Listen  1344 lsass               
+0.0.0.0:5061         0.0.0.0:0                 Listen 19460 MicroSIP            
+0.0.0.0:5060         0.0.0.0:0                 Listen 19460 MicroSIP            
+127.0.0.1:28894      0.0.0.0:0                 Listen 17084 opencode            
+:::49672             :::0                      Listen  1316 services            
+0.0.0.0:49672        0.0.0.0:0                 Listen  1316 services            
+:::49668             :::0                      Listen  4372 spoolsv             
+0.0.0.0:49668        0.0.0.0:0                 Listen  4372 spoolsv             
+0.0.0.0:49666        0.0.0.0:0                 Listen  1972 svchost             
+0.0.0.0:5040         0.0.0.0:0                 Listen  8860 svchost             
+0.0.0.0:49667        0.0.0.0:0                 Listen  2212 svchost             
+0.0.0.0:135          0.0.0.0:0                 Listen  1604 svchost             
+0.0.0.0:49673        0.0.0.0:0                 Listen  3012 svchost             
+:::49667             :::0                      Listen  2212 svchost             
+:::49666             :::0                      Listen  1972 svchost             
+:::49673             :::0                      Listen  3012 svchost             
+:::135               :::0                      Listen  1604 svchost             
+:::7680              :::0                      Listen  3808 svchost             
+192.168.197.1:139    0.0.0.0:0                 Listen     4 System              
+192.168.254.1:139    0.0.0.0:0                 Listen     4 System              
+:::445               :::0                      Listen     4 System              
+172.20.203.233:139   0.0.0.0:0                 Listen     4 System              
+172.31.96.1:139      0.0.0.0:0                 Listen     4 System              
+0.0.0.0:902          0.0.0.0:0                 Listen  5060 vmware-authd        
+0.0.0.0:912          0.0.0.0:0                 Listen  5060 vmware-authd        
+0.0.0.0:49665        0.0.0.0:0                 Listen  1172 wininit             
+:::49665             :::0                      Listen  1172 wininit             
+172.20.203.233:23926 172.16.20.2:1514         SynSent  5000 wazuh-agent         
+127.0.0.1:23934      127.0.0.1:57287      Established  8248 AdskAccessCore      
+127.0.0.1:57290      127.0.0.1:57288      Established  8248 AdskAccessCore      
+127.0.0.1:57288      127.0.0.1:57290      Established 15400 AdskIdentityManager 
+127.0.0.1:57287      127.0.0.1:23934      Established 15400 AdskIdentityManager 
+172.20.203.233:51995 15.235.229.180:443   Established  4688 AnyDesk             
+127.0.0.1:13152      127.0.0.1:47394      Established 18576 Code                
+127.0.0.1:30883      127.0.0.1:4173       Established 22800 Code                
+172.20.203.233:63549 68.210.182.129:443   Established 22800 Code                
+172.20.203.233:23907 108.158.213.10:443   Established 11684 com.docker.backend  
+127.0.0.1:4173       127.0.0.1:51638      Established 11684 com.docker.backend  
+127.0.0.1:4173       127.0.0.1:30883      Established 11684 com.docker.backend  
+172.20.203.233:23906 34.235.79.118:443    Established 11684 com.docker.backend  
+172.20.203.233:23905 104.18.41.121:443    Established 11684 com.docker.backend  
+127.0.0.1:47394      127.0.0.1:13152      Established 23364 copilot-runtime     
+127.0.0.1:51638      127.0.0.1:4173       Established 12464 msedge              
+127.0.0.1:28894      127.0.0.1:61106      Established 17084 opencode            
+127.0.0.1:61106      127.0.0.1:28894      Established 18676 opencode            
+172.20.203.233:23919 104.18.10.66:443     Established 17084 opencode            
+172.20.203.233:23915 104.18.11.66:443     Established 17084 opencode            
+172.20.203.233:41251 172.172.255.216:443  Established  4668 svchost             
+172.20.203.233:7680  172.20.203.148:54548 Established  3808 svchost             
+172.20.203.233:32025 172.20.203.149:7680  Established  3808 svchost             
+127.0.0.1:4173       127.0.0.1:8658          FinWait2 11684 com.docker.backend  
+127.0.0.1:4173       127.0.0.1:55052         FinWait2 11684 com.docker.backend  
+127.0.0.1:4173       127.0.0.1:29561         FinWait2 11684 com.docker.backend  
+127.0.0.1:4173       127.0.0.1:12479         FinWait2 11684 com.docker.backend  
+127.0.0.1:8081       127.0.0.1:29103         FinWait2 11684 com.docker.backend  
+127.0.0.1:4173       127.0.0.1:63350         FinWait2 11684 com.docker.backend  
+127.0.0.1:55052      127.0.0.1:4173         CloseWait 22800 Code                
+127.0.0.1:12479      127.0.0.1:4173         CloseWait 22800 Code                
+127.0.0.1:8658       127.0.0.1:4173         CloseWait 22800 Code                
+127.0.0.1:29561      127.0.0.1:4173         CloseWait 22800 Code                
+127.0.0.1:29103      127.0.0.1:8081         CloseWait 22800 Code                
+127.0.0.1:63350      127.0.0.1:4173         CloseWait 22800 Code                
+127.0.0.1:23922      127.0.0.1:57287         TimeWait     0 Idle                
+127.0.0.1:8000       127.0.0.1:23930         TimeWait     0 Idle                
+127.0.0.1:23933      127.0.0.1:8000          TimeWait     0 Idle                
+127.0.0.1:23923      127.0.0.1:8000          TimeWait     0 Idle                
+127.0.0.1:23931      127.0.0.1:8000          TimeWait     0 Idle                
+127.0.0.1:23927      127.0.0.1:8000          TimeWait     0 Idle                
+127.0.0.1:23924      127.0.0.1:8000          TimeWait     0 Idle                
+127.0.0.1:23925      127.0.0.1:8000          TimeWait     0 Idle                
+0.0.0.0:23934        0.0.0.0:0                  Bound  8248 AdskAccessCore      
+0.0.0.0:57290        0.0.0.0:0                  Bound  8248 AdskAccessCore      
+0.0.0.0:51995        0.0.0.0:0                  Bound  4688 AnyDesk             
+0.0.0.0:63350        0.0.0.0:0                  Bound 22800 Code                
+0.0.0.0:8658         0.0.0.0:0                  Bound 22800 Code                
+0.0.0.0:63549        0.0.0.0:0                  Bound 22800 Code                
+0.0.0.0:29103        0.0.0.0:0                  Bound 22800 Code                
+0.0.0.0:55052        0.0.0.0:0                  Bound 22800 Code                
+0.0.0.0:38668        0.0.0.0:0                  Bound 22800 Code                
+0.0.0.0:30883        0.0.0.0:0                  Bound 22800 Code                
+0.0.0.0:12479        0.0.0.0:0                  Bound 22800 Code                
+0.0.0.0:29561        0.0.0.0:0                  Bound 22800 Code                
+0.0.0.0:23905        0.0.0.0:0                  Bound 11684 com.docker.backend  
+0.0.0.0:23906        0.0.0.0:0                  Bound 11684 com.docker.backend  
+0.0.0.0:23907        0.0.0.0:0                  Bound 11684 com.docker.backend  
+0.0.0.0:47958        0.0.0.0:0                  Bound 23364 copilot-runtime     
+0.0.0.0:47394        0.0.0.0:0                  Bound 23364 copilot-runtime     
+0.0.0.0:51638        0.0.0.0:0                  Bound 12464 msedge              
+0.0.0.0:33733        0.0.0.0:0                  Bound 18228 msedgewebview2      
+0.0.0.0:41522        0.0.0.0:0                  Bound 18228 msedgewebview2      
+0.0.0.0:42870        0.0.0.0:0                  Bound 18228 msedgewebview2      
+0.0.0.0:31549        0.0.0.0:0                  Bound 18228 msedgewebview2      
+0.0.0.0:12896        0.0.0.0:0                  Bound 18228 msedgewebview2      
+0.0.0.0:3688         0.0.0.0:0                  Bound 18228 msedgewebview2      
+0.0.0.0:32078        0.0.0.0:0                  Bound 18228 msedgewebview2      
+0.0.0.0:63508        0.0.0.0:0                  Bound 18228 msedgewebview2      
+0.0.0.0:63918        0.0.0.0:0                  Bound 18228 msedgewebview2      
+0.0.0.0:54950        0.0.0.0:0                  Bound 18228 msedgewebview2      
+0.0.0.0:48661        0.0.0.0:0                  Bound 18228 msedgewebview2      
+0.0.0.0:23919        0.0.0.0:0                  Bound 17084 opencode            
+0.0.0.0:23915        0.0.0.0:0                  Bound 17084 opencode            
+0.0.0.0:61106        0.0.0.0:0                  Bound 18676 opencode            
+:::32025             :::0                       Bound  3808 svchost             
+0.0.0.0:41251        0.0.0.0:0                  Bound  4668 svchost             
+0.0.0.0:21929        0.0.0.0:0                  Bound  1928 SystemSettings      
+0.0.0.0:23926        0.0.0.0:0                  Bound  5000 wazuh-agent         
+
+
+
+
+stderr:

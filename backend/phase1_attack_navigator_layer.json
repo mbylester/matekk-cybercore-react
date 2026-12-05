@@ -1,6 +1,6 @@
 {
   "name": "MATEKK Phase 1 telemetry-aware baseline",
-  "versions": {"attack": "16", "navigator": "5.1.0", "layer": "4.5"},
+  "versions": {"attack": "14", "navigator": "5.1.0", "layer": "4.5"},
   "domain": "enterprise-attack",
   "description": "Baseline snapshot from 2026-10-30, before approved collector changes. Yellow indicates a rule and at least a plausible source path exist, but configured default telemetry or independent validation is missing. Red indicates a candidate roadmap gap with no defensible enabled detection. No technique is labeled validated.",
   "filters": {"platforms": ["Windows", "Linux"]},

@@ -30,7 +30,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- Network Device Authentication (T1556.004) indicates unauthorized cloud 
+- Network Device Authentication (T1556.004) indicates unauthorized cloud
   compute, network device, or hardware activity.
 benign_explanations:
 - Approved change-management ticket or scheduled backup window.
@@ -41,5 +41,5 @@ known_evasions:
 test_events:
   positive: phase3.6071.positive
   negative: phase3.6071.negative
-confidence_rationale: High precision on structured cloud audit and network 
+confidence_rationale: High precision on structured cloud audit and network
   syslog indicators.

@@ -1,0 +1,24 @@
+batch: 6
+technique_id: T1082
+test: Windows MachineGUID Discovery
+guid: 224b4daf-db44-404e-b6b2-f4d1f0126ef8
+executor: command_prompt
+command:
+REG QUERY HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography /v MachineGuid
+
+resolved_command:
+REG QUERY HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography /v MachineGuid
+
+started_at: 2026-11-27T06:03:30.115199+00:00
+duration_seconds: 0.031
+exit_code: 0
+timed_out: False
+
+stdout:
+
+HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography
+    MachineGuid    REG_SZ    43b538e4-70b3-436e-aef0-d2bd4dfb5a75
+
+
+
+stderr:

@@ -16,7 +16,7 @@ Write-Host "Enabling Windows audit subcategories for Collection telemetry..."
 auditpol /set /subcategory:"File System" /success:enable /failure:enable | Out-Null
 auditpol /set /subcategory:"Removable Storage" /success:enable /failure:enable | Out-Null
 auditpol /set /subcategory:"Detailed File Share" /success:enable /failure:enable | Out-Null
-auditpol /set /subcategory:"PNP Activity" /success:enable | Out-Null
+auditpol /set /subcategory:"Plug and Play Events" /success:enable | Out-Null
 if ($EnableWindowsFilteringPlatform) {
     auditpol /set /subcategory:"Filtering Platform Packet Drop" /success:enable /failure:enable | Out-Null
     auditpol /set /subcategory:"Filtering Platform Connection" /success:enable /failure:enable | Out-Null

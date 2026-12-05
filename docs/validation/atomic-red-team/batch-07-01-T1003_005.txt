@@ -1,0 +1,53 @@
+batch: 7
+technique_id: T1003.005
+test: Cached Credential Dump via Cmdkey
+guid: 56506854-89d6-46a3-9804-b7fde90791f9
+executor: command_prompt
+command:
+cmdkey /list
+
+resolved_command:
+cmdkey /list
+
+started_at: 2026-11-27T06:08:14.619009+00:00
+duration_seconds: 0.031
+exit_code: 0
+timed_out: False
+
+stdout:
+
+Currently stored credentials:
+
+    Target: MicrosoftAccount:target=SSO_POP_Device
+    Type: Generic 
+    User: 02czkeujkemncdor
+    Saved for this logon only
+    
+    Target: LegacyGeneric:target=https://index.docker.io/v1/access-token
+    Type: Generic 
+    User: mjsngn
+    Local machine persistence
+    
+    Target: LegacyGeneric:target=git:https://github.com
+    Type: Generic 
+    User: mjsngn
+    Local machine persistence
+    
+    Target: LegacyGeneric:target=https://index.docker.io/v1/refresh-token
+    Type: Generic 
+    User: mjsngn
+    Local machine persistence
+    
+    Target: WindowsLive:target=virtualapp/didlogical
+    Type: Generic 
+    User: 02czkeujkemncdor
+    Local machine persistence
+    
+    Target: LegacyGeneric:target=https://index.docker.io/v1/
+    Type: Generic 
+    User: mjsngn
+    Local machine persistence
+    
+
+
+stderr:

@@ -1,0 +1,12 @@
+﻿..........                                                               [100%]
+============================== warnings summary ===============================
+.venv\Lib\site-packages\sigma\conditions.py:233
+  C:\Users\MGKKPC09\Downloads\BLUETEAM SOC TOOL\matekk-cybercore-react\.venv\Lib\site-packages\sigma\conditions.py:233: PyparsingDeprecationWarning: 'setParseAction' deprecated - use 'set_parse_action'
+    identifier.setParseAction(ConditionIdentifier.from_parsed)
+
+.venv\Lib\site-packages\sigma\conditions.py:238
+  C:\Users\MGKKPC09\Downloads\BLUETEAM SOC TOOL\matekk-cybercore-react\.venv\Lib\site-packages\sigma\conditions.py:238: PyparsingDeprecationWarning: 'setParseAction' deprecated - use 'set_parse_action'
+    selector.setParseAction(ConditionSelector.from_parsed)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+10 passed, 2 warnings in 6.91s

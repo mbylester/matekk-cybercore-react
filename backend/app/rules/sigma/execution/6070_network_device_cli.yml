@@ -30,7 +30,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- Network Device CLI (T1059.008) indicates unauthorized cloud compute, network 
+- Network Device CLI (T1059.008) indicates unauthorized cloud compute, network
   device, or hardware activity.
 benign_explanations:
 - Approved change-management ticket or scheduled backup window.
@@ -41,5 +41,5 @@ known_evasions:
 test_events:
   positive: phase3.6070.positive
   negative: phase3.6070.negative
-confidence_rationale: High precision on structured cloud audit and network 
+confidence_rationale: High precision on structured cloud audit and network
   syslog indicators.

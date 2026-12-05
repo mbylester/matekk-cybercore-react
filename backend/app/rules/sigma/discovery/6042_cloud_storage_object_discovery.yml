@@ -1,7 +1,7 @@
 title: Cloud Object Storage Bucket Listing
 id: 60420000-0000-4000-8000-000000006042
 rule_id: 6042
-description: Detects Cloud Storage Object Discovery (T1619) from CloudTrail / 
+description: Detects Cloud Storage Object Discovery (T1619) from CloudTrail /
   Azure / GCP / SaaS audit telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -30,7 +30,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- Cloud Storage Object Discovery (T1619) indicates suspicious cloud 
+- Cloud Storage Object Discovery (T1619) indicates suspicious cloud
   control-plane or SaaS audit activity.
 benign_explanations:
 - Approved DevOps or Terraform CI/CD pipeline execution.

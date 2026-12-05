@@ -1,0 +1,28 @@
+batch: 9
+technique_id: T1087.002
+test: Enumerate all accounts (Domain)
+guid: 6fbc9e68-5ad7-444a-bd11-8bf3136c477e
+executor: command_prompt
+command:
+net user /domain
+net group /domain
+
+resolved_command:
+net user /domain
+net group /domain
+
+started_at: 2026-11-27T06:34:06.915843+00:00
+duration_seconds: 0.044
+exit_code: 2
+timed_out: False
+
+stdout:
+The request will be processed at a domain controller for domain WORKGROUP.
+
+
+
+stderr:
+System error 1355 has occurred.
+
+The specified domain either does not exist or could not be contacted.
+

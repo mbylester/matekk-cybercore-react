@@ -1,7 +1,7 @@
 title: Cloud Managed Session Lateral Movement
 id: 60490000-0000-4000-8000-000000006049
 rule_id: 6049
-description: Detects Cloud Services (T1021.007) from CloudTrail / Azure / GCP / 
+description: Detects Cloud Services (T1021.007) from CloudTrail / Azure / GCP /
   SaaS audit telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -30,7 +30,7 @@ mitre:
 required_fields:
 - log
 severity_rationale:
-- Cloud Services (T1021.007) indicates suspicious cloud control-plane or SaaS 
+- Cloud Services (T1021.007) indicates suspicious cloud control-plane or SaaS
   audit activity.
 benign_explanations:
 - Approved DevOps or Terraform CI/CD pipeline execution.

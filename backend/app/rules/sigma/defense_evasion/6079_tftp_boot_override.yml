@@ -1,7 +1,7 @@
 title: Network Device TFTP Boot Image Override
 id: 60790000-0000-4000-8000-000000006079
 rule_id: 6079
-description: Detects TFTP Boot (T1542.005) from Cloud, SaaS, or Network 
+description: Detects TFTP Boot (T1542.005) from Cloud, SaaS, or Network
   Device/Hardware telemetry.
 status: experimental
 author: MATEKK CyberCore
@@ -41,5 +41,5 @@ known_evasions:
 test_events:
   positive: phase3.6079.positive
   negative: phase3.6079.negative
-confidence_rationale: High precision on structured cloud audit and network 
+confidence_rationale: High precision on structured cloud audit and network
   syslog indicators.

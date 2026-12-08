@@ -261,8 +261,20 @@ export const api = {
     const params = new URLSearchParams({ field, prefix, limit: String(limit) });
     return get(`/search/field-values?${params}`, { cache: "no-store" });
   },
-  users: () => get("/admin/users", { cache: "no-store" }),
+  users: (params = {}) => {
+    const query = queryString(params);
+    return get(`/admin/users${query ? `?${query}` : ""}`, { cache: "no-store" });
+  },
   updateUser: (id, body) => patch(`/admin/users/${encodeURIComponent(id)}`, body),
+  adminApiKeys: () => get("/admin/api-keys", { cache: "no-store" }),
+  revokeAdminApiKey: id => del(`/admin/api-keys/${encodeURIComponent(id)}`),
+  adminSessions: (params = {}) => {
+    const query = queryString(params);
+    return get(`/admin/sessions${query ? `?${query}` : ""}`, { cache: "no-store" });
+  },
+  revokeAdminSession: id => del(`/admin/sessions/${encodeURIComponent(id)}`),
+  revokeUserSessions: userId =>
+    del(`/admin/users/${encodeURIComponent(userId)}/sessions`),
   mitre: () => get("/mitre"),
   detectionCoverage: () => get("/detection/coverage", { cache: "no-store" }),
   runTechniqueDetectabilityTest: techniqueId =>

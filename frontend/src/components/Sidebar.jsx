@@ -24,7 +24,9 @@ import IntegrationsIcon from "@mui/icons-material/HubOutlined";
 import FoundationIcon from "@mui/icons-material/WidgetsOutlined";
 import ReportIcon from "@mui/icons-material/SummarizeOutlined";
 import AuditIcon from "@mui/icons-material/HistoryEduOutlined";
+import AdminIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
 import { colors } from "../theme.js";
+import { useAuth } from "../context/AuthContext.jsx";
 
 const NAV = [
   { group: "Overview", items: [
@@ -63,11 +65,14 @@ const NAV = [
     { to: "/collector", label: "Collector Management", icon: CollectorIcon },
     { to: "/integrations", label: "Integrations", icon: IntegrationsIcon },
     { to: "/ui-foundation", label: "UI Foundation", icon: FoundationIcon },
+    { to: "/admin/users", label: "Administration", icon: AdminIcon, adminOnly: true },
     { to: "/settings", label: "Settings", icon: SettingsIcon }
   ]}
 ];
 
 export default function Sidebar() {
+  const identity = useAuth();
+  const isAdmin = identity.roles?.some(role => String(role).toLowerCase() === "admin") || false;
   return (
     <Box
       component="aside"
@@ -107,7 +112,9 @@ export default function Sidebar() {
             {section.group}
           </Typography>
           <Stack gap={0.3}>
-            {section.items.map(({ to, label, icon: Icon }) => (
+            {section.items
+              .filter(item => !item.adminOnly || isAdmin)
+              .map(({ to, label, icon: Icon }) => (
               <Box
                 key={to}
                 component={NavLink}

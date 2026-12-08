@@ -571,8 +571,26 @@ export const socApi = {
     })[field] || [],
     result => result.values || []
   ),
-  getUsers: () => read(() => api.users(), () => ({ users: [], mode: "demo" })),
+  getUsers: (params = {}) => read(
+    () => api.users(params),
+    () => ({
+      users: [],
+      roles: ["analyst", "admin"],
+      total: 0,
+      limit: params.limit || 25,
+      offset: params.offset || 0,
+      mode: "demo"
+    })
+  ),
   updateUser: (id, body) => write(() => api.updateUser(id, body)),
+  getAdminApiKeys: () => read(api.adminApiKeys, () => ({ items: [], total: 0 })),
+  revokeAdminApiKey: id => write(() => api.revokeAdminApiKey(id)),
+  getAdminSessions: (params = {}) => read(
+    () => api.adminSessions(params),
+    () => ({ items: [], total: 0, limit: params.limit || 50, offset: params.offset || 0 })
+  ),
+  revokeAdminSession: id => write(() => api.revokeAdminSession(id)),
+  revokeUserSessions: userId => write(() => api.revokeUserSessions(userId)),
   getCases: () => read(api.cases, () => demoCases),
   getAudit: () => read(api.audit, () => []),
   getFeed: () => Promise.resolve(liveFeed.length

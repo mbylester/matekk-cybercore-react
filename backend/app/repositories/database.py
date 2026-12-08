@@ -51,6 +51,7 @@ from ..models.database_models import (
 from ..models.soar_models import (SoarConnector, SoarExecutionEvent, SoarOutbox,
                                   SoarStepRun, SoarWorkflowVersion)
 from ..services.attack_taxonomy import classify_attack
+from ..services.telemetry_correlation import CORRELATION_COVERAGE_EVENT_LIMIT
 
 if not DATABASE_URL:
     raise RuntimeError("DATABASE_URL must be set before starting the backend.")
@@ -1098,17 +1099,131 @@ def get_ingested_events(
     with SessionLocal() as session:
         rows = session.scalars(stmt).all()
         return [
-            {
-                "id": row.id,
-                "agent_id": row.agent_id,
-                "hostname": row.hostname,
-                "event_time": row.event_time,
-                "source_type": row.source_type,
-                "normalized_event": row.normalized_event,
-                "ocsf_event": row.ocsf_event,
-                "received_at": row.received_at,
-            }
+            _serialize_ingested_event(row)
             for row in rows
+        ]
+
+
+def get_recent_correlation_coverage_events(
+    *,
+    start_time: datetime,
+    limit: int = CORRELATION_COVERAGE_EVENT_LIMIT,
+) -> list[dict]:
+    """Return bounded recent events used for endpoint correlation coverage."""
+    stmt = (
+        select(
+            IngestedEvent.id,
+            IngestedEvent.agent_id,
+            IngestedEvent.hostname,
+            IngestedEvent.event_time,
+            IngestedEvent.source_type,
+            IngestedEvent.normalized_event,
+        )
+        .where(
+            IngestedEvent.event_time >= start_time,
+            IngestedEvent.synthetic.is_(False),
+            or_(
+                and_(
+                    IngestedEvent.source_type == "log",
+                    IngestedEvent.event_id == "3",
+                ),
+                and_(
+                    IngestedEvent.source_type == "process",
+                    IngestedEvent.event_id == "1",
+                ),
+            ),
+        )
+        .order_by(IngestedEvent.event_time.desc(), IngestedEvent.id.desc())
+        .limit(max(1, min(limit, CORRELATION_COVERAGE_EVENT_LIMIT)))
+    )
+    with SessionLocal() as session:
+        rows = session.execute(stmt).all()
+    return [
+        {
+            "id": row.id,
+            "agent_id": row.agent_id,
+            "hostname": row.hostname,
+            "event_time": row.event_time,
+            "source_type": row.source_type,
+            "normalized_event": row.normalized_event,
+        }
+        for row in rows
+    ]
+
+
+def _serialize_ingested_event(row: IngestedEvent) -> dict:
+    return {
+        "id": row.id,
+        "agent_id": row.agent_id,
+        "hostname": row.hostname,
+        "event_time": row.event_time,
+        "source_type": row.source_type,
+        "normalized_event": row.normalized_event,
+        "ocsf_event": row.ocsf_event,
+        "received_at": row.received_at,
+    }
+
+
+def get_ingested_events_in_window(
+    *,
+    agent_id: str,
+    hostname: str,
+    start_time: datetime,
+    end_time: datetime,
+    limit: int = 1000,
+) -> list[dict]:
+    """Return bounded normalized telemetry for one endpoint and time window."""
+    stmt = (
+        select(IngestedEvent)
+        .where(
+            IngestedEvent.agent_id == agent_id,
+            IngestedEvent.hostname == hostname,
+            IngestedEvent.event_time >= start_time,
+            IngestedEvent.event_time <= end_time,
+        )
+        .order_by(IngestedEvent.event_time.asc(), IngestedEvent.id.asc())
+        .limit(max(1, min(limit, 2000)))
+    )
+    with SessionLocal() as session:
+        return [
+            _serialize_ingested_event(row)
+            for row in session.scalars(stmt).all()
+        ]
+
+
+def get_process_creation_events_by_guid(
+    *,
+    agent_id: str,
+    hostname: str,
+    process_guids: Sequence[str],
+    start_time: datetime,
+    end_time: datetime,
+) -> list[dict]:
+    """Find retained process-create events joined by Sysmon ProcessGuid."""
+    normalized_guids = [str(guid).strip("{}").casefold() for guid in process_guids if guid]
+    if not normalized_guids:
+        return []
+
+    process_guid = IngestedEvent.normalized_event["fields"]["ProcessGuid"].as_string()
+    stmt = (
+        select(IngestedEvent)
+        .where(
+            IngestedEvent.agent_id == agent_id,
+            IngestedEvent.hostname == hostname,
+            IngestedEvent.source_type == "process",
+            IngestedEvent.event_time >= start_time,
+            IngestedEvent.event_time <= end_time,
+            func.lower(func.replace(func.replace(process_guid, "{", ""), "}", "")).in_(
+                normalized_guids
+            ),
+        )
+        .order_by(IngestedEvent.event_time.desc(), IngestedEvent.id.desc())
+        .limit(100)
+    )
+    with SessionLocal() as session:
+        return [
+            _serialize_ingested_event(row)
+            for row in session.scalars(stmt).all()
         ]
 
 

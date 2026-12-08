@@ -11,6 +11,10 @@ def event_records(batch: Batch) -> list[dict]:
         normalized = event.model_dump(mode="json", exclude_none=True)
         normalized["hostname"] = event.hostname or batch.hostname
         normalized["device_type_id"] = OCSF_DEVICE_TYPE_ID
+        fields = normalized.get("fields")
+        event_id = normalized.get("event_id")
+        if event_id is None and isinstance(fields, dict):
+            event_id = fields.get("EventID")
         source_type = event.source_type or event.source
         try:
             ocsf_event = to_ocsf(normalized)
@@ -24,6 +28,8 @@ def event_records(batch: Batch) -> list[dict]:
                     event.event_time, tz=timezone.utc
                 ),
                 "source_type": source_type,
+                "event_id": str(event_id) if event_id is not None else None,
+                "synthetic": normalized.get("synthetic") is True,
                 "normalized_event": normalized,
                 "ocsf_event": ocsf_event,
             }

@@ -34,6 +34,25 @@ def test_extracts_scanner_tool_from_event_evidence():
     assert result["attack_tool"] == "SpiderFoot"
 
 
+def test_identifies_dirb_default_user_agent_and_keeps_dirbuster_distinct():
+    dirb = classify_attack(
+        description="Active scanning detection",
+        evidence="UserAgent=Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1)",
+    )
+    dirb_tool_token = classify_attack(
+        description="Active scanning detection",
+        evidence="UserAgent=dirb/2.22",
+    )
+    dirbuster = classify_attack(
+        description="Active scanning detection",
+        evidence="UserAgent=DirBuster/1.0",
+    )
+
+    assert dirb["attack_tool"] == "DirB"
+    assert dirb_tool_token["attack_tool"] == "DirB"
+    assert dirbuster["attack_tool"] == "DirBuster"
+
+
 def test_observed_tool_field_takes_precedence_over_rule_title():
     result = classify_attack(
         description="Hydra brute force: repeated failures",
@@ -59,6 +78,14 @@ def test_recognizes_additional_tooling_in_process_evidence():
     )
 
     assert result["attack_tool"] == "SharpHound"
+
+def test_recognizes_john_the_ripper_from_its_command_line_options():
+    result = classify_attack(
+        description="Credential access activity",
+        evidence="CommandLine=john.exe --wordlist=lab.txt hashes.txt",
+    )
+
+    assert result["attack_tool"] == "John the Ripper"
 
 
 def test_owasp_zap_requires_a_product_signature():

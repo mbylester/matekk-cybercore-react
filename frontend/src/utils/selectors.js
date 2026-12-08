@@ -15,6 +15,22 @@ function alertSourceIp(alert) {
     : String(value).trim().toLowerCase();
 }
 
+function alertTechniqueId(alert) {
+  const value = String(alert.mitreTechnique ?? alert.mitre_technique ?? "").trim().toUpperCase();
+  return /^T\d{4}(?:\.\d{3})?$/.test(value) ? value : "";
+}
+
+function detectionRuleId(alert) {
+  return alert.ruleId
+    ?? alert.rule_id
+    ?? String(alert.classification || "").match(/Rule #(\d+)/)?.[1]
+    ?? null;
+}
+
+function alertRuleId(alert) {
+  return detectionRuleId(alert) ?? alert.title;
+}
+
 export function groupDuplicateAlerts(alerts, windowSeconds = 300) {
   const groupsByKey = new Map();
   const groups = [];
@@ -23,16 +39,17 @@ export function groupDuplicateAlerts(alerts, windowSeconds = 300) {
   );
 
   for (const alert of orderedAlerts) {
-    const ruleId = alert.rule_id
-      ?? String(alert.classification || "").match(/Rule #(\d+)/)?.[1]
-      ?? alert.title;
+    const ruleId = alertRuleId(alert);
+    const techniqueId = alertTechniqueId(alert);
+    const techniqueFamily = techniqueId ? techniqueId.split(".")[0] : "";
     const host = alert.hostname || alert.target || "";
     const key = [
-      String(ruleId).toLowerCase(),
+      techniqueFamily ? `technique:${techniqueFamily}` : `rule:${String(ruleId).toLowerCase()}`,
       String(host).toLowerCase(),
       alertUser(alert),
       alertSourceIp(alert),
-      Boolean(alert.synthetic)
+      Boolean(alert.synthetic),
+      String(alert.caseId ?? alert.case_id ?? "").toLowerCase()
     ].join("|");
     const timestamp = new Date(alert.time).getTime();
     const candidates = groupsByKey.get(key) || [];
@@ -47,7 +64,8 @@ export function groupDuplicateAlerts(alerts, windowSeconds = 300) {
         id: String(alert.id),
         alert,
         events: [],
-        firstTimestamp: timestamp
+        firstTimestamp: timestamp,
+        techniqueFamily
       };
       candidates.push(group);
       groupsByKey.set(key, candidates);
@@ -57,13 +75,43 @@ export function groupDuplicateAlerts(alerts, windowSeconds = 300) {
   }
 
   return groups
-    .map(group => ({
-      id: group.id,
-      events: [...group.events].sort(
+    .map(group => {
+      const events = [...group.events].sort(
         (left, right) => new Date(right.time) - new Date(left.time)
-      ),
-      alert: group.events[group.events.length - 1]
-    }))
+      );
+      const groupedDetections = new Map();
+      for (const event of events) {
+        const eventRuleId = detectionRuleId(event);
+        const techniqueId = alertTechniqueId(event);
+        const attackTool = String(event.attackTool || "").trim() || null;
+        const key = `${eventRuleId ?? event.title ?? ""}|${techniqueId}|${attackTool?.toLowerCase() || ""}`;
+        if (!groupedDetections.has(key)) {
+          groupedDetections.set(key, {
+            alertId: String(event.id),
+            ruleId: eventRuleId,
+            title: event.title || null,
+            mitreTechnique: techniqueId || null,
+            attackTool
+          });
+        }
+      }
+      const groupedTools = [...new Set(
+        events.map(event => String(event.attackTool || "").trim()).filter(Boolean)
+      )];
+      const ruleIds = new Set(
+        events.map(alertRuleId).filter(value => value != null).map(String)
+      );
+      return {
+        id: group.id,
+        events,
+        alert: group.events[group.events.length - 1],
+        groupedAlertIds: events.map(event => String(event.id)),
+        groupedDetections: [...groupedDetections.values()],
+        groupedTools,
+        techniqueFamily: group.techniqueFamily || null,
+        groupedByTechnique: Boolean(group.techniqueFamily && ruleIds.size > 1)
+      };
+    })
     .sort((left, right) => new Date(right.alert.time) - new Date(left.alert.time));
 }
 

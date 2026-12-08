@@ -375,6 +375,72 @@ def submit_feedback(
         return _serialize_feedback(record)
 
 
+def _serialize_tool_attribution_report(entry: AuditLog) -> dict[str, Any] | None:
+    payload = entry.payload or {}
+    reported_tool = str(payload.get("reported_tool") or "").strip()
+    if not reported_tool:
+        return None
+    return {
+        "reported_tool": reported_tool,
+        "source": "user_reported",
+        "confidence": "unverified",
+        "reported_by": entry.actor_username or entry.user,
+        "reported_at": entry.timestamp.isoformat(),
+    }
+
+
+def get_reported_tool_attributions(
+    alert_ids: list[int | str],
+) -> dict[str, dict[str, Any]]:
+    entity_ids = {str(alert_id) for alert_id in alert_ids}
+    if not entity_ids:
+        return {}
+
+    stmt = (
+        select(AuditLog)
+        .where(
+            AuditLog.entity_type == "alert",
+            AuditLog.entity_id.in_(entity_ids),
+            AuditLog.action == "analyst_tool_attribution_reported",
+        )
+        .order_by(AuditLog.id.desc())
+    )
+    reports: dict[str, dict[str, Any]] = {}
+    with database.SessionLocal() as session:
+        for entry in session.scalars(stmt):
+            if entry.entity_id in reports:
+                continue
+            report = _serialize_tool_attribution_report(entry)
+            if report:
+                reports[entry.entity_id] = report
+    return reports
+
+
+def report_tool_attribution(
+    alert_id: int,
+    reported_tool: str,
+    actor: dict[str, Any],
+) -> dict[str, Any] | None:
+    with database.SessionLocal() as session:
+        alert = session.get(DetectionAlert, alert_id)
+        if alert is None:
+            return None
+        if alert.synthetic:
+            raise ValueError("tool attribution reports cannot be submitted for synthetic alerts")
+
+        database._record_audit(
+            session,
+            "alert",
+            str(alert.id),
+            "analyst_tool_attribution_reported",
+            actor,
+            {"reported_tool": reported_tool},
+        )
+        session.commit()
+
+    return get_reported_tool_attributions([alert_id]).get(str(alert_id))
+
+
 def get_feedback_for_alert(alert_id: int) -> dict[str, Any] | None:
     with database.SessionLocal() as session:
         record = session.scalar(
@@ -1685,20 +1751,11 @@ def get_source_health_events(
     *,
     limit: int = 10_000,
 ) -> tuple[list[dict[str, Any]], int]:
-    normalized_event = IngestedEvent.normalized_event
-    channel = func.coalesce(
-        normalized_event["channel"].as_string(),
-        normalized_event["fields"]["Channel"].as_string(),
-    )
-    event_id = func.coalesce(
-        normalized_event["event_id"].as_string(),
-        normalized_event["fields"]["EventID"].as_string(),
-    )
     with database.SessionLocal() as session:
         total = session.scalar(
             select(func.count(IngestedEvent.id)).where(
                 IngestedEvent.received_at >= since,
-                IngestedEvent.normalized_event["synthetic"].as_boolean().is_not(True),
+                IngestedEvent.synthetic.is_(False),
             )
         ) or 0
         rows = session.execute(
@@ -1707,19 +1764,21 @@ def get_source_health_events(
                 IngestedEvent.source_type,
                 IngestedEvent.hostname,
                 IngestedEvent.event_time,
-                channel,
-                event_id,
-                normalized_event["log"].as_string(),
+                IngestedEvent.event_id,
+                IngestedEvent.normalized_event,
             )
             .where(
                 IngestedEvent.received_at >= since,
-                IngestedEvent.normalized_event["synthetic"].as_boolean().is_not(True),
+                IngestedEvent.synthetic.is_(False),
             )
             .order_by(IngestedEvent.received_at.desc(), IngestedEvent.id.desc())
             .limit(limit)
         ).all()
     events = []
-    for received_at, source_type, hostname, event_time, channel, event_id, log in rows:
+    for received_at, source_type, hostname, event_time, event_id, normalized in rows:
+        normalized = normalized if isinstance(normalized, dict) else {}
+        fields = normalized.get("fields")
+        fields = fields if isinstance(fields, dict) else {}
         events.append({
             "received_at": received_at,
             "source_type": source_type,
@@ -1727,9 +1786,11 @@ def get_source_health_events(
             "event": {
                 "hostname": hostname,
                 "event_time": event_time,
-                "channel": channel,
+                "channel": normalized.get("channel")
+                if normalized.get("channel") is not None
+                else fields.get("Channel"),
                 "event_id": event_id,
-                "log": log,
+                "log": normalized.get("log"),
             },
         })
     return events, int(total)

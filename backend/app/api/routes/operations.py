@@ -40,6 +40,18 @@ class FeedbackRequest(BaseModel):
         return normalized
 
 
+class ToolAttributionReportRequest(BaseModel):
+    reported_tool: str = Field(min_length=2, max_length=100)
+
+    @field_validator("reported_tool")
+    @classmethod
+    def normalize_reported_tool(cls, value: str) -> str:
+        normalized = value.strip()
+        if len(normalized) < 2 or any(ord(char) < 32 for char in normalized):
+            raise ValueError("reported_tool must contain at least two printable characters")
+        return normalized
+
+
 class FeedbackReviewRequest(BaseModel):
     review_note: str = Field(min_length=10, max_length=2000)
 
@@ -807,6 +819,25 @@ def submit_detection_feedback(
     if record is None:
         raise HTTPException(status_code=404, detail="alert not found")
     return record
+
+
+@router.post("/alerts/{alert_id}/tool-attribution", status_code=201)
+def report_alert_tool_attribution(
+    alert_id: int,
+    body: ToolAttributionReportRequest,
+    actor: dict[str, Any] = Depends(require_analyst),
+):
+    try:
+        report = operations_repository.report_tool_attribution(
+            alert_id,
+            body.reported_tool,
+            actor,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if report is None:
+        raise HTTPException(status_code=404, detail="alert not found")
+    return report
 
 
 @router.put("/feedback/{feedback_id}/review")

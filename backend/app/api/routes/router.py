@@ -1,5 +1,5 @@
 """HTTP API endpoints."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Literal, Optional
 
@@ -19,6 +19,14 @@ from ...services.mitre_coverage import get_mitre_coverage
 from ...services.detectability_test import run_synthetic_rule_check
 from ...services.pipeline_validation import run_pipeline_validation
 from ...services.correlation_engine import correlation_engine
+from ...services.telemetry_correlation import (
+    CORRELATION_COVERAGE_ALERT_LIMIT,
+    CORRELATION_COVERAGE_EVENT_LIMIT,
+    build_correlation_coverage,
+    correlate_web_alert,
+    correlation_query,
+    matching_process_guids,
+)
 from ...services.metrics import record_ingest
 from ...rules.sigma_loader import normalized_field_name
 from .dashboard import router as dashboard_router
@@ -578,7 +586,7 @@ def list_alerts(
             status_code=422,
             detail="since must be earlier than or equal to until",
         )
-    return database.get_alerts(
+    alerts = database.get_alerts(
         min_level,
         agent_id,
         limit,
@@ -593,6 +601,18 @@ def list_alerts(
         until=until,
         include_synthetic=include_synthetic,
     )
+    reports = operations_repository.get_reported_tool_attributions(
+        [alert["id"] for alert in alerts]
+    )
+    return [
+        {
+            **alert,
+            "reportedToolAttribution": reports[str(alert["id"])],
+        }
+        if str(alert["id"]) in reports
+        else alert
+        for alert in alerts
+    ]
 
 
 @router.get("/detection/agents", dependencies=[Depends(require_analyst)])
@@ -607,6 +627,63 @@ def get_detection_alert(alert_id: str):
     if alert is None:
         raise HTTPException(status_code=404, detail="Detection alert not found")
     return alert
+
+
+@router.get(
+    "/detection/alerts/{alert_id}/process-correlation",
+    dependencies=[Depends(require_analyst)],
+)
+def get_alert_process_correlation(alert_id: str):
+    """Correlate a web alert with same-endpoint Sysmon network/process telemetry."""
+    alert = database.get_alert(alert_id)
+    if alert is None:
+        raise HTTPException(status_code=404, detail="Detection alert not found")
+
+    query = correlation_query(alert)
+    if query is None:
+        return correlate_web_alert(alert, [])
+
+    network_records = database.get_ingested_events_in_window(
+        agent_id=query["agent_id"],
+        hostname=query["hostname"],
+        start_time=query["start_time"],
+        end_time=query["end_time"],
+    )
+    process_guids = matching_process_guids(alert, network_records)
+    process_records = database.get_process_creation_events_by_guid(
+        agent_id=query["agent_id"],
+        hostname=query["hostname"],
+        process_guids=process_guids,
+        start_time=query["process_start_time"],
+        end_time=query["end_time"],
+    )
+    return correlate_web_alert(alert, network_records, process_records)
+
+
+@router.get(
+    "/detection/correlation-coverage",
+    dependencies=[Depends(require_analyst)],
+)
+def detection_correlation_coverage():
+    """Summarize recent per-endpoint Sysmon availability and web-alert matches."""
+    generated_at = datetime.now(timezone.utc)
+    start_time = generated_at - timedelta(hours=24)
+    events = database.get_recent_correlation_coverage_events(
+        start_time=start_time,
+        limit=CORRELATION_COVERAGE_EVENT_LIMIT,
+    )
+    alerts = database.get_alerts(
+        limit=CORRELATION_COVERAGE_ALERT_LIMIT,
+        since=start_time,
+    )
+    return build_correlation_coverage(
+        database.get_agents(),
+        events,
+        alerts,
+        generated_at=generated_at.isoformat(),
+        event_limit=CORRELATION_COVERAGE_EVENT_LIMIT,
+        alert_limit=CORRELATION_COVERAGE_ALERT_LIMIT,
+    )
 
 
 @router.get("/detection/coverage", dependencies=[Depends(require_analyst)])

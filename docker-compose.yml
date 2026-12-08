@@ -264,64 +264,6 @@ services:
     volumes:
       - ./collector/fluent-bit-validation.yaml:/fluent-bit/etc/fluent-bit-validation.yaml:ro
       - fluentbitvalidationstorage:/var/lib/fluent-bit
-
-
-  # Optional log-management UI / pipeline layer (profile: logmgmt).
-  # Graylog provides search, parsing pipelines, retention, and RBAC on top of logs.
-  # This is a local-lab scaffold: set strong secrets before any non-lab use.
-  mongo:
-    image: mongo:7.0
-    profiles: ["logmgmt"]
-    restart: unless-stopped
-    volumes:
-      - mongodata:/data/db
-
-  graylog:
-    image: graylog/graylog:5.2
-    profiles: ["logmgmt"]
-    restart: unless-stopped
-    depends_on:
-      mongo:
-        condition: service_started
-      opensearch:
-        condition: service_started
-    entrypoint: /usr/bin/tini -- wait-for-it opensearch:9200 -- /docker-entrypoint.sh
-    environment:
-      GRAYLOG_NODE_ID_FILE: /usr/share/graylog/data/config/node-id
-      GRAYLOG_PASSWORD_SECRET: "${GRAYLOG_PASSWORD_SECRET:?Set GRAYLOG_PASSWORD_SECRET for Graylog}"
-      GRAYLOG_ROOT_PASSWORD_SHA2: "${GRAYLOG_ROOT_PASSWORD_SHA2:?Set GRAYLOG_ROOT_PASSWORD_SHA2 for Graylog}"
-      GRAYLOG_HTTP_BIND_ADDRESS: 0.0.0.0:9000
-      GRAYLOG_HTTP_EXTERNAL_URI: "${GRAYLOG_HTTP_EXTERNAL_URI:-http://localhost:9000/}"
-      GRAYLOG_ELASTICSEARCH_HOSTS: http://opensearch:9200
-      GRAYLOG_MONGODB_URI: mongodb://mongo:27017/graylog
-      GRAYLOG_MESSAGE_JOURNAL_MAX_SIZE: 1gb
-    ports:
-      - "127.0.0.1:${GRAYLOG_PORT:-9000}:9000"
-      - "127.0.0.1:${GRAYLOG_GELF_TCP_PORT:-12201}:12201"
-      - "127.0.0.1:${GRAYLOG_GELF_TCP_PORT:-12201}:12201/udp"
-      - "127.0.0.1:${GRAYLOG_SYSLOG_TCP_PORT:-1514}:1514"
-    volumes:
-      - graylogdata:/usr/share/graylog/data
-
-  # Optional DFIR / endpoint hunting server (profile: dfir).
-  # Velociraptor complements CyberCore: CyberCore detects, Velociraptor collects evidence.
-  # Deploy Velociraptor clients to endpoints separately; this container is the server/UI.
-  velociraptor:
-    image: wlambert/velociraptor
-    profiles: ["dfir"]
-    restart: unless-stopped
-    environment:
-      VELOX_USER: "${VELOX_USER:?Set VELOX_USER for Velociraptor}"
-      VELOX_PASSWORD: "${VELOX_PASSWORD:?Set VELOX_PASSWORD for Velociraptor}"
-      VELOX_ROLE: administrator
-      VELOX_SERVER_URL: "${VELOX_SERVER_URL:-https://192.168.4.1:8889/}"
-      VELOX_FRONTEND_HOSTNAME: "${VELOX_FRONTEND_HOSTNAME:-192.168.4.1}"
-    ports:
-      - "127.0.0.1:${VELOX_GUI_PORT:-8889}:8889"
-      - "${API_BIND_ADDRESS:-127.0.0.1}:${VELOX_FRONTEND_PORT:-8000}:8000"
-    volumes:
-      - velociratordata:/velociraptor
-
 volumes:
   pgdata:
   redisdata:
@@ -331,6 +273,3 @@ volumes:
   seaweeddata:
   fluentbitstorage:
   fluentbitvalidationstorage:
-  mongodata:
-  graylogdata:
-  velociratordata:

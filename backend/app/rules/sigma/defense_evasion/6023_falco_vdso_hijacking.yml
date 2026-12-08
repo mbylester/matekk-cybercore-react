@@ -1,0 +1,44 @@
+title: Falco eBPF VDSO Memory Hijacking Detected
+id: 60230000-0000-4000-8000-000000006023
+rule_id: 6023
+description: Detects VDSO memory mapping modification or injection via Falco eBPF syscall telemetry (T1055.014).
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1055/014/
+falsepositives:
+- Authorized low-level kernel/runtime debugger sessions.
+tags:
+- attack.t1055.014
+level: critical
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_falco:
+    log|contains: FALCO_EDR
+  selection_vdso:
+    log|contains:
+    - FALCO_VDSO_HIJACK
+    - vdso_write=true
+  condition: selection_falco and selection_vdso
+mitre:
+  id: T1055.014
+  name: VDSO Hijacking
+required_fields:
+- log
+severity_rationale:
+- 'VDSO Hijacking (T1055.014) redirects user-mode syscall execution in memory without touching disk.'
+benign_explanations:
+- Kernel debugging or specialized profiler instrumentation.
+tuning:
+- Exclude approved diagnostic/profiler binaries.
+known_evasions:
+- Direct kernel-mode rootkit hooks outside eBPF tracepoints.
+test_events:
+  positive: phase3.6023.positive
+  negative: phase3.6023.negative
+confidence_rationale: 'High precision on Falco eBPF VDSO memory write detections.'

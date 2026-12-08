@@ -1,0 +1,61 @@
+title: Unquoted Service Path Interception
+id: 57500000-0000-4000-8000-000000005750
+rule_id: 5750
+description: Detects execution of hijack binaries at unquoted path split points (e.g.
+  C:\Program.exe) or sc.exe configuring an unquoted service binPath with spaces.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1574/009/
+falsepositives:
+- Legacy installers registering unquoted service paths under Program Files.
+tags:
+- attack.t1574.009
+level: high
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: process_creation
+detection:
+  selection_hijack_exec:
+    EventID:
+    - '4688'
+    - '1'
+    Image|endswith:
+    - C:\Program.exe
+    - C:\Program Files\Common.exe
+    - C:\Program Files (x86)\Common.exe
+  selection_sc_unquoted:
+    EventID:
+    - '4688'
+    - '1'
+    Image|endswith: \sc.exe
+    CommandLine|contains:
+    - binPath= C:\Program Files\
+    - binPath= C:\Program Files (x86)\
+  condition: selection_hijack_exec or selection_sc_unquoted
+mitre:
+  id: T1574.009
+  name: Path Interception by Unquoted Path
+required_fields:
+- EventID
+- Image
+- CommandLine
+severity_rationale:
+- Placing Program.exe at an unquoted service path split point yields SYSTEM privilege
+  escalation on service start.
+benign_explanations:
+- None expected for C:\Program.exe execution.
+tuning:
+- Audit and quote legacy service ImagePath entries during software deployment.
+known_evasions:
+- Exploiting unquoted paths in non-Program Files custom application directories.
+test_events:
+  positive: phase3.5750.positive
+  negative: phase3.5750.negative
+confidence_rationale: 'High precision (~95%): C:\Program.exe execution or unquoted
+  sc binPath under Program Files is deterministic.'

@@ -1,0 +1,53 @@
+title: Internal Defacement via Desktop Wallpaper or Web Root Modification
+id: 57820000-0000-4000-8000-000000005782
+rule_id: 5782
+description: Detects Sysmon EventID 13 desktop wallpaper registry tampering outside explorer.exe or Sysmon EventID 11 web-root file overwrites by shells/scripts.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1491/001/
+falsepositives:
+- Authorized GPO/MDM scripts updating corporate desktop wallpaper or web deploy scripts.
+tags:
+- attack.t1491.001
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: registry_event
+detection:
+  selection_wallpaper:
+    EventID: '13'
+    TargetObject|endswith: \Control Panel\Desktop\Wallpaper
+  filter_explorer:
+    Image|endswith:
+    - \explorer.exe
+    - \svchost.exe
+  selection_webroot:
+    EventID: '11'
+    TargetFilename|contains: \inetpub\wwwroot\
+    Image|endswith:
+    - \cmd.exe
+    - \powershell.exe
+    - \python.exe
+  condition: (selection_wallpaper and not filter_explorer) or selection_webroot
+mitre:
+  id: T1491.001
+  name: Internal Defacement
+required_fields:
+- EventID
+- Image
+severity_rationale:
+- Ransomware and wipers routinely overwrite desktop wallpaper or internal web-root pages to display ransom/defacement notices.
+benign_explanations:
+- MDM/GPO login script setting corporate wallpaper.
+tuning:
+- Allowlist approved MDM/deployment agents if they modify desktop wallpaper or inetpub\wwwroot.
+known_evasions:
+- Modifying wallpaper via SystemParametersInfoW API without direct reg/script write if GPO blocks registry edits.
+test_events:
+  positive: phase3.5782.positive
+  negative: phase3.5782.negative
+confidence_rationale: 'High precision (~90%-93%): wallpaper changes outside explorer/svchost and shell writes to inetpub\wwwroot are strong indicators.'

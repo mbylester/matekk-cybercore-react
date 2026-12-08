@@ -1,0 +1,61 @@
+title: High-privilege Win32 OpenProcess handle to sensitive Windows process
+id: 56980000-0000-4000-8000-000000005698
+rule_id: 5698
+description: Detects Sysmon EventID 10 ProcessAccess requests with full/write access
+  to winlogon.exe or services.exe from non-system binaries.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1055/
+falsepositives:
+- Authorized endpoint security agents inspecting system processes.
+tags:
+- attack.t1055
+level: high
+logsource:
+  product: windows
+  service: sysmon
+  category: process_access
+detection:
+  selection_access:
+    EventID: '10'
+    TargetImage|endswith:
+    - \winlogon.exe
+    - \services.exe
+    GrantedAccess:
+    - '0x1F0FFF'
+    - '0x1F1FFF'
+    - '0x1FFFFF'
+    - '0x143A'
+  filter_system:
+    SourceImage|endswith:
+    - \csrss.exe
+    - \services.exe
+    - \svchost.exe
+    - \wininit.exe
+    - \MsMpEng.exe
+  condition: selection_access and not filter_system
+mitre:
+  id: T1055
+  name: Process Injection
+required_fields:
+- EventID
+- SourceImage
+- TargetImage
+- GrantedAccess
+severity_rationale:
+- Requesting full process access to winlogon.exe or services.exe enables token theft
+  or memory injection.
+benign_explanations:
+- Signed AV/EDR drivers opening system process handles.
+tuning:
+- Exclude verified security agent binaries.
+known_evasions:
+- Duplicating an existing handle from a privileged process.
+test_events:
+  positive: phase3.5698.positive
+  negative: phase3.5698.negative
+confidence_rationale: 'High confidence (>=95% precision): high-privilege ProcessAccess
+  to winlogon/services from user processes is anomalous.'

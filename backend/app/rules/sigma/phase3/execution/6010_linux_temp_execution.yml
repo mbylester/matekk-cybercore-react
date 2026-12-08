@@ -1,0 +1,40 @@
+title: Linux executable launched from temporary storage
+id: 67705a98-9383-4f08-a2f5-944d0cfc0359
+rule_id: 6010
+description: Detects execution of files from common temporary or shared-memory directories.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1204/002/
+falsepositives:
+  - Installers and temporary build jobs may execute files from temporary directories.
+tags:
+  - attack.t1204.002
+level: high
+logsource:
+  product: linux
+  service: auditd
+  category: audit
+detection:
+  selection:
+    log|re: 'type=SYSCALL.*exe="(/tmp/|/var/tmp/|/dev/shm/)'
+  condition: selection
+mitre:
+  id: T1204.002
+  name: Malicious File
+required_fields:
+  - log
+severity_rationale:
+  - Executing from writable temporary storage is unusual and may indicate user-executed payloads.
+benign_explanations:
+  - Installers, test frameworks, and build tools may use temporary executable paths.
+tuning:
+  - Correlate the executable path with its creator, user, and file-write audit records.
+known_evasions:
+  - This does not detect execution from other writable locations or verify user intent.
+test_events:
+  positive: phase3.6010.positive
+  negative: phase3.6010.negative
+confidence_rationale: 'Low confidence: the path is suspicious but can be used legitimately by installers and build tools.'

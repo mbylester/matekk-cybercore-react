@@ -1,0 +1,46 @@
+title: AWS CloudTrail Logging Disabled or Tampered
+id: 59150000-0000-4000-8000-000000005915
+rule_id: 5915
+description: Detects AWS CloudTrail StopLogging, DeleteTrail, or UpdateTrail events indicating defense evasion by blinding cloud audit telemetry.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1562/008/
+falsepositives:
+- Planned CloudTrail decommissioning during account teardown.
+tags:
+- attack.t1562.008
+level: critical
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_ct:
+    log|contains: cloudtrail.amazonaws.com
+  selection_tamper:
+    log|contains:
+    - StopLogging
+    - DeleteTrail
+    - UpdateTrail
+    - PutEventSelectors
+  condition: selection_ct and selection_tamper
+mitre:
+  id: T1562.008
+  name: Disable or Modify Cloud Logs
+required_fields:
+- log
+severity_rationale:
+- Disabling or deleting CloudTrail trails blinds cloud incident response and precedes privileged persistence or data exfiltration.
+benign_explanations:
+- Scheduled Terraform infrastructure teardown.
+tuning:
+- Exclude approved IaC deployment roles during scheduled change windows.
+known_evasions:
+- Operating in an unmonitored AWS region if the trail is single-region only.
+test_events:
+  positive: phase3.5915.positive
+  negative: phase3.5915.negative
+confidence_rationale: 'High precision: StopLogging and DeleteTrail on CloudTrail are deterministic defense-evasion signals.'

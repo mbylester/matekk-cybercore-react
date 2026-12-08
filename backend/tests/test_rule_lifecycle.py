@@ -7,6 +7,7 @@ from app.rules.rule_lifecycle import default_enabled, rule_status, rule_statuses
 
 def test_rule_lifecycle_defaults_are_environment_aware():
     statuses = rule_statuses()
+    assert {6196, 6201, 6202, 6203} <= set(statuses)
     experimental = next(rule_id for rule_id, status in statuses.items() if status == "experimental")
     testing = next(rule_id for rule_id, status in statuses.items() if status == "testing")
     stable = next(rule_id for rule_id, status in statuses.items() if status == "stable")

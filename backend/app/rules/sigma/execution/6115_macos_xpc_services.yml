@@ -1,0 +1,45 @@
+title: macOS XPC Service Abuse
+id: 61150000-0000-4000-8000-000000006115
+rule_id: 6115
+description: Detects macOS XPC Services (T1559.003) from Unified Logs and 
+  persistence path monitoring.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1559/003/
+falsepositives:
+- Authorized MDM software deployment or macOS system updates.
+tags:
+- attack.t1559.003
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: MACOS_AUDIT_ALERT
+  selection_ind:
+    log|contains: xpc_service_abuse=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1559.003
+  name: XPC Services
+required_fields:
+- log
+severity_rationale:
+- XPC Services (T1559.003) indicates suspicious macOS execution, persistence, or
+  credential access.
+benign_explanations:
+- Signed MDM installer or developer Xcode workflow.
+tuning:
+- Exclude signed MDM agent processes and approved developer tools.
+known_evasions:
+- Direct Mach-O syscalls without spawning CLI utilities.
+test_events:
+  positive: phase3.6115.positive
+  negative: phase3.6115.negative
+confidence_rationale: High precision on macOS Unified Log and persistence path 
+  indicators.

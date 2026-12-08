@@ -1014,6 +1014,22 @@ def test_missing_sigma_directory_fails_explicitly(tmp_path):
         load_sigma_rules(tmp_path / "missing")
 
 
+def test_mirrored_sigma_uuid_keeps_newer_canonical_rule(tmp_path):
+    source = (
+        Path(__file__).resolve().parents[1]
+        / "app/rules/sigma/credential_access/6023_linux_password_manager_access.yml"
+    )
+    rule = source.read_text(encoding="utf-8")
+    legacy_path = tmp_path / "phase3" / "6023_legacy_copy.yml"
+    canonical_path = tmp_path / "credential_access" / "6173_canonical_copy.yml"
+    legacy_path.parent.mkdir(parents=True)
+    canonical_path.parent.mkdir(parents=True)
+    legacy_path.write_text(rule, encoding="utf-8")
+    canonical_path.write_text(rule.replace("rule_id: 6023", "rule_id: 6173", 1), encoding="utf-8")
+
+    assert [rule["id"] for rule in load_sigma_rules(tmp_path)] == [6173]
+
+
 def test_field_mapping_pipeline_drives_runtime_normalization():
     event = FimEvent.model_validate(
         normalize_event({
@@ -1036,10 +1052,7 @@ def test_native_producer_metadata_and_fixtures_do_not_impersonate_firewall():
 
     root = Path(__file__).resolve().parents[1]
     yaml = YAML(typ="safe")
-    rules = {}
-    for path in (root / "app/rules/sigma").rglob("*.yml"):
-        rule = yaml.load(path)
-        rules[rule["rule_id"]] = rule
+    rules = {rule["id"]: rule["metadata"] for rule in load_sigma_rules()}
     fixtures = yaml.load(root / "tests/fixtures/phase3_events.yml")["events"]
 
     ndr_ids = {

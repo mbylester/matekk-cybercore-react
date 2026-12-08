@@ -1,12 +1,12 @@
 """Sliding-window authentication-failure rate limiter with escalating lockouts.
 
-Only failed authentication (HTTP 401) counts toward the limit, so legitimate
-authenticated traffic is never throttled. Once a client IP exceeds the failure
-threshold inside the window it is locked out (HTTP 429) for a duration that
-doubles on every repeated violation, up to a cap.
+Only failed authentication (HTTP 401) counts toward the limit. Lockouts are
+scoped to the client and credential fingerprint so a bad credential cannot
+block other users sharing the same IP.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import threading
 import time
@@ -119,3 +119,17 @@ def client_identity(request) -> str:
         if forwarded:
             return forwarded
     return request.client.host if request.client else "unknown"
+
+
+def auth_attempt_identity(request) -> str:
+    """Return a client-scoped key without retaining authentication secrets."""
+    client = client_identity(request)
+    credentials = [
+        f"{name}:{request.headers[name]}"
+        for name in ("authorization", "x-api-key", "x-event-read-key", "x-soar-signature")
+        if request.headers.get(name)
+    ]
+    if not credentials:
+        return client
+    fingerprint = hashlib.sha256("\n".join(credentials).encode("utf-8")).hexdigest()
+    return f"{client}:credential:{fingerprint}"

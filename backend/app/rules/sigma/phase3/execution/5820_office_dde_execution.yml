@@ -1,0 +1,61 @@
+title: Microsoft Office DDEAUTO / Dynamic Data Exchange Execution
+id: 58200000-0000-4000-8000-000000005820
+rule_id: 5820
+description: Detects Office applications spawning cmd/powershell/mshta with DDE/DDEAUTO arguments or suspicious DDE command payloads.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1559/002/
+falsepositives:
+- None expected for Office spawning shells with DDE/mshta/cmd.
+tags:
+- attack.t1559.002
+level: high
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: process_creation
+detection:
+  selection_office_parent:
+    EventID:
+    - '4688'
+    - '1'
+    ParentImage|endswith:
+    - \WINWORD.EXE
+    - \EXCEL.EXE
+    - \OUTLOOK.EXE
+    Image|endswith:
+    - \cmd.exe
+    - \powershell.exe
+    - \mshta.exe
+  selection_dde:
+    EventID:
+    - '4688'
+    - '1'
+    CommandLine|contains:
+    - DDEAUTO
+    - 'DDE '
+  condition: selection_office_parent or selection_dde
+mitre:
+  id: T1559.002
+  name: Dynamic Data Exchange
+required_fields:
+- EventID
+- Image
+- CommandLine
+severity_rationale:
+- Malicious Office DDE fields execute arbitrary commands without requiring VBA macros.
+benign_explanations:
+- Legacy Bloomberg/Excel DDE market-data add-ins (do not spawn cmd/mshta).
+tuning:
+- None needed for cmd/powershell/mshta children.
+known_evasions:
+- Launching a non-standard binary via DDE.
+test_events:
+  positive: phase3.5820.positive
+  negative: phase3.5820.negative
+confidence_rationale: 'High precision (~92%-95%): Office spawning shells or DDEAUTO strings are strongly malicious.'

@@ -1,0 +1,45 @@
+title: macOS Mach-O LC_LOAD_DYLIB Injection
+id: 61050000-0000-4000-8000-000000006105
+rule_id: 6105
+description: Detects macOS LC_LOAD_DYLIB Addition (T1546.006) from Unified Logs 
+  and persistence path monitoring.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1546/006/
+falsepositives:
+- Authorized MDM software deployment or macOS system updates.
+tags:
+- attack.t1546.006
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: MACOS_AUDIT_ALERT
+  selection_ind:
+    log|contains: lc_load_dylib_added=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1546.006
+  name: LC_LOAD_DYLIB Addition
+required_fields:
+- log
+severity_rationale:
+- LC_LOAD_DYLIB Addition (T1546.006) indicates suspicious macOS execution, 
+  persistence, or credential access.
+benign_explanations:
+- Signed MDM installer or developer Xcode workflow.
+tuning:
+- Exclude signed MDM agent processes and approved developer tools.
+known_evasions:
+- Direct Mach-O syscalls without spawning CLI utilities.
+test_events:
+  positive: phase3.6105.positive
+  negative: phase3.6105.negative
+confidence_rationale: High precision on macOS Unified Log and persistence path 
+  indicators.

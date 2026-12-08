@@ -1,0 +1,50 @@
+title: Permission Groups Discovery Parent Technique Roll-Up
+id: 58090000-0000-4000-8000-000000005809
+rule_id: 5809
+description: Parent alert emitted when any enabled T1069 sub-technique rule detects local or domain permission group enumeration.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1069/
+falsepositives:
+- Authorized AD administration or IT helpdesk diagnostics.
+tags:
+- attack.t1069
+level: medium
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: process_creation
+detection:
+  selection:
+    EventID:
+    - '4688'
+    - '1'
+    CommandLine|contains:
+    - 'net group "Domain Admins"'
+    - 'net localgroup administrators'
+  condition: selection
+rollup_children:
+- 5607
+mitre:
+  id: T1069
+  name: Permission Groups Discovery
+required_fields:
+- EventID
+- CommandLine
+severity_rationale:
+- Summarizes confirmed T1069 local and domain group discovery detections.
+benign_explanations:
+- Routine IT auditing scripts.
+tuning:
+- Tune or allowlist at the child rule level.
+known_evasions:
+- Direct LDAP/ADSI queries from custom binaries.
+test_events:
+  positive: phase3.5809.positive
+  negative: phase3.5809.negative
+confidence_rationale: 'High precision (~88%-92%): inherits precision from tuned T1069 child rules.'

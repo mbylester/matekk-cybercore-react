@@ -1,0 +1,48 @@
+title: C2 or Exfiltration via Public Web Service APIs (Discord / Telegram / Pastebin)
+id: 59090000-0000-4000-8000-000000005909
+rule_id: 5909
+description: Detects Zeek/Suricata or endpoint log activity contacting Discord webhooks, Telegram Bot API, Pastebin, or raw GitHub dead-drop resolvers.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1102/
+falsepositives:
+- Developer bots or CI webhooks posting to Discord/Telegram.
+tags:
+- attack.t1102
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_web_service:
+    log|contains:
+    - discord.com/api/webhooks
+    - api.telegram.org/bot
+    - pastebin.com/raw
+    - raw.githubusercontent.com
+  selection_discord_host:
+    log|contains: discord.com
+  selection_discord_uri:
+    log|contains: /api/webhooks
+  condition: selection_web_service or (selection_discord_host and selection_discord_uri)
+mitre:
+  id: T1102
+  name: Web Service
+required_fields:
+- log
+severity_rationale:
+- Attackers frequently use Discord webhooks, Telegram bots, and Pastebin as C2 dead-drop resolvers or exfiltration channels to blend into HTTPS traffic.
+benign_explanations:
+- Approved DevOps alert webhooks.
+tuning:
+- Allowlist approved webhook hostnames or CI servers.
+known_evasions:
+- Custom-hosted reverse proxies in front of webhook APIs.
+test_events:
+  positive: phase3.5909.positive
+  negative: phase3.5909.negative
+confidence_rationale: 'High precision: Discord webhook and Telegram Bot API calls from corporate endpoints are rare outside developer/bot hosts.'

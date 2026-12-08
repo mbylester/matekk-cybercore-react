@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 
+from app.api.routes import router as routes
 from app.core import security
 from app.core.rate_limit import AuthRateLimiter, auth_rate_limiter
 from app.main import app
@@ -44,8 +45,12 @@ def test_limiter_window_expiry_and_success_reset():
     assert limiter.record_failure("a") == 0
 
 
-def test_api_returns_429_after_repeated_invalid_api_keys(monkeypatch):
+def test_invalid_api_key_lockout_does_not_block_a_different_credential(monkeypatch):
     monkeypatch.setattr(security, "API_KEY", "correct-test-key")
+    monkeypatch.setattr(routes.rule_repository, "get_states", lambda _environment: {})
+    monkeypatch.setattr(
+        routes.rule_repository, "lifecycle_state", lambda _rule_id, _environment: {}
+    )
     auth_rate_limiter.reset()
     client = TestClient(app)
     try:
@@ -55,9 +60,12 @@ def test_api_returns_429_after_repeated_invalid_api_keys(monkeypatch):
             for _ in range(limit)
         ]
         assert bad == [401] * limit
-        # Locked out now: even the correct key is rejected before auth runs.
-        locked = client.get(
+        valid = client.get(
             "/api/detection/rules/state", headers={"X-API-Key": "correct-test-key"}
+        )
+        assert valid.status_code == 200
+        locked = client.get(
+            "/api/detection/rules/state", headers={"X-API-Key": "wrong"}
         )
         assert locked.status_code == 429
         assert int(locked.headers["Retry-After"]) >= 1

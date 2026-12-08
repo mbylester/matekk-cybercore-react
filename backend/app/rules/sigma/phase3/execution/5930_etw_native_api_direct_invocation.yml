@@ -1,0 +1,45 @@
+title: ETW or SilkETW Direct Native Win32/NTAPI Invocation
+id: 59300000-0000-4000-8000-000000005930
+rule_id: 5930
+description: Detects SilkETW / ETW-TI telemetry for direct Native NTAPI memory/process calls (NtAllocateVirtualMemory, NtCreateThreadEx, ZwWriteVirtualMemory) from user-mode binaries.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1106/
+falsepositives:
+- Legitimate debuggers, JIT compilers, or security instrumentation tools.
+tags:
+- attack.t1106
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_etw:
+    log|contains:
+    - NtAllocateVirtualMemory
+    - NtCreateThreadEx
+    - ZwWriteVirtualMemory
+    - NtProtectVirtualMemory
+    - NativeAPI_DirectSyscall
+  condition: selection_etw
+mitre:
+  id: T1106
+  name: Native API
+required_fields:
+- log
+severity_rationale:
+- Direct NTAPI and syscall invocations bypass user-mode Win32 API hooks to allocate executable memory or inject threads.
+benign_explanations:
+- Developer debuggers or .NET/browser JIT engines if unexcluded.
+tuning:
+- Exclude browser/IDE processes in SilkETW filter config.
+known_evasions:
+- Indirect syscalls jumping into ntdll.dll gadgets with spoofed call stacks.
+test_events:
+  positive: phase3.5930.positive
+  negative: phase3.5930.negative
+confidence_rationale: 'High precision: ETW-TI / SilkETW direct NTAPI injection markers are high-signal.'

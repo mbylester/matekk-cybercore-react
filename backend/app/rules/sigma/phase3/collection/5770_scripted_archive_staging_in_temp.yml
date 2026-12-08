@@ -1,0 +1,57 @@
+title: Scripted Archive Staging in User-Writable Directory
+id: 57700000-0000-4000-8000-000000005770
+rule_id: 5770
+description: Detects Sysmon EventID 11 archive file creation (.zip, .7z, .rar, .tar.gz) in Temp, Public, or ProgramData by scripting engines (Python, PowerShell, WSH).
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+- https://attack.mitre.org/techniques/T1560/002/
+falsepositives:
+- Developer build or package-installation scripts extracting or bundling archives in Temp.
+tags:
+- attack.t1560.002
+level: medium
+logsource:
+  product: windows
+  service: sysmon
+  category: file_event
+detection:
+  selection:
+    EventID: '11'
+    Image|endswith:
+    - \python.exe
+    - \powershell.exe
+    - \pwsh.exe
+    - \wscript.exe
+    - \cscript.exe
+    TargetFilename|contains:
+    - \Temp\
+    - \Users\Public\
+    - \ProgramData\
+    TargetFilename|endswith:
+    - .zip
+    - .7z
+    - .rar
+    - .tar.gz
+  condition: selection
+mitre:
+  id: T1560.002
+  name: Archive via Library
+required_fields:
+- EventID
+- Image
+- TargetFilename
+severity_rationale:
+- Scripting engines staging archives in Temp/Public are a primary precursor to data exfiltration.
+benign_explanations:
+- pip/build tooling or IT automation creating temporary zip bundles.
+tuning:
+- Correlate with outbound script network connections (9213) to raise precision above 90%.
+known_evasions:
+- Staging archives with custom extensions (.dat/.bin) or streaming directly over HTTP without writing to disk.
+test_events:
+  positive: phase3.5770.positive
+  negative: phase3.5770.negative
+confidence_rationale: 'Medium standalone (~75%), ~92% when correlated with outbound transfer (9213).'

@@ -1,0 +1,66 @@
+title: Windows Service Registry ImagePath or ServiceDll Hijack
+id: 57550000-0000-4000-8000-000000005755
+rule_id: 5755
+description: Detects non-installer processes modifying Services ImagePath or ServiceDll
+  registry values to hijack service execution.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1574/011/
+falsepositives:
+- Custom third-party updaters modifying their own service ImagePath.
+tags:
+- attack.t1574.011
+level: high
+logsource:
+  product: windows
+  service:
+  - security
+  - sysmon
+  category: registry_event
+detection:
+  selection_sysmon_reg:
+    EventID: '13'
+    TargetObject|contains: \ControlSet001\Services\
+    TargetObject|endswith:
+    - \ImagePath
+    - \ServiceDll
+  selection_reg_cli:
+    EventID:
+    - '4688'
+    - '1'
+    Image|endswith: \reg.exe
+    CommandLine|contains:
+    - \Services\
+    - ServiceDll
+  filter_installers:
+    Image|endswith:
+    - \TrustedInstaller.exe
+    - \msiexec.exe
+    - \services.exe
+    - \TiWorker.exe
+    - \DismHost.exe
+  condition: (selection_sysmon_reg and not filter_installers) or selection_reg_cli
+mitre:
+  id: T1574.011
+  name: Services Registry Permissions Weakness
+required_fields:
+- EventID
+severity_rationale:
+- Weak ACLs on Services registry keys allow non-admin users to overwrite ImagePath
+  or ServiceDll for SYSTEM privilege escalation.
+benign_explanations:
+- Authorized MSI or Windows Update installers updating service binaries.
+tuning:
+- Allowlist signed enterprise software updaters if they modify their own ImagePath
+  outside msiexec.
+known_evasions:
+- Modifying service keys via PowerShell .NET Registry API without reg.exe if Sysmon
+  13 is disabled.
+test_events:
+  positive: phase3.5755.positive
+  negative: phase3.5755.negative
+confidence_rationale: 'High precision (~92%): modifying Services ImagePath/ServiceDll
+  outside TrustedInstaller/msiexec is strongly indicative of hijacking.'

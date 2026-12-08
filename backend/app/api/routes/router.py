@@ -11,7 +11,6 @@ from pydantic import BaseModel, Field, ValidationError, field_validator, model_v
 from sqlalchemy.exc import DBAPIError
 
 from ...repositories import database, operations_repository, rule_repository
-from ...rules.rule import CORRELATION, PARENT_ROLLUPS, RULES
 from ...services.detection_engine import THREAT_INTEL_RULE, analyze, Batch
 from ...core.security import require_event_read_key, require_key
 from ...core.oidc import require_admin, require_analyst
@@ -58,20 +57,6 @@ router.include_router(reports_router)
 
 FLUENT_BIT_MAX_RECORDS = 5000
 INGESTION_BATCH_SIZE = 500
-CUSTOM_CORRELATION_RULES = [
-    {
-        "id": rule["id"],
-        "desc": rule["title"],
-        "source": "correlation",
-        "platform": None,
-        "metadata": {
-            "description": rule["description"],
-            "mitre": rule["mitre"],
-            "status": "experimental",
-        },
-    }
-    for rule in correlation_engine.rules
-]
 QUEUE_FULL_THRESHOLD_MULTIPLIER = 4
 
 
@@ -323,7 +308,7 @@ def list_detection_rule_state(environment: str | None = None):
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     states = rule_repository.get_states(selected)
-    rules = [*RULES, *PARENT_ROLLUPS, *CORRELATION.values(), *CUSTOM_CORRELATION_RULES, THREAT_INTEL_RULE]
+    rules = mitre_heatmap._all_rules()
     response = []
     for rule in rules:
         rule_id = int(rule["id"])
@@ -364,13 +349,7 @@ def update_detection_rule_state(
 ):
     rules = {
         int(rule["id"]): rule
-        for rule in [
-            *RULES,
-            *PARENT_ROLLUPS,
-            *CORRELATION.values(),
-            *CUSTOM_CORRELATION_RULES,
-            THREAT_INTEL_RULE,
-        ]
+        for rule in mitre_heatmap._all_rules()
     }
     if rule_id not in rules:
         raise HTTPException(status_code=404, detail="rule not found")
@@ -442,13 +421,7 @@ def list_detection_rule_state_history(
 ):
     known_rule_ids = {
         int(rule["id"])
-        for rule in [
-            *RULES,
-            *PARENT_ROLLUPS,
-            *CORRELATION.values(),
-            *CUSTOM_CORRELATION_RULES,
-            THREAT_INTEL_RULE,
-        ]
+        for rule in mitre_heatmap._all_rules()
     }
     if rule_id not in known_rule_ids:
         raise HTTPException(status_code=404, detail="rule not found")

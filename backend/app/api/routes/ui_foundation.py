@@ -20,11 +20,9 @@ from ...core.identity_directory import (
 )
 from ...core.oidc import require_admin, require_analyst
 from ...repositories import database, rule_repository
-from ...rules.rule import CORRELATION, PARENT_ROLLUPS, RULES
 from ...services import collector_management
-from ...services.detection_engine import THREAT_INTEL_RULE
 from ...services.search_query import SearchRequest, execute_search, normalize_saved_query
-from .router import CUSTOM_CORRELATION_RULES, list_detection_rule_state
+from .router import list_detection_rule_state
 
 router = APIRouter(dependencies=[Depends(require_analyst)])
 logger = logging.getLogger(__name__)
@@ -321,27 +319,7 @@ def restart_collector(actor: dict[str, Any] = Depends(_collector_admin)):
 @router.get("/detection/rules")
 def list_detection_rules(environment: str = Query(default="dev", pattern="^(dev|test|prod)$")):
     selected = rule_repository.normalize_environment(environment)
-    states = rule_repository.get_states(selected)
-    rules = [
-        *RULES,
-        *PARENT_ROLLUPS,
-        *CORRELATION.values(),
-        *CUSTOM_CORRELATION_RULES,
-        THREAT_INTEL_RULE,
-    ]
-    return [
-        {
-            "rule_id": rule["id"],
-            "title": rule.get("desc") or rule.get("title"),
-            "source": rule.get("source"),
-            "platform": rule.get("platform"),
-            **rule_repository.lifecycle_state(rule["id"], selected),
-            "tuning": states.get(str(rule["id"]), {}).get("tuning", {}),
-            "environment": selected,
-            "metadata": rule.get("metadata", {}),
-        }
-        for rule in rules
-    ]
+    return list_detection_rule_state(selected)
 
 
 @router.get("/hosts/{hostname}/graphs")

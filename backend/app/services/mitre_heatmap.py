@@ -109,23 +109,7 @@ def _source_category(rule: dict[str, Any]) -> str:
 
 
 def _all_rules() -> list[dict[str, Any]]:
-    heartbeat_rule = {
-        "id": int(_HEARTBEAT_RULE["id"]),
-        "desc": _HEARTBEAT_RULE["title"],
-        "title": _HEARTBEAT_RULE["title"],
-        "source": "correlation",
-        "platform": None,
-        "mitre": list(_HEARTBEAT_RULE["mitre"]),
-        "metadata": {
-            "runtime_type": "heartbeat",
-            "source_id": "hardcoded-correlation-9215",
-        },
-    }
-    rules_by_id = {
-        int(rule["id"]): rule
-        for rule in [*_collect_all_rules(), heartbeat_rule, THREAT_INTEL_RULE]
-    }
-    return list(rules_by_id.values())
+    return _collect_all_rules()
 
 
 def normalize_sources(sources: list[str] | tuple[str, ...] | None) -> tuple[str, ...]:

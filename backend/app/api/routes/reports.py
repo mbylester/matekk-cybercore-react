@@ -248,15 +248,18 @@ def _report_rows(report_type: str, filters: dict[str, Any]) -> tuple[list[dict[s
         return rows, ["id", "createdAt", "actorUsername", "action", "entityType", "entityId", "details"]
     if report_type == "detection_rules":
         environment = filters.get("environment", "dev")
-        try:
-            from . import ui_foundation
-            rows = ui_foundation.list_detection_rule_state(environment)
-        except Exception:
-            rows = []
+        from . import ui_foundation
+        rows = ui_foundation.list_detection_rule_state(environment)
         rows = rows[:limit]
-        return rows, ["id", "title", "source", "platform", "enabled"]
+        return rows, ["rule_id", "title", "source", "platform", "enabled"]
     if report_type in COMPLIANCE_TYPES:
-        return _compliance_rows(report_type, filters), ["control", "evidence", "mappingVersion", "status"]
+        return _compliance_rows(report_type, filters), [
+            "control",
+            "evidence",
+            "mappingVersion",
+            "status",
+            "detectionRuleCount",
+        ]
     if report_type == "custom":
         lines = filters.pop("_lines", []) if isinstance(filters, dict) else []
         return [{"line": line} for line in lines[:limit]], ["line"]
@@ -271,7 +274,10 @@ def _compliance_rows(report_type: str, filters: dict[str, Any]) -> list[dict[str
     alerts = database.get_alerts(limit=1000, include_synthetic=False)
     cases = database.get_cases()
     audit = database.get_audit_history(limit=500)
-    active_rules = list(database.get_detection_rule_states(filters.get("environment", "dev")).values()) if hasattr(database, "get_detection_rule_states") else []
+    from . import ui_foundation
+    detection_rules = ui_foundation.list_detection_rule_state(
+        filters.get("environment", "dev")
+    )
     rows = []
     for control in controls:
         control_id = control.get("id", "Unspecified")
@@ -280,7 +286,7 @@ def _compliance_rows(report_type: str, filters: dict[str, Any]) -> list[dict[str
             len(alerts) if "alerts" in control.get("sources", []) else 0,
             len(cases) if "cases" in control.get("sources", []) else 0,
             len(audit) if "audit" in control.get("sources", []) else 0,
-            len(active_rules) if "detection_rules" in control.get("sources", []) else 0,
+            len(detection_rules) if "detection_rules" in control.get("sources", []) else 0,
         ])
         evidence = (
             f"Platform evidence available: {evidence_count} supporting records."
@@ -292,6 +298,11 @@ def _compliance_rows(report_type: str, filters: dict[str, Any]) -> list[dict[str
             "evidence": evidence,
             "mappingVersion": mapping.get("version", "unknown"),
             "status": "evidence found" if evidence_count else "no evidence",
+            "detectionRuleCount": (
+                len(detection_rules)
+                if "detection_rules" in control.get("sources", [])
+                else 0
+            ),
         })
     if not rows:
         rows.append({

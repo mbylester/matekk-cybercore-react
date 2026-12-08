@@ -151,7 +151,7 @@ investigation establishes that conclusion.
 | `Setup-WindowsCollector.ps1` and `Restart-FluentBit.ps1` use shared helpers. | Setup applies Sysmon/audit/firewall settings and starts the collector; restart stops an existing process and starts the current configuration hidden. Both require elevation. |
 | `SIEM_HOST` and `SIEM_PORT` select the backend address. | They default to `127.0.0.1:8000` and can be set for a different API port or remote backend. |
 | JSONL tail inputs use an absolute repository path and a two-second refresh. | New JSONL files in the project data folder are found reliably on Windows. |
-| Filesystem buffering and retry settings are enabled. | Fluent Bit can keep and retry records during a temporary backend outage, within the configured 1 GiB queue limit. This is not a guarantee against every kind of data loss or duplication. |
+| Filesystem buffering, retry, and bounded network I/O settings are enabled. | Fluent Bit can retry records after a stalled API connection instead of blocking its output worker indefinitely, within the configured 1 GiB queue limit. This is not a guarantee against every kind of data loss or duplication. |
 | Runtime SQLite files, generated JSON/JSONL, EVE logs, and collector logs are ignored by Git. | Machine-specific offsets, queue data, sensor output, and probe data are runtime state, not application source. |
 | Setup and troubleshooting instructions were expanded. | A new Windows machine needs the right software, matching key, Sysmon rules, collector configuration, and network access. |
 

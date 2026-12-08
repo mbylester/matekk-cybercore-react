@@ -76,9 +76,31 @@ Paths absent on a distribution simply produce no records from that input. Run
 the collector with permission to read system logs and create
 `/var/lib/fluent-bit`:
 
+For an Ubuntu VM outside this Compose network, set `API_BIND_IP` in the
+repository-root `.env` to the Windows host's private VM adapter address, then
+recreate the API container. The API defaults to loopback-only; keep it that way
+unless a remote collector is needed. Add a Windows Firewall inbound rule for
+TCP `8000` scoped to the Ubuntu VM's single IP. In the VM, set `SIEM_HOST` to
+that Windows adapter address (not `127.0.0.1` or the Docker-only hostname `api`),
+and set `SIEM_PORT=8000`. Do not send the API key through a public tunnel.
+
+Enter the API key interactively in a root shell so it is not placed in shell
+history or a command argument:
+
 ```sh
-sudo env SIEM_KEY='your-api-key' SIEM_HOST='api-host' SIEM_PORT=8000 bash ./collector/Start-FluentBit-Linux.sh
+sudo -i
+export SIEM_HOST=192.168.197.1
+export SIEM_PORT=8000
+export HOSTNAME=ubuntu-vm
+read -rsp 'SIEM_KEY: ' SIEM_KEY; echo
+export SIEM_KEY
+bash /path/to/repository/collector/Start-FluentBit-Linux.sh
 ```
+
+Verify connectivity first with `curl -fsS http://192.168.197.1:8000/health`.
+After starting the collector, `logger -t cybercore-test "collector check"`
+creates a journal event that should appear as Linux telemetry. Reserve the VM's
+address or update the firewall rule if its DHCP address changes.
 
 The collector does not install or enable auditd or firewall logging rules.
 Auditd must already emit the required records. Fluent Bit forwards audit records

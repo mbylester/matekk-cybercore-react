@@ -11,6 +11,8 @@ pipeline:
       workers: 1
       # Uvicorn closes idle keep-alive connections after 5 seconds by default.
       net.keepalive_idle_timeout: 2s
+      # Do not let a stalled HTTP exchange hold the only output worker forever.
+      net.io_timeout: 30s
       retry_limit: false
       storage.total_limit_size: 1G
       header:

@@ -11,16 +11,18 @@ Analyst access is required. The dashboard is computed when requested; a
 separate scheduled monitor evaluates source health and persists alert
 transitions for the Operations page.
 
-Source health inspects the newest 10,000 non-synthetic events received in the
-preceding 24 hours. It reports the latest receipt time, events in the last hour,
-and completeness of each source's required fields. A source absent from a
-truncated sample is `unverified_sample_limit`, not `silent`. A scheduled monitor
-checks health every 60 seconds by default and stores active conditions and
-transitions for the Operations page. Stale and silent sources raise alerts;
-field completeness below the configured threshold raises a degraded-source
-alert only after the minimum sample count is reached. Alerts resolve when a
-subsequent check is healthy. An unverified sample does not open or resolve an
-alert. Transition history is retained for 90 days.
+Source health inspects up to 10,000 non-synthetic events received in the
+preceding 24 hours, with recent events sampled separately per channel so a
+high-volume source cannot crowd lower-volume channels out of the health sample.
+It reports the latest receipt time, events in the last hour, and completeness
+of each source's required fields. A source absent from a truncated sample is
+`unverified_sample_limit`, not `silent`. A scheduled monitor checks health every
+60 seconds by default and stores active conditions and transitions for the
+Operations page. Stale and silent sources raise alerts; field completeness
+below the configured threshold raises a degraded-source alert only after the
+minimum sample count is reached. Alerts resolve when a subsequent check is
+healthy. An unverified sample does not open or resolve an alert. Transition
+history is retained for 90 days.
 
 `DETECTION_SOURCE_HEALTH_INTERVAL_SECONDS` accepts 15–3600 seconds.
 `DETECTION_SOURCE_MIN_FIELD_COMPLETENESS` defaults to 0.95 and accepts values
@@ -32,11 +34,14 @@ unused default source can appear silent.
 
 The Operations page also estimates ingestion delay as backend receipt time
 minus the event timestamp. `DETECTION_INGESTION_DELAY_WARNING_SECONDS` defaults
-to 30 seconds and accepts values from 1 to 3600. Per-source delay percentiles,
-host counts, and event volumes use the same bounded 24-hour sample shown in the
-page. A delayed status is a warning derived from sampled events, not a direct
-Fluent Bit process heartbeat; negative delays are counted as clock-skew samples
-and excluded from the latency percentiles.
+to 30 seconds and accepts values from 1 to 3600. Per-source delay percentiles
+and delayed status use valid event timestamps from the most recent hour of
+backend receipts in the bounded sample; an old buffered backlog therefore
+doesn't keep a recovered source delayed for the full 24-hour lookback. Host
+counts and event volumes still use the full bounded 24-hour sample. A delayed
+status is a warning derived from sampled events, not a direct Fluent Bit process
+heartbeat; negative delays are counted as clock-skew samples and excluded from
+the latency percentiles.
 
 The noisy-rule list includes only rules with production alerts or false-positive
 feedback in the selected window. Feedback is ranked before alert volume. A

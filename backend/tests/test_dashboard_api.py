@@ -678,6 +678,89 @@ def test_source_health_handles_nul_json_and_excludes_synthetic_events(
     assert security_source["events_sampled_24h"] == 1
 
 
+def test_source_health_uses_normalized_event_id_when_column_is_empty(
+    supabase_test_database,
+    monkeypatch,
+):
+    monkeypatch.setenv("DETECTION_EXPECTED_SOURCES", "windows-security")
+    now = datetime.now(timezone.utc)
+    with database.SessionLocal() as session:
+        session.add(Agent(agent_id="health-agent", hostname="HEALTH-HOST"))
+        session.add_all(
+            [
+                IngestedEvent(
+                    agent_id="health-agent",
+                    hostname="HEALTH-HOST",
+                    event_time=now,
+                    source_type="log",
+                    event_id=None,
+                    synthetic=False,
+                    normalized_event={
+                        "channel": "Security",
+                        "fields": {"EventID": "4625"},
+                        "hostname": "HEALTH-HOST",
+                    },
+                    received_at=now,
+                )
+                for _ in range(10)
+            ]
+        )
+        session.commit()
+
+    response = client.get("/api/detection/source-health")
+
+    assert response.status_code == 200
+    source = response.json()["sources"][0]
+    assert source["status"] == "healthy"
+    assert source["missing_field_counts_sampled"]["event_id"] == 0
+
+
+def test_source_health_sample_is_stratified_by_event_channel(
+    supabase_test_database,
+):
+    now = datetime.now(timezone.utc)
+    channel_counts = {
+        "Microsoft-Windows-Sysmon/Operational": 10,
+        "Security": 3,
+        "Application": 2,
+    }
+    with database.SessionLocal() as session:
+        session.add(Agent(agent_id="health-agent", hostname="HEALTH-HOST"))
+        for channel, count in channel_counts.items():
+            session.add_all(
+                [
+                    IngestedEvent(
+                        agent_id="health-agent",
+                        hostname="HEALTH-HOST",
+                        event_time=now,
+                        source_type="log",
+                        event_id="1",
+                        synthetic=False,
+                        normalized_event={
+                            "channel": channel,
+                            "event_id": "1",
+                            "hostname": "HEALTH-HOST",
+                        },
+                        received_at=now - timedelta(seconds=index),
+                    )
+                    for index in range(count)
+                ]
+            )
+        session.commit()
+
+    events, total = operations_repository.get_source_health_events(
+        now - timedelta(hours=24),
+        limit=6,
+    )
+
+    assert total == 15
+    assert len(events) == 6
+    assert {
+        channel: sum(row["event"]["channel"] == channel for row in events)
+        for channel in channel_counts
+    } == {channel: 2 for channel in channel_counts}
+
+
 def test_case_closure_feedback_enters_analyst_queue(supabase_test_database, monkeypatch):
     seed_detection_alert(1159)
     created = client.post(

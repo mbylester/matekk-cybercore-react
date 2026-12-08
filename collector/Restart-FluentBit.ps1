@@ -14,8 +14,10 @@ $fluentBit = Resolve-FluentBitPath
 Write-Host '== Stopping Fluent Bit ==' -ForegroundColor Cyan
 $existing = Get-Process -Name 'fluent-bit' -ErrorAction SilentlyContinue
 if ($existing) {
-    $existing | Stop-Process -Force
-    $existing | Wait-Process -Timeout 20 -ErrorAction SilentlyContinue
+    foreach ($instance in $existing) {
+        Stop-Process -Id $instance.Id -Force
+        Wait-Process -Id $instance.Id -Timeout 20 -ErrorAction SilentlyContinue
+    }
 }
 
 Write-Host '== Starting Fluent Bit ==' -ForegroundColor Cyan

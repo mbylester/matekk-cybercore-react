@@ -1,6 +1,7 @@
 # CyberCore Web Lab
 
-Loopback-only intentionally vulnerable web target connected to the CyberCore API.
+Loopback-only intentionally vulnerable web target connected to CyberCore
+through the local Fluent Bit collector.
 
 ## Start
 
@@ -8,7 +9,12 @@ Loopback-only intentionally vulnerable web target connected to the CyberCore API
 docker compose up -d --build api web-lab
 ```
 
-Open `http://127.0.0.1:4180`.
+Open `http://127.0.0.1:4180`. Every completed request is appended as structured
+JSONL to `collector/data/web-access-web-lab.jsonl`; the Windows Fluent Bit
+collector tails that file and submits it to `/api/events/fluent-bit` as
+`source_type=web_server`. The log includes request metadata, not request bodies,
+cookies, or authorization headers. SQL-injection detections continue to emit a
+separate alert event directly to the API.
 
 ## Authorized SQLi test
 

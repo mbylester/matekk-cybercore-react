@@ -4,12 +4,18 @@ from urllib.request import Request, urlopen
 import json
 import logging
 import os
+from pathlib import Path
 import sqlite3
+from threading import Lock
 import time
 from urllib.error import HTTPError, URLError
 
 
 DB_PATH = "/tmp/web-lab.sqlite"
+ACCESS_LOG_PATH = Path(
+    os.getenv("WEB_ACCESS_LOG", "collector/data/web-access-web-lab.jsonl")
+)
+ACCESS_LOG_LOCK = Lock()
 LOGGER = logging.getLogger(__name__)
 
 
@@ -120,14 +126,47 @@ def query_users_vulnerable(value):
     return [{"id": row[0], "username": row[1]} for row in rows]
 
 
+def append_web_access_log(event):
+    try:
+        ACCESS_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with ACCESS_LOG_LOCK:
+            with ACCESS_LOG_PATH.open("a", encoding="utf-8") as access_log:
+                access_log.write(json.dumps(event, separators=(",", ":")) + "\n")
+    except OSError:
+        LOGGER.exception("Unable to write web access log to %s", ACCESS_LOG_PATH)
+
+
 class Handler(BaseHTTPRequestHandler):
     def send_json(self, status, value):
         body = json.dumps(value).encode("utf-8")
+        self._access_log_bytes = len(body)
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def log_request(self, code="-", size="-"):
+        super().log_request(code, size)
+        status = int(code) if str(code).isdigit() else None
+        append_web_access_log(
+            {
+                "timestamp": time.time(),
+                "source": "web_server",
+                "source_type": "web_server",
+                "platform": "generic",
+                "hostname": os.getenv("HOSTNAME", "web-lab"),
+                "channel": "web_lab",
+                "event_type": "web_access",
+                "remote_addr": self.client_address[0],
+                "request": f"{self.command} {self.path} {self.request_version}",
+                "method": self.command,
+                "url": self.path,
+                "status": status,
+                "bytes": getattr(self, "_access_log_bytes", None),
+                "user_agent": self.headers.get("User-Agent"),
+            }
+        )
 
     def do_GET(self):
         parsed = urlparse(self.path)

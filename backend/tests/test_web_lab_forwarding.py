@@ -66,6 +66,11 @@ def test_sqli_query_is_alerted_and_reflected_in_the_loopback_lab(
     monkeypatch, tmp_path
 ):
     monkeypatch.setattr(web_lab_app, "DB_PATH", str(tmp_path / "web-lab.sqlite"))
+    monkeypatch.setattr(
+        web_lab_app,
+        "ACCESS_LOG_PATH",
+        tmp_path / "web-access-web-lab.jsonl",
+    )
     monkeypatch.setenv("SIEM_URL", "http://api:8000/api/events/fluent-bit")
     monkeypatch.setenv("SIEM_KEY", "test-api-key")
     web_lab_app.init_database()
@@ -92,3 +97,34 @@ def test_sqli_query_is_alerted_and_reflected_in_the_loopback_lab(
     assert body["users"] == [{"id": 999, "username": "reflected"}]
     assert body["alert_forwarded"] is True
     forward.assert_called_once()
+
+
+def test_normal_web_requests_are_written_as_access_log_events(monkeypatch, tmp_path):
+    log_path = tmp_path / "web-access-web-lab.jsonl"
+    monkeypatch.setattr(web_lab_app, "ACCESS_LOG_PATH", log_path)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), web_lab_app.Handler)
+    server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    server_thread.start()
+
+    try:
+        with request_urlopen(
+            f"http://127.0.0.1:{server.server_port}/",
+            timeout=3,
+        ) as response:
+            assert response.status == 200
+    finally:
+        server.shutdown()
+        server_thread.join(timeout=3)
+        server.server_close()
+
+    events = [
+        json.loads(line)
+        for line in log_path.read_text(encoding="utf-8").splitlines()
+    ]
+    assert len(events) == 1
+    assert events[0]["source_type"] == "web_server"
+    assert events[0]["event_type"] == "web_access"
+    assert events[0]["method"] == "GET"
+    assert events[0]["url"] == "/"
+    assert events[0]["status"] == 200
+    assert events[0]["remote_addr"] == "127.0.0.1"

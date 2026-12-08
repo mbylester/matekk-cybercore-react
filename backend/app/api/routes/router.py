@@ -5,9 +5,10 @@ from typing import Literal, Optional
 
 import time
 
-from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Request
 from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
+from sqlalchemy.exc import DBAPIError
 
 from ...repositories import database, operations_repository, rule_repository
 from ...rules.rule import CORRELATION, PARENT_ROLLUPS, RULES
@@ -17,6 +18,7 @@ from ...core.oidc import require_admin, require_analyst
 from ...ingestion.normalization import normalize_event
 from ...ingestion.records import event_records as _event_records
 from ...services.mitre_coverage import get_mitre_coverage
+from ...services import mitre_heatmap
 from ...services.detectability_test import run_synthetic_rule_check
 from ...services.pipeline_validation import run_pipeline_validation
 from ...services.correlation_engine import correlation_engine
@@ -421,6 +423,7 @@ def update_detection_rule_state(
     saved = rule_repository.set_state(
         rule_id, environment, body.enabled, body.tuning, body.reason, actor
     )
+    mitre_heatmap.clear_matrix_cache()
     if any(
         rule["id"] == rule_id and rule["type"] == "sequence"
         for rule in correlation_engine.rules
@@ -476,6 +479,7 @@ def create_detection_suppression(
         body.expires_at.isoformat(),
         actor=actor,
     )
+    mitre_heatmap.clear_matrix_cache()
     record["active"] = True
     record["revoked_at"] = None
     return record
@@ -489,6 +493,7 @@ def revoke_detection_suppression(
     record = database.revoke_suppression(suppression_id, actor=actor)
     if record is None:
         raise HTTPException(status_code=404, detail="suppression not found")
+    mitre_heatmap.clear_matrix_cache()
     return record
 
 
@@ -743,6 +748,150 @@ def detection_correlation_coverage():
 def detection_coverage():
     """Report rule-, test-, and collector-backed ATT&CK coverage."""
     return get_mitre_coverage(operations_repository.get_verified_techniques())
+
+
+def _mitre_actor_id(actor: dict) -> str:
+    return str(actor.get("sub") or actor.get("preferred_username") or "analyst")
+
+
+def _check_mitre_rate_limit(request: Request, actor: dict) -> None:
+    client_ip = request.client.host if request.client else "unknown"
+    retry_after = mitre_heatmap.mitre_rate_limiter.consume(
+        f"{_mitre_actor_id(actor)}:{client_ip}"
+    )
+    if retry_after:
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "code": "mitre_rate_limited",
+                "detail": "MITRE coverage request limit exceeded; retry shortly.",
+            },
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
+def _mitre_matrix_or_504(
+    actor_id: str,
+    environment: str,
+    sources: tuple[str, ...],
+    include_subtechniques: bool,
+) -> tuple[dict, dict]:
+    try:
+        return mitre_heatmap.get_matrix_snapshot(
+            actor_id=actor_id,
+            environment=environment,
+            sources=sources,
+            include_subtechniques=include_subtechniques,
+        )
+    except DBAPIError as exc:
+        if not mitre_heatmap.is_statement_timeout(exc):
+            raise
+        raise HTTPException(
+            status_code=504,
+            detail={
+                "code": "mitre_coverage_timeout",
+                "detail": "The MITRE coverage state query timed out.",
+            },
+        ) from exc
+
+
+def _mitre_query_filters(
+    sources: list[str] | None,
+    environment: str,
+) -> tuple[tuple[str, ...], str]:
+    try:
+        return (
+            mitre_heatmap.normalize_sources(sources),
+            mitre_heatmap.normalize_environment(environment),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/detection/mitre/matrix")
+def detection_mitre_matrix(
+    request: Request,
+    source: list[str] | None = Query(default=None),
+    environment: str = Query(default="dev"),
+    include_subtechniques: bool = True,
+    actor: dict = Depends(require_analyst),
+):
+    _check_mitre_rate_limit(request, actor)
+    sources, selected_environment = _mitre_query_filters(source, environment)
+    matrix, _inputs = _mitre_matrix_or_504(
+        _mitre_actor_id(actor),
+        selected_environment,
+        sources,
+        include_subtechniques,
+    )
+    return matrix
+
+
+@router.get("/detection/mitre/techniques/{technique_id}")
+def detection_mitre_technique(
+    technique_id: str,
+    request: Request,
+    source: list[str] | None = Query(default=None),
+    environment: str = Query(default="dev"),
+    include_subtechniques: bool = True,
+    actor: dict = Depends(require_analyst),
+):
+    _check_mitre_rate_limit(request, actor)
+    if not mitre_heatmap.is_valid_technique_id(technique_id):
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "invalid_technique_id",
+                "detail": "technique_id must use ATT&CK form T1234 or T1234.001.",
+            },
+        )
+    sources, selected_environment = _mitre_query_filters(source, environment)
+    matrix, inputs = _mitre_matrix_or_504(
+        _mitre_actor_id(actor),
+        selected_environment,
+        sources,
+        include_subtechniques,
+    )
+    detail = mitre_heatmap.get_technique(matrix, inputs, technique_id)
+    if detail is None:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "technique_not_found", "detail": "ATT&CK technique not found in the pinned snapshot."},
+        )
+    return detail
+
+
+@router.get("/detection/mitre/navigator")
+def detection_mitre_navigator(
+    request: Request,
+    source: list[str] | None = Query(default=None),
+    environment: str = Query(default="dev"),
+    include_subtechniques: bool = True,
+    state: str = Query(default="all"),
+    q: str = Query(default="", max_length=200),
+    actor: dict = Depends(require_analyst),
+):
+    _check_mitre_rate_limit(request, actor)
+    if state not in {"all", "covered", "partial", "none"}:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "invalid_coverage_state",
+                "detail": "state must be all, covered, partial, or none.",
+            },
+        )
+    sources, selected_environment = _mitre_query_filters(source, environment)
+    matrix, _inputs = _mitre_matrix_or_504(
+        _mitre_actor_id(actor),
+        selected_environment,
+        sources,
+        include_subtechniques,
+    )
+    return mitre_heatmap.build_navigator_layer(
+        matrix,
+        state_filter=state,
+        query=q,
+    )
 
 
 @router.post(

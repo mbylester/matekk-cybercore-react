@@ -5807,6 +5807,38 @@ def get_detection_rule_states(environment: str) -> dict[str, dict[str, Any]]:
     }
 
 
+def get_mitre_coverage_inputs(environment: str) -> dict[str, Any]:
+    if environment not in DETECTION_ENVIRONMENTS:
+        raise ValueError("environment must be dev, test, or prod")
+    with SessionLocal() as session:
+        if session.get_bind().dialect.name == "postgresql":
+            session.execute(sql_text("SET LOCAL statement_timeout = '10s'"))
+        rows = session.scalars(
+            select(DetectionRuleState).where(
+                DetectionRuleState.environment == environment
+            )
+        ).all()
+        state_row = session.get(ApplicationState, _DASHBOARD_STATE_KEY)
+        suppression_records = (
+            (state_row.payload or {}).get("detection_suppressions", [])
+            if state_row is not None
+            else []
+        )
+    rule_states = {
+        str(row.rule_id): {
+            "rule_id": row.rule_id,
+            "environment": row.environment,
+            "enabled": row.enabled,
+            "tuning": row.tuning or {},
+        }
+        for row in rows
+    }
+    return {
+        "rule_states": rule_states,
+        "suppressions": [dict(record) for record in suppression_records],
+    }
+
+
 def get_detection_rule_state_history(
     rule_id: int,
     environment: str,

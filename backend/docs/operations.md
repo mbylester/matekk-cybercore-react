@@ -2,10 +2,10 @@
 
 ## Local startup
 
-1. Copy `backend\.env.example` to `backend\.env` if you do not already have a
-   local file. Keep existing secrets; fill only required settings and do not
-   copy production credentials into this file or commit it. The ignored
-   repository-root `.env` selects the API host port and Vite proxy target.
+1. Copy `.env.example` to the ignored repository-root `.env` and set the
+   required Compose credentials. Also copy `backend\.env.example` to
+   `backend\.env` for host-run settings. Keep secrets local; do not copy
+   production credentials into development or commit either file.
 2. Run `docker compose --profile identity up --build -d` from the repository root
    to start the API and local Keycloak together. The Compose
    stack starts the API, PostgreSQL, Redis, and SeaweedFS; the one-shot init service
@@ -33,11 +33,15 @@ sets `API_PORT=8001` and `FASTAPI_TARGET=http://127.0.0.1:8001` on this
 workstation; Compose reads it automatically, and the same target configures
 Vite's API proxy. Without these values the API host port defaults to 8000.
 
-The local SeaweedFS S3 API is bound to loopback at port 8333. The mounted
-development credential is scoped to the evidence bucket and is not suitable for
-a shared or production deployment. S3-compatible production deployments should
-use a private bucket, least-privilege credentials, server-side encryption, and
-lifecycle/backup policies appropriate to the case-retention policy.
+The local SeaweedFS S3 API is bound to loopback at port 8333. Compose requires
+separate `EVIDENCE_S3_ACCESS_KEY` / `EVIDENCE_S3_SECRET_KEY` and
+`EVIDENCE_S3_BOOTSTRAP_ACCESS_KEY` / `EVIDENCE_S3_BOOTSTRAP_SECRET_KEY`
+credentials. A one-shot backend service writes the SeaweedFS config into a
+private named volume with restrictive file permissions; the API credential is
+limited to the evidence bucket, while the bootstrap identity can create it.
+S3-compatible production deployments should use a private bucket,
+least-privilege credentials, server-side encryption, and lifecycle/backup
+policies appropriate to the case-retention policy.
 
 ## Evidence API and retention
 
@@ -122,17 +126,21 @@ Start the stack from the repository root:
 docker compose -f docker-compose.yml -f docker-compose.monitoring.yml --profile monitoring up --build -d
 ```
 
-The local metrics scrape token is `local-dev-metrics-token`; replace it in
-the repository-root `.env` for a local override. Before starting monitoring,
-sync it to the ignored Prometheus token file without printing the value:
+Set a strong `METRICS_TOKEN` in the ignored repository-root `.env`. `/metrics`
+fails closed with HTTP 503 and logs a warning while the token is unset. Before
+starting monitoring, sync the configured token to the ignored Prometheus token
+file without printing the value:
 
 ```powershell
-$metricsToken = "local-dev-metrics-token"
+$metricsToken = ""
 foreach ($line in Get-Content .env) {
     if ($line -match '^METRICS_TOKEN=(.*)$') {
         $metricsToken = $matches[1].Trim('"')
         break
     }
+}
+if ([string]::IsNullOrWhiteSpace($metricsToken)) {
+    throw "Set METRICS_TOKEN in the ignored repository-root .env."
 }
 Set-Content -Path "backend/monitoring/prometheus/metrics-token.local" `
     -Value $metricsToken -NoNewline -Encoding ascii
@@ -140,13 +148,14 @@ Set-Content -Path "backend/monitoring/prometheus/metrics-token.local" `
 
 Prometheus reads the token from that file without storing it in tracked
 configuration.
-`/metrics` accepts that bearer token for non-loopback callers and is hidden
-from unauthenticated non-loopback clients. Keep the path private at any ingress.
+`/metrics` requires that bearer token from every caller; there is no loopback
+bypass. Keep the path private at any ingress.
 The endpoint exposes only bounded method/route/status labels; it never labels
-by case or user.
+by case or user. The admin API rate limit is an in-memory, per-process limit and
+is not shared across multiple API workers or replicas.
 
-- Grafana: `http://localhost:3000`; local admin password defaults to
-  `local-dev-grafana-password` (override `GRAFANA_ADMIN_PASSWORD`).
+- Grafana: `http://localhost:3000`; set `GRAFANA_ADMIN_PASSWORD` when including
+  the optional monitoring Compose file.
 - Prometheus: `http://localhost:9090`; alert rules are in
   `backend/monitoring/prometheus/alerts.yml`.
 - Loki logs: Grafana Explore, Loki data source. Alloy reads Docker container
@@ -203,15 +212,36 @@ adapter integration test against local SeaweedFS:
 ```powershell
 $env:EVIDENCE_S3_TEST_ENDPOINT_URL = "http://localhost:8333"
 $env:EVIDENCE_S3_BUCKET = "matekk-evidence"
-$env:EVIDENCE_S3_ACCESS_KEY = "matekk"
-$env:EVIDENCE_S3_SECRET_KEY = "matekkcybercore"
+foreach ($line in Get-Content .env) {
+    if ($line -match '^EVIDENCE_S3_ACCESS_KEY=(.*)$') {
+        $env:EVIDENCE_S3_ACCESS_KEY = $matches[1].Trim('"')
+    }
+    if ($line -match '^EVIDENCE_S3_SECRET_KEY=(.*)$') {
+        $env:EVIDENCE_S3_SECRET_KEY = $matches[1].Trim('"')
+    }
+}
+if ([string]::IsNullOrWhiteSpace($env:EVIDENCE_S3_ACCESS_KEY) -or
+    [string]::IsNullOrWhiteSpace($env:EVIDENCE_S3_SECRET_KEY)) {
+    throw "Set the evidence-store credentials in the ignored repository-root .env."
+}
 .\backend\.venv\Scripts\python.exe -m pytest -p no:cacheprovider backend\tests\test_evidence_s3_integration.py -q
 ```
 
 Check metrics using the configured token:
 
 ```powershell
-curl.exe -H "Authorization: Bearer local-dev-metrics-token" http://localhost:8001/metrics
+$metricsToken = ""
+foreach ($line in Get-Content .env) {
+    if ($line -match '^METRICS_TOKEN=(.*)$') {
+        $metricsToken = $matches[1].Trim('"')
+        break
+    }
+}
+if ([string]::IsNullOrWhiteSpace($metricsToken)) {
+    throw "Set METRICS_TOKEN in the ignored repository-root .env."
+}
+curl.exe -H "Authorization: Bearer $metricsToken" http://localhost:8001/metrics
+Remove-Variable metricsToken
 ```
 
 Exercise uploads, download redirects, unauthorized-case denial, file-size/type

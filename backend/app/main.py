@@ -1,6 +1,5 @@
 import asyncio
 import hmac
-import ipaddress
 import os
 import threading
 from contextlib import asynccontextmanager, suppress
@@ -71,6 +70,7 @@ from .services.operations_dashboard import run_source_health_check
 # REDIS_EVENT_QUEUE_ENABLED is defined in app.queue.redis_stream
 
 logger = logging.getLogger(__name__)
+_metrics_auth_warning_logged = False
 
 
 async def _feed_loop():
@@ -541,18 +541,30 @@ def health():
 
 @app.get("/metrics", include_in_schema=False)
 def metrics(request: Request):
-    peer = request.client.host if request.client else ""
+    global _metrics_auth_warning_logged
     token = request.headers.get("authorization", "")
     supplied = token[7:] if token.lower().startswith("bearer ") else ""
-    if METRICS_TOKEN:
-        authorized = hmac.compare_digest(supplied, METRICS_TOKEN)
-    else:
-        try:
-            authorized = ipaddress.ip_address(peer).is_loopback
-        except ValueError:
-            authorized = False
-    if not authorized:
-        raise HTTPException(status_code=404, detail="Not found")
+    if not METRICS_TOKEN:
+        if not _metrics_auth_warning_logged:
+            logger.warning(
+                "Metrics authentication is not configured; the endpoint remains disabled"
+            )
+            _metrics_auth_warning_logged = True
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "code": "metrics_auth_not_configured",
+                "detail": "The metrics endpoint is disabled until METRICS_TOKEN is configured.",
+            },
+        )
+    if not hmac.compare_digest(supplied, METRICS_TOKEN):
+        raise HTTPException(
+            status_code=401,
+            detail={
+                "code": "invalid_metrics_token",
+                "detail": "A valid metrics bearer token is required.",
+            },
+        )
 
     health()
     if REDIS_EVENT_QUEUE_ENABLED:

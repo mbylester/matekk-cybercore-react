@@ -37,6 +37,7 @@ collector/storage/
 /storage/
 collector/data/*.jsonl
 collector/data/*.json
+collector/data/stats.log
 collector/data/suricata-logs/
 collector/*.log
 *.sqlite

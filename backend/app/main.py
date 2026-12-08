@@ -6,6 +6,7 @@ import threading
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
 import logging
+from time import perf_counter
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,6 +14,7 @@ from fastapi.responses import JSONResponse, Response
 
 from .api.routes.dashboard import broadcast
 from .api.routes.router import router
+from .api.routes.ui_foundation import router as ui_foundation_router
 from .core.config import (
     CORS_ALLOW_ORIGINS,
     EVENT_RETENTION_DAYS,
@@ -20,6 +22,7 @@ from .core.config import (
     SLA_ESCALATION_SCAN_SECONDS,
     SIMULATED_ATTACKS_ENABLED,
 )
+from .core.identity_directory import get_keycloak_assignment_directory
 from .core.observability import (
     configure_json_logging,
     configure_optional_observability,
@@ -51,7 +54,9 @@ from .services.simulator import (
     run_simulated_attack_cycle,
     scenario_count,
 )
+from .services.search_query import SearchRequest, execute_search
 from .repositories.evidence_repository import purge_expired_evidence
+from .api.routes.reports import cleanup_expired_reports, run_due_report_schedules
 from .services.metrics import (
     API_READY,
     CONTENT_TYPE_LATEST,
@@ -131,6 +136,8 @@ async def _evidence_retention_scheduler():
     """Schedule evidence purges through Redis tasks when the queue is enabled."""
     while True:
         try:
+            await asyncio.to_thread(cleanup_expired_reports)
+            await asyncio.to_thread(run_due_report_schedules)
             if REDIS_EVENT_QUEUE_ENABLED:
                 queue = get_event_queue(
                     name="tasks",
@@ -244,6 +251,91 @@ async def _case_sla_escalation_loop():
         await asyncio.sleep(SLA_ESCALATION_SCAN_SECONDS)
 
 
+async def _saved_search_scheduler_loop():
+    directory_checked_at = 0.0
+    enabled_owner_subs: set[str] = set()
+    directory_available = False
+    warned_directory_missing = False
+    system_actor = {
+        "sub": "system:saved-search-scheduler",
+        "preferred_username": "saved-search-scheduler",
+    }
+    while True:
+        try:
+            now = perf_counter()
+            if now - directory_checked_at >= 60:
+                directory = await asyncio.to_thread(get_keycloak_assignment_directory)
+                directory_checked_at = now
+                directory_available = directory is not None
+                enabled_owner_subs = {
+                    str(user.get("sub"))
+                    for user in (directory or {}).get("users", [])
+                    if user.get("sub") and user.get("enabled") is True
+                }
+                if directory_available:
+                    warned_directory_missing = False
+            if not directory_available:
+                if not warned_directory_missing:
+                    logger.warning(
+                        "Scheduled searches are paused because the Keycloak user directory is not configured"
+                    )
+                    warned_directory_missing = True
+                await asyncio.sleep(30)
+                continue
+
+            due_searches = await asyncio.to_thread(database.claim_due_saved_searches)
+            for saved in due_searches:
+                owner_sub = str(saved.get("owner_sub", ""))
+                if owner_sub not in enabled_owner_subs:
+                    schedule = saved.get("schedule", {})
+                    await asyncio.to_thread(
+                        database.update_saved_search,
+                        owner_sub,
+                        saved["id"],
+                        {
+                            "schedule": {
+                                "enabled": False,
+                                "interval_minutes": schedule.get("interval_minutes", 15),
+                                "threshold": schedule.get("threshold", 1),
+                                "pause_reason": "owner_disabled",
+                            }
+                        },
+                        system_actor,
+                    )
+                    continue
+                try:
+                    query = saved["query"]
+                    payload = query if isinstance(query, dict) else {"query": query}
+                    request = SearchRequest.model_validate(payload)
+                    result = await asyncio.to_thread(
+                        execute_search,
+                        request,
+                        timeout_seconds=10,
+                    )
+                    await asyncio.to_thread(
+                        database.complete_scheduled_search,
+                        saved["id"],
+                        owner_sub,
+                        result_count=result["total"],
+                    )
+                except Exception as exc:
+                    await asyncio.to_thread(
+                        database.complete_scheduled_search,
+                        saved["id"],
+                        owner_sub,
+                        result_count=None,
+                        error=f"{type(exc).__name__}: {exc}",
+                    )
+                    logger.warning(
+                        "Scheduled search %s failed (%s)",
+                        saved.get("id"),
+                        type(exc).__name__,
+                    )
+        except Exception:
+            logger.exception("Saved-search scheduler iteration failed")
+        await asyncio.sleep(30)
+
+
 async def _source_health_monitor_loop():
     try:
         interval = int(os.getenv("DETECTION_SOURCE_HEALTH_INTERVAL_SECONDS", "60"))
@@ -285,6 +377,7 @@ async def lifespan(_app: FastAPI):
         asyncio.create_task(_soar_worker_loop()),
         asyncio.create_task(_soar_expiry_loop()),
         asyncio.create_task(_case_sla_escalation_loop()),
+        asyncio.create_task(_saved_search_scheduler_loop()),
         asyncio.create_task(_source_health_monitor_loop()),
     ]
     if SIMULATED_ATTACKS_ENABLED:
@@ -337,6 +430,7 @@ if CORS_ALLOW_ORIGINS:
         max_age=600,
     )
 app.include_router(router)
+app.include_router(ui_foundation_router, prefix="/api")
 configure_json_logging()
 configure_optional_observability(app)
 

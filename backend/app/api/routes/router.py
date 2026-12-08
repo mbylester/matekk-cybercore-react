@@ -6,6 +6,7 @@ from typing import Literal, Optional
 import time
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query
+from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from ...repositories import database, operations_repository, rule_repository
@@ -35,6 +36,7 @@ from .soar import router as soar_router
 from .integrations import router as integrations_router
 from .operations import router as operations_router
 from .evidence import router as evidence_router
+from .reports import router as reports_router
 
 from ...queue.redis_stream import (
     EventQueue,
@@ -50,6 +52,7 @@ router.include_router(soar_router)
 router.include_router(integrations_router)
 router.include_router(operations_router)
 router.include_router(evidence_router)
+router.include_router(reports_router)
 
 FLUENT_BIT_MAX_RECORDS = 5000
 INGESTION_BATCH_SIZE = 500
@@ -68,6 +71,28 @@ CUSTOM_CORRELATION_RULES = [
     for rule in correlation_engine.rules
 ]
 QUEUE_FULL_THRESHOLD_MULTIPLIER = 4
+
+
+def _require_suppression_reader(
+    x_api_key: str = Header(default=""),
+    authorization: str = Header(default=""),
+):
+    if x_api_key:
+        require_key(x_api_key)
+        return {"sub": "api-key", "preferred_username": "API key"}
+    scheme, separator, token = authorization.partition(" ")
+    credentials = (
+        HTTPAuthorizationCredentials(scheme=scheme, credentials=token)
+        if separator and token
+        else None
+    )
+    return require_analyst(credentials)
+
+
+def _require_suppression_admin(
+    actor: dict = Depends(_require_suppression_reader),
+):
+    return require_admin(actor)
 
 
 def _event_queue_is_full(queue: EventQueue) -> bool:
@@ -289,7 +314,7 @@ class DetectionRuleStateRequest(BaseModel):
         return value
 
 
-@router.get("/detection/rules/state", dependencies=[Depends(require_key)])
+@router.get("/detection/rules/state", dependencies=[Depends(_require_suppression_reader)])
 def list_detection_rule_state(environment: str | None = None):
     try:
         selected = rule_repository.normalize_environment(environment)
@@ -299,14 +324,30 @@ def list_detection_rule_state(environment: str | None = None):
     rules = [*RULES, *PARENT_ROLLUPS, *CORRELATION.values(), *CUSTOM_CORRELATION_RULES, THREAT_INTEL_RULE]
     response = []
     for rule in rules:
+        rule_id = int(rule["id"])
+        custom_rule = next(
+            (item for item in correlation_engine.rules if int(item["id"]) == rule_id),
+            None,
+        )
+        if custom_rule is not None:
+            tuning_fields = {"allowlist"}
+            if custom_rule["type"] == "sequence":
+                tuning_fields.add("window_seconds")
+        elif rule_id == THREAT_INTEL_RULE["id"]:
+            tuning_fields = {"allowlist", "min_confidence"}
+        else:
+            tuning_fields = {"allowlist"}
+            if rule.get("aggregation") or rule.get("count") is not None:
+                tuning_fields.update({"threshold", "window_seconds"})
         lifecycle = rule_repository.lifecycle_state(rule["id"], selected)
         response.append({
-            "rule_id": rule["id"],
+            "rule_id": rule_id,
             "title": rule.get("desc") or rule.get("title"),
             "source": rule.get("source"),
             "platform": rule.get("platform"),
             **lifecycle,
             "tuning": states.get(str(rule["id"]), {}).get("tuning", {}),
+            "tuning_fields": sorted(tuning_fields),
             "environment": selected,
             "metadata": rule.get("metadata", {}),
         })
@@ -417,28 +458,35 @@ def list_detection_rule_state_history(
     )
 
 
-@router.get("/detection/suppressions", dependencies=[Depends(require_key)])
-def list_detection_suppressions():
+@router.get("/detection/suppressions")
+def list_detection_suppressions(_actor: dict = Depends(_require_suppression_reader)):
     return database.list_suppressions()
 
 
-@router.post("/detection/suppressions", dependencies=[Depends(require_key)], status_code=201)
-def create_detection_suppression(body: DetectionSuppressionRequest):
+@router.post("/detection/suppressions", status_code=201)
+def create_detection_suppression(
+    body: DetectionSuppressionRequest,
+    actor: dict = Depends(_require_suppression_admin),
+):
     record = database.create_suppression(
         body.rule_id,
         body.hostname,
         body.user_name,
         body.reason,
         body.expires_at.isoformat(),
+        actor=actor,
     )
     record["active"] = True
     record["revoked_at"] = None
     return record
 
 
-@router.delete("/detection/suppressions/{suppression_id}", dependencies=[Depends(require_key)])
-def revoke_detection_suppression(suppression_id: int):
-    record = database.revoke_suppression(suppression_id)
+@router.delete("/detection/suppressions/{suppression_id}")
+def revoke_detection_suppression(
+    suppression_id: int,
+    actor: dict = Depends(_require_suppression_admin),
+):
+    record = database.revoke_suppression(suppression_id, actor=actor)
     if record is None:
         raise HTTPException(status_code=404, detail="suppression not found")
     return record

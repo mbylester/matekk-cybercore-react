@@ -47,12 +47,13 @@ COLLECTOR_PROFILES = (
     "filename",
     COLLECTOR_PROFILES,
 )
-def test_collector_profiles_resolve_one_shared_delivery_output(filename):
+def test_collector_profiles_resolve_shared_delivery_outputs(filename):
     config = load_collector_config(ROOT / "collector" / filename)
 
     assert "includes" not in config
-    assert len(config["pipeline"]["outputs"]) == 1
-    output = config["pipeline"]["outputs"][0]
+    outputs = config["pipeline"]["outputs"]
+    assert {output["name"] for output in outputs} == {"http", "gelf"}
+    output = next(item for item in outputs if item["name"] == "http")
     assert output["uri"] == "/api/events/fluent-bit"
     assert output["port"] == "${SIEM_PORT}"
     assert output["retry_limit"] is False
@@ -84,6 +85,22 @@ def test_windows_profiles_share_event_filter_policy():
             if item.get("name") == "grep" and item.get("match") == tag
         )
         assert base_filter == lab_filter
+
+
+def test_normalizes_event_id_and_channel_from_nested_fields():
+    event = _batch_event(
+        {
+            "source": "log",
+            "platform": "windows",
+            "fields": {"EventID": "4625", "Channel": "Security"},
+            "log": "An account failed to log on",
+        }
+    )
+
+    assert str(event.event_id) == "4625"
+    assert event.channel == "Security"
+    assert event.fields["EventID"] == "4625"
+    assert event.fields["Channel"] == "Security"
 
 
 def test_windows_firewall_events_match_cross_platform_scan_rules():

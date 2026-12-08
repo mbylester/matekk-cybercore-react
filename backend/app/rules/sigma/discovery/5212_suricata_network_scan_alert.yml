@@ -1,14 +1,16 @@
 title: Suricata network scan alert detected
 id: 52120000-0000-4000-8000-000000000012
 rule_id: 5212
-description: Detects Suricata EVE alert events whose signature or category indicates network scanning/reconnaissance (Nmap, masscan, ZMap, or ET/GPL SCAN signatures).
+description: Detects Suricata EVE alert events whose signature or category indicates network scanning/reconnaissance (Nmap, masscan, ZMap, or ET/GPL SCAN signatures). Mapped to MITRE T1046 and aligned with SigmaHQ/Wazuh Suricata/NIDS scan-alert handling.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: medium
 references:
   - https://attack.mitre.org/techniques/T1046/
   - https://suricata.io/
+  - https://github.com/SigmaHQ/sigma/tree/master/rules/network
+  - https://documentation.wazuh.com/current/user-manual/capabilities/nids.html
 falsepositives:
   - Authorized vulnerability scanners, asset inventory, and penetration testing.
 tags:

@@ -38,3 +38,37 @@ Previously committed development defaults remain in Git history. If this
 repository has been shared or made public, rotate any historical credentials
 that may have been used and review access logs; removing a value from the
 current tree does not invalidate it.
+
+## Existing PostgreSQL volumes
+
+`POSTGRES_USER` and `POSTGRES_PASSWORD` initialize a new PostgreSQL data
+directory; changing those environment values does not change the credentials
+stored in an existing `pgdata` volume. In an isolated verification stack, the
+original password continued to authenticate after recreating the container
+with a different password, while the changed password was rejected.
+
+For an existing deployment, either keep the original `POSTGRES_USER` and
+`POSTGRES_PASSWORD` values, or deliberately rotate the database role password:
+connect using the current credentials, run
+`ALTER ROLE "<existing-role>" WITH PASSWORD '<new-password>';` with the actual
+role and a safely SQL-quoted password, then update `POSTGRES_PASSWORD` and the
+dependent `DATABASE_URL` settings and recreate the dependent services. If the
+role name also changes, rename the role deliberately before updating those
+settings. Recreating the data volume is an alternative only when its data is
+backed up and intentionally disposable; it destroys the database contents.
+Credential rotation is a separate, deliberate operation, not an ordinary
+Compose environment update.
+
+## Administration write coordination
+
+Admin role and enabled-state writes are serialized around their Keycloak
+read/modify operations using a PostgreSQL row lock, shared by API processes
+that use the same database. A process-local lock also serializes threads when
+using SQLite, where `SELECT FOR UPDATE` is not effective. This does not form a
+distributed transaction with Keycloak: role changes made outside this API
+(for example, in the Keycloak console or by another service) do not take the
+database lock and can race the last-admin check.
+
+The admin API limit is 120 requests per client per 60-second window per API
+process. It is not a deployment-wide limit; multiple workers each maintain
+their own counter.

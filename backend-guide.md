@@ -127,6 +127,128 @@ The React development server proxies `/api` requests to FastAPI. Dashboard
 routes are generally under `/api`; detection routes are under
 `/api/detection`.
 
+### Connect Collector Management to Windows Fluent Bit
+
+The Windows Fluent Bit profile exposes its metrics and reload API on
+`127.0.0.1:2020`. Keep that listener loopback-only whenever the API runs on the
+same Windows host. Two API runtime options are available:
+
+**Option 1 — native API (recommended):** Start the local dependencies, then run
+the API from an elevated or regular PowerShell terminal. Redis is published
+only on loopback port `6380`; PostgreSQL, Keycloak, and SeaweedFS use their
+existing loopback ports.
+
+```powershell
+docker compose up -d postgres redis seaweedfs
+docker compose --profile identity up -d keycloak
+docker compose --profile collector stop api fluent-bit-linux
+.\backend\Start-WindowsCollectorApi.ps1
+```
+
+The script binds the API to `127.0.0.1:8001`, selects the Windows collector
+config and managed-input files, and uses the host-local metrics/reload URLs.
+It refuses to start if port 8001 is already occupied. The Vite dev server can
+continue using `FASTAPI_TARGET=http://127.0.0.1:8001`.
+
+**Option 2 — Docker API (opt-in):** The API can reach the host collector at
+`host.docker.internal`, but Fluent Bit's unauthenticated control API must not
+be exposed broadly. First start the API with the override:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.windows-host.yml up -d api
+```
+
+Before changing the Fluent Bit listener, create a Windows Firewall inbound
+allow rule for TCP port 2020 scoped to the API container's source address (run
+PowerShell as Administrator). For example:
+
+```powershell
+$apiId = docker compose -f docker-compose.yml -f docker-compose.windows-host.yml ps -q api
+$apiAddress = docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' $apiId
+if (-not $apiAddress) { throw "Could not determine the API container address." }
+New-NetFirewallRule -DisplayName "CyberCore Fluent Bit API" -Direction Inbound `
+  -Action Allow -Protocol TCP -LocalPort 2020 -RemoteAddress $apiAddress -Profile Any
+```
+
+Docker Desktop NAT may cause Windows to see a gateway address instead of the
+container address. Verify the source address in Windows Firewall logs and
+scope the rule to that exact address if needed. Recreate the rule if the
+relevant address changes. Do not allow the port from `Any` or from the whole
+local network. Remove the opt-in rule with
+`Remove-NetFirewallRule -DisplayName "CyberCore Fluent Bit API"` when disabling
+this mode.
+Then set `http_listen` in `collector/fluent-bit.yaml` to `0.0.0.0` and restart
+Fluent Bit with `collector/Restart-FluentBit.ps1`. The override mounts the
+Windows managed-input and state files read/write and points the API at the
+host metrics/reload endpoints. To return to the loopback-only setup, restore
+`http_listen: 127.0.0.1`, remove the firewall rule, and recreate the API without
+the Windows-host override.
+
+The default Compose collector mode remains unchanged and targets the optional
+Docker/Linux Fluent Bit sidecar. The Windows-host override is explicit and
+does not modify the Windows collector listener or firewall by itself.
+
+### Phase 1 UI foundation endpoints
+
+The shared React components are available in the **UI Foundation** workbench
+at `/ui-foundation` for interactive review. This is a component/API test
+surface; the later phases place these components in their production feature
+pages. The following endpoints support the foundation workbench and those
+future pages:
+
+| Endpoint | Status |
+| --- | --- |
+| `GET /api/audit?limit=100` | Existing PostgreSQL audit history |
+| `GET /api/detection/rules?environment=dev` | Existing rule catalog and persisted lifecycle state |
+| `PUT /api/detection/rules/{rule_id}/state` | Existing admin-managed rule state |
+| `GET /api/detection/suppressions` | Existing persisted suppressions; analyst or API-key access |
+| `POST /api/detection/suppressions`, `DELETE /api/detection/suppressions/{id}` | Existing persistent operations; admin or API-key access, with actor-attributed audit records for OIDC requests |
+| `GET /api/hosts/{hostname}/events` | PostgreSQL events, paged at 50 by default and filterable by `source_type` |
+| `POST /api/reports/export` | Multi-page PDF export accepting `{ "title": "...", "lines": ["..."] }` with at most 1,000 lines |
+| `POST`, `GET /api/searches/saved` and `POST /api/searches/saved/{id}/run` | Persistent user-scoped searches stored in PostgreSQL `application_state`; capped at 500 per user |
+| `GET /api/collector/status` | Live agent heartbeat summary derived from persisted agent `last_seen` values |
+| `GET /api/hosts/{hostname}/graphs?range=24h` | Exact non-synthetic event/alert volume, severity, and source aggregates; top process/IP/port values use a bounded recent sample and report `detailSampled` |
+| `GET /api/admin/users` | Returns `{users: [{id, username, display_name, enabled, roles}], roles, mode}` from Keycloak; requires the configured read service account |
+| `PATCH /api/admin/users/{user_id}` | Accepts `{roles: ["viewer"]}` or `{roles: []}`; returns the user's updated role assignment; admin-only and disabled unless explicitly enabled |
+
+The frontend marks read fallbacks as demo data. If a mutation API is unavailable,
+the client reports `source: "unavailable"` and the UI surfaces the error rather
+than displaying an in-memory change as if it were saved. Live saved searches
+persist across API restarts in PostgreSQL `application_state`.
+
+### Configure Keycloak user management
+
+The API reads users from Keycloak when its directory service account is
+configured. Copy `backend\.env.example` to `backend\.env` (or configure the
+equivalent secret environment variables for your deployment), then set
+`KEYCLOAK_DIRECTORY_CLIENT_ID`, `KEYCLOAK_DIRECTORY_CLIENT_SECRET`,
+`KEYCLOAK_DIRECTORY_REALM`, and `KEYCLOAK_DIRECTORY_ROLE_NAMES`. The issuer
+must match `OIDC_ISSUER_URL`. For Docker Compose, the API can reach Keycloak at
+`http://keycloak:8080`; for a host-run API, leave
+`KEYCLOAK_DIRECTORY_ADMIN_BASE_URL` blank to derive it from the issuer.
+
+Create a confidential client in the `cybercore` realm with service accounts
+enabled. Grant only read access to list users, read each user's realm-role
+mappings, and list groups. The exact available `realm-management` roles depend
+on the realm's Keycloak permissions; the API reads memberships through each
+user's role-mapping endpoint, not the role-members endpoint. Keep the client ID
+and secret in the backend environment; never put them in frontend variables.
+Restart the API, then test `GET /api/admin/users` while authenticated as a
+CyberCore admin.
+
+Role updates are opt-in: `KEYCLOAK_DIRECTORY_WRITES_ENABLED` defaults to
+`false`. If role updates are approved, create a **separate** confidential
+service-account client, set `KEYCLOAK_DIRECTORY_WRITE_CLIENT_ID` and
+`KEYCLOAK_DIRECTORY_WRITE_CLIENT_SECRET`, grant that client
+`realm-management`'s `manage-users` role, and explicitly set the writes flag
+to `true`. `PATCH /api/admin/users/{user_id}` accepts only
+`{ "roles": ["viewer"] }` (or `analyst`, `admin`, or an empty list), and only
+for role names listed in `KEYCLOAK_DIRECTORY_ROLE_NAMES`. It changes realm
+role mappings only, preserves other realm/client roles, blocks self-edits and
+removal of the last admin assignment, and records the change in `/api/audit`.
+It does not enable/disable accounts. Keep writes disabled unless this behavior
+and the service-account permissions are approved for the deployment.
+
 ### Run the isolated synthetic attack demo
 
 The simulator generates clearly labeled synthetic events and alerts; it does
@@ -189,8 +311,12 @@ changing the backend environment. Optional frontend overrides are
 To enable team-shared regression presets, configure a Keycloak protocol mapper
 that includes each user's group paths in the access token's `groups` array.
 Only admins who belong to a group can publish or delete presets for it; other
-members can view, apply, and save a personal copy. Local demo auth accepts
+members can view, apply, and save a personal copy. Local demo auth is disabled
+unless `DEMO_AUTH=true` is explicitly set in a non-production environment.
+When enabled for a local prototype, it accepts
 `DEMO_AUTH_GROUPS=/Detection,/Threat Hunting` to exercise group-scoped access.
+The API refuses to start if demo auth is enabled with
+`DETECTION_ENVIRONMENT=prod`.
 
 FastAPI verifies RS256 signature via the realm JWKS and validates expiry,
 issuer, and `cybercore-api` audience. Dashboard and detection API routes

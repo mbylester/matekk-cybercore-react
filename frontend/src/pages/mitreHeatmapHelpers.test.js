@@ -4,6 +4,8 @@ import test from "node:test";
 import {
   buildMitreCoverageCsv,
   filterMitreTactics,
+  getUnknownTechniqueRows,
+  MITRE_EFFECTIVENESS_DISCLAIMER,
   parseMitreFilters,
   updateMitreSearchParams
 } from "./mitreHeatmapHelpers.js";
@@ -93,6 +95,7 @@ test("CSV export quotes values and neutralizes formula-like technique names", ()
   assert.ok(csv.includes("\"DEMO DATA - not live or persisted\"") === false);
   assert.ok(csv.includes("\"T1059.001\""));
   assert.ok(csv.includes("\"T1059\"") === false);
+  assert.ok(csv.includes(`"${MITRE_EFFECTIVENESS_DISCLAIMER}"`));
   const demo = buildMitreCoverageCsv(sample, {
     sources: ["sigma"],
     environment: "dev",
@@ -103,4 +106,11 @@ test("CSV export quotes values and neutralizes formula-like technique names", ()
   assert.ok(demo.includes("\"DEMO DATA - not live or persisted\""));
   assert.ok(demo.includes("\"unmapped_rule\""));
   assert.ok(demo.includes("\"unknown_mapping\""));
+});
+
+test("unknown technique IDs remain visible with their referencing rule IDs", () => {
+  assert.deepEqual(getUnknownTechniqueRows(sample), [
+    { techniqueId: "T9999", ruleIds: [99] }
+  ]);
+  assert.deepEqual(getUnknownTechniqueRows({}), []);
 });

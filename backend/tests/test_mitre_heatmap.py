@@ -70,11 +70,13 @@ def test_matrix_uses_pinned_snapshot_and_reports_real_source_categories(
         "impact",
     ]
     assert matrix["summary"]["total_techniques"] == 625
+    assert matrix["summary"]["total_rules"] == 620
     assert matrix["source_rule_counts"] == {
         "sigma": 587,
-        "correlation": 31,
+        "correlation": 32,
         "threat-intel": 1,
     }
+    assert sum(matrix["source_rule_counts"].values()) == matrix["summary"]["total_rules"]
     assert matrix["unknown_mappings"] == []
     assert matrix["summary"]["subtechnique_total"] == 424
     assert matrix["summary"]["subtechnique_percentage"] == 74.8
@@ -82,6 +84,11 @@ def test_matrix_uses_pinned_snapshot_and_reports_real_source_categories(
         rule["source"] in {"sigma", "correlation", "threat-intel"}
         for rule in matrix["unmapped_rules"]
     )
+    heartbeat = client.get(
+        "/api/detection/mitre/techniques/T1562.006",
+        params={"source": "correlation"},
+    ).json()
+    assert [rule["rule_id"] for rule in heartbeat["rules"]] == [9215]
 
 
 def test_source_filter_parent_rollup_and_detail_activity_limitation(
@@ -242,6 +249,34 @@ def test_unknown_ids_are_reported_but_not_added_to_the_technique_universe():
     )
 
 
+def test_matrix_endpoint_preserves_unknown_ids_and_reference_rule_ids(
+    monkeypatch,
+    mitre_test_database,
+):
+    monkeypatch.setattr(mitre_heatmap, "_all_rules", lambda: [{
+        "id": 77,
+        "desc": "Unknown mapping fixture",
+        "source": "log",
+        "metadata": {"sigma_id": "fixture"},
+        "tags": ["attack.t9999"],
+    }])
+    mitre_heatmap.clear_matrix_cache()
+
+    response = client.get("/api/detection/mitre/matrix")
+
+    assert response.status_code == 200
+    matrix = response.json()
+    assert matrix["unknown_mappings"] == [
+        {"technique_id": "T9999", "rule_ids": [77]}
+    ]
+    assert matrix["unmapped_rules"] == [{
+        "rule_id": 77,
+        "title": "Unknown mapping fixture",
+        "source": "sigma",
+        "unknown_technique_ids": ["T9999"],
+    }]
+
+
 def test_detail_validation_unknown_technique_and_source_validation(
     mitre_test_database,
 ):
@@ -303,6 +338,7 @@ def test_navigator_export_scores_match_matrix_and_contains_snapshot_notice(
         "none": 0,
     }[row_by_id["T1074"]["coverage_state"]]
     assert "a877bf5144c5188b102eb035a8959ff68feddd7b" in layer["description"]
+    assert mitre_heatmap.EFFECTIVENESS_DISCLAIMER in layer["description"]
     assert "MITRE Corporation" in layer["description"]
     assert "Mapping only" in layer["techniques"][0]["comment"]
     filtered_layer = client.get(

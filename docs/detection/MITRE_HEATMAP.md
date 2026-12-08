@@ -88,9 +88,15 @@ categories used by this matrix. The matrix classifies rules as follows:
 * **Threat intel**: the dedicated `threat-intel` rule. It currently makes no
   ATT&CK behavior claim and is listed as unmapped.
 
-The current registry contains 587 Sigma rules, 31 correlation rules, and one
-threat-intel rule. These are rule-source counts, not counts of distinct
-techniques or proof of runtime activity.
+The current registry contains 587 Sigma rules, 32 correlation rules, and one
+threat-intel rule, for 620 total loaded rules. The 620th entry is rule 9215,
+“Heartbeat-gated telemetry silence (possible ETW/Sysmon blinding)”: the
+converted heartbeat runtime is implemented in the correlation engine but was
+missing from the heatmap's combined rule inventory. It is now normalized as a
+correlation rule and mapped from its converted runtime ATT&CK metadata.
+Per-source counts are emitted with `summary.total_rules`; the selected source
+counts add up to that total. These are rule-source counts, not counts of
+distinct techniques or proof of runtime activity.
 
 * **Covered**: at least one enabled rule maps to the technique. For a parent
   technique, every sub-technique listed in the pinned snapshot must also have

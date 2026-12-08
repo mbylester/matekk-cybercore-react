@@ -36,6 +36,8 @@ import { colors } from "../theme.js";
 import {
   buildMitreCoverageCsv,
   filterMitreTactics,
+  getUnknownTechniqueRows,
+  MITRE_EFFECTIVENESS_DISCLAIMER,
   MITRE_SOURCES,
   parseMitreFilters,
   updateMitreSearchParams
@@ -334,6 +336,7 @@ export default function MitreHeatmap({ onOpenPalette }) {
 
   const summary = matrix?.summary || {};
   const mappedCount = (summary.covered || 0) + (summary.partial || 0);
+  const unknownTechniqueRows = getUnknownTechniqueRows(matrix || {});
 
   return (
     <Layout
@@ -344,7 +347,7 @@ export default function MitreHeatmap({ onOpenPalette }) {
     >
       <Stack spacing={2}>
         <Alert severity="info" sx={{ border: `1px solid ${colors.panelBorder}` }}>
-          Coverage shows declared rule mappings and enablement only. It does not prove telemetry is collected, alerts fire, or detection is effective.
+          {MITRE_EFFECTIVENESS_DISCLAIMER} A mapping does not prove telemetry is collected or alerts fire.
           Scope-specific suppressions and incomplete parent/sub-technique mappings are marked partial.
         </Alert>
 
@@ -363,7 +366,7 @@ export default function MitreHeatmap({ onOpenPalette }) {
             <Stack spacing={2}>
               <Panel
                 title="Coverage at a glance"
-                meta={`ATT&CK ${matrix.attack_release} · ${summary.total_techniques || 0} techniques · ${matrix.cache_ttl_seconds ?? "demo"}s cache`}
+                meta={`ATT&CK ${matrix.attack_release} · ${summary.total_techniques || 0} techniques · ${summary.total_rules || 0} rules · ${matrix.cache_ttl_seconds ?? "demo"}s cache`}
                 source={source}
                 action={
                   <Stack direction="row" gap={0.7} flexWrap="wrap">
@@ -514,10 +517,10 @@ export default function MitreHeatmap({ onOpenPalette }) {
                     : " Unmapped rules are listed in the matrix API response and Navigator layer description."}
                 </Alert>
               )}
-              {(matrix.unmapped_rules?.length > 0 || matrix.unknown_mappings?.length > 0) && (
+              {(matrix.unmapped_rules?.length > 0 || unknownTechniqueRows.length > 0) && (
                 <Panel
                   title="Unmapped rules and unknown IDs"
-                  meta={`${matrix.unmapped_rules?.length || 0} unmapped rule(s) · ${matrix.unknown_mappings?.length || 0} unknown ID(s)`}
+                  meta={`${matrix.unmapped_rules?.length || 0} unmapped rule(s) · ${unknownTechniqueRows.length} unknown ID(s)`}
                   source={source}
                 >
                   <Stack spacing={0.65}>
@@ -543,9 +546,9 @@ export default function MitreHeatmap({ onOpenPalette }) {
                         </Typography>
                       </Stack>
                     ))}
-                    {(matrix.unknown_mappings || []).map(item => (
-                      <Typography key={item.technique_id} sx={{ fontSize: 10, color: colors.warn }}>
-                        Unknown technique ID {item.technique_id}, referenced by rules {item.rule_ids.join(", ")}.
+                    {unknownTechniqueRows.map(item => (
+                      <Typography key={item.techniqueId} sx={{ fontSize: 10, color: colors.warn }}>
+                        Unknown technique ID {item.techniqueId}, referenced by rules {item.ruleIds.join(", ")}.
                       </Typography>
                     ))}
                   </Stack>

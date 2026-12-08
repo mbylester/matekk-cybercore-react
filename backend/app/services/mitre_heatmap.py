@@ -18,6 +18,7 @@ from ..repositories import database
 from ..rules.rule import CORRELATION
 from ..rules.rule_lifecycle import default_enabled
 from ..services.detection_engine import THREAT_INTEL_RULE
+from ..rules.converted_rules import load_converted_rules
 from .correlation_engine import correlation_engine
 from .mitre_coverage import (
     ATTACK_DATA_PATH,
@@ -28,6 +29,10 @@ from .mitre_coverage import (
 )
 
 SOURCE_ORDER = ("sigma", "correlation", "threat-intel")
+EFFECTIVENESS_DISCLAIMER = (
+    "Coverage reflects detection rules mapped to ATT&CK techniques; "
+    "it does not verify detection effectiveness."
+)
 TACTICS = (
     ("reconnaissance", "Reconnaissance"),
     ("resource-development", "Resource Development"),
@@ -49,6 +54,8 @@ _CORRELATION_IDS = {
     int(rule["id"])
     for rule in [*CORRELATION.values(), *correlation_engine.rules]
 }
+_HEARTBEAT_RULE = load_converted_rules()["heartbeat"]
+_CORRELATION_IDS.add(int(_HEARTBEAT_RULE["id"]))
 _MAX_MATRIX_CACHE_ENTRIES = 64
 _MATRIX_CACHE: OrderedDict[
     tuple[str, str, tuple[str, ...], bool],
@@ -102,9 +109,21 @@ def _source_category(rule: dict[str, Any]) -> str:
 
 
 def _all_rules() -> list[dict[str, Any]]:
+    heartbeat_rule = {
+        "id": int(_HEARTBEAT_RULE["id"]),
+        "desc": _HEARTBEAT_RULE["title"],
+        "title": _HEARTBEAT_RULE["title"],
+        "source": "correlation",
+        "platform": None,
+        "mitre": list(_HEARTBEAT_RULE["mitre"]),
+        "metadata": {
+            "runtime_type": "heartbeat",
+            "source_id": "hardcoded-correlation-9215",
+        },
+    }
     rules_by_id = {
         int(rule["id"]): rule
-        for rule in [*_collect_all_rules(), THREAT_INTEL_RULE]
+        for rule in [*_collect_all_rules(), heartbeat_rule, THREAT_INTEL_RULE]
     }
     return list(rules_by_id.values())
 
@@ -371,6 +390,7 @@ def assemble_matrix(
     all_mapped_rule_ids = {
         rule_id for row in rows for rule_id in row["mapped_rule_ids"]
     }
+    total_rules = sum(source_counts.values())
     unknown_mappings_list = [
         {
             "technique_id": technique_id,
@@ -400,10 +420,11 @@ def assemble_matrix(
             "covered": "At least one enabled mapped rule; parent techniques also require an enabled mapped rule for every listed sub-technique.",
             "partial": "Mapped rules are disabled, have an active scope-specific suppression, or parent sub-technique mapping is incomplete.",
             "none": "No rule maps to this technique in the selected source filter.",
-            "effectiveness": "Rule mapping only; this does not prove event collection, alerting, or detection effectiveness.",
+            "effectiveness": EFFECTIVENESS_DISCLAIMER,
         },
         "summary": {
             "total_techniques": len(rows),
+            "total_rules": total_rules,
             "covered": sum(row["coverage_state"] == "covered" for row in rows),
             "partial": sum(row["coverage_state"] == "partial" for row in rows),
             "none": sum(row["coverage_state"] == "none" for row in rows),
@@ -601,7 +622,7 @@ def build_navigator_layer(
         },
         "domain": "enterprise-attack",
         "description": (
-            f"{description} Coverage-state filter: {state_filter}; "
+            f"{EFFECTIVENESS_DISCLAIMER} {description} Coverage-state filter: {state_filter}; "
             f"search: {query.strip() or 'none'}."
         ),
         "filters": {},

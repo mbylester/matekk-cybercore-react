@@ -1,5 +1,7 @@
 export const MITRE_SOURCES = ["sigma", "correlation", "threat-intel"];
 export const MITRE_STATES = ["covered", "partial", "none"];
+export const MITRE_EFFECTIVENESS_DISCLAIMER =
+  "Coverage reflects detection rules mapped to ATT&CK techniques; it does not verify detection effectiveness.";
 
 const DEFAULT_SOURCES = [...MITRE_SOURCES];
 const FILTER_KEYS = ["source", "environment", "state", "q", "subtech", "technique"];
@@ -67,6 +69,13 @@ function csvCell(value) {
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
+export function getUnknownTechniqueRows(matrix) {
+  return (matrix.unknown_mappings || []).map(mapping => ({
+    techniqueId: mapping.technique_id,
+    ruleIds: [...(mapping.rule_ids || [])]
+  }));
+}
+
 export function buildMitreCoverageCsv(matrix, filters, mode = "live") {
   const query = filters.query.trim().toLocaleLowerCase();
   const byId = new Map();
@@ -86,6 +95,7 @@ export function buildMitreCoverageCsv(matrix, filters, mode = "live") {
 
   const exportMode = mode === "demo" ? "DEMO DATA - not live or persisted" : "Live API response";
   const rows = [
+    ["disclaimer", MITRE_EFFECTIVENESS_DISCLAIMER, "", "", "", "", "", "", "", "", "", "", "", exportMode],
     ["metadata", "", "", "", "", "", "", "", "", "", "", "", "", exportMode],
     [
       "Record type",

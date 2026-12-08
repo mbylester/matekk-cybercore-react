@@ -3,6 +3,7 @@ import { apiErrorMessage, demoFallbackEnabled, shouldUseDemoFallback } from "../
 import { deduplicateHostRows } from "../components/hostGraphsUtils.js";
 import demoData from "../../../backend/app/data/mock_data.json";
 import attackSnapshot from "../../../backend/app/data/attack_v14_techniques.json";
+import { MITRE_EFFECTIVENESS_DISCLAIMER } from "../pages/mitreHeatmapHelpers.js";
 
 const {
   alerts: demoAlerts,
@@ -387,6 +388,7 @@ function demoMitreMatrix(params = {}) {
           + (source === "sigma" ? 1 : 0)
       ])
   );
+  const totalRules = Object.values(sourceRuleCounts).reduce((total, count) => total + count, 0);
   return {
     mode: "demo",
     attack_version: attackSnapshot.version,
@@ -403,10 +405,11 @@ function demoMitreMatrix(params = {}) {
       include_subtechniques: params.includeSubtechniques !== false
     },
     definitions: {
-      effectiveness: "DEMO DATA only; mapping examples do not describe the live deployment."
+      effectiveness: `${MITRE_EFFECTIVENESS_DISCLAIMER} DEMO DATA only; mapping examples do not describe the live deployment.`
     },
     summary: {
       total_techniques: rows.length,
+      total_rules: totalRules,
       covered: rows.filter(row => row.coverage_state === "covered").length,
       partial: rows.filter(row => row.coverage_state === "partial").length,
       none: rows.filter(row => row.coverage_state === "none").length,
@@ -495,7 +498,7 @@ function demoMitreNavigator(params = {}) {
     name: "MATEKK CyberCore - ATT&CK Rule Mapping",
     versions: { attack: "14", navigator: "5.1.0", layer: "4.5" },
     domain: "enterprise-attack",
-    description: `DEMO DATA - synthetic examples, not live coverage or detection effectiveness. State filter: ${stateFilter}; search: ${query || "none"}.`,
+    description: `DEMO DATA - synthetic examples, not live coverage. ${MITRE_EFFECTIVENESS_DISCLAIMER} State filter: ${stateFilter}; search: ${query || "none"}.`,
     filters: {},
     sorting: 0,
     layout: {

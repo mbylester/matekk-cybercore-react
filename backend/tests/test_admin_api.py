@@ -1,7 +1,7 @@
 from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
-from threading import Barrier, BrokenBarrierError, Lock
+from threading import Barrier, BrokenBarrierError, Event, Lock
 
 import pytest
 from fastapi import HTTPException
@@ -303,6 +303,65 @@ def test_admin_rate_limit_returns_429_and_resets(monkeypatch, isolated_database)
 
     now[0] += 61
     assert client.get("/api/admin/users").status_code == 200
+
+
+def test_slow_keycloak_update_returns_503_when_admin_write_lock_times_out(
+    monkeypatch, isolated_database
+):
+    actor = {
+        "sub": "admin-1",
+        "preferred_username": "admin",
+        "realm_access": {"roles": ["admin"]},
+    }
+    keycloak_started = Event()
+    release_keycloak = Event()
+    monkeypatch.setattr(admin_routes, "require_analyst", lambda _credentials: actor)
+    monkeypatch.setattr(
+        database,
+        "_IDENTITY_ROLE_WRITE_LOCK_TIMEOUT_SECONDS",
+        0.1,
+    )
+    monkeypatch.setattr(
+        admin_routes,
+        "_admin_request_times",
+        defaultdict(deque),
+    )
+
+    def slow_keycloak_update(user_id, roles):
+        keycloak_started.set()
+        if not release_keycloak.wait(timeout=2):
+            raise AssertionError("Test did not release the mocked Keycloak call.")
+        return {"id": user_id, "roles": roles, "previousRoles": ["analyst"]}
+
+    monkeypatch.setattr(
+        admin_routes,
+        "update_keycloak_user_roles",
+        slow_keycloak_update,
+    )
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        first_request = executor.submit(
+            client.patch,
+            "/api/admin/users/user-1",
+            json={"roles": ["admin"]},
+        )
+        assert keycloak_started.wait(timeout=2)
+
+        timed_out = client.patch(
+            "/api/admin/users/user-2",
+            json={"roles": ["analyst"]},
+        )
+        release_keycloak.set()
+        completed = first_request.result(timeout=3)
+
+    assert timed_out.status_code == 503
+    assert timed_out.json()["error"]["code"] == "admin_write_busy"
+    assert completed.status_code == 200
+    assert any(
+        row.action == "admin_user_update_failed"
+        and row.payload["code"] == "admin_write_busy"
+        for row in audit_rows()
+    )
 
 
 def test_disabling_user_pauses_saved_search_and_report_schedules(

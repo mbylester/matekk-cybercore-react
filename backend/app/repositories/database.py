@@ -34,7 +34,7 @@ from sqlalchemy import (
     type_coerce,
     union_all,
 )
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import selectinload, sessionmaker
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -106,7 +106,14 @@ _ATTACK_V14_DATA_PATH = (
 )
 _ATTACKER_DETECTION_STATE_KEY = "attacker-detection"
 _IDENTITY_ROLE_WRITE_LOCK_KEY = "identity-role-write-lock"
+_IDENTITY_ROLE_WRITE_LOCK_TIMEOUT_SECONDS = 5.0
 _identity_role_write_process_lock = Lock()
+
+
+class IdentityRoleWriteLockTimeout(RuntimeError):
+    """Raised when an admin role-write lock cannot be acquired promptly."""
+
+
 _ATTACKER_DETECTION_DEFAULT = {
     "mitigations": {},
     "approvals": {},
@@ -1340,7 +1347,12 @@ def record_audit_event(
 
 @contextmanager
 def identity_role_write_lock() -> Iterator[None]:
-    with _identity_role_write_process_lock:
+    if not _identity_role_write_process_lock.acquire(
+        timeout=_IDENTITY_ROLE_WRITE_LOCK_TIMEOUT_SECONDS
+    ):
+        raise IdentityRoleWriteLockTimeout
+
+    try:
         with SessionLocal() as session:
             if session.get(ApplicationState, _IDENTITY_ROLE_WRITE_LOCK_KEY) is None:
                 session.add(ApplicationState(
@@ -1353,17 +1365,38 @@ def identity_role_write_lock() -> Iterator[None]:
                     session.rollback()
 
         with SessionLocal() as session:
-            row = session.scalar(
-                select(ApplicationState)
-                .where(ApplicationState.state_key == _IDENTITY_ROLE_WRITE_LOCK_KEY)
-                .with_for_update()
-            )
+            try:
+                if session.bind is not None and session.bind.dialect.name == "postgresql":
+                    session.execute(
+                        sql_text("SELECT set_config('lock_timeout', :timeout, true)"),
+                        {
+                            "timeout": (
+                                f"{int(_IDENTITY_ROLE_WRITE_LOCK_TIMEOUT_SECONDS * 1000)}ms"
+                            ),
+                        },
+                    )
+                row = session.scalar(
+                    select(ApplicationState)
+                    .where(ApplicationState.state_key == _IDENTITY_ROLE_WRITE_LOCK_KEY)
+                    .with_for_update()
+                )
+            except DBAPIError as exc:
+                original = getattr(exc, "orig", None)
+                sqlstate = (
+                    getattr(original, "sqlstate", None)
+                    or getattr(original, "pgcode", None)
+                )
+                if sqlstate == "55P03":
+                    raise IdentityRoleWriteLockTimeout from exc
+                raise
             if row is None:
                 raise RuntimeError("Could not initialize the identity role update lock.")
             try:
                 yield
             finally:
                 session.rollback()
+    finally:
+        _identity_role_write_process_lock.release()
 
 
 def _serialize_audit_entry(entry: AuditLog) -> dict:

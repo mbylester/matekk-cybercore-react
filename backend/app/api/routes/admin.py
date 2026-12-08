@@ -292,6 +292,16 @@ def update_admin_user(
                         "reportSchedulesPaused": paused["report_schedules"],
                     },
                 )
+    except database.IdentityRoleWriteLockTimeout as exc:
+        timeout = HTTPException(
+            status_code=503,
+            detail={
+                "code": "admin_write_busy",
+                "detail": "Another administrator update is still in progress; retry shortly.",
+            },
+        )
+        _record_failure(actor, "admin_user_update_failed", user_id, timeout)
+        raise timeout from exc
     except HTTPException as exc:
         _record_failure(actor, "admin_user_update_failed", user_id, exc)
         raise

@@ -55,7 +55,7 @@ from ..models.database_models import (
     CaseTaskDetectionFollowUp, DetectionAlert, DetectionEvaluationRun, DetectionIncident, DetectionRuleState,
     DetectionRuleStateHistory, EntityRiskState, IngestedEvent,
     ProcessedQueueMessage, SavedSearchNotification, SoarExecution, SoarWorkflow, ThreatIntelFeedState,
-    ThreatIntelIndicator, ThreatIntelLookup,
+    ThreatIntelIndicator, ThreatIntelLookup, ReportSchedule,
 )
 from ..models.soar_models import (SoarConnector, SoarExecutionEvent, SoarOutbox,
                                   SoarStepRun, SoarWorkflowVersion)
@@ -220,6 +220,45 @@ def list_saved_searches(owner_sub: str) -> list[dict[str, Any]]:
             for item in items
             if isinstance(item, dict) and item.get("owner_sub") == owner_sub
         ]
+
+
+def pause_user_schedules(owner_sub: str) -> dict[str, int]:
+    with SessionLocal() as session:
+        saved_search_count = 0
+        row = session.get(ApplicationState, _SAVED_SEARCHES_STATE_KEY)
+        if row is not None:
+            payload = row.payload if isinstance(row.payload, dict) else {}
+            items = deepcopy(payload.get("items", []))
+            if not isinstance(items, list):
+                raise ValueError("saved-search state is malformed")
+            for item in items:
+                if not isinstance(item, dict) or item.get("owner_sub") != owner_sub:
+                    continue
+                schedule = item.get("schedule")
+                if not isinstance(schedule, dict) or schedule.get("enabled") is not True:
+                    continue
+                schedule["enabled"] = False
+                schedule["next_run_at"] = None
+                schedule["pause_reason"] = "owner_disabled"
+                saved_search_count += 1
+            row.payload = {"items": items}
+
+        report_schedules = session.scalars(
+            select(ReportSchedule).where(
+                ReportSchedule.owner_sub == owner_sub,
+                ReportSchedule.enabled.is_(True),
+            )
+        ).all()
+        for schedule in report_schedules:
+            schedule.enabled = False
+            schedule.claimed_at = None
+            schedule.pause_reason = "Schedule paused: owner is disabled"
+
+        session.commit()
+        return {
+            "saved_searches": saved_search_count,
+            "report_schedules": len(report_schedules),
+        }
 
 
 def save_saved_search(

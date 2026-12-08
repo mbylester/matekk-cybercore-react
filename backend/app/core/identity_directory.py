@@ -7,6 +7,7 @@ from urllib.parse import quote, unquote, urlsplit, urlunsplit
 
 import httpx
 from fastapi import HTTPException, status
+from datetime import datetime, timezone
 
 from .config import (
     KEYCLOAK_DIRECTORY_ADMIN_BASE_URL,
@@ -26,6 +27,19 @@ _cache_lock = Lock()
 _directory_cache: dict[str, Any] | None = None
 _directory_cache_key: tuple[Any, ...] | None = None
 _directory_cache_expires_at = 0.0
+_ADMIN_ASSIGNABLE_ROLES = frozenset({"analyst", "admin"})
+
+
+def _directory_error(
+    code: str,
+    detail: str,
+    *,
+    status_code: int = status.HTTP_503_SERVICE_UNAVAILABLE,
+) -> HTTPException:
+    return HTTPException(
+        status_code=status_code,
+        detail={"code": code, "detail": detail},
+    )
 
 
 def _directory_configuration(
@@ -44,30 +58,30 @@ def _directory_configuration(
     )
     if not client_id and not client_secret:
         if writes:
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Configure a dedicated Keycloak write service account before enabling user updates.",
+            raise _directory_error(
+                "directory_write_not_configured",
+                "Configure a dedicated Keycloak write service account before enabling user updates.",
             )
         return None
     if not client_id or not client_secret:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Both Keycloak directory client ID and secret must be configured.",
+        raise _directory_error(
+            "directory_not_configured",
+            "Both Keycloak directory client ID and secret must be configured.",
         )
 
     issuer = urlsplit(OIDC_ISSUER_URL)
     if not issuer.scheme or not issuer.netloc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Configure OIDC_ISSUER_URL before enabling the Keycloak directory.",
+        raise _directory_error(
+            "directory_not_configured",
+            "Configure OIDC_ISSUER_URL before enabling the Keycloak directory.",
         )
     issuer_path_parts = [part for part in issuer.path.split("/") if part]
     realm = KEYCLOAK_DIRECTORY_REALM
     if not realm:
         if len(issuer_path_parts) < 2 or issuer_path_parts[-2] != "realms":
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Set KEYCLOAK_DIRECTORY_REALM to the Keycloak application realm.",
+            raise _directory_error(
+                "directory_not_configured",
+                "Set KEYCLOAK_DIRECTORY_REALM to the Keycloak application realm.",
             )
         realm = unquote(issuer_path_parts[-1])
     admin_path = ""
@@ -83,9 +97,9 @@ def _directory_configuration(
 
 def _check_response(response: httpx.Response) -> None:
     if response.is_error:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=(
+        raise _directory_error(
+            "directory_unreachable",
+            (
                 f"Keycloak directory request failed (HTTP {response.status_code}). "
                 "Check the service-account credentials and realm-management permissions."
             ),
@@ -97,14 +111,14 @@ def _json_object(response: httpx.Response) -> dict[str, Any]:
     try:
         payload = response.json()
     except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Keycloak returned an invalid directory response.",
+        raise _directory_error(
+            "directory_unreachable",
+            "Keycloak returned an invalid directory response.",
         ) from exc
     if not isinstance(payload, dict):
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Keycloak returned an invalid directory response.",
+        raise _directory_error(
+            "directory_unreachable",
+            "Keycloak returned an invalid directory response.",
         )
     return payload
 
@@ -114,14 +128,14 @@ def _json_list(response: httpx.Response) -> list[dict[str, Any]]:
     try:
         payload = response.json()
     except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Keycloak returned an invalid directory response.",
+        raise _directory_error(
+            "directory_unreachable",
+            "Keycloak returned an invalid directory response.",
         ) from exc
     if not isinstance(payload, list) or any(not isinstance(item, dict) for item in payload):
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Keycloak returned an invalid directory response.",
+        raise _directory_error(
+            "directory_unreachable",
+            "Keycloak returned an invalid directory response.",
         )
     return payload
 
@@ -220,6 +234,8 @@ def _load_keycloak_directory(
             "sub": sub,
             "username": username,
             "display_name": display_name,
+            "email": str(user.get("email") or ""),
+            "last_login": user.get("lastLogin"),
             "enabled": user.get("enabled") is True,
             "roles": [],
         }
@@ -288,9 +304,9 @@ def _service_account_headers(
         },
     )).get("access_token")
     if not isinstance(token, str) or not token:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Keycloak did not issue a directory service-account token.",
+        raise _directory_error(
+            "directory_unreachable",
+            "Keycloak did not issue a directory service-account token.",
         )
     return {"Authorization": f"Bearer {token}"}
 
@@ -310,11 +326,11 @@ def update_keycloak_user_roles(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Configure the Keycloak write service account before enabling user updates.",
         )
-    allowed_roles = set(KEYCLOAK_DIRECTORY_ROLE_NAMES)
-    if len(roles) > 1 or any(role not in allowed_roles for role in roles):
+    allowed_roles = _ADMIN_ASSIGNABLE_ROLES
+    if len(set(roles)) != len(roles) or any(role not in allowed_roles for role in roles):
         raise HTTPException(
             status_code=422,
-            detail="Select at most one configured Keycloak realm role.",
+            detail="Only the analyst and admin roles may be assigned.",
         )
 
     admin_base_url, realm, client_id, client_secret = configuration
@@ -335,15 +351,17 @@ def update_keycloak_user_roles(
                 headers=headers,
             )
             if user_response.status_code == 404:
-                raise HTTPException(
+                raise _directory_error(
+                    "directory_user_not_found",
+                    "Keycloak user not found.",
                     status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Keycloak user not found.",
                 )
             user = _json_object(user_response)
             if user.get("id") != user_id:
-                raise HTTPException(
+                raise _directory_error(
+                    "directory_user_not_found",
+                    "Keycloak user not found.",
                     status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Keycloak user not found.",
                 )
 
             role_representations = {
@@ -351,7 +369,7 @@ def update_keycloak_user_roles(
                     f"{realm_admin_url}/roles/{quote(role, safe='')}",
                     headers=headers,
                 ))
-                for role in KEYCLOAK_DIRECTORY_ROLE_NAMES
+                for role in _ADMIN_ASSIGNABLE_ROLES
             }
             current_roles = _json_list(client.get(
                 f"{realm_admin_url}/users/{encoded_user_id}/role-mappings/realm",
@@ -374,18 +392,19 @@ def update_keycloak_user_roles(
                 if name not in current_by_name
             ]
             if "admin" in {role.get("name") for role in to_remove}:
-                admin_members = _json_list(client.get(
+                admin_members = _fetch_pages(
+                    client,
                     f"{realm_admin_url}/roles/admin/users",
                     headers=headers,
-                    params={"first": 0, "max": 2},
-                ))
+                )
                 if not any(
                     member.get("id") != user_id and member.get("enabled") is True
                     for member in admin_members
                 ):
-                    raise HTTPException(
+                    raise _directory_error(
+                        "last_admin_guardrail",
+                        "Cannot remove the last Keycloak admin role assignment.",
                         status_code=status.HTTP_409_CONFLICT,
-                        detail="Cannot remove the last Keycloak admin role assignment.",
                     )
 
             if to_remove:
@@ -402,9 +421,9 @@ def update_keycloak_user_roles(
                     json=to_add,
                 ))
     except httpx.HTTPError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Could not update the Keycloak user role mapping.",
+        raise _directory_error(
+            "directory_unreachable",
+            "Could not update the Keycloak user role mapping.",
         ) from exc
 
     global _directory_cache, _directory_cache_key, _directory_cache_expires_at
@@ -419,6 +438,233 @@ def update_keycloak_user_roles(
         "roles": sorted(desired_names),
         "previousRoles": sorted(current_by_name),
     }
+
+
+def update_keycloak_user_enabled(user_id: str, enabled: bool) -> dict[str, Any]:
+    if not KEYCLOAK_DIRECTORY_WRITES_ENABLED:
+        raise _directory_error(
+            "directory_write_not_configured",
+            "Keycloak user writes are disabled; enable them explicitly after granting the service account user-management permissions.",
+        )
+    configuration = _directory_configuration(writes=True)
+    if configuration is None:
+        raise _directory_error(
+            "directory_write_not_configured",
+            "Configure the Keycloak write service account before enabling user updates.",
+        )
+
+    admin_base_url, realm, client_id, client_secret = configuration
+    encoded_realm = quote(realm, safe="")
+    encoded_user_id = quote(user_id, safe="")
+    realm_admin_url = f"{admin_base_url}/admin/realms/{encoded_realm}"
+    try:
+        with httpx.Client(timeout=5.0) as client:
+            headers = _service_account_headers(
+                client,
+                admin_base_url=admin_base_url,
+                realm=realm,
+                client_id=client_id,
+                client_secret=client_secret,
+            )
+            user_url = f"{realm_admin_url}/users/{encoded_user_id}"
+            response = client.get(user_url, headers=headers)
+            if response.status_code == 404:
+                raise _directory_error(
+                    "directory_user_not_found",
+                    "Keycloak user not found.",
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
+            user = _json_object(response)
+            if user.get("id") != user_id:
+                raise _directory_error(
+                    "directory_user_not_found",
+                    "Keycloak user not found.",
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
+
+            if not enabled and user.get("enabled") is True:
+                roles = _json_list(client.get(
+                    f"{user_url}/role-mappings/realm",
+                    headers=headers,
+                ))
+                if "admin" in {role.get("name") for role in roles}:
+                    admins = _fetch_pages(
+                        client,
+                        f"{realm_admin_url}/roles/admin/users",
+                        headers=headers,
+                    )
+                    if not any(
+                        member.get("id") != user_id and member.get("enabled") is True
+                        for member in admins
+                    ):
+                        raise _directory_error(
+                            "last_admin_guardrail",
+                            "Cannot disable the last enabled Keycloak administrator.",
+                            status_code=status.HTTP_409_CONFLICT,
+                        )
+                _check_response(client.post(f"{user_url}/logout", headers=headers))
+
+            user["enabled"] = enabled
+            _check_response(client.put(user_url, headers=headers, json=user))
+    except httpx.HTTPError as exc:
+        raise _directory_error(
+            "directory_unreachable",
+            "Could not update the Keycloak user's enabled state.",
+        ) from exc
+
+    _clear_directory_cache()
+    return {
+        "id": user_id,
+        "username": str(user.get("username") or ""),
+        "enabled": enabled,
+    }
+
+
+def _clear_directory_cache() -> None:
+    global _directory_cache, _directory_cache_key, _directory_cache_expires_at
+    with _cache_lock:
+        _directory_cache = None
+        _directory_cache_key = None
+        _directory_cache_expires_at = 0.0
+
+
+def _timestamp_from_epoch_millis(value: Any) -> str | None:
+    if not isinstance(value, (int, float)):
+        return None
+    try:
+        return datetime.fromtimestamp(value / 1000, timezone.utc).isoformat()
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
+def list_keycloak_user_sessions(users: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    configuration = _directory_configuration()
+    if configuration is None:
+        raise _directory_error(
+            "directory_not_configured",
+            "User directory is not configured.",
+        )
+    admin_base_url, realm, client_id, client_secret = configuration
+    encoded_realm = quote(realm, safe="")
+    realm_admin_url = f"{admin_base_url}/admin/realms/{encoded_realm}"
+
+    try:
+        with httpx.Client(timeout=5.0) as client:
+            headers = _service_account_headers(
+                client,
+                admin_base_url=admin_base_url,
+                realm=realm,
+                client_id=client_id,
+                client_secret=client_secret,
+            )
+
+            def fetch_user_sessions(user: dict[str, Any]) -> list[dict[str, Any]]:
+                user_id = str(user["sub"])
+                response = client.get(
+                    f"{realm_admin_url}/users/{quote(user_id, safe='')}/sessions",
+                    headers=headers,
+                )
+                if response.status_code in {404, 405, 501}:
+                    raise _directory_error(
+                        "session_management_unavailable",
+                        "The configured identity directory does not provide session listing.",
+                    )
+                sessions = _json_list(response)
+                return [
+                    {
+                        "id": str(item.get("id") or ""),
+                        "user_id": user_id,
+                        "username": str(user.get("username") or ""),
+                        "client": sorted(
+                            str(value)
+                            for value in (item.get("clients") or {}).values()
+                        ) if isinstance(item.get("clients"), dict) else [],
+                        "ip_address": str(item.get("ipAddress") or ""),
+                        "started_at": _timestamp_from_epoch_millis(item.get("start")),
+                        "last_seen_at": _timestamp_from_epoch_millis(item.get("lastAccess")),
+                    }
+                    for item in sessions
+                    if isinstance(item.get("id"), str) and item.get("id")
+                ]
+
+            with ThreadPoolExecutor(max_workers=8) as executor:
+                pages = executor.map(fetch_user_sessions, users)
+                return [item for page in pages for item in page]
+    except httpx.HTTPError as exc:
+        raise _directory_error(
+            "directory_unreachable",
+            "Could not retrieve sessions from the configured identity directory.",
+        ) from exc
+
+
+def revoke_keycloak_session(session_id: str) -> None:
+    configuration = _directory_configuration(writes=True)
+    if not KEYCLOAK_DIRECTORY_WRITES_ENABLED or configuration is None:
+        raise _directory_error(
+            "directory_write_not_configured",
+            "Keycloak session revocation is not configured.",
+        )
+    admin_base_url, realm, client_id, client_secret = configuration
+    realm_admin_url = f"{admin_base_url}/admin/realms/{quote(realm, safe='')}"
+    try:
+        with httpx.Client(timeout=5.0) as client:
+            headers = _service_account_headers(
+                client,
+                admin_base_url=admin_base_url,
+                realm=realm,
+                client_id=client_id,
+                client_secret=client_secret,
+            )
+            response = client.delete(
+                f"{realm_admin_url}/sessions/{quote(session_id, safe='')}",
+                headers=headers,
+            )
+            if response.status_code == 404:
+                raise _directory_error(
+                    "session_not_found",
+                    "Session not found.",
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
+            _check_response(response)
+    except httpx.HTTPError as exc:
+        raise _directory_error(
+            "directory_unreachable",
+            "Could not revoke the Keycloak session.",
+        ) from exc
+
+
+def revoke_keycloak_user_sessions(user_id: str) -> None:
+    configuration = _directory_configuration(writes=True)
+    if not KEYCLOAK_DIRECTORY_WRITES_ENABLED or configuration is None:
+        raise _directory_error(
+            "directory_write_not_configured",
+            "Keycloak session revocation is not configured.",
+        )
+    admin_base_url, realm, client_id, client_secret = configuration
+    realm_admin_url = f"{admin_base_url}/admin/realms/{quote(realm, safe='')}"
+    user_url = f"{realm_admin_url}/users/{quote(user_id, safe='')}"
+    try:
+        with httpx.Client(timeout=5.0) as client:
+            headers = _service_account_headers(
+                client,
+                admin_base_url=admin_base_url,
+                realm=realm,
+                client_id=client_id,
+                client_secret=client_secret,
+            )
+            response = client.post(f"{user_url}/logout", headers=headers)
+            if response.status_code == 404:
+                raise _directory_error(
+                    "directory_user_not_found",
+                    "Keycloak user not found.",
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
+            _check_response(response)
+    except httpx.HTTPError as exc:
+        raise _directory_error(
+            "directory_unreachable",
+            "Could not revoke the Keycloak user's sessions.",
+        ) from exc
 
 
 def get_keycloak_assignment_directory() -> dict[str, Any] | None:

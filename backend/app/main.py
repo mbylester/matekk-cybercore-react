@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 
 from .api.routes.dashboard import broadcast
+from .api.routes.admin import router as admin_router
 from .api.routes.router import router
 from .api.routes.ui_foundation import router as ui_foundation_router
 from .core.config import (
@@ -431,6 +432,7 @@ if CORS_ALLOW_ORIGINS:
     )
 app.include_router(router)
 app.include_router(ui_foundation_router, prefix="/api")
+app.include_router(admin_router, prefix="/api")
 configure_json_logging()
 configure_optional_observability(app)
 

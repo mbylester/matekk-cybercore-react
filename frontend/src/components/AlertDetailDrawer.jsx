@@ -48,6 +48,26 @@ function findTelemetrySource(alert, sources) {
   return sources.find(source => source.source_id === sourceId) || null;
 }
 
+const externalToolUrl = (envName, fallback) => {
+  const value = import.meta.env[envName];
+  return typeof value === "string" && value.trim() ? value.trim().replace(/\/$/, "") : fallback;
+};
+
+function graylogPivotUrl(alert) {
+  const base = externalToolUrl("VITE_GRAYLOG_URL", "http://localhost:9000");
+  const terms = [];
+  if (alert?.hostname) terms.push(`hostname:"${String(alert.hostname).replace(/"/g, '\\"')}"`);
+  if (alert?.sourceIp) terms.push(`"${String(alert.sourceIp).replace(/"/g, '\\"')}"`);
+  const q = terms.length ? terms.join(" AND ") : "*";
+  return `${base}/search?q=${encodeURIComponent(q)}&rangetype=relative&relative=86400`;
+}
+
+function velociraptorPivotUrl(alert) {
+  const base = externalToolUrl("VITE_VELOCIRAPTOR_URL", "https://localhost:8889");
+  const host = alert?.hostname ? encodeURIComponent(alert.hostname) : "";
+  return host ? `${base}/app/index.html#/search/${host}` : `${base}/app/index.html#/dashboard`;
+}
+
 export default function AlertDetailDrawer({
   alert,
   onClose,
@@ -169,9 +189,12 @@ export default function AlertDetailDrawer({
         <Field label="Agent ID" value={alert.agentId || "—"} />
         <Field label="Event source" value={alert.sourceType || "Not recorded"} />
         <Field label="Event ID" value={alert.eventId || "Not recorded"} />
-        <Field label="Observed source IP" value={alert.sourceIp ? <EntityLink value={alert.sourceIp} /> : "Not present in event"} />
-        <Field label={alert.targetIpIsEndpoint ? "Endpoint host IP" : "Destination / target IP"} value={alert.targetIp ? <EntityLink value={alert.targetIp} /> : "Not present in event"} />
-        <Field label="Host" value={alert.hostname ? <EntityLink value={alert.hostname} /> : "Unknown"} />
+        <Field label="Observed source IP" value={alert.sourceIp ? <EntityLink value={alert.sourceIp} entityType="ip" /> : "Not present in event"} />
+        <Field label={alert.targetIpIsEndpoint ? "Endpoint host IP" : "Destination / target IP"} value={alert.targetIp ? <EntityLink value={alert.targetIp} entityType="ip" /> : "Not present in event"} />
+        <Field label="Host" value={alert.hostname ? <EntityLink value={alert.hostname} entityType="host" /> : "Unknown"} />
+        {(alert.userName || alert.user_name) && (
+          <Field label="User" value={<EntityLink value={alert.userName || alert.user_name} entityType="user" />} />
+        )}
         <Field label="Event time" value={alert.time ? new Date(alert.time).toLocaleString() : "—"} />
         {alert.confidence && <Field label="Detection rule confidence" value={<Chip size="small" variant="outlined" label={alert.confidence} sx={{ textTransform: "capitalize" }} />} />}
         {alert.mitreTechnique && <Field label="ATT&CK technique" value={alert.mitreTechnique} />}
@@ -546,6 +569,22 @@ export default function AlertDetailDrawer({
 
       {!readOnly && (
         <>
+          <Divider sx={{ borderColor: colors.panelBorder, mb: 2 }} />
+          <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 1 }}>
+            External pivots
+          </Typography>
+          <Stack direction="row" gap={1} flexWrap="wrap" sx={{ mb: 1 }}>
+            <Button size="small" variant="outlined" href={graylogPivotUrl(alert)} target="_blank" rel="noreferrer">
+              Pivot to Graylog
+            </Button>
+            <Button size="small" variant="outlined" href={velociraptorPivotUrl(alert)} target="_blank" rel="noreferrer">
+              Open Velociraptor
+            </Button>
+          </Stack>
+          <Typography sx={{ mb: 2, fontSize: 11, color: colors.textFaint }}>
+            Graylog pivots by host/IP over the last 24h. Velociraptor opens the client/host search.
+          </Typography>
+
           <Divider sx={{ borderColor: colors.panelBorder, mb: 2 }} />
           <Typography sx={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.08em", color: colors.textFaint, fontWeight: 700, mb: 1 }}>
             Linked case

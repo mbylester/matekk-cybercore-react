@@ -1,24 +1,53 @@
 import { useEffect, useRef, useState } from "react";
 import { getAccessToken } from "../auth/keycloak.js";
+import { ApiError, apiErrorFromResponse } from "./errors.js";
 
 const BASE = "/api";
+const REQUEST_TIMEOUT_MS = 15000;
 
 async function authorizedFetch(path, options = {}) {
   const token = await getAccessToken();
   const headers = new Headers(options.headers || {});
   headers.set("Authorization", `Bearer ${token}`);
-  return fetch(`${BASE}${path}`, { ...options, headers });
+  const { signal, timeoutMs = REQUEST_TIMEOUT_MS, ...fetchOptions } = options;
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeout = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+  const abortRequest = () => controller.abort();
+  signal?.addEventListener("abort", abortRequest, { once: true });
+  if (signal?.aborted) abortRequest();
+  try {
+    return await fetch(`${BASE}${path}`, {
+      ...fetchOptions,
+      headers,
+      signal: controller.signal
+    });
+  } catch (error) {
+    if (timedOut) {
+      throw new ApiError("Request timed out.", { code: "request_timeout", cause: error });
+    }
+    if (signal?.aborted) {
+      throw new ApiError("Request was cancelled.", { code: "request_cancelled", cause: error });
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeout);
+    signal?.removeEventListener("abort", abortRequest);
+  }
 }
 
 async function get(path, options = {}) {
   const res = await authorizedFetch(path, options);
-  if (!res.ok) throw new Error(`GET ${path} failed: ${res.status}`);
+  if (!res.ok) throw await apiErrorFromResponse(res, "GET", path);
   return res.json();
 }
 
 async function del(path) {
   const res = await authorizedFetch(path, { method: "DELETE" });
-  if (!res.ok) throw new Error(`DELETE ${path} failed: ${res.status}`);
+  if (!res.ok) throw await apiErrorFromResponse(res, "DELETE", path);
   return res.json();
 }
 
@@ -28,7 +57,7 @@ async function patch(path, body) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body)
   });
-  if (!res.ok) throw new Error(`PATCH ${path} failed: ${await postErrorMessage(res)}`);
+  if (!res.ok) throw await apiErrorFromResponse(res, "PATCH", path);
   return res.json();
 }
 
@@ -38,28 +67,13 @@ async function put(path, body) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body)
   });
-  if (!res.ok) throw new Error(`${await postErrorMessage(res)} (HTTP ${res.status})`);
+  if (!res.ok) throw await apiErrorFromResponse(res, "PUT", path);
   return res.json();
-}
-
-async function postErrorMessage(response) {
-  const text = await response.text();
-  try {
-    const payload = JSON.parse(text);
-    const detail = payload.error ?? payload.detail;
-    if (typeof detail === "string") return detail;
-    if (Array.isArray(detail)) {
-      return detail.map(item => item.msg).filter(Boolean).join("; ");
-    }
-  } catch (error) {
-    if (!(error instanceof SyntaxError)) throw error;
-  }
-  return `HTTP ${response.status}`;
 }
 
 async function post(path, body) {
   const res = await authorizedFetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
-  if (!res.ok) throw new Error(`POST ${path} failed: ${await postErrorMessage(res)}`);
+  if (!res.ok) throw await apiErrorFromResponse(res, "POST", path);
   return res.json();
 }
 
@@ -69,7 +83,7 @@ async function postWithHeaders(path, body, extraHeaders = {}) {
     headers: { "Content-Type": "application/json", ...extraHeaders },
     body: body ? JSON.stringify(body) : undefined
   });
-  if (!res.ok) throw new Error(`POST ${path} failed: ${await postErrorMessage(res)}`);
+  if (!res.ok) throw await apiErrorFromResponse(res, "POST", path);
   return res.json();
 }
 
@@ -77,14 +91,30 @@ async function uploadFile(path, file) {
   const form = new FormData();
   form.append("file", file);
   const res = await authorizedFetch(path, { method: "POST", body: form });
-  if (!res.ok) throw new Error(`Upload failed: ${await postErrorMessage(res)}`);
+  if (!res.ok) throw await apiErrorFromResponse(res, "POST", path);
   return res.json();
 }
 
 async function downloadFile(path) {
   const res = await authorizedFetch(path);
-  if (!res.ok) throw new Error(`Download failed: ${await postErrorMessage(res)}`);
+  if (!res.ok) throw await apiErrorFromResponse(res, "GET", path);
   return res.blob();
+}
+
+async function downloadPostFile(path, body) {
+  const res = await authorizedFetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) throw await apiErrorFromResponse(res, "POST", path);
+  return res.blob();
+}
+
+function queryString(params = {}) {
+  return new URLSearchParams(
+    Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== "")
+  ).toString();
 }
 
 export const api = {
@@ -143,14 +173,101 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ principal_sub: principalSub })
     });
-    if (!res.ok) throw new Error(`Grant access failed: ${await postErrorMessage(res)}`);
+    if (!res.ok) throw await apiErrorFromResponse(res, "POST", `/cases/${encodeURIComponent(caseId)}/evidence-access`);
   },
   getCaseHistory: (id) => get(`/cases/${id}/history`),
   getAlertHistory: (id) => get(`/alerts/${id}/history`),
   getAuditLog: (limit = 100) => get(`/audit?limit=${limit}`),
+  auditLog: (limit = 100, params = {}) => {
+    const query = typeof limit === "number"
+      ? { limit, ...params }
+      : (limit || {});
+    const suffix = queryString(query);
+    return get(`/audit${suffix ? `?${suffix}` : ""}`, { cache: "no-store" });
+  },
+  collectorStatus: () => get("/collector/status", { cache: "no-store" }),
+  collectorInputs: () => get("/collector/inputs", { cache: "no-store" }),
+  toggleCollectorInput: (id, enabled) =>
+    put(`/collector/inputs/${encodeURIComponent(id)}/toggle`, { enabled }),
+  addCollectorInput: body => post("/collector/inputs", body),
+  restartCollector: () => post("/collector/restart", {}),
+  collectorMetrics: () => get("/collector/metrics", { cache: "no-store" }),
+  detectionRules: (environment) =>
+    get(`/detection/rules/state${environment ? `?environment=${encodeURIComponent(environment)}` : ""}`, { cache: "no-store" }),
+  updateDetectionRule: (ruleId, body) =>
+    put(`/detection/rules/${encodeURIComponent(ruleId)}/state`, body),
+  ruleHistory: (ruleId, environment = "dev", limit = 100) =>
+    get(`/detection/rules/${encodeURIComponent(ruleId)}/history?environment=${encodeURIComponent(environment)}&limit=${limit}`, { cache: "no-store" }),
+  detectionRuleAlerts: () =>
+    get("/detection/alerts?limit=1000&include_synthetic=false", { cache: "no-store" }),
+  listSuppressions: () => get("/detection/suppressions", { cache: "no-store" }),
+  createSuppression: body => post("/detection/suppressions", body),
+  revokeSuppression: id => del(`/detection/suppressions/${encodeURIComponent(id)}`),
+  hostsList: (params = {}) => {
+    const query = queryString(params);
+    return get(`/hosts${query ? `?${query}` : ""}`, { cache: "no-store" });
+  },
+  hostGraphs: (hostname, range = "24h", topN = 10) =>
+    get(`/hosts/${encodeURIComponent(hostname)}/graphs?range=${encodeURIComponent(range)}&top_n=${encodeURIComponent(topN)}`, { cache: "no-store" }),
+  hostEvents: (hostname, limit = 50) => {
+    const params = typeof limit === "number" ? { limit } : limit;
+    const query = queryString(params);
+    return get(`/hosts/${encodeURIComponent(hostname)}/events${query ? `?${query}` : ""}`, { cache: "no-store" });
+  },
+  entityEvents: (type, value, params = {}) => {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([key, item]) => {
+      if (item === undefined || item === null || item === "") return;
+      (Array.isArray(item) ? item : [item]).forEach(value => query.append(key, String(value)));
+    });
+    const suffix = query.toString();
+    return get(
+      `/entities/${encodeURIComponent(type)}/${encodeURIComponent(value)}/events${suffix ? `?${suffix}` : ""}`,
+      { cache: "no-store" }
+    );
+  },
+  entityEventRaw: (type, value, eventId) =>
+    get(`/entities/${encodeURIComponent(type)}/${encodeURIComponent(value)}/events/${encodeURIComponent(eventId)}/raw`, { cache: "no-store" }),
+  reports: () => get("/reports", { cache: "no-store" }),
+  deleteReport: id => del(`/reports/${encodeURIComponent(id)}`),
+  downloadReport: id => downloadFile(`/reports/${encodeURIComponent(id)}/download`),
+  reportSchedules: () => get("/reports/schedules", { cache: "no-store" }),
+  createReportSchedule: body => post("/reports/schedules", body),
+  updateReportSchedule: (id, body) => patch(`/reports/schedules/${encodeURIComponent(id)}`, body),
+  deleteReportSchedule: id => del(`/reports/schedules/${encodeURIComponent(id)}`),
+  exportPDF: (reportType, options = {}) => downloadPostFile(
+    "/reports/export",
+    typeof reportType === "object"
+      ? { ...reportType, report_type: reportType.report_type || "custom" }
+      : { ...options, report_type: reportType }
+  ),
+  saveSearch: (name, filters) => post(
+    "/searches/saved",
+    typeof name === "object" ? name : { name, query: filters }
+  ),
+  listSavedSearches: () => get("/searches/saved", { cache: "no-store" }),
+  updateSavedSearch: (id, body) =>
+    patch(`/searches/saved/${encodeURIComponent(id)}`, body),
+  deleteSavedSearch: id => del(`/searches/saved/${encodeURIComponent(id)}`),
+  runSavedSearch: id => post(`/searches/saved/${encodeURIComponent(id)}/run`, {}),
+  savedSearchNotifications: (limit = 50) =>
+    get(`/searches/notifications?limit=${limit}`, { cache: "no-store" }),
+  markSavedSearchNotificationRead: id =>
+    post(`/searches/notifications/${encodeURIComponent(id)}/read`, {}),
+  markAllSavedSearchNotificationsRead: () =>
+    post("/searches/notifications/read-all", {}),
+  searchFields: () => get("/search/fields", { cache: "no-store" }),
+  searchFieldValues: (field, prefix = "", limit = 20) => {
+    const params = new URLSearchParams({ field, prefix, limit: String(limit) });
+    return get(`/search/field-values?${params}`, { cache: "no-store" });
+  },
+  users: () => get("/admin/users", { cache: "no-store" }),
+  updateUser: (id, body) => patch(`/admin/users/${encodeURIComponent(id)}`, body),
   mitre: () => get("/mitre"),
   detectionCoverage: () => get("/detection/coverage", { cache: "no-store" }),
   runTechniqueDetectabilityTest: techniqueId =>
+    post(`/detection/coverage/${encodeURIComponent(techniqueId)}/test`, {}),
+  testRule: techniqueId =>
     post(`/detection/coverage/${encodeURIComponent(techniqueId)}/test`, {}),
   runDetectionPipelineValidation: () => post("/detection/pipeline-validation", {}),
   detectionEvaluations: (limit = 50) =>
@@ -260,16 +377,8 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body)
     }).then(async response => {
-      const payload = await response.json();
-      if (!response.ok) {
-        const detail = typeof payload.detail === "string"
-          ? payload.detail
-          : Array.isArray(payload.detail)
-            ? payload.detail.map(item => item.msg).join("; ")
-            : `HTTP ${response.status}`;
-        throw new Error(`Search failed: ${detail}`);
-      }
-      return payload;
+      if (!response.ok) throw await apiErrorFromResponse(response, "POST", "/search");
+      return response.json();
     });
   },
   setAlertStatus: (id, status) => patch(`/alerts/${id}`, { status }),

@@ -55,19 +55,15 @@ snapshot above for current ATT&CK coverage counts.
 
 | Measure | Current evidence | What it does not establish |
 |---|---:|---|
-| Unique exported runtime coverage rules | 523 | Rule efficacy |
-| Exported rules mapped to a valid ATT&CK v14.1 technique | 523; 0 unmapped; 0 invalid mappings | Whether each mapping is sufficiently specific for every alert |
-| Techniques with any mapped rule | 384 / 625; includes six out-of-scope mappings | Relevant in-scope coverage or a successful detection |
-| In-scope techniques with a mapped rule (claimed) | 378 / 625 (60.5%); excludes 80 out-of-scope techniques | Detection efficacy or telemetry deployment |
-| Techniques with a rule, named test reference, and configured telemetry | 321 / 625 (51.4%) | Successful endpoint collection or detection quality |
-| Partial catalog/test/telemetry coverage | 57 | That the missing telemetry alternative is available |
-| In-scope gaps | 167 | That every gap is feasible to close with endpoint telemetry |
-| Techniques explicitly out of telemetry scope | 80 | That the behavior is harmless or impossible to detect with other sensors |
+| Loaded runtime rule IDs | 620 | Rule efficacy |
+| Runtime rules mapped to a valid ATT&CK v14.1 technique | 618; 2 unmapped; 0 invalid mappings | Whether each mapping is sufficiently specific for every alert |
+| Techniques with a mapped rule (claimed) | 447 / 625 (71.5%); includes 80 marked out of telemetry scope | A successful detection or relevant in-scope coverage |
+| Techniques with a rule, named test reference, and configured telemetry | 376 / 625 (60.2%) | Successful endpoint collection or detection quality |
 | Techniques independently validated by a reviewed evaluation | 0 / 625 | Any production precision, recall, or detection-rate claim |
-| Techniques marked telemetry-unassessed | 166 | That telemetry is absent; feasibility has not been established |
+| Techniques marked telemetry-unassessed | 97 | That telemetry is absent; feasibility has not been established |
 | Rule-bearing techniques without named test references | 0 | That named fixtures prove detection efficacy |
-| Sigma catalog validator | 525 YAML files; 0 validation errors | Operational deployment, test efficacy, or collector health |
-| Rules runnable in checked-in profiles | Default 436; Windows lab 248; Linux 55 | That those profiles are deployed or receiving complete events |
+| Sigma catalog validator | 471 rules; 0 validation errors | Operational deployment, test efficacy, or collector health |
+| Rules runnable in checked-in profiles | Default 409; Windows lab 200; Linux 54 | That those profiles are deployed or receiving complete events |
 
 These historical values use a different snapshot from the current runtime
 summary. The merged validator catalog contains 716 curated Sigma YAML files
@@ -157,15 +153,3 @@ For phase-specific implementation boundaries, see
 [Phase 5 threat intelligence](./PHASE5_THREAT_INTELLIGENCE.md),
 [Phase 6 validation](./PHASE6_VALIDATION.md), and
 [Phase 7 operations](./PHASE7_OPERATIONS.md).
-
-### Progress note — end-to-end T1082 evidence (2026-11-30)
-
-A read-only Atomic T1082-1 system-information test returned exit code 0 and produced two persisted alerts from mapped rule 5601. Two additional T1087 discovery-burst alerts were incidental and are not credited to T1082. This proves execution → Fluent Bit/API ingestion → persisted mapped alert for this test on this host. It is not an independent efficacy evaluation or broad technique validation. See Batch 18 in `ATOMIC_RED_TEAM_TEST_LOG.md`.
-
-### Progress note — T1033 whoami mapping correction (2026-11-30)
-
-Rule 5604 now covers `whoami.exe` process creation in addition to `quser.exe`; generic rule 5011 no longer maps `whoami` to T1087. The two focused matcher/alert-mapping tests pass, and the rebuilt backend reports ready. A live Atomic rerun is still required to establish that T1033 activity reaches the running collector and creates a persisted T1033 alert. See the T1033 follow-up in `ATOMIC_RED_TEAM_TEST_LOG.md`.
-
-### Progress note — T1069.001 local group mapping correction (2026-11-30)
-
-Rule 5607 now covers `net.exe` and `net1.exe` localgroup enumeration; generic rule 5011 no longer takes those events as T1087. The Phase 3 fixture and alert-mapping checks pass (546 passed). The API is currently unreachable because Docker Engine stopped during the attempted rebuild. Restore Docker, rebuild the backend, and perform a live Atomic rerun before marking end-to-end detection as confirmed. See the T1069.001 follow-up in `ATOMIC_RED_TEAM_TEST_LOG.md`.

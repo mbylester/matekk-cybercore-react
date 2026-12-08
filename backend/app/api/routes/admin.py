@@ -100,13 +100,29 @@ def require_admin_access(
     request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
 ) -> dict[str, Any]:
-    _enforce_rate_limit(request)
     target = str(
         request.path_params.get("user_id")
         or request.path_params.get("session_id")
         or request.path_params.get("key_id")
         or request.url.path
     )
+    try:
+        _enforce_rate_limit(request)
+    except HTTPException as exc:
+        detail = exc.detail if isinstance(exc.detail, dict) else {}
+        _audit(
+            _anonymous_actor(),
+            "admin_access_denied",
+            target,
+            "failed",
+            {
+                "method": request.method,
+                "status": exc.status_code,
+                "code": detail.get("code") or "request_failed",
+            },
+        )
+        raise
+
     try:
         actor = require_analyst(credentials)
     except HTTPException as exc:

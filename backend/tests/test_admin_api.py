@@ -1,4 +1,7 @@
+from collections import defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from threading import Barrier, BrokenBarrierError, Lock
 
 import pytest
 from fastapi import HTTPException
@@ -187,6 +190,119 @@ def test_last_admin_guardrail_failure_is_audited(monkeypatch, isolated_database)
     assert row.action == "admin_user_update_failed"
     assert row.payload["code"] == "last_admin_guardrail"
     assert row.payload["outcome"] == "failed"
+
+
+def test_concurrent_admin_demotions_leave_at_least_one_admin(
+    monkeypatch, isolated_database
+):
+    state = {
+        "admin-a": ["admin"],
+        "admin-b": ["admin"],
+    }
+    state_lock = Lock()
+    simultaneous_guard_checks = Barrier(2)
+
+    def resolve_actor(credentials):
+        return {
+            "sub": credentials.credentials,
+            "preferred_username": credentials.credentials,
+            "realm_access": {"roles": ["admin"]},
+        }
+
+    def update_roles(user_id, roles):
+        with state_lock:
+            previous_roles = list(state[user_id])
+            admin_count = sum("admin" in current for current in state.values())
+
+        removing_last_admin_role = (
+            "admin" in previous_roles and "admin" not in roles
+        )
+        if removing_last_admin_role:
+            if admin_count <= 1:
+                raise HTTPException(
+                    status_code=409,
+                    detail={
+                        "code": "last_admin_guardrail",
+                        "detail": "Cannot remove the last administrator.",
+                    },
+                )
+            try:
+                simultaneous_guard_checks.wait(timeout=0.5)
+            except BrokenBarrierError:
+                pass
+
+        with state_lock:
+            state[user_id] = list(roles)
+        return {
+            "id": user_id,
+            "roles": list(roles),
+            "previousRoles": previous_roles,
+        }
+
+    monkeypatch.setattr(admin_routes, "require_analyst", resolve_actor)
+    monkeypatch.setattr(admin_routes, "update_keycloak_user_roles", update_roles)
+    monkeypatch.setattr(admin_routes, "_audit", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(
+        admin_routes,
+        "_admin_request_times",
+        defaultdict(deque),
+    )
+    start_requests = Barrier(3)
+
+    def demote(actor, target):
+        start_requests.wait()
+        return client.patch(
+            f"/api/admin/users/{target}",
+            json={"roles": ["analyst"]},
+            headers={"Authorization": f"Bearer {actor}"},
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first = executor.submit(demote, "admin-a", "admin-b")
+        second = executor.submit(demote, "admin-b", "admin-a")
+        start_requests.wait()
+        responses = [first.result(), second.result()]
+
+    assert sorted(response.status_code for response in responses) == [200, 409]
+    assert sum("admin" in roles for roles in state.values()) >= 1
+
+
+def test_admin_rate_limit_returns_429_and_resets(monkeypatch, isolated_database):
+    now = [1000.0]
+    actor = {
+        "sub": "admin-1",
+        "preferred_username": "admin",
+        "realm_access": {"roles": ["admin"]},
+    }
+    monkeypatch.setattr(admin_routes, "require_analyst", lambda _credentials: actor)
+    monkeypatch.setattr(admin_routes, "_ADMIN_RATE_LIMIT", 2)
+    monkeypatch.setattr(admin_routes, "_ADMIN_RATE_WINDOW_SECONDS", 60)
+    monkeypatch.setattr(admin_routes, "monotonic", lambda: now[0])
+    monkeypatch.setattr(
+        admin_routes,
+        "_admin_request_times",
+        defaultdict(deque),
+    )
+    monkeypatch.setattr(
+        admin_routes,
+        "get_keycloak_assignment_directory",
+        lambda: {"users": []},
+    )
+
+    assert client.get("/api/admin/users").status_code == 200
+    assert client.get("/api/admin/users").status_code == 200
+    limited = client.get("/api/admin/users")
+
+    assert limited.status_code == 429
+    assert limited.json()["error"]["code"] == "admin_rate_limited"
+    assert limited.headers["Retry-After"] == "60"
+    denied = audit_rows()[0]
+    assert denied.action == "admin_access_denied"
+    assert denied.payload["status"] == 429
+    assert denied.payload["code"] == "admin_rate_limited"
+
+    now[0] += 61
+    assert client.get("/api/admin/users").status_code == 200
 
 
 def test_disabling_user_pauses_saved_search_and_report_schedules(

@@ -10,6 +10,7 @@ import hashlib
 import ntpath
 import re
 import uuid
+from threading import Lock
 from typing import Any, Callable, Iterator, Optional, Sequence, TypeVar
 
 from sqlalchemy import (
@@ -105,6 +106,7 @@ _ATTACK_V14_DATA_PATH = (
 )
 _ATTACKER_DETECTION_STATE_KEY = "attacker-detection"
 _IDENTITY_ROLE_WRITE_LOCK_KEY = "identity-role-write-lock"
+_identity_role_write_process_lock = Lock()
 _ATTACKER_DETECTION_DEFAULT = {
     "mitigations": {},
     "approvals": {},
@@ -1338,29 +1340,30 @@ def record_audit_event(
 
 @contextmanager
 def identity_role_write_lock() -> Iterator[None]:
-    with SessionLocal() as session:
-        if session.get(ApplicationState, _IDENTITY_ROLE_WRITE_LOCK_KEY) is None:
-            session.add(ApplicationState(
-                state_key=_IDENTITY_ROLE_WRITE_LOCK_KEY,
-                payload={},
-            ))
-            try:
-                session.commit()
-            except IntegrityError:
-                session.rollback()
+    with _identity_role_write_process_lock:
+        with SessionLocal() as session:
+            if session.get(ApplicationState, _IDENTITY_ROLE_WRITE_LOCK_KEY) is None:
+                session.add(ApplicationState(
+                    state_key=_IDENTITY_ROLE_WRITE_LOCK_KEY,
+                    payload={},
+                ))
+                try:
+                    session.commit()
+                except IntegrityError:
+                    session.rollback()
 
-    with SessionLocal() as session:
-        row = session.scalar(
-            select(ApplicationState)
-            .where(ApplicationState.state_key == _IDENTITY_ROLE_WRITE_LOCK_KEY)
-            .with_for_update()
-        )
-        if row is None:
-            raise RuntimeError("Could not initialize the identity role update lock.")
-        try:
-            yield
-        finally:
-            session.rollback()
+        with SessionLocal() as session:
+            row = session.scalar(
+                select(ApplicationState)
+                .where(ApplicationState.state_key == _IDENTITY_ROLE_WRITE_LOCK_KEY)
+                .with_for_update()
+            )
+            if row is None:
+                raise RuntimeError("Could not initialize the identity role update lock.")
+            try:
+                yield
+            finally:
+                session.rollback()
 
 
 def _serialize_audit_entry(entry: AuditLog) -> dict:

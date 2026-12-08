@@ -10,7 +10,7 @@ const Cases = lazy(() => import("./pages/Cases.jsx"));
 const TaskQueue = lazy(() => import("./pages/TaskQueue.jsx"));
 const Search = lazy(() => import("./pages/Search.jsx"));
 const ThreatMap = lazy(() => import("./pages/ThreatMap.jsx"));
-const Mitre = lazy(() => import("./pages/Mitre.jsx"));
+const MitreHeatmap = lazy(() => import("./pages/MitreHeatmap.jsx"));
 const ThreatIntel = lazy(() => import("./pages/ThreatIntel.jsx"));
 const Assets = lazy(() => import("./pages/Assets.jsx"));
 const Playbooks = lazy(() => import("./pages/Playbooks.jsx"));
@@ -65,7 +65,7 @@ export default function App() {
         <Route path="/reports" element={<Reports onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/audit-log" element={<AuditLog onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/nist-csf" element={<NistCsf onOpenPalette={() => setPaletteOpen(true)} />} />
-        <Route path="/mitre" element={<Mitre onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/mitre" element={<MitreHeatmap onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/reconnaissance" element={<Reconnaissance onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/threat-intel" element={<ThreatIntel onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/assets" element={<Assets onOpenPalette={() => setPaletteOpen(true)} />} />

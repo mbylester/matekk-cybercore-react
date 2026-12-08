@@ -117,6 +117,19 @@ function queryString(params = {}) {
   ).toString();
 }
 
+function mitreQuery(params = {}) {
+  const query = new URLSearchParams();
+  for (const source of params.sources || []) query.append("source", source);
+  if (params.environment) query.set("environment", params.environment);
+  if (params.includeSubtechniques !== undefined) {
+    query.set("include_subtechniques", String(params.includeSubtechniques));
+  }
+  if (params.state && params.state !== "all") query.set("state", params.state);
+  if (params.query?.trim()) query.set("q", params.query.trim());
+  const encoded = query.toString();
+  return encoded ? `?${encoded}` : "";
+}
+
 export const api = {
   overview: () => get("/overview"),
   geo: () => get("/geo"),
@@ -277,6 +290,12 @@ export const api = {
     del(`/admin/users/${encodeURIComponent(userId)}/sessions`),
   mitre: () => get("/mitre"),
   detectionCoverage: () => get("/detection/coverage", { cache: "no-store" }),
+  mitreMatrix: (params = {}) =>
+    get(`/detection/mitre/matrix${mitreQuery(params)}`, { cache: "no-store" }),
+  mitreTechnique: (techniqueId, params = {}) =>
+    get(`/detection/mitre/techniques/${encodeURIComponent(techniqueId)}${mitreQuery(params)}`, { cache: "no-store" }),
+  mitreNavigator: (params = {}) =>
+    get(`/detection/mitre/navigator${mitreQuery(params)}`, { cache: "no-store" }),
   runTechniqueDetectabilityTest: techniqueId =>
     post(`/detection/coverage/${encodeURIComponent(techniqueId)}/test`, {}),
   testRule: techniqueId =>

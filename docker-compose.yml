@@ -153,7 +153,7 @@ services:
     env_file:
       - ./backend/.env
     cpus: 1.5
-    mem_limit: 1g
+    mem_limit: 2g
     environment:
       DATABASE_URL: "postgresql+psycopg://${POSTGRES_USER:?Set POSTGRES_USER in the repository-root .env}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the repository-root .env}@postgres:5432/cybercore"
       REDIS_URL: redis://redis:6379/0

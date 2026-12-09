@@ -24,7 +24,6 @@ const Operations = lazy(() => import("./pages/Operations.jsx"));
 const ValidationCenter = lazy(() => import("./pages/ValidationCenter.jsx"));
 const Reconnaissance = lazy(() => import("./pages/Reconnaissance.jsx"));
 const Integrations = lazy(() => import("./pages/Integrations.jsx"));
-const UiFoundation = lazy(() => import("./pages/UiFoundation.jsx"));
 const CollectorManagement = lazy(() => import("./pages/CollectorManagement.jsx"));
 const HostGraphs = lazy(() => import("./pages/HostGraphs.jsx"));
 const Reports = lazy(() => import("./pages/Reports.jsx"));
@@ -78,7 +77,6 @@ export default function App() {
         <Route path="/operations" element={<Operations onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/collector" element={<CollectorManagement onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/validation" element={<ValidationCenter onOpenPalette={() => setPaletteOpen(true)} />} />
-        <Route path="/ui-foundation" element={<UiFoundation onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </Suspense>

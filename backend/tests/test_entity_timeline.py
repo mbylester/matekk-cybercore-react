@@ -11,6 +11,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.api.routes import ui_foundation
 from app.core import oidc
+from app.ingestion.normalization import normalize_event
 from app.main import app
 from app.models.database_models import Agent, Base, DetectionAlert, IngestedEvent
 from app.repositories import database
@@ -113,6 +114,36 @@ def test_entity_timeline_matches_host_short_name_and_fqdn(entity_database):
     )
     assert short_name_response.status_code == 200, short_name_response.text
     assert short_name_response.json()["total"] == 3
+
+
+def test_entity_timeline_matches_windows_computer_hostname_fallback(entity_database):
+    now = datetime.now(timezone.utc)
+    normalized = normalize_event(
+        {
+            "EventID": 9001,
+            "Computer": "WIN-01.example.test",
+            "Provider": "Synthetic-Provider",
+            "UserSid": "S-1-5-21-1001",
+            "Message": "synthetic Windows event",
+        }
+    )
+    _insert_event(
+        now - timedelta(minutes=1),
+        hostname=normalized["hostname"],
+        normalized_event=normalized,
+    )
+
+    response = client.get(
+        "/api/entities/host/WIN-01/events",
+        params={
+            "start": (now - timedelta(hours=1)).isoformat(),
+            "end": now.isoformat(),
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["total"] == 1
+    assert response.json()["items"][0]["hostname"] == "WIN-01.example.test"
 
 
 @pytest.mark.parametrize(

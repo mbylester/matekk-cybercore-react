@@ -1,6 +1,7 @@
 import { api } from "../api/client.js";
 import { apiErrorMessage, demoFallbackEnabled, shouldUseDemoFallback } from "../api/errors.js";
 import { deduplicateHostRows } from "../components/hostGraphsUtils.js";
+import { failedResult, isDemoResult, writeResult } from "./socApiResult.js";
 import demoData from "../../../backend/app/data/mock_data.json";
 import attackSnapshot from "../../../backend/app/data/attack_v14_techniques.json";
 import { MITRE_EFFECTIVENESS_DISCLAIMER } from "../pages/mitreHeatmapHelpers.js";
@@ -203,35 +204,6 @@ function demoHostList(params = {}) {
     offset,
     availableFilters: { agentStatus: ["active", "disconnected", "not-installed"] },
     window: { start: new Date(Date.now() - 86_400_000).toISOString(), end: new Date().toISOString() }
-  };
-}
-
-function demoHostEvents(hostname, params = {}) {
-  const asset = demoAssets.find(item => item.hostname?.toLowerCase() === String(hostname).toLowerCase());
-  const identifiers = [hostname, asset?.ip].filter(Boolean).map(value => String(value).toLowerCase());
-  const events = demoAlerts
-    .filter(alert => [alert.target, alert.attacker].some(value =>
-      identifiers.some(identifier => String(value || "").toLowerCase().includes(identifier))
-    ))
-    .map(alert => ({
-      id: `demo-${alert.id}`,
-      record_type: "alert",
-      event_time: alert.time,
-      source_type: "demo-alert",
-      event_id: alert.id,
-      summary: alert.title,
-      synthetic: true
-    }))
-    .filter(event => !params.source_type || event.source_type === params.source_type);
-  return {
-    hostname,
-    events,
-    results: events,
-    total: events.length,
-    limit: Number(params.limit || 50),
-    offset: Number(params.offset || 0),
-    next_offset: null,
-    mode: "demo"
   };
 }
 
@@ -589,10 +561,6 @@ function markDemoData(data) {
   return data;
 }
 
-function isDemoResult(result) {
-  return result?.mode === "demo" || result?.mode === "stub";
-}
-
 function apiResult(data) {
   return {
     data,
@@ -601,41 +569,6 @@ function apiResult(data) {
     status: null,
     errorCode: null,
     warning: null
-  };
-}
-
-function failedResult(error) {
-  return {
-    ok: false,
-    applied: false,
-    data: null,
-    source: "error",
-    error: apiErrorMessage(error),
-    status: error?.status ?? null,
-    errorCode: error?.code ?? null
-  };
-}
-
-function writeResult(data) {
-  if (data?.applied === false) {
-    return {
-      ok: false,
-      applied: false,
-      data,
-      source: "error",
-      error: data.error || "The server did not apply this change.",
-      status: null,
-      errorCode: data.code || null
-    };
-  }
-  return {
-    ok: true,
-    applied: true,
-    data,
-    source: isDemoResult(data) ? "demo" : "live",
-    error: null,
-    status: null,
-    errorCode: null
   };
 }
 
@@ -746,13 +679,6 @@ export const socApi = {
     () => api.hostGraphs(hostname, range, topN),
     () => demoHostGraphs(hostname, range)
   ),
-  getHostEvents: (hostname, limitOrParams = 50) => {
-    const params = typeof limitOrParams === "number" ? { limit: limitOrParams } : limitOrParams;
-    return read(
-      () => api.hostEvents(hostname, limitOrParams),
-      () => demoHostEvents(hostname, params)
-    );
-  },
   getEntityEvents: (type, value, params = {}) =>
     read(
       () => api.entityEvents(type, value, params),

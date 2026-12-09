@@ -85,6 +85,16 @@ class EntityRiskState(Base):
 
 class DetectionAlert(Base):
     __tablename__ = "alerts"
+    __table_args__ = (
+        Index(
+            "ix_alerts_host_stats",
+            "ts",
+            "hostname",
+            "level",
+            postgresql_where=text("synthetic IS FALSE"),
+            sqlite_where=text("synthetic IS FALSE"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"))
@@ -130,6 +140,14 @@ class IngestedEvent(Base):
             "ix_ingested_events_synthetic_received_at",
             "synthetic",
             "received_at",
+        ),
+        Index(
+            "ix_ingested_events_host_stats",
+            text("lower(hostname)"),
+            "event_time",
+            "hostname",
+            postgresql_where=text("synthetic IS FALSE"),
+            sqlite_where=text("synthetic IS FALSE"),
         ),
     )
 

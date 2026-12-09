@@ -111,6 +111,85 @@ def _expected_sources() -> list[str]:
     return list(dict.fromkeys(values))
 
 
+def _expected_source_filters() -> tuple[list[str], list[str]]:
+    """Return the channel/source_type filters for the expected sources."""
+    channels: set[str] = set()
+    source_types: set[str] = set()
+    for source_id in _expected_sources():
+        definition = _SOURCE_DEFINITIONS[source_id]
+        channels.update(definition.get("channels", set()))
+        source_types.update(definition.get("source_types", set()))
+    return sorted(channels), sorted(source_types)
+
+
+def _source_health_sample(
+    since: datetime,
+    *,
+    limit: int = 10_000,
+) -> tuple[list[dict[str, Any]], int, set[str]]:
+    """Sample recent non-synthetic events independently per expected source.
+
+    Sampling each source on its own keeps one high-volume feed from filling the
+    newest-N window and hiding every other source. Returns the deduplicated
+    union of the per-source samples, the union total of matching events in the
+    window, and the source IDs whose total exceeded their sample.
+    """
+    source_ids = _expected_sources()
+    if not source_ids:
+        return [], 0, set()
+    per_source = max(100, limit // len(source_ids))
+    events: list[dict[str, Any]] = []
+    seen: set[Any] = set()
+    sampled_sources: set[str] = set()
+
+    def collect(source_events: list[dict[str, Any]]) -> None:
+        for event in source_events:
+            event_id = event.get("id")
+            if event_id is not None:
+                if event_id in seen:
+                    continue
+                seen.add(event_id)
+            events.append(event)
+
+    for source_id in source_ids:
+        definition = _SOURCE_DEFINITIONS[source_id]
+        # Query the channel and source_type predicates separately. The combined
+        # union row query plans as an expensive nested loop with bound params,
+        # so rows come from the two index-friendly predicates independently.
+        channel_filters = sorted(definition.get("channels", set()))
+        if channel_filters:
+            source_events, source_total = (
+                operations_repository.get_source_health_events(
+                    since,
+                    limit=per_source,
+                    channels=channel_filters,
+                )
+            )
+            if source_total > len(source_events):
+                sampled_sources.add(source_id)
+            collect(source_events)
+        source_type_filters = sorted(definition.get("source_types", set()))
+        if source_type_filters:
+            source_events, source_total = (
+                operations_repository.get_source_health_events(
+                    since,
+                    limit=per_source,
+                    source_types=source_type_filters,
+                )
+            )
+            if source_total > len(source_events):
+                sampled_sources.add(source_id)
+            collect(source_events)
+
+    channels, source_types = _expected_source_filters()
+    total = operations_repository.count_source_health_events(
+        since,
+        channels=channels,
+        source_types=source_types,
+    )
+    return events, total, sampled_sources
+
+
 def _event_value(event: dict[str, Any], name: str) -> Any:
     if name == "channel":
         return event.get("channel") or (event.get("fields") or {}).get("Channel")
@@ -168,6 +247,7 @@ def _source_health(
     min_field_completeness: float = 0.95,
     min_field_sample_count: int = 10,
     delay_warning_seconds: int = 30,
+    sampled_sources: set[str] | None = None,
 ) -> dict[str, Any]:
     sampled = total_events > len(events)
     normalized_events = [
@@ -218,8 +298,11 @@ def _source_health(
             )
             for field, count in missing_counts.items()
         }
+        source_sampled = (
+            sampled if sampled_sources is None else source_id in sampled_sources
+        )
         if latest is None:
-            status = "unverified_sample_limit" if sampled else "silent"
+            status = "unverified_sample_limit" if source_sampled else "silent"
         elif age_seconds > stale_after_minutes * 60:
             status = "stale"
         elif (
@@ -343,7 +426,7 @@ def _source_delay_warning_seconds() -> int:
 def run_source_health_check(*, now: datetime | None = None) -> list[dict[str, Any]]:
     checked_at = now or datetime.now(timezone.utc)
     stale_after_minutes, min_completeness, min_samples = _source_health_thresholds()
-    events, total_events = operations_repository.get_source_health_events(
+    events, total_events, sampled_sources = _source_health_sample(
         checked_at - timedelta(hours=24)
     )
     snapshot = _source_health(
@@ -354,6 +437,7 @@ def run_source_health_check(*, now: datetime | None = None) -> list[dict[str, An
         min_field_completeness=min_completeness,
         min_field_sample_count=min_samples,
         delay_warning_seconds=_source_delay_warning_seconds(),
+        sampled_sources=sampled_sources,
     )
     return operations_repository.record_source_health_statuses(
         snapshot["sources"],
@@ -364,7 +448,7 @@ def run_source_health_check(*, now: datetime | None = None) -> list[dict[str, An
 def get_source_health_snapshot(*, now: datetime | None = None) -> dict[str, Any]:
     checked_at = now or datetime.now(timezone.utc)
     stale_after_minutes, min_completeness, min_samples = _source_health_thresholds()
-    events, total_events = operations_repository.get_source_health_events(
+    events, total_events, sampled_sources = _source_health_sample(
         checked_at - timedelta(hours=24)
     )
     snapshot = _source_health(
@@ -375,6 +459,7 @@ def get_source_health_snapshot(*, now: datetime | None = None) -> dict[str, Any]
         min_field_completeness=min_completeness,
         min_field_sample_count=min_samples,
         delay_warning_seconds=_source_delay_warning_seconds(),
+        sampled_sources=sampled_sources,
     )
     return {
         "generated_at": checked_at.isoformat(),
@@ -392,7 +477,7 @@ def get_operations_dashboard(*, window_days: int = 30) -> dict[str, Any]:
 
     activity = operations_repository.get_alert_activity(cutoff)
     feedback = operations_repository.get_feedback_snapshot(since=cutoff)
-    ingested, total_ingested = operations_repository.get_source_health_events(
+    ingested, total_ingested, sampled_sources = _source_health_sample(
         now - timedelta(hours=24)
     )
     inventory = _rule_inventory()
@@ -455,6 +540,7 @@ def get_operations_dashboard(*, window_days: int = 30) -> dict[str, Any]:
             min_field_completeness=min_completeness,
             min_field_sample_count=min_samples,
             delay_warning_seconds=_source_delay_warning_seconds(),
+            sampled_sources=sampled_sources,
         ),
         "source_alerts": operations_repository.get_source_health_alerts(
             _expected_sources()

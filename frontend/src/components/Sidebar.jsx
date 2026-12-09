@@ -21,7 +21,6 @@ import OperationsIcon from "@mui/icons-material/MonitorHeartOutlined";
 import CollectorIcon from "@mui/icons-material/SensorsOutlined";
 import ValidationIcon from "@mui/icons-material/FactCheckOutlined";
 import IntegrationsIcon from "@mui/icons-material/HubOutlined";
-import FoundationIcon from "@mui/icons-material/WidgetsOutlined";
 import ReportIcon from "@mui/icons-material/SummarizeOutlined";
 import AuditIcon from "@mui/icons-material/HistoryEduOutlined";
 import AdminIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
@@ -64,7 +63,6 @@ const NAV = [
     { to: "/audit-log", label: "Audit Log", icon: AuditIcon },
     { to: "/collector", label: "Collector Management", icon: CollectorIcon },
     { to: "/integrations", label: "Integrations", icon: IntegrationsIcon },
-    { to: "/ui-foundation", label: "UI Foundation", icon: FoundationIcon },
     { to: "/admin/users", label: "Administration", icon: AdminIcon, adminOnly: true },
     { to: "/settings", label: "Settings", icon: SettingsIcon }
   ]}

@@ -188,13 +188,10 @@ The default Compose collector mode remains unchanged and targets the optional
 Docker/Linux Fluent Bit sidecar. The Windows-host override is explicit and
 does not modify the Windows collector listener or firewall by itself.
 
-### Phase 1 UI foundation endpoints
+### Shared feature-page API endpoints
 
-The shared React components are available in the **UI Foundation** workbench
-at `/ui-foundation` for interactive review. This is a component/API test
-surface; the later phases place these components in their production feature
-pages. The following endpoints support the foundation workbench and those
-future pages:
+The shared React components are integrated into their production feature pages.
+The following endpoints back those pages and their shared components:
 
 | Endpoint | Status |
 | --- | --- |
@@ -502,10 +499,12 @@ Fluent Bit collects records and forwards them to FastAPI; detection and alert
 persistence happen in the backend. The Windows entry point is
 `collector\fluent-bit.yaml`; shared policy lives in
 `collector\fluent-bit-windows-filters.yaml` and shared delivery/storage settings
-in `collector\fluent-bit-delivery.yaml`. It uses `winlog` for Windows event logs
-and `winevtlog` for Sysmon, with primary Sysmon input unfiltered and the isolated
-lab profile using an allowlist. Security, System, and PowerShell Operational are
-filtered to the event IDs required by current rules. It can also tail FIM,
+in `collector\fluent-bit-delivery.yaml`. It uses `winevtlog` for all Windows
+event channels with `read_existing_events: false`, so a checkout without offset
+files tails new records instead of replaying the event log. The primary Sysmon
+input is unfiltered and the isolated lab profile uses an allowlist. Security,
+System, and PowerShell Operational are filtered to the event IDs required by
+current rules. It can also tail FIM,
 process, and `*eve.json` sensor files. By default, it sends records to
 `http://127.0.0.1:8000/api/events/fluent-bit` on the same computer.
 
@@ -1246,10 +1245,12 @@ Set-Location backend
 ..\.venv\Scripts\python.exe -m pytest tests -q -p no:cacheprovider
 ```
 
-The tests exercise API behavior and persisted CRUD using the configured test
-database (PostgreSQL in the current workspace), plus rule compilation, fixture
-polarity, lifecycle, collector, queue, coverage, and migration checks. Point
-`DATABASE_URL` at a disposable test database before running the suite; do not
-use production data. Passing tests do not prove every request path works
-against a deployed PostgreSQL environment, so run migration and readiness
-checks against the intended environment as part of deployment validation.
+The tests exercise API behavior and persisted CRUD using an isolated temporary
+SQLite database by default, plus rule compilation, fixture polarity, lifecycle,
+collector, queue, coverage, and migration checks. The test bootstrap rejects a
+non-SQLite `DATABASE_URL` unless `CYBERCORE_ALLOW_NON_SQLITE_TEST_DATABASE=1`
+is explicitly set. Only use that override with a disposable integration
+database, never a production or personal database. Passing tests do not prove
+every request path works against a deployed PostgreSQL environment, so run
+migration and readiness checks against the intended disposable environment as
+part of deployment validation.

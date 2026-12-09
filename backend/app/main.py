@@ -163,14 +163,16 @@ async def _evidence_retention_scheduler():
 
 
 def _run_evidence_retention_worker(stop_event: threading.Event) -> None:
+    queue = None
     while not stop_event.is_set():
         try:
-            queue = get_event_queue(
-                name="tasks",
-                group="matekk-maintenance",
-                consumer="evidence-retention-worker",
-            )
-            queue.ensure_group(start_id="0")
+            if queue is None:
+                queue = get_event_queue(
+                    name="tasks",
+                    group="matekk-maintenance",
+                    consumer="evidence-retention-worker",
+                )
+                queue.ensure_group(start_id="0")
             messages = queue.consume(count=1, block_ms=1000)
             for message in messages:
                 try:

@@ -222,11 +222,6 @@ export const api = {
   },
   hostGraphs: (hostname, range = "24h", topN = 10) =>
     get(`/hosts/${encodeURIComponent(hostname)}/graphs?range=${encodeURIComponent(range)}&top_n=${encodeURIComponent(topN)}`, { cache: "no-store" }),
-  hostEvents: (hostname, limit = 50) => {
-    const params = typeof limit === "number" ? { limit } : limit;
-    const query = queryString(params);
-    return get(`/hosts/${encodeURIComponent(hostname)}/events${query ? `?${query}` : ""}`, { cache: "no-store" });
-  },
   entityEvents: (type, value, params = {}) => {
     const query = new URLSearchParams();
     Object.entries(params).forEach(([key, item]) => {

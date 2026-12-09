@@ -34,7 +34,7 @@ from sqlalchemy import (
     type_coerce,
     union_all,
 )
-from sqlalchemy.exc import DBAPIError, IntegrityError
+from sqlalchemy.exc import DBAPIError, DataError, IntegrityError
 from sqlalchemy.orm import selectinload, sessionmaker
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -1552,6 +1552,27 @@ def save_ingested_events(records: list[dict]) -> None:
     with SessionLocal() as session:
         session.add_all(IngestedEvent(**record) for record in records)
         session.commit()
+
+
+def save_ingested_events_partial(records: list[dict]) -> list[int]:
+    """Persist a Fluent Bit batch, isolating records rejected by the database."""
+    if not records:
+        return []
+    try:
+        save_ingested_events(records)
+        return []
+    except DataError:
+        rejected_indices = []
+        with SessionLocal() as session:
+            for index, record in enumerate(records):
+                try:
+                    with session.begin_nested():
+                        session.add(IngestedEvent(**record))
+                        session.flush()
+                except DataError:
+                    rejected_indices.append(index)
+            session.commit()
+        return rejected_indices
 
 
 def persist_queue_message(

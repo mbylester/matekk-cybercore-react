@@ -263,6 +263,42 @@ def test_run_event_queue_worker_processes_max_messages(fake_client, monkeypatch)
     assert queue.stream.pending_range("g", count=10) == []
 
 
+def test_worker_heartbeat_refreshes_during_slow_message(fake_client, monkeypatch):
+    import app.queue.redis_stream as redis_stream
+
+    monkeypatch.setattr(
+        redis_stream, "WORKER_HEARTBEAT_REFRESH_INTERVAL_SECONDS", 0.01
+    )
+    queue = EventQueue(client=fake_client, group="g", consumer="c1")
+    queue.ensure_group("g")
+    queue.enqueue_batch("agent-1", "host-1", [{"source": "log", "log": "slow event"}])
+    heartbeat_during_processing = []
+
+    def slow_process(_message):
+        heartbeat_key = f"{redis_stream.STREAM_PREFIX}:worker:heartbeat"
+        fake_client.delete(heartbeat_key)
+        time.sleep(0.05)
+        heartbeat_during_processing.append(
+            fake_client.get(heartbeat_key)
+        )
+
+    monkeypatch.setattr(redis_stream, "process_event_batch", slow_process)
+
+    processed = redis_stream.run_event_queue_worker(
+        client=fake_client,
+        group="g",
+        consumer="c1",
+        count=1,
+        block_ms=0,
+        max_messages=1,
+    )
+
+    assert processed == 1
+    assert len(heartbeat_during_processing) == 1
+    assert heartbeat_during_processing[0] is not None
+    assert fake_client.get(f"{redis_stream.STREAM_PREFIX}:worker:heartbeat") is None
+
+
 def test_event_batch_processing_propagates_database_failure(fake_client, monkeypatch):
     import app.repositories.database as database
     from app.services import detection_engine

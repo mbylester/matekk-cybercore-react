@@ -25,6 +25,7 @@ import {
   Typography
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/AddRounded";
+import HelpOutlineIcon from "@mui/icons-material/HelpOutlineRounded";
 import RefreshIcon from "@mui/icons-material/RefreshRounded";
 import RestartIcon from "@mui/icons-material/RestartAltRounded";
 import Layout from "../components/Layout.jsx";
@@ -339,6 +340,9 @@ export default function CollectorManagement({ onOpenPalette }) {
     || metricsResource.errorCode === "collector_not_configured";
   const heartbeatTime = collector.lastHeartbeat ? new Date(collector.lastHeartbeat).getTime() : 0;
   const heartbeatStale = Boolean(collector.stale || (heartbeatTime && Date.now() - heartbeatTime > 30000));
+  const agentLastSeen = statusResource.data?.lastUpdate
+    ? `${String(statusResource.data.state || "unknown").toUpperCase()} · ${relativeTime(statusResource.data.lastUpdate)}`
+    : `${String(statusResource.data?.state || "unknown").toUpperCase()} · not recorded`;
   const pendingRestart = Boolean(inputsResource.data?.pendingRestart);
   const types = inputsResource.data?.types || [];
   const parsers = inputsResource.data?.parsers || [];
@@ -411,30 +415,56 @@ export default function CollectorManagement({ onOpenPalette }) {
           >
             {statusResource.data && (
               <Stack spacing={2}>
-                <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, 1fr)", lg: "repeat(5, 1fr)" }, gap: 1.2 }}>
+                <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, 1fr)", lg: "repeat(3, 1fr)" }, gap: 1.2 }}>
                   {[
-                    ["Connection", isNotConfigured ? "Not configured" : collector.connected ? "Connected" : "Disconnected"],
-                    ["Input records", metricsAvailable ? formatNumber(metrics.inputRecords) : "Unavailable"],
-                    ["Output records", metricsAvailable ? formatNumber(metrics.outputRecords) : "Unavailable"],
-                    ["Errors / retries", metricsAvailable
-                      ? `${formatNumber(metrics.errors)} / ${formatNumber(metrics.retries)}`
-                      : "Unavailable"],
-                    ["Uptime", !metricsAvailable || metrics.uptimeSeconds == null
-                      ? "Unavailable"
-                      : `${Math.floor(metrics.uptimeSeconds / 3600)}h`]
-                  ].map(([label, value]) => (
+                    {
+                      label: "Collector (Fluent Bit)",
+                      value: isNotConfigured ? "Not configured" : collector.connected ? "Connected" : "Disconnected",
+                      tooltip: "Whether the API can reach Fluent Bit's metrics endpoint. This does not indicate whether an endpoint agent is sending events."
+                    },
+                    { label: "Input records", value: metricsAvailable ? formatNumber(metrics.inputRecords) : "Unavailable" },
+                    { label: "Output records", value: metricsAvailable ? formatNumber(metrics.outputRecords) : "Unavailable" },
+                    {
+                      label: "Errors / retries",
+                      value: metricsAvailable
+                        ? `${formatNumber(metrics.errors)} / ${formatNumber(metrics.retries)}`
+                        : "Unavailable"
+                    },
+                    {
+                      label: "Uptime",
+                      value: !metricsAvailable || metrics.uptimeSeconds == null
+                        ? "Unavailable"
+                        : `${Math.floor(metrics.uptimeSeconds / 3600)}h`
+                    },
+                    {
+                      label: "Agent last seen",
+                      value: agentLastSeen,
+                      tooltip: "Agent status and last-seen timestamp from the API's agent inventory. This is separate from Fluent Bit metrics reachability."
+                    }
+                  ].map(({ label, value, tooltip }) => (
                     <Box key={label} sx={{ p: 1.4, minHeight: 76, border: `1px solid ${colors.panelBorder}`, borderRadius: 2, bgcolor: "rgba(255,255,255,0.018)" }}>
-                      <Typography sx={{ fontSize: 10, textTransform: "uppercase", letterSpacing: ".1em", color: colors.textFaint }}>{label}</Typography>
-                      <Typography sx={{ mt: 0.7, fontSize: 17, fontWeight: 700, color: label === "Connection" && collector.connected ? colors.ok : colors.text }}>
+                      <Stack direction="row" spacing={0.6} alignItems="center">
+                        <Typography sx={{ fontSize: 10, textTransform: "uppercase", letterSpacing: ".1em", color: colors.textFaint }}>{label}</Typography>
+                        {tooltip && (
+                          <Tooltip title={tooltip} arrow>
+                            <Box component="span" sx={{ display: "inline-flex", color: colors.textFaint, cursor: "help" }}>
+                              <HelpOutlineIcon sx={{ fontSize: 13 }} />
+                            </Box>
+                          </Tooltip>
+                        )}
+                      </Stack>
+                      <Typography sx={{ mt: 0.7, fontSize: 17, fontWeight: 700, color: label === "Collector (Fluent Bit)" && collector.connected ? colors.ok : colors.text }}>
                         {value}
                       </Typography>
                     </Box>
                   ))}
                 </Box>
                 <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems={{ sm: "center" }}>
-                  <Typography sx={{ fontSize: 12, color: colors.textDim }}>
-                    Last heartbeat: {collector.lastHeartbeat ? `${relativeTime(collector.lastHeartbeat)} · ${new Date(collector.lastHeartbeat).toLocaleTimeString()}` : "Not received"}
-                  </Typography>
+                  <Tooltip title="Time the API last successfully fetched Fluent Bit metrics; it is not an endpoint-agent heartbeat." arrow>
+                    <Typography component="span" sx={{ fontSize: 12, color: colors.textDim, cursor: "help" }}>
+                      Metrics endpoint checked: {collector.lastHeartbeat ? `${relativeTime(collector.lastHeartbeat)} · ${new Date(collector.lastHeartbeat).toLocaleTimeString()}` : "Not checked"}
+                    </Typography>
+                  </Tooltip>
                   {heartbeatStale && !isNotConfigured && (
                     <Chip color="warning" size="small" label="Heartbeat stale (>30s)" />
                   )}

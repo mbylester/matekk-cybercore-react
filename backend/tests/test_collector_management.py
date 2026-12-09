@@ -151,6 +151,20 @@ class MetricsResponse:
         }
 
 
+class ReloadResponse:
+    status_code = 200
+
+    def raise_for_status(self):
+        return None
+
+    def json(self):
+        return {"reload": "done", "status": 0}
+
+    @property
+    def text(self):
+        return '{"reload":"done","status":0}'
+
+
 @contextmanager
 def mock_fluent_bit(state):
     class Handler(BaseHTTPRequestHandler):
@@ -185,7 +199,9 @@ def mock_fluent_bit(state):
             content_length = int(self.headers.get("Content-Length", "0"))
             state.setdefault("reload_requests", []).append(self.rfile.read(content_length))
             status = state.get("reload_status", 200)
-            body = state.get("reload_body", b"")
+            body = state.get("reload_body")
+            if body is None:
+                body = b'{"reload":"done","status":0}'
             self.send_response(status)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
@@ -474,6 +490,58 @@ def test_config_dry_run_failure_preserves_config_and_audits_stderr(
     assert audit[0]["details"]["outcome"] == "failed"
 
 
+WINDOWS_TAIL_BASES = [
+    r"C:\CyberCore\collector\data",
+    r"C:\Windows\System32\LogFiles\Firewall",
+]
+
+
+def test_windows_tail_path_normalizes_drive_case_and_mixed_separators():
+    validated = collector_management._validate_windows_tail_path(
+        r"c:/CyberCore\collector/data\fim-*.jsonl",
+        WINDOWS_TAIL_BASES,
+    )
+
+    assert validated == r"C:\CyberCore\collector\data\fim-*.jsonl"
+
+
+def test_windows_tail_path_allows_configured_unc_base():
+    validated = collector_management._validate_windows_tail_path(
+        r"\\FILESERVEr\collector\data\events.jsonl",
+        [r"\\fileserver\collector\data"],
+    )
+
+    assert validated == r"\\FILESERVEr\collector\data\events.jsonl"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        r"C:\CyberCore\collector\data\..\Windows\System32\events.log",
+        r"C:/CyberCore\collector/data/../Windows/System32/events.log",
+        r"C:\CyberCore\collector\data\events.log:stream",
+        r"C:\CyberCore\collector\data\events.jsonl.",
+        "C:\\CyberCore\\collector\\data \\events.jsonl",
+        "C:\\CyberCore\\collector\\data\\events.jsonl ",
+        r"C:\CyberCore\collector\data\MATEKK~1\events.jsonl",
+        r"C:\CyberCore\collector\data\CON",
+        r"C:\CyberCore\collector\data\NUL.txt",
+        r"C:\CyberCore\collector\data\COM1.log",
+        r"C:\CyberCore\collector\data\LPT9.txt",
+        r"\\?\C:\CyberCore\collector\data\events.jsonl",
+        r"\\.\C:\CyberCore\collector\data\events.jsonl",
+        r"\\outside\share\logs\events.jsonl",
+        r"collector\data\events.jsonl",
+    ],
+)
+def test_windows_tail_path_rejects_ambiguous_or_unallowlisted_paths(path):
+    with pytest.raises(collector_management.CollectorManagementError) as error:
+        collector_management._validate_windows_tail_path(path, WINDOWS_TAIL_BASES)
+
+    assert error.value.status_code == 422
+    assert error.value.code == "invalid_input"
+
+
 @pytest.mark.parametrize(
     "body",
     [
@@ -556,7 +624,7 @@ def test_restart_reloads_and_records_audit(monkeypatch, configured_collector):
     monkeypatch.setattr(
         collector_management.httpx,
         "post",
-        lambda *_args, **_kwargs: MetricsResponse(),
+        lambda *_args, **_kwargs: ReloadResponse(),
     )
 
     response = client.post("/api/collector/restart", json={})
@@ -570,21 +638,22 @@ def test_restart_reloads_and_records_audit(monkeypatch, configured_collector):
 
 
 @pytest.mark.parametrize(
-    ("reload_status", "expected_status", "expected_code"),
+    ("reload_status", "reload_body", "expected_status", "expected_code"),
     [
-        (200, 200, None),
-        (503, 503, "collector_unreachable"),
-        (400, 422, "collector_config_invalid"),
+        (200, None, 200, None),
+        (200, b'{"reload":"in progress","status":-2}', 422, "collector_config_invalid"),
+        (503, b"", 503, "collector_unreachable"),
+        (400, b"invalid Fluent Bit config", 422, "collector_config_invalid"),
     ],
 )
 def test_reload_http_outcomes_are_reported_and_audited(
-    monkeypatch, configured_collector, reload_status, expected_status, expected_code
+    monkeypatch, configured_collector, reload_status, reload_body, expected_status, expected_code
 ):
     isolated_database(monkeypatch)
     set_identity(monkeypatch, ["admin"])
     state = {
         "reload_status": reload_status,
-        "reload_body": b"invalid Fluent Bit config" if reload_status == 400 else b"",
+        "reload_body": reload_body,
     }
     before_yaml = configured_collector.inputs_path.read_bytes()
     before_state = configured_collector.state_path.read_bytes()
@@ -614,10 +683,44 @@ def test_reload_http_outcomes_are_reported_and_audited(
             assert configured_collector.inputs_path.read_bytes() == pending_yaml
             assert configured_collector.state_path.read_bytes() == pending_state
         else:
-            assert "invalid Fluent Bit config" in response.json()["error"]
+            assert reload_body.decode() in response.json()["error"]
             assert configured_collector.inputs_path.read_bytes() == before_yaml
             assert configured_collector.state_path.read_bytes() == before_state
             assert len(state["reload_requests"]) == 2
+
+
+def test_restart_rejects_invalid_managed_yaml_and_restores_backup(
+    monkeypatch, configured_collector
+):
+    isolated_database(monkeypatch)
+    set_identity(monkeypatch, ["admin"])
+    before_yaml = configured_collector.inputs_path.read_bytes()
+    before_state = configured_collector.state_path.read_bytes()
+    state = {}
+
+    with mock_fluent_bit(state) as base_url:
+        set_fluent_bit_urls(monkeypatch, configured_collector, base_url)
+        toggle = client.put(
+            "/api/collector/inputs/events.test/toggle",
+            json={"enabled": False},
+        )
+        assert toggle.status_code == 200
+        configured_collector.inputs_path.write_text(
+            "pipeline:\n  inputs: [",
+            encoding="utf-8",
+        )
+
+        response = client.post("/api/collector/restart", json={})
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "collector_config_invalid"
+    assert "not valid YAML" in response.json()["error"]
+    assert configured_collector.inputs_path.read_bytes() == before_yaml
+    assert configured_collector.state_path.read_bytes() == before_state
+    assert len(state["reload_requests"]) == 1
+    audit = database.get_audit_history("collector", "fluent-bit")
+    assert audit[0]["action"] == "collector_restarted"
+    assert audit[0]["details"]["outcome"] == "failed"
 
 
 def test_successful_restart_resets_per_input_counter_observation(

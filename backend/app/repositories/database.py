@@ -787,7 +787,8 @@ def save_alert(
         _persist_alert_correlation_state(session, [alert])
         _enqueue_alert_created_workflows(session, [alert])
         session.commit()
-    _notify_alert_created({"id": alert.id, "rule_id": rule_id, "hostname": hostname, "source_ip": ip})
+        alert_id = alert.id
+    _notify_alert_created({"id": alert_id, "rule_id": rule_id, "hostname": hostname, "source_ip": ip})
 
 
 def _enqueue_alert_created_workflows(session, alerts: list[DetectionAlert]) -> None:

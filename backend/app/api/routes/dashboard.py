@@ -16,6 +16,7 @@ from ...core.oidc import require_analyst
 
 router = APIRouter(dependencies=[Depends(require_analyst)])
 _stream_clients: set[asyncio.Queue] = set()
+_stream_loop: asyncio.AbstractEventLoop | None = None
 
 
 class SearchRequest(BaseModel):
@@ -92,9 +93,24 @@ class CreateEvidenceRequest(BaseModel):
     description: str | None = Field(default=None, max_length=5000)
 
 
-async def broadcast(event: str, data: dict[str, Any]) -> None:
+def _enqueue_broadcast(event: str, data: dict[str, Any]) -> None:
     for queue in tuple(_stream_clients):
         queue.put_nowait((event, data))
+
+
+async def broadcast(event: str, data: dict[str, Any]) -> None:
+    _enqueue_broadcast(event, data)
+
+
+def broadcast_threadsafe(event: str, data: dict[str, Any]) -> None:
+    """Safely push an SSE event from sync endpoints or worker threads."""
+    loop = _stream_loop
+    if loop is None or loop.is_closed() or not _stream_clients:
+        return
+    try:
+        loop.call_soon_threadsafe(_enqueue_broadcast, event, data)
+    except RuntimeError:
+        pass
 
 
 def _now_iso() -> str:
@@ -685,6 +701,9 @@ def toggle_integration(integration_id: str):
 
 @router.get("/stream")
 async def stream():
+    global _stream_loop
+    _stream_loop = asyncio.get_running_loop()
+
     async def events():
         queue = asyncio.Queue()
         _stream_clients.add(queue)

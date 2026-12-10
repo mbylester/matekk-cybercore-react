@@ -732,6 +732,15 @@ def touch_agent(agent_id: str, hostname: str) -> None:
         session.commit()
 
 
+def _notify_alert_created(payload: dict[str, Any]) -> None:
+    try:
+        from ..api.routes.dashboard import broadcast_threadsafe
+
+        broadcast_threadsafe("alert-update", payload)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def save_alert(
     agent_id: str,
     hostname: str,
@@ -778,6 +787,7 @@ def save_alert(
         _persist_alert_correlation_state(session, [alert])
         _enqueue_alert_created_workflows(session, [alert])
         session.commit()
+    _notify_alert_created({"id": alert.id, "rule_id": rule_id, "hostname": hostname, "source_ip": ip})
 
 
 def _enqueue_alert_created_workflows(session, alerts: list[DetectionAlert]) -> None:
@@ -905,6 +915,11 @@ def persist_queue_message(
             _persist_alert_correlation_state(session, alert_rows)
             _enqueue_alert_created_workflows(session, alert_rows)
             session.commit()
+            if alert_rows:
+                last = alert_rows[-1]
+                _notify_alert_created(
+                    {"count": len(alert_rows), "rule_id": last.rule_id, "hostname": hostname, "source_ip": last.source_ip}
+                )
             return True
     except IntegrityError:
         # A concurrent worker may have committed this message after our first

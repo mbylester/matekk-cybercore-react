@@ -168,7 +168,7 @@ def sample_events() -> list[dict[str, Any]]:
 def post_events(events: list[dict[str, Any]], ingest_url: str, api_key: str) -> int:
     if not events:
         return 0
-    host = socket.gethostname()
+    host = str(events[0].get("hostname") or socket.gethostname())
     headers = {
         "Content-Type": "application/json",
         "agent-id": host,
@@ -245,6 +245,7 @@ def main() -> int:
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--ingest-url", default=DEFAULT_INGEST_URL)
     parser.add_argument("--api-key", default=DEFAULT_API_KEY)
+    parser.add_argument("--hostname", default=os.environ.get("WAF_TARGET_HOST") or socket.gethostname())
     args = parser.parse_args()
 
     if args.sample:
@@ -253,7 +254,7 @@ def main() -> int:
         print(f"Posted {len(events)} sample PCAP/TLS/WAF events -> HTTP {status}")
         return 0
 
-    host = socket.gethostname()
+    host = args.hostname
     if args.follow and not args.once:
         follow_docker_container(args.modsec_container, host, args.ingest_url, args.api_key)
         return 0

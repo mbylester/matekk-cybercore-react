@@ -61,6 +61,20 @@ def _extract_line_client_ip(line: str) -> str:
     return (m.group(1) or m.group(2) or "").strip()
 
 
+def _classify_modsec_crs(rule_ids: list[str], summary: str) -> tuple[str, str]:
+    ids = [r for r in rule_ids if r]
+    low = summary.lower()
+    if any(r.startswith("942") for r in ids) or "sql injection" in low or "sqli" in low:
+        return "MODSEC_SQLI_ALERT", "sqli_attack=true"
+    if any(r.startswith("941") for r in ids) or "xss" in low or "cross-site scripting" in low:
+        return "MODSEC_XSS_ALERT", "xss_attack=true"
+    if any(r.startswith(("930", "932")) for r in ids) or "path traversal" in low or "local file" in low:
+        return "MODSEC_LFI_ALERT", "lfi_attack=true"
+    if any(r.startswith(("913", "920")) for r in ids) or "scanner" in low or "nmap" in low:
+        return "MODSEC_SCAN_ALERT", "active_web_scan=true"
+    return "MODSEC_WAF_ALERT", "runtime_tamper=true"
+
+
 def parse_modsec_line(raw_line: str, hostname: str | None = None) -> dict[str, Any] | None:
     """Parse an OWASP ModSecurity CRS JSON or error log line."""
     line = raw_line.strip()
@@ -74,6 +88,7 @@ def parse_modsec_line(raw_line: str, hostname: str | None = None) -> dict[str, A
             rule_ids = [str(m.get("details", {}).get("ruleId") or m.get("ruleId") or "") for m in msgs if isinstance(m, dict)]
             summary = "; ".join(str(m.get("message") or "") for m in msgs[:3] if isinstance(m, dict))
             if msgs or "Inbound Anomaly Score" in line:
+                tag, ind = _classify_modsec_crs(rule_ids, summary)
                 ev: dict[str, Any] = {
                     "timestamp": _utc_now(),
                     "source": "firewall",
@@ -81,8 +96,8 @@ def parse_modsec_line(raw_line: str, hostname: str | None = None) -> dict[str, A
                     "platform": "generic",
                     "channel": "firewall",
                     "hostname": hostname or socket.gethostname(),
-                    "event_type": "modsec_waf_alert",
-                    "log": f"MODSEC_WAF_ALERT runtime_tamper=true rules={','.join(r for r in rule_ids if r)} msg={summary}",
+                    "event_type": tag.lower(),
+                    "log": f"{tag} {ind} rules={','.join(r for r in rule_ids if r)} msg={summary}",
                 }
                 src_ip = _extract_tx_client_ip(tx)
                 if src_ip:

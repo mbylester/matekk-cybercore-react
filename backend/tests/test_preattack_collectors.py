@@ -97,8 +97,17 @@ def test_modsec_parser_entropy_and_sample_events():
     ev = watch_pcap_tls_waf.parse_modsec_line(modsec_json)
     assert ev is not None
     assert ev["src_ip"] == "172.16.20.99"
-    assert "MODSEC_WAF_ALERT" in ev["log"]
+    assert "MODSEC_XSS_ALERT" in ev["log"]
+    assert "xss_attack=true" in ev["log"]
     assert "941100" in ev["log"]
+    lfi_ev = watch_pcap_tls_waf.parse_modsec_line(
+        '{"transaction":{"messages":[{"message":"Path Traversal","details":{"ruleId":"930100"}}]}}'
+    )
+    assert lfi_ev is not None and "MODSEC_LFI_ALERT" in lfi_ev["log"]
+    scan_ev = watch_pcap_tls_waf.parse_modsec_line(
+        '{"transaction":{"messages":[{"message":"Security Scanner","details":{"ruleId":"913100"}}]}}'
+    )
+    assert scan_ev is not None and "MODSEC_SCAN_ALERT" in scan_ev["log"]
     assert watch_pcap_tls_waf.shannon_entropy(bytes(range(256))) > 7.9
     assert len(watch_pcap_tls_waf.sample_events()) == 11
 

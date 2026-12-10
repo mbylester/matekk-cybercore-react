@@ -1,0 +1,42 @@
+title: ModSecurity WAF Cross-Site Scripting (XSS) Attack
+id: 61740000-0000-4000-8000-000000006174
+rule_id: 6174
+description: Detects Cross-Site Scripting (OWASP CRS 941xxx) payloads blocked or flagged by ModSecurity WAF.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1189/
+falsepositives:
+- Authorized penetration testing or synthetic canary traffic.
+tags:
+- attack.t1189
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: MODSEC_XSS_ALERT
+  selection_ind:
+    log|contains: xss_attack=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1189
+  name: Drive-by Compromise
+required_fields:
+- log
+severity_rationale:
+- 'XSS payloads target user browsers and session tokens via reflected or stored script injection.'
+benign_explanations:
+- Authorized red-team or QA testing against ModSecurity.
+tuning:
+- Exclude approved QA/scanner IPs.
+known_evasions:
+- DOM-only XSS executed strictly client-side without server-visible parameters.
+test_events:
+  positive: phase3.6174.positive
+  negative: phase3.6174.negative
+confidence_rationale: 'High precision on OWASP ModSecurity CRS 941xxx XSS signatures.'

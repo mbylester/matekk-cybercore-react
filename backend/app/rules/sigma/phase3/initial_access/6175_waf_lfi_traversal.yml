@@ -1,0 +1,42 @@
+title: ModSecurity WAF Path Traversal or Local File Inclusion
+id: 61750000-0000-4000-8000-000000006175
+rule_id: 6175
+description: Detects Path Traversal, LFI, or RCE probes (OWASP CRS 930xxx/932xxx) flagged by ModSecurity WAF.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1190/
+falsepositives:
+- Authorized penetration testing or synthetic canary traffic.
+tags:
+- attack.t1190
+level: high
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: MODSEC_LFI_ALERT
+  selection_ind:
+    log|contains: lfi_attack=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1190
+  name: Exploit Public-Facing Application
+required_fields:
+- log
+severity_rationale:
+- 'Path traversal and LFI probes attempt to read sensitive server files or trigger remote code execution.'
+benign_explanations:
+- Authorized red-team or QA testing against ModSecurity.
+tuning:
+- Exclude approved QA/scanner IPs.
+known_evasions:
+- Double URL-encoding beyond CRS normalization depth.
+test_events:
+  positive: phase3.6175.positive
+  negative: phase3.6175.negative
+confidence_rationale: 'High precision on OWASP ModSecurity CRS 930xxx/932xxx traversal and RCE signatures.'

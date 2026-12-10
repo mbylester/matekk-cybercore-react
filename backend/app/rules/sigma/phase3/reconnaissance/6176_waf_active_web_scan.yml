@@ -1,0 +1,42 @@
+title: ModSecurity WAF Active Web or Nmap Scanning
+id: 61760000-0000-4000-8000-000000006176
+rule_id: 6176
+description: Detects automated vulnerability scanners, Nmap NSE HTTP probes, and protocol anomalies (OWASP CRS 913xxx/920xxx).
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1595/002/
+falsepositives:
+- Authorized vulnerability scanners or synthetic canary traffic.
+tags:
+- attack.t1595.002
+level: medium
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: MODSEC_SCAN_ALERT
+  selection_ind:
+    log|contains: active_web_scan=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1595.002
+  name: Vulnerability Scanning
+required_fields:
+- log
+severity_rationale:
+- 'Automated HTTP scanner user-agents and malformed protocol probes indicate active reconnaissance.'
+benign_explanations:
+- Authorized internal vulnerability scanning.
+tuning:
+- Exclude approved scanner IPs.
+known_evasions:
+- Low-rate requests using standard browser User-Agent headers.
+test_events:
+  positive: phase3.6176.positive
+  negative: phase3.6176.negative
+confidence_rationale: 'High precision on OWASP ModSecurity CRS 913xxx scanner and 920xxx protocol signatures.'

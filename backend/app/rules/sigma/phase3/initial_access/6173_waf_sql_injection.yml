@@ -1,0 +1,42 @@
+title: ModSecurity WAF SQL Injection Attack
+id: 61730000-0000-4000-8000-000000006173
+rule_id: 6173
+description: Detects SQL injection probes (OWASP CRS 942xxx) blocked or flagged by ModSecurity WAF.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+- https://attack.mitre.org/techniques/T1190/
+falsepositives:
+- Authorized penetration testing or synthetic canary traffic.
+tags:
+- attack.t1190
+level: critical
+logsource:
+  product: generic
+  service: firewall
+  category: web_access
+detection:
+  selection_evt:
+    log|contains: MODSEC_SQLI_ALERT
+  selection_ind:
+    log|contains: sqli_attack=true
+  condition: selection_evt and selection_ind
+mitre:
+  id: T1190
+  name: Exploit Public-Facing Application
+required_fields:
+- log
+severity_rationale:
+- 'SQL injection attempts against public-facing web applications can bypass authentication or extract database contents.'
+benign_explanations:
+- Authorized red-team or QA testing against ModSecurity.
+tuning:
+- Exclude approved QA/scanner IPs.
+known_evasions:
+- Custom encoded SQL payloads not matching CRS paranoia level 1.
+test_events:
+  positive: phase3.6173.positive
+  negative: phase3.6173.negative
+confidence_rationale: 'High precision on OWASP ModSecurity CRS 942xxx SQLi signatures.'

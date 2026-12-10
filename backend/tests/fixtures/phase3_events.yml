@@ -11171,6 +11171,78 @@ events:
     channel: firewall
     hostname: voip-pbx
     log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6173.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: waf-node
+    log: MODSEC_SQLI_ALERT sqli_attack=true rules=942100 msg=SQL Injection Attack Detected
+  phase3.6173.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: waf-node
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6174.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: waf-node
+    log: MODSEC_XSS_ALERT xss_attack=true rules=941100 msg=XSS Attack Detected
+  phase3.6174.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: waf-node
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6175.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: waf-node
+    log: MODSEC_LFI_ALERT lfi_attack=true rules=930100 msg=Path Traversal Attack
+  phase3.6175.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: waf-node
+    log: HEALTHCHECK_OK status=200 service=firewall
+  phase3.6176.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: waf-node
+    log: MODSEC_SCAN_ALERT active_web_scan=true rules=913100 msg=Found User-Agent associated with security scanner
+  phase3.6176.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: firewall
+    source_type: firewall
+    platform: generic
+    channel: firewall
+    hostname: waf-node
+    log: HEALTHCHECK_OK status=200 service=firewall
 version: 1
 description: Synthetic normalized events for Sigma unit tests, including benign 
   near misses; not attack-validation evidence.

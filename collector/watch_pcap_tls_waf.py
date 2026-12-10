@@ -15,6 +15,7 @@ import argparse
 import json
 import math
 import os
+import re
 import socket
 import subprocess
 import time
@@ -43,6 +44,23 @@ def shannon_entropy(data: bytes) -> float:
     return -sum((c / length) * math.log2(c / length) for c in counts.values())
 
 
+def _extract_tx_client_ip(tx: dict[str, Any]) -> str:
+    req = tx.get("request") if isinstance(tx.get("request"), dict) else {}
+    headers = req.get("headers") if isinstance(req.get("headers"), dict) else {}
+    for key in ("X-Forwarded-For", "x-forwarded-for", "X-Real-IP", "x-real-ip"):
+        val = str(headers.get(key) or "").strip()
+        if val:
+            return val.split(",")[0].strip()
+    return str(tx.get("client_ip") or "").strip()
+
+
+def _extract_line_client_ip(line: str) -> str:
+    m = re.search(r"(?:\[client\s+([0-9a-fA-F:.]+)|^([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)\s+-)", line)
+    if not m:
+        return ""
+    return (m.group(1) or m.group(2) or "").strip()
+
+
 def parse_modsec_line(raw_line: str, hostname: str | None = None) -> dict[str, Any] | None:
     """Parse an OWASP ModSecurity CRS JSON or error log line."""
     line = raw_line.strip()
@@ -56,7 +74,7 @@ def parse_modsec_line(raw_line: str, hostname: str | None = None) -> dict[str, A
             rule_ids = [str(m.get("details", {}).get("ruleId") or m.get("ruleId") or "") for m in msgs if isinstance(m, dict)]
             summary = "; ".join(str(m.get("message") or "") for m in msgs[:3] if isinstance(m, dict))
             if msgs or "Inbound Anomaly Score" in line:
-                return {
+                ev: dict[str, Any] = {
                     "timestamp": _utc_now(),
                     "source": "firewall",
                     "source_type": "firewall",
@@ -66,10 +84,15 @@ def parse_modsec_line(raw_line: str, hostname: str | None = None) -> dict[str, A
                     "event_type": "modsec_waf_alert",
                     "log": f"MODSEC_WAF_ALERT runtime_tamper=true rules={','.join(r for r in rule_ids if r)} msg={summary}",
                 }
+                src_ip = _extract_tx_client_ip(tx)
+                if src_ip:
+                    ev["src_ip"] = src_ip
+                return ev
         except json.JSONDecodeError:
             pass
+    src_ip = _extract_line_client_ip(line)
     if "ModSecurity: Access denied" in line or "Inbound Anomaly Score Exceeded" in line:
-        return {
+        ev = {
             "timestamp": _utc_now(),
             "source": "firewall",
             "source_type": "firewall",
@@ -79,8 +102,11 @@ def parse_modsec_line(raw_line: str, hostname: str | None = None) -> dict[str, A
             "event_type": "modsec_waf_alert",
             "log": f"MODSEC_WAF_ALERT runtime_tamper=true raw={line[:400]}",
         }
+        if src_ip:
+            ev["src_ip"] = src_ip
+        return ev
     if any(tok in line.lower() for tok in ("/org-chart", "/employees", "/team", "/careers")):
-        return {
+        ev = {
             "timestamp": _utc_now(),
             "source": "firewall",
             "source_type": "firewall",
@@ -90,6 +116,9 @@ def parse_modsec_line(raw_line: str, hostname: str | None = None) -> dict[str, A
             "event_type": "waf_org_scrape",
             "log": f"CTI_RECON_ALERT org_roles_scrape=true raw={line[:400]}",
         }
+        if src_ip:
+            ev["src_ip"] = src_ip
+        return ev
     return None
 
 

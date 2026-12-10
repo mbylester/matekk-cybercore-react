@@ -93,9 +93,10 @@ def test_falco_parser_and_sample_events():
 
 
 def test_modsec_parser_entropy_and_sample_events():
-    modsec_json = '{"transaction":{"messages":[{"message":"XSS Attack Detected via libinjection.","details":{"ruleId":"941100"}}]}}'
+    modsec_json = '{"transaction":{"client_ip":"172.16.20.99","messages":[{"message":"XSS Attack Detected via libinjection.","details":{"ruleId":"941100"}}]}}'
     ev = watch_pcap_tls_waf.parse_modsec_line(modsec_json)
     assert ev is not None
+    assert ev["src_ip"] == "172.16.20.99"
     assert "MODSEC_WAF_ALERT" in ev["log"]
     assert "941100" in ev["log"]
     assert watch_pcap_tls_waf.shannon_entropy(bytes(range(256))) > 7.9

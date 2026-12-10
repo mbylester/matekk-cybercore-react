@@ -1779,6 +1779,9 @@ def get_source_health_events(
         normalized = normalized if isinstance(normalized, dict) else {}
         fields = normalized.get("fields")
         fields = fields if isinstance(fields, dict) else {}
+        # Older queued batches stored the event ID only inside normalized_event;
+        # fall back to it so field-completeness checks stay accurate.
+        resolved_event_id = event_id or normalized.get("event_id") or fields.get("EventID")
         events.append({
             "received_at": received_at,
             "source_type": source_type,
@@ -1789,7 +1792,7 @@ def get_source_health_events(
                 "channel": normalized.get("channel")
                 if normalized.get("channel") is not None
                 else fields.get("Channel"),
-                "event_id": event_id,
+                "event_id": resolved_event_id,
                 "log": normalized.get("log"),
             },
         })

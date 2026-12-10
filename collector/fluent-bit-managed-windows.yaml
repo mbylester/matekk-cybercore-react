@@ -1,0 +1,133 @@
+pipeline:
+  inputs:
+    - name: winlog
+      tag: windows.events
+      channels: Setup,Windows PowerShell,Application
+      interval_sec: 1
+      db: winlog.sqlite
+      storage.type: filesystem
+
+    - name: winlog
+      tag: windows.security
+      channels: Security
+      interval_sec: 1
+      db: security.sqlite
+      storage.type: filesystem
+
+    - name: winlog
+      tag: windows.powershell
+      channels: Microsoft-Windows-PowerShell/Operational
+      interval_sec: 1
+      db: powershell.sqlite
+      storage.type: filesystem
+
+    - name: winlog
+      tag: windows.system
+      channels: System
+      interval_sec: 1
+      db: system.sqlite
+      storage.type: filesystem
+
+    - name: winevtlog
+      tag: windows.events
+      channels: Microsoft-Windows-Sysmon/Operational
+      interval_sec: 1
+      db: sysmon.sqlite
+      read_existing_events: false
+      storage.type: filesystem
+
+    - name: winevtlog
+      tag: windows.wmi
+      channels: Microsoft-Windows-WMI-Activity/Operational
+      interval_sec: 1
+      db: wmi-activity.sqlite
+      read_existing_events: false
+      storage.type: filesystem
+
+    - name: winevtlog
+      tag: windows.taskscheduler
+      channels: Microsoft-Windows-TaskScheduler/Operational
+      interval_sec: 1
+      db: taskscheduler.sqlite
+      read_existing_events: false
+      storage.type: filesystem
+
+    - name: winevtlog
+      tag: windows.defender
+      channels: Microsoft-Windows-Windows Defender/Operational
+      interval_sec: 1
+      db: defender.sqlite
+      read_existing_events: false
+      storage.type: filesystem
+
+    - name: tail
+      tag: events.fim
+      path: '${MATEKK_ROOT}\collector\data\fim-*.jsonl'
+      refresh_interval: 2
+      parser: json
+      db: fim.sqlite
+      read_from_head: false
+      storage.type: filesystem
+
+    - name: tail
+      tag: events.process
+      path: '${MATEKK_ROOT}\collector\data\process-*.jsonl'
+      refresh_interval: 2
+      parser: json
+      db: process.sqlite
+      read_from_head: false
+      storage.type: filesystem
+
+    - name: tail
+      tag: events.network_inventory
+      path: '${MATEKK_ROOT}\collector\data\network-neighbors.jsonl'
+      refresh_interval: 30
+      parser: json
+      db: network-inventory.sqlite
+      read_from_head: false
+      storage.type: filesystem
+
+    - name: tail
+      tag: events.suricata_dns
+      path: '${MATEKK_ROOT}\collector\data\*eve.json'
+      refresh_interval: 2
+      parser: json
+      db: suricata-eve.sqlite
+      read_from_head: false
+      storage.type: filesystem
+
+    - name: tail
+      tag: events.web_server
+      path: '${MATEKK_ROOT}\collector\data\web-access-*.jsonl'
+      refresh_interval: 2
+      parser: json
+      db: web-access.sqlite
+      read_from_head: false
+      storage.type: filesystem
+
+    - name: tail
+      tag: events.email
+      path: '${MATEKK_ROOT}\collector\data\email-gateway-*.jsonl'
+      refresh_interval: 2
+      parser: json
+      db: email-gateway.sqlite
+      read_from_head: false
+      storage.type: filesystem
+
+    - name: tail
+      tag: events.m365
+      path: '${MATEKK_ROOT}\collector\data\m365-audit-*.jsonl'
+      refresh_interval: 2
+      parser: json
+      db: m365-audit.sqlite
+      read_from_head: false
+      storage.type: filesystem
+
+    - name: tail
+      tag: events.firewall
+      path: 'C:\Windows\System32\LogFiles\Firewall\pfirewall.log'
+      refresh_interval: 2
+      parser: windows_firewall_w3c
+      db: firewall.sqlite
+      read_from_head: false
+      storage.type: filesystem

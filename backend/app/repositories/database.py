@@ -1,27 +1,36 @@
 """Database access for detection alerts, agents, and cases."""
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
+from collections import Counter
 from copy import deepcopy
 from functools import lru_cache
 from pathlib import Path
 import json
 import hashlib
+import ntpath
 import re
 import uuid
-from typing import Any, Callable, Optional, Sequence, TypeVar
+from typing import Any, Callable, Iterator, Optional, Sequence, TypeVar
 
 from sqlalchemy import (
+    Integer,
     JSON,
     String,
     Text,
     and_,
+    case,
     cast,
     create_engine,
     delete,
+    false,
     func,
     inspect,
     literal,
+    literal_column,
     or_,
     select,
+    text as sql_text,
+    type_coerce,
     union_all,
 )
 from sqlalchemy.exc import IntegrityError
@@ -45,12 +54,14 @@ from ..models.database_models import (
     Agent, ApplicationState, AuditLog, Base, Case, CaseClosureReview, CaseDetectionFeedback, CaseDetectionFeedbackAction, CaseEvidence, CaseNote, CaseSlaNotification, CaseTask,
     CaseTaskDetectionFollowUp, DetectionAlert, DetectionEvaluationRun, DetectionIncident, DetectionRuleState,
     DetectionRuleStateHistory, EntityRiskState, IngestedEvent,
-    ProcessedQueueMessage, SoarExecution, SoarWorkflow, ThreatIntelFeedState,
+    ProcessedQueueMessage, SavedSearchNotification, SoarExecution, SoarWorkflow, ThreatIntelFeedState,
     ThreatIntelIndicator, ThreatIntelLookup,
 )
 from ..models.soar_models import (SoarConnector, SoarExecutionEvent, SoarOutbox,
                                   SoarStepRun, SoarWorkflowVersion)
 from ..services.attack_taxonomy import classify_attack
+from ..services.entity_evidence_redaction import redact_evidence_payload, redact_sensitive_text
+from ..services.search_fields import SEARCH_FIELD_DEFINITIONS
 from ..services.telemetry_correlation import CORRELATION_COVERAGE_EVENT_LIMIT
 
 if not DATABASE_URL:
@@ -77,6 +88,10 @@ _SEARCH_ATTACK_TYPE_TACTICS = {
     "exfiltration": {"exfiltration"},
 }
 _DASHBOARD_STATE_KEY = "dashboard"
+_SAVED_SEARCHES_STATE_KEY = "saved-searches"
+_MAX_SAVED_SEARCHES_PER_USER = 500
+_MAX_SCHEDULED_SEARCHES_PER_USER = 25
+_ALLOWED_SCHEDULE_INTERVALS = {5, 15, 30, 60, 240, 1440}
 _SEED_PATH = Path(__file__).resolve().parents[1] / "data" / "mock_data.json"
 _STATE_RESULT = TypeVar("_STATE_RESULT")
 _ENTITY_RISK_HALF_LIFE_SECONDS = 6 * 60 * 60
@@ -89,6 +104,7 @@ _ATTACK_V14_DATA_PATH = (
     Path(__file__).resolve().parents[1] / "data" / "attack_v14_techniques.json"
 )
 _ATTACKER_DETECTION_STATE_KEY = "attacker-detection"
+_IDENTITY_ROLE_WRITE_LOCK_KEY = "identity-role-write-lock"
 _ATTACKER_DETECTION_DEFAULT = {
     "mitigations": {},
     "approvals": {},
@@ -191,6 +207,478 @@ def update_application_state(
             )
         session.commit()
         return result
+
+
+def list_saved_searches(owner_sub: str) -> list[dict[str, Any]]:
+    with SessionLocal() as session:
+        row = session.get(ApplicationState, _SAVED_SEARCHES_STATE_KEY)
+        if row is None:
+            return []
+        items = row.payload.get("items", []) if isinstance(row.payload, dict) else []
+        return [
+            deepcopy(item)
+            for item in items
+            if isinstance(item, dict) and item.get("owner_sub") == owner_sub
+        ]
+
+
+def save_saved_search(
+    owner_sub: str,
+    name: str,
+    query: str | dict[str, Any],
+    schedule: Optional[dict[str, Any]] = None,
+    actor: Optional[dict[str, Any]] = None,
+    description: Optional[str] = None,
+) -> dict[str, Any]:
+    with SessionLocal() as session:
+        row = session.scalar(
+            select(ApplicationState)
+            .where(ApplicationState.state_key == _SAVED_SEARCHES_STATE_KEY)
+            .with_for_update()
+        )
+        if row is None:
+            row = ApplicationState(
+                state_key=_SAVED_SEARCHES_STATE_KEY,
+                payload={"items": []},
+            )
+            session.add(row)
+            try:
+                session.flush()
+            except IntegrityError:
+                session.rollback()
+                row = session.scalar(
+                    select(ApplicationState)
+                    .where(ApplicationState.state_key == _SAVED_SEARCHES_STATE_KEY)
+                    .with_for_update()
+                )
+                if row is None:
+                    raise
+
+        payload = row.payload if isinstance(row.payload, dict) else {}
+        items = payload.get("items", [])
+        if not isinstance(items, list):
+            raise ValueError("saved-search state is malformed")
+        owner_search_count = sum(
+            isinstance(item, dict) and item.get("owner_sub") == owner_sub
+            for item in items
+        )
+        if owner_search_count >= _MAX_SAVED_SEARCHES_PER_USER:
+            raise ValueError(
+                f"Each user can save at most {_MAX_SAVED_SEARCHES_PER_USER} searches"
+            )
+        schedule_state = {
+            "enabled": False,
+            "interval_minutes": 15,
+            "threshold": 1,
+            "next_run_at": None,
+            "last_run_at": None,
+            "last_run_status": None,
+            "failure_count": 0,
+            "last_breached": False,
+            "last_notification_at": None,
+        }
+        if schedule:
+            schedule_state.update(deepcopy(schedule))
+        if schedule_state["enabled"]:
+            if schedule_state["interval_minutes"] not in _ALLOWED_SCHEDULE_INTERVALS:
+                raise ValueError(
+                    "Schedule interval must be one of 5, 15, 30, 60, 240, or 1440 minutes"
+                )
+            scheduled_count = sum(
+                isinstance(item, dict)
+                and item.get("owner_sub") == owner_sub
+                and (item.get("schedule") or {}).get("enabled") is True
+                for item in items
+            )
+            if scheduled_count >= _MAX_SCHEDULED_SEARCHES_PER_USER:
+                raise ValueError(
+                    f"Each user can schedule at most {_MAX_SCHEDULED_SEARCHES_PER_USER} searches"
+                )
+            schedule_state["next_run_at"] = (
+                datetime.now(timezone.utc)
+                + timedelta(minutes=schedule_state["interval_minutes"])
+            ).isoformat()
+        record = {
+            "id": uuid.uuid4().hex,
+            "owner_sub": owner_sub,
+            "name": name,
+            "query": deepcopy(query),
+            "description": description,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "schedule": schedule_state,
+        }
+        row.payload = {"items": [record, *items]}
+        _record_audit(
+            session,
+            "saved_search",
+            record["id"],
+            "saved_search_created",
+            actor or {"sub": owner_sub},
+            {"name": name, "scheduled": bool(record["schedule"]["enabled"])},
+        )
+        session.commit()
+        return deepcopy(record)
+
+
+def update_saved_search(
+    owner_sub: str,
+    search_id: str,
+    updates: dict[str, Any],
+    actor: dict[str, Any],
+) -> Optional[dict[str, Any]]:
+    with SessionLocal() as session:
+        row = session.scalar(
+            select(ApplicationState)
+            .where(ApplicationState.state_key == _SAVED_SEARCHES_STATE_KEY)
+            .with_for_update()
+        )
+        if row is None or not isinstance(row.payload, dict):
+            return None
+        items = deepcopy(row.payload.get("items", []))
+        if not isinstance(items, list):
+            raise ValueError("saved-search state is malformed")
+        record = next(
+            (
+                item for item in items
+                if isinstance(item, dict)
+                and item.get("id") == search_id
+                and item.get("owner_sub") == owner_sub
+            ),
+            None,
+        )
+        if record is None:
+            return None
+        if "name" in updates:
+            record["name"] = updates["name"]
+        if "query" in updates:
+            record["query"] = deepcopy(updates["query"])
+        if "description" in updates:
+            record["description"] = updates["description"]
+        if "schedule" in updates:
+            prior_schedule = record.get("schedule", {})
+            schedule = deepcopy(updates["schedule"])
+            if schedule.get("interval_minutes") not in _ALLOWED_SCHEDULE_INTERVALS:
+                raise ValueError(
+                    "Schedule interval must be one of 5, 15, 30, 60, 240, or 1440 minutes"
+                )
+            if schedule.get("enabled") and not prior_schedule.get("enabled"):
+                scheduled_count = sum(
+                    isinstance(item, dict)
+                    and item.get("id") != search_id
+                    and item.get("owner_sub") == owner_sub
+                    and (item.get("schedule") or {}).get("enabled") is True
+                    for item in items
+                )
+                if scheduled_count >= _MAX_SCHEDULED_SEARCHES_PER_USER:
+                    raise ValueError(
+                        f"Each user can schedule at most {_MAX_SCHEDULED_SEARCHES_PER_USER} searches"
+                    )
+            schedule.update({
+                "last_run_at": prior_schedule.get("last_run_at"),
+                "last_run_status": prior_schedule.get("last_run_status"),
+                "failure_count": prior_schedule.get("failure_count", 0),
+                "last_breached": prior_schedule.get("last_breached", False),
+                "last_notification_at": prior_schedule.get("last_notification_at"),
+            })
+            if schedule.get("enabled"):
+                schedule.pop("pause_reason", None)
+            else:
+                schedule["pause_reason"] = (
+                    schedule.get("pause_reason")
+                    or prior_schedule.get("pause_reason")
+                )
+            schedule["next_run_at"] = (
+                (datetime.now(timezone.utc) + timedelta(
+                    minutes=schedule["interval_minutes"]
+                )).isoformat()
+                if schedule["enabled"] else None
+            )
+            record["schedule"] = schedule
+        row.payload = {"items": items}
+        _record_audit(
+            session,
+            "saved_search",
+            search_id,
+            "saved_search_updated",
+            actor,
+            {
+                "fields": sorted(updates),
+                "scheduled": bool(record.get("schedule", {}).get("enabled")),
+            },
+        )
+        session.commit()
+        return deepcopy(record)
+
+
+def delete_saved_search(
+    owner_sub: str,
+    search_id: str,
+    actor: dict[str, Any],
+) -> bool:
+    with SessionLocal() as session:
+        row = session.scalar(
+            select(ApplicationState)
+            .where(ApplicationState.state_key == _SAVED_SEARCHES_STATE_KEY)
+            .with_for_update()
+        )
+        if row is None or not isinstance(row.payload, dict):
+            return False
+        items = deepcopy(row.payload.get("items", []))
+        if not isinstance(items, list):
+            raise ValueError("saved-search state is malformed")
+        record = next(
+            (
+                item for item in items
+                if isinstance(item, dict)
+                and item.get("id") == search_id
+                and item.get("owner_sub") == owner_sub
+            ),
+            None,
+        )
+        if record is None:
+            return False
+        row.payload = {
+            "items": [
+                item for item in items
+                if not (
+                    isinstance(item, dict)
+                    and item.get("id") == search_id
+                    and item.get("owner_sub") == owner_sub
+                )
+            ]
+        }
+        session.execute(
+            delete(SavedSearchNotification).where(
+                SavedSearchNotification.owner_sub == owner_sub,
+                SavedSearchNotification.saved_search_id == search_id,
+            )
+        )
+        _record_audit(
+            session,
+            "saved_search",
+            search_id,
+            "saved_search_deleted",
+            actor,
+            {"name": record.get("name", "")},
+        )
+        session.commit()
+        return True
+
+
+def claim_due_saved_searches(
+    now: Optional[datetime] = None,
+    limit: int = 10,
+) -> list[dict[str, Any]]:
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=timezone.utc)
+    with SessionLocal() as session:
+        row = session.scalar(
+            select(ApplicationState)
+            .where(ApplicationState.state_key == _SAVED_SEARCHES_STATE_KEY)
+            .with_for_update()
+        )
+        if row is None or not isinstance(row.payload, dict):
+            return []
+        items = deepcopy(row.payload.get("items", []))
+        claimed = []
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            schedule = item.get("schedule")
+            if not isinstance(schedule, dict) or not schedule.get("enabled"):
+                continue
+            due = schedule.get("next_run_at")
+            try:
+                due_at = datetime.fromisoformat(due.replace("Z", "+00:00"))
+            except (AttributeError, ValueError):
+                continue
+            if due_at.tzinfo is None:
+                due_at = due_at.replace(tzinfo=timezone.utc)
+            claim_until = schedule.get("claim_until")
+            try:
+                claim_expired_at = datetime.fromisoformat(
+                    claim_until.replace("Z", "+00:00")
+                )
+                if claim_expired_at.tzinfo is None:
+                    claim_expired_at = claim_expired_at.replace(tzinfo=timezone.utc)
+            except (AttributeError, ValueError):
+                claim_expired_at = None
+            if due_at > current and not (
+                schedule.get("last_run_status") == "running"
+                and claim_expired_at is not None
+                and claim_expired_at <= current
+            ):
+                continue
+            schedule["last_run_status"] = "running"
+            schedule["claim_until"] = (current + timedelta(minutes=5)).isoformat()
+            schedule["next_run_at"] = (
+                current + timedelta(minutes=schedule.get("interval_minutes", 15))
+            ).isoformat()
+            claimed.append(deepcopy(item))
+            if len(claimed) >= max(1, min(limit, 50)):
+                break
+        if claimed:
+            row.payload = {"items": items}
+            session.commit()
+        return claimed
+
+
+def complete_scheduled_search(
+    search_id: str,
+    owner_sub: str,
+    *,
+    result_count: Optional[int],
+    error: Optional[str] = None,
+    now: Optional[datetime] = None,
+    cooldown_minutes: int = 60,
+) -> Optional[dict[str, Any]]:
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=timezone.utc)
+    with SessionLocal() as session:
+        row = session.scalar(
+            select(ApplicationState)
+            .where(ApplicationState.state_key == _SAVED_SEARCHES_STATE_KEY)
+            .with_for_update()
+        )
+        if row is None or not isinstance(row.payload, dict):
+            return None
+        items = deepcopy(row.payload.get("items", []))
+        record = next(
+            (
+                item for item in items
+                if isinstance(item, dict)
+                and item.get("id") == search_id
+                and item.get("owner_sub") == owner_sub
+            ),
+            None,
+        )
+        if record is None:
+            return None
+        schedule = record.get("schedule")
+        if not isinstance(schedule, dict):
+            return None
+        schedule["last_run_at"] = current.isoformat()
+        schedule.pop("claim_until", None)
+        if error is not None:
+            failures = min(int(schedule.get("failure_count", 0)) + 1, 10)
+            schedule["failure_count"] = failures
+            schedule["last_run_status"] = "failed"
+            delay = min(schedule.get("interval_minutes", 15) * (2 ** failures), 1440)
+            schedule["next_run_at"] = (current + timedelta(minutes=delay)).isoformat()
+            status = "failed"
+        else:
+            schedule["failure_count"] = 0
+            schedule["last_run_status"] = "success"
+            schedule["next_run_at"] = (
+                current + timedelta(minutes=schedule.get("interval_minutes", 15))
+            ).isoformat()
+            threshold = int(schedule.get("threshold", 1))
+            breached = bool(result_count is not None and result_count >= threshold)
+            last_notification = schedule.get("last_notification_at")
+            try:
+                last_notification_at = datetime.fromisoformat(
+                    last_notification.replace("Z", "+00:00")
+                )
+                if last_notification_at.tzinfo is None:
+                    last_notification_at = last_notification_at.replace(tzinfo=timezone.utc)
+            except (AttributeError, ValueError):
+                last_notification_at = None
+            cooled_down = (
+                last_notification_at is None
+                or current - last_notification_at >= timedelta(minutes=cooldown_minutes)
+            )
+            should_notify = breached and (
+                not schedule.get("last_breached", False) or cooled_down
+            )
+            schedule["last_breached"] = breached
+            if should_notify:
+                session.add(SavedSearchNotification(
+                    id=uuid.uuid4().hex,
+                    owner_sub=owner_sub,
+                    saved_search_id=search_id,
+                    search_name=record.get("name", "Saved search"),
+                    result_count=result_count or 0,
+                    threshold=threshold,
+                    created_at=current,
+                ))
+                schedule["last_notification_at"] = current.isoformat()
+            status = "success"
+        row.payload = {"items": items}
+        _record_audit(
+            session,
+            "saved_search",
+            search_id,
+            "saved_search_scheduled_run",
+            {"sub": "system:saved-search-scheduler", "preferred_username": "saved-search-scheduler"},
+            {
+                "owner_sub": owner_sub,
+                "outcome": status,
+                "result_count": result_count,
+                "error": error[:256] if error else None,
+            },
+        )
+        session.commit()
+        return deepcopy(record)
+
+
+def list_saved_search_notifications(owner_sub: str, limit: int = 50) -> list[dict[str, Any]]:
+    with SessionLocal() as session:
+        rows = session.scalars(
+            select(SavedSearchNotification)
+            .where(SavedSearchNotification.owner_sub == owner_sub)
+            .order_by(SavedSearchNotification.created_at.desc())
+            .limit(max(1, min(limit, 100)))
+        ).all()
+        return [
+            {
+                "id": item.id,
+                "saved_search_id": item.saved_search_id,
+                "search_name": item.search_name,
+                "result_count": item.result_count,
+                "threshold": item.threshold,
+                "created_at": item.created_at.isoformat(),
+                "read_at": item.read_at.isoformat() if item.read_at else None,
+            }
+            for item in rows
+        ]
+
+
+def mark_saved_search_notification_read(
+    owner_sub: str,
+    notification_id: str,
+) -> bool:
+    with SessionLocal() as session:
+        item = session.scalar(
+            select(SavedSearchNotification)
+            .where(
+                SavedSearchNotification.id == notification_id,
+                SavedSearchNotification.owner_sub == owner_sub,
+            )
+            .with_for_update()
+        )
+        if item is None:
+            return False
+        if item.read_at is None:
+            item.read_at = datetime.now(timezone.utc)
+            session.commit()
+        return True
+
+
+def mark_all_saved_search_notifications_read(owner_sub: str) -> int:
+    with SessionLocal() as session:
+        now = datetime.now(timezone.utc)
+        result = session.query(SavedSearchNotification).filter(
+            SavedSearchNotification.owner_sub == owner_sub,
+            SavedSearchNotification.read_at.is_(None),
+        ).update(
+            {SavedSearchNotification.read_at: now},
+            synchronize_session=False,
+        )
+        if result:
+            session.commit()
+        return int(result)
 
 
 def get_attacker_detection_state() -> dict:
@@ -797,6 +1285,45 @@ def _record_audit(
     )
 
 
+def record_audit_event(
+    entity_type: str,
+    entity_id: str,
+    action: str,
+    actor: dict[str, Any],
+    details: dict[str, Any],
+) -> None:
+    with SessionLocal() as session:
+        _record_audit(session, entity_type, entity_id, action, actor, details)
+        session.commit()
+
+
+@contextmanager
+def identity_role_write_lock() -> Iterator[None]:
+    with SessionLocal() as session:
+        if session.get(ApplicationState, _IDENTITY_ROLE_WRITE_LOCK_KEY) is None:
+            session.add(ApplicationState(
+                state_key=_IDENTITY_ROLE_WRITE_LOCK_KEY,
+                payload={},
+            ))
+            try:
+                session.commit()
+            except IntegrityError:
+                session.rollback()
+
+    with SessionLocal() as session:
+        row = session.scalar(
+            select(ApplicationState)
+            .where(ApplicationState.state_key == _IDENTITY_ROLE_WRITE_LOCK_KEY)
+            .with_for_update()
+        )
+        if row is None:
+            raise RuntimeError("Could not initialize the identity role update lock.")
+        try:
+            yield
+        finally:
+            session.rollback()
+
+
 def _serialize_audit_entry(entry: AuditLog) -> dict:
     return {
         "id": entry.id,
@@ -1180,6 +1707,7 @@ def get_ingested_events_in_window(
             IngestedEvent.hostname == hostname,
             IngestedEvent.event_time >= start_time,
             IngestedEvent.event_time <= end_time,
+            IngestedEvent.synthetic.is_(False),
         )
         .order_by(IngestedEvent.event_time.asc(), IngestedEvent.id.asc())
         .limit(max(1, min(limit, 2000)))
@@ -1213,6 +1741,7 @@ def get_process_creation_events_by_guid(
             IngestedEvent.source_type == "process",
             IngestedEvent.event_time >= start_time,
             IngestedEvent.event_time <= end_time,
+            IngestedEvent.synthetic.is_(False),
             func.lower(func.replace(func.replace(process_guid, "{", ""), "}", "")).in_(
                 normalized_guids
             ),
@@ -1238,8 +1767,12 @@ def search_records(
     event_id: Optional[str] = None,
     record_type: str = "all",
     attack_types: Optional[str] = None,
+    filters: Optional[list[dict[str, Any]]] = None,
+    logic: str = "and",
+    groups: Optional[list[dict[str, Any]]] = None,
     limit: int = 50,
     offset: int = 0,
+    timeout_seconds: Optional[int] = None,
 ) -> dict:
     """Search PostgreSQL's authoritative event and alert records."""
     if start_time.tzinfo is None:
@@ -1254,6 +1787,179 @@ def search_records(
         raise ValueError("unsupported attack type")
     if not 1 <= limit <= 100 or not 0 <= offset <= 10000:
         raise ValueError("search pagination is outside the supported bounds")
+    if logic not in {"and", "or"}:
+        raise ValueError("logic must be and or or")
+    filters = filters or []
+    groups = groups or []
+    if len(filters) + sum(len(group.get("filters", [])) for group in groups) > 20:
+        raise ValueError("a query can contain at most 20 filter rows")
+
+    def literal_contains(value: str) -> str:
+        escaped = value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        return f"%{escaped}%"
+
+    def event_field(name: str):
+        normalized = IngestedEvent.normalized_event
+        if name == "source_type":
+            return IngestedEvent.source_type
+        if name == "hostname":
+            return IngestedEvent.hostname
+        if name == "agent_id":
+            return IngestedEvent.agent_id
+        if name == "event_id":
+            return normalized["event_id"].as_string()
+        if name == "source_ip":
+            return func.coalesce(
+                normalized["source_ip"].as_string(),
+                normalized["src_ip"].as_string(),
+                normalized["ip_address"].as_string(),
+                normalized["SourceIp"].as_string(),
+            )
+        if name == "dest_ip":
+            return func.coalesce(
+                normalized["dest_ip"].as_string(),
+                normalized["dst_ip"].as_string(),
+                normalized["destination_ip"].as_string(),
+                normalized["DestinationIp"].as_string(),
+            )
+        if name == "user":
+            return func.coalesce(
+                normalized["user"].as_string(),
+                normalized["user_name"].as_string(),
+                normalized["User"].as_string(),
+            )
+        if name == "severity":
+            return func.lower(func.coalesce(
+                normalized["severity"].as_string(),
+                normalized["level"].as_string(),
+            ))
+        if name == "action":
+            return func.coalesce(
+                normalized["action"].as_string(),
+                normalized["Action"].as_string(),
+            )
+        if name == "timestamp":
+            return IngestedEvent.event_time
+        return None
+
+    def alert_field(name: str):
+        matched_fields = DetectionAlert.matched_fields
+        if name == "hostname":
+            return DetectionAlert.hostname
+        if name == "agent_id":
+            return DetectionAlert.agent_id
+        if name == "event_id":
+            return DetectionAlert.log
+        if name == "source_ip":
+            return func.coalesce(
+                DetectionAlert.source_ip,
+                matched_fields["source_ip"].as_string(),
+                matched_fields["src_ip"].as_string(),
+                matched_fields["SourceIp"].as_string(),
+            )
+        if name == "dest_ip":
+            return func.coalesce(
+                matched_fields["dest_ip"].as_string(),
+                matched_fields["dst_ip"].as_string(),
+                matched_fields["destination_ip"].as_string(),
+                matched_fields["DestinationIp"].as_string(),
+            )
+        if name == "user":
+            return func.coalesce(
+                DetectionAlert.user_name,
+                matched_fields["user"].as_string(),
+                matched_fields["user_name"].as_string(),
+            )
+        if name == "severity":
+            return case(
+                (DetectionAlert.level >= 12, "critical"),
+                (DetectionAlert.level >= 8, "high"),
+                (DetectionAlert.level >= 5, "medium"),
+                else_="low",
+            )
+        if name == "alert_level":
+            return DetectionAlert.level
+        if name == "action":
+            return func.coalesce(
+                matched_fields["action"].as_string(),
+                matched_fields["Action"].as_string(),
+            )
+        if name == "timestamp":
+            return DetectionAlert.ts
+        return None
+
+    def filter_expression(record_kind: str, item: dict[str, Any]):
+        field_name = item.get("field")
+        definition = SEARCH_FIELD_DEFINITIONS.get(field_name)
+        operator = item.get("operator")
+        if (
+            definition is None
+            or operator not in definition["operators"]
+            or record_kind not in definition["scopes"]
+        ):
+            return false()
+        expression = event_field(field_name) if record_kind == "events" else alert_field(field_name)
+        if expression is None:
+            return false()
+        value = item.get("value")
+        values = value if operator == "in" else [value]
+        if field_name in {"event_id", "alert_level"}:
+            values = [str(entry) if field_name == "event_id" else entry for entry in values]
+        if field_name == "event_id" and operator != "in":
+            value = str(value)
+        if field_name == "event_id" and record_kind == "alerts":
+            patterns = [
+                literal_contains(f"EventID={entry}") for entry in values
+            ]
+            matches = [
+                DetectionAlert.log.ilike(pattern, escape="\\")
+                for pattern in patterns
+            ]
+            if operator == "in":
+                return or_(*matches)
+            comparison = matches[0]
+            return ~comparison if operator == "not_equals" else comparison
+        if operator == "in":
+            if definition["type"] in {"string", "ip"}:
+                return func.lower(expression).in_([str(entry).lower() for entry in values])
+            return expression.in_(values)
+        if operator in {"equals", "not_equals"}:
+            if definition["type"] in {"string", "ip"}:
+                compared = func.lower(expression) == str(value).lower()
+            else:
+                compared = expression == value
+            return ~compared if operator == "not_equals" else compared
+        if operator == "contains":
+            return expression.ilike(literal_contains(value), escape="\\")
+        if operator == "starts_with":
+            prefix = value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            return expression.ilike(f"{prefix}%", escape="\\")
+        if operator in {"greater_than", "greater_or_equal", "less_than", "less_or_equal"}:
+            if operator == "greater_than":
+                return expression > value
+            if operator == "greater_or_equal":
+                return expression >= value
+            if operator == "less_than":
+                return expression < value
+            return expression <= value
+        return false()
+
+    def structured_clause(record_kind: str):
+        conditions = [filter_expression(record_kind, item) for item in filters]
+        for group in groups:
+            group_filters = group.get("filters", [])
+            group_logic = group.get("logic", "and")
+            if not group_filters or group_logic not in {"and", "or"}:
+                raise ValueError("each filter group needs filters and valid logic")
+            group_conditions = [
+                filter_expression(record_kind, item) for item in group_filters
+            ]
+            conditions.append(
+                and_(*group_conditions) if group_logic == "and" else or_(*group_conditions)
+            )
+        if not conditions:
+            return None
+        return and_(*conditions) if logic == "and" else or_(*conditions)
 
     technique_ids = set()
     if attack_types:
@@ -1264,12 +1970,8 @@ def search_records(
             if attack_tactics.intersection(technique["tactics"])
         }
 
-    def literal_contains(value: str) -> str:
-        escaped = value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        return f"%{escaped}%"
-
     events = None
-    if record_type in {"all", "events"} and attack_types is None:
+    if record_type in {"all", "events"}:
         event_filters = [
             IngestedEvent.event_time >= start_time,
             IngestedEvent.event_time < end_time,
@@ -1292,6 +1994,11 @@ def search_records(
             event_filters.append(
                 IngestedEvent.normalized_event["event_id"].as_string() == event_id
             )
+        event_structured = structured_clause("events")
+        if event_structured is not None:
+            event_filters.append(event_structured)
+        if attack_types is not None:
+            event_filters.append(false())
 
         events = select(
             literal("event", type_=String).label("record_type"),
@@ -1302,14 +2009,19 @@ def search_records(
             IngestedEvent.source_type.label("source_type"),
             IngestedEvent.normalized_event["event_id"].as_string().label("event_id"),
             IngestedEvent.normalized_event["log"].as_string().label("message"),
-            literal(None, type_=String).label("source_ip"),
+            event_field("source_ip").label("source_ip"),
+            event_field("dest_ip").label("dest_ip"),
+            event_field("user").label("user"),
+            event_field("severity").label("severity"),
+            literal(None, type_=Integer).label("alert_level"),
+            event_field("action").label("action"),
             literal(None, type_=String).label("mitre_technique"),
             IngestedEvent.normalized_event.label("normalized_event"),
             IngestedEvent.ocsf_event.label("ocsf_event"),
         ).where(*event_filters)
 
     alerts = None
-    if record_type in {"all", "alerts"} and source_type is None:
+    if record_type in {"all", "alerts"}:
         alert_filters = [
             DetectionAlert.ts >= start_time,
             DetectionAlert.ts < end_time,
@@ -1331,6 +2043,8 @@ def search_records(
             )
         if agent_id:
             alert_filters.append(DetectionAlert.agent_id == agent_id.strip())
+        if source_type:
+            alert_filters.append(false())
         if event_id:
             alert_filters.append(
                 DetectionAlert.log.ilike(
@@ -1339,6 +2053,9 @@ def search_records(
             )
         if attack_types is not None:
             alert_filters.append(DetectionAlert.mitre_technique.in_(technique_ids))
+        alert_structured = structured_clause("alerts")
+        if alert_structured is not None:
+            alert_filters.append(alert_structured)
 
         alerts = select(
             literal("alert", type_=String).label("record_type"),
@@ -1350,15 +2067,37 @@ def search_records(
             literal(None, type_=String).label("event_id"),
             (func.coalesce(DetectionAlert.description, "") + " "
              + func.coalesce(DetectionAlert.log, "")).label("message"),
-            DetectionAlert.source_ip.label("source_ip"),
+            alert_field("source_ip").label("source_ip"),
+            alert_field("dest_ip").label("dest_ip"),
+            alert_field("user").label("user"),
+            alert_field("severity").label("severity"),
+            DetectionAlert.level.label("alert_level"),
+            alert_field("action").label("action"),
             DetectionAlert.mitre_technique.label("mitre_technique"),
             literal(None, type_=JSON).label("normalized_event"),
             literal(None, type_=JSON).label("ocsf_event"),
         ).where(*alert_filters)
 
     statements = [statement for statement in (events, alerts) if statement is not None]
+    if not statements:
+        return {
+            "total": 0,
+            "limit": limit,
+            "offset": offset,
+            "next_offset": None,
+            "results": [],
+        }
     records = union_all(*statements).subquery()
     with SessionLocal() as session:
+        if timeout_seconds is not None and session.bind.dialect.name == "postgresql":
+            bounded_timeout = max(1, min(int(timeout_seconds), 30))
+            session.execute(
+                select(func.set_config(
+                    "statement_timeout",
+                    f"{bounded_timeout * 1000}ms",
+                    True,
+                ))
+            )
         total = session.scalar(select(func.count()).select_from(records)) or 0
         rows = session.execute(
             select(records)
@@ -1384,6 +2123,468 @@ def search_records(
         "next_offset": offset + limit if offset + limit < total else None,
         "results": results,
     }
+
+
+def _entity_user_variants(value: str) -> set[str]:
+    normalized = value.strip().casefold()
+    if "\\" in normalized:
+        domain, username = normalized.rsplit("\\", 1)
+        return {normalized, username, f"{username}@{domain}"}
+    if "@" in normalized:
+        username, domain = normalized.split("@", 1)
+        return {normalized, username, f"{domain}\\{username}"}
+    return {normalized}
+
+
+def _entity_user_condition(value: str, user_expressions: list[Any]):
+    normalized = value.strip().casefold()
+    variants = _entity_user_variants(normalized)
+    conditions = [
+        func.lower(expression).in_(variants)
+        for expression in user_expressions
+    ]
+    if "\\" not in normalized and "@" not in normalized:
+        escaped = (
+            normalized.replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
+        )
+        domain_suffix = f"%\\\\{escaped}"
+        upn_prefix = f"{escaped}@%"
+        conditions.extend(
+            func.lower(expression).like(pattern, escape="\\")
+            for expression in user_expressions
+            for pattern in (domain_suffix, upn_prefix)
+        )
+    return or_(*conditions)
+
+
+def _entity_event_expressions() -> dict[str, Any]:
+    normalized = IngestedEvent.normalized_event
+
+    def values(*keys: str):
+        return [
+            type_coerce(
+                normalized.op("->>")(literal_column(f"'{key}'")),
+                String(),
+            )
+            for key in keys
+        ]
+
+    def field_values(*keys: str):
+        fields = normalized.op("->")(literal_column("'fields'"))
+        return [
+            type_coerce(
+                fields.op("->>")(literal_column(f"'{key}'")),
+                String(),
+            )
+            for key in keys
+        ]
+
+    user_values = [
+        *values("user", "user_name", "username", "User", "UserName"),
+        *field_values(
+            "user", "user_name", "username", "User", "UserName",
+            "TargetUserName", "SubjectUserName", "AccountName", "Account Name",
+            "MemberName",
+        ),
+    ]
+    return {
+        "source_ip": func.coalesce(*values(
+            "source_ip", "src_ip", "SourceIp", "SourceAddress",
+            "SourceNetworkAddress", "ClientIp", "ip_address", "IpAddress",
+        ), *field_values(
+            "source_ip", "src_ip", "SourceIp", "SourceAddress",
+            "SourceNetworkAddress", "ClientIp", "IpAddress",
+        )),
+        "dest_ip": func.coalesce(*values(
+            "dest_ip", "dst_ip", "destination_ip", "DestinationIp",
+            "DestinationAddress", "DestinationNetworkAddress", "TargetIp",
+        ), *field_values(
+            "dest_ip", "dst_ip", "destination_ip", "DestinationIp",
+            "DestinationAddress", "DestinationNetworkAddress", "TargetIp",
+        )),
+        "host_ip": func.coalesce(*values(
+            "host_ip", "host_ip_address", "id.orig_h", "id.resp_h",
+        ), *field_values(
+            "host_ip", "host_ip_address", "id.orig_h", "id.resp_h",
+        )),
+        "user": func.coalesce(*user_values),
+        "users": user_values,
+    }
+
+
+def _entity_event_condition(entity_type: str, value: str):
+    normalized = IngestedEvent.normalized_event
+    expressions = _entity_event_expressions()
+    if entity_type == "host":
+        hostname = func.lower(IngestedEvent.hostname)
+        normalized_host = value.strip().casefold().rstrip(".")
+        short_host = normalized_host.split(".", 1)[0]
+        if "." in normalized_host:
+            return or_(
+                hostname == normalized_host,
+                hostname == short_host,
+            )
+        escaped_short_host = (
+            short_host.replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
+        )
+        return or_(
+            hostname == normalized_host,
+            hostname.like(f"{escaped_short_host}.%", escape="\\"),
+        )
+    if entity_type == "ip":
+        return or_(*(
+            func.lower(expression) == value.casefold()
+            for expression in (
+                expressions["source_ip"],
+                expressions["dest_ip"],
+                expressions["host_ip"],
+            )
+        ))
+    if entity_type == "user":
+        return _entity_user_condition(value, expressions["users"])
+    raise ValueError("entity_type must be host, ip, or user")
+
+
+def _parse_timeline_datetime(value: Any) -> Optional[datetime]:
+    if isinstance(value, datetime):
+        parsed = value
+    elif isinstance(value, str):
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    else:
+        return None
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def search_entity_events(
+    entity_type: str,
+    value: str,
+    *,
+    start_time: datetime,
+    end_time: datetime,
+    source_types: Optional[list[str]] = None,
+    user_account: Optional[str] = None,
+    limit: int = 50,
+    offset: int = 0,
+    sort: str = "desc",
+    timeout_seconds: int = 10,
+) -> dict[str, Any]:
+    if entity_type not in {"host", "ip", "user"}:
+        raise ValueError("entity_type must be host, ip, or user")
+    if start_time.tzinfo is None:
+        start_time = start_time.replace(tzinfo=timezone.utc)
+    if end_time.tzinfo is None:
+        end_time = end_time.replace(tzinfo=timezone.utc)
+    if start_time >= end_time or end_time - start_time > timedelta(days=90):
+        raise ValueError("time window must be positive and no longer than 90 days")
+    if not 1 <= limit <= 100 or not 0 <= offset <= 10000:
+        raise ValueError("pagination is outside the supported bounds")
+    if sort not in {"asc", "desc"}:
+        raise ValueError("sort must be asc or desc")
+    if source_types and (len(source_types) > 20 or any(len(item) > 32 for item in source_types)):
+        raise ValueError("source_type filters are outside the supported bounds")
+    if user_account is not None:
+        user_account = user_account.strip()
+        if entity_type != "user":
+            raise ValueError("user_account can only be used with user entities")
+        if not user_account or len(user_account) > 256:
+            raise ValueError("user_account must contain 1 to 256 characters")
+
+    entity_match = _entity_event_condition(entity_type, value)
+    time_conditions = (
+        IngestedEvent.event_time >= start_time,
+        IngestedEvent.event_time < end_time,
+    )
+    base_conditions = (entity_match, *time_conditions)
+    filtered_conditions = list(base_conditions)
+    if source_types:
+        filtered_conditions.append(IngestedEvent.source_type.in_(source_types))
+    expressions = _entity_event_expressions()
+    if user_account:
+        filtered_conditions.append(or_(
+            *(
+                func.lower(expression) == user_account.casefold()
+                for expression in expressions["users"]
+            )
+        ))
+    normalized = IngestedEvent.normalized_event
+    fields = normalized["fields"]
+    summary = func.coalesce(
+        normalized["message"].as_string(),
+        normalized["log"].as_string(),
+        fields["Message"].as_string(),
+        fields["message"].as_string(),
+        fields["Image"].as_string(),
+        fields["CommandLine"].as_string(),
+    )
+    action = func.coalesce(
+        normalized["action"].as_string(),
+        normalized["Action"].as_string(),
+        fields["action"].as_string(),
+        fields["Action"].as_string(),
+    )
+    severity = func.coalesce(
+        normalized["severity"].as_string(),
+        normalized["level"].as_string(),
+        fields["severity"].as_string(),
+        fields["Severity"].as_string(),
+    )
+    account_expressions = expressions["users"] if entity_type == "user" else []
+    query = select(
+        IngestedEvent.id,
+        IngestedEvent.event_time,
+        IngestedEvent.hostname,
+        IngestedEvent.agent_id,
+        IngestedEvent.source_type,
+        IngestedEvent.event_id,
+        expressions["source_ip"].label("source_ip"),
+        expressions["dest_ip"].label("dest_ip"),
+        action.label("action"),
+        severity.label("severity"),
+        summary.label("summary"),
+    ).where(*filtered_conditions)
+
+    with SessionLocal() as session:
+        if session.bind.dialect.name == "postgresql":
+            session.execute(select(func.set_config(
+                "statement_timeout",
+                f"{max(1, min(int(timeout_seconds), 30)) * 1000}ms",
+                True,
+            )))
+        total = session.scalar(
+            select(func.count()).select_from(IngestedEvent).where(*filtered_conditions)
+        ) or 0
+        source_type_rows = session.scalars(
+            select(IngestedEvent.source_type)
+            .where(*base_conditions)
+            .distinct()
+            .order_by(IngestedEvent.source_type.asc())
+        ).all()
+        ordering = (
+            (IngestedEvent.event_time.asc(), IngestedEvent.id.asc())
+            if sort == "asc"
+            else (IngestedEvent.event_time.desc(), IngestedEvent.id.desc())
+        )
+        rows = session.execute(
+            query.order_by(*ordering).offset(offset).limit(limit)
+        ).mappings().all()
+        events = []
+        for row in rows:
+            item = {
+                "id": row["id"],
+                "event_time": row["event_time"].isoformat(),
+                "hostname": row["hostname"],
+                "agent_id": row["agent_id"],
+                "source_type": row["source_type"],
+                "event_id": row["event_id"],
+                "source_ip": row["source_ip"],
+                "dest_ip": row["dest_ip"],
+                "action": row["action"],
+                "severity": row["severity"],
+                "summary": row["summary"],
+                "alert_id": None,
+                "case_id": None,
+            }
+            events.append(item)
+        account_forms: set[str] = set()
+        account_forms_truncated = False
+        if account_expressions:
+            account_form_union = union_all(
+                *(
+                    select(expression.label("account_form")).where(*filtered_conditions)
+                    for expression in account_expressions
+                )
+            ).subquery()
+            account_form_column = account_form_union.c.account_form
+            account_form_rows = session.scalars(
+                select(account_form_column)
+                .where(or_(
+                    account_form_column.like(r"%\\%", escape="\\"),
+                    account_form_column.like("%@%"),
+                ))
+                .distinct()
+                .order_by(func.lower(account_form_column), account_form_column)
+                .limit(101)
+            ).all()
+            account_forms_truncated = len(account_form_rows) > 100
+            account_forms = {
+                account.strip()
+                for account in account_form_rows[:100]
+                if isinstance(account, str) and account.strip()
+            }
+        if events:
+            ids = {str(item["event_id"]) for item in events if item["event_id"] is not None}
+            hostnames = {
+                item["hostname"].casefold()
+                for item in events
+                if item["hostname"]
+            }
+            if ids and hostnames:
+                alert_rows = session.scalars(
+                    select(DetectionAlert).where(
+                        DetectionAlert.event_id.in_(ids),
+                        func.lower(DetectionAlert.hostname).in_(hostnames),
+                    )
+                ).all()
+                events_by_source = {}
+                for item in events:
+                    event_time = _parse_timeline_datetime(item["event_time"])
+                    if (
+                        event_time is None
+                        or item["event_id"] is None
+                        or not item["hostname"]
+                        or not item["source_type"]
+                    ):
+                        continue
+                    key = (
+                        item["hostname"].casefold(),
+                        str(item["event_id"]),
+                        item["source_type"].casefold(),
+                    )
+                    events_by_source.setdefault(key, []).append((item, event_time))
+
+                matched_alert_ids: dict[int, set[int]] = {}
+                for alert in alert_rows:
+                    if not isinstance(alert.matched_events, list):
+                        continue
+                    alert_event_ids: set[int] = set()
+                    for matched_event in alert.matched_events:
+                        if not isinstance(matched_event, dict):
+                            continue
+                        matched_hostname = str(matched_event.get("hostname") or "").casefold()
+                        matched_id = str(matched_event.get("event_id") or "")
+                        matched_source = str(
+                            matched_event.get("source_type")
+                            or matched_event.get("source")
+                            or ""
+                        ).casefold()
+                        matched_time = _parse_timeline_datetime(
+                            matched_event.get("event_time")
+                        )
+                        if not matched_hostname or not matched_id or not matched_source or not matched_time:
+                            continue
+                        candidates = events_by_source.get(
+                            (matched_hostname, matched_id, matched_source),
+                            [],
+                        )
+                        exact_candidates = [
+                            candidate
+                            for candidate, event_time in candidates
+                            if abs((matched_time - event_time).total_seconds()) <= 1
+                        ]
+                        if len(exact_candidates) == 1:
+                            alert_event_ids.add(exact_candidates[0]["id"])
+                    for event_id in alert_event_ids:
+                        matched_alert_ids.setdefault(event_id, set()).add(alert.id)
+
+                for item in events:
+                    alert_ids = matched_alert_ids.get(item["id"], set())
+                    if len(alert_ids) == 1:
+                        alert_id = next(iter(alert_ids))
+                        alert = next(
+                            (candidate for candidate in alert_rows if candidate.id == alert_id),
+                            None,
+                        )
+                        if alert:
+                            item["alert_id"] = alert.id
+                            item["case_id"] = alert.case_id
+
+    return {
+        "items": events,
+        "total": total,
+        "pagination": {
+            "limit": limit,
+            "offset": offset,
+            "next_offset": offset + limit if offset + limit < total else None,
+        },
+        "source_types": list(source_type_rows),
+        "matched_accounts": sorted(account_forms, key=str.casefold),
+        "matched_accounts_truncated": account_forms_truncated,
+        "start": start_time.isoformat(),
+        "end": end_time.isoformat(),
+    }
+
+
+def get_entity_event_raw(
+    entity_type: str,
+    value: str,
+    event_id: int,
+    *,
+    max_bytes: int = 131072,
+) -> Optional[dict[str, Any]]:
+    condition = _entity_event_condition(entity_type, value)
+    with SessionLocal() as session:
+        row = session.execute(
+            select(
+                IngestedEvent.id,
+                IngestedEvent.normalized_event,
+                IngestedEvent.ocsf_event,
+            ).where(IngestedEvent.id == event_id, condition)
+        ).mappings().first()
+    if row is None:
+        return None
+    evidence = {
+        "normalized_event": row["normalized_event"],
+        "ocsf_event": row["ocsf_event"],
+    }
+    return {"event_id": row["id"], **redact_evidence_payload(evidence, max_bytes=max_bytes)}
+
+
+def search_field_values(
+    field_name: str,
+    prefix: str = "",
+    limit: int = 20,
+) -> list[str]:
+    definition = SEARCH_FIELD_DEFINITIONS.get(field_name)
+    if definition is None or not definition.get("suggestions"):
+        raise ValueError("suggestions are not available for this field")
+    if not 1 <= limit <= 50 or len(prefix) > 128:
+        raise ValueError("suggestion query is outside the supported bounds")
+    pattern = prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    expressions = []
+    if "events" in definition["scopes"]:
+        expression = {
+            "hostname": IngestedEvent.hostname,
+            "agent_id": IngestedEvent.agent_id,
+            "source_type": IngestedEvent.source_type,
+        }[field_name]
+        expressions.append(
+            select(expression.label("value"))
+            .distinct()
+            .where(expression.is_not(None), expression.ilike(pattern, escape="\\"))
+            .order_by(expression)
+            .limit(limit)
+        )
+    if "alerts" in definition["scopes"]:
+        expression = {
+            "hostname": DetectionAlert.hostname,
+            "agent_id": DetectionAlert.agent_id,
+        }[field_name]
+        expressions.append(
+            select(expression.label("value"))
+            .distinct()
+            .where(expression.is_not(None), expression.ilike(pattern, escape="\\"))
+            .order_by(expression)
+            .limit(limit)
+        )
+    values: set[str] = set()
+    with SessionLocal() as session:
+        if session.bind.dialect.name == "postgresql":
+            session.execute(select(func.set_config("statement_timeout", "2000ms", True)))
+        for expression in expressions:
+            values.update(
+                value for value in session.scalars(expression).all()
+                if isinstance(value, str) and value
+            )
+    return sorted(values, key=str.casefold)[:limit]
 
 
 def get_alerts(
@@ -1658,6 +2859,429 @@ def get_agents() -> list[dict]:
             )
 
         return result
+
+
+def get_host_graphs(
+    hostname: str,
+    start_time: datetime,
+    end_time: datetime,
+    *,
+    bucket_count: int,
+    top_n: int = 10,
+    port_scan_threshold: int = 20,
+    timeout_seconds: int = 10,
+) -> dict[str, Any]:
+    if start_time.tzinfo is None:
+        start_time = start_time.replace(tzinfo=timezone.utc)
+    if end_time.tzinfo is None:
+        end_time = end_time.replace(tzinfo=timezone.utc)
+    if end_time <= start_time or not 1 <= bucket_count <= 48:
+        raise ValueError("invalid host graph time range")
+    if not 1 <= top_n <= 25:
+        raise ValueError("top_n must be between 1 and 25")
+    if not 1 <= port_scan_threshold <= 10_000:
+        raise ValueError("port_scan_threshold must be between 1 and 10000")
+
+    interval = (end_time - start_time) / bucket_count
+    bucket_starts = [start_time + interval * index for index in range(bucket_count)]
+    bucket_ends = [*bucket_starts[1:], end_time]
+    event_bucket = case(
+        *[
+            (
+                and_(
+                    IngestedEvent.event_time >= bucket_start,
+                    IngestedEvent.event_time < bucket_end,
+                ),
+                index,
+            )
+            for index, (bucket_start, bucket_end) in enumerate(zip(bucket_starts, bucket_ends))
+        ],
+        else_=-1,
+    )
+    alert_bucket = case(
+        *[
+            (
+                and_(
+                    DetectionAlert.ts >= bucket_start,
+                    DetectionAlert.ts < bucket_end,
+                ),
+                index,
+            )
+            for index, (bucket_start, bucket_end) in enumerate(zip(bucket_starts, bucket_ends))
+        ],
+        else_=-1,
+    )
+    event_filters = (
+        _entity_event_condition("host", hostname),
+        IngestedEvent.event_time >= start_time,
+        IngestedEvent.event_time < end_time,
+        IngestedEvent.synthetic.is_(False),
+    )
+    alert_filters = (
+        _host_record_condition(DetectionAlert.hostname, hostname),
+        DetectionAlert.ts >= start_time,
+        DetectionAlert.ts < end_time,
+        DetectionAlert.synthetic.is_(False),
+    )
+
+    def json_text(column, *keys: str):
+        return [
+            type_coerce(
+                column.op("->>")(literal_column(f"'{key}'")),
+                String(),
+            )
+            for key in keys
+        ]
+
+    def nested_json_text(column, parent: str, *keys: str):
+        nested = column.op("->")(literal_column(f"'{parent}'"))
+        return [
+            type_coerce(
+                nested.op("->>")(literal_column(f"'{key}'")),
+                String(),
+            )
+            for key in keys
+        ]
+
+    normalized = IngestedEvent.normalized_event
+    fields = normalized.op("->")(literal_column("'fields'"))
+    ocsf = IngestedEvent.ocsf_event
+    process_name = func.coalesce(
+        *json_text(normalized, "process_name", "processName"),
+        *json_text(fields, "Image", "ImagePath", "NewProcessName", "process_name"),
+        *nested_json_text(ocsf, "process", "name"),
+    )
+    source_ip = func.coalesce(
+        *json_text(normalized, "source_ip", "src_ip", "SourceIp", "SourceAddress"),
+        *json_text(fields, "source_ip", "src_ip", "SourceIp", "SourceAddress"),
+        *nested_json_text(ocsf, "src_endpoint", "ip"),
+    )
+    destination_port = func.coalesce(
+        *json_text(normalized, "destination_port", "dest_port", "dst_port", "DestinationPort"),
+        *json_text(fields, "destination_port", "dest_port", "dst_port", "DestinationPort"),
+        *nested_json_text(ocsf, "dst_endpoint", "port"),
+    )
+    severity_text = func.lower(func.coalesce(
+        *json_text(normalized, "severity", "severity_name"),
+        *json_text(fields, "severity", "severity_name", "Severity"),
+        *json_text(ocsf, "severity"),
+    ))
+    event_level = func.coalesce(
+        *json_text(normalized, "level"),
+        *json_text(fields, "level"),
+    )
+    ocsf_severity_id = json_text(ocsf, "severity_id")[0]
+    event_severity = case(
+        (severity_text.in_(("critical", "crit", "fatal", "emergency", "alert")), "critical"),
+        (severity_text.in_(("high", "error", "severe")), "high"),
+        (severity_text.in_(("medium", "moderate", "warning", "warn")), "medium"),
+        (severity_text.in_(("low", "info", "informational", "notice", "debug")), "low"),
+        (ocsf_severity_id.in_(("5", "6")), "critical"),
+        (ocsf_severity_id == "4", "high"),
+        (ocsf_severity_id == "3", "medium"),
+        (ocsf_severity_id.in_(("1", "2")), "low"),
+        (event_level.in_(("13", "14", "15")), "critical"),
+        (event_level.in_(("10", "11", "12")), "high"),
+        (event_level.in_(("6", "7", "8", "9")), "medium"),
+        (event_level.in_(("1", "2", "3", "4", "5")), "low"),
+        else_=None,
+    )
+    destination_port_counts = (
+        select(destination_port, func.count().label("count"))
+        .where(*event_filters, destination_port.is_not(None), destination_port != "")
+        .group_by(destination_port)
+        .order_by(func.count().desc(), destination_port.asc())
+        .limit(top_n)
+    )
+    with SessionLocal() as session:
+        is_postgresql = session.bind.dialect.name == "postgresql"
+        if is_postgresql:
+            session.execute(select(func.set_config(
+                "statement_timeout",
+                f"{max(1, min(int(timeout_seconds), 30)) * 1000}ms",
+                True,
+            )))
+        process_label = process_name
+        if is_postgresql:
+            process_label = func.regexp_replace(
+                func.regexp_replace(process_name, r"^.*[\\/]+", ""),
+                r"\s+.*$",
+                "",
+            )
+        process_counts = (
+            select(process_label, func.count().label("count"))
+            .where(*event_filters, process_label.is_not(None), process_label != "")
+            .group_by(process_label)
+            .order_by(func.count().desc(), process_label.asc())
+            .limit(top_n if is_postgresql else min(top_n * 5, 125))
+        )
+        event_bucket_rows = session.execute(
+            select(event_bucket, event_severity, IngestedEvent.source_type, func.count())
+            .where(*event_filters)
+            .group_by(event_bucket, event_severity, IngestedEvent.source_type)
+        ).all()
+        alert_bucket_counts = session.execute(
+            select(alert_bucket, DetectionAlert.level, func.count())
+            .where(*alert_filters)
+            .group_by(alert_bucket, DetectionAlert.level)
+        ).all()
+        alert_timeline_rows = session.execute(
+            select(
+                DetectionAlert.id,
+                DetectionAlert.ts,
+                DetectionAlert.level,
+                DetectionAlert.rule_id,
+                DetectionAlert.description,
+                DetectionAlert.case_id,
+            )
+            .where(*alert_filters)
+            .order_by(DetectionAlert.ts.desc(), DetectionAlert.id.desc())
+            .limit(250)
+        ).all()
+        process_rows = session.execute(process_counts).all()
+        source_ip_statistics = session.execute(
+            select(
+                source_ip,
+                func.count(),
+                func.count(func.distinct(destination_port)),
+            )
+            .where(
+                *event_filters,
+                source_ip.is_not(None),
+                source_ip != "",
+            )
+            .group_by(source_ip)
+            .order_by(func.count().desc(), source_ip.asc())
+            .limit(top_n)
+        ).all()
+        source_ip_rows = [(ip, count) for ip, count, _ in source_ip_statistics]
+        destination_port_rows = session.execute(destination_port_counts).all()
+        agent_condition = _host_record_condition(Agent.hostname, hostname)
+        agent_present = session.scalar(
+            select(Agent.agent_id).where(agent_condition).limit(1)
+        ) is not None
+        port_scan_rows = [
+            (ip, distinct_ports)
+            for ip, _event_count, distinct_ports in source_ip_statistics
+            if distinct_ports >= port_scan_threshold
+        ]
+
+    event_buckets: Counter = Counter()
+    event_severity_by_bucket: dict[int, Counter] = {}
+    source_totals: Counter = Counter()
+    for bucket, severity, source, count in event_bucket_rows:
+        bucket_index = int(bucket)
+        event_buckets[bucket_index] += int(count)
+        if severity:
+            event_severity_by_bucket.setdefault(bucket_index, Counter())[str(severity)] += int(count)
+        source_totals[source or "unknown"] += int(count)
+    total_events = sum(event_buckets.values())
+
+    severity_totals: Counter = Counter()
+    alert_severity_by_bucket: dict[int, Counter] = {}
+    total_alerts = 0
+    for bucket, level, count in alert_bucket_counts:
+        total_alerts += int(count)
+        severity = (
+            "critical" if level >= 13
+            else "high" if level >= 10
+            else "medium" if level >= 6
+            else "low"
+        )
+        severity_totals[severity] += int(count)
+        alert_severity_by_bucket.setdefault(int(bucket), Counter())[severity] += int(count)
+
+    series = []
+    for index, bucket_start in enumerate(bucket_starts):
+        severities = alert_severity_by_bucket.get(index, Counter())
+        event_severities = event_severity_by_bucket.get(index, Counter())
+        series.append({
+            "time": bucket_start.isoformat(),
+            "count": int(event_buckets.get(index, 0)),
+            "alerts": sum(severities.values()),
+            **{
+                severity: int(severities.get(severity, 0))
+                for severity in ("critical", "high", "medium", "low")
+            },
+            "eventSeverities": {
+                severity: int(event_severities.get(severity, 0))
+                for severity in ("critical", "high", "medium", "low")
+            },
+        })
+
+    alert_timeline = []
+    for alert_id, timestamp, level, rule_id, description, case_id in alert_timeline_rows:
+        if timestamp.tzinfo is None:
+            timestamp = timestamp.replace(tzinfo=timezone.utc)
+        severity = (
+            "critical" if level >= 13
+            else "high" if level >= 10
+            else "medium" if level >= 6
+            else "low"
+        )
+        title, masked_title_values = redact_sensitive_text(str(description or "")[:200])
+        alert_timeline.append({
+            "id": alert_id,
+            "time": timestamp.isoformat(),
+            "severity": severity,
+            "level": int(level),
+            "ruleId": rule_id,
+            "title": title,
+            "titleRedacted": masked_title_values > 0,
+            "caseId": case_id,
+        })
+
+    def as_top_values(rows):
+        return [
+            {"value": str(value), "count": int(count)}
+            for value, count in rows
+            if value is not None and str(value).strip()
+        ]
+
+    process_totals: Counter = Counter()
+    for value, count in process_rows:
+        if value is None:
+            continue
+        process_token = str(value).strip().split(None, 1)[0]
+        process_name_only = ntpath.basename(process_token.replace("/", "\\"))
+        if process_name_only:
+            process_name_only, _ = redact_sensitive_text(process_name_only)
+            process_totals[process_name_only] += int(count)
+
+    return {
+        "totalEvents": int(total_events),
+        "totalAlerts": int(total_alerts),
+        "hasTelemetry": bool(total_events or total_alerts),
+        "hostKnown": bool(total_events or total_alerts or agent_present),
+        "series": series,
+        "bySource": [
+            {"source": source or "unknown", "count": int(count)}
+            for source, count in sorted(source_totals.items(), key=lambda row: row[0].casefold())
+        ],
+        "bySeverity": [
+            {"severity": severity, "count": int(severity_totals.get(severity, 0))}
+            for severity in ("critical", "high", "medium", "low")
+        ],
+        "topProcesses": [
+            {"value": value, "count": count}
+            for value, count in process_totals.most_common(top_n)
+        ],
+        "topSourceIps": as_top_values(source_ip_rows),
+        "topDestinationPorts": as_top_values(destination_port_rows),
+        "portScanThreshold": int(port_scan_threshold),
+        "portScanHints": [
+            {"sourceIp": str(ip), "distinctPorts": int(port_count)}
+            for ip, port_count in port_scan_rows
+        ],
+        "alertTimeline": alert_timeline,
+        "alertsTruncated": total_alerts > len(alert_timeline),
+        "detailSampled": False,
+        "detailSampleSize": 0,
+    }
+
+
+def _host_record_condition(hostname_column, hostname: str):
+    normalized = hostname.strip().casefold().rstrip(".")
+    short_host = normalized.split(".", 1)[0]
+    if "." in normalized:
+        return or_(
+            func.lower(hostname_column) == normalized,
+            func.lower(hostname_column) == short_host,
+        )
+    escaped_short_host = (
+        short_host.replace("\\", "\\\\")
+        .replace("%", "\\%")
+        .replace("_", "\\_")
+    )
+    return or_(
+        func.lower(hostname_column) == normalized,
+        func.lower(hostname_column).like(f"{escaped_short_host}.%", escape="\\"),
+    )
+
+
+def get_host_list_event_stats(
+    hostnames: Sequence[str],
+    start_time: datetime,
+    end_time: datetime,
+    *,
+    bucket_count: int = 12,
+    timeout_seconds: int = 10,
+) -> list[tuple[str, int, int]]:
+    if not hostnames:
+        return []
+    if not 1 <= bucket_count <= 48 or end_time <= start_time:
+        raise ValueError("invalid host list time range")
+    interval = (end_time - start_time) / bucket_count
+    bucket_starts = [start_time + interval * index for index in range(bucket_count)]
+    bucket_ends = [*bucket_starts[1:], end_time]
+    bucket = case(
+        *[
+            (
+                and_(
+                    IngestedEvent.event_time >= bucket_start,
+                    IngestedEvent.event_time < bucket_end,
+                ),
+                index,
+            )
+            for index, (bucket_start, bucket_end) in enumerate(zip(bucket_starts, bucket_ends))
+        ],
+        else_=-1,
+    )
+    conditions = or_(*[
+        _entity_event_condition("host", hostname)
+        for hostname in dict.fromkeys(name.strip() for name in hostnames if name.strip())
+    ])
+    with SessionLocal() as session:
+        if session.bind.dialect.name == "postgresql":
+            session.execute(select(func.set_config(
+                "statement_timeout",
+                f"{max(1, min(int(timeout_seconds), 30)) * 1000}ms",
+                True,
+            )))
+        return [
+            (str(hostname).casefold(), int(bucket_index), int(count))
+            for hostname, bucket_index, count in session.execute(
+                select(IngestedEvent.hostname, bucket, func.count())
+                .where(
+                    conditions,
+                    IngestedEvent.event_time >= start_time,
+                    IngestedEvent.event_time < end_time,
+                    IngestedEvent.synthetic.is_(False),
+                )
+                .group_by(IngestedEvent.hostname, bucket)
+            ).all()
+        ]
+
+
+def get_host_list_alert_stats(
+    start_time: datetime,
+    end_time: datetime,
+    *,
+    timeout_seconds: int = 10,
+) -> list[tuple[str, int, int]]:
+    with SessionLocal() as session:
+        if session.bind.dialect.name == "postgresql":
+            session.execute(select(func.set_config(
+                "statement_timeout",
+                f"{max(1, min(int(timeout_seconds), 30)) * 1000}ms",
+                True,
+            )))
+        return [
+            (str(hostname).casefold(), int(max_level or 0), int(count))
+            for hostname, max_level, count in session.execute(
+                select(
+                    DetectionAlert.hostname,
+                    func.max(DetectionAlert.level),
+                    func.count(),
+                )
+                .where(
+                    DetectionAlert.ts >= start_time,
+                    DetectionAlert.ts < end_time,
+                    DetectionAlert.synthetic.is_(False),
+                )
+                .group_by(DetectionAlert.hostname)
+            ).all()
+        ]
 
 
 CASE_ASSIGNMENT_TEAMS = (
@@ -4001,7 +5625,7 @@ def _normalize_suppression_value(value):
     return str(value).strip().casefold()
 
 
-def create_suppression(rule_id, hostname, user_name, reason, expires_at):
+def create_suppression(rule_id, hostname, user_name, reason, expires_at, actor=None):
     def update(state):
         records = state.setdefault("detection_suppressions", [])
         next_id = int(state.get("detection_suppression_next_id", 1))
@@ -4016,7 +5640,8 @@ def create_suppression(rule_id, hostname, user_name, reason, expires_at):
     record = update_application_state(update)
     with SessionLocal() as session:
         _record_audit(session, "detection_suppression", str(record["id"]),
-                      "suppression.created", {"sub": "api-key", "preferred_username": "API key"}, record)
+                      "suppression.created",
+                      actor or {"sub": "api-key", "preferred_username": "API key"}, record)
         session.commit()
     return record
 
@@ -4039,7 +5664,7 @@ def list_suppressions():
     return records
 
 
-def revoke_suppression(suppression_id):
+def revoke_suppression(suppression_id, actor=None):
     def update(state):
         for record in state.get("detection_suppressions", []):
             if int(record["id"]) == int(suppression_id):
@@ -4051,7 +5676,8 @@ def revoke_suppression(suppression_id):
     if record:
         with SessionLocal() as session:
             _record_audit(session, "detection_suppression", str(record["id"]),
-                          "suppression.revoked", {"sub": "api-key", "preferred_username": "API key"}, record)
+                          "suppression.revoked",
+                          actor or {"sub": "api-key", "preferred_username": "API key"}, record)
             session.commit()
     return record
 

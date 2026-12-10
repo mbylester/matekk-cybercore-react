@@ -4,6 +4,7 @@ import DashboardIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import MapIcon from "@mui/icons-material/HubOutlined";
 import AlertIcon from "@mui/icons-material/WarningAmberOutlined";
 import DetectionIcon from "@mui/icons-material/RadarOutlined";
+import RuleIcon from "@mui/icons-material/RuleOutlined";
 import CaseIcon from "@mui/icons-material/FolderOpenOutlined";
 import TaskIcon from "@mui/icons-material/AssignmentOutlined";
 import SearchIcon from "@mui/icons-material/SearchOutlined";
@@ -17,7 +18,12 @@ import ExtIcon from "@mui/icons-material/ExtensionOutlined";
 import PlaybookIcon from "@mui/icons-material/AccountTreeOutlined";
 import SettingsIcon from "@mui/icons-material/SettingsOutlined";
 import OperationsIcon from "@mui/icons-material/MonitorHeartOutlined";
+import CollectorIcon from "@mui/icons-material/SensorsOutlined";
 import ValidationIcon from "@mui/icons-material/FactCheckOutlined";
+import IntegrationsIcon from "@mui/icons-material/HubOutlined";
+import FoundationIcon from "@mui/icons-material/WidgetsOutlined";
+import ReportIcon from "@mui/icons-material/SummarizeOutlined";
+import AuditIcon from "@mui/icons-material/HistoryEduOutlined";
 import { colors } from "../theme.js";
 
 const NAV = [
@@ -28,10 +34,12 @@ const NAV = [
   { group: "Investigation", items: [
     { to: "/alerts", label: "Alerts", icon: AlertIcon },
     { to: "/attacker-detection", label: "Detection Center", icon: DetectionIcon },
+    { to: "/detection-rules", label: "Detection Rules", icon: RuleIcon },
     { to: "/validation", label: "Detection Validation", icon: ValidationIcon },
     { to: "/cases", label: "Cases", icon: CaseIcon },
     { to: "/tasks", label: "Task Queue", icon: TaskIcon },
-    { to: "/search", label: "Search (SIEM)", icon: SearchIcon }
+    { to: "/search", label: "Search (SIEM)", icon: SearchIcon },
+    { to: "/host-graphs", label: "Host Graphs", icon: NetworkIcon }
   ]},
   { group: "Intelligence", items: [
     { to: "/mitre", label: "MITRE ATT&CK", icon: MitreIcon },
@@ -50,6 +58,11 @@ const NAV = [
   ]},
   { group: "Console", items: [
     { to: "/operations", label: "Operations", icon: OperationsIcon },
+    { to: "/reports", label: "Reports", icon: ReportIcon },
+    { to: "/audit-log", label: "Audit Log", icon: AuditIcon },
+    { to: "/collector", label: "Collector Management", icon: CollectorIcon },
+    { to: "/integrations", label: "Integrations", icon: IntegrationsIcon },
+    { to: "/ui-foundation", label: "UI Foundation", icon: FoundationIcon },
     { to: "/settings", label: "Settings", icon: SettingsIcon }
   ]}
 ];

@@ -32,6 +32,7 @@ from app.models.database_models import (
 from app.repositories import database
 from app.repositories import operations_repository
 from app.main import app
+from app.api.routes import router as api_router
 from app.api.routes.dashboard import _can_deliver_sse_event, _stream_clients, broadcast
 
 client = TestClient(app)
@@ -50,6 +51,7 @@ def supabase_test_database(monkeypatch):
     )
     Base.metadata.create_all(engine)
     monkeypatch.setattr(database, "SessionLocal", sessionmaker(bind=engine))
+    monkeypatch.setattr(database, "get_keycloak_assignment_directory", lambda: None)
     yield
     engine.dispose()
 
@@ -70,6 +72,20 @@ def seed_detection_alert(alert_id=1159):
             )
         )
         session.commit()
+
+
+def allow_suppression_admin(monkeypatch):
+    def require_analyst(credentials):
+        if credentials is None or credentials.credentials != "admin-test-token":
+            raise HTTPException(status_code=401, detail="Bearer access token required")
+        return {
+            "sub": "test-admin",
+            "preferred_username": "test-admin",
+            "realm_access": {"roles": ["admin"]},
+        }
+
+    monkeypatch.setattr(api_router, "require_analyst", require_analyst)
+    return {"Authorization": "Bearer admin-test-token"}
 
 
 def test_dashboard_read_routes_keep_frontend_shapes(supabase_test_database):
@@ -678,6 +694,44 @@ def test_source_health_handles_nul_json_and_excludes_synthetic_events(
     assert security_source["events_sampled_24h"] == 1
 
 
+def test_source_health_reads_event_id_from_normalized_event(
+    supabase_test_database,
+):
+    now = datetime.now(timezone.utc)
+    with database.SessionLocal() as session:
+        session.add(Agent(agent_id="health-agent", hostname="HEALTH-HOST"))
+        session.add(
+            IngestedEvent(
+                agent_id="health-agent",
+                hostname="HEALTH-HOST",
+                event_time=now,
+                source_type="log",
+                event_id=None,
+                synthetic=False,
+                normalized_event={
+                    "channel": "Security",
+                    "event_id": "4625",
+                    "hostname": "HEALTH-HOST",
+                    "log": "event text",
+                    "synthetic": False,
+                },
+                received_at=now,
+            )
+        )
+        session.commit()
+
+    response = client.get("/api/detection/source-health")
+
+    assert response.status_code == 200
+    security_source = next(
+        source for source in response.json()["sources"]
+        if source["source_id"] == "windows-security"
+    )
+    assert security_source["events_sampled_24h"] == 1
+    assert security_source["missing_field_counts_sampled"]["event_id"] == 0
+    assert security_source["field_completeness_sampled"]["event_id"] == 1.0
+
+
 def test_case_closure_feedback_enters_analyst_queue(supabase_test_database, monkeypatch):
     seed_detection_alert(1159)
     created = client.post(
@@ -991,18 +1045,21 @@ def test_case_closure_feedback_enters_analyst_queue(supabase_test_database, monk
     assert target_deltas["T1059.001"]["metrics"]["recall"]["delta"] == pytest.approx(0.4)
     assert target_deltas["1001"]["metrics"]["precision"]["delta"] == pytest.approx(0.2)
     assert completed_action["subsequent_confirmed_incidents"][0]["case_identifier"].startswith("C-")
-    audit = client.get("/api/audit").json()
-    review_audit = next(
-        entry for entry in audit
-        if entry["action"] == "case_detection_feedback_reviewed"
-    )
-    assert review_audit["details"]["disposition"] == "add_regression_tests"
-    action_audit = next(
-        entry for entry in audit
-        if entry["action"] == "case_detection_action_updated"
-    )
-    assert action_audit["details"]["validation_run_id"] == matching_run_id
-    assert action_audit["details"]["status"] == "completed"
+    with database.SessionLocal() as session:
+        review_audit = session.query(AuditLog).filter_by(
+            action="case_detection_feedback_reviewed"
+        ).order_by(AuditLog.id.desc()).first()
+    assert review_audit is not None
+    review_details = review_audit.payload or {}
+    assert review_details["disposition"] == "add_regression_tests"
+    with database.SessionLocal() as session:
+        action_audit = session.query(AuditLog).filter_by(
+            action="case_detection_action_updated"
+        ).order_by(AuditLog.id.desc()).first()
+    assert action_audit is not None
+    action_details = action_audit.payload or {}
+    assert action_details["validation_run_id"] == matching_run_id
+    assert action_details["status"] == "completed"
 
 
 def test_detection_action_regression_blocks_completion_and_admin_override_is_audited(
@@ -1205,13 +1262,15 @@ def test_detection_action_regression_blocks_completion_and_admin_override_is_aud
     assert revalidated.status_code == 200, revalidated.json()
     assert revalidated.json()["action_status"] == "completed"
     assert revalidated.json()["regression_details"] is None
-    remediated_audit = next(
-        entry for entry in client.get("/api/audit").json()
-        if entry["action"] == "case_detection_action_regression_remediated"
-    )
-    assert remediated_audit["details"]["validation_run_id"] == clean_follow_up_id
-    assert remediated_audit["details"]["resolution_seconds"] >= 0
-    assert remediated_audit["details"]["regressions"]
+    with database.SessionLocal() as session:
+        remediated_audit = session.query(AuditLog).filter_by(
+            action="case_detection_action_regression_remediated"
+        ).order_by(AuditLog.id.desc()).first()
+    assert remediated_audit is not None
+    remediated_details = remediated_audit.payload or {}
+    assert remediated_details["validation_run_id"] == clean_follow_up_id
+    assert remediated_details["resolution_seconds"] >= 0
+    assert remediated_details["regressions"]
 
     blocked_again = client.put(
         f"/api/detection/case-feedback/{feedback_id}/action",
@@ -1240,18 +1299,18 @@ def test_detection_action_regression_blocks_completion_and_admin_override_is_aud
     )
     assert overridden.status_code == 200, overridden.json()
     assert overridden.json()["action_status"] == "completed"
-    audit = client.get("/api/audit").json()
-    blocked_audit = next(
-        entry for entry in audit
-        if entry["action"] == "case_detection_action_regression_blocked"
-    )
-    assert len(blocked_audit["details"]["regressions"]) >= 1
-    override_audit = next(
-        entry for entry in audit
-        if entry["action"] == "case_detection_action_regression_overridden"
-    )
-    assert override_audit["details"]["override_reason"] == override_reason
-    assert override_audit["actorUsername"] == "gate-admin"
+    with database.SessionLocal() as session:
+        blocked_audit = session.query(AuditLog).filter_by(
+            action="case_detection_action_regression_blocked"
+        ).order_by(AuditLog.id.desc()).first()
+        override_audit = session.query(AuditLog).filter_by(
+            action="case_detection_action_regression_overridden"
+        ).order_by(AuditLog.id.desc()).first()
+    assert blocked_audit is not None
+    assert len((blocked_audit.payload or {})["regressions"]) >= 1
+    assert override_audit is not None
+    assert (override_audit.payload or {})["override_reason"] == override_reason
+    assert override_audit.actor_username == "gate-admin"
     remediation = client.get("/api/detection/case-action-effectiveness").json()[
         "regression_remediation"
     ]
@@ -1763,6 +1822,8 @@ def test_custom_correlation_rules_support_enablement_and_window_tuning(
     correlation = {item["rule_id"]: item for item in listed.json()}
     assert correlation[9201]["source"] == "correlation"
     assert correlation[9301]["source"] == "threat-intel"
+    assert "window_seconds" in correlation[9201]["tuning_fields"]
+    assert correlation[9301]["tuning_fields"] == ["allowlist", "min_confidence"]
 
     ti_updated = client.put(
         "/api/detection/rules/9301/state",
@@ -1885,7 +1946,8 @@ def test_detection_suppressions_require_scope_reason_and_future_expiry(
 ):
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
     endpoint = "/api/detection/suppressions"
-    headers = {"X-API-Key": "test-api-key"}
+    api_key_headers = {"X-API-Key": "test-api-key"}
+    admin_headers = allow_suppression_admin(monkeypatch)
     request = {
         "rule_id": 4201,
         "hostname": "lab-host",
@@ -1898,26 +1960,27 @@ def test_detection_suppressions_require_scope_reason_and_future_expiry(
 
     assert client.get(endpoint).status_code == 401
     assert client.post(endpoint, json=request).status_code == 401
+    assert client.post(endpoint, headers=api_key_headers, json=request).status_code == 403
     assert client.post(
         endpoint,
-        headers=headers,
+        headers=admin_headers,
         json={**request, "user_name": None, "hostname": None},
     ).status_code == 422
     assert client.post(
         endpoint,
-        headers=headers,
+        headers=admin_headers,
         json={**request, "reason": "   "},
     ).status_code == 422
     assert client.post(
         endpoint,
-        headers=headers,
+        headers=admin_headers,
         json={
             **request,
             "expires_at": (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat(),
         },
     ).status_code == 422
 
-    created = client.post(endpoint, headers=headers, json=request)
+    created = client.post(endpoint, headers=admin_headers, json=request)
     assert created.status_code == 201
     suppression = created.json()
     assert suppression["reason"] == request["reason"]
@@ -1926,18 +1989,18 @@ def test_detection_suppressions_require_scope_reason_and_future_expiry(
     assert not database.is_alert_suppressed(4201, "other-host", "LAB\\administrator")
     assert not database.is_alert_suppressed(4201, "lab-host", "another-user")
 
-    listed = client.get(endpoint, headers=headers)
+    listed = client.get(endpoint, headers=api_key_headers)
     assert listed.status_code == 200
     assert listed.json()[0]["id"] == suppression["id"]
 
     revoked = client.delete(
-        f"{endpoint}/{suppression['id']}", headers=headers
+        f"{endpoint}/{suppression['id']}", headers=admin_headers
     )
     assert revoked.status_code == 200
     assert revoked.json()["active"] is False
     assert revoked.json()["revoked_at"] is not None
     assert not database.is_alert_suppressed(4201, "lab-host", "LAB\\administrator")
-    assert client.delete(f"{endpoint}/999", headers=headers).status_code == 404
+    assert client.delete(f"{endpoint}/999", headers=admin_headers).status_code == 404
 
 
 def test_active_suppression_prevents_matching_operational_alert(
@@ -1945,10 +2008,11 @@ def test_active_suppression_prevents_matching_operational_alert(
 ):
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
     monkeypatch.setattr("app.api.routes.router.REDIS_EVENT_QUEUE_ENABLED", False)
-    headers = {"X-API-Key": "test-api-key"}
+    api_key_headers = {"X-API-Key": "test-api-key"}
+    admin_headers = allow_suppression_admin(monkeypatch)
     client.post(
         "/api/detection/suppressions",
-        headers=headers,
+        headers=admin_headers,
         json={
             "rule_id": 4201,
             "hostname": "endpoint-1",
@@ -1962,7 +2026,7 @@ def test_active_suppression_prevents_matching_operational_alert(
 
     response = client.post(
         "/api/events",
-        headers=headers,
+        headers=api_key_headers,
         json={
             "agent_id": "agent-1",
             "hostname": "endpoint-1",
@@ -2163,7 +2227,7 @@ def test_alert_api_returns_recorded_endpoint_and_telemetry_context(supabase_test
     )
 
 
-def test_alert_and_case_mutations_are_persisted(supabase_test_database):
+def test_alert_and_case_mutations_are_persisted(supabase_test_database, monkeypatch):
     seed_detection_alert()
     alert = client.patch("/api/alerts/1159", json={"status": "acknowledged"})
     assert alert.status_code == 200
@@ -2265,9 +2329,9 @@ def test_alert_and_case_mutations_are_persisted(supabase_test_database):
         "evidence_added",
     }
     assert all(item["actorSub"] == "test-analyst" for item in case_history.json())
-    global_audit = client.get("/api/audit")
-    assert global_audit.status_code == 200
-    assert any(item["action"] == "status_changed" for item in global_audit.json())
+    alert_history = client.get("/api/alerts/1159/history")
+    assert alert_history.status_code == 200
+    assert any(item["action"] == "status_changed" for item in alert_history.json())
     with database.SessionLocal() as session:
         saved_case = session.get(Case, 1)
         assert saved_case.status == "investigating"

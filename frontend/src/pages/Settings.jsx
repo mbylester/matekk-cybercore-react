@@ -6,9 +6,14 @@ import ScheduleIcon from "@mui/icons-material/ScheduleOutlined";
 import RestartIcon from "@mui/icons-material/RestartAltRounded";
 import Layout from "../components/Layout.jsx";
 import Panel from "../components/Panel.jsx";
+import AuditTable from "../components/AuditTable.jsx";
+import ReportExportButton from "../components/ReportExportButton.jsx";
+import UserManagementTable from "../components/UserManagementTable.jsx";
 import { useConsoleSettings } from "../context/ConsoleSettings.jsx";
 import { useThemeMode } from "../context/ThemeMode.jsx";
 import { useLiveConnection } from "../context/LiveContext.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
+import { socApi } from "../services/socApi.js";
 import { colors } from "../theme.js";
 import { api } from "../api/client.js";
 import { DEFAULT_CASE_SLA_POLICY } from "../lib/caseSla.js";
@@ -17,6 +22,17 @@ export default function Settings({ onOpenPalette }) {
   const { settings, updateSettings } = useConsoleSettings();
   const { mode, setMode } = useThemeMode();
   const { connected } = useLiveConnection();
+  const identity = useAuth();
+  const canAdmin = identity.roles?.some(role => String(role).toLowerCase() === "admin") || false;
+  const [audit, setAudit] = useState({ data: [], source: "unavailable", error: null, errorCode: null });
+  const [auditLoading, setAuditLoading] = useState(true);
+  const [users, setUsers] = useState({
+    data: { users: [], roles: [] },
+    source: "unavailable",
+    error: null,
+    errorCode: null
+  });
+  const [usersLoading, setUsersLoading] = useState(false);
   const [slaPolicy, setSlaPolicy] = useState(DEFAULT_CASE_SLA_POLICY);
   const [slaTeams, setSlaTeams] = useState([]);
   const [slaLoading, setSlaLoading] = useState(true);
@@ -24,6 +40,56 @@ export default function Settings({ onOpenPalette }) {
   const [slaError, setSlaError] = useState("");
   const [slaSuccess, setSlaSuccess] = useState("");
   const [teamDirectoryError, setTeamDirectoryError] = useState("");
+
+  async function refreshAudit() {
+    setAuditLoading(true);
+    try {
+      const result = await socApi.getAuditLog(100);
+      setAudit({
+        ...result,
+        data: Array.isArray(result.data) ? result.data : []
+      });
+    } catch (error) {
+      setAudit({
+        data: [],
+        source: "error",
+        error: error instanceof Error ? error.message : String(error),
+        errorCode: error?.code || null
+      });
+    } finally {
+      setAuditLoading(false);
+    }
+  }
+
+  async function refreshUsers() {
+    if (!canAdmin) return;
+    setUsersLoading(true);
+    try {
+      const result = await socApi.getUsers();
+      setUsers({
+        ...result,
+        data: {
+          users: Array.isArray(result.data?.users) ? result.data.users : [],
+          roles: Array.isArray(result.data?.roles) ? result.data.roles : []
+        }
+      });
+    } catch (error) {
+      setUsers({
+        data: { users: [], roles: [] },
+        source: "error",
+        error: error instanceof Error ? error.message : String(error),
+        errorCode: error?.code || null
+      });
+    } finally {
+      setUsersLoading(false);
+    }
+  }
+
+  async function updateUser(user, body) {
+    const result = await socApi.updateUser(user.id || user.sub, body);
+    if (result.ok && result.applied) await refreshUsers();
+    return result;
+  }
 
   useEffect(() => {
     let active = true;
@@ -56,6 +122,11 @@ export default function Settings({ onOpenPalette }) {
       });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    void refreshAudit();
+    if (canAdmin) void refreshUsers();
+  }, [canAdmin]);
 
   function updateCaseTarget(severity, value) {
     setSlaPolicy(current => ({
@@ -212,6 +283,49 @@ export default function Settings({ onOpenPalette }) {
               <ToggleButton value="light">Light</ToggleButton>
             </ToggleButtonGroup>
           </Stack>
+        </Panel>
+
+        <Panel
+          title="Audit trail"
+          source={audit.source}
+          meta={`Latest ${audit.data.length} events`}
+          action={<ReportExportButton reportType="audit" filename="cybercore-audit-report.pdf" options={{ filters: { limit: 100 } }} />}
+        >
+          <AuditTable
+            entries={audit.data}
+            loading={auditLoading}
+            error={audit.error}
+            errorCode={audit.errorCode}
+            source={audit.source}
+            onRetry={() => void refreshAudit()}
+          />
+        </Panel>
+
+        <Panel
+          title="User management"
+          source={users.source}
+          meta={canAdmin ? "Keycloak directory · admin access" : "Admin access required"}
+          action={canAdmin && (
+            <Button size="small" onClick={() => void refreshUsers()} disabled={usersLoading} startIcon={<RefreshIcon />}>
+              Refresh
+            </Button>
+          )}
+        >
+          {canAdmin ? (
+            <UserManagementTable
+              users={users.data.users}
+              roles={users.data.roles.length ? users.data.roles : ["viewer", "analyst", "admin"]}
+              loading={usersLoading}
+              error={users.error}
+              errorCode={users.errorCode}
+              source={users.source}
+              onRetry={() => void refreshUsers()}
+              canAdmin
+              onUpdate={updateUser}
+            />
+          ) : (
+            <Alert severity="info">User directory and role controls are available to administrators only.</Alert>
+          )}
         </Panel>
 
         <Panel title="Data & Time" meta="Stored locally in this browser">

@@ -344,6 +344,34 @@ def test_process_correlation_queries_are_endpoint_and_time_bounded(monkeypatch):
                     },
                     received_at=now,
                 ),
+                IngestedEvent(
+                    id=804,
+                    agent_id="correlation-agent",
+                    hostname="LAB-WEB-01",
+                    event_time=now,
+                    source_type="log",
+                    synthetic=True,
+                    normalized_event={
+                        "event_id": "3",
+                        "fields": {"EventID": "3", "SourceIp": "192.0.2.25"},
+                        "synthetic": True,
+                    },
+                    received_at=now,
+                ),
+                IngestedEvent(
+                    id=805,
+                    agent_id="correlation-agent",
+                    hostname="LAB-WEB-01",
+                    event_time=now - timedelta(minutes=5),
+                    source_type="process",
+                    synthetic=True,
+                    normalized_event={
+                        "event_id": "1",
+                        "fields": {"EventID": "1", "ProcessGuid": process_guid},
+                        "synthetic": True,
+                    },
+                    received_at=now,
+                ),
             ]
         )
         session.commit()

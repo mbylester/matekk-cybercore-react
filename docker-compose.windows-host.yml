@@ -1,0 +1,12 @@
+services:
+  api:
+    environment:
+      COLLECTOR_PROFILE: windows
+      COLLECTOR_CONFIG_PATH: /collector/fluent-bit.yaml
+      COLLECTOR_MANAGED_INPUTS_PATH: /collector/fluent-bit-managed-windows.yaml
+      COLLECTOR_INPUTS_STATE_PATH: /collector/collector-inputs-windows.json
+      COLLECTOR_METRICS_URL: http://host.docker.internal:2020/api/v1/metrics
+      COLLECTOR_RELOAD_URL: http://host.docker.internal:2020/api/v2/reload
+    volumes:
+      - ./collector/fluent-bit-managed-windows.yaml:/collector/fluent-bit-managed-windows.yaml:rw
+      - ./collector/collector-inputs-windows.json:/collector/collector-inputs-windows.json:rw

@@ -28,6 +28,7 @@ services:
       EVENT_RETENTION_DAYS: "1"
     volumes:
       - ./backend/tests/fixtures/phase6_replay_samples.jsonl:/lab/phase6_replay_samples.jsonl:ro
+      - ./collector:/collector:ro
     command:
       - sh
       - -c

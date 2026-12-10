@@ -1,11 +1,17 @@
 import { useEffect, useState } from "react";
-import { Alert, Grid, Stack, Typography } from "@mui/material";
+import { Alert, Button, Grid, Stack, Typography } from "@mui/material";
 import HubIcon from "@mui/icons-material/HubOutlined";
+import OpenInNewIcon from "@mui/icons-material/OpenInNewOutlined";
 import Layout from "../components/Layout.jsx";
 import Panel from "../components/Panel.jsx";
 import { api } from "../api/client.js";
 import { useLiveConnection } from "../context/LiveContext.jsx";
 import { colors } from "../theme.js";
+
+const externalTool = (envName, fallback) => {
+  const value = import.meta.env[envName];
+  return typeof value === "string" && value.trim() ? value.trim() : fallback;
+};
 
 export default function Integrations({ onOpenPalette }) {
   const [status, setStatus] = useState(null);
@@ -42,8 +48,25 @@ export default function Integrations({ onOpenPalette }) {
     }
   ];
 
+  const tools = [
+    {
+      name: "Graylog",
+      category: "Log management",
+      url: externalTool("VITE_GRAYLOG_URL", "http://localhost:9000"),
+      description: "Centralized log search, pipelines, retention, and RBAC. Fluent Bit dual-ships events to Graylog (GELF) while CyberCore remains the detection authority.",
+      setup: "Start with: docker compose --profile logmgmt up -d. Default local login: admin / admin (change before non-lab use)."
+    },
+    {
+      name: "Velociraptor",
+      category: "DFIR / endpoint hunting",
+      url: externalTool("VITE_VELOCIRAPTOR_URL", "https://localhost:8889"),
+      description: "Endpoint triage, artifact collection, and threat hunting. Use it to collect evidence for CyberCore alerts/cases; agent enrollment is per endpoint.",
+      setup: "Start with: docker compose --profile dfir up -d. GUI uses local-lab basic auth (admin / admin); enroll agents against the host frontend address."
+    }
+  ];
+
   return (
-    <Layout title="Integrations" subtitle="Server-side threat intelligence and confirmed response actions" connected={connected} onOpenPalette={onOpenPalette}>
+    <Layout title="Integrations" subtitle="Threat intel, response actions, and external SOC tools" connected={connected} onOpenPalette={onOpenPalette}>
       <Alert severity="info" sx={{ mb: 2 }}>
         Provider credentials stay on the backend. Public-IP lookups are user initiated; private and non-public IPs are rejected. shuffle accepts workflow requests, but its execution and target state must be verified in shuffle and the managed control.
       </Alert>
@@ -68,14 +91,46 @@ export default function Integrations({ onOpenPalette }) {
             </Panel>
           </Grid>
         ))}
+
+        {tools.map(tool => (
+          <Grid item xs={12} md={6} key={tool.name}>
+            <Panel>
+              <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={2}>
+                <div>
+                  <Typography sx={{ fontSize: 10.5, color: colors.accent, fontWeight: 800, letterSpacing: "0.08em" }}>
+                    {tool.category.toUpperCase()}
+                  </Typography>
+                  <Typography sx={{ mt: 0.4, fontSize: 17, fontWeight: 700 }}>{tool.name}</Typography>
+                </div>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  endIcon={<OpenInNewIcon sx={{ fontSize: 14 }} />}
+                  href={tool.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  sx={{ borderColor: colors.panelBorder, color: colors.text, whiteSpace: "nowrap" }}
+                >
+                  Open
+                </Button>
+              </Stack>
+              <Typography sx={{ mt: 1.5, fontSize: 13, color: colors.textDim }}>{tool.description}</Typography>
+              <Typography sx={{ mt: 1, fontSize: 12, color: colors.textFaint }}>{tool.setup}</Typography>
+              <Typography sx={{ mt: 0.8, fontSize: 11, color: colors.textFaint, wordBreak: "break-all" }}>
+                {tool.url}
+              </Typography>
+            </Panel>
+          </Grid>
+        ))}
+
         <Grid item xs={12}>
           <Panel>
             <Stack direction="row" gap={1} alignItems="center">
               <HubIcon sx={{ color: colors.accent }} />
-              <Typography sx={{ fontSize: 14, fontWeight: 700 }}>Other connectors</Typography>
+              <Typography sx={{ fontSize: 14, fontWeight: 700 }}>Integration model</Typography>
             </Stack>
             <Typography sx={{ mt: 0.8, fontSize: 12, color: colors.textFaint }}>
-              Other connector cards and reference metrics have not been enabled as live integrations.
+              CyberCore owns detection, alerting, and case workflow. Graylog is the log-search/retention layer (dual-shipped events); Velociraptor is the DFIR/evidence layer (link hunt/flow evidence back into cases).
             </Typography>
           </Panel>
         </Grid>

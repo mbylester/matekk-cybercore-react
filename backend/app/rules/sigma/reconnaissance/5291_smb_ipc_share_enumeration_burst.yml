@@ -1,0 +1,50 @@
+﻿title: SMB IPC$ share enumeration burst
+id: 52910000-0000-4000-8000-000000005291
+rule_id: 5291
+description: Detects repeated SMB IPC$ share access events from one source within five minutes, which can indicate remote SMB/RPC enumeration (for example enum4linux/share probing).
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1135/
+  - https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-5140
+falsepositives:
+  - Legitimate administrative tools and management systems that enumerate shares.
+tags:
+  - attack.t1135
+  - attack.discovery
+level: medium
+logsource:
+  product: windows
+  service: security
+  category: audit
+detection:
+  selection:
+    EventID: '5140'
+    ShareName|contains:
+      - IPC$
+  condition: selection
+correlation:
+  field: SourceIp
+  count: 10
+  timeframe: 5m
+mitre:
+  id: T1135
+  name: Network Share Discovery
+required_fields:
+  - EventID
+  - ShareName
+  - SourceIp
+severity_rationale:
+  - Repeated IPC$ share access from one source can indicate SMB/RPC enumeration but may also come from legitimate admin tooling.
+benign_explanations:
+  - Approved asset inventory, vulnerability scanners, and administrative scripts may access IPC$.
+tuning:
+  - Exclude known scanner/admin source IPs. Requires File Share auditing (5140) to be enabled.
+known_evasions:
+  - Slow enumeration or missing 5140 auditing can evade this rule.
+test_events:
+  positive: recon.5291.positive
+  negative: recon.5291.negative
+confidence_rationale: Low confidence because IPC$ access is common in Windows environments; correlate with 5145 pipe details and source context.

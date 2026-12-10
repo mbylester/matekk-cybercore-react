@@ -8,6 +8,7 @@ import RuleIcon from "@mui/icons-material/RuleOutlined";
 import CaseIcon from "@mui/icons-material/FolderOpenOutlined";
 import TaskIcon from "@mui/icons-material/AssignmentOutlined";
 import SearchIcon from "@mui/icons-material/SearchOutlined";
+import LogsIcon from "@mui/icons-material/SubjectOutlined";
 import CsfIcon from "@mui/icons-material/ShieldOutlined";
 import MitreIcon from "@mui/icons-material/GridViewOutlined";
 import ReconIcon from "@mui/icons-material/RadarOutlined";
@@ -34,6 +35,7 @@ const NAV = [
   ]},
   { group: "Investigation", items: [
     { to: "/alerts", label: "Alerts", icon: AlertIcon },
+    { to: "/logs", label: "Logs", icon: LogsIcon },
     { to: "/attacker-detection", label: "Detection Center", icon: DetectionIcon },
     { to: "/detection-rules", label: "Detection Rules", icon: RuleIcon },
     { to: "/validation", label: "Detection Validation", icon: ValidationIcon },

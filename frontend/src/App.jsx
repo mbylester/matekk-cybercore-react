@@ -6,6 +6,7 @@ import { ConsoleSettingsProvider } from "./context/ConsoleSettings.jsx";
 
 const Dashboard = lazy(() => import("./pages/Dashboard.jsx"));
 const Alerts = lazy(() => import("./pages/Alerts.jsx"));
+const Logs = lazy(() => import("./pages/Logs.jsx"));
 const Cases = lazy(() => import("./pages/Cases.jsx"));
 const TaskQueue = lazy(() => import("./pages/TaskQueue.jsx"));
 const Search = lazy(() => import("./pages/Search.jsx"));
@@ -53,6 +54,7 @@ export default function App() {
         <Route path="/" element={<Dashboard onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/threat-map" element={<ThreatMap onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/alerts" element={<Alerts onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/logs" element={<Logs onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/attacker-detection" element={<DetectionCenter onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/detection-rules" element={<DetectionRules onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/detection-agents" element={<Navigate to="/attacker-detection?view=agents" replace />} />

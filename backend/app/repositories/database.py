@@ -1653,17 +1653,54 @@ def ping_database() -> bool:
         return False
 
 
-def cleanup_ingested_events(retention_days: int = EVENT_RETENTION_DAYS) -> int:
-    """Delete retained event payloads older than the configured window."""
+def cleanup_ingested_events(
+    retention_days: int = EVENT_RETENTION_DAYS,
+    benign_retention_minutes: int | None = None,
+) -> int:
+    """Delete retained raw ingested event logs.
+
+    Raw logs are removed after `benign_retention_minutes` (default 10) to limit
+    storage growth. Logs from agent/host pairs that had a recent detection alert
+    are kept until `retention_days` so attack context remains available.
+    Detection alerts are stored separately and are not deleted by this cleanup.
+    """
     if retention_days < 1:
         raise ValueError("retention_days must be at least 1")
-    cutoff = datetime.now(timezone.utc) - timedelta(days=retention_days)
+    if benign_retention_minutes is None:
+        from ..core.config import NON_ALERT_EVENT_RETENTION_MINUTES
+
+        benign_retention_minutes = NON_ALERT_EVENT_RETENTION_MINUTES
+    if benign_retention_minutes < 1:
+        raise ValueError("benign_retention_minutes must be at least 1")
+
+    now = datetime.now(timezone.utc)
+    hard_cutoff = now - timedelta(days=retention_days)
+    benign_cutoff = now - timedelta(minutes=benign_retention_minutes)
+    recent_alert_window = now - timedelta(minutes=benign_retention_minutes + 60)
     with SessionLocal() as session:
-        result = session.execute(
-            delete(IngestedEvent).where(IngestedEvent.received_at < cutoff)
-        )
+        hard_deleted = session.execute(
+            delete(IngestedEvent).where(IngestedEvent.received_at < hard_cutoff)
+        ).rowcount or 0
+
+        alert_hosts = session.execute(
+            select(DetectionAlert.agent_id, DetectionAlert.hostname)
+            .where(DetectionAlert.ts >= recent_alert_window)
+            .distinct()
+        ).all()
+        alert_host_keys = {(agent_id, hostname) for agent_id, hostname in alert_hosts}
+
+        benign_stmt = delete(IngestedEvent).where(IngestedEvent.received_at < benign_cutoff)
+        if alert_host_keys:
+            # Portable "not in host pairs": keep recent-alert hosts for full retention.
+            from sqlalchemy import tuple_ as sa_tuple
+
+            benign_stmt = benign_stmt.where(
+                ~sa_tuple(IngestedEvent.agent_id, IngestedEvent.hostname).in_(list(alert_host_keys))
+            )
+
+        benign_deleted = session.execute(benign_stmt).rowcount or 0
         session.commit()
-        return result.rowcount or 0
+        return hard_deleted + benign_deleted
 
 
 def cleanup_entity_risk_states(

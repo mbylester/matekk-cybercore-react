@@ -363,7 +363,7 @@ def get_host_graphs(
             bucket_count=bucket_counts[range],
             top_n=top_n,
             port_scan_threshold=HOST_PORT_SCAN_THRESHOLD,
-            timeout_seconds=10,
+            timeout_seconds=30,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

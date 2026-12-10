@@ -6,7 +6,7 @@ from app.main import app
 
 
 client = TestClient(app)
-EXPECTED_RULE_COUNT = 620
+EXPECTED_RULE_COUNT = 622
 KEY_RULE_IDS = {9215, 9301}
 
 

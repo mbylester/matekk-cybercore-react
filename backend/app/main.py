@@ -85,13 +85,17 @@ async def _feed_loop():
 
 
 async def _event_retention_loop():
+    from .core.config import NON_ALERT_EVENT_RETENTION_MINUTES
+
     while True:
         try:
             deleted = await asyncio.to_thread(
-                database.cleanup_ingested_events, EVENT_RETENTION_DAYS
+                database.cleanup_ingested_events,
+                EVENT_RETENTION_DAYS,
+                NON_ALERT_EVENT_RETENTION_MINUTES,
             )
             if deleted:
-                logger.info("Removed %s ingested events past retention", deleted)
+                logger.info("Removed %s ingested event logs past retention", deleted)
             expired_risk = await asyncio.to_thread(database.cleanup_entity_risk_states)
             if expired_risk:
                 logger.info("Removed %s expired entity risk records", expired_risk)
@@ -107,7 +111,7 @@ async def _event_retention_loop():
         except Exception:
             record_job("retention", "failure")
             logger.exception("Ingested-event retention cleanup failed")
-        await asyncio.sleep(24 * 60 * 60)
+        await asyncio.sleep(60)
 
 
 async def _simulated_attack_loop():

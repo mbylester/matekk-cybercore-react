@@ -89,6 +89,7 @@ services:
       POOL_MODE: transaction
       DEFAULT_POOL_SIZE: "40"
       MAX_CLIENT_CONN: "250"
+      IGNORE_STARTUP_PARAMETERS: "extra_float_digits,options"
     depends_on:
       postgres:
         condition: service_healthy
@@ -103,26 +104,13 @@ services:
     restart: unless-stopped
     cpus: 1.0
     mem_limit: 768m
+    user: redis
     command:
-      - redis-server
-      - --appendonly
-      - "yes"
-      - --appendfsync
-      - everysec
-      - --save
-      - ""
-      - --maxmemory
-      - 350mb
-      - --maxmemory-policy
-      - noeviction
-      - --auto-aof-rewrite-percentage
-      - "100"
-      - --auto-aof-rewrite-min-size
-      - 64mb
-      - --user
-      - "default off"
-      - --user
-      - "cybercore on >${REDIS_PASSWORD:?Set REDIS_PASSWORD in the repository-root .env} ~matekk:* +@read +@write +@stream +@transaction +@scripting +ping +info +scan +select"
+      - sh
+      - -ec
+      - |
+        printf 'user default off\nuser cybercore on >%s ~matekk:* +@read +@write +@stream +@transaction +@scripting +ping +info +scan +select\n' "$$REDIS_PASSWORD" > /tmp/redis-users.acl
+        exec redis-server --appendonly yes --appendfsync everysec --save "" --maxmemory 350mb --maxmemory-policy noeviction --auto-aof-rewrite-percentage 100 --auto-aof-rewrite-min-size 64mb --aclfile /tmp/redis-users.acl
     shm_size: 256m
     networks:
       - redis-private
@@ -261,6 +249,7 @@ services:
     env_file:
       - ./backend/.env
     environment:
+      APP_DB_USER: "${APP_DB_USER:-cybercore_app}"
       MIGRATOR_DATABASE_URL: "postgresql+psycopg://${MIGRATOR_DB_USER:-cybercore_migrator}:${MIGRATOR_DB_PASSWORD:?Set MIGRATOR_DB_PASSWORD in the repository-root .env}@postgres:5432/cybercore"
     command: ["alembic", "-c", "alembic.ini", "upgrade", "heads"]
     depends_on:

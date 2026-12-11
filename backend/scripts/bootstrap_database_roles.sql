@@ -37,6 +37,13 @@ SELECT format(
 )
 \gexec
 
+SELECT format(
+    'ALTER ROLE %I SET statement_timeout = %L',
+    :'app_user',
+    '60s'
+)
+\gexec
+
 ALTER SCHEMA public OWNER TO :"migrator_user";
 
 SELECT format(

@@ -3,20 +3,31 @@ includes:
   - fluent-bit-delivery.yaml
 
 service:
-  flush: 5
+  flush: 1
   daemon: off
   log_level: info
   http_server: on
-  http_listen: 127.0.0.1
+  http_listen: 0.0.0.0
   http_port: 2020
   hot_reload: on
   storage.path: /var/lib/fluent-bit/storage
   storage.sync: normal
   storage.checksum: on
   storage.backlog.mem_limit: 20M
+  storage.metrics: on
+  health_check: on
+  storage.keep.rejected: on
+
+parsers:
+  - name: json
+    format: json
 
 pipeline:
   filters:
+    - name: grep
+      match: events.suricata_dns
+      regex:
+        - event_type ^(dns|alert)$
     - name: modify
       match: linux.auth
       Rename:

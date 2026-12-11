@@ -76,6 +76,12 @@ pipeline:
       db: fim.sqlite
       read_from_head: false
       storage.type: filesystem
+      buffer_chunk_size: 64k
+      buffer_max_size: 1M
+      skip_long_lines: on
+      rotate_wait: 30
+      db.locking: true
+      mem_buf_limit: 50M
 
     - name: tail
       tag: events.process
@@ -85,6 +91,12 @@ pipeline:
       db: process.sqlite
       read_from_head: false
       storage.type: filesystem
+      buffer_chunk_size: 64k
+      buffer_max_size: 1M
+      skip_long_lines: on
+      rotate_wait: 30
+      db.locking: true
+      mem_buf_limit: 50M
 
     - name: tail
       tag: events.network_inventory
@@ -94,6 +106,12 @@ pipeline:
       db: network-inventory.sqlite
       read_from_head: false
       storage.type: filesystem
+      buffer_chunk_size: 64k
+      buffer_max_size: 1M
+      skip_long_lines: on
+      rotate_wait: 30
+      db.locking: true
+      mem_buf_limit: 50M
 
     - name: tail
       tag: events.suricata_dns
@@ -103,6 +121,12 @@ pipeline:
       db: suricata-eve.sqlite
       read_from_head: false
       storage.type: filesystem
+      buffer_chunk_size: 64k
+      buffer_max_size: 1M
+      skip_long_lines: on
+      rotate_wait: 30
+      db.locking: true
+      mem_buf_limit: 50M
 
     - name: tail
       tag: events.web_server
@@ -112,6 +136,12 @@ pipeline:
       db: web-access.sqlite
       read_from_head: false
       storage.type: filesystem
+      buffer_chunk_size: 64k
+      buffer_max_size: 1M
+      skip_long_lines: on
+      rotate_wait: 30
+      db.locking: true
+      mem_buf_limit: 50M
 
     - name: tail
       tag: events.email
@@ -121,6 +151,12 @@ pipeline:
       db: email-gateway.sqlite
       read_from_head: false
       storage.type: filesystem
+      buffer_chunk_size: 64k
+      buffer_max_size: 1M
+      skip_long_lines: on
+      rotate_wait: 30
+      db.locking: true
+      mem_buf_limit: 50M
 
     - name: tail
       tag: events.m365
@@ -130,6 +166,12 @@ pipeline:
       db: m365-audit.sqlite
       read_from_head: false
       storage.type: filesystem
+      buffer_chunk_size: 64k
+      buffer_max_size: 1M
+      skip_long_lines: on
+      rotate_wait: 30
+      db.locking: true
+      mem_buf_limit: 50M
 
     - name: tail
       tag: events.firewall
@@ -139,3 +181,9 @@ pipeline:
       db: firewall.sqlite
       read_from_head: false
       storage.type: filesystem
+      buffer_chunk_size: 64k
+      buffer_max_size: 1M
+      skip_long_lines: on
+      rotate_wait: 30
+      db.locking: true
+      mem_buf_limit: 50M

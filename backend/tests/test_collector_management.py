@@ -404,6 +404,16 @@ def test_add_input_persists_allowlisted_tail_config_and_audit(
     saved = json.loads(configured_collector.state_path.read_text(encoding="utf-8"))
     assert [item["tag"] for item in saved["inputs"]] == ["events.test", "events.added"]
     assert saved["pending_restart"] is True
+    managed = collector_management._load_yaml(configured_collector.inputs_path)
+    generated_input = next(
+        item for item in managed["pipeline"]["inputs"] if item["tag"] == "events.added"
+    )
+    assert generated_input["buffer_chunk_size"] == "64k"
+    assert generated_input["buffer_max_size"] == "1M"
+    assert generated_input["skip_long_lines"] == "on"
+    assert generated_input["rotate_wait"] == 30
+    assert generated_input["db.locking"] is True
+    assert generated_input["mem_buf_limit"] == "50M"
     audit = database.get_audit_history("collector", "events.added")
     assert audit[0]["action"] == "collector_input_added"
     assert audit[0]["details"]["outcome"] == "success"

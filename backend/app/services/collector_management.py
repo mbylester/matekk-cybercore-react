@@ -486,6 +486,12 @@ def _validate_create_input(body: dict[str, Any], inputs: list[dict[str, Any]]) -
             "read_from_head": False,
             "db": f"collector-ui-{hashlib.sha256(tag.encode()).hexdigest()[:12]}.sqlite",
             "storage.type": "filesystem",
+            "buffer_chunk_size": "64k",
+            "buffer_max_size": "1M",
+            "skip_long_lines": "on",
+            "rotate_wait": 30,
+            "db.locking": True,
+            "mem_buf_limit": "50M",
         }
         if parser_name:
             config["parser"] = parser_name

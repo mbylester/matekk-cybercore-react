@@ -3,6 +3,8 @@ pipeline:
     - name: systemd
       tag: linux.auth
       read_from_tail: true
+      storage.type: filesystem
+      mem_buf_limit: 50M
       db: /var/lib/fluent-bit/journal.sqlite
       systemd_filter:
         - SYSLOG_FACILITY=4
@@ -12,6 +14,8 @@ pipeline:
     - name: systemd
       tag: linux.firewall
       read_from_tail: true
+      storage.type: filesystem
+      mem_buf_limit: 50M
       db: /var/lib/fluent-bit/firewall-journal.sqlite
       systemd_filter:
         - SYSLOG_FACILITY=0
@@ -24,6 +28,12 @@ pipeline:
       read_from_head: false
       db: /var/lib/fluent-bit/auditd.sqlite
       storage.type: filesystem
+      buffer_chunk_size: 64k
+      buffer_max_size: 1M
+      skip_long_lines: on
+      rotate_wait: 30
+      db.locking: true
+      mem_buf_limit: 50M
 
     - name: tail
       tag: events.suricata_dns
@@ -32,3 +42,9 @@ pipeline:
       parser: json
       db: /var/lib/fluent-bit/suricata-eve.sqlite
       storage.type: filesystem
+      buffer_chunk_size: 64k
+      buffer_max_size: 1M
+      skip_long_lines: on
+      rotate_wait: 30
+      db.locking: true
+      mem_buf_limit: 50M

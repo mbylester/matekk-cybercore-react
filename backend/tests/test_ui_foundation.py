@@ -13,6 +13,7 @@ from app.main import app
 from app.main import app
 from app.models.database_models import Agent, Base, DetectionAlert, IngestedEvent, SavedSearchNotification
 from app.repositories import database
+from app.services.search_query import SearchRequest
 
 client = TestClient(app)
 
@@ -246,6 +247,26 @@ def test_structured_search_filters_groups_and_field_suggestions(monkeypatch):
     invalid = client.get("/api/search/field-values?field=user")
     assert invalid.status_code == 422
     engine.dispose()
+
+
+def test_event_free_text_search_requires_trigram_indexable_query():
+    with pytest.raises(
+        ValueError,
+        match="free-text event searches require at least 3 characters",
+    ):
+        SearchRequest(query="ab")
+
+    assert SearchRequest(query="ab", record_type="alerts").query == "ab"
+    with pytest.raises(
+        ValueError,
+        match="free-text event searches require at least 3 characters",
+    ):
+        database.search_records(
+            query="ab",
+            start_time=datetime.now(timezone.utc) - timedelta(hours=1),
+            end_time=datetime.now(timezone.utc),
+            record_type="events",
+        )
 
 
 def test_saved_search_update_delete_and_private_notifications(monkeypatch):

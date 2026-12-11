@@ -111,6 +111,13 @@ class SearchRequest(BaseModel):
                 raise ValueError("search window cannot exceed 90 days")
         if len(self.filters) + sum(len(group.filters) for group in self.groups) > 20:
             raise ValueError("a query can contain at most 20 filter rows")
+        query = self.text if self.text is not None else self.query
+        if (
+            self.record_type in {"all", "events"}
+            and query.strip()
+            and len(query.strip()) < 3
+        ):
+            raise ValueError("free-text event searches require at least 3 characters")
         return self
 
 

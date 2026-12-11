@@ -1,5 +1,5 @@
-# Local development services. FastAPI uses DATABASE_URL for PostgreSQL and can
-# use the Redis service for queued ingestion when REDIS_EVENT_QUEUE_ENABLED=true.
+# Local development services. FastAPI and event workers connect to PostgreSQL
+# through PgBouncer; Alembic connects directly for DDL.
 # Keycloak is available as the local OIDC provider. OpenSearch is available as
 # a local development service, but the application's search API still uses
 # PostgreSQL. SeaweedFS stores private evidence objects through its S3 API.
@@ -9,7 +9,7 @@
 # Usage:  docker compose up -d
 #
 x-event-worker-environment: &event-worker-environment
-  DATABASE_URL: "postgresql+psycopg://${APP_DB_USER:-cybercore_app}:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in the repository-root .env}@postgres:5432/cybercore"
+  DATABASE_URL: "postgresql+psycopg://${APP_DB_USER:-cybercore_app}:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in the repository-root .env}@pgbouncer:5432/cybercore"
   REDIS_URL: "redis://cybercore:${REDIS_PASSWORD:?Set REDIS_PASSWORD in the repository-root .env}@redis:6379/0"
   REDIS_EVENT_QUEUE_ENABLED: "true"
   EVENT_QUEUE_WORKER_ENABLED: "true"
@@ -29,7 +29,7 @@ x-event-worker-common: &event-worker-common
     - default
     - redis-private
   depends_on:
-    postgres:
+    pgbouncer:
       condition: service_healthy
     redis:
       condition: service_healthy
@@ -73,6 +73,30 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.26.1-p0
+    restart: unless-stopped
+    cpus: 0.5
+    mem_limit: 128m
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: "${APP_DB_USER:-cybercore_app}"
+      DB_PASSWORD: "${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in the repository-root .env}"
+      DB_NAME: cybercore
+      AUTH_TYPE: scram-sha-256
+      POOL_MODE: transaction
+      DEFAULT_POOL_SIZE: "40"
+      MAX_CLIENT_CONN: "250"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U \"$${DB_USER}\" -d cybercore"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
 
   redis:
     image: redis:7-alpine
@@ -237,7 +261,7 @@ services:
     env_file:
       - ./backend/.env
     environment:
-      DATABASE_URL: "postgresql+psycopg://${MIGRATOR_DB_USER:-cybercore_migrator}:${MIGRATOR_DB_PASSWORD:?Set MIGRATOR_DB_PASSWORD in the repository-root .env}@postgres:5432/cybercore"
+      MIGRATOR_DATABASE_URL: "postgresql+psycopg://${MIGRATOR_DB_USER:-cybercore_migrator}:${MIGRATOR_DB_PASSWORD:?Set MIGRATOR_DB_PASSWORD in the repository-root .env}@postgres:5432/cybercore"
     command: ["alembic", "-c", "alembic.ini", "upgrade", "heads"]
     depends_on:
       postgres:
@@ -258,7 +282,7 @@ services:
     mem_limit: 2g
     restart: unless-stopped
     environment:
-      DATABASE_URL: "postgresql+psycopg://${APP_DB_USER:-cybercore_app}:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in the repository-root .env}@postgres:5432/cybercore"
+      DATABASE_URL: "postgresql+psycopg://${APP_DB_USER:-cybercore_app}:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in the repository-root .env}@pgbouncer:5432/cybercore"
       REDIS_URL: "redis://cybercore:${REDIS_PASSWORD:?Set REDIS_PASSWORD in the repository-root .env}@redis:6379/0"
       REDIS_EVENT_QUEUE_ENABLED: "true"
       EVENT_QUEUE_WORKER_ENABLED: "false"
@@ -299,7 +323,7 @@ services:
       - ./collector/fluent-bit-windows-filters.yaml:/collector/fluent-bit-windows-filters.yaml:ro
       - ./collector/fluent-bit-delivery.yaml:/collector/fluent-bit-delivery.yaml:ro
     depends_on:
-      postgres:
+      pgbouncer:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -368,8 +392,6 @@ services:
       SIEM_HOST: api
       SIEM_PORT: "${SIEM_PORT:-8000}"
       HOSTNAME: "${COLLECTOR_HOSTNAME:-linux-lab}"
-      GELF_HOST: "${GELF_HOST:-graylog}"
-      GELF_PORT: "${GELF_PORT:-12201}"
     depends_on:
       api:
         condition: service_started

@@ -2073,6 +2073,13 @@ def search_records(
         raise ValueError("search window must be positive and no longer than 90 days")
     if record_type not in {"all", "events", "alerts"}:
         raise ValueError("record_type must be all, events, or alerts")
+    normalized_query = query.strip()
+    if (
+        record_type in {"all", "events"}
+        and normalized_query
+        and len(normalized_query) < 3
+    ):
+        raise ValueError("free-text event searches require at least 3 characters")
     if attack_types is not None and attack_types not in _SEARCH_ATTACK_TYPE_TACTICS:
         raise ValueError("unsupported attack type")
     if not 1 <= limit <= 100 or not 0 <= offset <= 10000:
@@ -2272,16 +2279,11 @@ def search_records(
             IngestedEvent.event_time >= start_time,
             IngestedEvent.event_time < end_time,
         ]
-        if query.strip():
-            search_pattern = literal_contains(query.strip())
+        if normalized_query:
+            search_pattern = literal_contains(normalized_query)
             event_filters.append(
-                or_(
-                    cast(IngestedEvent.normalized_event, Text).ilike(
-                        search_pattern, escape="\\"
-                    ),
-                    cast(IngestedEvent.raw_event, Text).ilike(
-                        search_pattern, escape="\\"
-                    ),
+                cast(IngestedEvent.normalized_event, Text).ilike(
+                    search_pattern, escape="\\"
                 )
             )
         if hostname:
@@ -2329,8 +2331,8 @@ def search_records(
             DetectionAlert.ts >= start_time,
             DetectionAlert.ts < end_time,
         ]
-        if query.strip():
-            search_pattern = literal_contains(query.strip())
+        if normalized_query:
+            search_pattern = literal_contains(normalized_query)
             alert_filters.append(
                 or_(
                     DetectionAlert.description.ilike(search_pattern, escape="\\"),

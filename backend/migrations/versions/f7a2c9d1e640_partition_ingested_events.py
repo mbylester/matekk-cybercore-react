@@ -43,6 +43,8 @@ def _create_partition_indexes() -> None:
            WHERE source_type = 'process'""",
         """CREATE INDEX ix_ingested_events_normalized_trgm
            ON ingested_events USING gin ((normalized_event::text) gin_trgm_ops)""",
+        """CREATE INDEX ix_ingested_events_raw_trgm
+           ON ingested_events USING gin ((raw_event::text) gin_trgm_ops)""",
     ):
         op.execute(statement)
 

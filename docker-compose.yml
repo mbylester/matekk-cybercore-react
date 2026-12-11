@@ -98,7 +98,7 @@ services:
       - --user
       - "default off"
       - --user
-      - "cybercore on >${REDIS_PASSWORD:?Set REDIS_PASSWORD in the repository-root .env} ~matekk:* +@read +@write +@stream +@scripting +ping +info +scan +select"
+      - "cybercore on >${REDIS_PASSWORD:?Set REDIS_PASSWORD in the repository-root .env} ~matekk:* +@read +@write +@stream +@transaction +@scripting +ping +info +scan +select"
     shm_size: 256m
     networks:
       - redis-private

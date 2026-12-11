@@ -1,11 +1,9 @@
-from bisect import bisect_left, bisect_right, insort
-from collections import OrderedDict
 from datetime import datetime, timezone
+import hashlib
 import ipaddress
+import json
 import re
-import sys
 from time import perf_counter
-from threading import RLock
 from typing import Any, Callable
 
 from ..models.detection import Batch, Event
@@ -17,26 +15,8 @@ from .correlation_engine import correlation_engine, validate_correlation_sources
 from .operational_metrics import record_detection, runtime_snapshot
 from .threat_intel_matching import match_event_indicators
 
-_MAX_CORRELATION_KEYS = 5_000
 _MAX_CORRELATION_HITS_PER_KEY = 100
 _MAX_CORRELATION_LATENESS_SECONDS = 120
-_CORRELATION_STATE_LOCK = RLock()
-_hits: OrderedDict[tuple[str, str, str, bool], list[float]] = OrderedDict()
-_windows_logon_failures: OrderedDict[
-    tuple[str, str, str, str, bool], list[float]
-] = OrderedDict()
-_sigma_hits: OrderedDict[tuple[int, str, str, bool], list[float]] = OrderedDict()
-_sigma_distinct_hits: OrderedDict[
-    tuple[int, str, str, bool], list[tuple[float, str]]
-] = OrderedDict()
-_hit_watermarks: OrderedDict[tuple[str, str, str, bool], float] = OrderedDict()
-_windows_logon_watermarks: OrderedDict[
-    tuple[str, str, str, str, bool], float
-] = OrderedDict()
-_sigma_watermarks: OrderedDict[tuple[int, str, str, bool], float] = OrderedDict()
-_sigma_distinct_watermarks: OrderedDict[
-    tuple[int, str, str, bool], float
-] = OrderedDict()
 THREAT_INTEL_RULE = load_converted_rules()["threat_intel"]
 _RULES_BY_ID = {
     int(rule["id"]): rule
@@ -68,127 +48,21 @@ def _event_time_utc(timestamp: float) -> str:
     )
 
 
-def _window_state(
-    state: OrderedDict,
-    key: tuple,
-    timestamp: float,
-    window_seconds: int,
-    watermarks: OrderedDict,
-    *,
-    append: bool,
-) -> list[float] | None:
-    with _CORRELATION_STATE_LOCK:
-        hits = state.get(key)
-        if hits is None:
-            if not append:
-                return []
-            if len(state) >= _MAX_CORRELATION_KEYS:
-                evicted, _ = state.popitem(last=False)
-                watermarks.pop(evicted, None)
-            hits = []
-            state[key] = hits
-        else:
-            state.move_to_end(key)
-            if key in watermarks:
-                watermarks.move_to_end(key)
-
-        watermark = watermarks.get(key)
-        if watermark is None:
-            watermark = hits[-1] if hits else timestamp
-        if timestamp < watermark - _MAX_CORRELATION_LATENESS_SECONDS:
-            return None
-        if append:
-            insort(hits, timestamp)
-
-        watermark = max(watermark, timestamp)
-        watermarks[key] = watermark
-        watermarks.move_to_end(key)
-        retention_cutoff = watermark - window_seconds - _MAX_CORRELATION_LATENESS_SECONDS
-        first_retained = bisect_left(hits, retention_cutoff)
-        if first_retained:
-            del hits[:first_retained]
-        if len(hits) > _MAX_CORRELATION_HITS_PER_KEY:
-            del hits[: len(hits) - _MAX_CORRELATION_HITS_PER_KEY]
-
-        lower_bound = bisect_left(hits, timestamp - window_seconds)
-        upper_bound = bisect_right(hits, timestamp)
-        return hits[lower_bound:upper_bound]
-
-
-def _take_window_state(
-    state: OrderedDict,
-    key: tuple,
-    timestamp: float,
-    window_seconds: int,
-    watermarks: OrderedDict,
-    threshold: int,
-) -> list[float] | None:
-    with _CORRELATION_STATE_LOCK:
-        recent = _window_state(
-            state,
-            key,
-            timestamp,
-            window_seconds,
-            watermarks,
-            append=False,
-        )
-        if recent is None or len(recent) < threshold:
-            return None
-        hits = state.get(key)
-        if hits is None:
-            return None
-        first = bisect_left(hits, timestamp - window_seconds)
-        last = bisect_right(hits, timestamp)
-        del hits[first:last]
-        return recent
-
-
-def _distinct_window_state(
-    state: OrderedDict,
-    key: tuple,
-    timestamp: float,
-    window_seconds: int,
-    watermarks: OrderedDict,
-    distinct_value: str,
-    threshold: int,
-) -> list[tuple[float, str]] | None:
-    with _CORRELATION_STATE_LOCK:
-        hits = state.get(key)
-        if hits is None:
-            if len(state) >= _MAX_CORRELATION_KEYS:
-                evicted, _ = state.popitem(last=False)
-                watermarks.pop(evicted, None)
-            hits = []
-            state[key] = hits
-        else:
-            state.move_to_end(key)
-            if key in watermarks:
-                watermarks.move_to_end(key)
-
-        watermark = watermarks.get(key)
-        if watermark is None:
-            watermark = hits[-1][0] if hits else timestamp
-        if timestamp < watermark - _MAX_CORRELATION_LATENESS_SECONDS:
-            return None
-
-        insort(hits, (timestamp, distinct_value))
-        watermark = max(watermark, timestamp)
-        watermarks[key] = watermark
-        watermarks.move_to_end(key)
-        retention_cutoff = watermark - window_seconds - _MAX_CORRELATION_LATENESS_SECONDS
-        first_retained = bisect_left(hits, (retention_cutoff, ""))
-        if first_retained:
-            del hits[:first_retained]
-        if len(hits) > _MAX_CORRELATION_HITS_PER_KEY:
-            del hits[: len(hits) - _MAX_CORRELATION_HITS_PER_KEY]
-
-        lower_bound = bisect_left(hits, (timestamp - window_seconds, ""))
-        upper_bound = bisect_right(hits, (timestamp, "\U0010ffff"))
-        recent = hits[lower_bound:upper_bound]
-        if len({value for _, value in recent}) < threshold:
-            return None
-        del hits[lower_bound:upper_bound]
-        return recent
+def _event_idempotency_token(
+    event: Event,
+    supplied: str | None,
+) -> str:
+    if supplied:
+        return supplied
+    identity = {
+        "source": event.source,
+        "event_id": event.event_id,
+        "timestamp": float(event.ts),
+        "log": event.log,
+        "fields": getattr(event, "fields", None),
+    }
+    encoded = json.dumps(identity, default=str, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
 def _field(event: Event, *names: str) -> str | None:
@@ -426,6 +300,7 @@ def _correlate_windows_logon(
     ev: Event,
     *,
     alert_sink: Callable[..., None],
+    idempotency_token: str,
 ) -> int:
     correlation = CORRELATION["windows_logon"]
     correlation_id = correlation["id"]
@@ -476,27 +351,31 @@ def _correlate_windows_logon(
     threshold = int(tuning.get("threshold", correlation["count"]))
 
     if event_id == failure_event_id:
-        _window_state(
-            _windows_logon_failures,
-            key,
+        correlation_engine.state.update_window(
+            "window",
+            ("windows_logon_failures", key),
             timestamp,
             window,
-            _windows_logon_watermarks,
-            append=True,
+            idempotency_token,
+            {"event_id": event_id},
+            max_items=_MAX_CORRELATION_HITS_PER_KEY,
+            max_lateness_seconds=_MAX_CORRELATION_LATENESS_SECONDS,
         )
         return 0
 
-    failures = _take_window_state(
-        _windows_logon_failures,
-        key,
+    result = correlation_engine.state.take_window(
+        "window",
+        ("windows_logon_failures", key),
         timestamp,
         window,
-        _windows_logon_watermarks,
         threshold,
+        idempotency_token,
+        max_lateness_seconds=_MAX_CORRELATION_LATENESS_SECONDS,
     )
-    if not failures:
+    if not result.triggered:
         return 0
 
+    failures = [score for score, _ in result.entries]
     failure_count = len(failures)
     failure_evidence = ", ".join(
         f"{failure_event_id} failure {index} at {_event_time_utc(failure_time)}"
@@ -528,6 +407,7 @@ def _correlate_sigma_rule(
     rule: dict[str, Any],
     *,
     alert_sink: Callable[..., None],
+    idempotency_token: str,
 ) -> int:
     aggregation = rule["aggregation"]
     field = aggregation["field"]
@@ -549,41 +429,41 @@ def _correlate_sigma_rule(
         distinct_value = event_field_value(ev, distinct_field)
         if distinct_value in (None, ""):
             return 0
-        hits = _distinct_window_state(
-            _sigma_distinct_hits,
-            key,
+        result = correlation_engine.state.update_window(
+            "window",
+            ("sigma", key),
             timestamp,
             window,
-            _sigma_distinct_watermarks,
-            str(distinct_value),
-            threshold,
+            idempotency_token,
+            {"distinct": str(distinct_value)},
+            threshold=threshold,
+            distinct_field="distinct",
+            max_items=_MAX_CORRELATION_HITS_PER_KEY,
+            max_lateness_seconds=_MAX_CORRELATION_LATENESS_SECONDS,
         )
     else:
-        _window_state(
-            _sigma_hits,
-            key,
+        result = correlation_engine.state.update_window(
+            "window",
+            ("sigma", key),
             timestamp,
             window,
-            _sigma_watermarks,
-            append=True,
+            idempotency_token,
+            {"event_id": str(ev.event_id or "")},
+            threshold=threshold,
+            max_items=_MAX_CORRELATION_HITS_PER_KEY,
+            max_lateness_seconds=_MAX_CORRELATION_LATENESS_SECONDS,
         )
-        hits = _take_window_state(
-            _sigma_hits,
-            key,
-            timestamp,
-            window,
-            _sigma_watermarks,
-            threshold,
-        )
-    if not hits:
+    if not result.triggered:
         return 0
 
     evidence = (
         f"{rule['evidence_builder'](ev)}; CorrelationField={field}; "
-        f"CorrelationValue={value}; Count={len(hits)}"
+        f"CorrelationValue={value}; Count={len(result.entries)}"
     )
     if distinct_field:
-        distinct_values = sorted({item for _, item in hits})
+        distinct_values = sorted(
+            {item["distinct"] for _, item in result.entries}
+        )
         evidence += (
             f"; DistinctField={distinct_field}; DistinctCount={len(distinct_values)}; "
             f"DistinctValues={','.join(distinct_values)}"
@@ -608,6 +488,7 @@ def _correlate_rule_group(
     ip: str | None,
     *,
     alert_sink: Callable[..., None],
+    idempotency_token: str,
 ) -> int:
     group = rule.get("group")
     if not group or not ip:
@@ -621,26 +502,21 @@ def _correlate_rule_group(
     tuning = rule_repository.tuning_for(correlation["id"])
     window = int(tuning.get("window_seconds", correlation["window"]))
     threshold = int(tuning.get("threshold", correlation["count"]))
-    _window_state(
-        _hits,
-        key,
+    result = correlation_engine.state.update_window(
+        "window",
+        ("rule_group", key),
         timestamp,
         window,
-        _hit_watermarks,
-        append=True,
+        idempotency_token,
+        {"event_id": str(ev.event_id or "")},
+        threshold=threshold,
+        max_items=_MAX_CORRELATION_HITS_PER_KEY,
+        max_lateness_seconds=_MAX_CORRELATION_LATENESS_SECONDS,
     )
-    hits = _take_window_state(
-        _hits,
-        key,
-        timestamp,
-        window,
-        _hit_watermarks,
-        threshold,
-    )
-    if not hits:
+    if not result.triggered:
         return 0
 
-    evidence = f"{len(hits)} events in {window}s from {ip}"
+    evidence = f"{len(result.entries)} events in {window}s from {ip}"
     emitted = _emit_alert(
         batch,
         ev,
@@ -660,6 +536,7 @@ def _emit_correlation_signals(
     rule_id: int,
     *,
     alert_sink: Callable[..., None],
+    idempotency_token: str,
 ) -> int:
     active_rule_ids = {
         rule["id"]
@@ -681,6 +558,7 @@ def _emit_correlation_signals(
         synthetic=bool(getattr(ev, "synthetic", False)),
         active_rule_ids=active_rule_ids,
         window_overrides=window_overrides,
+        idempotency_token=f"{idempotency_token}:source:{rule_id}",
     )
     emitted = 0
     for signal in signals:
@@ -704,11 +582,13 @@ def _analyze_event(
     ev: Event,
     *,
     alert_sink: Callable[..., None] | None = None,
+    idempotency_key: str | None = None,
 ) -> int:
     """Run one event through the rules and correlation windows."""
     if not getattr(ev, "alert_eligible", True):
         return 0
     save = alert_sink or save_alert
+    event_token = _event_idempotency_token(ev, idempotency_key)
     threat_intel_matches = match_event_indicators(ev)
     intel_fired = 0
     if (
@@ -747,7 +627,12 @@ def _analyze_event(
                 threat_intel_matches=threat_intel_matches,
                 alert_confidence=matched_level["id"],
             )
-    fired = intel_fired + _correlate_windows_logon(batch, ev, alert_sink=save)
+    fired = intel_fired + _correlate_windows_logon(
+        batch,
+        ev,
+        alert_sink=save,
+        idempotency_token=f"{event_token}:windows-logon",
+    )
 
     for rule in RULES:
         if not rule_repository.is_enabled(rule["id"]):
@@ -776,7 +661,11 @@ def _analyze_event(
         aggregation = rule.get("aggregation")
         if aggregation:
             correlated = _correlate_sigma_rule(
-                batch, ev, rule, alert_sink=save
+                batch,
+                ev,
+                rule,
+                alert_sink=save,
+                idempotency_token=f"{event_token}:sigma:{rule['id']}",
             )
             fired += correlated
             if correlated:
@@ -784,7 +673,11 @@ def _analyze_event(
                     batch, ev, rule["id"], alert_sink=save
                 )
             fired += _emit_correlation_signals(
-                batch, ev, rule["id"], alert_sink=save
+                batch,
+                ev,
+                rule["id"],
+                alert_sink=save,
+                idempotency_token=event_token,
             )
             continue
 
@@ -812,10 +705,19 @@ def _analyze_event(
                 batch, ev, rule["id"], alert_sink=save
             )
         fired += _correlate_rule_group(
-            batch, ev, rule, ip, alert_sink=save
+            batch,
+            ev,
+            rule,
+            ip,
+            alert_sink=save,
+            idempotency_token=f"{event_token}:group:{rule.get('group')}",
         )
         fired += _emit_correlation_signals(
-            batch, ev, rule["id"], alert_sink=save
+            batch,
+            ev,
+            rule["id"],
+            alert_sink=save,
+            idempotency_token=event_token,
         )
         break
     return fired
@@ -826,11 +728,17 @@ def analyze(
     ev: Event,
     *,
     alert_sink: Callable[..., None] | None = None,
+    idempotency_key: str | None = None,
 ) -> int:
-    """Run one event through detection and retain bounded process-local metrics."""
+    """Run one event through detection with an optional queue idempotency key."""
     started = perf_counter()
     try:
-        return _analyze_event(batch, ev, alert_sink=alert_sink)
+        return _analyze_event(
+            batch,
+            ev,
+            alert_sink=alert_sink,
+            idempotency_key=idempotency_key,
+        )
     finally:
         record_detection(
             perf_counter() - started,
@@ -839,37 +747,10 @@ def analyze(
 
 
 def get_runtime_metrics() -> dict[str, Any]:
-    with _CORRELATION_STATE_LOCK:
-        state_entries = (
-            (_hits, _hit_watermarks),
-            (_windows_logon_failures, _windows_logon_watermarks),
-            (_sigma_hits, _sigma_watermarks),
-            (_sigma_distinct_hits, _sigma_distinct_watermarks),
-        )
-        key_count = sum(len(state) for state, _ in state_entries)
-        hit_count = sum(
-            len(hits)
-            for state, _ in state_entries
-            for hits in state.values()
-        )
-        state_bytes = sum(
-            sys.getsizeof(state)
-            + sys.getsizeof(watermarks)
-            + sum(
-                sys.getsizeof(key) + sys.getsizeof(value)
-                + sum(sys.getsizeof(item) for item in value)
-                for key, value in state.items()
-            )
-            + sum(sys.getsizeof(key) + sys.getsizeof(value) for key, value in watermarks.items())
-            for state, watermarks in state_entries
-        )
     custom_state = correlation_engine.state_usage()
-    state_bytes += custom_state["shallow_estimate_bytes"]
     return runtime_snapshot({
-        "builtin_window_keys": key_count,
-        "builtin_hit_timestamps": hit_count,
-        "builtin_max_keys_per_window": _MAX_CORRELATION_KEYS,
+        "redis_window_keys": custom_state["window_keys"],
+        "redis_window_hits": custom_state["window_hits"],
         "builtin_max_hits_per_key": _MAX_CORRELATION_HITS_PER_KEY,
         "correlation_engine": custom_state,
-        "shallow_estimate_bytes": state_bytes,
     })

@@ -1765,11 +1765,19 @@ def process_event_batch(
         )
 
     if run_detections:
+        event_index = 0
         for batch in batches:
-            alerts += sum(
-                analyze(batch, event, alert_sink=collect_alert)
-                for event in batch.events
-            )
+            for event in batch.events:
+                token = (
+                    f"{message_id}:{event_index}" if message_id is not None else None
+                )
+                alerts += analyze(
+                    batch,
+                    event,
+                    alert_sink=collect_alert,
+                    idempotency_key=token,
+                )
+                event_index += 1
 
     if message_id:
         committed = database.persist_queue_message(

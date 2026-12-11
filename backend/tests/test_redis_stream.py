@@ -6,6 +6,7 @@ import pytest
 from app.queue.redis_stream import (
     EventQueue,
     RedisStreamQueue,
+    StreamMessage,
     event_queue_shard_index,
     get_event_queue_for_host,
     get_event_queue,
@@ -237,6 +238,39 @@ def test_event_queue_enqueue_and_process(fake_client, monkeypatch):
     assert persisted[0][4][0]["threat_intel_matches"] == []
 
     assert queue.ack("g", messages[0].id) == 1
+
+
+def test_redelivered_queue_message_reuses_per_event_idempotency_tokens(monkeypatch):
+    import app.repositories.database as database
+    from app.services import detection_engine
+
+    tokens = []
+    monkeypatch.setattr(
+        detection_engine,
+        "analyze",
+        lambda _batch, _event, **kwargs: tokens.append(kwargs["idempotency_key"]) or 0,
+    )
+    monkeypatch.setattr(database, "persist_queue_message", lambda *_args: True)
+    message = StreamMessage(
+        id="1710000000000-0",
+        stream="matekk:events",
+        fields={"_queue_job_id": "stable-job-id"},
+        payload={
+            "agent_id": "agent-1",
+            "hostname": "host-1",
+            "events": [{"source": "log", "log": "one"}, {"source": "log", "log": "two"}],
+        },
+    )
+
+    process_event_batch(message, save_events=False, touch_agent=False)
+    process_event_batch(message, save_events=False, touch_agent=False)
+
+    assert tokens == [
+        "stable-job-id:0",
+        "stable-job-id:1",
+        "stable-job-id:0",
+        "stable-job-id:1",
+    ]
 
 
 def test_event_queue_records_keep_windows_event_id(fake_client, monkeypatch):

@@ -7,21 +7,9 @@ from app.services import detection_engine
 
 
 @pytest.fixture(autouse=True)
-def clear_correlation_state():
-    detection_engine._hits.clear()
-    detection_engine._windows_logon_failures.clear()
-    detection_engine._sigma_hits.clear()
-    detection_engine._hit_watermarks.clear()
-    detection_engine._windows_logon_watermarks.clear()
-    detection_engine._sigma_watermarks.clear()
+def clear_correlation_state(correlation_redis):
     detection_engine.correlation_engine.reset()
     yield
-    detection_engine._hits.clear()
-    detection_engine._windows_logon_failures.clear()
-    detection_engine._sigma_hits.clear()
-    detection_engine._hit_watermarks.clear()
-    detection_engine._windows_logon_watermarks.clear()
-    detection_engine._sigma_watermarks.clear()
     detection_engine.correlation_engine.reset()
 
 

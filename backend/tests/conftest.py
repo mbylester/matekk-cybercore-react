@@ -29,6 +29,9 @@ else:
     _fakeredis_setup._get_args_to_warn = lambda method: set()
     _fakeredis_setup._init_parameters.cache_clear()
 
+import fakeredis
+
+from app.services import redis_correlation_state
 from app.core.oidc import require_analyst
 from app.main import app
 from app.models.database_models import Base
@@ -44,6 +47,13 @@ def setup_test_database():
         if _test_database_dir is not None:
             engine.dispose()
             shutil.rmtree(_test_database_dir)
+
+
+@pytest.fixture(autouse=True)
+def correlation_redis(monkeypatch):
+    client = fakeredis.FakeRedis(decode_responses=True)
+    monkeypatch.setattr(redis_correlation_state, "get_redis_client", lambda: client)
+    return client
 
 
 @pytest.fixture(autouse=True)

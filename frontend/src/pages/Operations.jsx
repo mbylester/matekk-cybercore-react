@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
   Box,
@@ -77,26 +77,33 @@ export default function Operations({ onOpenPalette }) {
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState(null);
   const { connected } = useLiveConnection();
+  const refreshInFlight = useRef(false);
 
   const refresh = useCallback(async () => {
+    if (refreshInFlight.current) return;
+    refreshInFlight.current = true;
     setRefreshing(true);
-    const [healthResult, readinessResult, operationsResult] = await Promise.allSettled([
-      detectionAgentApi.health(),
-      detectionAgentApi.readiness(),
-      api.detectionOperations()
-    ]);
-    if (healthResult.status === "fulfilled") setHealth(healthResult.value);
-    if (readinessResult.status === "fulfilled") setReadiness(readinessResult.value);
-    if (operationsResult.status === "fulfilled") {
-      setOperations(operationsResult.value);
-      setSourceError("");
-    } else {
-      setSourceError("Telemetry source health could not be refreshed.");
+    try {
+      const [healthResult, readinessResult, operationsResult] = await Promise.allSettled([
+        detectionAgentApi.health(),
+        detectionAgentApi.readiness(),
+        api.detectionOperations()
+      ]);
+      if (healthResult.status === "fulfilled") setHealth(healthResult.value);
+      if (readinessResult.status === "fulfilled") setReadiness(readinessResult.value);
+      if (operationsResult.status === "fulfilled") {
+        setOperations(operationsResult.value);
+        setSourceError("");
+      } else {
+        setSourceError("Telemetry source health could not be refreshed.");
+      }
+      const failures = [healthResult, readinessResult].filter(result => result.status === "rejected");
+      setError(failures.length ? "One or more health checks could not reach the API." : "");
+      setUpdatedAt(new Date());
+    } finally {
+      refreshInFlight.current = false;
+      setRefreshing(false);
     }
-    const failures = [healthResult, readinessResult].filter(result => result.status === "rejected");
-    setError(failures.length ? "One or more health checks could not reach the API." : "");
-    setUpdatedAt(new Date());
-    setRefreshing(false);
   }, []);
 
   useEffect(() => {

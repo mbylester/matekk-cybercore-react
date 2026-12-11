@@ -303,7 +303,10 @@ export const api = {
   submitDetectionEvaluation: body => post("/detection/evaluations", body),
   verifyDetectionEvaluation: (runId, body) =>
     post(`/detection/evaluations/${encodeURIComponent(runId)}/verify`, body),
-  detectionOperations: () => get("/detection/operations", { cache: "no-store" }),
+  detectionOperations: () => get("/detection/operations", {
+    cache: "no-store",
+    timeoutMs: 45000
+  }),
   myCaseDetectionActions: () => get("/detection/case-actions", { cache: "no-store" }),
   caseDetectionActionEffectiveness: (params = {}) => {
     const query = new URLSearchParams(
@@ -330,7 +333,10 @@ export const api = {
       `/detection/case-action-effectiveness/export${query ? `?${query}` : ""}`
     );
   },
-  detectionSourceHealth: () => get("/detection/source-health", { cache: "no-store" }),
+  detectionSourceHealth: () => get("/detection/source-health", {
+    cache: "no-store",
+    timeoutMs: 45000
+  }),
   detectionCorrelationCoverage: () => get("/detection/correlation-coverage", { cache: "no-store" }),
   reconTelemetry: (afterId = null, limit = 500) => get(`/recon/telemetry?limit=${limit}${afterId === null ? "" : `&after_id=${afterId}`}`),
   detectionFeedback: alertId => get(`/detection/alerts/${alertId}/feedback`),

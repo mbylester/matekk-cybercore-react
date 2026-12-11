@@ -1,11 +1,43 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
+from app.repositories import operations_repository
+from app.services import operations_dashboard
 from app.services.operations_dashboard import (
     _DEFAULT_EXPECTED_SOURCES,
     _SOURCE_DEFINITIONS,
     _source_health,
 )
 from app.services.operational_metrics import record_detection, runtime_snapshot
+
+
+def test_source_health_sample_reuses_recent_query(monkeypatch):
+    monkeypatch.setenv("DETECTION_EXPECTED_SOURCES", "windows-security")
+    monkeypatch.setattr(operations_dashboard, "_source_health_sample_cache", None)
+    calls = []
+
+    def get_events(*args, **kwargs):
+        calls.append("sample")
+        return [], 0
+
+    def count_events(*args, **kwargs):
+        calls.append("count")
+        return 0
+
+    monkeypatch.setattr(
+        operations_repository, "get_source_health_events", get_events
+    )
+    monkeypatch.setattr(
+        operations_repository, "count_source_health_events", count_events
+    )
+    since = datetime.now(timezone.utc) - timedelta(days=1)
+
+    first = operations_dashboard._source_health_sample(since)
+    second = operations_dashboard._source_health_sample(
+        since + timedelta(seconds=5)
+    )
+
+    assert first == second == ([], 0, set())
+    assert calls == ["sample", "count"]
 
 
 def test_source_health_marks_truncated_absence_unverified_and_counts_missing_fields(

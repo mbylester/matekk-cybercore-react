@@ -1,6 +1,8 @@
 """Build an operational dashboard from production-only detection activity."""
 from datetime import datetime, timedelta, timezone
 import os
+import threading
+import time
 from typing import Any
 
 from ..repositories import operations_repository, rule_repository
@@ -93,6 +95,15 @@ _SOURCE_DEFINITIONS = {
         "required_fields": ("hostname", "event_time", "log"),
     },
 }
+_SOURCE_HEALTH_SAMPLE_CACHE_TTL_SECONDS = 30
+_SOURCE_HEALTH_SAMPLE_LOCK = threading.Lock()
+_source_health_sample_cache: tuple[
+    tuple[tuple[str, ...], int, int],
+    float,
+    list[dict[str, Any]],
+    int,
+    set[str],
+] | None = None
 
 
 def _expected_sources() -> list[str]:
@@ -125,7 +136,7 @@ def _expected_source_filters() -> tuple[list[str], list[str]]:
 def _source_health_sample(
     since: datetime,
     *,
-    limit: int = 10_000,
+    limit: int = 2_500,
 ) -> tuple[list[dict[str, Any]], int, set[str]]:
     """Sample recent non-synthetic events independently per expected source.
 
@@ -134,9 +145,51 @@ def _source_health_sample(
     union of the per-source samples, the union total of matching events in the
     window, and the source IDs whose total exceeded their sample.
     """
+    global _source_health_sample_cache
     source_ids = _expected_sources()
     if not source_ids:
         return [], 0, set()
+    normalized_since = (
+        since.replace(tzinfo=timezone.utc) if since.tzinfo is None else since
+    )
+    window_minutes = round(
+        (datetime.now(timezone.utc) - normalized_since).total_seconds() / 60
+    )
+    cache_key = (tuple(source_ids), limit, window_minutes)
+    cached = _source_health_sample_cache
+    now = time.monotonic()
+    if (
+        cached is not None
+        and cached[0] == cache_key
+        and now - cached[1] < _SOURCE_HEALTH_SAMPLE_CACHE_TTL_SECONDS
+    ):
+        return list(cached[2]), cached[3], set(cached[4])
+
+    with _SOURCE_HEALTH_SAMPLE_LOCK:
+        cached = _source_health_sample_cache
+        now = time.monotonic()
+        if (
+            cached is not None
+            and cached[0] == cache_key
+            and now - cached[1] < _SOURCE_HEALTH_SAMPLE_CACHE_TTL_SECONDS
+        ):
+            return list(cached[2]), cached[3], set(cached[4])
+        result = _load_source_health_sample(since, limit, source_ids)
+        _source_health_sample_cache = (
+            cache_key,
+            time.monotonic(),
+            result[0],
+            result[1],
+            result[2],
+        )
+        return list(result[0]), result[1], set(result[2])
+
+
+def _load_source_health_sample(
+    since: datetime,
+    limit: int,
+    source_ids: list[str],
+) -> tuple[list[dict[str, Any]], int, set[str]]:
     per_source = max(100, limit // len(source_ids))
     events: list[dict[str, Any]] = []
     seen: set[Any] = set()
@@ -163,6 +216,8 @@ def _source_health_sample(
                     since,
                     limit=per_source,
                     channels=channel_filters,
+                    include_log="log" in definition["required_fields"],
+                    include_total=False,
                 )
             )
             if source_total > len(source_events):
@@ -175,6 +230,8 @@ def _source_health_sample(
                     since,
                     limit=per_source,
                     source_types=source_type_filters,
+                    include_log="log" in definition["required_fields"],
+                    include_total=False,
                 )
             )
             if source_total > len(source_events):

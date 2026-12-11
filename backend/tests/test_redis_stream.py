@@ -6,6 +6,8 @@ import pytest
 from app.queue.redis_stream import (
     EventQueue,
     RedisStreamQueue,
+    event_queue_shard_index,
+    get_event_queue_for_host,
     get_event_queue,
     process_event_batch,
     run_event_queue_worker,
@@ -15,6 +17,18 @@ from app.queue.redis_stream import (
 @pytest.fixture
 def fake_client():
     return fakeredis.FakeRedis(decode_responses=True)
+
+
+def test_host_shard_assignment_is_stable_and_case_insensitive(monkeypatch, fake_client):
+    import app.queue.redis_stream as redis_stream
+
+    monkeypatch.setattr(redis_stream, "EVENT_QUEUE_SHARD_COUNT", 4)
+
+    first = event_queue_shard_index("Windows-Host", 4)
+    assert first == event_queue_shard_index(" windows-host ", 4)
+    queue = get_event_queue_for_host("Windows-Host", client=fake_client)
+
+    assert queue.name == f"{redis_stream.STREAM_PREFIX}:events:shard:{first}"
 
 
 def test_publish_and_consume_round_trip(fake_client):
@@ -32,6 +46,20 @@ def test_publish_and_consume_round_trip(fake_client):
     assert messages[0]["payload"]["hello"] == "world"
 
     assert queue.ack("g", messages[0].id) == 1
+
+
+def test_large_payload_is_compressed_and_decoded_compatibly(fake_client):
+    queue = RedisStreamQueue("events", client=fake_client, group="g", consumer="c1")
+    queue.ensure_group("g")
+    payload = {"events": [{"raw_event": {"message": "x" * 10000}}]}
+
+    message_id = queue.publish(payload)
+    stored = fake_client.xrange(queue.stream.name, min=message_id, max=message_id)[0][1]
+    message = queue.consume(group="g", consumer="c1", count=1, block_ms=0)[0]
+
+    assert stored["payload"].startswith("__MATEKK_ZLIB1__:")
+    assert len(stored["payload"]) < 200
+    assert message.payload == payload
 
 
 def test_consumer_group_distributes_messages(fake_client):
@@ -92,13 +120,25 @@ def test_retry_requeues_message(fake_client):
 
     result = queue.handle_failure(messages[0], ValueError("temporary"), group="g", max_attempts=2)
     assert result == "retried"
-    assert queue.length() == 2
+    assert queue.length() == 1
+    assert fake_client.xpending(queue.stream.name, "g")["pending"] == 1
 
-    retried = queue.consume(group="g", consumer="c1", count=10, block_ms=0)
-    assert len(retried) == 1
-    assert retried[0].fields["attempts"] == "1"
-    assert retried[0].fields["last_error"] == "temporary"
-    assert retried[0].fields["_queue_job_id"] == job_id
+
+def test_transient_retry_waits_for_backoff_deadline(fake_client):
+    queue = RedisStreamQueue("tasks", client=fake_client, group="g", consumer="c1")
+    queue.ensure_group("g")
+    queue.publish({"task": "retry"})
+    message = queue.consume(group="g", consumer="c1", count=1, block_ms=0)[0]
+
+    assert queue.handle_failure(
+        message, TimeoutError("database temporarily unavailable"), group="g"
+    ) == "retried"
+    assert queue.retry_is_ready(message) is False
+
+    retry_key = f"{message.stream}:retry-at:{message.id}"
+    fake_client.set(retry_key, "0")
+    assert queue.retry_is_ready(message) is True
+    assert fake_client.get(retry_key) is None
 
 
 def test_safe_trim_preserves_unread_and_pending_messages(fake_client):

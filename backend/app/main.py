@@ -1,6 +1,8 @@
 import asyncio
 import hmac
 import os
+import gzip
+import zlib
 import threading
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
@@ -17,6 +19,7 @@ from .api.routes.router import router
 from .api.routes.ui_foundation import router as ui_foundation_router
 from .core.config import (
     CORS_ALLOW_ORIGINS,
+    DETECTION_ENVIRONMENT,
     EVENT_RETENTION_DAYS,
     METRICS_TOKEN,
     SLA_ESCALATION_SCAN_SECONDS,
@@ -37,6 +40,7 @@ from .core.rate_limit import (
 )
 from .data.mock_store import state
 from .queue.redis_stream import (
+    EVENT_QUEUE_WORKER_ENABLED,
     REDIS_EVENT_QUEUE_ENABLED,
     STREAM_PREFIX,
     get_event_queue,
@@ -96,6 +100,14 @@ async def _event_retention_loop():
             )
             if deleted:
                 logger.info("Removed %s ingested event logs past retention", deleted)
+            processed_messages_deleted = await asyncio.to_thread(
+                database.cleanup_processed_queue_messages
+            )
+            if processed_messages_deleted:
+                logger.info(
+                    "Removed %s processed queue markers past retention",
+                    processed_messages_deleted,
+                )
             expired_risk = await asyncio.to_thread(database.cleanup_entity_risk_states)
             if expired_risk:
                 logger.info("Removed %s expired entity risk records", expired_risk)
@@ -392,7 +404,7 @@ async def lifespan(_app: FastAPI):
     worker_stop = threading.Event()
     worker_thread = None
     maintenance_thread = None
-    if REDIS_EVENT_QUEUE_ENABLED:
+    if REDIS_EVENT_QUEUE_ENABLED and EVENT_QUEUE_WORKER_ENABLED:
         if not ping_redis():
             logger.error("Redis queue is enabled but Redis is unavailable; worker not started")
         else:
@@ -425,14 +437,25 @@ async def lifespan(_app: FastAPI):
                 await task
 
 
-app = FastAPI(title="MATEKK CYBERCORE API", lifespan=lifespan)
+app = FastAPI(
+    title="MATEKK CYBERCORE API",
+    lifespan=lifespan,
+    docs_url="/docs" if DETECTION_ENVIRONMENT == "dev" else None,
+    redoc_url="/redoc" if DETECTION_ENVIRONMENT == "dev" else None,
+    openapi_url="/openapi.json" if DETECTION_ENVIRONMENT == "dev" else None,
+)
 if CORS_ALLOW_ORIGINS:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(CORS_ALLOW_ORIGINS),
         allow_credentials=False,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "X-API-Key",
+            "X-Request-ID",
+        ],
         expose_headers=["Content-Disposition", "X-Request-ID"],
         max_age=600,
     )
@@ -441,6 +464,26 @@ app.include_router(ui_foundation_router, prefix="/api")
 app.include_router(admin_router, prefix="/api")
 configure_json_logging()
 configure_optional_observability(app)
+
+
+@app.middleware("http")
+async def decode_gzip_request(request: Request, call_next):
+    if request.headers.get("content-encoding", "").casefold() != "gzip":
+        return await call_next(request)
+    try:
+        decompressed = gzip.decompress(await request.body())
+    except (gzip.BadGzipFile, EOFError, zlib.error):
+        return JSONResponse(
+            status_code=400,
+            content={"detail": "Invalid gzip request body"},
+        )
+    request._body = decompressed
+    request.scope["headers"] = [
+        (name, value)
+        for name, value in request.scope["headers"]
+        if name.lower() not in {b"content-encoding", b"content-length"}
+    ] + [(b"content-length", str(len(decompressed)).encode("ascii"))]
+    return await call_next(request)
 
 
 @app.middleware("http")

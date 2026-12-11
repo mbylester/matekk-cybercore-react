@@ -229,15 +229,43 @@ docker compose up -d
 This starts PostgreSQL, Redis, OpenSearch and SeaweedFS with development-only
 credentials. The backend uses the PostgreSQL database selected by `DATABASE_URL`;
 Redis Streams are used when `REDIS_EVENT_QUEUE_ENABLED=true`. OpenSearch remains
-unwired. The Compose Redis service has no authentication, but it now persists
-append-only data in the `redisdata` volume at `/data`; this improves local
-restart recovery without making it a production queue. Do not expose it to an
-untrusted network or reuse the sample credentials in a deployment.
+unwired. Compose Redis uses the `REDIS_PASSWORD` ACL credential, disables the
+default user, and restricts access to the application key prefix and required
+read/write/stream commands. It persists append-only data in the `redisdata`
+volume at `/data` and is published only on loopback. Keep the password in the
+ignored root `.env`; do not expose Redis to an untrusted network.
+
+Event ingestion is processed by a separate `event-worker` service so API
+requests do not share its process/GIL. The default uses one worker. To run four
+host-sharded workers, set `EVENT_QUEUE_SHARD_COUNT=4` in the root `.env` and
+start with `--profile event-shards`; keep exactly one replica per shard. Drain
+the default `matekk:events` stream before changing the shard count. Hostnames
+are routed consistently so a host's events share one worker's in-memory
+correlation state. Queue payloads larger than 1 KiB are zlib-compressed when
+that reduces their stored size; workers transparently decode them, and
+uncompressed legacy messages remain readable.
 
 To start the optional local Keycloak identity provider, follow
 [Keycloak local setup](docs/KEYCLOAK_LOCAL_SETUP.md). It is isolated behind the
 `identity` Compose profile. The frontend uses OIDC/PKCE and FastAPI validates
 Keycloak RS256 tokens and analyst/admin roles when this profile is configured.
+
+To run the Linux Fluent Bit container on Windows Docker Desktop, use the
+Windows override so it does not try to bind-mount Linux host journal and audit
+paths:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.windows.yml --profile identity --profile collector up --build -d
+```
+
+This container can read mounted files under `collector\data`, but Windows
+Event Logs are not exposed through Linux mounts. For Windows host telemetry,
+install and run the Windows collector as described in the
+[Windows Fluent Bit setup guide](docs/WINDOWS_SYSMON_FLUENT_BIT_SETUP.md).
+The shared delivery config keeps TLS off for the loopback-only local stack.
+For remote agents, use an HTTPS API endpoint, set `SIEM_TLS=on` in the
+collector environment, and keep `SIEM_TLS_VERIFY=on` so the server certificate
+is validated.
 
 ### Production build
 

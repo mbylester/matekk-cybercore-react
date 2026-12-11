@@ -46,8 +46,7 @@ from .reports import router as reports_router
 from ...queue.redis_stream import (
     EventQueue,
     REDIS_EVENT_QUEUE_ENABLED,
-    get_event_queue,
-    ping_redis,
+    get_event_queue_for_host,
 )
 
 router = APIRouter(prefix="/api")
@@ -59,7 +58,7 @@ router.include_router(operations_router)
 router.include_router(evidence_router)
 router.include_router(reports_router)
 
-FLUENT_BIT_MAX_RECORDS = 5000
+FLUENT_BIT_MAX_RECORDS = 20000
 INGESTION_BATCH_SIZE = 500
 QUEUE_FULL_THRESHOLD_MULTIPLIER = 4
 FLUENT_BIT_REJECTION_LOG_INTERVAL_SECONDS = 60
@@ -135,8 +134,24 @@ def _require_suppression_admin(
 
 
 def _event_queue_is_full(queue: EventQueue) -> bool:
-    queue.stream.safe_trim(maxlen=queue.maxlen)
+    memory = queue.client.info("memory")
+    used_memory = int(memory.get("used_memory", 0) or 0)
+    max_memory = int(memory.get("maxmemory", 0) or 0)
+    if max_memory and used_memory >= max_memory * 0.8:
+        return True
     return queue.length() >= queue.maxlen * QUEUE_FULL_THRESHOLD_MULTIPLIER
+
+
+def _ensure_event_queue_capacity(queue: EventQueue) -> None:
+    try:
+        is_full = _event_queue_is_full(queue)
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("Redis event-queue capacity check failed")
+        raise HTTPException(
+            status_code=503, detail="Redis queue is unavailable"
+        ) from exc
+    if is_full:
+        raise HTTPException(status_code=503, detail="Redis queue is full")
 
 
 @router.post("/events", dependencies=[Depends(require_key)])
@@ -148,18 +163,13 @@ def ingest(batch: Batch):
         record_ingest(len(batch.events))
         return {"received": len(batch.events), "alerts": alerts}
 
-    queue = get_event_queue()
-    if not ping_redis(queue.client):
-        raise HTTPException(status_code=503, detail="Redis queue is unavailable")
-    if _event_queue_is_full(queue):
-        raise HTTPException(status_code=503, detail="Redis queue is full")
+    queue = get_event_queue_for_host(batch.hostname)
+    _ensure_event_queue_capacity(queue)
 
     message_id = None
     last_error = None
     for _ in range(3):
         try:
-            if not ping_redis(queue.client):
-                continue
             message_id = queue.publish(
                 batch.model_dump(mode="json"),
                 agent_id=batch.agent_id,
@@ -214,14 +224,8 @@ def ingest_fluent_bit(
 
     _record_fluent_bit_rejections(rejected)
     if rejected and not events:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "code": "all_records_rejected",
-                "accepted": 0,
-                "rejected": rejected,
-            },
-        )
+        record_ingest(0)
+        return {"received": 0, "accepted": 0, "rejected": rejected, "alerts": 0}
     if not events:
         return {"received": 0, "accepted": 0, "rejected": 0, "alerts": 0}
 
@@ -261,15 +265,6 @@ def ingest_fluent_bit(
         accepted = len(accepted_events)
         _record_fluent_bit_rejections(len(rejected_indices))
         record_ingest(accepted)
-        if not accepted and rejected:
-            raise HTTPException(
-                status_code=422,
-                detail={
-                    "code": "all_records_rejected",
-                    "accepted": 0,
-                    "rejected": rejected,
-                },
-            )
         return {
             "received": accepted,
             "accepted": accepted,
@@ -277,11 +272,8 @@ def ingest_fluent_bit(
             "alerts": alerts,
         }
 
-    queue = get_event_queue()
-    if not ping_redis(queue.client):
-        raise HTTPException(status_code=503, detail="Redis queue is unavailable")
-    if _event_queue_is_full(queue):
-        raise HTTPException(status_code=503, detail="Redis queue is full")
+    queue = get_event_queue_for_host(hostname)
+    _ensure_event_queue_capacity(queue)
 
     # Publish in bounded chunks instead of one giant stream entry. A single
     # 5,000-event message produced multi-megabyte entries that made health
@@ -293,8 +285,6 @@ def ingest_fluent_bit(
         message_id = None
         for _ in range(3):
             try:
-                if not ping_redis(queue.client):
-                    continue
                 message_id = queue.publish(
                     {
                         "agent_id": agent_id,

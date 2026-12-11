@@ -48,6 +48,7 @@ if DETECTION_ENVIRONMENT not in DETECTION_ENVIRONMENTS:
     raise ValueError(
         "DETECTION_ENVIRONMENT must be one of: dev, test, prod"
     )
+API_BIND_ADDRESS = os.getenv("API_BIND_ADDRESS", "127.0.0.1").strip()
 OIDC_ISSUER_URL = os.getenv("OIDC_ISSUER_URL", "").rstrip("/")
 OIDC_AUDIENCE = os.getenv("OIDC_AUDIENCE", "")
 OIDC_JWKS_URL = os.getenv("OIDC_JWKS_URL", "").strip().rstrip("/")
@@ -84,6 +85,8 @@ CORS_ALLOW_ORIGINS = tuple(
 DEMO_AUTH = _env_bool("DEMO_AUTH", False)
 if DEMO_AUTH and DETECTION_ENVIRONMENT == "prod":
     raise ValueError("DEMO_AUTH cannot be enabled when DETECTION_ENVIRONMENT=prod")
+if DEMO_AUTH and API_BIND_ADDRESS not in {"127.0.0.1", "localhost", "::1"}:
+    raise ValueError("DEMO_AUTH is only allowed on a loopback API bind address")
 DEMO_AUTH_USERNAME = os.getenv("DEMO_AUTH_USERNAME", "demo-user").strip() or "demo-user"
 DEMO_AUTH_ROLES = tuple(
     role.strip().lower()

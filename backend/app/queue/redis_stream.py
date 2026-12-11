@@ -34,8 +34,11 @@ and request handlers alike.
 from __future__ import annotations
 
 import json
+import hashlib
 import logging
 import os
+import base64
+import zlib
 import time
 import socket
 import threading
@@ -45,6 +48,8 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
 logger = logging.getLogger(__name__)
+_COMPRESSED_PAYLOAD_PREFIX = "__MATEKK_ZLIB1__:"
+_PAYLOAD_COMPRESSION_THRESHOLD = 1024
 
 try:  # pragma: no cover - import guard for optional dependency
     import redis
@@ -102,6 +107,15 @@ WORKER_HEARTBEAT_REFRESH_INTERVAL_SECONDS = 15
 REDIS_EVENT_QUEUE_ENABLED = os.getenv(
     "REDIS_EVENT_QUEUE_ENABLED", "false"
 ).strip().lower() in {"1", "true", "yes", "on"}
+EVENT_QUEUE_WORKER_ENABLED = os.getenv(
+    "EVENT_QUEUE_WORKER_ENABLED", "true"
+).strip().lower() in {"1", "true", "yes", "on"}
+EVENT_QUEUE_SHARD_COUNT = int(os.getenv("EVENT_QUEUE_SHARD_COUNT", "1"))
+EVENT_QUEUE_SHARD_INDEX = int(os.getenv("EVENT_QUEUE_SHARD_INDEX", "0"))
+if EVENT_QUEUE_SHARD_COUNT < 1:
+    raise ValueError("EVENT_QUEUE_SHARD_COUNT must be at least 1")
+if not 0 <= EVENT_QUEUE_SHARD_INDEX < EVENT_QUEUE_SHARD_COUNT:
+    raise ValueError("EVENT_QUEUE_SHARD_INDEX must be within the configured shard count")
 
 # Logical queue name -> concrete Redis stream key. Add entries here as new
 # backend queues are introduced.
@@ -146,9 +160,9 @@ def _redis_tls_kwargs(url: str) -> dict[str, Any]:
             kwargs["ssl_keyfile"] = DEFAULT_REDIS_KEYFILE
     if DEFAULT_REDIS_MAX_CONNECTIONS:
         kwargs["max_connections"] = DEFAULT_REDIS_MAX_CONNECTIONS
-    kwargs.setdefault("socket_connect_timeout", 10)
-    kwargs.setdefault("socket_timeout", 10)
-    kwargs.setdefault("retry_on_timeout", True)
+    kwargs.setdefault("socket_connect_timeout", 2)
+    kwargs.setdefault("socket_timeout", 2)
+    kwargs.setdefault("retry_on_timeout", False)
     return kwargs
 
 
@@ -227,17 +241,26 @@ def queue_status(client: Any = None) -> dict[str, Any]:
         return status
 
     try:
-        stream = RedisStream(STREAMS["events"], client=client)
-        # XLEN is cheap; XINFO STREAM returns the first/last entries, which can
-        # be multiple megabytes for batched ingestion and stalls health checks.
-        status["events_queue_length"] = stream.length()
+        shard_names = event_queue_stream_names()
+        status["events_queue_length"] = sum(
+            RedisStream(name, client=client).length() for name in shard_names
+        )
     except Exception as exc:  # noqa: BLE001
         status["events_queue_error"] = str(exc)
 
     try:
-        heartbeat = client.get(f"{STREAM_PREFIX}:worker:heartbeat")
-        status["worker_heartbeat"] = heartbeat
-        status["worker_alive"] = heartbeat is not None
+        heartbeat_keys = (
+            [f"{STREAM_PREFIX}:worker:heartbeat"]
+            if EVENT_QUEUE_SHARD_COUNT == 1
+            else [
+                f"{STREAM_PREFIX}:worker:heartbeat:{index}"
+                for index in range(EVENT_QUEUE_SHARD_COUNT)
+            ]
+        )
+        heartbeats = [client.get(key) for key in heartbeat_keys]
+        status["worker_heartbeats"] = heartbeats
+        status["worker_heartbeat"] = heartbeats[0] if len(heartbeats) == 1 else None
+        status["worker_alive"] = all(heartbeat is not None for heartbeat in heartbeats)
     except Exception as exc:  # noqa: BLE001
         status["worker_heartbeat_error"] = str(exc)
     return status
@@ -310,10 +333,29 @@ def _serialize_payload(payload: Any) -> str:
         # Keep strings as-is when they are already JSON, otherwise encode.
         try:
             json.loads(payload)
-            return payload
+            serialized = payload
         except (json.JSONDecodeError, ValueError):
-            return json.dumps(payload, ensure_ascii=False)
-    return json.dumps(payload, default=str, ensure_ascii=False)
+            serialized = json.dumps(payload, ensure_ascii=False)
+    else:
+        serialized = json.dumps(payload, default=str, ensure_ascii=False)
+
+    encoded = serialized.encode("utf-8")
+    if len(encoded) < _PAYLOAD_COMPRESSION_THRESHOLD:
+        return serialized
+    compressed = base64.b64encode(zlib.compress(encoded)).decode("ascii")
+    result = f"{_COMPRESSED_PAYLOAD_PREFIX}{compressed}"
+    return result if len(result) < len(serialized) else serialized
+
+
+def _deserialize_payload(payload: Any) -> Any:
+    if not isinstance(payload, str) or not payload.startswith(_COMPRESSED_PAYLOAD_PREFIX):
+        return payload
+    compressed = base64.b64decode(
+        payload[len(_COMPRESSED_PAYLOAD_PREFIX):],
+        validate=True,
+    )
+    serialized = zlib.decompress(compressed).decode("utf-8")
+    return json.loads(serialized)
 
 
 # ---------------------------------------------------------------------------
@@ -342,7 +384,8 @@ class StreamMessage(dict):
         if not self.data:
             self.data = _parse_fields(self.fields)
         if self.payload is None and "payload" in self.data:
-            self.payload = self.data.get("payload")
+            self.payload = self.data["payload"]
+        self.payload = _deserialize_payload(self.payload)
         # Keep dict view in sync.
         dict.__init__(
             self,
@@ -902,10 +945,25 @@ class RedisStreamQueue:
         if reason is not None:
             fields["dead_letter_reason"] = _to_redis_value(reason)
         fields["dead_lettered_at"] = datetime.now(timezone.utc).isoformat()
-        dlq_id = self.dlq_stream.add(fields)
+        dlq_id = self.dlq_stream.add(
+            fields,
+            maxlen=max(getattr(self, "maxlen", 10000), 10000),
+            approximate=True,
+            trim=True,
+        )
         if group or self.group:
             self.stream.ack(group or self.group, message.id)
         return dlq_id
+
+    def retry_is_ready(self, message: StreamMessage) -> bool:
+        retry_key = f"{message.stream or self.name}:retry-at:{message.id}"
+        retry_at = self.client.get(retry_key)
+        if retry_at is None:
+            return True
+        if float(retry_at) > time.time():
+            return False
+        self.client.delete(retry_key)
+        return True
 
     def handle_failure(
         self,
@@ -923,14 +981,41 @@ class RedisStreamQueue:
         max_attempts = max_attempts if max_attempts is not None else self.max_retries
         fields = dict(message.fields or {})
         attempts = int(fields.get("attempts", 0) or 0)
+        error_name = type(error).__name__.casefold()
+        error_text = str(error).casefold()
+        transient = (
+            "timeout" in error_name
+            or "connection" in error_name
+            or "operational" in error_name
+            or "timeout" in error_text
+            or "connection" in error_text
+            or "temporar" in error_text
+            or "lock" in error_text
+        )
 
         if attempts < max_attempts:
             fields["attempts"] = str(attempts + 1)
             fields["last_error"] = _to_redis_value(error)
             fields["retried_at"] = datetime.now(timezone.utc).isoformat()
-            self.stream.add(fields, id="*")
-            if group is not None:
-                self.stream.ack(group, message.id)
+            if transient:
+                # Keep the original pending entry until XAUTOCLAIM recovers it
+                # after an exponentially increasing retry delay.
+                retry_key = f"{message.stream or self.name}:attempts:{message.id}"
+                retry_count = int(self.client.incr(retry_key))
+                self.client.expire(retry_key, 3600)
+                if retry_count >= max_attempts:
+                    self.move_to_dlq(message, reason=error, group=group)
+                    return "dead_lettered"
+                delay_seconds = min(60 * (2 ** (retry_count - 1)), 900)
+                self.client.set(
+                    f"{message.stream or self.name}:retry-at:{message.id}",
+                    str(time.time() + delay_seconds),
+                    ex=3600,
+                )
+            else:
+                self.stream.add(fields, id="*")
+                if group is not None:
+                    self.stream.ack(group, message.id)
             return "retried"
 
         self.move_to_dlq(message, reason=error, group=group)
@@ -1285,7 +1370,12 @@ class AsyncRedisStreamQueue:
         if reason is not None:
             fields["dead_letter_reason"] = _to_redis_value(reason)
         fields["dead_lettered_at"] = datetime.now(timezone.utc).isoformat()
-        dlq_id = await self.dlq_stream.add(fields)
+        dlq_id = await self.dlq_stream.add(
+            fields,
+            maxlen=max(getattr(self, "maxlen", 10000), 10000),
+            approximate=True,
+            trim=True,
+        )
         grp = group or self.group
         if grp is not None:
             await self.stream.ack(grp, message.id)
@@ -1514,6 +1604,52 @@ def get_event_queue(client: Any = None, **kwargs: Any) -> EventQueue:
     return EventQueue(client=client, **kwargs)
 
 
+def event_queue_shard_index(hostname: str, shard_count: int | None = None) -> int:
+    count = EVENT_QUEUE_SHARD_COUNT if shard_count is None else shard_count
+    if count < 1:
+        raise ValueError("shard_count must be at least 1")
+    digest = hashlib.sha256(hostname.strip().casefold().encode("utf-8")).digest()
+    return int.from_bytes(digest[:8], "big") % count
+
+
+def event_queue_stream_names(shard_count: int | None = None) -> list[str]:
+    count = EVENT_QUEUE_SHARD_COUNT if shard_count is None else shard_count
+    if count < 1:
+        raise ValueError("shard_count must be at least 1")
+    if count == 1:
+        return [STREAMS["events"]]
+    return [f"{STREAM_PREFIX}:events:shard:{index}" for index in range(count)]
+
+
+def get_event_queue_for_host(hostname: str, client: Any = None) -> EventQueue:
+    if EVENT_QUEUE_SHARD_COUNT == 1:
+        return get_event_queue(client=client)
+    index = event_queue_shard_index(hostname)
+    return EventQueue(
+        client=client,
+        name=f"{STREAM_PREFIX}:events:shard:{index}",
+    )
+
+
+def get_event_queue_for_shard(
+    index: int,
+    client: Any = None,
+    *,
+    shard_count: int | None = None,
+    **kwargs: Any,
+) -> EventQueue:
+    count = EVENT_QUEUE_SHARD_COUNT if shard_count is None else shard_count
+    if not 0 <= index < count:
+        raise ValueError("shard index must be within the configured shard count")
+    if count == 1:
+        return get_event_queue(client=client, **kwargs)
+    return EventQueue(
+        client=client,
+        name=f"{STREAM_PREFIX}:events:shard:{index}",
+        **kwargs,
+    )
+
+
 def process_event_batch(
     payload: Mapping[str, Any] | StreamMessage,
     *,
@@ -1687,6 +1823,8 @@ def run_event_queue_worker(
     client: Any = None,
     group: str | None = None,
     consumer: str | None = None,
+    shard_index: int | None = None,
+    shard_count: int | None = None,
     count: int = 10,
     block_ms: int = DEFAULT_BLOCK_MS,
     max_messages: int | None = None,
@@ -1698,14 +1836,30 @@ def run_event_queue_worker(
     """
     import threading
 
-    queue = get_event_queue(client=client, group=group, consumer=consumer)
+    configured_shard_count = (
+        EVENT_QUEUE_SHARD_COUNT if shard_count is None else shard_count
+    )
+    configured_shard_index = (
+        EVENT_QUEUE_SHARD_INDEX if shard_index is None else shard_index
+    )
+    queue = get_event_queue_for_shard(
+        configured_shard_index,
+        client=client,
+        shard_count=configured_shard_count,
+        group=group,
+        consumer=consumer,
+    )
     grp = group or queue.group
     cons = consumer or queue.consumer
     queue.ensure_group(grp, start_id="0")
     # Clear any acknowledged backlog left over from a previous process.
     queue.stream.safe_trim(group=grp)
     processed = 0
-    heartbeat_key = f"{STREAM_PREFIX}:worker:heartbeat"
+    heartbeat_key = (
+        f"{STREAM_PREFIX}:worker:heartbeat"
+        if configured_shard_count == 1
+        else f"{STREAM_PREFIX}:worker:heartbeat:{configured_shard_index}"
+    )
     heartbeat_stop = threading.Event()
 
     def refresh_heartbeat() -> None:
@@ -1733,7 +1887,8 @@ def run_event_queue_worker(
     )
     heartbeat_thread.start()
     recovery_start_id = "0-0"
-    min_idle_time = max(block_ms, 1000)
+    min_idle_time = max(block_ms, 60000)
+    last_trim_at = time.monotonic()
 
     try:
         while True:
@@ -1752,6 +1907,8 @@ def run_event_queue_worker(
                     start_id=recovery_start_id,
                 )
                 for message in recovered:
+                    if not queue.retry_is_ready(message):
+                        continue
                     try:
                         process_event_batch(message)
                         queue.ack(grp, message.id)
@@ -1766,8 +1923,16 @@ def run_event_queue_worker(
                     processed += 1
                     if max_messages is not None and processed >= max_messages:
                         break
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(
+                    "Redis pending recovery failed (%s): %s",
+                    type(exc).__name__,
+                    exc,
+                )
+
+            if time.monotonic() - last_trim_at >= 30:
+                queue.stream.safe_trim(group=grp)
+                last_trim_at = time.monotonic()
 
             if max_messages is not None and processed >= max_messages:
                 break
@@ -1842,6 +2007,9 @@ __all__ = [
     "DEFAULT_MAXLEN",
     "DEFAULT_BLOCK_MS",
     "DEFAULT_MAX_RETRIES",
+    "EVENT_QUEUE_SHARD_COUNT",
+    "EVENT_QUEUE_SHARD_INDEX",
+    "EVENT_QUEUE_WORKER_ENABLED",
     "StreamMessage",
     "RedisStream",
     "RedisStreamQueue",
@@ -1882,6 +2050,10 @@ __all__ = [
     "consume_messages",
     "EventQueue",
     "get_event_queue",
+    "get_event_queue_for_host",
+    "get_event_queue_for_shard",
+    "event_queue_shard_index",
+    "event_queue_stream_names",
     "process_event_batch",
     "run_event_queue_worker",
 ]

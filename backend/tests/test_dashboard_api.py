@@ -3352,10 +3352,14 @@ def test_ingested_detection_alert_is_saved_and_listed(supabase_test_database, mo
     )
 
     redis_client = fakeredis.FakeRedis(decode_responses=True)
+    monkeypatch.setattr(
+        redis_client,
+        "info",
+        lambda *_args: {"used_memory": 0, "maxmemory": 0},
+    )
     queue = EventQueue(client=redis_client, group=DEFAULT_CONSUMER_GROUP)
     monkeypatch.setattr(routes, "REDIS_EVENT_QUEUE_ENABLED", True)
-    monkeypatch.setattr(routes, "get_event_queue", lambda: queue)
-    monkeypatch.setattr(routes, "ping_redis", lambda client: bool(client.ping()))
+    monkeypatch.setattr(routes, "get_event_queue_for_host", lambda _hostname: queue)
     response = client.post(
         "/api/events",
         headers={"X-API-Key": "test-api-key"},

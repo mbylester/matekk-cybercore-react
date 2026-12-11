@@ -1,3 +1,4 @@
+import gzip
 import importlib
 import logging
 from datetime import datetime, timezone
@@ -422,8 +423,12 @@ def test_event_ingestion_accepts_detection_events(monkeypatch):
 
 
 def test_event_ingestion_enqueues_when_redis_queue_is_enabled(monkeypatch):
+    class ClientStub:
+        def info(self, *_args):
+            return {"used_memory": 0, "maxmemory": 0}
+
     class QueueStub:
-        client = object()
+        client = ClientStub()
         maxlen = 1000
 
         def __init__(self):
@@ -448,8 +453,7 @@ def test_event_ingestion_enqueues_when_redis_queue_is_enabled(monkeypatch):
     queue = QueueStub()
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
     monkeypatch.setattr(routes, "REDIS_EVENT_QUEUE_ENABLED", True)
-    monkeypatch.setattr(routes, "get_event_queue", lambda: queue)
-    monkeypatch.setattr(routes, "ping_redis", lambda _client: True)
+    monkeypatch.setattr(routes, "get_event_queue_for_host", lambda _hostname: queue)
 
     response = client.post(
         "/api/events",
@@ -475,17 +479,25 @@ def test_event_ingestion_enqueues_when_redis_queue_is_enabled(monkeypatch):
 
 
 def test_fluent_bit_ingestion_returns_unavailable_when_redis_is_down(monkeypatch):
+    class ClientStub:
+        def info(self, *_args):
+            return {"used_memory": 0, "maxmemory": 0}
+
     class QueueStub:
-        client = object()
+        client = ClientStub()
         maxlen = 1000
 
         def length(self):
             return 0
 
+        def publish(self, *_args, **_kwargs):
+            raise RuntimeError("Redis connection failed")
+
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
     monkeypatch.setattr(routes, "REDIS_EVENT_QUEUE_ENABLED", True)
-    monkeypatch.setattr(routes, "get_event_queue", lambda: QueueStub())
-    monkeypatch.setattr(routes, "ping_redis", lambda _client: False)
+    monkeypatch.setattr(
+        routes, "get_event_queue_for_host", lambda _hostname: QueueStub()
+    )
 
     response = client.post(
         "/api/events/fluent-bit",
@@ -498,12 +510,16 @@ def test_fluent_bit_ingestion_returns_unavailable_when_redis_is_down(monkeypatch
     )
 
     assert response.status_code == 503
-    assert response.json()["error"] == "Redis queue is unavailable"
+    assert response.json()["error"] == "Redis queue write failed"
 
 
 def test_fluent_bit_ingestion_enqueues_normalized_events(monkeypatch):
+    class ClientStub:
+        def info(self, *_args):
+            return {"used_memory": 0, "maxmemory": 0}
+
     class QueueStub:
-        client = object()
+        client = ClientStub()
         maxlen = 1000
 
         def __init__(self):
@@ -529,8 +545,7 @@ def test_fluent_bit_ingestion_enqueues_normalized_events(monkeypatch):
     ingested_counts = []
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
     monkeypatch.setattr(routes, "REDIS_EVENT_QUEUE_ENABLED", True)
-    monkeypatch.setattr(routes, "get_event_queue", lambda: queue)
-    monkeypatch.setattr(routes, "ping_redis", lambda _client: True)
+    monkeypatch.setattr(routes, "get_event_queue_for_host", lambda _hostname: queue)
     monkeypatch.setattr(routes, "record_ingest", ingested_counts.append)
 
     response = client.post(
@@ -553,24 +568,18 @@ def test_fluent_bit_ingestion_enqueues_normalized_events(monkeypatch):
     assert ingested_counts == [1]
 
 
-def test_fluent_bit_ingestion_trims_processed_history_before_capacity_check(monkeypatch):
+def test_fluent_bit_ingestion_applies_redis_memory_backpressure(monkeypatch):
+    class ClientStub:
+        def info(self, *_args):
+            return {"used_memory": 90, "maxmemory": 100}
+
     class QueueStub:
-        client = object()
+        client = ClientStub()
         maxlen = 1000
 
         def __init__(self):
-            self.current_length = 4000
-            self.trim_called = False
+            self.current_length = 0
             self.published = []
-            self.stream = self.StreamStub(self)
-
-        class StreamStub:
-            def __init__(self, queue):
-                self.queue = queue
-
-            def safe_trim(self, **_kwargs):
-                self.queue.trim_called = True
-                self.queue.current_length = 0
 
         def length(self):
             return self.current_length
@@ -582,8 +591,7 @@ def test_fluent_bit_ingestion_trims_processed_history_before_capacity_check(monk
     queue = QueueStub()
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
     monkeypatch.setattr(routes, "REDIS_EVENT_QUEUE_ENABLED", True)
-    monkeypatch.setattr(routes, "get_event_queue", lambda: queue)
-    monkeypatch.setattr(routes, "ping_redis", lambda _client: True)
+    monkeypatch.setattr(routes, "get_event_queue_for_host", lambda _hostname: queue)
 
     response = client.post(
         "/api/events/fluent-bit",
@@ -595,9 +603,9 @@ def test_fluent_bit_ingestion_trims_processed_history_before_capacity_check(monk
         json=[{"message": "queued after trim", "timestamp": 1_800_000_000}],
     )
 
-    assert response.status_code == 200
-    assert queue.trim_called
-    assert len(queue.published) == 1
+    assert response.status_code == 503
+    assert response.json()["error"] == "Redis queue is full"
+    assert queue.published == []
 
 
 def test_fluent_bit_ingestion_normalizes_all_event_types(monkeypatch):
@@ -1404,9 +1412,10 @@ def test_fluent_bit_ingestion_rejects_invalid_event(monkeypatch):
         json=[{"source": "unknown", "message": sensitive_event_text}],
     )
 
-    assert response.status_code == 422
+    assert response.status_code == 200
     assert sensitive_event_text not in response.text
-    assert len(response.content) < 4096
+    assert response.json()["accepted"] == 0
+    assert response.json()["rejected"] == 1
 
 
 def test_fluent_bit_ingestion_keeps_valid_records_and_counts_bad_records(
@@ -1490,12 +1499,30 @@ def test_fluent_bit_ingestion_rejects_database_unsafe_text_per_record(
             json=[{"message": bad_message}],
         )
 
-    assert response.status_code == 422
-    assert response.json()["error"]["code"] == "all_records_rejected"
-    assert response.json()["error"]["accepted"] == 0
-    assert response.json()["error"]["rejected"] == 1
+    assert response.status_code == 200
+    assert response.json()["accepted"] == 0
+    assert response.json()["rejected"] == 1
     assert saved == []
     assert bad_message not in response.text
+
+
+def test_fluent_bit_ingestion_accepts_gzip_request_body(monkeypatch):
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+
+    response = client.post(
+        "/api/events/fluent-bit",
+        headers={
+            "X-API-Key": "test-api-key",
+            "agent-id": "gzip-check",
+            "hostname": "gzip-check",
+            "Content-Encoding": "gzip",
+            "Content-Type": "application/json",
+        },
+        content=gzip.compress(b"[]"),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["accepted"] == 0
 
 
 def test_fluent_bit_rejection_warning_is_rate_limited(monkeypatch, caplog):

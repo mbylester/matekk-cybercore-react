@@ -33,10 +33,12 @@ test("critical unacknowledged and open alert selectors filter by current status"
 test("duplicate grouping uses title, attacker and source and keeps newest event first", () => {
   const grouped = groupDuplicateAlerts([
     { id: "1", title: "Repeated", attacker: "10.0.0.1", source: "Syslog", time: "2026-10-10T00:00:00Z" },
-    { id: "2", title: "Repeated", attacker: "10.0.0.1", source: "Syslog", time: "2026-10-11T00:00:00Z" },
-    { id: "3", title: "Repeated", attacker: "10.0.0.2", source: "Syslog", time: "2026-10-12T00:00:00Z" }
+    { id: "2", title: "Repeated", attacker: "10.0.0.1", source: "Syslog", time: "2026-10-10T00:01:00Z" },
+    { id: "3", title: "Repeated", attacker: "10.0.0.2", source: "Syslog", time: "2026-10-10T00:02:00Z" }
   ]);
   assert.equal(grouped.length, 2);
-  assert.equal(grouped[0].events.length, 2);
-  assert.equal(grouped[0].alert.id, "2");
+  const repeatedGroup = grouped.find(group => group.events.length === 2);
+  assert.ok(repeatedGroup);
+  assert.equal(repeatedGroup.alert.id, "2");
+  assert.equal(repeatedGroup.events[0].id, "2");
 });

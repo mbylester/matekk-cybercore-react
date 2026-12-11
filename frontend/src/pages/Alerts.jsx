@@ -28,6 +28,7 @@ import RadarIcon from "@mui/icons-material/RadarOutlined";
 import Layout from "../components/Layout.jsx";
 import AlertsTable from "../components/AlertsTable.jsx";
 import AlertDetailDrawer from "../components/AlertDetailDrawer.jsx";
+import ReportExportButton from "../components/ReportExportButton.jsx";
 import CaseAssigneeField from "../components/CaseAssigneeField.jsx";
 import { api, detectionAgentApi } from "../api/client.js";
 import { getIdentity } from "../auth/keycloak.js";
@@ -493,9 +494,9 @@ export default function Alerts({ onOpenPalette }) {
 
     let active = true;
     alertDetailLoad.current.pending = true;
-    api.alertDetails(id)
+    detectionAgentApi.alert(id)
       .then(alert => {
-        if (active) setSelected(alert);
+        if (active) setSelected(toAlert(alert));
       })
       .catch(err => {
         if (active && alertDetailLoad.current.id === id) {
@@ -802,6 +803,19 @@ export default function Alerts({ onOpenPalette }) {
       topRight={(
         <Stack direction="row" gap={0.8} alignItems="center">
           <Button size="small" onClick={() => load()} startIcon={<RefreshIcon />} disabled={loading}>Refresh</Button>
+          <ReportExportButton
+            reportType="alerts"
+            filename={`cybercore-alerts-${new Date().toISOString().slice(0, 10)}.pdf`}
+            label="PDF report"
+            options={{
+              title: "CyberCore alerts report",
+              filters: {
+                limit: 100,
+                status: statusFilter === "all" ? undefined : statusFilter,
+                include_synthetic: includeSynthetic
+              }
+            }}
+          />
           <Button size="small" variant="outlined" startIcon={<DownloadIcon />} onClick={exportCsv} disabled={!shown.length}>Export</Button>
         </Stack>
       )}

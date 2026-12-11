@@ -1812,6 +1812,9 @@ def get_source_health_events(
         normalized_event_id = normalized.get("event_id")
         if normalized_event_id is None:
             normalized_event_id = fields.get("EventID")
+        resolved_event_id = (
+            event_id if event_id is not None else normalized_event_id
+        )
         events.append({
             "received_at": received_at,
             "source_type": source_type,
@@ -1822,7 +1825,7 @@ def get_source_health_events(
                 "channel": normalized.get("channel")
                 if normalized.get("channel") is not None
                 else fields.get("Channel"),
-                "event_id": event_id if event_id is not None else normalized_event_id,
+                "event_id": resolved_event_id,
                 "log": normalized.get("log"),
             },
         })

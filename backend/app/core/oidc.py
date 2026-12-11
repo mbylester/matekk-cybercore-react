@@ -49,7 +49,7 @@ def _dev_claims() -> dict[str, Any]:
 
 
 def _demo_auth_enabled() -> bool:
-    return bool(DEMO_AUTH) or not OIDC_ISSUER_URL or not OIDC_AUDIENCE
+    return bool(DEMO_AUTH)
 
 
 def verify_access_token(token: str) -> dict[str, Any]:

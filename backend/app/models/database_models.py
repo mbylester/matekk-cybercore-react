@@ -573,6 +573,25 @@ class CaseSlaNotification(Base):
     )
 
 
+class SavedSearchNotification(Base):
+    __tablename__ = "saved_search_notifications"
+    __table_args__ = (
+        Index("ix_saved_search_notifications_owner_created", "owner_sub", "created_at"),
+        Index("ix_saved_search_notifications_owner_read", "owner_sub", "read_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    owner_sub: Mapped[str] = mapped_column(String(255), nullable=False)
+    saved_search_id: Mapped[str] = mapped_column(String(32), nullable=False)
+    search_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    result_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    threshold: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"), nullable=False
+    )
+    read_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
 class CaseAccessGrant(Base):
     __tablename__ = "case_access_grants"
     __table_args__ = (
@@ -802,6 +821,60 @@ class AuditLog(Base):
     payload: Mapped[Optional[dict]] = mapped_column(JSON)
     request_id: Mapped[Optional[str]] = mapped_column(String(128))
     ip_address: Mapped[Optional[str]] = mapped_column(String(64))
+
+
+class ReportRecord(Base):
+    __tablename__ = "report_records"
+    __table_args__ = (
+        Index("ix_report_records_owner_created", "owner_sub", "created_at"),
+        Index("ix_report_records_retention", "retention_until"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_sub: Mapped[str] = mapped_column(String(255), index=True)
+    owner_username: Mapped[Optional[str]] = mapped_column(String(256))
+    report_type: Mapped[str] = mapped_column(String(64))
+    format: Mapped[str] = mapped_column(String(8))
+    title: Mapped[str] = mapped_column(String(160))
+    filters: Mapped[dict] = mapped_column(JSON, default=dict)
+    file_name: Mapped[str] = mapped_column(String(255))
+    file_path: Mapped[str] = mapped_column(String(1024))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    row_count: Mapped[int] = mapped_column(Integer)
+    truncated: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[str] = mapped_column(String(32), default="ready")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"))
+    retention_until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ReportSchedule(Base):
+    __tablename__ = "report_schedules"
+    __table_args__ = (
+        Index("ix_report_schedules_owner", "owner_sub"),
+        Index("ix_report_schedules_next_run", "next_run"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_sub: Mapped[str] = mapped_column(String(255), index=True)
+    owner_username: Mapped[Optional[str]] = mapped_column(String(256))
+    report_type: Mapped[str] = mapped_column(String(64))
+    format: Mapped[str] = mapped_column(String(8))
+    title: Mapped[str] = mapped_column(String(160))
+    filters: Mapped[dict] = mapped_column(JSON, default=dict)
+    frequency: Mapped[str] = mapped_column(String(16))
+    timezone_name: Mapped[str] = mapped_column(String(64), default="UTC")
+    run_hour: Mapped[int] = mapped_column(Integer)
+    run_minute: Mapped[int] = mapped_column(Integer, default=0)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    next_run: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    claimed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_run_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_status: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    last_error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    pause_reason: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    consecutive_failures: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"), onupdate=text("CURRENT_TIMESTAMP"))
 
 
 class ThreatIntelLookup(Base):

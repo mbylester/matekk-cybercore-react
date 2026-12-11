@@ -26,6 +26,7 @@ import CaseAlertEvidence from "../components/CaseAlertEvidence.jsx";
 import CaseAssigneeField from "../components/CaseAssigneeField.jsx";
 import CaseTasks from "../components/CaseTasks.jsx";
 import CaseDetectionEffectivenessPanel from "../components/CaseDetectionEffectivenessPanel.jsx";
+import ReportExportButton from "../components/ReportExportButton.jsx";
 import { DEFAULT_CASE_SLA_POLICY, formatCaseDuration, getCaseSla } from "../lib/caseSla.js";
 import { CASE_CLOSURE_OUTCOMES, getCaseClosureMetrics } from "../lib/caseClosureMetrics.js";
 import { getCaseDetectionFollowUp } from "../lib/caseDetectionFollowUp.js";
@@ -884,7 +885,15 @@ export default function Cases({ onOpenPalette }) {
                 <Typography sx={{ fontSize: 11, letterSpacing: "0.1em", color: colors.textFaint, fontWeight: 700, mb: 0.5 }}>CASE {selected.id}</Typography>
                 <Typography sx={{ fontSize: 17, fontWeight: 700 }}>{selected.title}</Typography>
               </Box>
-              <Button size="small" aria-label="Download evidence report" disabled={exportingReport} startIcon={exportingReport ? <CircularProgress size={15} /> : <DownloadIcon />} onClick={exportCaseReport} sx={{ flexShrink: 0 }}>{exportingReport ? "Preparing…" : "Evidence report"}</Button>
+              <Stack direction="row" gap={0.75} alignItems="center" flexWrap="wrap" justifyContent="flex-end">
+                <ReportExportButton
+                  reportType="cases"
+                  filename="cybercore-cases-report.pdf"
+                  label="Cases PDF"
+                  options={{ title: "CyberCore cases report", filters: { limit: 100 } }}
+                />
+                <Button size="small" aria-label="Download evidence report" disabled={exportingReport} startIcon={exportingReport ? <CircularProgress size={15} /> : <DownloadIcon />} onClick={exportCaseReport} sx={{ flexShrink: 0 }}>{exportingReport ? "Preparing…" : "Evidence report"}</Button>
+              </Stack>
             </Stack>
             <Stack direction="row" gap={1} sx={{ mb: 2.5 }}>
               <Chip size="small" label={selected.severity} color={severityColor(selected.severity)} sx={{ fontWeight: 700, textTransform: "capitalize" }} />

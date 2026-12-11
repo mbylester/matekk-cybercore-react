@@ -1,12 +1,18 @@
 from datetime import datetime, timedelta, timezone
+import os
+from pathlib import Path
+import subprocess
+import sys
 from types import SimpleNamespace
 
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import HTTPException
+from fastapi.testclient import TestClient
 
 from app.core import oidc
+from app.main import app
 
 
 def test_access_token_requires_valid_signature_issuer_audience_and_expiry(monkeypatch):
@@ -86,8 +92,61 @@ def test_access_token_validation_fails_closed_when_oidc_is_unconfigured(monkeypa
     monkeypatch.setattr(oidc, "OIDC_ISSUER_URL", "")
     monkeypatch.setattr(oidc, "OIDC_AUDIENCE", "")
     monkeypatch.setattr(oidc, "OIDC_JWKS_URL", "")
+    monkeypatch.setattr(oidc, "DEMO_AUTH", False)
 
     with pytest.raises(HTTPException) as error:
         oidc.verify_access_token("token")
 
     assert error.value.status_code == 503
+
+
+def test_api_rejects_demo_auth_path_when_flag_is_unset(monkeypatch):
+    monkeypatch.setattr(oidc, "DEMO_AUTH", False)
+    monkeypatch.setattr(oidc, "OIDC_ISSUER_URL", "")
+    monkeypatch.setattr(oidc, "OIDC_AUDIENCE", "")
+    previous = app.dependency_overrides.pop(oidc.require_analyst, None)
+    try:
+        response = TestClient(app).get("/api/audit")
+    finally:
+        if previous is not None:
+            app.dependency_overrides[oidc.require_analyst] = previous
+
+    assert response.status_code == 401
+    assert response.json()["error"] == "Bearer access token required"
+
+
+def test_demo_auth_cannot_start_in_production():
+    env = os.environ.copy()
+    env["DEMO_AUTH"] = "true"
+    env["DETECTION_ENVIRONMENT"] = "prod"
+    result = subprocess.run(
+        [sys.executable, "-c", "import app.core.config"],
+        cwd=Path(__file__).resolve().parents[1],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode != 0
+    assert "DEMO_AUTH cannot be enabled" in result.stderr
+
+
+def test_demo_auth_defaults_off_when_environment_variable_is_missing():
+    env = os.environ.copy()
+    env.pop("DEMO_AUTH", None)
+    env["PYTHON_DOTENV_DISABLED"] = "true"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from app.core.config import DEMO_AUTH; assert DEMO_AUTH is False",
+        ],
+        cwd=Path(__file__).resolve().parents[1],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr

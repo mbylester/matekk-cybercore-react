@@ -399,7 +399,14 @@ def normalize_event(
     fields that this version does not normalize.
     """
     raw_payload = raw_event if raw_event is not None else rec
-    event_id = _first_value(rec.get("EventID"), rec.get("event_id"))
+    supplied_fields = rec.get("fields")
+    supplied_fields = supplied_fields if isinstance(supplied_fields, dict) else {}
+    event_id = _first_value(
+        rec.get("EventID"),
+        rec.get("event_id"),
+        supplied_fields.get("EventID"),
+        supplied_fields.get("event_id"),
+    )
     if event_id is not None:
         event_id = str(event_id)
 
@@ -408,8 +415,15 @@ def normalize_event(
     event_data = _event_data_fields(
         _first_value(rec.get("EventData"), rec.get("event_data"))
     )
-    fields = _canonicalize_event_fields({**parsed_fields, **event_data})
-    channel = _first_value(rec.get("Channel"), rec.get("channel"))
+    fields = _canonicalize_event_fields(
+        {**supplied_fields, **parsed_fields, **event_data}
+    )
+    channel = _first_value(
+        rec.get("Channel"),
+        rec.get("channel"),
+        supplied_fields.get("Channel"),
+        supplied_fields.get("channel"),
+    )
     if event_id is not None:
         fields["EventID"] = event_id
     if channel:

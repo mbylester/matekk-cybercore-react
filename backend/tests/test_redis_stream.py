@@ -199,6 +199,43 @@ def test_event_queue_enqueue_and_process(fake_client, monkeypatch):
     assert queue.ack("g", messages[0].id) == 1
 
 
+def test_event_queue_records_keep_windows_event_id(fake_client, monkeypatch):
+    import app.repositories.database as database
+    from app.services import detection_engine
+
+    persisted = []
+    monkeypatch.setattr(detection_engine, "match_event_indicators", lambda _event: [])
+    monkeypatch.setattr(detection_engine.rule_repository, "get_states", lambda *_args: {})
+    monkeypatch.setattr(detection_engine, "is_alert_suppressed", lambda *_args: False)
+    monkeypatch.setattr(
+        database,
+        "persist_queue_message",
+        lambda *args: persisted.append(args) or True,
+    )
+
+    queue = get_event_queue(client=fake_client, group="g", consumer="c1")
+    queue.ensure_group("g")
+    queue.enqueue_batch(
+        "agent-1",
+        "host-1",
+        [{
+            "source": "log",
+            "platform": "windows",
+            "channel": "Security",
+            "fields": {"EventID": "4625"},
+            "log": "An account failed to log on",
+        }],
+    )
+    message = queue.consume(group="g", consumer="c1", count=1, block_ms=0)[0]
+
+    process_event_batch(message)
+
+    record = persisted[0][3][0]
+    assert record["event_id"] == "4625"
+    assert str(record["normalized_event"]["event_id"]) == "4625"
+    assert record["synthetic"] is False
+
+
 def test_run_event_queue_worker_processes_max_messages(fake_client, monkeypatch):
     import app.repositories.database as database
     from app.services import detection_engine

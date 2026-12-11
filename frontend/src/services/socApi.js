@@ -1,7 +1,10 @@
 import { api } from "../api/client.js";
 import { apiErrorMessage, demoFallbackEnabled, shouldUseDemoFallback } from "../api/errors.js";
 import { deduplicateHostRows } from "../components/hostGraphsUtils.js";
+import { failedResult, isDemoResult, writeResult } from "./socApiResult.js";
 import demoData from "../../../backend/app/data/mock_data.json";
+import attackSnapshot from "../../../backend/app/data/attack_v14_techniques.json";
+import { MITRE_EFFECTIVENESS_DISCLAIMER } from "../pages/mitreHeatmapHelpers.js";
 
 const {
   alerts: demoAlerts,
@@ -204,35 +207,6 @@ function demoHostList(params = {}) {
   };
 }
 
-function demoHostEvents(hostname, params = {}) {
-  const asset = demoAssets.find(item => item.hostname?.toLowerCase() === String(hostname).toLowerCase());
-  const identifiers = [hostname, asset?.ip].filter(Boolean).map(value => String(value).toLowerCase());
-  const events = demoAlerts
-    .filter(alert => [alert.target, alert.attacker].some(value =>
-      identifiers.some(identifier => String(value || "").toLowerCase().includes(identifier))
-    ))
-    .map(alert => ({
-      id: `demo-${alert.id}`,
-      record_type: "alert",
-      event_time: alert.time,
-      source_type: "demo-alert",
-      event_id: alert.id,
-      summary: alert.title,
-      synthetic: true
-    }))
-    .filter(event => !params.source_type || event.source_type === params.source_type);
-  return {
-    hostname,
-    events,
-    results: events,
-    total: events.length,
-    limit: Number(params.limit || 50),
-    offset: Number(params.offset || 0),
-    next_offset: null,
-    mode: "demo"
-  };
-}
-
 function demoEntityEvents(type, value, params = {}) {
   const end = params.end ? new Date(params.end) : new Date();
   const start = params.start ? new Date(params.start) : new Date(end.getTime() - 24 * 60 * 60 * 1000);
@@ -262,6 +236,257 @@ function demoEntityEvents(type, value, params = {}) {
     start: start.toISOString(),
     end: end.toISOString(),
     mode: "demo"
+  };
+}
+
+const demoMitreRuleSpecs = {
+  "T1059.001": {
+    rule_id: "DEMO-SIGMA-01",
+    title: "Demonstration PowerShell execution",
+    source: "sigma",
+    enabled: true
+  },
+  "T1059.003": {
+    rule_id: "DEMO-CORRELATION-01",
+    title: "Demonstration command-shell sequence",
+    source: "correlation",
+    enabled: false
+  }
+};
+
+function demoMitreMatrix(params = {}) {
+  const selectedSources = new Set(
+    params.sources?.length ? params.sources : ["sigma", "correlation", "threat-intel"]
+  );
+  const techniqueById = new Map(attackSnapshot.techniques.map(item => [item.id, item]));
+  const sampleIds = ["T1059", "T1059.001", "T1059.003", "T1074"];
+  const allRows = sampleIds
+    .filter(id => params.includeSubtechniques !== false || !id.includes("."))
+    .map(id => {
+      const reference = techniqueById.get(id);
+      const ruleSpec = demoMitreRuleSpecs[id];
+      const directRule = ruleSpec && selectedSources.has(ruleSpec.source) ? ruleSpec : null;
+      return {
+        id,
+        name: reference.name,
+        tactic: reference.tactic,
+        tactics: reference.tactics || [reference.tactic],
+        is_subtechnique: Boolean(reference.subtechnique),
+        parent_id: reference.parent || null,
+        platforms: reference.platforms || [],
+        direct_rule_ids: directRule ? [directRule.rule_id] : [],
+        rollup_rule_ids: [],
+        mapped_rule_ids: directRule ? [directRule.rule_id] : [],
+        enabled_rule_ids: directRule?.enabled ? [directRule.rule_id] : [],
+        disabled_rule_ids: directRule && !directRule.enabled ? [directRule.rule_id] : [],
+        suppressed_rule_ids: [],
+        enabled_rule_count: directRule?.enabled ? 1 : 0,
+        disabled_rule_count: directRule && !directRule.enabled ? 1 : 0,
+        suppressed_rule_count: 0,
+        partial_reasons: [],
+        subtechnique_summary: null,
+        coverage_state: directRule
+          ? directRule.enabled ? "covered" : "partial"
+          : "none"
+      };
+    });
+
+  for (const row of allRows.filter(item => !item.is_subtechnique)) {
+    const childIds = attackSnapshot.techniques
+      .filter(item => item.parent === row.id)
+      .map(item => item.id);
+    const visibleChildren = allRows.filter(item => childIds.includes(item.id));
+    const childRuleIds = visibleChildren.flatMap(item => item.mapped_rule_ids);
+    const childEnabled = visibleChildren
+      .filter(item => item.enabled_rule_count > 0)
+      .map(item => item.id);
+    row.rollup_rule_ids = childRuleIds.filter(ruleId => !row.direct_rule_ids.includes(ruleId));
+    row.mapped_rule_ids = [...new Set([...row.direct_rule_ids, ...childRuleIds])].sort();
+    row.enabled_rule_ids = [
+      ...row.direct_rule_ids.filter(ruleId =>
+        Object.values(demoMitreRuleSpecs).some(rule => rule.rule_id === ruleId && rule.enabled)
+      ),
+      ...visibleChildren.flatMap(item => item.enabled_rule_ids)
+    ];
+    row.disabled_rule_ids = [
+      ...row.direct_rule_ids.filter(ruleId =>
+        Object.values(demoMitreRuleSpecs).some(rule => rule.rule_id === ruleId && !rule.enabled)
+      ),
+      ...visibleChildren.flatMap(item => item.disabled_rule_ids)
+    ];
+    row.suppressed_rule_ids = [];
+    row.enabled_rule_count += visibleChildren.reduce((sum, item) => sum + item.enabled_rule_count, 0);
+    row.disabled_rule_count += visibleChildren.reduce((sum, item) => sum + item.disabled_rule_count, 0);
+    row.subtechnique_summary = childIds.length ? {
+      total: childIds.length,
+      with_enabled_rules: childEnabled.length,
+      missing_or_disabled_ids: childIds.filter(id => !childEnabled.includes(id))
+    } : null;
+    if (row.mapped_rule_ids.length) {
+      row.coverage_state = row.subtechnique_summary?.missing_or_disabled_ids.length
+        ? "partial"
+        : row.enabled_rule_count
+          ? "covered"
+          : "partial";
+      if (row.coverage_state === "partial") {
+        row.partial_reasons = ["subtechnique_mapping_incomplete"];
+      }
+    }
+  }
+
+  const byTactic = new Map();
+  for (const row of allRows) {
+    for (const tacticId of row.tactics) {
+      if (!byTactic.has(tacticId)) {
+        byTactic.set(tacticId, {
+          id: tacticId,
+          name: tacticId.replace(/-/g, " ").replace(/\b\w/g, character => character.toUpperCase()),
+          order: byTactic.size + 1,
+          techniques: []
+        });
+      }
+      byTactic.get(tacticId).techniques.push(row);
+    }
+  }
+  const rows = [...new Map(allRows.map(row => [row.id, row])).values()];
+  const subtechniques = rows.filter(row => row.is_subtechnique);
+  const mappedRuleIds = new Set(rows.flatMap(row => row.mapped_rule_ids));
+  const sourceRuleCounts = Object.fromEntries(
+    ["sigma", "correlation", "threat-intel"]
+      .filter(source => selectedSources.has(source))
+      .map(source => [
+        source,
+        Object.values(demoMitreRuleSpecs).filter(rule => rule.source === source).length
+          + (source === "sigma" ? 1 : 0)
+      ])
+  );
+  const totalRules = Object.values(sourceRuleCounts).reduce((total, count) => total + count, 0);
+  return {
+    mode: "demo",
+    attack_version: attackSnapshot.version,
+    attack_release: attackSnapshot.release,
+    source_snapshot: {
+      source: attackSnapshot.source,
+      revision: attackSnapshot.source_revision,
+      collection_modified: attackSnapshot.collection_modified,
+      domain: attackSnapshot.domain
+    },
+    filters: {
+      sources: ["sigma", "correlation", "threat-intel"].filter(source => selectedSources.has(source)),
+      environment: params.environment || "dev",
+      include_subtechniques: params.includeSubtechniques !== false
+    },
+    definitions: {
+      effectiveness: `${MITRE_EFFECTIVENESS_DISCLAIMER} DEMO DATA only; mapping examples do not describe the live deployment.`
+    },
+    summary: {
+      total_techniques: rows.length,
+      total_rules: totalRules,
+      covered: rows.filter(row => row.coverage_state === "covered").length,
+      partial: rows.filter(row => row.coverage_state === "partial").length,
+      none: rows.filter(row => row.coverage_state === "none").length,
+      mapped_rule_count: mappedRuleIds.size,
+      unmapped_rule_count: selectedSources.has("sigma") ? 1 : 0,
+      unknown_mapping_count: 0,
+      subtechnique_total: subtechniques.length,
+      subtechniques_with_rules: subtechniques.filter(row => row.direct_rule_ids.length).length,
+      subtechnique_percentage: subtechniques.length
+        ? Math.round(1000 * subtechniques.filter(row => row.direct_rule_ids.length).length / subtechniques.length) / 10
+        : 0
+    },
+    source_rule_counts: sourceRuleCounts,
+    unmapped_rules: selectedSources.has("sigma") ? [{
+      rule_id: "DEMO-SIGMA-UNMAPPED",
+      title: "Demonstration rule without ATT&CK mapping",
+      source: "sigma",
+      unknown_technique_ids: []
+    }] : [],
+    unknown_mappings: [],
+    tactics: [...byTactic.values()]
+  };
+}
+
+function demoMitreTechnique(techniqueId, params = {}) {
+  const matrix = demoMitreMatrix(params);
+  const technique = matrix.tactics
+    .flatMap(tactic => tactic.techniques)
+    .find(item => item.id === techniqueId);
+  if (!technique) return { mode: "demo", technique: null, rules: [] };
+  const allRules = Object.values(demoMitreRuleSpecs);
+  const rules = technique.mapped_rule_ids
+    .map(ruleId => allRules.find(rule => rule.rule_id === ruleId))
+    .filter(Boolean)
+    .map(rule => ({
+      ...rule,
+      engine_source: rule.source,
+      platform: null,
+      tuning: {
+        threshold: null,
+        window_seconds: null,
+        min_confidence: null,
+        allowlist_fields: [],
+        allowlist_value_count: 0
+      },
+      active_suppression_count: 0,
+      last_fired_at: null,
+      hit_count: null,
+      activity_available: false
+    }));
+  return {
+    mode: "demo",
+    attack_release: matrix.attack_release,
+    filters: matrix.filters,
+    technique,
+    rules,
+    mapping: {
+      direct_rule_ids: technique.direct_rule_ids,
+      rollup_rule_ids: technique.rollup_rule_ids,
+      parent_rollup: Boolean(technique.subtechnique_summary)
+    }
+  };
+}
+
+function demoMitreNavigator(params = {}) {
+  const matrix = demoMitreMatrix(params);
+  const allTechniques = [...new Map(
+    matrix.tactics.flatMap(tactic => tactic.techniques).map(item => [item.id, item])
+  ).values()];
+  const stateFilter = params.state || "all";
+  const query = String(params.query || "").trim().toLowerCase();
+  const techniques = allTechniques.filter(technique => {
+    if (stateFilter !== "all" && technique.coverage_state !== stateFilter) return false;
+    if (!query) return true;
+    const searchable = [
+      technique.id,
+      technique.name,
+      technique.tactic,
+      technique.parent_id,
+      technique.coverage_state,
+      ...(technique.mapped_rule_ids || [])
+    ].join(" ").toLowerCase();
+    return searchable.includes(query);
+  });
+  return {
+    name: "MATEKK CyberCore - ATT&CK Rule Mapping",
+    versions: { attack: "14", navigator: "5.1.0", layer: "4.5" },
+    domain: "enterprise-attack",
+    description: `DEMO DATA - synthetic examples, not live coverage. ${MITRE_EFFECTIVENESS_DISCLAIMER} State filter: ${stateFilter}; search: ${query || "none"}.`,
+    filters: {},
+    sorting: 0,
+    layout: {
+      layout: "side",
+      aggregateFunction: "average",
+      showID: true,
+      showName: true
+    },
+    hideDisabled: false,
+    techniques: techniques.map(technique => ({
+      techniqueID: technique.id,
+      score: { covered: 100, partial: 50, none: 0 }[technique.coverage_state],
+      color: { covered: "#34D399", partial: "#FBBF24", none: "#64748B" }[technique.coverage_state],
+      comment: `DEMO DATA - state: ${technique.coverage_state}; mapped rule IDs: ${technique.mapped_rule_ids.join(", ") || "none"}; enabled rule IDs: ${technique.enabled_rule_ids.join(", ") || "none"}; disabled rule IDs: ${technique.disabled_rule_ids.join(", ") || "none"}.`,
+      enabled: technique.enabled_rule_count > 0
+    }))
   };
 }
 
@@ -336,10 +561,6 @@ function markDemoData(data) {
   return data;
 }
 
-function isDemoResult(result) {
-  return result?.mode === "demo" || result?.mode === "stub";
-}
-
 function apiResult(data) {
   return {
     data,
@@ -348,41 +569,6 @@ function apiResult(data) {
     status: null,
     errorCode: null,
     warning: null
-  };
-}
-
-function failedResult(error) {
-  return {
-    ok: false,
-    applied: false,
-    data: null,
-    source: "error",
-    error: apiErrorMessage(error),
-    status: error?.status ?? null,
-    errorCode: error?.code ?? null
-  };
-}
-
-function writeResult(data) {
-  if (data?.applied === false) {
-    return {
-      ok: false,
-      applied: false,
-      data,
-      source: "error",
-      error: data.error || "The server did not apply this change.",
-      status: null,
-      errorCode: data.code || null
-    };
-  }
-  return {
-    ok: true,
-    applied: true,
-    data,
-    source: isDemoResult(data) ? "demo" : "live",
-    error: null,
-    status: null,
-    errorCode: null
   };
 }
 
@@ -462,6 +648,15 @@ export const socApi = {
     read(api.detectionRuleAlerts, () => demoAlerts),
   getDetectionCoverage: () =>
     read(api.detectionCoverage, () => ({ techniques: [] })),
+  getMitreMatrix: (params = {}) =>
+    read(() => api.mitreMatrix(params), () => demoMitreMatrix(params)),
+  getMitreTechnique: (techniqueId, params = {}) =>
+    read(
+      () => api.mitreTechnique(techniqueId, params),
+      () => demoMitreTechnique(techniqueId, params)
+    ),
+  getMitreNavigator: (params = {}) =>
+    read(() => api.mitreNavigator(params), () => demoMitreNavigator(params)),
   testRule: techniqueId => read(
     () => api.testRule(techniqueId),
     () => ({
@@ -484,13 +679,6 @@ export const socApi = {
     () => api.hostGraphs(hostname, range, topN),
     () => demoHostGraphs(hostname, range)
   ),
-  getHostEvents: (hostname, limitOrParams = 50) => {
-    const params = typeof limitOrParams === "number" ? { limit: limitOrParams } : limitOrParams;
-    return read(
-      () => api.hostEvents(hostname, limitOrParams),
-      () => demoHostEvents(hostname, params)
-    );
-  },
   getEntityEvents: (type, value, params = {}) =>
     read(
       () => api.entityEvents(type, value, params),
@@ -571,8 +759,26 @@ export const socApi = {
     })[field] || [],
     result => result.values || []
   ),
-  getUsers: () => read(() => api.users(), () => ({ users: [], mode: "demo" })),
+  getUsers: (params = {}) => read(
+    () => api.users(params),
+    () => ({
+      users: [],
+      roles: ["analyst", "admin"],
+      total: 0,
+      limit: params.limit || 25,
+      offset: params.offset || 0,
+      mode: "demo"
+    })
+  ),
   updateUser: (id, body) => write(() => api.updateUser(id, body)),
+  getAdminApiKeys: () => read(api.adminApiKeys, () => ({ items: [], total: 0 })),
+  revokeAdminApiKey: id => write(() => api.revokeAdminApiKey(id)),
+  getAdminSessions: (params = {}) => read(
+    () => api.adminSessions(params),
+    () => ({ items: [], total: 0, limit: params.limit || 50, offset: params.offset || 0 })
+  ),
+  revokeAdminSession: id => write(() => api.revokeAdminSession(id)),
+  revokeUserSessions: userId => write(() => api.revokeUserSessions(userId)),
   getCases: () => read(api.cases, () => demoCases),
   getAudit: () => read(api.audit, () => []),
   getFeed: () => Promise.resolve(liveFeed.length

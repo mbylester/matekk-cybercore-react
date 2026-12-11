@@ -6,11 +6,12 @@ import { ConsoleSettingsProvider } from "./context/ConsoleSettings.jsx";
 
 const Dashboard = lazy(() => import("./pages/Dashboard.jsx"));
 const Alerts = lazy(() => import("./pages/Alerts.jsx"));
+const Logs = lazy(() => import("./pages/Logs.jsx"));
 const Cases = lazy(() => import("./pages/Cases.jsx"));
 const TaskQueue = lazy(() => import("./pages/TaskQueue.jsx"));
 const Search = lazy(() => import("./pages/Search.jsx"));
 const ThreatMap = lazy(() => import("./pages/ThreatMap.jsx"));
-const Mitre = lazy(() => import("./pages/Mitre.jsx"));
+const MitreHeatmap = lazy(() => import("./pages/MitreHeatmap.jsx"));
 const ThreatIntel = lazy(() => import("./pages/ThreatIntel.jsx"));
 const Assets = lazy(() => import("./pages/Assets.jsx"));
 const Playbooks = lazy(() => import("./pages/Playbooks.jsx"));
@@ -24,11 +25,11 @@ const Operations = lazy(() => import("./pages/Operations.jsx"));
 const ValidationCenter = lazy(() => import("./pages/ValidationCenter.jsx"));
 const Reconnaissance = lazy(() => import("./pages/Reconnaissance.jsx"));
 const Integrations = lazy(() => import("./pages/Integrations.jsx"));
-const UiFoundation = lazy(() => import("./pages/UiFoundation.jsx"));
 const CollectorManagement = lazy(() => import("./pages/CollectorManagement.jsx"));
 const HostGraphs = lazy(() => import("./pages/HostGraphs.jsx"));
 const Reports = lazy(() => import("./pages/Reports.jsx"));
 const AuditLog = lazy(() => import("./pages/AuditLog.jsx"));
+const AdminUsers = lazy(() => import("./pages/AdminUsers.jsx"));
 
 export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -53,6 +54,7 @@ export default function App() {
         <Route path="/" element={<Dashboard onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/threat-map" element={<ThreatMap onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/alerts" element={<Alerts onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/logs" element={<Logs onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/attacker-detection" element={<DetectionCenter onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/detection-rules" element={<DetectionRules onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/detection-agents" element={<Navigate to="/attacker-detection?view=agents" replace />} />
@@ -64,7 +66,7 @@ export default function App() {
         <Route path="/reports" element={<Reports onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/audit-log" element={<AuditLog onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/nist-csf" element={<NistCsf onOpenPalette={() => setPaletteOpen(true)} />} />
-        <Route path="/mitre" element={<Mitre onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/mitre" element={<MitreHeatmap onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/reconnaissance" element={<Reconnaissance onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/threat-intel" element={<ThreatIntel onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/assets" element={<Assets onOpenPalette={() => setPaletteOpen(true)} />} />
@@ -73,10 +75,10 @@ export default function App() {
         <Route path="/soar" element={<Soar onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/workflow-builder" element={<WorkflowBuilder onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/settings" element={<Settings onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/admin/users" element={<AdminUsers onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/operations" element={<Operations onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/collector" element={<CollectorManagement onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/validation" element={<ValidationCenter onOpenPalette={() => setPaletteOpen(true)} />} />
-        <Route path="/ui-foundation" element={<UiFoundation onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </Suspense>

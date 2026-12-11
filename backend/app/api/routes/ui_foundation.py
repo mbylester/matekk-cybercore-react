@@ -17,15 +17,12 @@ from sqlalchemy.exc import OperationalError
 from ...core.config import HOST_GRAPH_CACHE_TTL_SECONDS, HOST_PORT_SCAN_THRESHOLD
 from ...core.identity_directory import (
     get_keycloak_assignment_directory,
-    update_keycloak_user_roles,
 )
 from ...core.oidc import require_admin, require_analyst
 from ...repositories import database, rule_repository
-from ...rules.rule import CORRELATION, PARENT_ROLLUPS, RULES
 from ...services import collector_management
-from ...services.detection_engine import THREAT_INTEL_RULE
 from ...services.search_query import SearchRequest, execute_search, normalize_saved_query
-from .router import CUSTOM_CORRELATION_RULES, list_detection_rule_state
+from .router import list_detection_rule_state
 
 router = APIRouter(dependencies=[Depends(require_analyst)])
 logger = logging.getLogger(__name__)
@@ -120,21 +117,6 @@ class SavedSearchUpdate(BaseModel):
         if "description" in self.model_fields_set and self.description is not None:
             self.description = self.description.strip() or None
         return self
-
-
-class UserRoleUpdate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    roles: list[str] = Field(default_factory=list, max_length=1)
-
-    @field_validator("roles")
-    @classmethod
-    def validate_roles(cls, value: list[str]) -> list[str]:
-        if any(not role or len(role) > 64 for role in value):
-            raise ValueError("roles must contain non-empty role names of at most 64 characters")
-        if len(set(value)) != len(value):
-            raise ValueError("roles cannot contain duplicates")
-        return value
 
 
 class CollectorInputWrite(BaseModel):
@@ -337,27 +319,7 @@ def restart_collector(actor: dict[str, Any] = Depends(_collector_admin)):
 @router.get("/detection/rules")
 def list_detection_rules(environment: str = Query(default="dev", pattern="^(dev|test|prod)$")):
     selected = rule_repository.normalize_environment(environment)
-    states = rule_repository.get_states(selected)
-    rules = [
-        *RULES,
-        *PARENT_ROLLUPS,
-        *CORRELATION.values(),
-        *CUSTOM_CORRELATION_RULES,
-        THREAT_INTEL_RULE,
-    ]
-    return [
-        {
-            "rule_id": rule["id"],
-            "title": rule.get("desc") or rule.get("title"),
-            "source": rule.get("source"),
-            "platform": rule.get("platform"),
-            **rule_repository.lifecycle_state(rule["id"], selected),
-            "tuning": states.get(str(rule["id"]), {}).get("tuning", {}),
-            "environment": selected,
-            "metadata": rule.get("metadata", {}),
-        }
-        for rule in rules
-    ]
+    return list_detection_rule_state(selected)
 
 
 @router.get("/hosts/{hostname}/graphs")
@@ -401,7 +363,7 @@ def get_host_graphs(
             bucket_count=bucket_counts[range],
             top_n=top_n,
             port_scan_threshold=HOST_PORT_SCAN_THRESHOLD,
-            timeout_seconds=10,
+            timeout_seconds=30,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -1013,60 +975,3 @@ def mark_search_notification_read(
     ):
         raise HTTPException(status_code=404, detail="notification not found")
     return {"id": notification_id, "read": True, "mode": "live"}
-
-
-@router.get("/admin/users")
-def list_admin_users(_actor: dict = Depends(require_admin)):
-    directory = get_keycloak_assignment_directory()
-    if directory is None:
-        return JSONResponse(
-            status_code=503,
-            content={
-                "code": "directory_not_configured",
-                "detail": "User directory is not configured; set the Keycloak directory service-account credentials.",
-            },
-        )
-    return {
-        "users": [
-            {
-                "id": user["sub"],
-                "sub": user["sub"],
-                "username": user["username"],
-                "display_name": user["display_name"],
-                "enabled": user["enabled"],
-                "roles": user["roles"],
-            }
-            for user in directory["users"]
-        ],
-        "roles": directory["roles"],
-        "mode": "live",
-    }
-
-
-@router.patch("/admin/users/{user_id}")
-def update_admin_user(
-    user_id: str,
-    body: UserRoleUpdate,
-    actor: dict = Depends(require_admin),
-):
-    if not user_id or len(user_id) > 64:
-        raise HTTPException(status_code=422, detail="Invalid Keycloak user ID.")
-    if user_id == str(actor["sub"]):
-        raise HTTPException(
-            status_code=409,
-            detail="Administrators cannot change their own managed roles.",
-        )
-    with database.identity_role_write_lock():
-        updated = update_keycloak_user_roles(user_id, body.roles)
-        database.record_audit_event(
-            "identity_user",
-            user_id,
-            "realm_roles_updated",
-            actor,
-            {
-                "previousRoles": updated["previousRoles"],
-                "roles": updated["roles"],
-                "username": updated["username"],
-            },
-        )
-    return {**updated, "mode": "live"}

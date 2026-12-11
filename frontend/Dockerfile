@@ -5,6 +5,7 @@ COPY frontend/package*.json ./
 RUN npm ci
 COPY frontend/ ./
 COPY backend/app/data/mock_data.json /workspace/backend/app/data/mock_data.json
+COPY backend/app/data/attack_v14_techniques.json /workspace/backend/app/data/attack_v14_techniques.json
 
 ARG VITE_KEYCLOAK_URL=http://localhost:8081
 ARG VITE_KEYCLOAK_REALM=cybercore

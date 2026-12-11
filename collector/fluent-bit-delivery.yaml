@@ -18,17 +18,15 @@ pipeline:
         - agent-id ${HOSTNAME}
         - hostname ${HOSTNAME}
 
-    # Dual-ship to Graylog (GELF TCP). `gelf_short_message` is guaranteed by the
-    # ensure_gelf_message lua filter (raw records vary by source). Limited retries so
-    # CyberCore ingest is not blocked if Graylog is unavailable.
-    - name: gelf
-      match: "*"
-      host: ${GELF_HOST}
-      port: ${GELF_PORT}
-      mode: tcp
-      gelf_short_message_key: gelf_short_message
-      gelf_full_message_key: gelf_short_message
-      gelf_host_key: gelf_host
-      net.connect_timeout: 2
-      net.keepalive: off
-      retry_limit: 1
+    # Dual-ship to Graylog (GELF TCP) - disabled for now.
+    # - name: gelf
+    #   match: "*"
+    #   host: ${GELF_HOST}
+    #   port: ${GELF_PORT}
+    #   mode: tcp
+    #   gelf_short_message_key: gelf_short_message
+    #   gelf_full_message_key: gelf_short_message
+    #   gelf_host_key: gelf_host
+    #   net.connect_timeout: 2
+    #   net.keepalive: off
+    #   retry_limit: 1

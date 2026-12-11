@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 import math
 from typing import Any
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import and_, delete, func, literal_column, select, union
 from sqlalchemy.orm import selectinload
 
 from ..models.database_models import (
@@ -1746,36 +1746,161 @@ def get_alert_activity(since: datetime) -> dict[str, Any]:
     }
 
 
+def _channel_expression():
+    """Return the normalized channel expression used for source health.
+
+    On PostgreSQL the literal form matches ``ix_ingested_events_channel_received_at``.
+    SQLAlchemy's JSON accessor adds a ``CAST(... AS VARCHAR)``, which Postgres
+    treats as a different expression and cannot serve from that index.
+    """
+    if database.engine.dialect.name == "postgresql":
+        return literal_column(
+            "lower(COALESCE("
+            "normalized_event ->> 'channel', "
+            "normalized_event -> 'fields' ->> 'Channel'"
+            "))"
+        )
+    return func.lower(
+        func.coalesce(
+            IngestedEvent.normalized_event["channel"].as_string(),
+            IngestedEvent.normalized_event["fields"]["Channel"].as_string(),
+        )
+    )
+
+
+def _source_health_conditions(
+    since: datetime,
+    channels: list[str] | None,
+    source_types: list[str] | None,
+):
+    """Build the index-friendly predicates for source-health sampling."""
+    channel_values = sorted(
+        {str(value).casefold() for value in (channels or []) if value}
+    )
+    source_type_values = sorted(
+        {str(value).casefold() for value in (source_types or []) if value}
+    )
+    base_conditions = [
+        IngestedEvent.received_at >= since,
+        IngestedEvent.synthetic.is_(False),
+    ]
+    channel_condition = (
+        _channel_expression().in_(channel_values) if channel_values else None
+    )
+    source_type_condition = (
+        func.lower(IngestedEvent.source_type).in_(source_type_values)
+        if source_type_values
+        else None
+    )
+    return base_conditions, channel_condition, source_type_condition
+
+
+def _source_health_union_ids(
+    base_conditions: list[Any],
+    channel_condition: Any,
+    source_type_condition: Any,
+):
+    channel_ids = select(IngestedEvent.id).where(
+        *base_conditions, channel_condition
+    )
+    source_type_ids = select(IngestedEvent.id).where(
+        *base_conditions, source_type_condition
+    )
+    return union(channel_ids, source_type_ids).subquery()
+
+
+def count_source_health_events(
+    since: datetime,
+    *,
+    channels: list[str] | None = None,
+    source_types: list[str] | None = None,
+) -> int:
+    """Count matching recent, non-synthetic events for the expected sources."""
+    base_conditions, channel_condition, source_type_condition = (
+        _source_health_conditions(since, channels, source_types)
+    )
+    with database.SessionLocal() as session:
+        if channel_condition is not None and source_type_condition is not None:
+            matching_ids = _source_health_union_ids(
+                base_conditions, channel_condition, source_type_condition
+            )
+            return int(
+                session.scalar(select(func.count()).select_from(matching_ids)) or 0
+            )
+        conditions = list(base_conditions)
+        if channel_condition is not None:
+            conditions.append(channel_condition)
+        if source_type_condition is not None:
+            conditions.append(source_type_condition)
+        return int(
+            session.scalar(
+                select(func.count(IngestedEvent.id)).where(and_(*conditions))
+            )
+            or 0
+        )
+
+
 def get_source_health_events(
     since: datetime,
     *,
     limit: int = 10_000,
+    channels: list[str] | None = None,
+    source_types: list[str] | None = None,
 ) -> tuple[list[dict[str, Any]], int]:
+    """Return a bounded sample of recent, non-synthetic ingested events.
+
+    When ``channels``/``source_types`` are supplied, the sample is restricted
+    to the configured expected sources. Otherwise a single high-volume feed can
+    fill the newest-N window and hide every other source from health reporting.
+    """
+    base_conditions, channel_condition, source_type_condition = (
+        _source_health_conditions(since, channels, source_types)
+    )
+    columns = (
+        IngestedEvent.received_at,
+        IngestedEvent.source_type,
+        IngestedEvent.hostname,
+        IngestedEvent.event_time,
+        IngestedEvent.event_id,
+        IngestedEvent.normalized_event,
+        IngestedEvent.id,
+    )
+    order_by = (IngestedEvent.received_at.desc(), IngestedEvent.id.desc())
     with database.SessionLocal() as session:
-        total = session.scalar(
-            select(func.count(IngestedEvent.id)).where(
-                IngestedEvent.received_at >= since,
-                IngestedEvent.synthetic.is_(False),
+        if channel_condition is not None and source_type_condition is not None:
+            # UNION the two index-friendly predicates instead of OR-ing them.
+            # An OR forces a scan of every event in the window, so a silent
+            # channel/source_type pair cannot be proven absent cheaply.
+            matching_ids = _source_health_union_ids(
+                base_conditions, channel_condition, source_type_condition
             )
-        ) or 0
-        rows = session.execute(
-            select(
-                IngestedEvent.received_at,
-                IngestedEvent.source_type,
-                IngestedEvent.hostname,
-                IngestedEvent.event_time,
-                IngestedEvent.event_id,
-                IngestedEvent.normalized_event,
-            )
-            .where(
-                IngestedEvent.received_at >= since,
-                IngestedEvent.synthetic.is_(False),
-            )
-            .order_by(IngestedEvent.received_at.desc(), IngestedEvent.id.desc())
-            .limit(limit)
-        ).all()
+            total = session.scalar(
+                select(func.count()).select_from(matching_ids)
+            ) or 0
+            rows = session.execute(
+                select(*columns)
+                .join(matching_ids, matching_ids.c.id == IngestedEvent.id)
+                .order_by(*order_by)
+                .limit(limit)
+            ).all()
+        else:
+            conditions = list(base_conditions)
+            if channel_condition is not None:
+                conditions.append(channel_condition)
+            if source_type_condition is not None:
+                conditions.append(source_type_condition)
+            where_clause = and_(*conditions)
+            total = session.scalar(
+                select(func.count(IngestedEvent.id)).where(where_clause)
+            ) or 0
+            rows = session.execute(
+                select(*columns)
+                .where(where_clause)
+                .order_by(*order_by)
+                .limit(limit)
+            ).all()
     events = []
-    for received_at, source_type, hostname, event_time, event_id, normalized in rows:
+    for received_at, source_type, hostname, event_time, event_id, normalized, row_id in rows:
         normalized = normalized if isinstance(normalized, dict) else {}
         fields = normalized.get("fields")
         fields = fields if isinstance(fields, dict) else {}
@@ -1783,6 +1908,7 @@ def get_source_health_events(
         # fall back to it so field-completeness checks stay accurate.
         resolved_event_id = event_id or normalized.get("event_id") or fields.get("EventID")
         events.append({
+            "id": row_id,
             "received_at": received_at,
             "source_type": source_type,
             "hostname": hostname,

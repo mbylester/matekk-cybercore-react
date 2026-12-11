@@ -6,6 +6,7 @@ import copy
 import hashlib
 import json
 import logging
+import ntpath
 import os
 import re
 import subprocess
@@ -21,6 +22,7 @@ from typing import Any
 
 import httpx
 from ruamel.yaml import YAML
+from ruamel.yaml.error import YAMLError
 
 logger = logging.getLogger(__name__)
 
@@ -114,6 +116,33 @@ WINDOWS_CHANNELS = frozenset({
 })
 TAG_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 SHELL_META_PATTERN = re.compile(r"[;&|<>`$\r\n]")
+WINDOWS_SHORT_NAME_PATTERN = re.compile(r"~[1-9][0-9]*(?:\.|$)", re.IGNORECASE)
+WINDOWS_RESERVED_NAMES = frozenset({
+    "AUX",
+    "COM1",
+    "COM2",
+    "COM3",
+    "COM4",
+    "COM5",
+    "COM6",
+    "COM7",
+    "COM8",
+    "COM9",
+    "CON",
+    "CONIN$",
+    "CONOUT$",
+    "NUL",
+    "PRN",
+    "LPT1",
+    "LPT2",
+    "LPT3",
+    "LPT4",
+    "LPT5",
+    "LPT6",
+    "LPT7",
+    "LPT8",
+    "LPT9",
+})
 SOURCE_TYPES = frozenset({
     "aws_cloudtrail",
     "dns",
@@ -137,10 +166,16 @@ def _yaml() -> YAML:
 
 def _load_yaml(path: Path) -> dict[str, Any]:
     try:
-        value = _yaml().load(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
+        contents = path.read_text(encoding="utf-8")
+    except OSError as exc:
         raise CollectorManagementError(
             503, "collector_not_configured", f"Could not read collector configuration: {path.name}"
+        ) from exc
+    try:
+        value = _yaml().load(contents)
+    except (ValueError, YAMLError) as exc:
+        raise CollectorManagementError(
+            422, "collector_config_invalid", f"Collector configuration is not valid YAML: {path.name}"
         ) from exc
     if not isinstance(value, dict):
         raise CollectorManagementError(
@@ -267,16 +302,96 @@ def _load_state() -> dict[str, Any]:
 def _profile_path_bases() -> list[Path]:
     if SETTINGS.profile == "windows":
         return [
-            SETTINGS.repository_root / "collector" / "data",
+            SETTINGS.config_path.parent / "data",
             Path(r"C:\Windows\System32\LogFiles\Firewall"),
         ]
     return [Path("/collector/data"), Path("/var/log/audit")]
 
 
+def _validate_windows_tail_path(candidate: str, bases: list[str]) -> str:
+    windows_path = candidate.replace("/", "\\")
+    if windows_path.startswith(("\\\\?\\", "\\\\.\\")):
+        raise CollectorManagementError(
+            422, "invalid_input", "Windows device and extended-length paths are not allowed."
+        )
+    if any(ord(character) < 32 for character in windows_path) or '"' in windows_path:
+        raise CollectorManagementError(
+            422, "invalid_input", "The Windows path contains unsupported characters."
+        )
+
+    drive, tail = ntpath.splitdrive(windows_path)
+    if not drive or not ntpath.isabs(windows_path):
+        raise CollectorManagementError(
+            422, "invalid_input", "Windows tail paths must be absolute drive or UNC paths."
+        )
+    if not drive.startswith("\\\\") and not re.fullmatch(r"[A-Za-z]:", drive):
+        raise CollectorManagementError(
+            422, "invalid_input", "The Windows path has an unsupported drive prefix."
+        )
+
+    components = [component for component in tail.split("\\") if component]
+    if any(component in {".", ".."} for component in components):
+        raise CollectorManagementError(
+            422, "invalid_input", "Relative path components and traversal are not allowed."
+        )
+    for component in components:
+        if component.endswith((".", " ")):
+            raise CollectorManagementError(
+                422, "invalid_input", "Windows path components cannot end in a dot or space."
+            )
+        if ":" in component:
+            raise CollectorManagementError(
+                422, "invalid_input", "Alternate data streams are not allowed in tail paths."
+            )
+        if WINDOWS_SHORT_NAME_PATTERN.search(component):
+            raise CollectorManagementError(
+                422, "invalid_input", "Windows 8.3 short-name paths are not allowed."
+            )
+        device_name = component.split(".", 1)[0].rstrip(" .").upper()
+        if device_name in WINDOWS_RESERVED_NAMES:
+            raise CollectorManagementError(
+                422, "invalid_input", "Windows reserved device names are not allowed."
+            )
+
+    normalized = ntpath.normpath(windows_path)
+    if re.fullmatch(r"[a-zA-Z]:", drive):
+        normalized = drive[0].upper() + normalized[1:]
+    candidate_for_comparison = normalized
+    if os.name == "nt":
+        candidate_for_comparison = str(Path(normalized).resolve(strict=False))
+    permitted = False
+    for base in bases:
+        base_path = base.replace("/", "\\")
+        if base_path.startswith(("\\\\?\\", "\\\\.\\")):
+            continue
+        normalized_base = ntpath.normpath(base_path)
+        if os.name == "nt":
+            normalized_base = str(Path(normalized_base).resolve(strict=False))
+        try:
+            common = ntpath.commonpath([candidate_for_comparison, normalized_base])
+        except ValueError:
+            continue
+        if ntpath.normcase(common) == ntpath.normcase(normalized_base):
+            permitted = True
+            break
+    if not permitted:
+        raise CollectorManagementError(
+            422,
+            "invalid_input",
+            "Tail paths must be within collector/data or the configured audit/firewall log directory.",
+        )
+    return normalized
+
+
 def _validate_tail_path(value: str) -> str:
-    path_value = str(value or "").strip()
+    raw_path_value = str(value or "")
+    path_value = raw_path_value.strip()
     if not path_value:
         raise CollectorManagementError(422, "invalid_input", "A tail path is required.")
+    if path_value != raw_path_value:
+        raise CollectorManagementError(
+            422, "invalid_input", "Tail paths cannot have leading or trailing whitespace."
+        )
     if "${MATEKK_ROOT}" in path_value:
         path_value = path_value.replace("${MATEKK_ROOT}", str(SETTINGS.repository_root))
     if SHELL_META_PATTERN.search(path_value) or "$(" in path_value:
@@ -284,8 +399,24 @@ def _validate_tail_path(value: str) -> str:
             422, "invalid_input", "The path contains unsupported shell metacharacters."
         )
 
-    candidates = [candidate.strip() for candidate in path_value.split(",")]
+    candidates = path_value.split(",")
+    validated_candidates = []
     for candidate in candidates:
+        if candidate != candidate.strip():
+            raise CollectorManagementError(
+                422, "invalid_input", "Tail paths cannot have surrounding whitespace."
+            )
+        is_windows_path = bool(ntpath.splitdrive(candidate)[0]) or candidate.replace(
+            "/", "\\"
+        ).startswith("\\\\")
+        if SETTINGS.profile == "windows" and (os.name == "nt" or is_windows_path):
+            validated_candidates.append(
+                _validate_windows_tail_path(
+                    candidate,
+                    [str(base) for base in _profile_path_bases()],
+                )
+            )
+            continue
         if not candidate or ".." in Path(candidate).parts:
             raise CollectorManagementError(
                 422, "invalid_input", "Relative paths and path traversal are not allowed."
@@ -309,7 +440,8 @@ def _validate_tail_path(value: str) -> str:
                 "invalid_input",
                 "Tail paths must be within collector/data or the configured audit/firewall log directory.",
             )
-    return str(value).strip()
+        validated_candidates.append(str(resolved))
+    return ",".join(validated_candidates)
 
 
 def _available_parsers() -> list[str]:
@@ -781,6 +913,36 @@ def _mark_applied() -> None:
     )
 
 
+def _reload_succeeded(response: httpx.Response) -> bool:
+    try:
+        payload = response.json()
+    except ValueError:
+        return False
+    status = payload.get("status") if isinstance(payload, dict) else None
+    reload_state = payload.get("reload") if isinstance(payload, dict) else None
+    return (
+        reload_state == "done"
+        and isinstance(status, int)
+        and not isinstance(status, bool)
+        and status == 0
+    )
+
+
+def _restore_after_rejected_reload(pending_restart: bool) -> None:
+    if not pending_restart:
+        return
+    _restore_pending_config()
+    if not SETTINGS.reload_url:
+        return
+    try:
+        response = httpx.post(SETTINGS.reload_url, json={}, timeout=8)
+        response.raise_for_status()
+        if not _reload_succeeded(response):
+            raise ValueError("Fluent Bit did not confirm the rollback reload.")
+    except (httpx.HTTPError, ValueError):
+        logger.exception("Fluent Bit rollback reload failed")
+
+
 @contextmanager
 def _restart_file_lock():
     lock_path = SETTINGS.state_path.with_name(SETTINGS.state_path.name + ".restart.lock")
@@ -872,7 +1034,13 @@ def restart_collector() -> dict[str, Any]:
                     429, "collector_restart_rate_limited", "Collector restart is rate limited; try again shortly."
                 )
             _last_restart_at = now
-            pending_restart = _load_state()["pending_restart"]
+            state = _load_state()
+            pending_restart = state["pending_restart"]
+            try:
+                _validate_candidate(SETTINGS.inputs_path, state["inputs"])
+            except CollectorManagementError:
+                _restore_after_rejected_reload(pending_restart)
+                raise
             if SETTINGS.reload_url:
                 try:
                     response = httpx.post(SETTINGS.reload_url, json={}, timeout=8)
@@ -889,12 +1057,7 @@ def restart_collector() -> dict[str, Any]:
                             code,
                             f"Fluent Bit reload endpoint returned HTTP {exc.response.status_code}.",
                         ) from exc
-                    if pending_restart:
-                        _restore_pending_config()
-                        try:
-                            httpx.post(SETTINGS.reload_url, json={}, timeout=8).raise_for_status()
-                        except httpx.HTTPError:
-                            logger.exception("Fluent Bit rollback reload failed")
+                    _restore_after_rejected_reload(pending_restart)
                     rejection = exc.response.text.strip()
                     detail = (
                         f"Fluent Bit rejected the managed config: {rejection[:800]}"
@@ -908,6 +1071,17 @@ def restart_collector() -> dict[str, Any]:
                     raise CollectorManagementError(
                         503, "collector_unreachable", "Fluent Bit reload endpoint is unreachable."
                     ) from exc
+                if not _reload_succeeded(response):
+                    _restore_after_rejected_reload(pending_restart)
+                    rejection = response.text.strip()
+                    detail = (
+                        f"Fluent Bit did not confirm a successful reload: {rejection[:800]}"
+                        if rejection
+                        else "Fluent Bit did not confirm a successful reload; the previous config was restored."
+                    )
+                    raise CollectorManagementError(
+                        422, "collector_config_invalid", detail
+                    )
                 result = {"status": "reloaded"}
             elif SETTINGS.profile == "windows" and SETTINGS.restart_script.is_file():
                 try:

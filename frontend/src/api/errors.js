@@ -20,15 +20,18 @@ export class ApiError extends Error {
 export function shouldUseDemoFallback(error, enabled) {
   if (!enabled || [
     "directory_not_configured",
+    "directory_write_not_configured",
     "collector_not_configured",
-    "collector_config_invalid"
+    "collector_config_invalid",
+    "api_key_management_unavailable",
+    "session_management_unavailable"
   ].includes(error?.code)) return false;
   if (Number.isInteger(error?.status)) return error.status >= 500;
   return error instanceof TypeError || error?.code === "request_timeout";
 }
 
 function isAdminEndpoint(method, path) {
-  return (path.startsWith("/admin/users") && ["GET", "PATCH"].includes(method))
+  return (path.startsWith("/admin/") && ["GET", "POST", "PATCH", "PUT", "DELETE"].includes(method))
     || (path.startsWith("/detection/suppressions")
       && ["POST", "DELETE"].includes(method))
     || (path.startsWith("/detection/rules/")
@@ -42,8 +45,17 @@ function isAdminEndpoint(method, path) {
 
 export function apiErrorMessage(error) {
   if (error?.code === "directory_not_configured") {
-    const detail = error.payload?.detail;
+    const detail = error.payload?.detail || error.payload?.error;
     return `User directory not configured. ${typeof detail === "string" ? detail : detail?.detail || ""}`.trim();
+  }
+  if (error?.code === "directory_unreachable") {
+    return "The user directory is unavailable. Check Keycloak connectivity and retry.";
+  }
+  if (error?.code === "api_key_management_unavailable") {
+    return "API key management is unavailable because this deployment has no per-user key store.";
+  }
+  if (error?.code === "session_management_unavailable") {
+    return "Session management is unavailable from the configured identity directory.";
   }
   if (error?.code === "collector_not_configured") {
     return `Collector not configured. ${error.payload?.detail?.detail || error.payload?.detail || ""}`.trim();
@@ -84,8 +96,10 @@ export async function apiErrorFromResponse(response, method, path) {
     if (!(error instanceof SyntaxError)) throw error;
   }
 
-  const detail = payload?.detail;
-  const errorBody = detail && typeof detail === "object" ? detail : payload;
+  const detail = payload?.detail || payload?.error;
+  const errorBody = detail && typeof detail === "object"
+    ? detail
+    : payload;
   const code = errorBody?.code || payload?.code || null;
   const message = code === "directory_not_configured"
     ? errorBody.detail

@@ -1,6 +1,5 @@
 import asyncio
 import hmac
-import ipaddress
 import os
 import threading
 from contextlib import asynccontextmanager, suppress
@@ -13,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 
 from .api.routes.dashboard import broadcast
+from .api.routes.admin import router as admin_router
 from .api.routes.router import router
 from .api.routes.ui_foundation import router as ui_foundation_router
 from .core.config import (
@@ -70,6 +70,7 @@ from .services.operations_dashboard import run_source_health_check
 # REDIS_EVENT_QUEUE_ENABLED is defined in app.queue.redis_stream
 
 logger = logging.getLogger(__name__)
+_metrics_auth_warning_logged = False
 
 
 async def _feed_loop():
@@ -84,13 +85,17 @@ async def _feed_loop():
 
 
 async def _event_retention_loop():
+    from .core.config import NON_ALERT_EVENT_RETENTION_MINUTES
+
     while True:
         try:
             deleted = await asyncio.to_thread(
-                database.cleanup_ingested_events, EVENT_RETENTION_DAYS
+                database.cleanup_ingested_events,
+                EVENT_RETENTION_DAYS,
+                NON_ALERT_EVENT_RETENTION_MINUTES,
             )
             if deleted:
-                logger.info("Removed %s ingested events past retention", deleted)
+                logger.info("Removed %s ingested event logs past retention", deleted)
             expired_risk = await asyncio.to_thread(database.cleanup_entity_risk_states)
             if expired_risk:
                 logger.info("Removed %s expired entity risk records", expired_risk)
@@ -106,7 +111,7 @@ async def _event_retention_loop():
         except Exception:
             record_job("retention", "failure")
             logger.exception("Ingested-event retention cleanup failed")
-        await asyncio.sleep(24 * 60 * 60)
+        await asyncio.sleep(60)
 
 
 async def _simulated_attack_loop():
@@ -162,14 +167,16 @@ async def _evidence_retention_scheduler():
 
 
 def _run_evidence_retention_worker(stop_event: threading.Event) -> None:
+    queue = None
     while not stop_event.is_set():
         try:
-            queue = get_event_queue(
-                name="tasks",
-                group="matekk-maintenance",
-                consumer="evidence-retention-worker",
-            )
-            queue.ensure_group(start_id="0")
+            if queue is None:
+                queue = get_event_queue(
+                    name="tasks",
+                    group="matekk-maintenance",
+                    consumer="evidence-retention-worker",
+                )
+                queue.ensure_group(start_id="0")
             messages = queue.consume(count=1, block_ms=1000)
             for message in messages:
                 try:
@@ -431,6 +438,7 @@ if CORS_ALLOW_ORIGINS:
     )
 app.include_router(router)
 app.include_router(ui_foundation_router, prefix="/api")
+app.include_router(admin_router, prefix="/api")
 configure_json_logging()
 configure_optional_observability(app)
 
@@ -539,18 +547,30 @@ def health():
 
 @app.get("/metrics", include_in_schema=False)
 def metrics(request: Request):
-    peer = request.client.host if request.client else ""
+    global _metrics_auth_warning_logged
     token = request.headers.get("authorization", "")
     supplied = token[7:] if token.lower().startswith("bearer ") else ""
-    if METRICS_TOKEN:
-        authorized = hmac.compare_digest(supplied, METRICS_TOKEN)
-    else:
-        try:
-            authorized = ipaddress.ip_address(peer).is_loopback
-        except ValueError:
-            authorized = False
-    if not authorized:
-        raise HTTPException(status_code=404, detail="Not found")
+    if not METRICS_TOKEN:
+        if not _metrics_auth_warning_logged:
+            logger.warning(
+                "Metrics authentication is not configured; the endpoint remains disabled"
+            )
+            _metrics_auth_warning_logged = True
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "code": "metrics_auth_not_configured",
+                "detail": "The metrics endpoint is disabled until METRICS_TOKEN is configured.",
+            },
+        )
+    if not hmac.compare_digest(supplied, METRICS_TOKEN):
+        raise HTTPException(
+            status_code=401,
+            detail={
+                "code": "invalid_metrics_token",
+                "detail": "A valid metrics bearer token is required.",
+            },
+        )
 
     health()
     if REDIS_EVENT_QUEUE_ENABLED:

@@ -1,31 +1,39 @@
 pipeline:
   inputs:
-    - name: winlog
+    # `winevtlog` uses the modern Windows Event Log API and, with
+    # `read_existing_events: false`, only tails new records. The legacy `winlog`
+    # input (previously used here) re-read the entire event log whenever its
+    # bookmark file was missing, which replayed days of history into the API.
+    - name: winevtlog
       tag: windows.events
       channels: Setup,Windows PowerShell,Application
       interval_sec: 1
       db: winlog.sqlite
+      read_existing_events: false
       storage.type: filesystem
 
-    - name: winlog
+    - name: winevtlog
       tag: windows.security
       channels: Security
       interval_sec: 1
       db: security.sqlite
+      read_existing_events: false
       storage.type: filesystem
 
-    - name: winlog
+    - name: winevtlog
       tag: windows.powershell
       channels: Microsoft-Windows-PowerShell/Operational
       interval_sec: 1
       db: powershell.sqlite
+      read_existing_events: false
       storage.type: filesystem
 
-    - name: winlog
+    - name: winevtlog
       tag: windows.system
       channels: System
       interval_sec: 1
       db: system.sqlite
+      read_existing_events: false
       storage.type: filesystem
 
     - name: winevtlog

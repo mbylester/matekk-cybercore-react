@@ -4,6 +4,19 @@ Notable project changes are recorded here. This changelog describes the current
 backend, database, and related UI changes; it is not an exhaustive history of
 every frontend change.
 
+## 2026-12-09
+
+### Windows collector uses winevtlog for every channel
+
+- Migrated the `Application`, `Setup`, `Windows PowerShell`, `Security`, and
+  `System` inputs from the legacy `winlog` plugin to `winevtlog` with
+  `read_existing_events: false` in `collector/fluent-bit-managed-windows.yaml`
+  and `collector/fluent-bit-windows-lab.yaml`. A clean checkout, or one whose
+  offset files were archived, now tails live records instead of replaying days of
+  Windows event history into the API.
+- Archived the legacy `winlog`-format offset databases rather than reusing them;
+  `winevtlog` creates fresh offsets and keeps its own read position per channel.
+
 ## 2026-11-28
 
 ### Suricata runtime and DNS alert-noise controls

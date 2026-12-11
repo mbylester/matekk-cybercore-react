@@ -34,9 +34,12 @@ backend/uploads/
 backend/cybercore.sqlite.backup-*
 
 collector/storage/
+collector/storage-lab/
+collector/_archive/
 /storage/
 collector/data/*.jsonl
 collector/data/*.json
+collector/data/stats.log
 collector/data/suricata-logs/
 collector/*.log
 *.sqlite

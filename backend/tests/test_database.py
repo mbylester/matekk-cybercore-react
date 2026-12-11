@@ -216,17 +216,22 @@ def test_ingested_event_generated_search_columns_normalize_fields():
                     "ProcessGuid": "{ABCDEF00-0000-0000-0000-000000000001}",
                 }
             },
+            raw_event={"EventID": "1", "Message": "raw process event"},
         )
         session.add(row)
         session.commit()
         stored = session.get(IngestedEvent, row.id)
 
     try:
-        assert stored.source_ip_norm == "192.0.2.25"
-        assert stored.dest_ip_norm == "198.51.100.8"
+        assert stored.src_ip == "192.0.2.25"
+        assert stored.dst_ip == "198.51.100.8"
         assert stored.user_norm == "lab\\administrator"
         assert stored.channel_norm == "microsoft-windows-sysmon/operational"
         assert stored.process_guid_norm == "abcdef00-0000-0000-0000-000000000001"
+        assert stored.raw_event == {"EventID": "1", "Message": "raw process event"}
+        assert "raw_event" not in stored.normalized_event
+        serialized = database._serialize_ingested_event(stored)
+        assert serialized["normalized_event"]["raw_event"] == stored.raw_event
     finally:
         engine.dispose()
 

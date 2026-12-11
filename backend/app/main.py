@@ -126,6 +126,21 @@ async def _event_retention_loop():
         await asyncio.sleep(60)
 
 
+async def _event_partition_maintenance_loop():
+    while True:
+        await asyncio.sleep(24 * 60 * 60)
+        try:
+            created = await asyncio.to_thread(
+                database.ensure_ingested_event_partitions
+            )
+            if created:
+                logger.info("Created %s daily ingested-event partitions", created)
+            record_job("event_partition_maintenance", "success")
+        except Exception:
+            record_job("event_partition_maintenance", "failure")
+            logger.exception("Daily ingested-event partition maintenance failed")
+
+
 async def _simulated_attack_loop():
     scenario_index = 0
     while True:
@@ -389,8 +404,23 @@ async def _source_health_monitor_loop():
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    try:
+        created_partitions = await asyncio.to_thread(
+            database.ensure_ingested_event_partitions
+        )
+        if created_partitions:
+            logger.info(
+                "Created %s daily ingested-event partitions at startup",
+                created_partitions,
+            )
+        record_job("event_partition_maintenance", "success")
+    except Exception:
+        record_job("event_partition_maintenance", "failure")
+        logger.exception("Startup ingested-event partition maintenance failed")
+
     tasks = [
         asyncio.create_task(_feed_loop()),
+        asyncio.create_task(_event_partition_maintenance_loop()),
         asyncio.create_task(_event_retention_loop()),
         asyncio.create_task(_evidence_retention_scheduler()),
         asyncio.create_task(_soar_worker_loop()),

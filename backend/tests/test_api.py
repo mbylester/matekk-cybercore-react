@@ -1231,7 +1231,8 @@ def test_ocsf_adapter_maps_fim_and_generic_log():
     assert generic["metadata"]["profiles"] == ["host"]
     assert generic["message"] == "Example Windows event"
     assert generic["severity_id"] == 3
-    assert generic["raw_data"] == '{"EventID":9001}'
+    assert "raw_data" not in generic
+    assert "raw_event" not in generic["unmapped"]
 
 
 def test_ocsf_uses_base_event_when_system_actor_is_unknown():
@@ -1276,8 +1277,10 @@ def test_fluent_bit_persists_normalized_and_ocsf_records(monkeypatch):
     )
 
     assert response.status_code == 200
-    assert retained[0]["normalized_event"]["raw_event"]["EventID"] == 9001
+    assert retained[0]["raw_event"]["EventID"] == 9001
+    assert "raw_event" not in retained[0]["normalized_event"]
     assert retained[0]["ocsf_event"]["class_uid"] == 0
+    assert "raw_data" not in retained[0]["ocsf_event"]
 
 
 def test_fluent_bit_ingests_new_source_parsers(monkeypatch):

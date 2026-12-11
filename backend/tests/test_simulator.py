@@ -64,7 +64,7 @@ def test_simulated_ssh_cycle_persists_events_and_triggers_detection(monkeypatch)
     assert touched_agents == [("simulated-pc-06", "PC-06")]
     assert len(saved_events) == 5
     assert all(
-        record["normalized_event"]["raw_event"]["simulation_only"]
+        record["raw_event"]["simulation_only"]
         for record in saved_events
     )
     assert all(

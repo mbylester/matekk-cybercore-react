@@ -1,7 +1,6 @@
 """Adapters from the internal normalized event contract to OCSF 1.9.0."""
 import math
 import ntpath
-import json
 from datetime import datetime, timezone
 from typing import Any, Literal
 
@@ -130,17 +129,6 @@ def _event_dict(event: dict[str, Any] | BaseModel) -> dict[str, Any]:
     raise TypeError("event must be a dictionary or Pydantic model")
 
 
-def _safe_raw_event(raw: Any) -> Any:
-    """Convert raw input values to JSON-safe values for OCSF's unmapped field."""
-    if raw is None or isinstance(raw, (str, int, float, bool)):
-        return raw
-    if isinstance(raw, dict):
-        return {str(key): _safe_raw_event(value) for key, value in raw.items()}
-    if isinstance(raw, (list, tuple)):
-        return [_safe_raw_event(value) for value in raw]
-    return str(raw)
-
-
 def _event_time_ms(event: dict[str, Any]) -> int:
     event_time = event.get("event_time", event.get("ts"))
     if event_time is None:
@@ -191,7 +179,6 @@ def _base_event(
             "source_event_id": (
                 str(event["event_id"]) if event.get("event_id") is not None else None
             ),
-            "raw_event": _safe_raw_event(event.get("raw_event")),
         },
     }
     result["unmapped"] = {
@@ -301,14 +288,10 @@ def to_ocsf_generic(event: dict[str, Any] | BaseModel) -> dict[str, Any]:
         activity_name="Unknown",
         category_uid=0,
     )
-    result["unmapped"].pop("raw_event", None)
     result["severity_id"] = severity_id
     result["severity"] = severity
     if event_data.get("log"):
         result["message"] = str(event_data["log"])
-    raw_event = _safe_raw_event(event_data.get("raw_event"))
-    if raw_event is not None:
-        result["raw_data"] = json.dumps(raw_event, ensure_ascii=False, separators=(",", ":"))
     if event_data.get("user"):
         result["actor"] = {"user": {"name": event_data["user"]}}
     return OCSFGenericBaseEvent.model_validate(result).model_dump(

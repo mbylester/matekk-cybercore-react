@@ -1729,16 +1729,32 @@ def ping_database() -> bool:
         return False
 
 
+def ensure_ingested_event_partitions(days_ahead: int = 3) -> int:
+    """Create missing daily PostgreSQL event partitions through ``days_ahead``."""
+    if not 0 <= days_ahead <= 31:
+        raise ValueError("days_ahead must be between 0 and 31")
+    if engine.dialect.name != "postgresql":
+        return 0
+    with engine.begin() as connection:
+        created = connection.execute(
+            sql_text("SELECT ensure_ingested_event_partitions(:days_ahead)"),
+            {"days_ahead": days_ahead},
+        ).scalar_one()
+    return int(created or 0)
+
+
 def cleanup_ingested_events(
     retention_days: int = EVENT_RETENTION_DAYS,
     benign_retention_minutes: int | None = None,
 ) -> int:
-    """Delete retained raw ingested event logs.
+    """Remove expired event partitions and prune short-retention event rows.
 
     Raw logs are removed after `benign_retention_minutes` (default 10) to limit
     storage growth. Logs from agent/host pairs that had a recent detection alert
     are kept until `retention_days` so attack context remains available.
-    Detection alerts are stored separately and are not deleted by this cleanup.
+    On PostgreSQL, old daily partitions are detached and dropped; the returned
+    partition row count is estimated from PostgreSQL statistics. SQLite uses
+    bounded row deletes for test and development databases.
     """
     if retention_days < 1:
         raise ValueError("retention_days must be at least 1")
@@ -1768,9 +1784,25 @@ def cleanup_ingested_events(
         ).rowcount or 0
 
     with SessionLocal() as session:
-        hard_deleted = delete_batch(
-            session, IngestedEvent.received_at < hard_cutoff
-        )
+        if session.bind.dialect.name == "postgresql":
+            hard_deleted = session.scalar(
+                sql_text(
+                    "SELECT drop_expired_ingested_event_partitions(:cutoff)"
+                ),
+                {"cutoff": hard_cutoff},
+            ) or 0
+            hard_day_start = hard_cutoff.replace(
+                hour=0, minute=0, second=0, microsecond=0
+            )
+            hard_deleted += delete_batch(
+                session,
+                IngestedEvent.received_at < hard_cutoff,
+                IngestedEvent.received_at >= hard_day_start,
+            )
+        else:
+            hard_deleted = delete_batch(
+                session, IngestedEvent.received_at < hard_cutoff
+            )
 
         recent_alert_hosts = (
             select(DetectionAlert.agent_id, DetectionAlert.hostname)
@@ -1934,10 +1966,22 @@ def _serialize_ingested_event(row: IngestedEvent) -> dict:
         "hostname": row.hostname,
         "event_time": row.event_time,
         "source_type": row.source_type,
-        "normalized_event": row.normalized_event,
+        "normalized_event": _normalized_event_with_raw(
+            row.normalized_event, row.raw_event
+        ),
         "ocsf_event": row.ocsf_event,
         "received_at": row.received_at,
     }
+
+
+def _normalized_event_with_raw(
+    normalized_event: dict[str, Any] | None,
+    raw_event: dict[str, Any] | None,
+) -> dict[str, Any]:
+    normalized = dict(normalized_event or {})
+    if raw_event is not None:
+        normalized["raw_event"] = raw_event
+    return normalized
 
 
 def get_ingested_events_in_window(
@@ -2145,6 +2189,12 @@ def search_records(
         ):
             return false()
         expression = event_field(field_name) if record_kind == "events" else alert_field(field_name)
+        if record_kind == "events":
+            expression = {
+                "source_ip": IngestedEvent.src_ip,
+                "dest_ip": IngestedEvent.dst_ip,
+                "user": IngestedEvent.user_norm,
+            }.get(field_name, expression)
         if expression is None:
             return false()
         value = item.get("value")
@@ -2223,9 +2273,15 @@ def search_records(
             IngestedEvent.event_time < end_time,
         ]
         if query.strip():
+            search_pattern = literal_contains(query.strip())
             event_filters.append(
-                cast(IngestedEvent.normalized_event, Text).ilike(
-                    literal_contains(query.strip()), escape="\\"
+                or_(
+                    cast(IngestedEvent.normalized_event, Text).ilike(
+                        search_pattern, escape="\\"
+                    ),
+                    cast(IngestedEvent.raw_event, Text).ilike(
+                        search_pattern, escape="\\"
+                    ),
                 )
             )
         if hostname:
@@ -2263,6 +2319,7 @@ def search_records(
             event_field("action").label("action"),
             literal(None, type_=String).label("mitre_technique"),
             IngestedEvent.normalized_event.label("normalized_event"),
+            IngestedEvent.raw_event.label("raw_event"),
             IngestedEvent.ocsf_event.label("ocsf_event"),
         ).where(*event_filters)
 
@@ -2321,6 +2378,7 @@ def search_records(
             alert_field("action").label("action"),
             DetectionAlert.mitre_technique.label("mitre_technique"),
             literal(None, type_=JSON).label("normalized_event"),
+            literal(None, type_=IngestedEvent.raw_event.type).label("raw_event"),
             literal(None, type_=JSON).label("ocsf_event"),
         ).where(*alert_filters)
 
@@ -2359,6 +2417,12 @@ def search_records(
 
     techniques = _attack_v14_techniques()
     for result in results:
+        if result["record_type"] == "event":
+            result["normalized_event"] = _normalized_event_with_raw(
+                result["normalized_event"], result.pop("raw_event", None)
+            )
+        else:
+            result.pop("raw_event", None)
         technique = techniques.get(result.pop("mitre_technique", None), {})
         result["mitre_tactics"] = technique.get("tactics", [])
 
@@ -2407,39 +2471,25 @@ def _entity_user_condition(value: str, user_expressions: list[Any]):
 
 def _entity_event_expressions() -> dict[str, Any]:
     normalized = IngestedEvent.normalized_event
-
-    def field_values(*keys: str):
-        fields = normalized.op("->")(literal_column("'fields'"))
-        return [
-            type_coerce(
-                fields.op("->>")(literal_column(f"'{key}'")),
-                String(),
-            )
-            for key in keys
-        ]
-
-    def top_values(*keys: str):
-        return [
-            type_coerce(
-                normalized.op("->>")(literal_column(f"'{key}'")),
-                String(),
-            )
-            for key in keys
-        ]
-
+    fields = normalized.op("->")(literal_column("'fields'"))
     user_values = [
-        *top_values("user", "user_name", "username", "User", "UserName"),
-        *field_values(
+        type_coerce(normalized.op("->>")(literal_column(f"'{key}'")), String())
+        for key in ("user", "user_name", "username", "User", "UserName")
+    ]
+    user_values.extend(
+        type_coerce(fields.op("->>")(literal_column(f"'{key}'")), String())
+        for key in (
             "user", "user_name", "username", "User", "UserName",
             "TargetUserName", "SubjectUserName", "AccountName", "Account Name",
             "MemberName",
-        ),
-    ]
+        )
+    )
     return {
-        "source_ip": IngestedEvent.source_ip_norm,
-        "dest_ip": IngestedEvent.dest_ip_norm,
+        "source_ip": IngestedEvent.src_ip,
+        "dest_ip": IngestedEvent.dst_ip,
         "host_ip": IngestedEvent.host_ip_norm,
         "user": func.coalesce(*user_values),
+        "user_norm": IngestedEvent.user_norm,
         "users": user_values,
     }
 
@@ -2475,7 +2525,7 @@ def _entity_event_condition(entity_type: str, value: str):
             )
         ))
     if entity_type == "user":
-        return _entity_user_condition(value, expressions["users"])
+        return _entity_user_condition(value, [expressions["user_norm"]])
     raise ValueError("entity_type must be host, ip, or user")
 
 
@@ -2539,12 +2589,9 @@ def search_entity_events(
         filtered_conditions.append(IngestedEvent.source_type.in_(source_types))
     expressions = _entity_event_expressions()
     if user_account:
-        filtered_conditions.append(or_(
-            *(
-                func.lower(expression) == user_account.casefold()
-                for expression in expressions["users"]
-            )
-        ))
+        filtered_conditions.append(
+            func.lower(expressions["user_norm"]) == user_account.casefold()
+        )
     normalized = IngestedEvent.normalized_event
     fields = normalized["fields"]
     summary = func.coalesce(
@@ -2756,13 +2803,16 @@ def get_entity_event_raw(
             select(
                 IngestedEvent.id,
                 IngestedEvent.normalized_event,
+                IngestedEvent.raw_event,
                 IngestedEvent.ocsf_event,
             ).where(IngestedEvent.id == event_id, condition)
         ).mappings().first()
     if row is None:
         return None
     evidence = {
-        "normalized_event": row["normalized_event"],
+        "normalized_event": _normalized_event_with_raw(
+            row["normalized_event"], row["raw_event"]
+        ),
         "ocsf_event": row["ocsf_event"],
     }
     return {"event_id": row["id"], **redact_evidence_payload(evidence, max_bytes=max_bytes)}

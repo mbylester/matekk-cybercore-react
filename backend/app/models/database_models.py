@@ -166,14 +166,14 @@ class IngestedEvent(Base):
             sqlite_where=text("synthetic IS FALSE"),
         ),
         Index(
-            "ix_ingested_events_source_ip_time_id",
-            "source_ip_norm",
+            "ix_ingested_events_src_ip_time_id",
+            "src_ip",
             text("event_time DESC"),
             text("id DESC"),
         ),
         Index(
-            "ix_ingested_events_dest_ip_time_id",
-            "dest_ip_norm",
+            "ix_ingested_events_dst_ip_time_id",
+            "dst_ip",
             text("event_time DESC"),
             text("id DESC"),
         ),
@@ -215,8 +215,9 @@ class IngestedEvent(Base):
         Boolean, nullable=False, default=False, server_default=text("false")
     )
     normalized_event: Mapped[dict] = mapped_column(JSON_DOCUMENT)
+    raw_event: Mapped[Optional[dict]] = mapped_column(JSON_DOCUMENT, nullable=True)
     ocsf_event: Mapped[Optional[dict]] = mapped_column(JSON_DOCUMENT)
-    source_ip_norm: Mapped[Optional[str]] = mapped_column(
+    src_ip: Mapped[Optional[str]] = mapped_column(
         Text,
         Computed(
             """lower(COALESCE(
@@ -239,7 +240,7 @@ class IngestedEvent(Base):
             persisted=True,
         ),
     )
-    dest_ip_norm: Mapped[Optional[str]] = mapped_column(
+    dst_ip: Mapped[Optional[str]] = mapped_column(
         Text,
         Computed(
             """lower(COALESCE(

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-08",
+  "generated_at": "2026-12-11",
   "attack_version": "14.1",
   "domain": "enterprise-attack",
   "description": "Rule mappings from the live rule catalog. Coverage state also requires referenced tests and configured collector telemetry.",
@@ -1350,6 +1350,41 @@
         "HttpRequestBodyNormalized",
         "URLNormalized",
         "CookieNormalized"
+      ]
+    },
+    {
+      "id": 5290,
+      "name": "SMB/RPC service enumeration burst",
+      "mitre": "T1087.002",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ShareName",
+        "RelativeTargetName",
+        "SourceIp"
+      ]
+    },
+    {
+      "id": 5290,
+      "name": "SMB/RPC service enumeration burst",
+      "mitre": "T1135",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ShareName",
+        "RelativeTargetName",
+        "SourceIp"
+      ]
+    },
+    {
+      "id": 5291,
+      "name": "SMB IPC$ share enumeration burst",
+      "mitre": "T1135",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ShareName",
+        "SourceIp"
       ]
     },
     {
@@ -6764,10 +6799,10 @@
     }
   ],
   "summary": {
-    "total_rules": 620,
+    "total_rules": 622,
     "unique_techniques": 475,
     "total_techniques": 625,
-    "mapped_rules": 619,
+    "mapped_rules": 621,
     "unmapped_rules": 1,
     "invalid_mappings": [],
     "covered": 398,

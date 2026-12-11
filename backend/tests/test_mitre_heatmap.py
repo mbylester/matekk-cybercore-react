@@ -70,9 +70,9 @@ def test_matrix_uses_pinned_snapshot_and_reports_real_source_categories(
         "impact",
     ]
     assert matrix["summary"]["total_techniques"] == 625
-    assert matrix["summary"]["total_rules"] == 620
+    assert matrix["summary"]["total_rules"] == 622
     assert matrix["source_rule_counts"] == {
-        "sigma": 587,
+        "sigma": 589,
         "correlation": 32,
         "threat-intel": 1,
     }

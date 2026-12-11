@@ -771,7 +771,7 @@ def _analyze_event(
         if not matched:
             continue
         if rule_repository.is_allowlisted(rule["id"], ev):
-            break
+            continue
 
         aggregation = rule.get("aggregation")
         if aggregation:

@@ -33,6 +33,7 @@ and request handlers alike.
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import os
@@ -40,6 +41,7 @@ import time
 import socket
 import threading
 import uuid
+import zlib
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterable, Mapping, Sequence
@@ -99,6 +101,16 @@ DEFAULT_MAX_RETRIES = int(os.getenv("REDIS_MAX_RETRIES", "3"))
 DEFAULT_DLQ_SUFFIX = os.getenv("REDIS_DLQ_SUFFIX", ":dlq")
 WORKER_HEARTBEAT_TTL_SECONDS = 60
 WORKER_HEARTBEAT_REFRESH_INTERVAL_SECONDS = 15
+# Compress large event payloads before they go into Redis. Raw Fluent Bit
+# records (kept for investigations as ``raw_event``) repeat the same keys in
+# every event and shrink several-fold, which directly multiplies how much
+# backlog fits under Redis ``maxmemory``.
+REDIS_EVENT_PAYLOAD_COMPRESSION = os.getenv(
+    "REDIS_EVENT_PAYLOAD_COMPRESSION", "true"
+).strip().lower() in {"1", "true", "yes", "on"}
+PAYLOAD_COMPRESSION_MIN_BYTES = int(os.getenv("REDIS_PAYLOAD_COMPRESSION_MIN_BYTES", "1024"))
+PAYLOAD_ENCODING_FIELD = "payload_encoding"
+PAYLOAD_ENCODING_ZLIB = "zlib+b64"
 REDIS_EVENT_QUEUE_ENABLED = os.getenv(
     "REDIS_EVENT_QUEUE_ENABLED", "false"
 ).strip().lower() in {"1", "true", "yes", "on"}
@@ -305,6 +317,15 @@ def _stream_id_key(value: Any) -> tuple[int, int] | None:
         return None
 
 
+def _compress_payload(serialized: str) -> str:
+    return base64.b64encode(zlib.compress(serialized.encode("utf-8"), 6)).decode("ascii")
+
+
+def _decompress_payload(encoded: str) -> Any:
+    raw = zlib.decompress(base64.b64decode(encoded)).decode("utf-8")
+    return json.loads(raw)
+
+
 def _serialize_payload(payload: Any) -> str:
     if isinstance(payload, str):
         # Keep strings as-is when they are already JSON, otherwise encode.
@@ -383,6 +404,16 @@ def _decode_entry(stream: str, entry: tuple[Any, Any]) -> StreamMessage:
     )
     parsed_fields = _parse_fields(fields)
     payload = parsed_fields.get("payload")
+    if (
+        parsed_fields.get(PAYLOAD_ENCODING_FIELD) == PAYLOAD_ENCODING_ZLIB
+        and isinstance(payload, str)
+    ):
+        # ``fields`` keeps the compressed form so retries and DLQ copies are
+        # re-added as-is; only ``payload`` is expanded for consumers.
+        try:
+            payload = _decompress_payload(payload)
+        except (ValueError, zlib.error, json.JSONDecodeError):
+            logger.warning("Could not decompress payload of stream entry %s", message_id)
     return StreamMessage(
         id=message_id,
         stream=stream,
@@ -770,8 +801,10 @@ class RedisStreamQueue:
         max_retries: int | None = None,
         dlq_suffix: str | None = None,
         dlq_name: str | None = None,
+        compress_payloads: bool = False,
     ) -> None:
         self.logical_name = name
+        self.compress_payloads = compress_payloads
         self.name = resolve_stream_name(name)
         self.client = client or get_redis_client()
         self.stream = RedisStream(self.name, client=self.client, maxlen=maxlen)
@@ -818,7 +851,12 @@ class RedisStreamQueue:
     ) -> str:
         data: dict[str, Any] = {}
         if payload is not None:
-            data["payload"] = _serialize_payload(payload)
+            serialized = _serialize_payload(payload)
+            if self.compress_payloads and len(serialized) >= PAYLOAD_COMPRESSION_MIN_BYTES:
+                data["payload"] = _compress_payload(serialized)
+                data[PAYLOAD_ENCODING_FIELD] = PAYLOAD_ENCODING_ZLIB
+            else:
+                data["payload"] = serialized
         for key, value in fields.items():
             data[key] = value
         data.setdefault("created_at", datetime.now(timezone.utc).isoformat())
@@ -1473,6 +1511,7 @@ class EventQueue(RedisStreamQueue):
         consumer: str | None = None,
         **kwargs: Any,
     ) -> None:
+        kwargs.setdefault("compress_payloads", REDIS_EVENT_PAYLOAD_COMPRESSION)
         super().__init__(
             name,
             client=client,

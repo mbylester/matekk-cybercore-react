@@ -1554,3 +1554,67 @@ def test_detection_engine_matches_event_log(monkeypatch):
 
     assert count == 1
     assert saved[0][3:6] == (1001, 3, "SSH authentication failed")
+
+
+class _MemoryInfoClient:
+    def __init__(self, used, maxmemory):
+        self.used = used
+        self.maxmemory = maxmemory
+
+    def info(self, section):
+        assert section == "memory"
+        return {"used_memory": self.used, "maxmemory": self.maxmemory}
+
+
+class _MemoryGateQueue:
+    maxlen = 1000
+
+    def __init__(self, client, length=0):
+        self.client = client
+        self.current_length = length
+        self.stream = self
+
+    def safe_trim(self, **_kwargs):
+        pass
+
+    def length(self):
+        return self.current_length
+
+
+def test_queue_full_gates_on_redis_memory_when_maxmemory_is_set():
+    mb = 1024 * 1024
+    # Few messages but Redis nearly out of memory: must report full.
+    assert routes._event_queue_is_full(_MemoryGateQueue(_MemoryInfoClient(300 * mb, 350 * mb)))
+    # Many messages but plenty of memory: must accept.
+    assert not routes._event_queue_is_full(
+        _MemoryGateQueue(_MemoryInfoClient(100 * mb, 350 * mb), length=10_000)
+    )
+
+
+def test_queue_full_falls_back_to_message_count_without_maxmemory():
+    queue = _MemoryGateQueue(_MemoryInfoClient(900, 0), length=4000)
+    assert routes._event_queue_is_full(queue)
+    queue.current_length = 10
+    assert not routes._event_queue_is_full(queue)
+
+
+def test_fluent_bit_ingestion_returns_503_when_redis_memory_is_high(monkeypatch):
+    mb = 1024 * 1024
+    queue = _MemoryGateQueue(_MemoryInfoClient(340 * mb, 350 * mb))
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    monkeypatch.setattr(routes, "REDIS_EVENT_QUEUE_ENABLED", True)
+    monkeypatch.setattr(routes, "get_event_queue", lambda: queue)
+    monkeypatch.setattr(routes, "ping_redis", lambda _client: True)
+
+    response = client.post(
+        "/api/events/fluent-bit",
+        headers={
+            "X-API-Key": "test-api-key",
+            "agent-id": "queued-agent",
+            "hostname": "queued-host",
+        },
+        json=[{"message": "event"}],
+    )
+
+    assert response.status_code == 503
+    assert response.json()["error"] == "Redis queue is full"

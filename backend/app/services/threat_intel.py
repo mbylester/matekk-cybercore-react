@@ -1,4 +1,5 @@
 """Explicit, privacy-gated external lookups for public IP indicators."""
+import asyncio
 import ipaddress
 from collections import OrderedDict, deque
 from datetime import datetime, timedelta, timezone
@@ -86,7 +87,7 @@ async def lookup_abuseipdb(indicator: str, actor: dict[str, Any]) -> dict[str, A
         )
 
     now = datetime.now(timezone.utc)
-    cached = database.get_threat_intel_lookup(canonical_ip)
+    cached = await asyncio.to_thread(database.get_threat_intel_lookup, canonical_ip)
     if cached:
         expires_at = datetime.fromisoformat(cached["expiresAt"])
         if expires_at.tzinfo is None:
@@ -95,7 +96,7 @@ async def lookup_abuseipdb(indicator: str, actor: dict[str, Any]) -> dict[str, A
             return {**cached, "cached": True}
 
     _consume_external_lookup_slot(str(actor["sub"]))
-    database.record_threat_intel_external_request(canonical_ip, actor)
+    await asyncio.to_thread(database.record_threat_intel_external_request, canonical_ip, actor)
     try:
         async with httpx.AsyncClient(timeout=8.0, follow_redirects=False) as client:
             response = await client.get(
@@ -142,7 +143,7 @@ async def lookup_abuseipdb(indicator: str, actor: dict[str, Any]) -> dict[str, A
         )
 
     looked_up_at = datetime.now(timezone.utc)
-    result = database.save_threat_intel_lookup(
+    result = await asyncio.to_thread(database.save_threat_intel_lookup,
         canonical_ip,
         confidence,
         looked_up_at,
@@ -221,7 +222,7 @@ async def lookup_virustotal(indicator: str, actor: dict[str, Any]) -> dict[str, 
         )
 
     now = datetime.now(timezone.utc)
-    cached = database.get_threat_intel_lookup(canonical_ip, "VirusTotal")
+    cached = await asyncio.to_thread(database.get_threat_intel_lookup, canonical_ip, "VirusTotal")
     if cached:
         expires_at = datetime.fromisoformat(cached["expiresAt"])
         if expires_at.tzinfo is None:
@@ -230,7 +231,7 @@ async def lookup_virustotal(indicator: str, actor: dict[str, Any]) -> dict[str, 
             return {**cached, "cached": True}
 
     _consume_external_lookup_slot(str(actor["sub"]))
-    database.record_threat_intel_external_request(
+    await asyncio.to_thread(database.record_threat_intel_external_request,
         canonical_ip, actor, source="VirusTotal"
     )
     try:
@@ -274,7 +275,7 @@ async def lookup_virustotal(indicator: str, actor: dict[str, Any]) -> dict[str, 
         ) from exc
 
     looked_up_at = datetime.now(timezone.utc)
-    result = database.save_threat_intel_lookup(
+    result = await asyncio.to_thread(database.save_threat_intel_lookup,
         canonical_ip,
         None,
         looked_up_at,

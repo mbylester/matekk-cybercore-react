@@ -457,7 +457,7 @@ async def update_alert(
     body: UpdateAlertRequest,
     actor: dict[str, Any] = Depends(require_analyst),
 ):
-    alert = database.update_alert_status(alert_id, body.status, actor)
+    alert = await asyncio.to_thread(database.update_alert_status, alert_id, body.status, actor)
     if alert is None:
         raise HTTPException(status_code=404, detail="not found")
     updated = _frontend_alert(alert)
@@ -471,7 +471,7 @@ async def link_alert_case(
     body: LinkAlertRequest,
     actor: dict[str, Any] = Depends(require_analyst),
 ):
-    alert = database.link_alert_to_case(alert_id, body.case_id, actor)
+    alert = await asyncio.to_thread(database.link_alert_to_case, alert_id, body.case_id, actor)
     if alert is None:
         raise HTTPException(status_code=404, detail="alert or case not found")
     updated = _frontend_alert(alert)
@@ -598,7 +598,7 @@ async def create_case_task(
     actor: dict[str, Any] = Depends(require_analyst),
 ):
     try:
-        task = database.create_case_task(
+        task = await asyncio.to_thread(database.create_case_task,
             case_id,
             title=body.title,
             description=body.description,
@@ -632,7 +632,7 @@ async def update_case_task(
     actor: dict[str, Any] = Depends(require_analyst),
 ):
     try:
-        task = database.update_case_task(
+        task = await asyncio.to_thread(database.update_case_task,
             case_id,
             task_id,
             changes=body.model_dump(exclude_unset=True),
@@ -692,7 +692,7 @@ async def create_incident_case(
     actor: dict[str, Any] = Depends(require_analyst),
 ):
     try:
-        case = database.create_case_from_incident(incident_id, actor)
+        case = await asyncio.to_thread(database.create_case_from_incident, incident_id, actor)
     except database.IncidentCaseConflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     if case is None:
@@ -715,7 +715,7 @@ async def create_case(
     if not title:
         raise HTTPException(status_code=400, detail="title required")
     try:
-        case = database.create_case(
+        case = await asyncio.to_thread(database.create_case,
             title,
             body.severity,
             actor,
@@ -742,7 +742,7 @@ async def create_case_from_alerts(
     if not title:
         raise HTTPException(status_code=400, detail="title required")
     try:
-        case = database.create_case_from_alerts(
+        case = await asyncio.to_thread(database.create_case_from_alerts,
             body.alert_ids,
             title,
             body.severity,
@@ -775,7 +775,7 @@ async def assign_case(
     actor: dict[str, Any] = Depends(require_analyst),
 ):
     try:
-        case = database.assign_case(
+        case = await asyncio.to_thread(database.assign_case,
             case_id,
             actor,
             assignment_type=body.assignment_type,
@@ -804,7 +804,7 @@ async def update_case(
     if body.status and body.status not in {"open", "investigating", "closed"}:
         raise HTTPException(status_code=400, detail="invalid status")
     try:
-        case = database.update_case(
+        case = await asyncio.to_thread(database.update_case,
             case_id,
             actor,
             status=body.status,
@@ -858,7 +858,7 @@ async def mark_case_fully_recovered(
     actor: dict[str, Any] = Depends(require_analyst),
 ):
     try:
-        case = database.mark_case_fully_recovered(
+        case = await asyncio.to_thread(database.mark_case_fully_recovered,
             case_id,
             actor,
             closure_review=(
@@ -900,7 +900,7 @@ async def add_case_evidence(
     title = body.title.strip()
     if not title:
         raise HTTPException(status_code=422, detail="evidence title required")
-    evidence = database.add_case_evidence(
+    evidence = await asyncio.to_thread(database.add_case_evidence,
         case_id,
         title,
         str(body.uri),
@@ -1135,7 +1135,7 @@ async def toggle_playbook(playbook_id: str):
             playbook["enabled"] = not playbook["enabled"]
         return playbook
 
-    playbook = database.update_application_state(toggle)
+    playbook = await asyncio.to_thread(database.update_application_state, toggle)
     if playbook is None:
         raise HTTPException(status_code=404, detail="not found")
     await broadcast("feed", {
@@ -1156,7 +1156,7 @@ async def run_playbook(playbook_id: str):
             playbook["lastRun"] = _now_iso()
         return playbook
 
-    playbook = database.update_application_state(run)
+    playbook = await asyncio.to_thread(database.update_application_state, run)
     if playbook is None:
         raise HTTPException(status_code=404, detail="not found")
     await broadcast("feed", {

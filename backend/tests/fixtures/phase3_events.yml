@@ -9093,3 +9093,45 @@ events:
       SubjectUserName: LAB\analyst
 
       '
+  recon.5290.positive:
+    synthetic: true
+    timestamp: 1800000000
+    platform: windows
+    Channel: Security
+    EventID: '5145'
+    EventData:
+      ShareName: '\\WORKSTATION\IPC$'
+      RelativeTargetName: srvsvc
+      SourceIp: 203.0.113.42
+    Message: Synthetic SMB/RPC service enumeration event.
+  recon.5290.negative:
+    synthetic: true
+    timestamp: 1800000000
+    platform: windows
+    Channel: Security
+    EventID: '5145'
+    EventData:
+      ShareName: '\\WORKSTATION\Public'
+      RelativeTargetName: documents
+      SourceIp: 203.0.113.42
+    Message: Synthetic benign public share access event.
+  recon.5291.positive:
+    synthetic: true
+    timestamp: 1800000000
+    platform: windows
+    Channel: Security
+    EventID: '5140'
+    EventData:
+      ShareName: '\\WORKSTATION\IPC$'
+      SourceIp: 203.0.113.43
+    Message: Synthetic IPC$ share enumeration event.
+  recon.5291.negative:
+    synthetic: true
+    timestamp: 1800000000
+    platform: windows
+    Channel: Security
+    EventID: '5140'
+    EventData:
+      ShareName: '\\WORKSTATION\Public'
+      SourceIp: 203.0.113.43
+    Message: Synthetic benign public share access event.

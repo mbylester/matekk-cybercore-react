@@ -29,6 +29,28 @@ every frontend change.
 - `backend/tests/test_redis_stream.py` covers persisted event ID and synthetic
   flag propagation; all 14 tests pass.
 
+## 2026-12-09
+
+### Windows collector uses winevtlog for every channel
+
+- Migrated the `Application`, `Setup`, `Windows PowerShell`, `Security`, and
+  `System` inputs from the legacy `winlog` plugin to `winevtlog` with
+  `read_existing_events: false` in `collector/fluent-bit-managed-windows.yaml`
+  and `collector/fluent-bit-windows-lab.yaml`. A clean checkout, or one whose
+  offset files were archived, now tails live records instead of replaying days of
+  Windows event history into the API.
+- Archived the legacy `winlog`-format offset databases rather than reusing them;
+  `winevtlog` creates fresh offsets and keeps its own read position per channel.
+
+### Logs view and event retention
+
+- Added the Logs page with 1-hour, 24-hour, and 7-day views over ingested events.
+- Scheduled raw-event cleanup: non-alert logs use the short retention window,
+  logs from hosts with recent detection alerts are retained up to
+  `EVENT_RETENTION_DAYS`, and alert records remain separate.
+- Disabled GELF dual-shipping in the shared Fluent Bit delivery profile; the
+  current collector profiles send events to CyberCore only.
+
 ## 2026-11-28
 
 ### Suricata runtime and DNS alert-noise controls

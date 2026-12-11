@@ -19,8 +19,7 @@ const COMMANDS = [
   { label: "Workflow Builder", to: "/workflow-builder" },
   { label: "SOAR Operations", to: "/soar" },
   { label: "NIST CSF 2.0", to: "/nist-csf" },
-  { label: "Settings", to: "/settings" },
-  { label: "UI Foundation", to: "/ui-foundation" }
+  { label: "Settings", to: "/settings" }
 ];
 
 export default function CommandPalette({ open, onClose }) {

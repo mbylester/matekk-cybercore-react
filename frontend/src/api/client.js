@@ -117,6 +117,19 @@ function queryString(params = {}) {
   ).toString();
 }
 
+function mitreQuery(params = {}) {
+  const query = new URLSearchParams();
+  for (const source of params.sources || []) query.append("source", source);
+  if (params.environment) query.set("environment", params.environment);
+  if (params.includeSubtechniques !== undefined) {
+    query.set("include_subtechniques", String(params.includeSubtechniques));
+  }
+  if (params.state && params.state !== "all") query.set("state", params.state);
+  if (params.query?.trim()) query.set("q", params.query.trim());
+  const encoded = query.toString();
+  return encoded ? `?${encoded}` : "";
+}
+
 export const api = {
   overview: () => get("/overview"),
   geo: () => get("/geo"),
@@ -209,11 +222,6 @@ export const api = {
   },
   hostGraphs: (hostname, range = "24h", topN = 10) =>
     get(`/hosts/${encodeURIComponent(hostname)}/graphs?range=${encodeURIComponent(range)}&top_n=${encodeURIComponent(topN)}`, { cache: "no-store" }),
-  hostEvents: (hostname, limit = 50) => {
-    const params = typeof limit === "number" ? { limit } : limit;
-    const query = queryString(params);
-    return get(`/hosts/${encodeURIComponent(hostname)}/events${query ? `?${query}` : ""}`, { cache: "no-store" });
-  },
   entityEvents: (type, value, params = {}) => {
     const query = new URLSearchParams();
     Object.entries(params).forEach(([key, item]) => {
@@ -261,10 +269,28 @@ export const api = {
     const params = new URLSearchParams({ field, prefix, limit: String(limit) });
     return get(`/search/field-values?${params}`, { cache: "no-store" });
   },
-  users: () => get("/admin/users", { cache: "no-store" }),
+  users: (params = {}) => {
+    const query = queryString(params);
+    return get(`/admin/users${query ? `?${query}` : ""}`, { cache: "no-store" });
+  },
   updateUser: (id, body) => patch(`/admin/users/${encodeURIComponent(id)}`, body),
+  adminApiKeys: () => get("/admin/api-keys", { cache: "no-store" }),
+  revokeAdminApiKey: id => del(`/admin/api-keys/${encodeURIComponent(id)}`),
+  adminSessions: (params = {}) => {
+    const query = queryString(params);
+    return get(`/admin/sessions${query ? `?${query}` : ""}`, { cache: "no-store" });
+  },
+  revokeAdminSession: id => del(`/admin/sessions/${encodeURIComponent(id)}`),
+  revokeUserSessions: userId =>
+    del(`/admin/users/${encodeURIComponent(userId)}/sessions`),
   mitre: () => get("/mitre"),
   detectionCoverage: () => get("/detection/coverage", { cache: "no-store" }),
+  mitreMatrix: (params = {}) =>
+    get(`/detection/mitre/matrix${mitreQuery(params)}`, { cache: "no-store" }),
+  mitreTechnique: (techniqueId, params = {}) =>
+    get(`/detection/mitre/techniques/${encodeURIComponent(techniqueId)}${mitreQuery(params)}`, { cache: "no-store" }),
+  mitreNavigator: (params = {}) =>
+    get(`/detection/mitre/navigator${mitreQuery(params)}`, { cache: "no-store" }),
   runTechniqueDetectabilityTest: techniqueId =>
     post(`/detection/coverage/${encodeURIComponent(techniqueId)}/test`, {}),
   testRule: techniqueId =>

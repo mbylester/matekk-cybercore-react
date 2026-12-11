@@ -10,6 +10,7 @@ import hashlib
 import ntpath
 import re
 import uuid
+from threading import Lock
 from typing import Any, Callable, Iterator, Optional, Sequence, TypeVar
 
 from sqlalchemy import (
@@ -33,7 +34,7 @@ from sqlalchemy import (
     type_coerce,
     union_all,
 )
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, DataError, IntegrityError
 from sqlalchemy.orm import selectinload, sessionmaker
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -55,7 +56,7 @@ from ..models.database_models import (
     CaseTaskDetectionFollowUp, DetectionAlert, DetectionEvaluationRun, DetectionIncident, DetectionRuleState,
     DetectionRuleStateHistory, EntityRiskState, IngestedEvent,
     ProcessedQueueMessage, SavedSearchNotification, SoarExecution, SoarWorkflow, ThreatIntelFeedState,
-    ThreatIntelIndicator, ThreatIntelLookup,
+    ThreatIntelIndicator, ThreatIntelLookup, ReportSchedule,
 )
 from ..models.soar_models import (SoarConnector, SoarExecutionEvent, SoarOutbox,
                                   SoarStepRun, SoarWorkflowVersion)
@@ -105,6 +106,14 @@ _ATTACK_V14_DATA_PATH = (
 )
 _ATTACKER_DETECTION_STATE_KEY = "attacker-detection"
 _IDENTITY_ROLE_WRITE_LOCK_KEY = "identity-role-write-lock"
+_IDENTITY_ROLE_WRITE_LOCK_TIMEOUT_SECONDS = 5.0
+_identity_role_write_process_lock = Lock()
+
+
+class IdentityRoleWriteLockTimeout(RuntimeError):
+    """Raised when an admin role-write lock cannot be acquired promptly."""
+
+
 _ATTACKER_DETECTION_DEFAULT = {
     "mitigations": {},
     "approvals": {},
@@ -220,6 +229,45 @@ def list_saved_searches(owner_sub: str) -> list[dict[str, Any]]:
             for item in items
             if isinstance(item, dict) and item.get("owner_sub") == owner_sub
         ]
+
+
+def pause_user_schedules(owner_sub: str) -> dict[str, int]:
+    with SessionLocal() as session:
+        saved_search_count = 0
+        row = session.get(ApplicationState, _SAVED_SEARCHES_STATE_KEY)
+        if row is not None:
+            payload = row.payload if isinstance(row.payload, dict) else {}
+            items = deepcopy(payload.get("items", []))
+            if not isinstance(items, list):
+                raise ValueError("saved-search state is malformed")
+            for item in items:
+                if not isinstance(item, dict) or item.get("owner_sub") != owner_sub:
+                    continue
+                schedule = item.get("schedule")
+                if not isinstance(schedule, dict) or schedule.get("enabled") is not True:
+                    continue
+                schedule["enabled"] = False
+                schedule["next_run_at"] = None
+                schedule["pause_reason"] = "owner_disabled"
+                saved_search_count += 1
+            row.payload = {"items": items}
+
+        report_schedules = session.scalars(
+            select(ReportSchedule).where(
+                ReportSchedule.owner_sub == owner_sub,
+                ReportSchedule.enabled.is_(True),
+            )
+        ).all()
+        for schedule in report_schedules:
+            schedule.enabled = False
+            schedule.claimed_at = None
+            schedule.pause_reason = "Schedule paused: owner is disabled"
+
+        session.commit()
+        return {
+            "saved_searches": saved_search_count,
+            "report_schedules": len(report_schedules),
+        }
 
 
 def save_saved_search(
@@ -1299,29 +1347,56 @@ def record_audit_event(
 
 @contextmanager
 def identity_role_write_lock() -> Iterator[None]:
-    with SessionLocal() as session:
-        if session.get(ApplicationState, _IDENTITY_ROLE_WRITE_LOCK_KEY) is None:
-            session.add(ApplicationState(
-                state_key=_IDENTITY_ROLE_WRITE_LOCK_KEY,
-                payload={},
-            ))
-            try:
-                session.commit()
-            except IntegrityError:
-                session.rollback()
+    if not _identity_role_write_process_lock.acquire(
+        timeout=_IDENTITY_ROLE_WRITE_LOCK_TIMEOUT_SECONDS
+    ):
+        raise IdentityRoleWriteLockTimeout
 
-    with SessionLocal() as session:
-        row = session.scalar(
-            select(ApplicationState)
-            .where(ApplicationState.state_key == _IDENTITY_ROLE_WRITE_LOCK_KEY)
-            .with_for_update()
-        )
-        if row is None:
-            raise RuntimeError("Could not initialize the identity role update lock.")
-        try:
-            yield
-        finally:
-            session.rollback()
+    try:
+        with SessionLocal() as session:
+            if session.get(ApplicationState, _IDENTITY_ROLE_WRITE_LOCK_KEY) is None:
+                session.add(ApplicationState(
+                    state_key=_IDENTITY_ROLE_WRITE_LOCK_KEY,
+                    payload={},
+                ))
+                try:
+                    session.commit()
+                except IntegrityError:
+                    session.rollback()
+
+        with SessionLocal() as session:
+            try:
+                if session.bind is not None and session.bind.dialect.name == "postgresql":
+                    session.execute(
+                        sql_text("SELECT set_config('lock_timeout', :timeout, true)"),
+                        {
+                            "timeout": (
+                                f"{int(_IDENTITY_ROLE_WRITE_LOCK_TIMEOUT_SECONDS * 1000)}ms"
+                            ),
+                        },
+                    )
+                row = session.scalar(
+                    select(ApplicationState)
+                    .where(ApplicationState.state_key == _IDENTITY_ROLE_WRITE_LOCK_KEY)
+                    .with_for_update()
+                )
+            except DBAPIError as exc:
+                original = getattr(exc, "orig", None)
+                sqlstate = (
+                    getattr(original, "sqlstate", None)
+                    or getattr(original, "pgcode", None)
+                )
+                if sqlstate == "55P03":
+                    raise IdentityRoleWriteLockTimeout from exc
+                raise
+            if row is None:
+                raise RuntimeError("Could not initialize the identity role update lock.")
+            try:
+                yield
+            finally:
+                session.rollback()
+    finally:
+        _identity_role_write_process_lock.release()
 
 
 def _serialize_audit_entry(entry: AuditLog) -> dict:
@@ -1479,6 +1554,27 @@ def save_ingested_events(records: list[dict]) -> None:
         session.commit()
 
 
+def save_ingested_events_partial(records: list[dict]) -> list[int]:
+    """Persist a Fluent Bit batch, isolating records rejected by the database."""
+    if not records:
+        return []
+    try:
+        save_ingested_events(records)
+        return []
+    except DataError:
+        rejected_indices = []
+        with SessionLocal() as session:
+            for index, record in enumerate(records):
+                try:
+                    with session.begin_nested():
+                        session.add(IngestedEvent(**record))
+                        session.flush()
+                except DataError:
+                    rejected_indices.append(index)
+            session.commit()
+        return rejected_indices
+
+
 def persist_queue_message(
     message_id: str,
     agent_id: str,
@@ -1557,17 +1653,54 @@ def ping_database() -> bool:
         return False
 
 
-def cleanup_ingested_events(retention_days: int = EVENT_RETENTION_DAYS) -> int:
-    """Delete retained event payloads older than the configured window."""
+def cleanup_ingested_events(
+    retention_days: int = EVENT_RETENTION_DAYS,
+    benign_retention_minutes: int | None = None,
+) -> int:
+    """Delete retained raw ingested event logs.
+
+    Raw logs are removed after `benign_retention_minutes` (default 10) to limit
+    storage growth. Logs from agent/host pairs that had a recent detection alert
+    are kept until `retention_days` so attack context remains available.
+    Detection alerts are stored separately and are not deleted by this cleanup.
+    """
     if retention_days < 1:
         raise ValueError("retention_days must be at least 1")
-    cutoff = datetime.now(timezone.utc) - timedelta(days=retention_days)
+    if benign_retention_minutes is None:
+        from ..core.config import NON_ALERT_EVENT_RETENTION_MINUTES
+
+        benign_retention_minutes = NON_ALERT_EVENT_RETENTION_MINUTES
+    if benign_retention_minutes < 1:
+        raise ValueError("benign_retention_minutes must be at least 1")
+
+    now = datetime.now(timezone.utc)
+    hard_cutoff = now - timedelta(days=retention_days)
+    benign_cutoff = now - timedelta(minutes=benign_retention_minutes)
+    recent_alert_window = now - timedelta(minutes=benign_retention_minutes + 60)
     with SessionLocal() as session:
-        result = session.execute(
-            delete(IngestedEvent).where(IngestedEvent.received_at < cutoff)
-        )
+        hard_deleted = session.execute(
+            delete(IngestedEvent).where(IngestedEvent.received_at < hard_cutoff)
+        ).rowcount or 0
+
+        alert_hosts = session.execute(
+            select(DetectionAlert.agent_id, DetectionAlert.hostname)
+            .where(DetectionAlert.ts >= recent_alert_window)
+            .distinct()
+        ).all()
+        alert_host_keys = {(agent_id, hostname) for agent_id, hostname in alert_hosts}
+
+        benign_stmt = delete(IngestedEvent).where(IngestedEvent.received_at < benign_cutoff)
+        if alert_host_keys:
+            # Portable "not in host pairs": keep recent-alert hosts for full retention.
+            from sqlalchemy import tuple_ as sa_tuple
+
+            benign_stmt = benign_stmt.where(
+                ~sa_tuple(IngestedEvent.agent_id, IngestedEvent.hostname).in_(list(alert_host_keys))
+            )
+
+        benign_deleted = session.execute(benign_stmt).rowcount or 0
         session.commit()
-        return result.rowcount or 0
+        return hard_deleted + benign_deleted
 
 
 def cleanup_entity_risk_states(
@@ -5729,6 +5862,38 @@ def get_detection_rule_states(environment: str) -> dict[str, dict[str, Any]]:
             "updated_at": row.updated_at.isoformat(),
         }
         for row in rows
+    }
+
+
+def get_mitre_coverage_inputs(environment: str) -> dict[str, Any]:
+    if environment not in DETECTION_ENVIRONMENTS:
+        raise ValueError("environment must be dev, test, or prod")
+    with SessionLocal() as session:
+        if session.get_bind().dialect.name == "postgresql":
+            session.execute(sql_text("SET LOCAL statement_timeout = '10s'"))
+        rows = session.scalars(
+            select(DetectionRuleState).where(
+                DetectionRuleState.environment == environment
+            )
+        ).all()
+        state_row = session.get(ApplicationState, _DASHBOARD_STATE_KEY)
+        suppression_records = (
+            (state_row.payload or {}).get("detection_suppressions", [])
+            if state_row is not None
+            else []
+        )
+    rule_states = {
+        str(row.rule_id): {
+            "rule_id": row.rule_id,
+            "environment": row.environment,
+            "enabled": row.enabled,
+            "tuning": row.tuning or {},
+        }
+        for row in rows
+    }
+    return {
+        "rule_states": rule_states,
+        "suppressions": [dict(record) for record in suppression_records],
     }
 
 

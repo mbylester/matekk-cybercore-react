@@ -97,6 +97,8 @@ DEFAULT_MAXLEN = int(os.getenv("REDIS_STREAM_MAXLEN", "1000"))
 DEFAULT_BLOCK_MS = int(os.getenv("REDIS_BLOCK_MS", "1000"))
 DEFAULT_MAX_RETRIES = int(os.getenv("REDIS_MAX_RETRIES", "3"))
 DEFAULT_DLQ_SUFFIX = os.getenv("REDIS_DLQ_SUFFIX", ":dlq")
+WORKER_HEARTBEAT_TTL_SECONDS = 60
+WORKER_HEARTBEAT_REFRESH_INTERVAL_SECONDS = 15
 REDIS_EVENT_QUEUE_ENABLED = os.getenv(
     "REDIS_EVENT_QUEUE_ENABLED", "false"
 ).strip().lower() in {"1", "true", "yes", "on"}
@@ -226,8 +228,9 @@ def queue_status(client: Any = None) -> dict[str, Any]:
 
     try:
         stream = RedisStream(STREAMS["events"], client=client)
+        # XLEN is cheap; XINFO STREAM returns the first/last entries, which can
+        # be multiple megabytes for batched ingestion and stalls health checks.
         status["events_queue_length"] = stream.length()
-        status["events_queue"] = stream.info()
     except Exception as exc:  # noqa: BLE001
         status["events_queue_error"] = str(exc)
 
@@ -780,6 +783,9 @@ class RedisStreamQueue:
         self.dlq_name = dlq_name or f"{self.name}{self.dlq_suffix}"
         self.dlq_stream = RedisStream(self.dlq_name, client=self.client, maxlen=self.maxlen)
         self._last_id: str = "0-0"
+        # Groups already known to exist for this queue instance. Re-issuing
+        # XGROUP CREATE on every read produces a stream of BUSYGROUP errors.
+        self._ensured_groups: set[str] = set()
 
     # -- properties / helpers ----------------------------------------------
     @property
@@ -791,7 +797,9 @@ class RedisStreamQueue:
         if group is None:
             raise ValueError("a consumer group name is required")
         self.group = group
-        return self.stream.create_group(group, id=start_id, mkstream=True)
+        created = self.stream.create_group(group, id=start_id, mkstream=True)
+        self._ensured_groups.add(group)
+        return created
 
     def ensure_dlq_group(self, group: str | None = None, *, start_id: str = "$") -> bool:
         group = group or self.group
@@ -859,7 +867,9 @@ class RedisStreamQueue:
                 self._last_id = messages[-1].id
             return messages
 
-        self.stream.create_group(group, id="$", mkstream=True)
+        if group not in self._ensured_groups:
+            self.stream.create_group(group, id="$", mkstream=True)
+            self._ensured_groups.add(group)
         messages = self.stream.read_group(
             group, consumer, count=count, block=block_ms, noack=noack
         )
@@ -1694,28 +1704,88 @@ def run_event_queue_worker(
     grp = group or queue.group
     cons = consumer or queue.consumer
     queue.ensure_group(grp, start_id="0")
+    # Clear any acknowledged backlog left over from a previous process.
+    queue.stream.safe_trim(group=grp)
     processed = 0
     heartbeat_key = f"{STREAM_PREFIX}:worker:heartbeat"
-    queue.client.set(heartbeat_key, datetime.now(timezone.utc).isoformat(), ex=60)
+    heartbeat_stop = threading.Event()
+
+    def refresh_heartbeat() -> None:
+        queue.client.set(
+            heartbeat_key,
+            datetime.now(timezone.utc).isoformat(),
+            ex=WORKER_HEARTBEAT_TTL_SECONDS,
+        )
+
+    def maintain_heartbeat() -> None:
+        while not heartbeat_stop.wait(WORKER_HEARTBEAT_REFRESH_INTERVAL_SECONDS):
+            try:
+                refresh_heartbeat()
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(
+                    "Redis worker heartbeat refresh failed (%s)",
+                    type(exc).__name__,
+                )
+
+    refresh_heartbeat()
+    heartbeat_thread = threading.Thread(
+        target=maintain_heartbeat,
+        daemon=True,
+        name="matekk-event-queue-heartbeat",
+    )
+    heartbeat_thread.start()
     recovery_start_id = "0-0"
     min_idle_time = max(block_ms, 1000)
 
-    while True:
-        if stop_event is not None and getattr(stop_event, "is_set", lambda: False)():
-            break
-        if max_messages is not None and processed >= max_messages:
-            break
+    try:
+        while True:
+            if stop_event is not None and getattr(stop_event, "is_set", lambda: False)():
+                break
+            if max_messages is not None and processed >= max_messages:
+                break
 
-        # Recover stale pending messages before reading new ones.
-        try:
-            recovery_start_id, recovered = queue.recover_pending(
+            # Recover stale pending messages before reading new ones.
+            try:
+                recovery_start_id, recovered = queue.recover_pending(
+                    group=grp,
+                    consumer=cons,
+                    min_idle_time=min_idle_time,
+                    count=count,
+                    start_id=recovery_start_id,
+                )
+                for message in recovered:
+                    try:
+                        process_event_batch(message)
+                        queue.ack(grp, message.id)
+                        from app.services.metrics import record_job
+
+                        record_job("events", "success")
+                    except Exception as exc:  # noqa: BLE001
+                        from app.services.metrics import record_job
+
+                        record_job("events", "failure")
+                        queue.handle_failure(message, exc, group=grp, max_attempts=queue.max_retries)
+                    processed += 1
+                    if max_messages is not None and processed >= max_messages:
+                        break
+            except Exception:  # noqa: BLE001
+                pass
+
+            if max_messages is not None and processed >= max_messages:
+                break
+
+            messages = queue.consume(
                 group=grp,
                 consumer=cons,
-                min_idle_time=min_idle_time,
                 count=count,
-                start_id=recovery_start_id,
+                block_ms=block_ms,
             )
-            for message in recovered:
+            if not messages:
+                if max_messages is not None:
+                    break
+                continue
+
+            for message in messages:
                 try:
                     process_event_batch(message)
                     queue.ack(grp, message.id)
@@ -1726,50 +1796,27 @@ def run_event_queue_worker(
                     from app.services.metrics import record_job
 
                     record_job("events", "failure")
-                    queue.handle_failure(message, exc, group=grp, max_attempts=queue.max_retries)
+                    queue.handle_failure(
+                        message, exc, group=grp, max_attempts=queue.max_retries
+                    )
                 processed += 1
                 if max_messages is not None and processed >= max_messages:
                     break
-        except Exception:  # noqa: BLE001
-            pass
 
-        if max_messages is not None and processed >= max_messages:
-            break
-
-        messages = queue.consume(
-            group=grp,
-            consumer=cons,
-            count=count,
-            block_ms=block_ms,
-        )
-        if not messages:
+            # Drop entries every group has consumed. Without this, acknowledged
+            # batches stay resident indefinitely and large payloads pin memory.
+            queue.stream.safe_trim(group=grp)
+    finally:
+        heartbeat_stop.set()
+        heartbeat_thread.join(timeout=15)
+        if not heartbeat_thread.is_alive():
             try:
-                queue.client.set(heartbeat_key, datetime.now(timezone.utc).isoformat(), ex=60)
-            except Exception:  # noqa: BLE001
-                pass
-            if max_messages is not None:
-                break
-            continue
-
-        for message in messages:
-            try:
-                process_event_batch(message)
-                queue.ack(grp, message.id)
-                queue.client.set(heartbeat_key, datetime.now(timezone.utc).isoformat(), ex=60)
-                processed += 1
-                from app.services.metrics import record_job
-
-                record_job("events", "success")
+                queue.client.delete(heartbeat_key)
             except Exception as exc:  # noqa: BLE001
-                from app.services.metrics import record_job
-
-                record_job("events", "failure")
-                queue.handle_failure(
-                    message, exc, group=grp, max_attempts=queue.max_retries
+                logger.warning(
+                    "Redis worker heartbeat cleanup failed (%s)",
+                    type(exc).__name__,
                 )
-                processed += 1
-            if max_messages is not None and processed >= max_messages:
-                break
 
     return processed
 

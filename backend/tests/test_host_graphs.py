@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -42,6 +42,19 @@ def _insert_event(session, hostname, event_time, source_type, fields, *, ocsf=No
         normalized_event={"fields": fields},
         ocsf_event=ocsf,
     ))
+
+
+def test_host_list_aggregation_indexes_are_created(isolated_host_database):
+    with isolated_host_database.connect() as connection:
+        ingested_event_indexes = set(connection.execute(
+            text("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'ingested_events'")
+        ).scalars())
+        alert_indexes = set(connection.execute(
+            text("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'alerts'")
+        ).scalars())
+
+    assert "ix_ingested_events_host_stats" in ingested_event_indexes
+    assert "ix_alerts_host_stats" in alert_indexes
 
 
 def test_host_graphs_are_sql_aggregated_and_keep_only_process_names(isolated_host_database, monkeypatch):

@@ -27,25 +27,28 @@ pipeline:
       read_existing_events: false
       storage.type: filesystem
 
-    - name: winlog
+    - name: winevtlog
       tag: windows.security
       channels: Security
       interval_sec: 1
       db: security-lab.sqlite
+      read_existing_events: false
       storage.type: filesystem
 
-    - name: winlog
+    - name: winevtlog
       tag: windows.powershell
       channels: Microsoft-Windows-PowerShell/Operational
       interval_sec: 1
       db: powershell-lab.sqlite
+      read_existing_events: false
       storage.type: filesystem
 
-    - name: winlog
+    - name: winevtlog
       tag: windows.system
       channels: System
       interval_sec: 1
       db: system-lab.sqlite
+      read_existing_events: false
       storage.type: filesystem
 
     - name: winevtlog

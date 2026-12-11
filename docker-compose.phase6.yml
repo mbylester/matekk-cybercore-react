@@ -2,7 +2,7 @@ services:
   phase6-postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: matekk_phase6
+      POSTGRES_USER: ${PHASE6_DB_USER:?Set PHASE6_DB_USER to a disposable URL-safe value}
       POSTGRES_PASSWORD: ${PHASE6_DB_PASSWORD:?Set a disposable alphanumeric PHASE6_DB_PASSWORD}
       POSTGRES_DB: cybercore_phase6
     volumes:
@@ -10,7 +10,7 @@ services:
     networks:
       - phase6_internal
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U matekk_phase6 -d cybercore_phase6"]
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d cybercore_phase6"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -20,7 +20,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     environment:
-      DATABASE_URL: postgresql+psycopg://matekk_phase6:${PHASE6_DB_PASSWORD:?Set a disposable alphanumeric PHASE6_DB_PASSWORD}@phase6-postgres:5432/cybercore_phase6
+      DATABASE_URL: "postgresql+psycopg://${PHASE6_DB_USER:?Set PHASE6_DB_USER to a disposable URL-safe value}:${PHASE6_DB_PASSWORD:?Set a disposable alphanumeric PHASE6_DB_PASSWORD}@phase6-postgres:5432/cybercore_phase6"
       SIEM_KEY: ${CYBERCORE_REPLAY_API_KEY:?Set a disposable CYBERCORE_REPLAY_API_KEY}
       CYBERCORE_REPLAY_API_KEY: ${CYBERCORE_REPLAY_API_KEY:?Set a disposable CYBERCORE_REPLAY_API_KEY}
       DETECTION_ENVIRONMENT: test

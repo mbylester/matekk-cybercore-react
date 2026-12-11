@@ -1,4 +1,5 @@
 import importlib
+import logging
 from datetime import datetime, timezone
 
 import pytest
@@ -10,6 +11,7 @@ from app.ingestion.ocsf import to_ocsf, to_ocsf_file
 from app.models.detection import Batch
 from app.main import app
 from app.services import detection_engine
+from app.services.metrics import FLUENT_BIT_REJECTED_EVENTS
 from app.services.telemetry_correlation import (
     CORRELATION_COVERAGE_ALERT_LIMIT,
     CORRELATION_COVERAGE_EVENT_LIMIT,
@@ -671,7 +673,12 @@ def test_fluent_bit_ingestion_splits_large_chunks_into_bounded_batches(monkeypat
     )
 
     assert response.status_code == 200
-    assert response.json() == {"received": 501, "alerts": 0}
+    assert response.json() == {
+        "received": 501,
+        "accepted": 501,
+        "rejected": 0,
+        "alerts": 0,
+    }
     assert sorted(seen_batch_sizes.values()) == [1, 500]
     assert touched == [("fluent-agent", "fluent-host")]
 
@@ -679,7 +686,9 @@ def test_fluent_bit_ingestion_splits_large_chunks_into_bounded_batches(monkeypat
 def test_fluent_bit_ingestion_accepts_chunks_above_legacy_record_cap(monkeypatch):
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
     monkeypatch.setattr(routes.database, "touch_agent", lambda *args: None)
-    monkeypatch.setattr(routes.database, "save_ingested_events", lambda records: None)
+    monkeypatch.setattr(
+        routes.database, "save_ingested_events_partial", lambda records: []
+    )
     monkeypatch.setattr(routes, "analyze", lambda *args: 0)
 
     response = client.post(
@@ -696,7 +705,12 @@ def test_fluent_bit_ingestion_accepts_chunks_above_legacy_record_cap(monkeypatch
     )
 
     assert response.status_code == 200
-    assert response.json() == {"received": 5001, "alerts": 0}
+    assert response.json() == {
+        "received": 5001,
+        "accepted": 5001,
+        "rejected": 0,
+        "alerts": 0,
+    }
 
 
 def test_fluent_bit_ingestion_normalizes_sysmon_and_structured_records(monkeypatch):
@@ -761,7 +775,12 @@ def test_fluent_bit_ingestion_normalizes_sysmon_and_structured_records(monkeypat
     )
 
     assert response.status_code == 200
-    assert response.json() == {"received": 5, "alerts": 0}
+    assert response.json() == {
+        "received": 5,
+        "accepted": 5,
+        "rejected": 0,
+        "alerts": 0,
+    }
     assert [event.source for event in normalized] == [
         "process", "fim", "fim", "fim", "process",
     ]
@@ -854,6 +873,26 @@ def test_normalized_structured_events_can_be_normalized_again(source, record):
     assert second_pass["source"] == source
     assert second_pass["parser_name"] == f"fluentbit_{source}_jsonl"
     assert second_pass["log"] == record["log"]
+
+
+def test_normalize_windows_computer_provider_and_user_sid():
+    record = {
+        "EventID": 9001,
+        "Computer": "EVENT-COMPUTER",
+        "Provider": "Synthetic-Provider",
+        "UserSid": "S-1-5-21-1001",
+        "Message": "synthetic Windows event",
+    }
+
+    trusted = normalize_event(record, hostname="header-host")
+    fallback = normalize_event(record)
+
+    assert trusted["hostname"] == "header-host"
+    assert fallback["hostname"] == "EVENT-COMPUTER"
+    assert trusted["provider"] == "Synthetic-Provider"
+    assert trusted["user_sid"] == "S-1-5-21-1001"
+    assert trusted["raw_event"] == record
+    assert fallback["raw_event"] == record
 
 
 def test_normalize_rfc5424_syslog_event():
@@ -1302,7 +1341,12 @@ def test_fluent_bit_ingests_new_source_parsers(monkeypatch):
     )
 
     assert response.status_code == 200
-    assert response.json() == {"received": 3, "alerts": 0}
+    assert response.json() == {
+        "received": 3,
+        "accepted": 3,
+        "rejected": 0,
+        "alerts": 0,
+    }
     assert [record["source_type"] for record in retained] == [
         "syslog", "firewall", "web_server",
     ]
@@ -1393,6 +1437,138 @@ def test_fluent_bit_ingestion_rejects_invalid_event(monkeypatch):
     assert response.status_code == 422
     assert sensitive_event_text not in response.text
     assert len(response.content) < 4096
+
+
+def test_fluent_bit_ingestion_keeps_valid_records_and_counts_bad_records(
+    monkeypatch, caplog
+):
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    monkeypatch.setattr(routes.database, "touch_agent", lambda *_args: None)
+    monkeypatch.setattr(routes, "analyze", lambda *_args: 0)
+    monkeypatch.setattr(routes, "_last_fluent_bit_rejection_log_at", 0.0)
+    saved = []
+    monkeypatch.setattr(
+        routes.database,
+        "save_ingested_events",
+        lambda records: saved.extend(records),
+    )
+    before_rejected = FLUENT_BIT_REJECTED_EVENTS._value.get()
+
+    with caplog.at_level(logging.WARNING, logger="app.api.routes.router"):
+        response = client.post(
+            "/api/events/fluent-bit",
+            headers={
+                "X-API-Key": "test-api-key",
+                "agent-id": "fluent-agent",
+                "hostname": "fluent-host",
+            },
+            json=[
+                {"message": "valid synthetic record one"},
+                {"message": "UTF-16-shaped\u0000garbage"},
+                {"message": "valid synthetic record two"},
+            ],
+        )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "received": 2,
+        "accepted": 2,
+        "rejected": 1,
+        "alerts": 0,
+    }
+    assert [record["normalized_event"]["log"] for record in saved] == [
+        "valid synthetic record one",
+        "valid synthetic record two",
+    ]
+    assert FLUENT_BIT_REJECTED_EVENTS._value.get() == before_rejected + 1
+    assert "UTF-16-shaped" not in caplog.text
+    assert "raw record content omitted" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "bad_message",
+    [
+        "contains\u0000nul",
+        "contains\u0001control",
+        "contains\ud800surrogate",
+    ],
+)
+def test_fluent_bit_ingestion_rejects_database_unsafe_text_per_record(
+    monkeypatch, bad_message
+):
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    saved = []
+    monkeypatch.setattr(
+        routes.database,
+        "save_ingested_events",
+        lambda records: saved.extend(records),
+    )
+
+    headers = {
+        "X-API-Key": "test-api-key",
+        "agent-id": "fluent-agent",
+        "hostname": "fluent-host",
+    }
+    if "\ud800" in bad_message:
+        headers["Content-Type"] = "application/json"
+        body = b'[{"message":"contains' + b"\\ud800" + b'surrogate"}]'
+        response = client.post("/api/events/fluent-bit", headers=headers, content=body)
+    else:
+        response = client.post(
+            "/api/events/fluent-bit",
+            headers=headers,
+            json=[{"message": bad_message}],
+        )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "all_records_rejected"
+    assert response.json()["error"]["accepted"] == 0
+    assert response.json()["error"]["rejected"] == 1
+    assert saved == []
+    assert bad_message not in response.text
+
+
+def test_fluent_bit_rejection_warning_is_rate_limited(monkeypatch, caplog):
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    monkeypatch.setattr(routes, "_last_fluent_bit_rejection_log_at", 0.0)
+    monkeypatch.setattr(routes.database, "save_ingested_events", lambda _records: None)
+
+    with caplog.at_level(logging.WARNING, logger="app.api.routes.router"):
+        for marker in ("first private payload", "second private payload"):
+            client.post(
+                "/api/events/fluent-bit",
+                headers={
+                    "X-API-Key": "test-api-key",
+                    "agent-id": "fluent-agent",
+                    "hostname": "fluent-host",
+                },
+                json=[{"message": marker + "\u0000"}],
+            )
+
+    warnings = [
+        record for record in caplog.records
+        if record.name == "app.api.routes.router"
+        and "Rejected" in record.getMessage()
+    ]
+    assert len(warnings) == 1
+    assert "private payload" not in caplog.text
+
+
+def test_fluent_bit_ingestion_returns_client_error_for_unparseable_json(monkeypatch):
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+
+    response = client.post(
+        "/api/events/fluent-bit",
+        headers={
+            "X-API-Key": "test-api-key",
+            "agent-id": "fluent-agent",
+            "hostname": "fluent-host",
+            "Content-Type": "application/json",
+        },
+        content=b"not-json",
+    )
+
+    assert response.status_code in {400, 422}
 
 
 def test_detection_engine_matches_event_log(monkeypatch):

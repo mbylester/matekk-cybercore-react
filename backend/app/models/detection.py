@@ -33,6 +33,8 @@ class NormalizedEvent(BaseModel):
     event_id: str | int | None = None
     channel: str | None = None
     platform: str | None = None
+    provider: str | None = None
+    user_sid: str | None = None
     fields: dict[str, Any] = Field(default_factory=dict)
     synthetic: bool = False
     user: str | None = None

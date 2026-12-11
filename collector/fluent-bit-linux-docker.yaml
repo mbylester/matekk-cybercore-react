@@ -11,9 +11,12 @@ service:
   daemon: off
   log_level: info
   http_server: on
-  http_listen: 127.0.0.1
+  # Reachable by the api service on the compose network (metrics + reload).
+  http_listen: 0.0.0.0
   http_port: 2020
   hot_reload: on
+  health_check: on
+  storage.metrics: on
   storage.path: /var/lib/fluent-bit/storage
   storage.sync: normal
   storage.checksum: on
@@ -21,6 +24,23 @@ service:
 
 pipeline:
   filters:
+    # Suricata EVE also emits flow, stats, netflow and fileinfo records at high
+    # volume; only DNS and alerts feed detections (same as the Windows profile).
+    - name: grep
+      match: events.suricata_dns
+      regex:
+        - event_type ^(dns|alert)$
+
+    - name: lua
+      match: events.suricata_dns
+      script: /fluent-bit/etc/parsers/suricata_dns.lua
+      call: normalize_dns
+
+    - name: record_modifier
+      match: events.suricata_dns
+      record:
+        - platform generic
+
     - name: modify
       match: linux.auth
       Rename:

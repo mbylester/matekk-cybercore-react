@@ -65,6 +65,7 @@ from .services.metrics import (
     refresh_queue_metrics,
     render_metrics,
 )
+from .core.gzip_request import GzipRequestMiddleware
 from .services.operations_dashboard import run_source_health_check
 
 # REDIS_EVENT_QUEUE_ENABLED is defined in app.queue.redis_stream
@@ -436,6 +437,7 @@ if CORS_ALLOW_ORIGINS:
         expose_headers=["Content-Disposition", "X-Request-ID"],
         max_age=600,
     )
+app.add_middleware(GzipRequestMiddleware)
 app.include_router(router)
 app.include_router(ui_foundation_router, prefix="/api")
 app.include_router(admin_router, prefix="/api")

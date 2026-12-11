@@ -486,6 +486,9 @@ def _validate_create_input(body: dict[str, Any], inputs: list[dict[str, Any]]) -
             "read_from_head": False,
             "db": f"collector-ui-{hashlib.sha256(tag.encode()).hexdigest()[:12]}.sqlite",
             "storage.type": "filesystem",
+            # Without these, one line over 32 KB stops Fluent Bit following the file.
+            "buffer_max_size": "1MB",
+            "skip_long_lines": True,
         }
         if parser_name:
             config["parser"] = parser_name
@@ -510,6 +513,7 @@ def _validate_create_input(body: dict[str, Any], inputs: list[dict[str, Any]]) -
             "read_from_tail": True,
             "db": f"collector-ui-{hashlib.sha256(tag.encode()).hexdigest()[:12]}.sqlite",
             "storage.type": "filesystem",
+            "mem_buf_limit": "16MB",
         }
 
     return {

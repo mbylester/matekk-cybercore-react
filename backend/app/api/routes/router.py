@@ -60,7 +60,9 @@ router.include_router(operations_router)
 router.include_router(evidence_router)
 router.include_router(reports_router)
 
-FLUENT_BIT_MAX_RECORDS = 5000
+# Fluent Bit flushes whole chunks (up to ~2 MB); small records can exceed
+# 5,000 per chunk, and a 422 for an oversized chunk was retried forever.
+FLUENT_BIT_MAX_RECORDS = 20000
 INGESTION_BATCH_SIZE = 500
 QUEUE_FULL_THRESHOLD_MULTIPLIER = 4
 REDIS_QUEUE_FULL_MEMORY_RATIO = float(
@@ -245,14 +247,17 @@ def ingest_fluent_bit(
 
     _record_fluent_bit_rejections(rejected)
     if rejected and not events:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "code": "all_records_rejected",
-                "accepted": 0,
-                "rejected": rejected,
-            },
-        )
+        # 200, not 4xx: Fluent Bit retries every non-2xx response, and a
+        # chunk of invalid records can never succeed, so a 4xx stalled
+        # delivery forever. Rejections are counted in
+        # matekk_fluent_bit_rejected_events_total and logged.
+        return {
+            "code": "all_records_rejected",
+            "received": 0,
+            "accepted": 0,
+            "rejected": rejected,
+            "alerts": 0,
+        }
     if not events:
         return {"received": 0, "accepted": 0, "rejected": 0, "alerts": 0}
 
@@ -293,14 +298,13 @@ def ingest_fluent_bit(
         _record_fluent_bit_rejections(len(rejected_indices))
         record_ingest(accepted)
         if not accepted and rejected:
-            raise HTTPException(
-                status_code=422,
-                detail={
-                    "code": "all_records_rejected",
-                    "accepted": 0,
-                    "rejected": rejected,
-                },
-            )
+            return {
+                "code": "all_records_rejected",
+                "received": 0,
+                "accepted": 0,
+                "rejected": rejected,
+                "alerts": 0,
+            }
         return {
             "received": accepted,
             "accepted": accepted,

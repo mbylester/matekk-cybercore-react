@@ -1404,7 +1404,8 @@ def test_fluent_bit_ingestion_rejects_invalid_event(monkeypatch):
         json=[{"source": "unknown", "message": sensitive_event_text}],
     )
 
-    assert response.status_code == 422
+    assert response.status_code == 200
+    assert response.json()["rejected"] == 1
     assert sensitive_event_text not in response.text
     assert len(response.content) < 4096
 
@@ -1490,10 +1491,11 @@ def test_fluent_bit_ingestion_rejects_database_unsafe_text_per_record(
             json=[{"message": bad_message}],
         )
 
-    assert response.status_code == 422
-    assert response.json()["error"]["code"] == "all_records_rejected"
-    assert response.json()["error"]["accepted"] == 0
-    assert response.json()["error"]["rejected"] == 1
+    # 200 so Fluent Bit drops the bad chunk instead of retrying it forever.
+    assert response.status_code == 200
+    assert response.json()["code"] == "all_records_rejected"
+    assert response.json()["accepted"] == 0
+    assert response.json()["rejected"] == 1
     assert saved == []
     assert bad_message not in response.text
 
@@ -1618,3 +1620,60 @@ def test_fluent_bit_ingestion_returns_503_when_redis_memory_is_high(monkeypatch)
 
     assert response.status_code == 503
     assert response.json()["error"] == "Redis queue is full"
+
+
+def test_fluent_bit_ingestion_accepts_gzip_bodies(monkeypatch):
+    import gzip
+    import json as jsonlib
+
+    saved = []
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    monkeypatch.setattr(routes, "REDIS_EVENT_QUEUE_ENABLED", False)
+    monkeypatch.setattr(routes.database, "touch_agent", lambda *_args: None)
+    monkeypatch.setattr(routes, "analyze", lambda *_args: 0)
+    monkeypatch.setattr(
+        routes.database,
+        "save_ingested_events_partial",
+        lambda records: saved.extend(records) or [],
+    )
+    body = gzip.compress(jsonlib.dumps([{"message": "gzip event", "timestamp": 1_800_000_000}]).encode())
+
+    response = client.post(
+        "/api/events/fluent-bit",
+        headers={
+            "X-API-Key": "test-api-key",
+            "agent-id": "gz-agent",
+            "hostname": "gz-host",
+            "Content-Type": "application/json",
+            "Content-Encoding": "gzip",
+        },
+        content=body,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["accepted"] == 1
+    assert len(saved) == 1
+
+
+def test_gzip_bomb_is_rejected(monkeypatch):
+    import gzip
+
+    from app.core import gzip_request
+
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    monkeypatch.setattr(gzip_request, "MAX_DECOMPRESSED_BYTES", 1024)
+    body = gzip.compress(b"[" + b" " * 10_000 + b"]")
+
+    response = client.post(
+        "/api/events/fluent-bit",
+        headers={
+            "X-API-Key": "test-api-key",
+            "agent-id": "gz-agent",
+            "hostname": "gz-host",
+            "Content-Type": "application/json",
+            "Content-Encoding": "gzip",
+        },
+        content=body,
+    )
+
+    assert response.status_code == 413

@@ -158,6 +158,8 @@ services:
         INSTALL_OBSERVABILITY: "${INSTALL_OBSERVABILITY:-false}"
     env_file:
       - ./backend/.env
+    # Restart after crashes or OOM kills so ingest recovers without an operator.
+    restart: unless-stopped
     cpus: 1.5
     mem_limit: 2g
     environment:
@@ -180,8 +182,11 @@ services:
       COLLECTOR_CONFIG_PATH: /collector/fluent-bit-linux-docker.yaml
       COLLECTOR_MANAGED_INPUTS_PATH: /collector/managed-linux/fluent-bit-managed-linux.yaml
       COLLECTOR_INPUTS_STATE_PATH: /collector/managed-linux/collector-inputs-linux.json
-      COLLECTOR_METRICS_URL: http://127.0.0.1:2020/api/v1/metrics
-      COLLECTOR_RELOAD_URL: http://127.0.0.1:2020/api/v2/reload
+      # Fluent Bit runs as its own service on the compose network (it used to
+      # share the api network namespace and lost networking whenever api was
+      # recreated).
+      COLLECTOR_METRICS_URL: http://fluent-bit-linux:2020/api/v1/metrics
+      COLLECTOR_RELOAD_URL: http://fluent-bit-linux:2020/api/v2/reload
     ports: ["${API_BIND_ADDRESS:-127.0.0.1}:${API_PORT:-8000}:8000"]
     volumes:
       - reportdata:/var/lib/cybercore/generated-reports
@@ -227,7 +232,8 @@ services:
     image: cr.fluentbit.io/fluent/fluent-bit:3.2.10
     profiles: ["collector"]
     restart: unless-stopped
-    network_mode: "service:api"
+    # Own network identity: survives api restarts. The http server (metrics,
+    # health, reload) listens on the internal network only; no port is published.
     command: ["-c", "/fluent-bit/etc/fluent-bit-linux-docker.yaml"]
     env_file:
       - ./collector/.env
@@ -244,6 +250,7 @@ services:
       - ./collector/fluent-bit-linux-docker.yaml:/fluent-bit/etc/fluent-bit-linux-docker.yaml:ro
       - ./collector/managed-linux:/fluent-bit/etc/managed-linux:ro
       - ./collector/fluent-bit-delivery.yaml:/fluent-bit/etc/fluent-bit-delivery.yaml:ro
+      - ./collector/parsers:/fluent-bit/etc/parsers:ro
       - ./collector/data:/collector/data:ro
       - /run/log/journal:/run/log/journal:ro
       - /var/log/journal:/var/log/journal:ro

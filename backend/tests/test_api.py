@@ -1415,7 +1415,7 @@ def test_fluent_bit_ingestion_keeps_valid_records_and_counts_bad_records(
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
     monkeypatch.setattr(routes.database, "touch_agent", lambda *_args: None)
     monkeypatch.setattr(routes, "analyze", lambda *_args: 0)
-    monkeypatch.setattr(routes, "_last_fluent_bit_rejection_log_at", 0.0)
+    monkeypatch.setattr(routes, "_last_fluent_bit_rejection_log_at", None)
     saved = []
     monkeypatch.setattr(
         routes.database,
@@ -1500,7 +1500,7 @@ def test_fluent_bit_ingestion_rejects_database_unsafe_text_per_record(
 
 def test_fluent_bit_rejection_warning_is_rate_limited(monkeypatch, caplog):
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
-    monkeypatch.setattr(routes, "_last_fluent_bit_rejection_log_at", 0.0)
+    monkeypatch.setattr(routes, "_last_fluent_bit_rejection_log_at", None)
     monkeypatch.setattr(routes.database, "save_ingested_events", lambda _records: None)
 
     with caplog.at_level(logging.WARNING, logger="app.api.routes.router"):

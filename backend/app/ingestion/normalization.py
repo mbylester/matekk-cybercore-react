@@ -81,6 +81,19 @@ def _first_value(*values: Any) -> Any:
     return next((value for value in values if value not in (None, "")), None)
 
 
+def _replace_nul_characters(value: Any) -> Any:
+    if isinstance(value, str):
+        return value.replace("\x00", "\uFFFD")
+    if isinstance(value, dict):
+        return {
+            _replace_nul_characters(key): _replace_nul_characters(item)
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [_replace_nul_characters(item) for item in value]
+    return value
+
+
 def _event_data_fields(value: Any) -> dict[str, Any]:
     if isinstance(value, dict):
         return dict(value)
@@ -240,7 +253,7 @@ def _normalized_record(
     fields: dict[str, Any] | None = None,
     **event_fields: Any,
 ) -> dict[str, Any]:
-    """Build the shared normalized envelope while preserving the raw input."""
+    """Build the normalized envelope with a PostgreSQL-safe raw input copy."""
     fields = _canonicalize_event_fields(fields or {})
     channel = _first_value(
         rec.get("Channel"), rec.get("channel"), fields.get("Channel")
@@ -381,7 +394,7 @@ def _normalized_record(
             _non_unicast_or_loopback(normalized.get("src_ip"))
             or _non_unicast_or_loopback(normalized.get("dst_ip"))
         )
-    return normalized
+    return _replace_nul_characters(normalized)
 
 
 def normalize_event(
@@ -391,9 +404,10 @@ def normalize_event(
 ) -> dict[str, Any]:
     """Convert a Fluent Bit record into the app's normalized event contract.
 
-    ``hostname`` is supplied by the trusted HTTP header. The original record is
-    retained in ``raw_event`` so future parsers or investigations can inspect
-    fields that this version does not normalize.
+    ``hostname`` is supplied by the trusted HTTP header. The record is retained
+    in ``raw_event`` so future parsers or investigations can inspect fields
+    that this version does not normalize. NUL characters are replaced because
+    PostgreSQL cannot return them as text from JSON fields.
     """
     raw_payload = raw_event if raw_event is not None else rec
     supplied_fields = rec.get("fields")

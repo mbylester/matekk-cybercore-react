@@ -307,6 +307,19 @@ def test_normalized_suricata_event_survives_queue_round_trip():
     assert second["alert_signature"] == "Contract round trip"
 
 
+def test_normalized_event_replaces_nul_characters_in_nested_payloads():
+    event = normalize_event(
+        {
+            "source": "syslog",
+            "message": "message\x00tail",
+        },
+        raw_event={"raw": [{"value": "payload\x00tail"}]},
+    )
+
+    assert event["log"] == "message\uFFFDtail"
+    assert event["raw_event"]["raw"][0]["value"] == "payload\uFFFDtail"
+
+
 def test_collector_state_writes_are_atomic_and_validated(tmp_path):
     state_store = _load_collector_module("state_store.py")
     path = tmp_path / "nested" / "collector.json"

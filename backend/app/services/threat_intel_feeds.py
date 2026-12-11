@@ -1,6 +1,7 @@
 """Operator-configured, explicit threat-intelligence feed synchronization."""
 from __future__ import annotations
 
+import asyncio
 import csv
 import ipaddress
 import json
@@ -431,7 +432,7 @@ async def sync_feed(feed_id: str, actor: dict[str, Any]) -> dict[str, Any]:
     if not feed["enabled"]:
         raise HTTPException(status_code=409, detail="Threat-intelligence feed is disabled")
     now = datetime.now(timezone.utc)
-    prior = database.get_threat_intel_feed_state(feed_id)
+    prior = await asyncio.to_thread(database.get_threat_intel_feed_state, feed_id)
     if prior and prior.get("lastAttemptAt"):
         previous = _parse_time(prior["lastAttemptAt"], now - timedelta(minutes=2))
         if now - previous < timedelta(minutes=1):
@@ -442,15 +443,15 @@ async def sync_feed(feed_id: str, actor: dict[str, Any]) -> dict[str, Any]:
         normalized, rejected = _normalize_entries(feed, entries, now)
     except (ValueError, OSError, csv.Error, HTTPException) as exc:
         error = str(exc)[:256] or exc.__class__.__name__
-        database.record_threat_intel_feed_sync(
+        await asyncio.to_thread(database.record_threat_intel_feed_sync,
             feed_id, actor, now, error=error
         )
         if isinstance(exc, HTTPException):
             raise
         raise HTTPException(status_code=502, detail=f"Threat-intelligence feed sync failed: {error}") from exc
-    count = database.upsert_threat_intel_indicators(normalized)
+    count = await asyncio.to_thread(database.upsert_threat_intel_indicators, normalized)
     clear_match_cache()
-    database.record_threat_intel_feed_sync(
+    await asyncio.to_thread(database.record_threat_intel_feed_sync,
         feed_id, actor, now, indicator_count=count
     )
     return {

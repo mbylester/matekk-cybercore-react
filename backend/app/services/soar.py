@@ -232,19 +232,19 @@ async def execute_workflow(workflow: dict[str, Any], context: dict[str, Any] | N
     exec_context = dict(context or {})
     synthetic = bool(exec_context.get("synthetic") or (exec_context.get("alert") or {}).get("synthetic"))
     from .safety import get_controls
-    controls = get_controls()
+    controls = await asyncio.to_thread(get_controls)
     if controls["automation_paused"]:
         execution = ({"id": execution_id} if execution_id is not None else
-                     database.create_soar_execution(workflow.get("id"), status="cancelled"))
-        database.update_soar_execution(execution["id"], "cancelled", {"error": "automation_paused"})
+                     await asyncio.to_thread(database.create_soar_execution, workflow.get("id"), status="cancelled"))
+        await asyncio.to_thread(database.update_soar_execution, execution["id"], "cancelled", {"error": "automation_paused"})
         return {"execution_id": execution["id"], "status": "cancelled", "error": "automation_paused"}
     # Dry-run is a server-side workflow policy. Never let the execution payload
     # opt out of it; a future admin control may explicitly override this policy.
     dry_run = bool(synthetic or controls["global_dry_run"] or workflow.get("dry_run_default", True))
     execution = ({"id": execution_id} if execution_id is not None else
-                 database.create_soar_execution(workflow.get("id"), status="running"))
+                 await asyncio.to_thread(database.create_soar_execution, workflow.get("id"), status="running"))
     if execution_id is not None:
-        database.update_soar_execution(execution_id, "running", {"started": True})
+        await asyncio.to_thread(database.update_soar_execution, execution_id, "running", {"started": True})
     trigger_context = exec_context.get("trigger")
     if not isinstance(trigger_context, dict):
         trigger_context = {key: value for key, value in exec_context.items()
@@ -357,16 +357,16 @@ async def execute_workflow(workflow: dict[str, Any], context: dict[str, Any] | N
                 step_index = step_positions[step["on_success"]]
             else:
                 step_index += 1
-        database.update_soar_execution(execution["id"], overall, {"results": results})
+        await asyncio.to_thread(database.update_soar_execution, execution["id"], overall, {"results": results})
         return {"execution_id": execution["id"], "status": overall, "results": results}
     except Exception as exc:
-        database.update_soar_execution(execution["id"], "failed", {"error": type(exc).__name__, "results": results})
+        await asyncio.to_thread(database.update_soar_execution, execution["id"], "failed", {"error": type(exc).__name__, "results": results})
         return {"execution_id": execution["id"], "status": "failed", "error": type(exc).__name__, "results": results}
 
 
 async def process_one_queued_workflow(worker_id: str = "api-worker") -> bool:
     """Process one durable workflow message; return False when the queue is empty."""
-    message = database.claim_soar_outbox(worker_id)
+    message = await asyncio.to_thread(database.claim_soar_outbox, worker_id)
     if message is None:
         return False
     payload = message["payload"]
@@ -375,10 +375,10 @@ async def process_one_queued_workflow(worker_id: str = "api-worker") -> bool:
             from .safety import process_response_action
             await process_response_action(str(payload["request_id"]))
         elif message["topic"] == "workflow.execute":
-            workflow = database.get_soar_workflow_for_execution(
+            workflow = await asyncio.to_thread(database.get_soar_workflow_for_execution,
                 int(payload["workflow_id"]), int(payload["execution_id"]))
             if workflow is None:
-                database.update_soar_execution(int(payload["execution_id"]), "failed", {"error": "workflow_missing"})
+                await asyncio.to_thread(database.update_soar_execution, int(payload["execution_id"]), "failed", {"error": "workflow_missing"})
             elif workflow.get("mode", "native") in {"shuffle_webhook", "shuffle_api"}:
                 await dispatch_external_workflow(workflow, payload.get("context") or {},
                                                  int(payload["execution_id"]))
@@ -386,7 +386,7 @@ async def process_one_queued_workflow(worker_id: str = "api-worker") -> bool:
                 await execute_workflow(workflow, payload.get("context") or {}, int(payload["execution_id"]))
         else:
             raise ValueError("unsupported_outbox_topic")
-        database.finish_soar_outbox(message["id"])
+        await asyncio.to_thread(database.finish_soar_outbox, message["id"])
         from .metrics import record_job
 
         record_job("soar", "success")
@@ -394,7 +394,7 @@ async def process_one_queued_workflow(worker_id: str = "api-worker") -> bool:
         from .metrics import record_job
 
         record_job("soar", "failure")
-        database.finish_soar_outbox(message["id"], type(exc).__name__)
+        await asyncio.to_thread(database.finish_soar_outbox, message["id"], type(exc).__name__)
     return True
 
 
@@ -431,7 +431,7 @@ async def dispatch_external_workflow(workflow: dict[str, Any], context: dict[str
     mode = workflow.get("mode")
     if mode not in {"shuffle_webhook", "shuffle_api"}:
         raise ValueError("unsupported_external_workflow_mode")
-    controls = get_controls()
+    controls = await asyncio.to_thread(get_controls)
     synthetic = bool(context.get("synthetic") or (context.get("alert") or {}).get("synthetic"))
     dry_run = bool(synthetic or controls["global_dry_run"] or workflow.get("dry_run_default", True))
     actor = context.get("_actor") or {"sub": None, "username": "SOAR workflow"}

@@ -7,6 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 import json
 import hashlib
+import os
 import ntpath
 import re
 import uuid
@@ -68,13 +69,38 @@ from ..services.telemetry_correlation import CORRELATION_COVERAGE_EVENT_LIMIT
 if not DATABASE_URL:
     raise RuntimeError("DATABASE_URL must be set before starting the backend.")
 
-engine = create_engine(
-    DATABASE_URL,
-    echo=False,
-    future=True,
-    pool_pre_ping=True,
-    pool_recycle=1800,
-)
+def _engine_options(url: str) -> dict[str, Any]:
+    """Pool and timeout settings sized for the API's 40 request threads.
+
+    The SQLAlchemy defaults (5 + 10 connections, 30 s pool wait) let the API
+    run out of connections under dashboard polling plus the ingest worker, and
+    a request then waits longer than the frontend's 15 s fetch timeout.
+    """
+    options: dict[str, Any] = {
+        "echo": False,
+        "future": True,
+        "pool_pre_ping": True,
+        "pool_recycle": 1800,
+    }
+    if not url.startswith("postgresql"):
+        return options
+    options.update(
+        pool_size=int(os.getenv("DB_POOL_SIZE", "20")),
+        max_overflow=int(os.getenv("DB_MAX_OVERFLOW", "10")),
+        pool_timeout=float(os.getenv("DB_POOL_TIMEOUT_SECONDS", "10")),
+    )
+    # Server-side cap so one runaway query fails loudly instead of holding a
+    # connection forever. Queries that already SET LOCAL their own
+    # statement_timeout keep it. 0 disables the cap.
+    statement_timeout_ms = int(os.getenv("DB_STATEMENT_TIMEOUT_MS", "60000"))
+    if statement_timeout_ms > 0:
+        options["connect_args"] = {
+            "options": f"-c statement_timeout={statement_timeout_ms}"
+        }
+    return options
+
+
+engine = create_engine(DATABASE_URL, **_engine_options(DATABASE_URL))
 if USING_DEFAULT_DATABASE or (
     SIMULATED_ATTACKS_ENABLED and engine.dialect.name == "sqlite"
 ):

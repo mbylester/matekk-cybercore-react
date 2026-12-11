@@ -1,4 +1,5 @@
 """Threat-intelligence and response integrations kept separate from detection."""
+import asyncio
 import ipaddress
 import re
 from datetime import datetime, timedelta, timezone
@@ -171,5 +172,5 @@ async def submit_response_action(
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ):
     source_ip = request.client.host if request and request.client else None
-    return safety.request_response_action(actor, body.action, body.target, body.reason,
+    return await asyncio.to_thread(safety.request_response_action, actor, body.action, body.target, body.reason,
         body.confirmation, source_ip=source_ip, request_id=idempotency_key)

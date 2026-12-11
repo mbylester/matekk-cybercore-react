@@ -52,7 +52,9 @@ def test_collector_profiles_resolve_shared_delivery_outputs(filename):
 
     assert "includes" not in config
     outputs = config["pipeline"]["outputs"]
-    assert {output["name"] for output in outputs} == {"http", "gelf"}
+    # Graylog GELF dual-shipping is disabled in collector/fluent-bit-delivery.yaml
+    # for now, so CyberCore HTTP is the only delivery output.
+    assert {output["name"] for output in outputs} == {"http"}
     output = next(item for item in outputs if item["name"] == "http")
     assert output["uri"] == "/api/events/fluent-bit"
     assert output["port"] == "${SIEM_PORT}"

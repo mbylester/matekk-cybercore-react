@@ -1561,27 +1561,15 @@ def process_event_batch(
     # in one transaction, making redelivery safe after a worker crash.
     records: list[dict[str, Any]] = []
     if save_events:
-        from app.core.config import OCSF_DEVICE_TYPE_ID
-        from app.ingestion.ocsf import to_ocsf
+        from app.ingestion.records import event_records
 
-        for event in events:
-            normalized = event.model_dump(mode="json", exclude_none=True)
-            normalized["hostname"] = event.hostname or hostname
-            normalized["device_type_id"] = OCSF_DEVICE_TYPE_ID
-            try:
-                ocsf_event = to_ocsf(normalized)
-            except ValueError:
-                ocsf_event = None
-            records.append(
-                {
-                    "agent_id": agent_id,
-                    "hostname": event.hostname or hostname,
-                    "event_time": datetime.fromtimestamp(event.event_time, tz=timezone.utc),
-                    "source_type": event.source_type or event.source,
-                    "normalized_event": normalized,
-                    "ocsf_event": ocsf_event,
-                }
-            )
+        # Reuse the shared record builder so queued ingestion cannot drift from
+        # the direct path (event_id and synthetic must be persisted too).
+        records = [
+            record
+            for batch in batches
+            for record in event_records(batch)
+        ]
 
     alerts = 0
     alert_records: list[dict[str, Any]] = []

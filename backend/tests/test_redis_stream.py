@@ -199,6 +199,43 @@ def test_event_queue_enqueue_and_process(fake_client, monkeypatch):
     assert queue.ack("g", messages[0].id) == 1
 
 
+def test_queue_processing_persists_event_id_and_synthetic_flag(fake_client, monkeypatch):
+    import app.repositories.database as database
+    from app.services import detection_engine
+
+    monkeypatch.setattr(detection_engine, "match_event_indicators", lambda _event: [])
+    monkeypatch.setattr(detection_engine.rule_repository, "get_states", lambda *_args: {})
+    monkeypatch.setattr(detection_engine, "is_alert_suppressed", lambda *_args: False)
+    persisted = []
+    monkeypatch.setattr(
+        database,
+        "persist_queue_message",
+        lambda *args: persisted.append(args) or True,
+    )
+
+    queue = EventQueue(client=fake_client, group="g", consumer="c1")
+    queue.ensure_group("g")
+    queue.enqueue_batch(
+        "agent-1",
+        "host-1",
+        [{
+            "source": "log",
+            "EventID": "4688",
+            "Channel": "Security",
+            "Message": "Process Create",
+            "event_time": 1_700_000_000.0,
+        }],
+    )
+    message = queue.consume(group="g", consumer="c1", count=1, block_ms=0)[0]
+
+    process_event_batch(message)
+
+    records = persisted[0][3]
+    assert len(records) == 1
+    assert records[0]["event_id"] == "4688"
+    assert records[0]["synthetic"] is False
+
+
 def test_run_event_queue_worker_processes_max_messages(fake_client, monkeypatch):
     import app.repositories.database as database
     from app.services import detection_engine

@@ -4,6 +4,31 @@ Notable project changes are recorded here. This changelog describes the current
 backend, database, and related UI changes; it is not an exhaustive history of
 every frontend change.
 
+## 2026-12-08
+
+### Queued-ingestion event IDs and Windows channel health
+
+- Fixed queued ingestion dropping the persisted `event_id` and `synthetic`
+  columns. The Redis queue worker now reuses the shared record builder instead
+  of maintaining a divergent copy, so queue and direct-ingestion paths persist
+  the same fields.
+- Source-health reporting now falls back to the normalized event payload when
+  the denormalized `event_id` column is empty, so already-stored records are not
+  falsely reported as missing a required field.
+- Enabled the Windows Security (filtered to the rule-relevant event IDs),
+  PowerShell Operational (4104), and System (7045) inputs in the active
+  Fluent Bit service configuration, then restarted the service. The
+  `windows-security`, `windows-powershell`, and `windows-system` health sources
+  now have telemetry instead of remaining silent. PowerShell Operational is a
+  modern ETW channel, so it uses the `winevtlog` input rather than the legacy
+  `winlog` plugin, which misreads that channel.
+- Large batch validation failures now return a summarized 422 body. Fluent Bit's
+  HTTP client cannot read responses above 4 KiB and treats them as failed
+  deliveries, so returning every validation error caused retries to log a
+  misleading `cannot increase buffer` error and never complete.
+- `backend/tests/test_redis_stream.py` covers persisted event ID and synthetic
+  flag propagation; all 14 tests pass.
+
 ## 2026-11-28
 
 ### Suricata runtime and DNS alert-noise controls

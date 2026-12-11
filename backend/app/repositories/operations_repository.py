@@ -1779,6 +1779,12 @@ def get_source_health_events(
         normalized = normalized if isinstance(normalized, dict) else {}
         fields = normalized.get("fields")
         fields = fields if isinstance(fields, dict) else {}
+        # Older queued records stored the event ID only in the normalized
+        # payload. Fall back to it so source-health reporting does not mark
+        # historical events as missing a required field.
+        reported_event_id = event_id
+        if reported_event_id in (None, ""):
+            reported_event_id = normalized.get("event_id") or fields.get("EventID")
         events.append({
             "received_at": received_at,
             "source_type": source_type,
@@ -1789,7 +1795,7 @@ def get_source_health_events(
                 "channel": normalized.get("channel")
                 if normalized.get("channel") is not None
                 else fields.get("Channel"),
-                "event_id": event_id,
+                "event_id": reported_event_id,
                 "log": normalized.get("log"),
             },
         })

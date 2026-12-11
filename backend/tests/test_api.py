@@ -646,6 +646,29 @@ def test_fluent_bit_ingestion_splits_large_chunks_into_bounded_batches(monkeypat
     assert touched == [("fluent-agent", "fluent-host")]
 
 
+def test_fluent_bit_ingestion_accepts_chunks_above_legacy_record_cap(monkeypatch):
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    monkeypatch.setattr(routes.database, "touch_agent", lambda *args: None)
+    monkeypatch.setattr(routes.database, "save_ingested_events", lambda records: None)
+    monkeypatch.setattr(routes, "analyze", lambda *args: 0)
+
+    response = client.post(
+        "/api/events/fluent-bit",
+        headers={
+            "X-API-Key": "test-api-key",
+            "agent-id": "fluent-agent",
+            "hostname": "fluent-host",
+        },
+        json=[
+            {"timestamp": 1_800_000_000 + index, "message": "ordinary event"}
+            for index in range(5001)
+        ],
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"received": 5001, "alerts": 0}
+
+
 def test_fluent_bit_ingestion_normalizes_sysmon_and_structured_records(monkeypatch):
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
     monkeypatch.setattr(routes.database, "touch_agent", lambda *args: None)

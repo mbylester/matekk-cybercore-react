@@ -41,11 +41,14 @@ pipeline:
       db: security.sqlite
       storage.type: filesystem
 
-    - name: winlog
+    # PowerShell Operational is a modern (ETW) channel; the legacy winlog
+    # plugin misreads it, so use winevtlog as for Sysmon.
+    - name: winevtlog
       tag: windows.powershell
       channels: Microsoft-Windows-PowerShell/Operational
       interval_sec: 1
       db: powershell.sqlite
+      read_existing_events: false
       storage.type: filesystem
 
     - name: winlog

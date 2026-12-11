@@ -51,7 +51,11 @@ router.include_router(integrations_router)
 router.include_router(operations_router)
 router.include_router(evidence_router)
 
-FLUENT_BIT_MAX_RECORDS = 5000
+# Fluent Bit sends a whole filesystem-backed chunk in one HTTP request, so a
+# single request can carry several thousand records. Keep a generous safety
+# bound instead of rejecting normal chunks, and enforce it ourselves so the
+# error response stays small (Fluent Bit cannot read responses above 4 KiB).
+FLUENT_BIT_MAX_RECORDS = 50_000
 INGESTION_BATCH_SIZE = 500
 CUSTOM_CORRELATION_RULES = [
     {
@@ -117,14 +121,23 @@ def ingest(batch: Batch):
 
 @router.post("/events/fluent-bit", dependencies=[Depends(require_key)])
 def ingest_fluent_bit(
-    records: list[dict] = Body(max_length=FLUENT_BIT_MAX_RECORDS),
+    records: list = Body(...),
     agent_id: str = Header(...),
     hostname: str = Header(...),
 ):
     """Ingest events from Fluent Bit."""
+    if len(records) > FLUENT_BIT_MAX_RECORDS:
+        raise HTTPException(
+            status_code=413,
+            detail=(
+                f"batch has {len(records)} records; "
+                f"maximum is {FLUENT_BIT_MAX_RECORDS}"
+            ),
+        )
+
     events = []
     for index, record in enumerate(records):
-        fields = record.get("event", record)
+        fields = record.get("event", record) if isinstance(record, dict) else record
         if not isinstance(fields, dict):
             raise HTTPException(
                 status_code=422,
@@ -143,9 +156,25 @@ def ingest_fluent_bit(
             for index in range(0, len(events), INGESTION_BATCH_SIZE)
         ]
     except ValidationError as exc:
+        errors = exc.errors(include_input=False)
+        # Fluent Bit's HTTP client cannot read a response body above 4 KiB and
+        # treats such a delivery as failed, so summarize and truncate the
+        # validation errors instead of returning every error record.
+        summarized = [
+            {
+                "loc": error.get("loc"),
+                "type": error.get("type"),
+                "msg": str(error.get("msg", ""))[:200],
+            }
+            for error in errors[:5]
+        ]
         raise HTTPException(
             status_code=422,
-            detail=exc.errors(include_input=False),
+            detail={
+                "message": "One or more events failed validation",
+                "error_count": len(errors),
+                "errors": summarized,
+            },
         ) from exc
 
     if not REDIS_EVENT_QUEUE_ENABLED:

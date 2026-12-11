@@ -382,3 +382,91 @@ def test_small_payloads_and_plain_queues_are_not_compressed(fake_client):
     for stream in (queue.name, plain.name):
         _entry_id, stored = fake_client.xrange(stream)[0]
         assert "payload_encoding" not in stored
+
+
+def _operational_error():
+    from sqlalchemy.exc import OperationalError
+
+    return OperationalError("SELECT 1", {}, Exception("connection refused"))
+
+
+def test_transient_errors_are_classified():
+    import redis as redis_lib
+    from app.queue.redis_stream import is_transient_error
+
+    assert is_transient_error(_operational_error())
+    assert is_transient_error(redis_lib.exceptions.ConnectionError("down"))
+    assert is_transient_error(redis_lib.exceptions.TimeoutError("slow"))
+    assert not is_transient_error(ValueError("bad payload"))
+    assert not is_transient_error(RuntimeError("boom"))
+
+
+def test_worker_retries_transient_errors_in_place_with_backoff(fake_client, monkeypatch):
+    import app.queue.redis_stream as redis_stream
+
+    monkeypatch.setattr(redis_stream, "DEFAULT_TRANSIENT_RETRY_DELAYS", (0.0, 0.0, 0.0))
+    queue = EventQueue(client=fake_client, group="g", consumer="c1")
+    queue.ensure_group("g")
+    queue.enqueue_batch("agent-1", "host-1", [{"source": "log", "log": "event"}])
+    calls = []
+
+    def flaky(_message):
+        calls.append(1)
+        if len(calls) < 3:
+            raise _operational_error()
+
+    monkeypatch.setattr(redis_stream, "process_event_batch", flaky)
+    processed = redis_stream.run_event_queue_worker(
+        client=fake_client, group="g", consumer="c1", count=1, block_ms=0, max_messages=1,
+    )
+
+    assert processed == 1
+    assert len(calls) == 3
+    assert queue.dlq_length() == 0
+    assert queue.stream.pending_range("g", count=10) == []
+    assert queue.length() == 1  # no retry copy was appended
+
+
+def test_worker_leaves_message_pending_when_database_stays_down(fake_client, monkeypatch):
+    import threading
+
+    import app.queue.redis_stream as redis_stream
+
+    monkeypatch.setattr(redis_stream, "DEFAULT_TRANSIENT_RETRY_DELAYS", (0.0, 0.0))
+    queue = EventQueue(client=fake_client, group="g", consumer="c1")
+    queue.ensure_group("g")
+    queue.enqueue_batch("agent-1", "host-1", [{"source": "log", "log": "event"}])
+    stop = threading.Event()
+    calls = []
+
+    def down(_message):
+        calls.append(1)
+        if len(calls) >= 3:
+            stop.set()
+        raise _operational_error()
+
+    monkeypatch.setattr(redis_stream, "process_event_batch", down)
+    redis_stream.run_event_queue_worker(
+        client=fake_client, group="g", consumer="c1", count=1, block_ms=0, stop_event=stop,
+    )
+
+    pending = queue.stream.pending_range("g", count=10)
+    assert len(pending) == 1  # still owned by the group, will be recovered
+    assert queue.dlq_length() == 0
+    assert queue.length() == 1
+
+
+def test_dead_letter_stream_is_capped(fake_client, monkeypatch):
+    import app.queue.redis_stream as redis_stream
+
+    monkeypatch.setattr(redis_stream, "DEFAULT_DLQ_MAXLEN", 5)
+    queue = RedisStreamQueue("events", client=fake_client, group="g", consumer="c1")
+    queue.ensure_group("g", start_id="0-0")
+    for index in range(20):
+        queue.publish({"n": index})
+    for message in queue.consume(group="g", consumer="c1", count=20, block_ms=0):
+        queue.move_to_dlq(message, reason="bad", group="g")
+
+    assert queue.dlq_length() == 5
+    newest = fake_client.xrevrange(queue.dlq_name, count=1)[0][1]
+    assert '"n": 19' in newest["payload"]

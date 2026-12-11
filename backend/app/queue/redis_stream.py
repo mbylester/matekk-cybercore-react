@@ -99,6 +99,22 @@ DEFAULT_MAXLEN = int(os.getenv("REDIS_STREAM_MAXLEN", "1000"))
 DEFAULT_BLOCK_MS = int(os.getenv("REDIS_BLOCK_MS", "1000"))
 DEFAULT_MAX_RETRIES = int(os.getenv("REDIS_MAX_RETRIES", "3"))
 DEFAULT_DLQ_SUFFIX = os.getenv("REDIS_DLQ_SUFFIX", ":dlq")
+# Dead-letter streams are not consumed by a group, so nothing trims them.
+# Cap them so a poison-message storm cannot fill Redis memory.
+DEFAULT_DLQ_MAXLEN = int(os.getenv("REDIS_DLQ_MAXLEN", "10000"))
+# Pending entries idle this long are reclaimed from a crashed or stuck
+# consumer. It must be well above the time one batch takes to process,
+# otherwise a slow batch is reclaimed and processed twice.
+DEFAULT_RECOVERY_MIN_IDLE_MS = int(os.getenv("REDIS_RECOVERY_MIN_IDLE_MS", "60000"))
+# In-place retry delays (seconds) for transient infrastructure errors such as
+# a database restart. A message is only counted as a failed attempt (and can
+# only reach the DLQ) once these are exhausted with a non-transient error.
+DEFAULT_TRANSIENT_RETRY_DELAYS = tuple(
+    float(value)
+    for value in os.getenv("REDIS_TRANSIENT_RETRY_DELAYS", "0.5,1,2,4,8").split(",")
+    if value.strip()
+)
+DEFAULT_REDIS_SOCKET_TIMEOUT = float(os.getenv("REDIS_SOCKET_TIMEOUT", "5"))
 WORKER_HEARTBEAT_TTL_SECONDS = 60
 WORKER_HEARTBEAT_REFRESH_INTERVAL_SECONDS = 15
 # Compress large event payloads before they go into Redis. Raw Fluent Bit
@@ -158,9 +174,13 @@ def _redis_tls_kwargs(url: str) -> dict[str, Any]:
             kwargs["ssl_keyfile"] = DEFAULT_REDIS_KEYFILE
     if DEFAULT_REDIS_MAX_CONNECTIONS:
         kwargs["max_connections"] = DEFAULT_REDIS_MAX_CONNECTIONS
-    kwargs.setdefault("socket_connect_timeout", 10)
-    kwargs.setdefault("socket_timeout", 10)
-    kwargs.setdefault("retry_on_timeout", True)
+    # Short timeouts: a hung Redis must fail ingest requests fast (Fluent Bit
+    # retries them) instead of pinning API threads. The socket timeout must
+    # stay above REDIS_BLOCK_MS, which blocking XREADGROUP calls wait for.
+    socket_timeout = max(DEFAULT_REDIS_SOCKET_TIMEOUT, DEFAULT_BLOCK_MS / 1000 + 2)
+    kwargs.setdefault("socket_connect_timeout", min(socket_timeout, 5))
+    kwargs.setdefault("socket_timeout", socket_timeout)
+    kwargs.setdefault("retry_on_timeout", False)
     return kwargs
 
 
@@ -210,6 +230,39 @@ def get_async_redis_client(
     )
 
 
+def _is_timeout_error(exc: BaseException) -> bool:
+    redis_timeout = getattr(getattr(redis, "exceptions", None), "TimeoutError", None)
+    return isinstance(exc, TimeoutError) or (
+        redis_timeout is not None and isinstance(exc, redis_timeout)
+    )
+
+
+def is_transient_error(exc: BaseException) -> bool:
+    """Return True for infrastructure errors worth retrying in place.
+
+    Covers lost or refused database and Redis connections and pool timeouts.
+    Data errors (validation, constraint violations, bad payloads) are not
+    transient: retrying them cannot succeed.
+    """
+    if _is_timeout_error(exc):
+        return True
+    redis_exceptions = getattr(redis, "exceptions", None)
+    if redis_exceptions is not None and isinstance(
+        exc, getattr(redis_exceptions, "ConnectionError", ())
+    ):
+        return True
+    try:
+        from sqlalchemy import exc as sa_exc
+    except ImportError:  # pragma: no cover
+        return False
+    if isinstance(exc, sa_exc.DBAPIError) and getattr(exc, "connection_invalidated", False):
+        return True
+    return isinstance(
+        exc,
+        (sa_exc.OperationalError, sa_exc.InterfaceError, sa_exc.DisconnectionError, sa_exc.TimeoutError),
+    )
+
+
 def ping_redis(client: Any = None) -> bool:
     """Return True when the Redis server responds to PING."""
     client = client or get_redis_client()
@@ -221,6 +274,10 @@ def ping_redis(client: Any = None) -> bool:
             last_error = RuntimeError("PING returned false")
         except Exception as exc:  # noqa: BLE001
             last_error = exc
+            if _is_timeout_error(exc):
+                # A hung server will time out again; retrying only holds the
+                # caller (often an API request thread) for longer.
+                break
         time.sleep(0.2)
     if last_error is not None:
         # Log the exception type without echoing connection details or credentials.
@@ -941,6 +998,10 @@ class RedisStreamQueue:
             fields["dead_letter_reason"] = _to_redis_value(reason)
         fields["dead_lettered_at"] = datetime.now(timezone.utc).isoformat()
         dlq_id = self.dlq_stream.add(fields)
+        if DEFAULT_DLQ_MAXLEN > 0:
+            # Exact trim: dead-lettering is rare, so the cost is small and the
+            # cap is predictable. The oldest dead letters go first.
+            self.dlq_stream.trim(DEFAULT_DLQ_MAXLEN, approximate=False)
         if group or self.group:
             self.stream.ack(group or self.group, message.id)
         return dlq_id
@@ -1772,16 +1833,63 @@ def run_event_queue_worker(
     )
     heartbeat_thread.start()
     recovery_start_id = "0-0"
-    min_idle_time = max(block_ms, 1000)
+    min_idle_time = max(DEFAULT_RECOVERY_MIN_IDLE_MS, block_ms * 2)
+    retry_delays = DEFAULT_TRANSIENT_RETRY_DELAYS
+
+    def stopping() -> bool:
+        return stop_event is not None and getattr(stop_event, "is_set", lambda: False)()
+
+    def wait(seconds: float) -> None:
+        if stop_event is not None and hasattr(stop_event, "wait"):
+            stop_event.wait(seconds)
+        else:
+            time.sleep(seconds)
+
+    def handle(message: StreamMessage) -> bool:
+        """Process one message. Return False when the pipeline is degraded.
+
+        Transient errors (database or Redis connectivity) are retried in place
+        with exponential backoff. If they persist, the message is left pending
+        (not acknowledged, not counted as an attempt) so a short outage never
+        sends healthy events to the DLQ; recovery redelivers it later.
+        """
+        from app.services.metrics import record_job
+
+        for delay in (*retry_delays, None):
+            try:
+                process_event_batch(message)
+                queue.ack(grp, message.id)
+                record_job("events", "success")
+                return True
+            except Exception as exc:  # noqa: BLE001
+                if is_transient_error(exc):
+                    if delay is not None and not stopping():
+                        logger.warning(
+                            "Transient error processing %s (%s); retrying in %.1fs",
+                            message.id, type(exc).__name__, delay,
+                        )
+                        wait(delay)
+                        continue
+                    record_job("events", "failure")
+                    logger.error(
+                        "Transient error persisted for %s (%s); leaving it pending for recovery",
+                        message.id, type(exc).__name__,
+                    )
+                    return False
+                record_job("events", "failure")
+                queue.handle_failure(message, exc, group=grp, max_attempts=queue.max_retries)
+                return True
+        return True  # pragma: no cover
 
     try:
         while True:
-            if stop_event is not None and getattr(stop_event, "is_set", lambda: False)():
+            if stopping():
                 break
             if max_messages is not None and processed >= max_messages:
                 break
 
             # Recover stale pending messages before reading new ones.
+            degraded = False
             try:
                 recovery_start_id, recovered = queue.recover_pending(
                     group=grp,
@@ -1791,25 +1899,22 @@ def run_event_queue_worker(
                     start_id=recovery_start_id,
                 )
                 for message in recovered:
-                    try:
-                        process_event_batch(message)
-                        queue.ack(grp, message.id)
-                        from app.services.metrics import record_job
-
-                        record_job("events", "success")
-                    except Exception as exc:  # noqa: BLE001
-                        from app.services.metrics import record_job
-
-                        record_job("events", "failure")
-                        queue.handle_failure(message, exc, group=grp, max_attempts=queue.max_retries)
+                    if not handle(message):
+                        degraded = True
+                        break
                     processed += 1
                     if max_messages is not None and processed >= max_messages:
                         break
             except Exception:  # noqa: BLE001
-                pass
+                logger.exception("Redis pending-message recovery failed")
 
             if max_messages is not None and processed >= max_messages:
                 break
+            if degraded:
+                # Do not pull new work while the database is unreachable;
+                # back off and let recovery retry the pending messages.
+                wait(max(retry_delays or (1.0,)))
+                continue
 
             messages = queue.consume(
                 group=grp,
@@ -1823,22 +1928,14 @@ def run_event_queue_worker(
                 continue
 
             for message in messages:
-                try:
-                    process_event_batch(message)
-                    queue.ack(grp, message.id)
-                    from app.services.metrics import record_job
-
-                    record_job("events", "success")
-                except Exception as exc:  # noqa: BLE001
-                    from app.services.metrics import record_job
-
-                    record_job("events", "failure")
-                    queue.handle_failure(
-                        message, exc, group=grp, max_attempts=queue.max_retries
-                    )
+                if not handle(message):
+                    degraded = True
+                    break
                 processed += 1
                 if max_messages is not None and processed >= max_messages:
                     break
+            if degraded:
+                wait(max(retry_delays or (1.0,)))
 
             # Drop entries every group has consumed. Without this, acknowledged
             # batches stay resident indefinitely and large payloads pin memory.

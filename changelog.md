@@ -4,6 +4,14 @@ Notable project changes are recorded here. This changelog describes the current
 backend, database, and related UI changes; it is not an exhaustive history of
 every frontend change.
 
+## 2026-12-11
+
+### Ingest pipeline hardening
+
+- Fixes for the ingest pipeline audit are landing in batches. See
+  `docs/PIPELINE_HARDENING.md` for each batch's problem, changes, rollout and
+  verification steps.
+
 ## 2026-12-09
 
 ### Windows collector uses winevtlog for every channel

@@ -157,7 +157,6 @@ def _redis_memory_usage_ratio(client: Any) -> float | None:
 
 
 def _event_queue_is_full(queue: EventQueue) -> bool:
-    queue.stream.safe_trim(maxlen=queue.maxlen)
     ratio = _redis_memory_usage_ratio(queue.client)
     if ratio is not None:
         # Refuse new work while there is still headroom for the worker's own
@@ -165,7 +164,9 @@ def _event_queue_is_full(queue: EventQueue) -> bool:
         # crossing maxmemory makes every Redis write fail, including those.
         return ratio >= REDIS_QUEUE_FULL_MEMORY_RATIO
     # No maxmemory (for example a managed Redis that hides it): fall back to
-    # the message-count heuristic.
+    # the message-count heuristic. Trimming consumed history first keeps the
+    # count meaningful; the worker also trims, so this is only the fallback.
+    queue.stream.safe_trim(maxlen=queue.maxlen)
     return queue.length() >= queue.maxlen * QUEUE_FULL_THRESHOLD_MULTIPLIER
 
 
@@ -186,10 +187,10 @@ def ingest(batch: Batch):
 
     message_id = None
     last_error = None
-    for _ in range(3):
+    # Two attempts: the shared client already reconnects on a dropped
+    # connection, and a third attempt only holds the request thread longer.
+    for _ in range(2):
         try:
-            if not ping_redis(queue.client):
-                continue
             message_id = queue.publish(
                 batch.model_dump(mode="json"),
                 agent_id=batch.agent_id,
@@ -321,10 +322,8 @@ def ingest_fluent_bit(
     for index in range(0, len(events), INGESTION_BATCH_SIZE):
         chunk = events[index:index + INGESTION_BATCH_SIZE]
         message_id = None
-        for _ in range(3):
+        for _ in range(2):
             try:
-                if not ping_redis(queue.client):
-                    continue
                 message_id = queue.publish(
                     {
                         "agent_id": agent_id,

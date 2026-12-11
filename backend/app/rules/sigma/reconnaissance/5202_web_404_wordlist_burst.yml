@@ -1,13 +1,15 @@
 title: Repeated web not-found responses from one source
 id: 52020000-0000-4000-8000-000000000002
 rule_id: 5202
-description: Correlates repeated HTTP 404 responses from one client within five minutes as a wordlist-scanning signal.
+description: Correlates repeated HTTP 404 responses from one client within five minutes as a wordlist-scanning signal. Mapped to MITRE T1595.003 and aligned with SigmaHQ/Wazuh web scanning detection patterns.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: medium
 references:
   - https://attack.mitre.org/techniques/T1595/003/
+  - https://github.com/SigmaHQ/sigma/tree/master/rules/web
+  - https://documentation.wazuh.com/current/user-manual/ruleset/rules-classification.html
 falsepositives:
   - Broken links, browser extensions, crawlers, and authorized content discovery.
 tags:

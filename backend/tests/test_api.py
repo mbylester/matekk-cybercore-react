@@ -10,6 +10,10 @@ from app.ingestion.ocsf import to_ocsf, to_ocsf_file
 from app.models.detection import Batch
 from app.main import app
 from app.services import detection_engine
+from app.services.telemetry_correlation import (
+    CORRELATION_COVERAGE_ALERT_LIMIT,
+    CORRELATION_COVERAGE_EVENT_LIMIT,
+)
 
 routes = importlib.import_module("app.api.routes.router")
 main_module = importlib.import_module("app.main")
@@ -158,6 +162,32 @@ def test_web_alert_process_correlation_endpoint_joins_sysmon_process_guid(monkey
     assert observed["process"]["process_guids"] == [process_guid.strip("{}").casefold()]
 
 
+def test_detection_alert_detail_includes_reported_tool_attribution(monkeypatch):
+    alert = {"id": 501, "description": "Web scanner detected", "synthetic": False}
+    report = {
+        "reported_tool": "Nmap",
+        "source": "user_reported",
+        "confidence": "unverified",
+    }
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        oidc.require_analyst,
+        lambda: {"sub": "analyst", "realm_access": {"roles": ["analyst"]}},
+    )
+    monkeypatch.setattr(routes.database, "get_alert", lambda _alert_id: alert)
+    monkeypatch.setattr(
+        routes.operations_repository,
+        "get_reported_tool_attributions",
+        lambda _alert_ids: {"501": report},
+    )
+
+    response = client.get("/api/detection/alerts/501")
+
+    assert response.status_code == 200
+    assert response.json()["description"] == "Web scanner detected"
+    assert response.json()["reportedToolAttribution"] == report
+
+
 def test_correlation_coverage_returns_bounded_endpoint_summary(monkeypatch):
     observed = {}
 
@@ -197,8 +227,8 @@ def test_correlation_coverage_returns_bounded_endpoint_summary(monkeypatch):
     assert result["window_hours"] == 24
     assert result["endpoints"][0]["hostname"] == "LAB-01"
     assert result["endpoints"][0]["sysmon_network_events"] == 0
-    assert observed["event_query"]["limit"] == 2000
-    assert observed["alert_query"]["limit"] == 500
+    assert observed["event_query"]["limit"] == CORRELATION_COVERAGE_EVENT_LIMIT
+    assert observed["alert_query"]["limit"] == CORRELATION_COVERAGE_ALERT_LIMIT
     assert abs(
         (datetime.now(timezone.utc) - observed["event_query"]["start_time"]).total_seconds()
         - 24 * 60 * 60

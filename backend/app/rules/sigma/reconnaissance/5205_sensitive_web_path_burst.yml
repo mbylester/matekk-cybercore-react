@@ -1,13 +1,15 @@
 title: Repeated sensitive-path requests from one web client
 id: 52050000-0000-4000-8000-000000000005
 rule_id: 5205
-description: Correlates repeated requests for commonly exposed information and administrative paths as a victim-owned website search signal.
+description: Correlates repeated requests for commonly exposed information and administrative paths as a victim-owned website search signal. Mapped to MITRE T1594 and aligned with SigmaHQ/Wazuh web reconnaissance patterns.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: low
 references:
   - https://attack.mitre.org/techniques/T1594/
+  - https://github.com/SigmaHQ/sigma/tree/master/rules/web
+  - https://documentation.wazuh.com/current/user-manual/ruleset/rules-classification.html
 falsepositives:
   - Authorized crawlers, browser requests, and administrative checks.
 tags:

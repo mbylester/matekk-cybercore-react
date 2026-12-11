@@ -11,46 +11,24 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, field_validator, model_validator
+from sqlalchemy import select, or_
+from sqlalchemy.exc import OperationalError
+from ...models.database_models import AuditLog
+from ...repositories.database import SessionLocal
 
 from ...repositories import database, operations_repository
 from ...core.oidc import require_admin, require_analyst
+from ...core.config import AUDIT_ANALYST_FULL_READ
+from ...services.entity_evidence_redaction import redact_sensitive_text
+from ...services.search_query import (
+    SearchRequest,
+    execute_search,
+    resolve_search_window,
+    search_field_metadata,
+)
 
 router = APIRouter(dependencies=[Depends(require_analyst)])
 _stream_clients: set[asyncio.Queue] = set()
-
-
-class SearchRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    query: str = Field(default="", max_length=512)
-    start_time: datetime | None = None
-    end_time: datetime | None = None
-    hostname: str | None = Field(default=None, max_length=128)
-    agent_id: str | None = Field(default=None, max_length=64)
-    source_type: str | None = Field(default=None, max_length=32)
-    event_id: str | None = Field(default=None, max_length=64)
-    record_type: Literal["all", "events", "alerts"] = "all"
-    attack_types: Literal[
-        "recon", "lateral_movement", "privilege_escalation", "exfiltration"
-    ] | None = None
-    limit: int = Field(default=50, ge=1, le=100)
-    offset: int = Field(default=0, ge=0, le=10000)
-
-    @field_validator("start_time", "end_time")
-    @classmethod
-    def normalize_search_time(cls, value: datetime | None) -> datetime | None:
-        if value is not None and value.tzinfo is None:
-            return value.replace(tzinfo=timezone.utc)
-        return value
-
-    @model_validator(mode="after")
-    def validate_search_window(self):
-        if self.start_time and self.end_time:
-            if self.start_time >= self.end_time:
-                raise ValueError("start_time must be earlier than end_time")
-            if self.end_time - self.start_time > timedelta(days=90):
-                raise ValueError("search window cannot exceed 90 days")
-        return self
 
 
 def _validate_assignment_target(
@@ -935,8 +913,99 @@ async def add_case_evidence(
 
 
 @router.get("/audit")
-def get_audit_log(limit: int = Query(default=100, ge=1, le=500)):
-    return database.get_audit_history(limit=limit)
+def get_audit_log(
+    limit: int = Query(default=100, ge=1, le=100),
+    offset: int = Query(default=0, ge=0, le=100000),
+    start: str | None = Query(default=None, max_length=64),
+    end: str | None = Query(default=None, max_length=64),
+    actor: str | None = Query(default=None, max_length=256),
+    action: str | None = Query(default=None, max_length=128),
+    outcome: str | None = Query(default=None, max_length=64),
+    target: str | None = Query(default=None, max_length=256),
+    sort: Literal["asc", "desc"] = Query(default="desc"),
+    actor_claim: dict = Depends(require_analyst),
+):
+    roles = actor_claim.get("realm_access", {}).get("roles", []) or actor_claim.get("roles", []) or []
+    is_admin = "admin" in {str(role).lower() for role in roles}
+    sub = str(actor_claim.get("sub") or "")
+    now = datetime.now(timezone.utc)
+    start_dt = None
+    end_dt = None
+    try:
+        if start:
+            start_dt = datetime.fromisoformat(start.replace("Z", "+00:00"))
+        if end:
+            end_dt = datetime.fromisoformat(end.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Invalid start or end timestamp") from exc
+    if start_dt is None:
+        start_dt = now - timedelta(days=90)
+    elif not is_admin and start_dt < now - timedelta(days=90):
+        raise HTTPException(status_code=422, detail="The 90-day audit window limit applies to analysts")
+    if end_dt is None:
+        end_dt = now
+    if end_dt < start_dt:
+        raise HTTPException(status_code=422, detail="end must be after start")
+
+    filters_present = any([start, end, actor, action, outcome, target, offset != 0, sort != "desc"])
+    stmt = select(AuditLog).where(AuditLog.timestamp >= start_dt, AuditLog.timestamp <= end_dt)
+    if not is_admin and not AUDIT_ANALYST_FULL_READ:
+        stmt = stmt.where(or_(AuditLog.actor_sub == sub, AuditLog.actor_sub.is_(None)))
+    if actor:
+        stmt = stmt.where(AuditLog.actor_username.ilike(f"%{actor}%"))
+    if action:
+        stmt = stmt.where(AuditLog.action.ilike(f"%{action}%"))
+    if target:
+        stmt = stmt.where(
+            (AuditLog.entity_type.ilike(f"%{target}%"))
+            | (AuditLog.entity_id.ilike(f"%{target}%"))
+        )
+    if outcome:
+        stmt = stmt.where(AuditLog.details.ilike(f"%{outcome}%"))
+    count_stmt = stmt.with_only_columns(AuditLog.id)
+    try:
+        with SessionLocal() as session:
+            total = len(session.scalars(count_stmt).all())
+            ordered = stmt.order_by(
+                AuditLog.timestamp.asc() if sort == "asc" else AuditLog.timestamp.desc(),
+                AuditLog.id.asc() if sort == "asc" else AuditLog.id.desc(),
+            ).offset(offset).limit(limit)
+            entries = session.scalars(ordered).all()
+            result = []
+            for entry in entries:
+                details = entry.payload or {}
+                if entry.details:
+                    redacted = redact_sensitive_text(entry.details, extra_keys=())
+                    details = {"details": redacted[0] if isinstance(redacted, tuple) else str(redacted)}
+                result.append({
+                    "id": entry.id,
+                    "entityType": entry.entity_type,
+                    "entityId": entry.entity_id,
+                    "action": entry.action,
+                    "actorSub": entry.actor_sub,
+                    "actorUsername": entry.actor_username or entry.user,
+                    "details": details,
+                    "outcome": "success" if "error" not in str(details).lower() else "error",
+                    "createdAt": entry.timestamp.isoformat(),
+                })
+            session.add(AuditLog(
+                action="audit.viewed",
+                user=str(actor_claim.get("preferred_username") or sub or "unknown"),
+                timestamp=datetime.now(timezone.utc),
+                details="Audit log view",
+                payload={"filters": {"start": start, "end": end, "actor": actor, "action": action, "outcome": outcome, "target": target}, "rowCount": len(result)},
+                actor_sub=sub,
+                actor_username=str(actor_claim.get("preferred_username") or sub or ""),
+                entity_type="audit",
+                entity_id=None,
+            ))
+            session.commit()
+    except OperationalError as exc:
+        raise HTTPException(status_code=504, detail="Audit log query timed out") from exc
+
+    if not filters_present and limit <= 100:
+        return result
+    return {"items": result, "total": total, "limit": limit, "offset": offset}
 
 
 @router.get("/volume")
@@ -968,35 +1037,62 @@ def get_network():
 
 @router.post("/search")
 def search(body: SearchRequest):
-    end_time = body.end_time or datetime.now(timezone.utc)
-    start_time = body.start_time or end_time - timedelta(hours=24)
-    if start_time >= end_time:
-        raise HTTPException(status_code=422, detail="start_time must be earlier than end_time")
-    if end_time - start_time > timedelta(days=90):
-        raise HTTPException(status_code=422, detail="search window cannot exceed 90 days")
-
     started_at = perf_counter()
-    result = database.search_records(
-        query=body.query,
-        start_time=start_time,
-        end_time=end_time,
-        hostname=body.hostname,
-        agent_id=body.agent_id,
-        source_type=body.source_type,
-        event_id=body.event_id,
-        record_type=body.record_type,
-        attack_types=body.attack_types,
-        limit=body.limit,
-        offset=body.offset,
-    )
+    try:
+        start_time, end_time = resolve_search_window(body)
+        bounded_request = body.model_copy(update={
+            "start_time": start_time,
+            "end_time": end_time,
+            "time_range": None,
+        })
+        result = execute_search(
+            bounded_request,
+            timeout_seconds=10,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except OperationalError as exc:
+        message = str(getattr(exc, "orig", exc)).lower()
+        if "statement timeout" in message or "query canceled" in message or "57014" in message:
+            raise HTTPException(
+                status_code=504,
+                detail="Search timed out; narrow the time range or add filters.",
+            ) from exc
+        raise
     return {
-        "query": body.query,
+        "query": body.text if body.text is not None else body.query,
         "source": "postgresql",
         "tookMs": round((perf_counter() - started_at) * 1000, 2),
         "start_time": start_time,
         "end_time": end_time,
         **result,
     }
+
+
+@router.get("/search/fields")
+def get_search_fields():
+    return {"fields": search_field_metadata(), "mode": "live"}
+
+
+@router.get("/search/field-values")
+def get_search_field_values(
+    field: str = Query(min_length=1, max_length=32),
+    prefix: str = Query(default="", max_length=128),
+    limit: int = Query(default=20, ge=1, le=50),
+):
+    try:
+        return {
+            "field": field,
+            "values": database.search_field_values(field, prefix, limit),
+            "mode": "live",
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except OperationalError as exc:
+        message = str(getattr(exc, "orig", exc)).lower()
+        if "statement timeout" in message or "query canceled" in message or "57014" in message:
+            raise HTTPException(status_code=504, detail="Suggestions query timed out.") from exc
+        raise
 
 
 @router.get("/mitre")

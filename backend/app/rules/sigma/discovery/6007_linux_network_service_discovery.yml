@@ -1,18 +1,21 @@
 title: Linux network service scanning command
 id: 690a1d3d-0a40-425a-975d-94dce1adf206
 rule_id: 6007
-description: Detects Linux nmap execution, a common network service discovery utility.
+description: Detects Linux execution of common network scanning/service-discovery tools (nmap, masscan, zmap, rustscan, netcat) via auditd EXECVE records. Combines MITRE T1046 coverage with SigmaHQ-style process-execution indicators and Wazuh Linux auditd command-detection patterns.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: medium
 references:
   - https://attack.mitre.org/techniques/T1046/
+  - https://github.com/SigmaHQ/sigma/blob/master/rules/linux/auditd/lnx_auditd_network_service_scanning.yml
+  - https://documentation.wazuh.com/current/user-manual/ruleset/rules-classification.html
 falsepositives:
   - Authorized vulnerability assessment and network inventory.
 tags:
   - attack.t1046
   - attack.discovery
+  - attack.reconnaissance
 level: high
 logsource:
   product: linux
@@ -20,7 +23,7 @@ logsource:
   category: audit
 detection:
   selection:
-    log|re: 'type=EXECVE.*a0="([^"]*/)?nmap"'
+    log|re: 'type=EXECVE.*a0="([^"]*/)?(nmap|masscan|zmap|rustscan|nc|netcat|ncat)"'
   condition: selection
 mitre:
   id: T1046
@@ -34,8 +37,8 @@ benign_explanations:
 tuning:
   - Allowlist approved scanner accounts and correlate target range and scan arguments.
 known_evasions:
-  - Other scanners and renamed binaries are not covered.
+  - Renamed binaries, script-wrapped scanners, and remote API-based discovery are not covered.
 test_events:
   positive: phase3.6007.positive
   negative: phase3.6007.negative
-confidence_rationale: 'Medium confidence: nmap execution is explicit in the audit record, but authorized scans are common.'
+confidence_rationale: 'Medium confidence: scanner tool execution is explicit in the audit record, but authorized scans are common.'

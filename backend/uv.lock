@@ -110,6 +110,8 @@ dependencies = [
     { name = "cryptography" },
     { name = "fastapi" },
     { name = "httpx" },
+    { name = "manuf" },
+    { name = "opentelemetry-api" },
     { name = "prometheus-client" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pyjwt", extra = ["crypto"] },
@@ -140,10 +142,12 @@ requires-dist = [
     { name = "cryptography", specifier = ">=43,<47" },
     { name = "fastapi", specifier = ">=0.115,<1.0" },
     { name = "httpx", specifier = ">=0.27,<1.0" },
-    { name = "opentelemetry-api", marker = "extra == 'observability'", specifier = ">=1.25,<2.0" },
-    { name = "opentelemetry-exporter-otlp-proto-grpc", marker = "extra == 'observability'", specifier = ">=1.25,<2.0" },
+    { name = "manuf", specifier = ">=1.1.5,<2.0" },
+    { name = "opentelemetry-api", specifier = ">=1.25,<1.46" },
+    { name = "opentelemetry-api", marker = "extra == 'observability'", specifier = ">=1.25,<1.46" },
+    { name = "opentelemetry-exporter-otlp-proto-grpc", marker = "extra == 'observability'", specifier = ">=1.25,<1.46" },
     { name = "opentelemetry-instrumentation-fastapi", marker = "extra == 'observability'", specifier = ">=0.46b0,<1.0" },
-    { name = "opentelemetry-sdk", marker = "extra == 'observability'", specifier = ">=1.25,<2.0" },
+    { name = "opentelemetry-sdk", marker = "extra == 'observability'", specifier = ">=1.25,<1.46" },
     { name = "prometheus-client", specifier = ">=0.21,<1.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2,<4.0" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.10,<3.0" },
@@ -799,6 +803,12 @@ sdist = { url = "https://files.pythonhosted.org/packages/5a/09/e07c4b5579a79f4b1
 wheels = [
     { url = "https://files.pythonhosted.org/packages/6d/a0/053d6af3e8f871e0073b4a36732d9e65be77a72e5434c31b94f6af78a6bb/mako-1.4.3-py3-none-any.whl", hash = "sha256:723296007c870bfd6b3f0c3230dba7198096e5269297ebf5e4eff9e7ffa39d4f", size = 80164, upload-time = "2026-09-22T20:54:33.128Z" },
 ]
+
+[[package]]
+name = "manuf"
+version = "1.1.5"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/0a/a3/9db33765f9d962de4b113c2f07b6d5bab4521ed4feec4cb97cbf18184602/manuf-1.1.5.tar.gz", hash = "sha256:741989728c8ffd0d5c5782376c00270fcd48cf7544f58bf9492a0ef674d433cd", size = 596531, upload-time = "2022-01-08T02:07:00.88Z" }
 
 [[package]]
 name = "markupsafe"

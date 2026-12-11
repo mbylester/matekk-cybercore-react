@@ -15,9 +15,11 @@ import LiveFeed from "../components/LiveFeed.jsx";
 import AlertsTable from "../components/AlertsTable.jsx";
 import CasesTable from "../components/CasesTable.jsx";
 import AlertDetailDrawer from "../components/AlertDetailDrawer.jsx";
+import DemoDataBanner from "../components/DemoDataBanner.jsx";
 import { api, detectionAgentApi } from "../api/client.js";
 import { useLiveConnection, useLiveEvents } from "../context/LiveContext.jsx";
 import { useEntity } from "../context/Entity.jsx";
+import { useCollectorStatus } from "../hooks/useCollectorStatus.js";
 import Panel from "../components/Panel.jsx";
 import { Bar } from "../components/DataGrid.jsx";
 import { colors } from "../theme.js";
@@ -26,6 +28,7 @@ import { groupDuplicateAlerts } from "../utils/selectors.js";
 import CaseDetectionFeedbackPanel from "../components/CaseDetectionFeedbackPanel.jsx";
 
 export default function Dashboard({ onOpenPalette }) {
+  const collector = useCollectorStatus();
   const [alerts, setAlerts] = useState([]);
   const [cases, setCases] = useState([]);
   const [selected, setSelected] = useState(null);
@@ -221,6 +224,20 @@ export default function Dashboard({ onOpenPalette }) {
               <HealthRow label="PostgreSQL" ready={serviceHealth?.database_available} detail={serviceHealth?.database_available ? "Available" : serviceHealth ? "Unavailable" : "Unknown"} />
               {serviceHealth?.queue && <HealthRow label="Redis" ready={serviceHealth.queue.redis_available} detail={serviceHealth.queue.redis_available ? "Available" : "Unavailable"} />}
               {serviceHealth?.queue && <HealthRow label="Queue worker" ready={serviceHealth.queue.worker_alive} detail={serviceHealth.queue.worker_alive ? "Heartbeat seen" : "No recent heartbeat"} />}
+              <HealthRow
+                label="Collector"
+                ready={collector.data?.state === "online" ? true : collector.data?.state === "offline" ? false : null}
+                detail={collector.error || collector.data?.state || "Checking status"}
+              />
+              {!collector.loading && <DemoDataBanner source={collector.source} />}
+              {collector.error && (
+                <InlineAlert
+                  severity="error"
+                  action={<Button color="inherit" size="small" onClick={() => void collector.refresh()}>Retry</Button>}
+                >
+                  {collector.error}
+                </InlineAlert>
+              )}
               <Typography sx={{ pt: 0.5, color: fastApiConnected ? colors.ok : colors.warn, fontSize: 12, fontWeight: 700 }}>
                 {fastApiConnected ? "Ready to accept and process events" : serviceHealth ? "Not ready — inspect unavailable dependencies" : "Backend is unreachable"}
               </Typography>

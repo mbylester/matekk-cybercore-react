@@ -12,12 +12,14 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    cpus: 1.5
+    mem_limit: 1.5g
     environment:
       POSTGRES_USER: matekk
       POSTGRES_PASSWORD: matekk
       POSTGRES_DB: cybercore
     # Host port 5433 avoids colliding with an existing local PostgreSQL service.
-    ports: ["127.0.0.1:5433:5432"]
+    ports: ["127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"]
     volumes: ["pgdata:/var/lib/postgresql/data"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U matekk -d cybercore"]
@@ -28,7 +30,10 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
+    cpus: 1.0
+    mem_limit: 512m
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--save", ""]
+    ports: ["127.0.0.1:${REDIS_HOST_PORT:-6380}:6379"]
     volumes: ["redisdata:/data"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -40,6 +45,8 @@ services:
     image: quay.io/keycloak/keycloak:26.3.3
     profiles: ["identity"]
     restart: unless-stopped
+    cpus: 1.0
+    mem_limit: 768m
     command: ["start-dev", "--import-realm"]
     env_file:
       - .env.keycloak
@@ -53,6 +60,8 @@ services:
   opensearch:
     image: opensearchproject/opensearch:2.17.0
     restart: unless-stopped
+    cpus: 1.0
+    mem_limit: 1g
     environment:
       discovery.type: single-node
       DISABLE_SECURITY_PLUGIN: "true"
@@ -69,6 +78,8 @@ services:
   seaweedfs:
     image: chrislusf/seaweedfs:4.50@sha256:c2658820e763294a9e9de7b36c81e59b879e3459148351aee4e31a126ca64860
     restart: unless-stopped
+    cpus: 0.5
+    mem_limit: 256m
     entrypoint: ["weed"]
     command:
       - server
@@ -76,7 +87,7 @@ services:
       - -s3
       - -s3.config=/etc/seaweedfs/s3.json
       - -master.volumeSizeLimitMB=1024
-    ports: ["127.0.0.1:8333:8333"]
+    ports: ["127.0.0.1:${SEAWEED_HOST_PORT:-8333}:8333"]
     volumes:
       - seaweeddata:/data
       - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
@@ -123,10 +134,13 @@ services:
         INSTALL_OBSERVABILITY: "${INSTALL_OBSERVABILITY:-false}"
     env_file:
       - ./backend/.env
+    cpus: 1.5
+    mem_limit: 1g
     environment:
       DATABASE_URL: postgresql+psycopg://matekk:matekk@postgres:5432/cybercore
       REDIS_URL: redis://redis:6379/0
       REDIS_EVENT_QUEUE_ENABLED: "true"
+      REPORT_OUTPUT_DIR: "/var/lib/cybercore/generated-reports"
       OIDC_JWKS_URL: http://keycloak:8080/realms/cybercore/protocol/openid-connect/certs
       KEYCLOAK_DIRECTORY_ADMIN_BASE_URL: "${KEYCLOAK_DIRECTORY_ADMIN_BASE_URL:-http://keycloak:8080}"
       EVIDENCE_S3_ENDPOINT_URL: http://seaweedfs:8333
@@ -138,12 +152,22 @@ services:
       METRICS_TOKEN: "${METRICS_TOKEN:-local-dev-metrics-token}"
       MATEKK_TELEMETRY_PROFILE: "${MATEKK_TELEMETRY_PROFILE:-windows}"
       TELEMETRY_PROFILE_ROOT: /collector
-    ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
+      COLLECTOR_PROFILE: linux
+      COLLECTOR_CONFIG_PATH: /collector/fluent-bit-linux-docker.yaml
+      COLLECTOR_MANAGED_INPUTS_PATH: /collector/managed-linux/fluent-bit-managed-linux.yaml
+      COLLECTOR_INPUTS_STATE_PATH: /collector/managed-linux/collector-inputs-linux.json
+      COLLECTOR_METRICS_URL: http://127.0.0.1:2020/api/v1/metrics
+      COLLECTOR_RELOAD_URL: http://127.0.0.1:2020/api/v2/reload
+    ports: ["${API_BIND_ADDRESS:-127.0.0.1}:${API_PORT:-8000}:8000"]
     volumes:
+      - reportdata:/var/lib/cybercore/generated-reports
       - ./collector/telemetry-to-technique.yml:/collector/telemetry-to-technique.yml:ro
       - ./collector/fluent-bit.yaml:/collector/fluent-bit.yaml:ro
+      - ./collector/fluent-bit-managed-windows.yaml:/collector/fluent-bit-managed-windows.yaml:ro
       - ./collector/fluent-bit-windows-lab.yaml:/collector/fluent-bit-windows-lab.yaml:ro
       - ./collector/fluent-bit-linux.yaml:/collector/fluent-bit-linux.yaml:ro
+      - ./collector/fluent-bit-linux-docker.yaml:/collector/fluent-bit-linux-docker.yaml:ro
+      - ./collector/managed-linux:/collector/managed-linux
       - ./collector/fluent-bit-windows-filters.yaml:/collector/fluent-bit-windows-filters.yaml:ro
       - ./collector/fluent-bit-delivery.yaml:/collector/fluent-bit-delivery.yaml:ro
     depends_on:
@@ -168,6 +192,8 @@ services:
         VITE_DEMO_USERNAME: "${VITE_DEMO_USERNAME:-demo-user}"
         VITE_DEMO_ROLES: "${VITE_DEMO_ROLES:-}"
     restart: unless-stopped
+    cpus: 0.25
+    mem_limit: 128m
     ports: ["127.0.0.1:${FRONTEND_PORT:-5173}:80"]
     depends_on:
       api:
@@ -177,6 +203,7 @@ services:
     image: cr.fluentbit.io/fluent/fluent-bit:3.2.10
     profiles: ["collector"]
     restart: unless-stopped
+    network_mode: "service:api"
     command: ["-c", "/fluent-bit/etc/fluent-bit-linux-docker.yaml"]
     env_file:
       - ./collector/.env
@@ -184,11 +211,14 @@ services:
       SIEM_HOST: api
       SIEM_PORT: "${SIEM_PORT:-8000}"
       HOSTNAME: "${COLLECTOR_HOSTNAME:-linux-lab}"
+      GELF_HOST: "${GELF_HOST:-graylog}"
+      GELF_PORT: "${GELF_PORT:-12201}"
     depends_on:
       api:
         condition: service_started
     volumes:
       - ./collector/fluent-bit-linux-docker.yaml:/fluent-bit/etc/fluent-bit-linux-docker.yaml:ro
+      - ./collector/managed-linux:/fluent-bit/etc/managed-linux:ro
       - ./collector/fluent-bit-delivery.yaml:/fluent-bit/etc/fluent-bit-delivery.yaml:ro
       - ./collector/data:/collector/data:ro
       - /run/log/journal:/run/log/journal:ro
@@ -234,10 +264,10 @@ services:
     volumes:
       - ./collector/fluent-bit-validation.yaml:/fluent-bit/etc/fluent-bit-validation.yaml:ro
       - fluentbitvalidationstorage:/var/lib/fluent-bit
-
 volumes:
   pgdata:
   redisdata:
+  reportdata:
   keycloakdata:
   osdata:
   seaweeddata:

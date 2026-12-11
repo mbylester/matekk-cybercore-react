@@ -1,0 +1,23 @@
+{
+  "version": "1.0.0-indicative",
+  "nist_csf": {
+    "controls": [
+      {"id": "DE.CM", "title": "Continuous Monitoring", "sources": ["detection_rules", "alerts", "audit"], "indicative": true},
+      {"id": "RS.AN", "title": "Analysis", "sources": ["alerts", "cases"], "indicative": true},
+      {"id": "RS.MI", "title": "Incident Mitigation", "sources": ["cases", "audit"], "indicative": true}
+    ]
+  },
+  "soc2": {
+    "controls": [
+      {"id": "CC7.1", "title": "Detection monitoring", "sources": ["detection_rules", "alerts", "audit"], "indicative": true},
+      {"id": "CC7.2", "title": "Anomaly detection", "sources": ["alerts", "cases"], "indicative": true},
+      {"id": "CC7.4", "title": "Incident response", "sources": ["cases", "audit"], "indicative": true}
+    ]
+  },
+  "pci_dss": {
+    "controls": [
+      {"id": "10.x", "title": "Logging and log review", "sources": ["detection_rules", "audit"], "indicative": true},
+      {"id": "11.x", "title": "Security monitoring and testing", "sources": ["alerts", "detection_rules"], "indicative": true}
+    ]
+  }
+}

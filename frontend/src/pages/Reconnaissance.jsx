@@ -394,7 +394,6 @@ export default function Reconnaissance({ onOpenPalette }) {
   const [sourceFilter, setSourceFilter] = useState("all");
   const [techniqueFilter, setTechniqueFilter] = useState("all");
   const [timeFilter, setTimeFilter] = useState(5);
-  const [actionNotice, setActionNotice] = useState("");
   const [exposureReview, setExposureReview] = useState({});
   const [externalIntelObservations, setExternalIntelObservations] = useState([]);
   const [externalIntelStatus, setExternalIntelStatus] = useState("not-configured");
@@ -494,7 +493,6 @@ export default function Reconnaissance({ onOpenPalette }) {
     if (!paused) setFrozenRows(events);
     setPaused(value => !value);
   };
-  const mockAction = (action, sourceIp) => setActionNotice(`${action} action queued for ${sourceIp} (mock only).`);
 
   return (
     <Layout title="Reconnaissance detection" subtitle="ATT&CK TA0043 · Visibility-aware monitoring and exposure guidance" connected={connected} onOpenPalette={onOpenPalette}>
@@ -508,7 +506,6 @@ export default function Reconnaissance({ onOpenPalette }) {
             {liveError && <Typography sx={{ mt: .5, fontSize: 12 }}>{liveError}</Typography>}
           </Alert>}
         {externalIntelError && <Alert severity="error" onClose={() => setExternalIntelError("")}>External intelligence feed: {externalIntelError}</Alert>}
-        {actionNotice && <Alert severity="success" onClose={() => setActionNotice("")}>{actionNotice}</Alert>}
 
         <Grid container spacing={1.5}>
           <Grid item xs={12} sm={6} lg={3}><Kpi icon={SensorsIcon} label="Total events" value={eventTotal.toLocaleString()} hint={`last ${timeFilter} minutes · buffer ${events.length}/${MAX_EVENTS}`} color={colors.accent} /></Grid>
@@ -613,7 +610,7 @@ export default function Reconnaissance({ onOpenPalette }) {
                   {topSources.length === 0 && <Typography sx={{ color: colors.textFaint, fontSize: 12 }}>Waiting for detections...</Typography>}
                   {topSources.map(item => <Stack key={item.source_ip} direction="row" alignItems="center" justifyContent="space-between" gap={1} sx={{ p: .8, borderRadius: 1, bgcolor: colors.panel2 }}>
                     <Box><Typography sx={{ fontFamily: "monospace", fontSize: 12, color: colors.text }}>{item.source_ip}</Typography><Typography sx={{ fontSize: 10, color: colors.textFaint }}>{item.count} rule hits · {item.severity}</Typography></Box>
-                    <Stack direction="row" gap={.5}><Button size="small" onClick={() => mockAction("Block", item.source_ip)} sx={{ minWidth: 0, fontSize: 10, px: .8 }}>Block</Button><Button size="small" onClick={() => mockAction("Watchlist", item.source_ip)} sx={{ minWidth: 0, fontSize: 10, px: .8 }}>Watch</Button></Stack>
+                    <Chip size="small" variant="outlined" label="No action available" sx={{ fontSize: 9, color: colors.textFaint }} />
                   </Stack>)}
                 </Stack>
               </Panel>

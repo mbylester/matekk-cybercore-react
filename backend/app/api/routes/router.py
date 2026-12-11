@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 import logging
 import math
+import os
 import threading
 import unicodedata
 from typing import Any, Literal, Optional
@@ -62,9 +63,14 @@ router.include_router(reports_router)
 FLUENT_BIT_MAX_RECORDS = 5000
 INGESTION_BATCH_SIZE = 500
 QUEUE_FULL_THRESHOLD_MULTIPLIER = 4
+REDIS_QUEUE_FULL_MEMORY_RATIO = float(
+    os.getenv("REDIS_QUEUE_FULL_MEMORY_RATIO", "0.8")
+)
 FLUENT_BIT_REJECTION_LOG_INTERVAL_SECONDS = 60
 _fluent_bit_rejection_log_lock = threading.Lock()
-_last_fluent_bit_rejection_log_at = 0.0
+# None = never logged. A 0.0 baseline suppressed the first warning whenever
+# time.monotonic() was under the interval (fresh hosts, CI runners).
+_last_fluent_bit_rejection_log_at: float | None = None
 logger = logging.getLogger(__name__)
 
 
@@ -101,7 +107,8 @@ def _record_fluent_bit_rejections(count: int) -> None:
     now = time.monotonic()
     with _fluent_bit_rejection_log_lock:
         if (
-            now - _last_fluent_bit_rejection_log_at
+            _last_fluent_bit_rejection_log_at is not None
+            and now - _last_fluent_bit_rejection_log_at
             < FLUENT_BIT_REJECTION_LOG_INTERVAL_SECONDS
         ):
             return
@@ -134,8 +141,34 @@ def _require_suppression_admin(
     return require_admin(actor)
 
 
+def _redis_memory_usage_ratio(client: Any) -> float | None:
+    """Return used_memory / maxmemory, or None when Redis has no limit set.
+
+    Redis stores whole stream entries in RAM, so the number of queued messages
+    says little about how close Redis is to running out of memory: a few
+    hundred large Fluent Bit chunks can exhaust it. Gate on real memory use
+    whenever ``maxmemory`` is configured.
+    """
+    try:
+        info = client.info("memory")
+        maxmemory = int(info.get("maxmemory") or 0)
+        if maxmemory <= 0:
+            return None
+        return int(info.get("used_memory") or 0) / maxmemory
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _event_queue_is_full(queue: EventQueue) -> bool:
     queue.stream.safe_trim(maxlen=queue.maxlen)
+    ratio = _redis_memory_usage_ratio(queue.client)
+    if ratio is not None:
+        # Refuse new work while there is still headroom for the worker's own
+        # writes (acks, retries, DLQ copies, heartbeats). With noeviction,
+        # crossing maxmemory makes every Redis write fail, including those.
+        return ratio >= REDIS_QUEUE_FULL_MEMORY_RATIO
+    # No maxmemory (for example a managed Redis that hides it): fall back to
+    # the message-count heuristic.
     return queue.length() >= queue.maxlen * QUEUE_FULL_THRESHOLD_MULTIPLIER
 
 

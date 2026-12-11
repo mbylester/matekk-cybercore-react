@@ -32,7 +32,10 @@ services:
     restart: unless-stopped
     cpus: 1.0
     mem_limit: 512m
-    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--save", ""]
+    # maxmemory stays below mem_limit (512m) to leave room for AOF rewrites.
+    # noeviction: never silently drop queued events; the API returns 503 at
+    # REDIS_QUEUE_FULL_MEMORY_RATIO (default 80%) so Fluent Bit buffers and retries.
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--save", "", "--maxmemory", "350mb", "--maxmemory-policy", "noeviction"]
     ports: ["127.0.0.1:${REDIS_HOST_PORT:-6380}:6379"]
     volumes: ["redisdata:/data"]
     healthcheck:

@@ -333,3 +333,52 @@ def test_bytes_mode_decodes_messages():
     assert len(messages) == 1
     assert messages[0].payload == {"hello": "bytes"}
     assert queue.ack("g", messages[0].id) == 1
+
+
+def test_event_queue_compresses_large_payloads_and_round_trips(fake_client):
+    from app.queue import redis_stream
+
+    queue = EventQueue(client=fake_client, group="g", consumer="c1")
+    queue.ensure_group("g", start_id="0-0")
+    events = [
+        {"source": "log", "log": f"event {i}", "raw_event": {"message": "x" * 200, "i": i}}
+        for i in range(500)
+    ]
+    queue.enqueue_batch("agent-1", "host-1", events)
+
+    raw = fake_client.xrange(queue.name)
+    _entry_id, stored = raw[0]
+    assert stored["payload_encoding"] == redis_stream.PAYLOAD_ENCODING_ZLIB
+    plain_size = len(redis_stream._serialize_payload({"events": events}))
+    assert len(stored["payload"]) < plain_size / 3
+
+    message = queue.consume(group="g", consumer="c1", count=1, block_ms=0)[0]
+    assert message.payload["events"] == events
+    assert message.payload["agent_id"] == "agent-1"
+
+
+def test_compressed_payload_survives_retry_and_dead_letter(fake_client):
+    queue = EventQueue(client=fake_client, group="g", consumer="c1", max_retries=1)
+    queue.ensure_group("g", start_id="0-0")
+    events = [{"source": "log", "log": "y" * 100} for _ in range(50)]
+    queue.enqueue_batch("agent-1", "host-1", events)
+
+    first = queue.consume(group="g", consumer="c1", count=1, block_ms=0)[0]
+    assert queue.handle_failure(first, RuntimeError("boom")) == "retried"
+    retried = queue.consume(group="g", consumer="c1", count=1, block_ms=0)[0]
+    assert retried.payload["events"] == events
+
+    assert queue.handle_failure(retried, RuntimeError("boom")) == "dead_lettered"
+    dead = queue.dlq_stream.read(count=1)[0]
+    assert dead.payload["events"] == events
+
+
+def test_small_payloads_and_plain_queues_are_not_compressed(fake_client):
+    queue = EventQueue(client=fake_client, group="g", consumer="c1")
+    queue.enqueue_batch("agent-1", "host-1", [{"source": "log", "log": "tiny"}])
+    plain = RedisStreamQueue("tasks", client=fake_client)
+    plain.publish({"blob": "z" * 5000})
+
+    for stream in (queue.name, plain.name):
+        _entry_id, stored = fake_client.xrange(stream)[0]
+        assert "payload_encoding" not in stored

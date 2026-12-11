@@ -2115,8 +2115,9 @@ def test_search_route_returns_filtered_postgresql_records_and_pages(supabase_tes
     wildcard_query = client.post(
         "/api/search",
         json={"query": "%", "start_time": start, "end_time": end},
-    ).json()
-    assert wildcard_query["total"] == 0
+    )
+    assert wildcard_query.status_code == 422
+    assert "at least 3 characters" in str(wildcard_query.json())
 
     first_page = client.post(
         "/api/search",

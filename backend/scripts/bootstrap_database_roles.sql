@@ -57,6 +57,17 @@ JOIN pg_namespace AS n ON n.oid = c.relnamespace
 WHERE n.nspname = 'public'
   AND c.relowner = (SELECT oid FROM pg_roles WHERE rolname = :'owner_user')
   AND c.relkind IN ('r', 'p', 'S', 'v', 'm', 'f')
+  AND NOT (
+      c.relkind = 'S'
+      AND EXISTS (
+          SELECT 1
+          FROM pg_depend AS d
+          WHERE d.classid = 'pg_class'::regclass
+            AND d.objid = c.oid
+            AND d.refclassid = 'pg_class'::regclass
+            AND d.deptype IN ('a', 'i')
+      )
+  )
 \gexec
 
 GRANT CONNECT ON DATABASE cybercore TO :"migrator_user", :"app_user";

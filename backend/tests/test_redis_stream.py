@@ -203,6 +203,76 @@ def test_pending_recovery_reclaims_idle_message(fake_client):
     assert recovered[0].id == consumed[0].id
 
 
+def test_claim_reclaims_message_with_redis_message_id_list(fake_client):
+    queue = RedisStreamQueue("events", client=fake_client, group="g", consumer="c1")
+    queue.ensure_group("g")
+
+    queue.publish({"hello": "world"})
+    consumed = queue.consume(group="g", consumer="c1", count=1, block_ms=0)
+
+    claimed = queue.stream.claim("g", "c2", 0, consumed[0].id)
+
+    assert len(claimed) == 1
+    assert claimed[0].id == consumed[0].id
+    assert claimed[0].payload == {"hello": "world"}
+
+
+def test_evidence_retention_worker_reclaims_pending_task(monkeypatch):
+    import app.main as main
+
+    message = type(
+        "Message",
+        (),
+        {"id": "1-0", "payload": {"job_type": "purge_expired_evidence"}},
+    )()
+
+    class StopAfterOneIteration:
+        calls = 0
+
+        def is_set(self):
+            self.calls += 1
+            return self.calls > 1
+
+        def wait(self, _timeout):
+            return False
+
+    class FakeQueue:
+        recoveries = 0
+        acknowledgements = []
+
+        def ensure_group(self, **_kwargs):
+            pass
+
+        def recover_pending(self, **_kwargs):
+            self.recoveries += 1
+            if self.recoveries == 1:
+                return "0-0", [message]
+            return "0-0", []
+
+        def retry_is_ready(self, _message):
+            return True
+
+        def consume(self, **_kwargs):
+            return []
+
+        def ack(self, group, message_id):
+            self.acknowledgements.append((group, message_id))
+
+        def handle_failure(self, *_args, **_kwargs):
+            raise AssertionError("valid pending maintenance task should succeed")
+
+    queue = FakeQueue()
+    purged = []
+    monkeypatch.setattr(main, "get_event_queue", lambda **_kwargs: queue)
+    monkeypatch.setattr(main, "purge_expired_evidence", lambda: purged.append(True))
+    monkeypatch.setattr(main, "record_job", lambda *_args: None)
+
+    main._run_evidence_retention_worker(StopAfterOneIteration())
+
+    assert queue.acknowledgements == [("matekk-maintenance", "1-0")]
+    assert purged == [True]
+
+
 def test_event_queue_enqueue_and_process(fake_client, monkeypatch):
     import app.repositories.database as database
     from app.services import detection_engine

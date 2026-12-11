@@ -193,33 +193,43 @@ async def _evidence_retention_scheduler():
         await asyncio.sleep(60 if REDIS_EVENT_QUEUE_ENABLED else 24 * 60 * 60)
 
 
+def _process_evidence_retention_message(queue, message) -> None:
+    try:
+        payload = message.payload
+        if not isinstance(payload, dict) or payload.get(
+            "job_type"
+        ) != "purge_expired_evidence":
+            raise ValueError("unknown maintenance task")
+        purge_expired_evidence()
+        queue.ack("matekk-maintenance", message.id)
+        record_job("maintenance", "success")
+    except Exception as exc:
+        record_job("maintenance", "failure")
+        queue.handle_failure(message, exc, group="matekk-maintenance")
+
+
 def _run_evidence_retention_worker(stop_event: threading.Event) -> None:
     queue = None
+    recovery_start_id = "0-0"
     while not stop_event.is_set():
         try:
             if queue is None:
                 queue = get_event_queue(
                     name="tasks",
                     group="matekk-maintenance",
-                    consumer="evidence-retention-worker",
+                    consumer=f"evidence-retention-worker-{os.getpid()}",
                 )
                 queue.ensure_group(start_id="0")
+            recovery_start_id, pending = queue.recover_pending(
+                count=10,
+                start_id=recovery_start_id,
+            )
+            for message in pending:
+                if queue.retry_is_ready(message):
+                    _process_evidence_retention_message(queue, message)
             messages = queue.consume(count=1, block_ms=1000)
             for message in messages:
-                try:
-                    payload = message.payload
-                    if not isinstance(payload, dict) or payload.get(
-                        "job_type"
-                    ) != "purge_expired_evidence":
-                        raise ValueError("unknown maintenance task")
-                    purge_expired_evidence()
-                    queue.ack(message.id)
-                    record_job("maintenance", "success")
-                except Exception as exc:
-                    record_job("maintenance", "failure")
-                    queue.handle_failure(
-                        message, exc, group="matekk-maintenance"
-                    )
+                _process_evidence_retention_message(queue, message)
         except Exception as exc:
             logger.warning("Evidence retention worker iteration failed (%s)", type(exc).__name__)
             stop_event.wait(5)
@@ -434,17 +444,18 @@ async def lifespan(_app: FastAPI):
     worker_stop = threading.Event()
     worker_thread = None
     maintenance_thread = None
-    if REDIS_EVENT_QUEUE_ENABLED and EVENT_QUEUE_WORKER_ENABLED:
+    if REDIS_EVENT_QUEUE_ENABLED:
         if not ping_redis():
-            logger.error("Redis queue is enabled but Redis is unavailable; worker not started")
+            logger.error("Redis queue is enabled but Redis is unavailable; workers not started")
         else:
-            worker_thread = threading.Thread(
-                target=run_event_queue_worker,
-                kwargs={"stop_event": worker_stop},
-                daemon=True,
-                name="matekk-event-queue-worker",
-            )
-            worker_thread.start()
+            if EVENT_QUEUE_WORKER_ENABLED:
+                worker_thread = threading.Thread(
+                    target=run_event_queue_worker,
+                    kwargs={"stop_event": worker_stop},
+                    daemon=True,
+                    name="matekk-event-queue-worker",
+                )
+                worker_thread.start()
             maintenance_thread = threading.Thread(
                 target=_run_evidence_retention_worker,
                 args=(worker_stop,),

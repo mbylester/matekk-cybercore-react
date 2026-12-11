@@ -732,7 +732,7 @@ class RedisStream:
                 group,
                 consumer,
                 min_idle_time,
-                *message_ids,
+                message_ids,
                 idle=idle,
                 time=None,
                 retrycount=retrycount,

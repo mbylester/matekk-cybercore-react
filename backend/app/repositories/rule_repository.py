@@ -71,15 +71,21 @@ def tuning_for(rule_id: int, environment: str | None = None) -> dict[str, Any]:
 
 def is_allowlisted(rule_id: int, event: Any, environment: str | None = None) -> bool:
     allowlist = tuning_for(rule_id, environment).get("allowlist", {})
-    if not isinstance(allowlist, dict):
-        return False
-    for field, values in allowlist.items():
-        if not isinstance(values, list):
+    entries = allowlist if isinstance(allowlist, list) else [allowlist]
+    for entry in entries:
+        if not isinstance(entry, dict) or not entry:
             continue
-        actual = event_field_value(event, str(field))
-        if actual is not None and str(actual).casefold() in {
-            str(value).casefold() for value in values
-        }:
+        matches = True
+        for field, values in entry.items():
+            if not isinstance(values, list):
+                values = [values]
+            actual = event_field_value(event, str(field))
+            if actual is None or str(actual).casefold() not in {
+                str(value).casefold() for value in values
+            }:
+                matches = False
+                break
+        if matches:
             return True
     return False
 

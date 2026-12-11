@@ -10,6 +10,7 @@ import hashlib
 import os
 import ntpath
 import re
+import time
 import uuid
 from threading import Lock
 from typing import Any, Callable, Iterator, Optional, Sequence, TypeVar
@@ -27,6 +28,7 @@ from sqlalchemy import (
     false,
     func,
     inspect,
+    insert,
     literal,
     literal_column,
     or_,
@@ -118,6 +120,10 @@ _DASHBOARD_STATE_KEY = "dashboard"
 _SAVED_SEARCHES_STATE_KEY = "saved-searches"
 _MAX_SAVED_SEARCHES_PER_USER = 500
 _MAX_SCHEDULED_SEARCHES_PER_USER = 25
+_SUPPRESSION_CACHE_TTL_SECONDS = 10.0
+_suppression_cache_lock = Lock()
+_suppression_cache_expiry = 0.0
+_suppression_cache_records: list[dict[str, Any]] | None = None
 _ALLOWED_SCHEDULE_INTERVALS = {5, 15, 30, 60, 240, 1440}
 _SEED_PATH = Path(__file__).resolve().parents[1] / "data" / "mock_data.json"
 _STATE_RESULT = TypeVar("_STATE_RESULT")
@@ -1438,6 +1444,17 @@ def _serialize_audit_entry(entry: AuditLog) -> dict:
     }
 
 
+def _agent_needs_refresh(agent: Agent, hostname: str, now: datetime) -> bool:
+    if getattr(agent, "hostname", None) != hostname:
+        return True
+    last_seen = getattr(agent, "last_seen", None)
+    if not isinstance(last_seen, datetime):
+        return True
+    if last_seen.tzinfo is None:
+        last_seen = last_seen.replace(tzinfo=timezone.utc)
+    return now - last_seen >= timedelta(seconds=30)
+
+
 def touch_agent(agent_id: str, hostname: str) -> None:
     now = datetime.now(timezone.utc)
 
@@ -1455,9 +1472,12 @@ def touch_agent(agent_id: str, hostname: str) -> None:
                 if agent is None:
                     raise
 
-                agent.hostname = hostname
-                agent.last_seen = now
+                if _agent_needs_refresh(agent, hostname, now):
+                    agent.hostname = hostname
+                    agent.last_seen = now
         else:
+            if not _agent_needs_refresh(agent, hostname, now):
+                return
             agent.hostname = hostname
             agent.last_seen = now
 
@@ -1516,15 +1536,46 @@ def _enqueue_alert_created_workflows(session, alerts: list[DetectionAlert]) -> N
     """Atomically queue enabled alert-triggered workflows with their alert."""
     if not ALERT_CREATED_WORKFLOWS_ENABLED:
         return
-    workflows = session.scalars(select(SoarWorkflow).where(SoarWorkflow.enabled.is_(True))).all()
+    workflows = [
+        workflow
+        for workflow in session.scalars(
+            select(SoarWorkflow).where(SoarWorkflow.enabled.is_(True))
+        ).all()
+        if ((workflow.definition or {}).get("trigger") or {}).get(
+            "type", "manual"
+        ) == "alert_created"
+    ]
+    if not workflows or not alerts:
+        return
+
+    request_ids = [
+        f"alert:{alert.id}:workflow:{workflow.id}"
+        for alert in alerts
+        for workflow in workflows
+    ]
+    existing_request_ids = set(
+        session.scalars(
+            select(SoarExecution.request_id).where(
+                SoarExecution.request_id.in_(request_ids)
+            )
+        ).all()
+    )
+    versions = session.scalars(
+        select(SoarWorkflowVersion).where(
+            SoarWorkflowVersion.workflow_id.in_(
+                {workflow.id for workflow in workflows}
+            )
+        )
+    ).all()
+    workflow_versions = {
+        (version.workflow_id, version.definition_version): version.id
+        for version in versions
+    }
+
     for alert in alerts:
         for workflow in workflows:
-            trigger = (workflow.definition or {}).get("trigger") or {}
-            if trigger.get("type", "manual") != "alert_created":
-                continue
             request_id = f"alert:{alert.id}:workflow:{workflow.id}"
-            existing = session.scalar(select(SoarExecution.id).where(SoarExecution.request_id == request_id))
-            if existing is not None:
+            if request_id in existing_request_ids:
                 continue
             intel_matches = alert.threat_intel_matches or []
             intel_confidence = max(
@@ -1551,11 +1602,10 @@ def _enqueue_alert_created_workflows(session, alerts: list[DetectionAlert]) -> N
                 "_actor": {"sub": "system:alert-trigger", "username": "Alert trigger"},
                 "_request_id": request_id,
             }
-            version = session.scalar(select(SoarWorkflowVersion).where(
-                SoarWorkflowVersion.workflow_id == workflow.id,
-                SoarWorkflowVersion.definition_version == workflow.definition_version))
             execution = SoarExecution(workflow_id=workflow.id, status="queued", request_id=request_id,
-                workflow_version_id=version.id if version else None, correlation_id=request_id,
+                workflow_version_id=workflow_versions.get(
+                    (workflow.id, workflow.definition_version)
+                ), correlation_id=request_id,
                 trigger_type="alert_created", trigger_ref=str(alert.id), trigger_payload=context,
                 actor_sub="system:alert-trigger", actor_username="Alert trigger",
                 mode=workflow.mode, input=context, synthetic=bool(alert.synthetic),
@@ -1576,7 +1626,7 @@ def save_ingested_events(records: list[dict]) -> None:
     if not records:
         return
     with SessionLocal() as session:
-        session.add_all(IngestedEvent(**record) for record in records)
+        session.execute(insert(IngestedEvent), records)
         session.commit()
 
 
@@ -1626,12 +1676,12 @@ def persist_queue_message(
             now = datetime.now(timezone.utc)
             if agent is None:
                 session.add(Agent(agent_id=agent_id, hostname=hostname, last_seen=now))
-            else:
+            elif _agent_needs_refresh(agent, hostname, now):
                 agent.hostname = hostname
                 agent.last_seen = now
             session.flush()
 
-            session.add_all(IngestedEvent(**record) for record in records)
+            session.execute(insert(IngestedEvent), records)
             alert_rows = [
                 DetectionAlert(
                     agent_id=agent_id,
@@ -1703,30 +1753,70 @@ def cleanup_ingested_events(
     hard_cutoff = now - timedelta(days=retention_days)
     benign_cutoff = now - timedelta(minutes=benign_retention_minutes)
     recent_alert_window = now - timedelta(minutes=benign_retention_minutes + 60)
-    with SessionLocal() as session:
-        hard_deleted = session.execute(
-            delete(IngestedEvent).where(IngestedEvent.received_at < hard_cutoff)
+
+    def delete_batch(session, *criteria, limit: int = 5000) -> int:
+        ids = session.scalars(
+            select(IngestedEvent.id)
+            .where(*criteria)
+            .order_by(IngestedEvent.received_at)
+            .limit(limit)
+        ).all()
+        if not ids:
+            return 0
+        return session.execute(
+            delete(IngestedEvent).where(IngestedEvent.id.in_(ids))
         ).rowcount or 0
 
-        alert_hosts = session.execute(
+    with SessionLocal() as session:
+        hard_deleted = delete_batch(
+            session, IngestedEvent.received_at < hard_cutoff
+        )
+
+        recent_alert_hosts = (
             select(DetectionAlert.agent_id, DetectionAlert.hostname)
             .where(DetectionAlert.ts >= recent_alert_window)
             .distinct()
-        ).all()
-        alert_host_keys = {(agent_id, hostname) for agent_id, hostname in alert_hosts}
+        )
+        from sqlalchemy import tuple_ as sa_tuple
 
-        benign_stmt = delete(IngestedEvent).where(IngestedEvent.received_at < benign_cutoff)
-        if alert_host_keys:
-            # Portable "not in host pairs": keep recent-alert hosts for full retention.
-            from sqlalchemy import tuple_ as sa_tuple
-
-            benign_stmt = benign_stmt.where(
-                ~sa_tuple(IngestedEvent.agent_id, IngestedEvent.hostname).in_(list(alert_host_keys))
-            )
-
-        benign_deleted = session.execute(benign_stmt).rowcount or 0
+        benign_deleted = delete_batch(
+            session,
+            IngestedEvent.received_at < benign_cutoff,
+            ~sa_tuple(IngestedEvent.agent_id, IngestedEvent.hostname).in_(
+                recent_alert_hosts
+            ),
+        )
         session.commit()
         return hard_deleted + benign_deleted
+
+
+def cleanup_processed_queue_messages(
+    retention_days: int = 7,
+    batch_size: int = 1000,
+) -> int:
+    """Prune one bounded batch of idempotency markers past the redelivery window."""
+    if retention_days < 1:
+        raise ValueError("retention_days must be at least 1")
+    if batch_size < 1:
+        raise ValueError("batch_size must be at least 1")
+
+    cutoff = datetime.now(timezone.utc) - timedelta(days=retention_days)
+    with SessionLocal() as session:
+        message_ids = session.scalars(
+            select(ProcessedQueueMessage.message_id)
+            .where(ProcessedQueueMessage.processed_at < cutoff)
+            .order_by(ProcessedQueueMessage.processed_at)
+            .limit(batch_size)
+        ).all()
+        if not message_ids:
+            return 0
+        deleted = session.execute(
+            delete(ProcessedQueueMessage).where(
+                ProcessedQueueMessage.message_id.in_(message_ids)
+            )
+        ).rowcount or 0
+        session.commit()
+        return deleted
 
 
 def cleanup_entity_risk_states(
@@ -1891,7 +1981,6 @@ def get_process_creation_events_by_guid(
     if not normalized_guids:
         return []
 
-    process_guid = IngestedEvent.normalized_event["fields"]["ProcessGuid"].as_string()
     stmt = (
         select(IngestedEvent)
         .where(
@@ -1901,9 +1990,7 @@ def get_process_creation_events_by_guid(
             IngestedEvent.event_time >= start_time,
             IngestedEvent.event_time <= end_time,
             IngestedEvent.synthetic.is_(False),
-            func.lower(func.replace(func.replace(process_guid, "{", ""), "}", "")).in_(
-                normalized_guids
-            ),
+            IngestedEvent.process_guid_norm.in_(normalized_guids),
         )
         .order_by(IngestedEvent.event_time.desc(), IngestedEvent.id.desc())
         .limit(100)
@@ -2321,15 +2408,6 @@ def _entity_user_condition(value: str, user_expressions: list[Any]):
 def _entity_event_expressions() -> dict[str, Any]:
     normalized = IngestedEvent.normalized_event
 
-    def values(*keys: str):
-        return [
-            type_coerce(
-                normalized.op("->>")(literal_column(f"'{key}'")),
-                String(),
-            )
-            for key in keys
-        ]
-
     def field_values(*keys: str):
         fields = normalized.op("->")(literal_column("'fields'"))
         return [
@@ -2340,8 +2418,17 @@ def _entity_event_expressions() -> dict[str, Any]:
             for key in keys
         ]
 
+    def top_values(*keys: str):
+        return [
+            type_coerce(
+                normalized.op("->>")(literal_column(f"'{key}'")),
+                String(),
+            )
+            for key in keys
+        ]
+
     user_values = [
-        *values("user", "user_name", "username", "User", "UserName"),
+        *top_values("user", "user_name", "username", "User", "UserName"),
         *field_values(
             "user", "user_name", "username", "User", "UserName",
             "TargetUserName", "SubjectUserName", "AccountName", "Account Name",
@@ -2349,25 +2436,9 @@ def _entity_event_expressions() -> dict[str, Any]:
         ),
     ]
     return {
-        "source_ip": func.coalesce(*values(
-            "source_ip", "src_ip", "SourceIp", "SourceAddress",
-            "SourceNetworkAddress", "ClientIp", "ip_address", "IpAddress",
-        ), *field_values(
-            "source_ip", "src_ip", "SourceIp", "SourceAddress",
-            "SourceNetworkAddress", "ClientIp", "IpAddress",
-        )),
-        "dest_ip": func.coalesce(*values(
-            "dest_ip", "dst_ip", "destination_ip", "DestinationIp",
-            "DestinationAddress", "DestinationNetworkAddress", "TargetIp",
-        ), *field_values(
-            "dest_ip", "dst_ip", "destination_ip", "DestinationIp",
-            "DestinationAddress", "DestinationNetworkAddress", "TargetIp",
-        )),
-        "host_ip": func.coalesce(*values(
-            "host_ip", "host_ip_address", "id.orig_h", "id.resp_h",
-        ), *field_values(
-            "host_ip", "host_ip_address", "id.orig_h", "id.resp_h",
-        )),
+        "source_ip": IngestedEvent.source_ip_norm,
+        "dest_ip": IngestedEvent.dest_ip_norm,
+        "host_ip": IngestedEvent.host_ip_norm,
         "user": func.coalesce(*user_values),
         "users": user_values,
     }
@@ -5784,6 +5855,13 @@ def _normalize_suppression_value(value):
     return str(value).strip().casefold()
 
 
+def _invalidate_suppression_cache() -> None:
+    global _suppression_cache_expiry, _suppression_cache_records
+    with _suppression_cache_lock:
+        _suppression_cache_expiry = 0.0
+        _suppression_cache_records = None
+
+
 def create_suppression(rule_id, hostname, user_name, reason, expires_at, actor=None):
     def update(state):
         records = state.setdefault("detection_suppressions", [])
@@ -5797,6 +5875,7 @@ def create_suppression(rule_id, hostname, user_name, reason, expires_at, actor=N
         state["detection_suppression_next_id"] = next_id + 1
         return dict(record)
     record = update_application_state(update)
+    _invalidate_suppression_cache()
     with SessionLocal() as session:
         _record_audit(session, "detection_suppression", str(record["id"]),
                       "suppression.created",
@@ -5806,8 +5885,25 @@ def create_suppression(rule_id, hostname, user_name, reason, expires_at, actor=N
 
 
 def list_suppressions():
+    global _suppression_cache_expiry, _suppression_cache_records
     now = datetime.now(timezone.utc)
-    records = [dict(record) for record in get_application_state().get("detection_suppressions", [])]
+    with _suppression_cache_lock:
+        now_monotonic = time.monotonic()
+        if (
+            _suppression_cache_records is None
+            or now_monotonic >= _suppression_cache_expiry
+        ):
+            _suppression_cache_records = [
+                dict(record)
+                for record in get_application_state().get(
+                    "detection_suppressions", []
+                )
+            ]
+            _suppression_cache_expiry = (
+                now_monotonic + _SUPPRESSION_CACHE_TTL_SECONDS
+            )
+        records = deepcopy(_suppression_cache_records)
+
     for record in records:
         expires_at = record.get("expires_at")
         if isinstance(expires_at, str):
@@ -5833,6 +5929,7 @@ def revoke_suppression(suppression_id, actor=None):
         return None
     record = update_application_state(update)
     if record:
+        _invalidate_suppression_cache()
         with SessionLocal() as session:
             _record_audit(session, "detection_suppression", str(record["id"]),
                           "suppression.revoked",

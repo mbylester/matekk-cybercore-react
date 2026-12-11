@@ -4,6 +4,7 @@ from typing import Optional
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Computed,
     DateTime,
     ForeignKey,
     Float,
@@ -17,6 +18,11 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.dialects.postgresql import JSONB
+
+
+JSON_DOCUMENT = JSON().with_variant(JSONB(), "postgresql")
+LARGE_ID = BigInteger().with_variant(Integer(), "sqlite")
 
 
 class Base(DeclarativeBase):
@@ -94,9 +100,19 @@ class DetectionAlert(Base):
             postgresql_where=text("synthetic IS FALSE"),
             sqlite_where=text("synthetic IS FALSE"),
         ),
+        Index("ix_alerts_ts_id", text("ts DESC"), "id"),
+        Index("ix_alerts_hostname_ts", "hostname", "ts"),
+        Index("ix_alerts_rule_ts", "rule_id", "ts"),
+        Index(
+            "ix_alerts_open_status",
+            "status",
+            "ts",
+            postgresql_where=text("status IN ('new', 'open')"),
+            sqlite_where=text("status IN ('new', 'open')"),
+        ),
     )
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[int] = mapped_column(LARGE_ID, primary_key=True)
     ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"))
     agent_id: Mapped[str] = mapped_column(String(64), ForeignKey("agents.agent_id"))
     hostname: Mapped[str] = mapped_column(String(128))
@@ -149,19 +165,161 @@ class IngestedEvent(Base):
             postgresql_where=text("synthetic IS FALSE"),
             sqlite_where=text("synthetic IS FALSE"),
         ),
+        Index(
+            "ix_ingested_events_source_ip_time_id",
+            "source_ip_norm",
+            text("event_time DESC"),
+            text("id DESC"),
+        ),
+        Index(
+            "ix_ingested_events_dest_ip_time_id",
+            "dest_ip_norm",
+            text("event_time DESC"),
+            text("id DESC"),
+        ),
+        Index(
+            "ix_ingested_events_host_ip_time_id",
+            "host_ip_norm",
+            text("event_time DESC"),
+            text("id DESC"),
+        ),
+        Index(
+            "ix_ingested_events_user_time_id",
+            "user_norm",
+            text("event_time DESC"),
+            text("id DESC"),
+        ),
+        Index(
+            "ix_ingested_events_channel_received_at",
+            "channel_norm",
+            text("received_at DESC"),
+            text("id DESC"),
+            postgresql_where=text("synthetic IS FALSE"),
+            sqlite_where=text("synthetic IS FALSE"),
+        ),
+        Index(
+            "ix_ingested_events_process_guid",
+            "process_guid_norm",
+            postgresql_where=text("source_type = 'process'"),
+            sqlite_where=text("source_type = 'process'"),
+        ),
     )
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[int] = mapped_column(LARGE_ID, primary_key=True)
     agent_id: Mapped[str] = mapped_column(String(64), ForeignKey("agents.agent_id"), index=True)
     hostname: Mapped[str] = mapped_column(String(128), index=True)
     event_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
-    source_type: Mapped[str] = mapped_column(String(32), index=True)
+    source_type: Mapped[str] = mapped_column(String(32))
     event_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     synthetic: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=text("false")
     )
-    normalized_event: Mapped[dict] = mapped_column(JSON)
-    ocsf_event: Mapped[Optional[dict]] = mapped_column(JSON)
+    normalized_event: Mapped[dict] = mapped_column(JSON_DOCUMENT)
+    ocsf_event: Mapped[Optional[dict]] = mapped_column(JSON_DOCUMENT)
+    source_ip_norm: Mapped[Optional[str]] = mapped_column(
+        Text,
+        Computed(
+            """lower(COALESCE(
+                normalized_event ->> 'source_ip',
+                normalized_event ->> 'src_ip',
+                normalized_event ->> 'SourceIp',
+                normalized_event ->> 'SourceAddress',
+                normalized_event ->> 'SourceNetworkAddress',
+                normalized_event ->> 'ClientIp',
+                normalized_event ->> 'ip_address',
+                normalized_event ->> 'IpAddress',
+                normalized_event -> 'fields' ->> 'source_ip',
+                normalized_event -> 'fields' ->> 'src_ip',
+                normalized_event -> 'fields' ->> 'SourceIp',
+                normalized_event -> 'fields' ->> 'SourceAddress',
+                normalized_event -> 'fields' ->> 'SourceNetworkAddress',
+                normalized_event -> 'fields' ->> 'ClientIp',
+                normalized_event -> 'fields' ->> 'IpAddress'
+            ))""",
+            persisted=True,
+        ),
+    )
+    dest_ip_norm: Mapped[Optional[str]] = mapped_column(
+        Text,
+        Computed(
+            """lower(COALESCE(
+                normalized_event ->> 'dest_ip',
+                normalized_event ->> 'dst_ip',
+                normalized_event ->> 'destination_ip',
+                normalized_event ->> 'DestinationIp',
+                normalized_event ->> 'DestinationAddress',
+                normalized_event ->> 'DestinationNetworkAddress',
+                normalized_event ->> 'TargetIp',
+                normalized_event -> 'fields' ->> 'dest_ip',
+                normalized_event -> 'fields' ->> 'dst_ip',
+                normalized_event -> 'fields' ->> 'destination_ip',
+                normalized_event -> 'fields' ->> 'DestinationIp',
+                normalized_event -> 'fields' ->> 'DestinationAddress',
+                normalized_event -> 'fields' ->> 'DestinationNetworkAddress',
+                normalized_event -> 'fields' ->> 'TargetIp'
+            ))""",
+            persisted=True,
+        ),
+    )
+    host_ip_norm: Mapped[Optional[str]] = mapped_column(
+        Text,
+        Computed(
+            """lower(COALESCE(
+                normalized_event ->> 'host_ip',
+                normalized_event ->> 'host_ip_address',
+                normalized_event ->> 'id.orig_h',
+                normalized_event ->> 'id.resp_h',
+                normalized_event -> 'fields' ->> 'host_ip',
+                normalized_event -> 'fields' ->> 'host_ip_address',
+                normalized_event -> 'fields' ->> 'id.orig_h',
+                normalized_event -> 'fields' ->> 'id.resp_h'
+            ))""",
+            persisted=True,
+        ),
+    )
+    user_norm: Mapped[Optional[str]] = mapped_column(
+        Text,
+        Computed(
+            """lower(COALESCE(
+                normalized_event ->> 'user',
+                normalized_event ->> 'user_name',
+                normalized_event ->> 'username',
+                normalized_event ->> 'User',
+                normalized_event ->> 'UserName',
+                normalized_event -> 'fields' ->> 'user',
+                normalized_event -> 'fields' ->> 'user_name',
+                normalized_event -> 'fields' ->> 'username',
+                normalized_event -> 'fields' ->> 'User',
+                normalized_event -> 'fields' ->> 'UserName',
+                normalized_event -> 'fields' ->> 'TargetUserName',
+                normalized_event -> 'fields' ->> 'SubjectUserName',
+                normalized_event -> 'fields' ->> 'AccountName',
+                normalized_event -> 'fields' ->> 'Account Name',
+                normalized_event -> 'fields' ->> 'MemberName'
+            ))""",
+            persisted=True,
+        ),
+    )
+    channel_norm: Mapped[Optional[str]] = mapped_column(
+        Text,
+        Computed(
+            """lower(COALESCE(
+                normalized_event ->> 'channel',
+                normalized_event -> 'fields' ->> 'Channel'
+            ))""",
+            persisted=True,
+        ),
+    )
+    process_guid_norm: Mapped[Optional[str]] = mapped_column(
+        Text,
+        Computed(
+            """lower(replace(replace(
+                normalized_event -> 'fields' ->> 'ProcessGuid',
+                '{', ''
+            ), '}', ''))""",
+            persisted=True,
+        ),
+    )
     received_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"), index=True
     )
@@ -184,7 +342,7 @@ class DetectionFeedback(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     alert_id: Mapped[int] = mapped_column(
-        ForeignKey("alerts.id", ondelete="CASCADE"), nullable=False
+        LARGE_ID, ForeignKey("alerts.id", ondelete="CASCADE"), nullable=False
     )
     rule_id: Mapped[int] = mapped_column(Integer, nullable=False)
     verdict: Mapped[str] = mapped_column(String(16), nullable=False)
@@ -712,6 +870,9 @@ class ProcessedQueueMessage(Base):
     """Track queue messages that have already been processed."""
 
     __tablename__ = "processed_queue_messages"
+    __table_args__ = (
+        Index("ix_processed_queue_messages_processed_at", "processed_at"),
+    )
 
     message_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     processed_at: Mapped[datetime] = mapped_column(

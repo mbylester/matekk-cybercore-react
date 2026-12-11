@@ -1747,25 +1747,8 @@ def get_alert_activity(since: datetime) -> dict[str, Any]:
 
 
 def _channel_expression():
-    """Return the normalized channel expression used for source health.
-
-    On PostgreSQL the literal form matches ``ix_ingested_events_channel_received_at``.
-    SQLAlchemy's JSON accessor adds a ``CAST(... AS VARCHAR)``, which Postgres
-    treats as a different expression and cannot serve from that index.
-    """
-    if database.engine.dialect.name == "postgresql":
-        return literal_column(
-            "lower(COALESCE("
-            "normalized_event ->> 'channel', "
-            "normalized_event -> 'fields' ->> 'Channel'"
-            "))"
-        )
-    return func.lower(
-        func.coalesce(
-            IngestedEvent.normalized_event["channel"].as_string(),
-            IngestedEvent.normalized_event["fields"]["Channel"].as_string(),
-        )
-    )
+    """Return the stored normalized channel used by the source-health index."""
+    return IngestedEvent.channel_norm
 
 
 def _source_health_conditions(

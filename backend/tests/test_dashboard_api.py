@@ -779,6 +779,10 @@ def test_source_health_sample_is_stratified_by_event_channel(
 
     assert total == 15
     assert len(events) == 6
+    assert all(
+        events[index]["received_at"] >= events[index + 1]["received_at"]
+        for index in range(len(events) - 1)
+    )
     assert {
         channel: sum(row["event"]["channel"] == channel for row in events)
         for channel in channel_counts

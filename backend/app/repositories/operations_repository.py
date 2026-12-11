@@ -1751,69 +1751,64 @@ def get_source_health_events(
     *,
     limit: int = 10_000,
 ) -> tuple[list[dict[str, Any]], int]:
-    channel_key = func.coalesce(
-        IngestedEvent.normalized_event["channel"].as_string(),
-        IngestedEvent.normalized_event["fields"]["Channel"].as_string(),
-        IngestedEvent.source_type,
-    )
     filters = (
         IngestedEvent.received_at >= since,
         IngestedEvent.synthetic.is_(False),
     )
+    normalized = IngestedEvent.normalized_event
+    channel_key = func.coalesce(
+        normalized["channel"].as_string(),
+        normalized["fields"]["Channel"].as_string(),
+        IngestedEvent.source_type,
+    )
+    normalized_event_id = func.coalesce(
+        normalized["event_id"].as_string(),
+        normalized["fields"]["EventID"].as_string(),
+    )
     with database.SessionLocal() as session:
         total = session.scalar(
-            select(func.count(IngestedEvent.id)).where(*filters)
+            select(func.count()).select_from(IngestedEvent).where(*filters)
         ) or 0
-        channel_count = session.scalar(
-            select(func.count(func.distinct(channel_key))).where(*filters)
-        ) or 1
-        per_channel_limit = max(1, (limit + channel_count - 1) // channel_count)
-        ranked_events = (
+        candidate_rows = session.execute(
             select(
-                IngestedEvent.id.label("event_row_id"),
+                IngestedEvent.id,
                 IngestedEvent.received_at,
                 IngestedEvent.source_type,
                 IngestedEvent.hostname,
                 IngestedEvent.event_time,
                 IngestedEvent.event_id,
-                IngestedEvent.normalized_event,
-                func.row_number().over(
-                    partition_by=channel_key,
-                    order_by=(
-                        IngestedEvent.received_at.desc(),
-                        IngestedEvent.id.desc(),
-                    ),
-                ).label("sample_rank"),
+                channel_key.label("channel"),
+                normalized_event_id.label("normalized_event_id"),
+                normalized["log"].as_string().label("log"),
             )
             .where(*filters)
-            .subquery()
-        )
-        rows = session.execute(
-            select(
-                ranked_events.c.received_at,
-                ranked_events.c.source_type,
-                ranked_events.c.hostname,
-                ranked_events.c.event_time,
-                ranked_events.c.event_id,
-                ranked_events.c.normalized_event,
-            )
-            .where(ranked_events.c.sample_rank <= per_channel_limit)
             .order_by(
-                ranked_events.c.received_at.desc(),
-                ranked_events.c.event_row_id.desc(),
+                IngestedEvent.received_at.desc(),
+                IngestedEvent.id.desc(),
             )
             .limit(limit)
         ).all()
+        rows_by_channel: dict[str, list[Any]] = {}
+        for row in candidate_rows:
+            rows_by_channel.setdefault(str(row.channel), []).append(row)
+        channel_count = len(rows_by_channel) or 1
+        per_channel_limit = max(1, (limit + channel_count - 1) // channel_count)
+        rows = [
+            row
+            for channel_rows in rows_by_channel.values()
+            for row in channel_rows[:per_channel_limit]
+        ]
+        rows.sort(key=lambda row: (row.received_at, row.id), reverse=True)
+        rows = rows[:limit]
     events = []
-    for received_at, source_type, hostname, event_time, event_id, normalized in rows:
-        normalized = normalized if isinstance(normalized, dict) else {}
-        fields = normalized.get("fields")
-        fields = fields if isinstance(fields, dict) else {}
-        normalized_event_id = normalized.get("event_id")
-        if normalized_event_id is None:
-            normalized_event_id = fields.get("EventID")
+    for row in rows:
+        received_at = row.received_at
+        source_type = row.source_type
+        hostname = row.hostname
+        event_time = row.event_time
+        event_id = row.event_id
         resolved_event_id = (
-            event_id if event_id is not None else normalized_event_id
+            event_id if event_id is not None else row.normalized_event_id
         )
         events.append({
             "received_at": received_at,
@@ -1822,11 +1817,9 @@ def get_source_health_events(
             "event": {
                 "hostname": hostname,
                 "event_time": event_time,
-                "channel": normalized.get("channel")
-                if normalized.get("channel") is not None
-                else fields.get("Channel"),
+                "channel": row.channel,
                 "event_id": resolved_event_id,
-                "log": normalized.get("log"),
+                "log": row.log,
             },
         })
     return events, int(total)

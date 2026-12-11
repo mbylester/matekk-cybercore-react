@@ -2,7 +2,11 @@ includes:
   - fluent-bit-delivery.yaml
 
 service:
-  flush: 5
+  # 1s flush lowers detection latency; chunks are still batched per request.
+  flush: 1
+  # Cap retry backoff so delivery resumes within a minute of an outage.
+  scheduler.base: 2
+  scheduler.cap: 60
   daemon: off
   log_level: info
   http_server: on
@@ -19,6 +23,9 @@ service:
 pipeline:
   inputs:
     - name: tail
+      # Skip (and log) oversize lines instead of stopping the file.
+      buffer_max_size: 1MB
+      skip_long_lines: on
       tag: ndr.zeek.dns
       path: /logs/zeek/dns.json.log
       path_key: log_file
@@ -29,6 +36,9 @@ pipeline:
       storage.type: filesystem
 
     - name: tail
+      # Skip (and log) oversize lines instead of stopping the file.
+      buffer_max_size: 1MB
+      skip_long_lines: on
       tag: ndr.zeek.net
       path: /logs/zeek/conn.json.log,/logs/zeek/ssl.json.log,/logs/zeek/http.json.log,/logs/zeek/dhcp.json.log
       path_key: log_file
@@ -39,6 +49,9 @@ pipeline:
       storage.type: filesystem
 
     - name: tail
+      # Skip (and log) oversize lines instead of stopping the file.
+      buffer_max_size: 1MB
+      skip_long_lines: on
       tag: ndr.suricata
       path: /logs/suricata/eve.json
       path_key: log_file

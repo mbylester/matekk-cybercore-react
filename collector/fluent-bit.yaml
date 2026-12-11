@@ -4,7 +4,11 @@ includes:
   - fluent-bit-delivery.yaml
 
 service:
-  flush: 5
+  # 1s flush lowers detection latency; chunks are still batched per request.
+  flush: 1
+  # Cap retry backoff so delivery resumes within a minute of an outage.
+  scheduler.base: 2
+  scheduler.cap: 60
   daemon: off
   log_level: info
   http_server: on

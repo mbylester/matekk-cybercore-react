@@ -69,6 +69,9 @@ pipeline:
       storage.type: filesystem
 
     - name: tail
+      # Skip (and log) oversize lines instead of stopping the file.
+      buffer_max_size: 1MB
+      skip_long_lines: on
       tag: events.fim
       path: '${MATEKK_ROOT}\collector\data\fim-*.jsonl'
       refresh_interval: 2
@@ -78,6 +81,9 @@ pipeline:
       storage.type: filesystem
 
     - name: tail
+      # Skip (and log) oversize lines instead of stopping the file.
+      buffer_max_size: 1MB
+      skip_long_lines: on
       tag: events.process
       path: '${MATEKK_ROOT}\collector\data\process-*.jsonl'
       refresh_interval: 2
@@ -87,6 +93,9 @@ pipeline:
       storage.type: filesystem
 
     - name: tail
+      # Skip (and log) oversize lines instead of stopping the file.
+      buffer_max_size: 1MB
+      skip_long_lines: on
       tag: events.network_inventory
       path: '${MATEKK_ROOT}\collector\data\network-neighbors.jsonl'
       refresh_interval: 30
@@ -96,6 +105,9 @@ pipeline:
       storage.type: filesystem
 
     - name: tail
+      # Skip (and log) oversize lines instead of stopping the file.
+      buffer_max_size: 1MB
+      skip_long_lines: on
       tag: events.suricata_dns
       path: '${MATEKK_ROOT}\collector\data\*eve.json'
       refresh_interval: 2
@@ -105,6 +117,9 @@ pipeline:
       storage.type: filesystem
 
     - name: tail
+      # Skip (and log) oversize lines instead of stopping the file.
+      buffer_max_size: 1MB
+      skip_long_lines: on
       tag: events.web_server
       path: '${MATEKK_ROOT}\collector\data\web-access-*.jsonl'
       refresh_interval: 2
@@ -114,6 +129,9 @@ pipeline:
       storage.type: filesystem
 
     - name: tail
+      # Skip (and log) oversize lines instead of stopping the file.
+      buffer_max_size: 1MB
+      skip_long_lines: on
       tag: events.email
       path: '${MATEKK_ROOT}\collector\data\email-gateway-*.jsonl'
       refresh_interval: 2
@@ -123,6 +141,9 @@ pipeline:
       storage.type: filesystem
 
     - name: tail
+      # Skip (and log) oversize lines instead of stopping the file.
+      buffer_max_size: 1MB
+      skip_long_lines: on
       tag: events.m365
       path: '${MATEKK_ROOT}\collector\data\m365-audit-*.jsonl'
       refresh_interval: 2
@@ -132,6 +153,9 @@ pipeline:
       storage.type: filesystem
 
     - name: tail
+      # Skip (and log) oversize lines instead of stopping the file.
+      buffer_max_size: 1MB
+      skip_long_lines: on
       tag: events.firewall
       path: 'C:\Windows\System32\LogFiles\Firewall\pfirewall.log'
       refresh_interval: 2

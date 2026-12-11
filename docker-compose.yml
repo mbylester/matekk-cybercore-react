@@ -31,11 +31,14 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
     cpus: 1.0
-    mem_limit: 512m
-    # maxmemory stays below mem_limit (512m) to leave room for AOF rewrites.
+    # An AOF rewrite forks Redis; copy-on-write can duplicate every page
+    # written during the rewrite. 768m leaves room for 350mb of data plus a
+    # worst-case rewrite under heavy ingest without an OOM kill.
+    mem_limit: 768m
     # noeviction: never silently drop queued events; the API returns 503 at
     # REDIS_QUEUE_FULL_MEMORY_RATIO (default 80%) so Fluent Bit buffers and retries.
-    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--save", "", "--maxmemory", "350mb", "--maxmemory-policy", "noeviction"]
+    # auto-aof-rewrite-min-size keeps small AOFs from triggering frequent forks.
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--save", "", "--maxmemory", "350mb", "--maxmemory-policy", "noeviction", "--auto-aof-rewrite-percentage", "100", "--auto-aof-rewrite-min-size", "64mb"]
     ports: ["127.0.0.1:${REDIS_HOST_PORT:-6380}:6379"]
     volumes: ["redisdata:/data"]
     healthcheck:

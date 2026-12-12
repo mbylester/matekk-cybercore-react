@@ -1,5 +1,3 @@
-from collections import OrderedDict
-
 from app.services import detection_engine, simulator
 
 
@@ -52,12 +50,7 @@ def test_simulated_ssh_cycle_persists_events_and_triggers_detection(monkeypatch)
     monkeypatch.setattr(
         simulator.database, "save_alert", lambda *args: saved_alerts.append(args)
     )
-    monkeypatch.setattr(
-        detection_engine, "_hits", OrderedDict()
-    )
-    monkeypatch.setattr(
-        detection_engine, "_hit_watermarks", OrderedDict()
-    )
+    detection_engine.correlation_engine.reset()
 
     result = simulator.run_simulated_attack_cycle(0, now=1_700_000_000)
 
@@ -71,7 +64,7 @@ def test_simulated_ssh_cycle_persists_events_and_triggers_detection(monkeypatch)
     assert touched_agents == [("simulated-pc-06", "PC-06")]
     assert len(saved_events) == 5
     assert all(
-        record["normalized_event"]["raw_event"]["simulation_only"]
+        record["raw_event"]["simulation_only"]
         for record in saved_events
     )
     assert all(
@@ -130,14 +123,8 @@ def test_non_ssh_simulations_raise_rules_with_the_sample_source_ip(monkeypatch):
     monkeypatch.setattr(
         simulator.database, "save_alert", lambda *args: saved_alerts.append(args)
     )
-    monkeypatch.setattr(
-        detection_engine, "_hits", OrderedDict()
-    )
-    monkeypatch.setattr(
-        detection_engine, "_hit_watermarks", OrderedDict()
-    )
-
     for scenario_index in range(1, simulator.scenario_count()):
+        detection_engine.correlation_engine.reset()
         saved_alerts.clear()
         result = simulator.run_simulated_attack_cycle(
             scenario_index, now=1_700_000_000 + scenario_index * 100

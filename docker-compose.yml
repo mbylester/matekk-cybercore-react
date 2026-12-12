@@ -1,37 +1,127 @@
-# Local development services. FastAPI uses DATABASE_URL for PostgreSQL and can
-# use the Redis service for queued ingestion when REDIS_EVENT_QUEUE_ENABLED=true.
+# Local development services. FastAPI and event workers connect to PostgreSQL
+# through PgBouncer; Alembic connects directly for DDL.
 # Keycloak is available as the local OIDC provider. OpenSearch is available as
 # a local development service, but the application's search API still uses
 # PostgreSQL. SeaweedFS stores private evidence objects through its S3 API.
-# The sample credentials and unauthenticated Redis service are local-development
-# settings only; do not expose these services to an untrusted network.
+# Credentials are required from the ignored repository-root .env file. Redis is
+# authenticated and remains isolated on its private network.
 #
 # Usage:  docker compose up -d
 #
+x-event-worker-environment: &event-worker-environment
+  DATABASE_URL: "postgresql+psycopg://${APP_DB_USER:-cybercore_app}:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in the repository-root .env}@pgbouncer:5432/cybercore"
+  REDIS_URL: "redis://cybercore:${REDIS_PASSWORD:?Set REDIS_PASSWORD in the repository-root .env}@redis:6379/0"
+  REDIS_EVENT_QUEUE_ENABLED: "true"
+  EVENT_QUEUE_WORKER_ENABLED: "true"
+  EVENT_QUEUE_SHARD_COUNT: "${EVENT_QUEUE_SHARD_COUNT:-1}"
+
+x-event-worker-common: &event-worker-common
+  build:
+    context: ./backend
+    dockerfile: Dockerfile
+  env_file:
+    - ./backend/.env
+  cpus: 1.5
+  mem_limit: 2g
+  restart: unless-stopped
+  command: ["python", "-m", "app.event_worker"]
+  networks:
+    - default
+    - redis-private
+  depends_on:
+    pgbouncer:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    migrate:
+      condition: service_completed_successfully
+
 services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    cpus: 1.5
+    mem_limit: 1.5g
+    shm_size: 256m
+    command:
+      - postgres
+      - -c
+      - shared_buffers=384MB
+      - -c
+      - effective_cache_size=1GB
+      - -c
+      - work_mem=8MB
+      - -c
+      - maintenance_work_mem=128MB
+      - -c
+      - max_wal_size=4GB
+      - -c
+      - checkpoint_timeout=15min
+      - -c
+      - wal_compression=on
+      - -c
+      - shared_preload_libraries=pg_stat_statements
     environment:
-      POSTGRES_USER: matekk
-      POSTGRES_PASSWORD: matekk
+      POSTGRES_USER: "${POSTGRES_USER:?Set POSTGRES_USER in the repository-root .env}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the repository-root .env}"
       POSTGRES_DB: cybercore
     # Host port 5433 avoids colliding with an existing local PostgreSQL service.
-    ports: ["127.0.0.1:5433:5432"]
+    ports: ["127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"]
     volumes: ["pgdata:/var/lib/postgresql/data"]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U matekk -d cybercore"]
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d cybercore"]
       interval: 5s
       timeout: 3s
       retries: 10
 
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.26.1-p0
+    restart: unless-stopped
+    cpus: 0.5
+    mem_limit: 128m
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: "${APP_DB_USER:-cybercore_app}"
+      DB_PASSWORD: "${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in the repository-root .env}"
+      DB_NAME: cybercore
+      AUTH_TYPE: scram-sha-256
+      POOL_MODE: transaction
+      DEFAULT_POOL_SIZE: "40"
+      MAX_CLIENT_CONN: "250"
+      IGNORE_STARTUP_PARAMETERS: "extra_float_digits,options"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U \"$${DB_USER}\" -d cybercore"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
+    cpus: 1.0
+    mem_limit: 768m
+    user: redis
+    command:
+      - sh
+      - -ec
+      - |
+        printf 'user default off\nuser cybercore on >%s ~matekk:* +@read +@write +@stream +@transaction +@scripting +ping +info +scan +select\n' "$$REDIS_PASSWORD" > /tmp/redis-users.acl
+        exec redis-server --appendonly yes --appendfsync everysec --save "" --maxmemory 350mb --maxmemory-policy noeviction --auto-aof-rewrite-percentage 100 --auto-aof-rewrite-min-size 64mb --aclfile /tmp/redis-users.acl
+    shm_size: 256m
+    networks:
+      - redis-private
+    environment:
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?Set REDIS_PASSWORD in the repository-root .env}"
+    ports: ["127.0.0.1:${REDIS_HOST_PORT:-6380}:6379"]
     volumes: ["redisdata:/data"]
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test:
+        - CMD-SHELL
+        - REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli --user cybercore ping
       interval: 5s
       timeout: 3s
       retries: 10
@@ -40,6 +130,8 @@ services:
     image: quay.io/keycloak/keycloak:26.3.3
     profiles: ["identity"]
     restart: unless-stopped
+    cpus: 1.0
+    mem_limit: 768m
     command: ["start-dev", "--import-realm"]
     env_file:
       - .env.keycloak
@@ -107,6 +199,8 @@ services:
   opensearch:
     image: opensearchproject/opensearch:2.17.0
     restart: unless-stopped
+    cpus: 1.0
+    mem_limit: 1g
     environment:
       discovery.type: single-node
       DISABLE_SECURITY_PLUGIN: "true"
@@ -120,9 +214,26 @@ services:
       retries: 12
       start_period: 60s
 
+  evidence-s3-config-init:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: "no"
+    environment:
+      EVIDENCE_S3_BUCKET: matekk-evidence
+      EVIDENCE_S3_ACCESS_KEY: "${EVIDENCE_S3_ACCESS_KEY:?Set EVIDENCE_S3_ACCESS_KEY in the repository-root .env}"
+      EVIDENCE_S3_SECRET_KEY: "${EVIDENCE_S3_SECRET_KEY:?Set EVIDENCE_S3_SECRET_KEY in the repository-root .env}"
+      EVIDENCE_S3_BOOTSTRAP_ACCESS_KEY: "${EVIDENCE_S3_BOOTSTRAP_ACCESS_KEY:?Set EVIDENCE_S3_BOOTSTRAP_ACCESS_KEY in the repository-root .env}"
+      EVIDENCE_S3_BOOTSTRAP_SECRET_KEY: "${EVIDENCE_S3_BOOTSTRAP_SECRET_KEY:?Set EVIDENCE_S3_BOOTSTRAP_SECRET_KEY in the repository-root .env}"
+    command: ["python", "scripts/generate_seaweedfs_s3_config.py"]
+    volumes:
+      - seaweedconfig:/config
+
   seaweedfs:
     image: chrislusf/seaweedfs:4.50@sha256:c2658820e763294a9e9de7b36c81e59b879e3459148351aee4e31a126ca64860
     restart: unless-stopped
+    cpus: 0.5
+    mem_limit: 256m
     entrypoint: ["weed"]
     command:
       - server
@@ -130,10 +241,13 @@ services:
       - -s3
       - -s3.config=/etc/seaweedfs/s3.json
       - -master.volumeSizeLimitMB=1024
-    ports: ["127.0.0.1:8333:8333"]
+    ports: ["127.0.0.1:${SEAWEED_HOST_PORT:-8333}:8333"]
     volumes:
       - seaweeddata:/data
-      - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+      - seaweedconfig:/etc/seaweedfs:ro
+    depends_on:
+      evidence-s3-config-init:
+        condition: service_completed_successfully
 
   evidence-bucket-init:
     image: public.ecr.aws/aws-cli/aws-cli:2.27.49
@@ -141,8 +255,8 @@ services:
     depends_on:
       - seaweedfs
     environment:
-      AWS_ACCESS_KEY_ID: matekk-bootstrap
-      AWS_SECRET_ACCESS_KEY: matekk-bootstrap-local-only
+      AWS_ACCESS_KEY_ID: "${EVIDENCE_S3_BOOTSTRAP_ACCESS_KEY:?Set EVIDENCE_S3_BOOTSTRAP_ACCESS_KEY in the repository-root .env}"
+      AWS_SECRET_ACCESS_KEY: "${EVIDENCE_S3_BOOTSTRAP_SECRET_KEY:?Set EVIDENCE_S3_BOOTSTRAP_SECRET_KEY in the repository-root .env}"
       AWS_DEFAULT_REGION: us-east-1
       AWS_EC2_METADATA_DISABLED: "true"
       EVIDENCE_S3_BUCKET: matekk-evidence
@@ -155,6 +269,33 @@ services:
           sleep 2
         done
 
+  db-roles-bootstrap:
+    image: postgres:16-alpine
+    restart: "no"
+    environment:
+      POSTGRES_ADMIN_USER: "${POSTGRES_USER:?Set POSTGRES_USER in the repository-root .env}"
+      POSTGRES_ADMIN_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the repository-root .env}"
+      APP_DB_USER: "${APP_DB_USER:-cybercore_app}"
+      APP_DB_PASSWORD: "${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in the repository-root .env}"
+      MIGRATOR_DB_USER: "${MIGRATOR_DB_USER:-cybercore_migrator}"
+      MIGRATOR_DB_PASSWORD: "${MIGRATOR_DB_PASSWORD:?Set MIGRATOR_DB_PASSWORD in the repository-root .env}"
+    entrypoint: ["/bin/sh", "-ec"]
+    command: |
+      export PGPASSWORD="$$POSTGRES_ADMIN_PASSWORD"
+      exec psql --no-psqlrc --set ON_ERROR_STOP=1 \
+        --host postgres --username "$$POSTGRES_ADMIN_USER" --dbname cybercore \
+        --set "owner_user=$$POSTGRES_ADMIN_USER" \
+        --set "app_user=$$APP_DB_USER" \
+        --set "app_password=$$APP_DB_PASSWORD" \
+        --set "migrator_user=$$MIGRATOR_DB_USER" \
+        --set "migrator_password=$$MIGRATOR_DB_PASSWORD" \
+        --file /scripts/bootstrap_database_roles.sql
+    volumes:
+      - ./backend/scripts/bootstrap_database_roles.sql:/scripts/bootstrap_database_roles.sql:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   migrate:
     build:
       context: ./backend
@@ -162,11 +303,14 @@ services:
     env_file:
       - ./backend/.env
     environment:
-      DATABASE_URL: postgresql+psycopg://matekk:matekk@postgres:5432/cybercore
+      APP_DB_USER: "${APP_DB_USER:-cybercore_app}"
+      MIGRATOR_DATABASE_URL: "postgresql+psycopg://${MIGRATOR_DB_USER:-cybercore_migrator}:${MIGRATOR_DB_PASSWORD:?Set MIGRATOR_DB_PASSWORD in the repository-root .env}@postgres:5432/cybercore"
     command: ["alembic", "-c", "alembic.ini", "upgrade", "heads"]
     depends_on:
       postgres:
         condition: service_healthy
+      db-roles-bootstrap:
+        condition: service_completed_successfully
     restart: "no"
 
   api:
@@ -177,27 +321,48 @@ services:
         INSTALL_OBSERVABILITY: "${INSTALL_OBSERVABILITY:-false}"
     env_file:
       - ./backend/.env
+    cpus: 1.5
+    mem_limit: 2g
+    restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql+psycopg://matekk:matekk@postgres:5432/cybercore
-      REDIS_URL: redis://redis:6379/0
+      DATABASE_URL: "postgresql+psycopg://${APP_DB_USER:-cybercore_app}:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in the repository-root .env}@pgbouncer:5432/cybercore"
+      REDIS_URL: "redis://cybercore:${REDIS_PASSWORD:?Set REDIS_PASSWORD in the repository-root .env}@redis:6379/0"
       REDIS_EVENT_QUEUE_ENABLED: "true"
+      EVENT_QUEUE_WORKER_ENABLED: "false"
+      EVENT_QUEUE_SHARD_COUNT: "${EVENT_QUEUE_SHARD_COUNT:-1}"
+      REPORT_OUTPUT_DIR: "/var/lib/cybercore/generated-reports"
       OIDC_JWKS_URL: http://keycloak:8080/realms/cybercore/protocol/openid-connect/certs
       KEYCLOAK_DIRECTORY_ADMIN_BASE_URL: "${KEYCLOAK_DIRECTORY_ADMIN_BASE_URL:-http://keycloak:8080}"
       EVIDENCE_S3_ENDPOINT_URL: http://seaweedfs:8333
       EVIDENCE_S3_REGION: us-east-1
       EVIDENCE_S3_BUCKET: matekk-evidence
-      EVIDENCE_S3_ACCESS_KEY: matekk
-      EVIDENCE_S3_SECRET_KEY: matekkcybercore
+      EVIDENCE_S3_ACCESS_KEY: "${EVIDENCE_S3_ACCESS_KEY:?Set EVIDENCE_S3_ACCESS_KEY in the repository-root .env}"
+      EVIDENCE_S3_SECRET_KEY: "${EVIDENCE_S3_SECRET_KEY:?Set EVIDENCE_S3_SECRET_KEY in the repository-root .env}"
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
-      METRICS_TOKEN: "${METRICS_TOKEN:-local-dev-metrics-token}"
+      METRICS_TOKEN: "${METRICS_TOKEN:?Set METRICS_TOKEN in the repository-root .env}"
       MATEKK_TELEMETRY_PROFILE: "${MATEKK_TELEMETRY_PROFILE:-windows}"
       TELEMETRY_PROFILE_ROOT: /collector
-    ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
+      COLLECTOR_PROFILE: linux
+      COLLECTOR_CONFIG_PATH: /collector/fluent-bit-linux-docker.yaml
+      COLLECTOR_MANAGED_INPUTS_PATH: /collector/managed-linux/fluent-bit-managed-linux.yaml
+      COLLECTOR_INPUTS_STATE_PATH: /collector/managed-linux/collector-inputs-linux.json
+      COLLECTOR_METRICS_URL: http://fluent-bit-linux:2020/api/v1/metrics
+      COLLECTOR_RELOAD_URL: http://fluent-bit-linux:2020/api/v2/reload
+    ports: ["${API_BIND_ADDRESS:-127.0.0.1}:${API_PORT:-8000}:8000"]
+    networks:
+      - default
+      - redis-private
+      - collector-private
+      - validation-private
     volumes:
+      - reportdata:/var/lib/cybercore/generated-reports
       - ./collector/telemetry-to-technique.yml:/collector/telemetry-to-technique.yml:ro
       - ./collector/fluent-bit.yaml:/collector/fluent-bit.yaml:ro
+      - ./collector/fluent-bit-managed-windows.yaml:/collector/fluent-bit-managed-windows.yaml:ro
       - ./collector/fluent-bit-windows-lab.yaml:/collector/fluent-bit-windows-lab.yaml:ro
       - ./collector/fluent-bit-linux.yaml:/collector/fluent-bit-linux.yaml:ro
+      - ./collector/fluent-bit-linux-docker.yaml:/collector/fluent-bit-linux-docker.yaml:ro
+      - ./collector/managed-linux:/collector/managed-linux
       - ./collector/fluent-bit-windows-filters.yaml:/collector/fluent-bit-windows-filters.yaml:ro
       - ./collector/fluent-bit-delivery.yaml:/collector/fluent-bit-delivery.yaml:ro
     healthcheck:
@@ -211,7 +376,7 @@ services:
       retries: 5
       start_period: 30s
     depends_on:
-      postgres:
+      pgbouncer:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -219,6 +384,33 @@ services:
         condition: service_completed_successfully
       migrate:
         condition: service_completed_successfully
+
+  event-worker:
+    <<: *event-worker-common
+    environment:
+      <<: *event-worker-environment
+      EVENT_QUEUE_SHARD_INDEX: "0"
+
+  event-worker-1:
+    <<: *event-worker-common
+    profiles: ["event-shards"]
+    environment:
+      <<: *event-worker-environment
+      EVENT_QUEUE_SHARD_INDEX: "1"
+
+  event-worker-2:
+    <<: *event-worker-common
+    profiles: ["event-shards"]
+    environment:
+      <<: *event-worker-environment
+      EVENT_QUEUE_SHARD_INDEX: "2"
+
+  event-worker-3:
+    <<: *event-worker-common
+    profiles: ["event-shards"]
+    environment:
+      <<: *event-worker-environment
+      EVENT_QUEUE_SHARD_INDEX: "3"
 
   frontend:
     build:
@@ -232,6 +424,8 @@ services:
         VITE_DEMO_USERNAME: "${VITE_DEMO_USERNAME:-demo-user}"
         VITE_DEMO_ROLES: "${VITE_DEMO_ROLES:-}"
     restart: unless-stopped
+    cpus: 0.25
+    mem_limit: 128m
     ports: ["127.0.0.1:${FRONTEND_PORT:-5173}:80"]
     depends_on:
       api:
@@ -241,6 +435,9 @@ services:
     image: cr.fluentbit.io/fluent/fluent-bit:3.2.10
     profiles: ["collector"]
     restart: unless-stopped
+    mem_limit: 512m
+    networks:
+      - collector-private
     command: ["-c", "/fluent-bit/etc/fluent-bit-linux-docker.yaml"]
     env_file:
       - ./collector/.env
@@ -253,6 +450,7 @@ services:
         condition: service_started
     volumes:
       - ./collector/fluent-bit-linux-docker.yaml:/fluent-bit/etc/fluent-bit-linux-docker.yaml:ro
+      - ./collector/managed-linux:/fluent-bit/etc/managed-linux:ro
       - ./collector/fluent-bit-delivery.yaml:/fluent-bit/etc/fluent-bit-delivery.yaml:ro
       - ./collector/data:/collector/data:ro
       - /run/log/journal:/run/log/journal:ro
@@ -288,10 +486,11 @@ services:
     restart: unless-stopped
     hostname: validation-lab
     command: ["-c", "/fluent-bit/etc/fluent-bit-validation.yaml"]
-    env_file:
-      - ./backend/.env
     environment:
       HOSTNAME: validation-lab
+      SIEM_KEY: "${SIEM_KEY:?Set SIEM_KEY in the repository-root .env}"
+    networks:
+      - validation-private
     depends_on:
       api:
         condition: service_started
@@ -316,9 +515,19 @@ services:
 volumes:
   pgdata:
   redisdata:
+  reportdata:
   keycloakdata:
   waf_audit:
   osdata:
   seaweeddata:
+  seaweedconfig:
   fluentbitstorage:
   fluentbitvalidationstorage:
+
+networks:
+  redis-private:
+    internal: true
+  collector-private:
+    internal: true
+  validation-private:
+    internal: true

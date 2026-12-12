@@ -31,6 +31,12 @@ pipeline:
       db: ${MATEKK_ROOT}\suricata-eve.sqlite
       read_from_head: true
       storage.type: filesystem
+      buffer_chunk_size: 64k
+      buffer_max_size: 1M
+      skip_long_lines: on
+      rotate_wait: 30
+      db.locking: true
+      mem_buf_limit: 50M
 
   filters:
     - name: grep

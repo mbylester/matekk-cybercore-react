@@ -28,6 +28,7 @@ import RadarIcon from "@mui/icons-material/RadarOutlined";
 import Layout from "../components/Layout.jsx";
 import AlertsTable from "../components/AlertsTable.jsx";
 import AlertDetailDrawer from "../components/AlertDetailDrawer.jsx";
+import ReportExportButton from "../components/ReportExportButton.jsx";
 import CaseAssigneeField from "../components/CaseAssigneeField.jsx";
 import { api, detectionAgentApi } from "../api/client.js";
 import { getIdentity } from "../auth/keycloak.js";
@@ -493,9 +494,9 @@ export default function Alerts({ onOpenPalette }) {
 
     let active = true;
     alertDetailLoad.current.pending = true;
-    api.alertDetails(id)
+    detectionAgentApi.alert(id)
       .then(alert => {
-        if (active) setSelected(alert);
+        if (active) setSelected(toAlert(alert));
       })
       .catch(err => {
         if (active && alertDetailLoad.current.id === id) {
@@ -561,6 +562,30 @@ export default function Alerts({ onOpenPalette }) {
     unknownSource: alertGroups.filter(group => !group.alert.hasSourceIp).length,
     identifiedSource: alertGroups.filter(group => group.alert.hasSourceIp).length
   }), [alertGroups]);
+
+  const attackAttempts = useMemo(() => {
+    const byKey = new Map();
+    for (const alert of alerts) {
+      const key = `${alert.rule_id || "unknown"}|${alert.title || "Alert"}`;
+      const current = byKey.get(key) || {
+        key,
+        rule_id: alert.rule_id || "—",
+        title: alert.title || "Alert",
+        severity: alert.severity || "low",
+        count: 0,
+        lastSeen: alert.time || null,
+      };
+      current.count += 1;
+      if (alert.time && (!current.lastSeen || new Date(alert.time) > new Date(current.lastSeen))) {
+        current.lastSeen = alert.time;
+        current.severity = alert.severity || current.severity;
+      }
+      byKey.set(key, current);
+    }
+    return [...byKey.values()]
+      .sort((a, b) => b.count - a.count || String(b.lastSeen || "").localeCompare(String(a.lastSeen || "")))
+      .slice(0, 8);
+  }, [alerts]);
   const selectedForCase = useMemo(
     () => alerts.filter(alert => selectedAlertIds.has(alert.id)),
     [alerts, selectedAlertIds]
@@ -802,6 +827,19 @@ export default function Alerts({ onOpenPalette }) {
       topRight={(
         <Stack direction="row" gap={0.8} alignItems="center">
           <Button size="small" onClick={() => load()} startIcon={<RefreshIcon />} disabled={loading}>Refresh</Button>
+          <ReportExportButton
+            reportType="alerts"
+            filename={`cybercore-alerts-${new Date().toISOString().slice(0, 10)}.pdf`}
+            label="PDF report"
+            options={{
+              title: "CyberCore alerts report",
+              filters: {
+                limit: 1000,
+                status: statusFilter === "all" ? undefined : statusFilter,
+                include_synthetic: includeSynthetic
+              }
+            }}
+          />
           <Button size="small" variant="outlined" startIcon={<DownloadIcon />} onClick={exportCsv} disabled={!shown.length}>Export</Button>
         </Stack>
       )}
@@ -959,6 +997,37 @@ export default function Alerts({ onOpenPalette }) {
       </Paper>
 
       <SignalOverview alerts={alerts} connected={connected} updatedAt={updatedAt} />
+
+      <Paper sx={{ p: 1.4, mb: 2, borderRadius: "12px", background: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
+        <Stack direction={{ xs: "column", md: "row" }} justifyContent="space-between" alignItems={{ md: "center" }} gap={1} sx={{ mb: 1 }}>
+          <Box>
+            <Typography sx={{ fontSize: 12.5, fontWeight: 750 }}>Live attack attempts</Typography>
+            <Typography sx={{ mt: 0.25, fontSize: 10.5, color: colors.textFaint }}>
+              Detected attacks grouped by rule (how many times each attack was seen in the loaded window).
+            </Typography>
+          </Box>
+          <Typography sx={{ fontSize: 10.5, color: colors.textFaint }}>
+            {alerts.length} alert event(s) loaded
+          </Typography>
+        </Stack>
+        <Stack direction="row" gap={1} flexWrap="wrap">
+          {attackAttempts.length === 0 ? (
+            <Typography sx={{ fontSize: 11, color: colors.textFaint }}>No attacks detected in the current window.</Typography>
+          ) : attackAttempts.map((item) => (
+            <Box key={item.key} sx={{ px: 1.1, py: 0.9, borderRadius: "10px", border: `1px solid ${colors.panelBorder}`, background: colors.bg, minWidth: 220 }}>
+              <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
+                <Typography sx={{ fontSize: 11, fontWeight: 700, color: colors.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {item.title}
+                </Typography>
+                <Chip size="small" label={`${item.count}x`} color={item.severity === "critical" || item.severity === "high" ? "error" : "warning"} />
+              </Stack>
+              <Typography sx={{ mt: 0.35, fontSize: 10, color: colors.textFaint }}>
+                Rule {item.rule_id} · last {item.lastSeen ? new Date(item.lastSeen).toLocaleTimeString() : "—"}
+              </Typography>
+            </Box>
+          ))}
+        </Stack>
+      </Paper>
 
       <Paper sx={{ p: { xs: 1.5, sm: 2.2 }, borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
         <InlineAlert severity="info" sx={{ mb: 1.5 }}>

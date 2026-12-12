@@ -112,25 +112,32 @@ downstream SOAR processing.
 
 | Performance target | Status |
 |---|---|
-| Sustained 5,000 events/sec | Not load-tested |
+| Sustained 5,000 events/sec | Not met; a 100,000-record synthetic API-ingress run reached 2,140 events/sec (99,999 accepted, 1 rejected). |
 | Rule evaluation p99 below 50 ms | Instrumented, not certified under representative load |
 | Worker state below 2 GB | Not measured as process memory; only bounded state counts and shallow estimate reported |
 | Alert delivery below 5 seconds | Not measured end to end |
+| Slow-query/lock audit | No lock waits; the cumulative post-run `pg_stat_statements` snapshot had 12 query patterns over 1 second max. Event inserts peaked at 40.6 seconds and retention deletes at 37.1 seconds. |
+| Free-text event search | Selective `EXPLAIN` used the partition-local `pg_trgm` GIN index on populated partitions. |
 
-These targets remain unclaimed until a production-like, multi-worker load test
-measures the full Redis Streams-to-alert path, worker memory, and delivery
-latency. Current state caps and process-local metrics are documented in
-[PHASE4_CORRELATION.md](./PHASE4_CORRELATION.md).
+The synthetic run's Redis event streams drained to zero pending and zero lag,
+and Redis memory remained below 7 MB of the 350 MB limit. The run did not meet
+the 5,000-events/sec target, and the slow-query results require follow-up.
+Throughput, rule-evaluation latency, worker memory, and alert-delivery targets
+remain unclaimed until a production-like test measures the full Redis
+Streams-to-alert path. Current state caps and process-local metrics are
+documented in [PHASE4_CORRELATION.md](./PHASE4_CORRELATION.md).
 
 ## Verified behavior
 
 Focused operations tests cover synthetic-event exclusion, source-health
 sampling and missing-field counts, dashboard noisy-rule ranking, feedback
-handling, and evaluation verification. Merge validation passed: 1,177 backend
-tests passed, 2 were skipped, the frontend production build passed, and the rule
-validator reported zero errors across 767 entries. These are regression and
-catalog-integrity results, not independent evidence of detection efficacy;
-they do not change the independently validated count above.
+handling, and evaluation verification. The latest recorded workspace run
+completed with 1,279 backend tests passed and 2 skipped in 16m 51s. The frontend
+production build passed, and the rule validator reported zero errors across
+767 entries. The Sigma catalog validator checked 525 YAML files with zero
+errors. These are regression and catalog-integrity results, not independent
+evidence of detection efficacy; they do not change the independently validated
+count above.
 
 ## Next-quarter roadmap
 

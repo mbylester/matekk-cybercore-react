@@ -1,4 +1,6 @@
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier
 from types import SimpleNamespace
 
 from app.services.correlation_engine import CorrelationEngine, load_correlation_rules
@@ -65,7 +67,7 @@ def test_correlation_state_is_separate_for_synthetic_events():
     assert engine.observe_rule(4305, "host-a", 120, _event("three"), synthetic=True) == []
 
 
-def test_first_seen_and_state_caps_are_bounded():
+def test_first_seen_and_sequence_history_are_stored_in_redis():
     sequence = _sequence_rule()
     sequence["stages"] = [4302, 4303]
     first_seen = {
@@ -81,9 +83,7 @@ def test_first_seen_and_state_caps_are_bounded():
     }
     engine = CorrelationEngine(
         [sequence, first_seen],
-        max_host_states=1,
         max_events_per_host=2,
-        max_first_seen_keys=1,
     )
 
     first = engine.observe_rule(4302, "host-a", 100, _event("one"), synthetic=False)
@@ -91,10 +91,49 @@ def test_first_seen_and_state_caps_are_bounded():
     assert first[0].rule_id == 9202
     assert engine.observe_rule(4302, "host-a", 101, _event("two"), synthetic=False) == []
     engine.observe_rule(4302, "host-a", 102, _event("three"), synthetic=False)
-    assert len(engine._observations[("host-a", False)]) == 2
+    identity_a = ("host-a", False, (9201,))
+    assert len(engine.state.entries("sequence", identity_a)) == 2
     engine.observe_rule(4302, "host-b", 103, _event("four"), synthetic=False)
-    assert list(engine._observations) == [("host-b", False)]
-    assert len(engine._first_seen) == 1
+    assert len(engine.state.entries("sequence", ("host-b", False, (9201,)))) == 1
+    assert engine.state.state_usage()["first_seen_keys"] == 2
+
+
+def test_two_correlation_workers_share_sequence_state_atomically(correlation_redis):
+    worker_a = CorrelationEngine([_sequence_rule()], redis_client=correlation_redis)
+    worker_b = CorrelationEngine([_sequence_rule()], redis_client=correlation_redis)
+    worker_a.observe_rule(
+        4101,
+        "host-shared",
+        100,
+        _event("one"),
+        synthetic=False,
+        idempotency_token="message-1:0",
+    )
+    barrier = Barrier(2)
+
+    def observe(engine, rule_id, timestamp, event_id, token):
+        barrier.wait()
+        return engine.observe_rule(
+            rule_id,
+            "host-shared",
+            timestamp,
+            _event(event_id),
+            synthetic=False,
+            idempotency_token=token,
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        futures = [
+            workers.submit(
+                observe, worker_a, 4102, 110, "two", "message-2:0"
+            ),
+            workers.submit(
+                observe, worker_b, 4305, 120, "three", "message-3:0"
+            ),
+        ]
+    signals = [signal for future in futures for signal in future.result()]
+
+    assert [signal.rule_id for signal in signals] == [9201]
 
 
 def test_disabling_sequence_rule_discards_partial_state():

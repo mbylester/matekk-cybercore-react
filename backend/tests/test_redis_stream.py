@@ -6,6 +6,9 @@ import pytest
 from app.queue.redis_stream import (
     EventQueue,
     RedisStreamQueue,
+    StreamMessage,
+    event_queue_shard_index,
+    get_event_queue_for_host,
     get_event_queue,
     process_event_batch,
     run_event_queue_worker,
@@ -15,6 +18,18 @@ from app.queue.redis_stream import (
 @pytest.fixture
 def fake_client():
     return fakeredis.FakeRedis(decode_responses=True)
+
+
+def test_host_shard_assignment_is_stable_and_case_insensitive(monkeypatch, fake_client):
+    import app.queue.redis_stream as redis_stream
+
+    monkeypatch.setattr(redis_stream, "EVENT_QUEUE_SHARD_COUNT", 4)
+
+    first = event_queue_shard_index("Windows-Host", 4)
+    assert first == event_queue_shard_index(" windows-host ", 4)
+    queue = get_event_queue_for_host("Windows-Host", client=fake_client)
+
+    assert queue.name == f"{redis_stream.STREAM_PREFIX}:events:shard:{first}"
 
 
 def test_publish_and_consume_round_trip(fake_client):
@@ -32,6 +47,20 @@ def test_publish_and_consume_round_trip(fake_client):
     assert messages[0]["payload"]["hello"] == "world"
 
     assert queue.ack("g", messages[0].id) == 1
+
+
+def test_large_payload_is_compressed_and_decoded_compatibly(fake_client):
+    queue = RedisStreamQueue("events", client=fake_client, group="g", consumer="c1")
+    queue.ensure_group("g")
+    payload = {"events": [{"raw_event": {"message": "x" * 10000}}]}
+
+    message_id = queue.publish(payload)
+    stored = fake_client.xrange(queue.stream.name, min=message_id, max=message_id)[0][1]
+    message = queue.consume(group="g", consumer="c1", count=1, block_ms=0)[0]
+
+    assert stored["payload"].startswith("__MATEKK_ZLIB1__:")
+    assert len(stored["payload"]) < 200
+    assert message.payload == payload
 
 
 def test_consumer_group_distributes_messages(fake_client):
@@ -92,13 +121,25 @@ def test_retry_requeues_message(fake_client):
 
     result = queue.handle_failure(messages[0], ValueError("temporary"), group="g", max_attempts=2)
     assert result == "retried"
-    assert queue.length() == 2
+    assert queue.length() == 1
+    assert fake_client.xpending(queue.stream.name, "g")["pending"] == 1
 
-    retried = queue.consume(group="g", consumer="c1", count=10, block_ms=0)
-    assert len(retried) == 1
-    assert retried[0].fields["attempts"] == "1"
-    assert retried[0].fields["last_error"] == "temporary"
-    assert retried[0].fields["_queue_job_id"] == job_id
+
+def test_transient_retry_waits_for_backoff_deadline(fake_client):
+    queue = RedisStreamQueue("tasks", client=fake_client, group="g", consumer="c1")
+    queue.ensure_group("g")
+    queue.publish({"task": "retry"})
+    message = queue.consume(group="g", consumer="c1", count=1, block_ms=0)[0]
+
+    assert queue.handle_failure(
+        message, TimeoutError("database temporarily unavailable"), group="g"
+    ) == "retried"
+    assert queue.retry_is_ready(message) is False
+
+    retry_key = f"{message.stream}:retry-at:{message.id}"
+    fake_client.set(retry_key, "0")
+    assert queue.retry_is_ready(message) is True
+    assert fake_client.get(retry_key) is None
 
 
 def test_safe_trim_preserves_unread_and_pending_messages(fake_client):
@@ -162,6 +203,76 @@ def test_pending_recovery_reclaims_idle_message(fake_client):
     assert recovered[0].id == consumed[0].id
 
 
+def test_claim_reclaims_message_with_redis_message_id_list(fake_client):
+    queue = RedisStreamQueue("events", client=fake_client, group="g", consumer="c1")
+    queue.ensure_group("g")
+
+    queue.publish({"hello": "world"})
+    consumed = queue.consume(group="g", consumer="c1", count=1, block_ms=0)
+
+    claimed = queue.stream.claim("g", "c2", 0, consumed[0].id)
+
+    assert len(claimed) == 1
+    assert claimed[0].id == consumed[0].id
+    assert claimed[0].payload == {"hello": "world"}
+
+
+def test_evidence_retention_worker_reclaims_pending_task(monkeypatch):
+    import app.main as main
+
+    message = type(
+        "Message",
+        (),
+        {"id": "1-0", "payload": {"job_type": "purge_expired_evidence"}},
+    )()
+
+    class StopAfterOneIteration:
+        calls = 0
+
+        def is_set(self):
+            self.calls += 1
+            return self.calls > 1
+
+        def wait(self, _timeout):
+            return False
+
+    class FakeQueue:
+        recoveries = 0
+        acknowledgements = []
+
+        def ensure_group(self, **_kwargs):
+            pass
+
+        def recover_pending(self, **_kwargs):
+            self.recoveries += 1
+            if self.recoveries == 1:
+                return "0-0", [message]
+            return "0-0", []
+
+        def retry_is_ready(self, _message):
+            return True
+
+        def consume(self, **_kwargs):
+            return []
+
+        def ack(self, group, message_id):
+            self.acknowledgements.append((group, message_id))
+
+        def handle_failure(self, *_args, **_kwargs):
+            raise AssertionError("valid pending maintenance task should succeed")
+
+    queue = FakeQueue()
+    purged = []
+    monkeypatch.setattr(main, "get_event_queue", lambda **_kwargs: queue)
+    monkeypatch.setattr(main, "purge_expired_evidence", lambda: purged.append(True))
+    monkeypatch.setattr(main, "record_job", lambda *_args: None)
+
+    main._run_evidence_retention_worker(StopAfterOneIteration())
+
+    assert queue.acknowledgements == [("matekk-maintenance", "1-0")]
+    assert purged == [True]
+
+
 def test_event_queue_enqueue_and_process(fake_client, monkeypatch):
     import app.repositories.database as database
     from app.services import detection_engine
@@ -199,6 +310,76 @@ def test_event_queue_enqueue_and_process(fake_client, monkeypatch):
     assert queue.ack("g", messages[0].id) == 1
 
 
+def test_redelivered_queue_message_reuses_per_event_idempotency_tokens(monkeypatch):
+    import app.repositories.database as database
+    from app.services import detection_engine
+
+    tokens = []
+    monkeypatch.setattr(
+        detection_engine,
+        "analyze",
+        lambda _batch, _event, **kwargs: tokens.append(kwargs["idempotency_key"]) or 0,
+    )
+    monkeypatch.setattr(database, "persist_queue_message", lambda *_args: True)
+    message = StreamMessage(
+        id="1710000000000-0",
+        stream="matekk:events",
+        fields={"_queue_job_id": "stable-job-id"},
+        payload={
+            "agent_id": "agent-1",
+            "hostname": "host-1",
+            "events": [{"source": "log", "log": "one"}, {"source": "log", "log": "two"}],
+        },
+    )
+
+    process_event_batch(message, save_events=False, touch_agent=False)
+    process_event_batch(message, save_events=False, touch_agent=False)
+
+    assert tokens == [
+        "stable-job-id:0",
+        "stable-job-id:1",
+        "stable-job-id:0",
+        "stable-job-id:1",
+    ]
+
+
+def test_event_queue_records_keep_windows_event_id(fake_client, monkeypatch):
+    import app.repositories.database as database
+    from app.services import detection_engine
+
+    persisted = []
+    monkeypatch.setattr(detection_engine, "match_event_indicators", lambda _event: [])
+    monkeypatch.setattr(detection_engine.rule_repository, "get_states", lambda *_args: {})
+    monkeypatch.setattr(detection_engine, "is_alert_suppressed", lambda *_args: False)
+    monkeypatch.setattr(
+        database,
+        "persist_queue_message",
+        lambda *args: persisted.append(args) or True,
+    )
+
+    queue = get_event_queue(client=fake_client, group="g", consumer="c1")
+    queue.ensure_group("g")
+    queue.enqueue_batch(
+        "agent-1",
+        "host-1",
+        [{
+            "source": "log",
+            "platform": "windows",
+            "channel": "Security",
+            "fields": {"EventID": "4625"},
+            "log": "An account failed to log on",
+        }],
+    )
+    message = queue.consume(group="g", consumer="c1", count=1, block_ms=0)[0]
+
+    process_event_batch(message)
+
+    record = persisted[0][3][0]
+    assert record["event_id"] == "4625"
+    assert str(record["normalized_event"]["event_id"]) == "4625"
+    assert record["synthetic"] is False
+
+
 def test_run_event_queue_worker_processes_max_messages(fake_client, monkeypatch):
     import app.repositories.database as database
     from app.services import detection_engine
@@ -224,6 +405,42 @@ def test_run_event_queue_worker_processes_max_messages(fake_client, monkeypatch)
     assert processed == 1
     assert queue.length() == 1
     assert queue.stream.pending_range("g", count=10) == []
+
+
+def test_worker_heartbeat_refreshes_during_slow_message(fake_client, monkeypatch):
+    import app.queue.redis_stream as redis_stream
+
+    monkeypatch.setattr(
+        redis_stream, "WORKER_HEARTBEAT_REFRESH_INTERVAL_SECONDS", 0.01
+    )
+    queue = EventQueue(client=fake_client, group="g", consumer="c1")
+    queue.ensure_group("g")
+    queue.enqueue_batch("agent-1", "host-1", [{"source": "log", "log": "slow event"}])
+    heartbeat_during_processing = []
+
+    def slow_process(_message):
+        heartbeat_key = f"{redis_stream.STREAM_PREFIX}:worker:heartbeat"
+        fake_client.delete(heartbeat_key)
+        time.sleep(0.05)
+        heartbeat_during_processing.append(
+            fake_client.get(heartbeat_key)
+        )
+
+    monkeypatch.setattr(redis_stream, "process_event_batch", slow_process)
+
+    processed = redis_stream.run_event_queue_worker(
+        client=fake_client,
+        group="g",
+        consumer="c1",
+        count=1,
+        block_ms=0,
+        max_messages=1,
+    )
+
+    assert processed == 1
+    assert len(heartbeat_during_processing) == 1
+    assert heartbeat_during_processing[0] is not None
+    assert fake_client.get(f"{redis_stream.STREAM_PREFIX}:worker:heartbeat") is None
 
 
 def test_event_batch_processing_propagates_database_failure(fake_client, monkeypatch):

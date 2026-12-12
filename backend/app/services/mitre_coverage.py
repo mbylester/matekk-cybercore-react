@@ -24,7 +24,8 @@ from ruamel.yaml.error import YAMLError
 
 from .collector_profile import load_collector_config, lua_source_types
 from ..rules.rule import CORRELATION, PARENT_ROLLUPS, RULES
-from ..rules.sigma_loader import load_sigma_rules
+from ..rules.sigma_loader import load_converted_rules
+from .detection_engine import THREAT_INTEL_RULE
 
 ATTACK_VERSION = "14"
 ATTACK_RELEASE = "14.1"
@@ -1217,7 +1218,22 @@ def _load_attack_reference() -> dict[str, dict[str, Any]]:
 def _collect_all_rules() -> list[dict[str, Any]]:
     # RULES already includes compiled Sigma rules (see rules/rule.py), so we
     # must not load them again or every Sigma rule would be counted twice.
-    rules = [*RULES, *PARENT_ROLLUPS, *CORRELATION.values()]
+    heartbeat = load_converted_rules()["heartbeat"]
+    rules = [
+        *RULES,
+        *PARENT_ROLLUPS,
+        *CORRELATION.values(),
+        {
+            "id": heartbeat["id"],
+            "desc": heartbeat["title"],
+            "level": heartbeat["level"],
+            "source": "correlation",
+            "platform": None,
+            "mitre": list(heartbeat["mitre"]),
+            "metadata": {"mitre": list(heartbeat["mitre"])},
+        },
+        THREAT_INTEL_RULE,
+    ]
     source_rules = {rule["id"]: rule for rule in rules}
 
     # Custom sequence/first-seen correlation rules from the engine.

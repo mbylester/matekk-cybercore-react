@@ -61,6 +61,55 @@ def test_touch_agent_recovers_from_concurrent_insert(monkeypatch):
     assert existing_agent.last_seen is not None
 
 
+def test_touch_agent_skips_recent_unchanged_agent(monkeypatch):
+    now = datetime.now(timezone.utc)
+    agent = SimpleNamespace(hostname="host-1", last_seen=now - timedelta(seconds=5))
+
+    class Session:
+        committed = False
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, traceback):
+            return False
+
+        def get(self, _model, _agent_id):
+            return agent
+
+        def commit(self):
+            self.committed = True
+
+    session = Session()
+    monkeypatch.setattr(database, "SessionLocal", lambda: session)
+
+    database.touch_agent("agent-1", "host-1")
+
+    assert session.committed is False
+    assert agent.last_seen == now - timedelta(seconds=5)
+
+
+def test_suppression_list_uses_short_ttl_cache(monkeypatch):
+    calls = []
+    records = [{"id": 1, "active": True}]
+    monkeypatch.setattr(
+        database, "get_application_state", lambda: calls.append(1) or {
+            "detection_suppressions": records
+        }
+    )
+    database._invalidate_suppression_cache()
+
+    try:
+        first = database.list_suppressions()
+        first[0]["active"] = False
+        second = database.list_suppressions()
+
+        assert len(calls) == 1
+        assert second[0]["active"] is True
+    finally:
+        database._invalidate_suppression_cache()
+
+
 def test_cleanup_ingested_events_deletes_records_past_retention(monkeypatch):
     engine = create_engine(
         "sqlite://",
@@ -102,6 +151,122 @@ def test_cleanup_ingested_events_deletes_records_past_retention(monkeypatch):
             remaining = session.query(IngestedEvent).all()
             assert len(remaining) == 1
             assert remaining[0].normalized_event == {"log": "recent"}
+    finally:
+        engine.dispose()
+
+
+def test_save_ingested_events_bulk_inserts_records(monkeypatch):
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine)
+    now = datetime.now(timezone.utc)
+    with session_factory() as session:
+        session.add(Agent(agent_id="bulk-agent", hostname="host-1"))
+        session.commit()
+    monkeypatch.setattr(database, "SessionLocal", session_factory)
+
+    try:
+        database.save_ingested_events(
+            [
+                {
+                    "agent_id": "bulk-agent",
+                    "hostname": "host-1",
+                    "event_time": now,
+                    "source_type": "log",
+                    "normalized_event": {"log": f"event-{index}"},
+                    "ocsf_event": None,
+                }
+                for index in range(3)
+            ]
+        )
+        with session_factory() as session:
+            assert session.query(IngestedEvent).count() == 3
+    finally:
+        engine.dispose()
+
+
+def test_ingested_event_generated_search_columns_normalize_fields():
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine)
+    now = datetime.now(timezone.utc)
+    with session_factory() as session:
+        session.add(Agent(agent_id="generated-agent", hostname="host-1"))
+        session.flush()
+        row = IngestedEvent(
+            agent_id="generated-agent",
+            hostname="host-1",
+            event_time=now,
+            source_type="process",
+            normalized_event={
+                "fields": {
+                    "SourceIp": "192.0.2.25",
+                    "DestinationIp": "198.51.100.8",
+                    "ComputerName": "LAB-01",
+                    "TargetUserName": "Lab\\Administrator",
+                    "Channel": "Microsoft-Windows-Sysmon/Operational",
+                    "ProcessGuid": "{ABCDEF00-0000-0000-0000-000000000001}",
+                }
+            },
+            raw_event={"EventID": "1", "Message": "raw process event"},
+        )
+        session.add(row)
+        session.commit()
+        stored = session.get(IngestedEvent, row.id)
+
+    try:
+        assert stored.src_ip == "192.0.2.25"
+        assert stored.dst_ip == "198.51.100.8"
+        assert stored.user_norm == "lab\\administrator"
+        assert stored.channel_norm == "microsoft-windows-sysmon/operational"
+        assert stored.process_guid_norm == "abcdef00-0000-0000-0000-000000000001"
+        assert stored.raw_event == {"EventID": "1", "Message": "raw process event"}
+        assert "raw_event" not in stored.normalized_event
+        serialized = database._serialize_ingested_event(stored)
+        assert serialized["normalized_event"]["raw_event"] == stored.raw_event
+    finally:
+        engine.dispose()
+
+
+def test_cleanup_processed_queue_messages_prunes_a_bounded_batch(monkeypatch):
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine)
+    now = datetime.now(timezone.utc)
+    with session_factory() as session:
+        session.add_all(
+            [
+                ProcessedQueueMessage(
+                    message_id=f"old-{index}",
+                    processed_at=now - timedelta(days=10),
+                )
+                for index in range(3)
+            ]
+            + [ProcessedQueueMessage(message_id="recent", processed_at=now)]
+        )
+        session.commit()
+    monkeypatch.setattr(database, "SessionLocal", session_factory)
+
+    try:
+        assert database.cleanup_processed_queue_messages(batch_size=2) == 2
+        assert database.cleanup_processed_queue_messages(batch_size=2) == 1
+        with session_factory() as session:
+            remaining = {
+                row.message_id for row in session.query(ProcessedQueueMessage).all()
+            }
+        assert remaining == {"recent"}
     finally:
         engine.dispose()
 
@@ -341,6 +506,34 @@ def test_process_correlation_queries_are_endpoint_and_time_bounded(monkeypatch):
                     normalized_event={
                         "event_id": "1",
                         "fields": {"EventID": "1", "ProcessGuid": process_guid},
+                    },
+                    received_at=now,
+                ),
+                IngestedEvent(
+                    id=804,
+                    agent_id="correlation-agent",
+                    hostname="LAB-WEB-01",
+                    event_time=now,
+                    source_type="log",
+                    synthetic=True,
+                    normalized_event={
+                        "event_id": "3",
+                        "fields": {"EventID": "3", "SourceIp": "192.0.2.25"},
+                        "synthetic": True,
+                    },
+                    received_at=now,
+                ),
+                IngestedEvent(
+                    id=805,
+                    agent_id="correlation-agent",
+                    hostname="LAB-WEB-01",
+                    event_time=now - timedelta(minutes=5),
+                    source_type="process",
+                    synthetic=True,
+                    normalized_event={
+                        "event_id": "1",
+                        "fields": {"EventID": "1", "ProcessGuid": process_guid},
+                        "synthetic": True,
                     },
                     received_at=now,
                 ),

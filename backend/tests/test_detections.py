@@ -7,21 +7,9 @@ from app.services import detection_engine
 
 
 @pytest.fixture(autouse=True)
-def clear_correlation_state():
-    detection_engine._hits.clear()
-    detection_engine._windows_logon_failures.clear()
-    detection_engine._sigma_hits.clear()
-    detection_engine._hit_watermarks.clear()
-    detection_engine._windows_logon_watermarks.clear()
-    detection_engine._sigma_watermarks.clear()
+def clear_correlation_state(correlation_redis):
     detection_engine.correlation_engine.reset()
     yield
-    detection_engine._hits.clear()
-    detection_engine._windows_logon_failures.clear()
-    detection_engine._sigma_hits.clear()
-    detection_engine._hit_watermarks.clear()
-    detection_engine._windows_logon_watermarks.clear()
-    detection_engine._sigma_watermarks.clear()
     detection_engine.correlation_engine.reset()
 
 
@@ -140,6 +128,66 @@ def test_encoded_powershell_sigma_rule_matches_normalized_process(monkeypatch):
 
     assert count == 1
     assert saved[0][3] == 4301
+
+
+def test_allowlisted_match_does_not_block_next_eligible_rule(monkeypatch):
+    saved = []
+    normalized_event = normalize_event(
+        {
+            "source": "process",
+            "source_type": "process",
+            "event_id": 4688,
+            "process_name": r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+            "log": "Synthetic process creation",
+            "synthetic": True,
+        }
+    )
+    batch = Batch(
+        agent_id="endpoint-01", hostname="workstation-01", events=[normalized_event]
+    )
+    event = batch.events[0]
+    monkeypatch.setattr(
+        detection_engine,
+        "RULES",
+        [
+            {
+                "id": 98001,
+                "source": event.source,
+                "level": 5,
+                "desc": "Allowlisted match",
+                "matcher": lambda _event: True,
+            },
+            {
+                "id": 98002,
+                "source": event.source,
+                "level": 5,
+                "desc": "Eligible match",
+                "matcher": lambda _event: True,
+            },
+        ],
+    )
+    monkeypatch.setattr(
+        detection_engine.rule_repository, "is_enabled", lambda _rule_id: True
+    )
+    monkeypatch.setattr(
+        detection_engine.rule_repository,
+        "is_allowlisted",
+        lambda rule_id, _event: rule_id == 98001,
+    )
+    monkeypatch.setattr(detection_engine, "is_alert_suppressed", lambda *_args: False)
+    monkeypatch.setattr(
+        detection_engine, "_emit_parent_rollups", lambda *_args, **_kwargs: 0
+    )
+    monkeypatch.setattr(
+        detection_engine, "_emit_correlation_signals", lambda *_args, **_kwargs: 0
+    )
+
+    fired = detection_engine._analyze_event(
+        batch, event, alert_sink=lambda *args: saved.append(args)
+    )
+
+    assert fired == 1
+    assert [alert[3] for alert in saved] == [98002]
 
 
 @pytest.mark.parametrize(

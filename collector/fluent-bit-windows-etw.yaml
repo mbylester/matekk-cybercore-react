@@ -26,6 +26,12 @@ pipeline:
       read_from_head: false
       db: silketw-lab.sqlite
       storage.type: filesystem
+      buffer_chunk_size: 64k
+      buffer_max_size: 1M
+      skip_long_lines: on
+      rotate_wait: 30
+      db.locking: true
+      mem_buf_limit: 50M
 
   filters:
     - name: record_modifier

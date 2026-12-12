@@ -1,0 +1,54 @@
+﻿title: SMB/RPC service enumeration burst
+id: 52900000-0000-4000-8000-000000005290
+rule_id: 5290
+description: Detects repeated SMB IPC$ named-pipe access attempts associated with remote service/user/share enumeration (for example enum4linux/rpcclient/SAMR/SRVSC probing) from one source within five minutes.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1135/
+  - https://attack.mitre.org/techniques/T1087/002/
+  - https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-5145
+falsepositives:
+  - Legitimate administrative inventory tools and management systems that query SMB/RPC services.
+tags:
+  - attack.t1135
+  - attack.t1087.002
+  - attack.discovery
+level: medium
+logsource:
+  product: windows
+  service: security
+  category: audit
+detection:
+  selection:
+    EventID: '5145'
+    ShareName|contains:
+      - IPC$
+    RelativeTargetName|re: '(?i)^(srvsvc|samr|lsarpc|wkssvc|netlogon|browser|spoolss|atsvc|winreg)$'
+  condition: selection
+correlation:
+  field: SourceIp
+  count: 5
+  timeframe: 5m
+mitre:
+  id: T1135
+  name: Network Share Discovery
+required_fields:
+  - EventID
+  - ShareName
+  - RelativeTargetName
+  - SourceIp
+severity_rationale:
+  - A burst of IPC$ named-pipe accesses to SAMR/SRVSC/LSARPC services is consistent with remote SMB/RPC enumeration.
+benign_explanations:
+  - Approved asset inventory, vulnerability scanners, and administrative scripts may query SMB/RPC services.
+tuning:
+  - Exclude known scanner/admin source IPs. Requires Advanced Audit Policy for Detailed File Share (5145) to be enabled.
+known_evasions:
+  - Slow enumeration, alternate protocols, or missing 5145 auditing can evade this rule.
+test_events:
+  positive: recon.5290.positive
+  negative: recon.5290.negative
+confidence_rationale: Medium confidence because repeated SAMR/SRVSC/LSARPC pipe probing over IPC$ is a common enumeration pattern but can also be produced by admin tooling.

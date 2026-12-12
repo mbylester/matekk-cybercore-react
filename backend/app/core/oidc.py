@@ -49,7 +49,7 @@ def _dev_claims() -> dict[str, Any]:
 
 
 def _demo_auth_enabled() -> bool:
-    return bool(DEMO_AUTH) or not OIDC_ISSUER_URL or not OIDC_AUDIENCE
+    return bool(DEMO_AUTH)
 
 
 def verify_access_token(token: str) -> dict[str, Any]:
@@ -127,8 +127,6 @@ def require_analyst(
 
 
 def require_admin(claims: dict[str, Any] = Depends(require_analyst)) -> dict[str, Any]:
-    if _demo_auth_enabled() and claims.get("sub") == "local-demo-user":
-        return claims
     realm_access = claims.get("realm_access")
     roles = realm_access.get("roles") if isinstance(realm_access, dict) else None
     if not isinstance(roles, list) or "admin" not in roles:
@@ -160,8 +158,6 @@ def require_viewer(
 
 
 def require_approver(claims: dict[str, Any] = Depends(require_viewer)) -> dict[str, Any]:
-    if _demo_auth_enabled() and claims.get("sub") == "local-demo-user":
-        return claims
     realm_access = claims.get("realm_access")
     roles = realm_access.get("roles") if isinstance(realm_access, dict) else None
     if not isinstance(roles, list) or not {"approver", "admin"}.intersection(roles):

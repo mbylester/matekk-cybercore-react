@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-04",
+  "generated_at": "2026-12-11",
   "attack_version": "14.1",
   "domain": "enterprise-attack",
   "description": "Rule mappings from the live rule catalog. Coverage state also requires referenced tests and configured collector telemetry.",
@@ -1350,6 +1350,41 @@
         "HttpRequestBodyNormalized",
         "URLNormalized",
         "CookieNormalized"
+      ]
+    },
+    {
+      "id": 5290,
+      "name": "SMB/RPC service enumeration burst",
+      "mitre": "T1087.002",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ShareName",
+        "RelativeTargetName",
+        "SourceIp"
+      ]
+    },
+    {
+      "id": 5290,
+      "name": "SMB/RPC service enumeration burst",
+      "mitre": "T1135",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ShareName",
+        "RelativeTargetName",
+        "SourceIp"
+      ]
+    },
+    {
+      "id": 5291,
+      "name": "SMB IPC$ share enumeration burst",
+      "mitre": "T1135",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "ShareName",
+        "SourceIp"
       ]
     },
     {
@@ -7702,6 +7737,13 @@
         "Image",
         "ProcessName"
       ]
+    },
+    {
+      "id": 9215,
+      "name": "Heartbeat-gated telemetry silence (possible ETW/Sysmon blinding)",
+      "mitre": "T1562.006",
+      "source": "correlation",
+      "fields": []
     },
     {
       "id": 9216,

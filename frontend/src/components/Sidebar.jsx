@@ -4,9 +4,11 @@ import DashboardIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import MapIcon from "@mui/icons-material/HubOutlined";
 import AlertIcon from "@mui/icons-material/WarningAmberOutlined";
 import DetectionIcon from "@mui/icons-material/RadarOutlined";
+import RuleIcon from "@mui/icons-material/RuleOutlined";
 import CaseIcon from "@mui/icons-material/FolderOpenOutlined";
 import TaskIcon from "@mui/icons-material/AssignmentOutlined";
 import SearchIcon from "@mui/icons-material/SearchOutlined";
+import LogsIcon from "@mui/icons-material/SubjectOutlined";
 import CsfIcon from "@mui/icons-material/ShieldOutlined";
 import MitreIcon from "@mui/icons-material/GridViewOutlined";
 import ReconIcon from "@mui/icons-material/RadarOutlined";
@@ -17,8 +19,14 @@ import ExtIcon from "@mui/icons-material/ExtensionOutlined";
 import PlaybookIcon from "@mui/icons-material/AccountTreeOutlined";
 import SettingsIcon from "@mui/icons-material/SettingsOutlined";
 import OperationsIcon from "@mui/icons-material/MonitorHeartOutlined";
+import CollectorIcon from "@mui/icons-material/SensorsOutlined";
 import ValidationIcon from "@mui/icons-material/FactCheckOutlined";
+import IntegrationsIcon from "@mui/icons-material/HubOutlined";
+import ReportIcon from "@mui/icons-material/SummarizeOutlined";
+import AuditIcon from "@mui/icons-material/HistoryEduOutlined";
+import AdminIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
 import { colors } from "../theme.js";
+import { useAuth } from "../context/AuthContext.jsx";
 
 const NAV = [
   { group: "Overview", items: [
@@ -27,11 +35,14 @@ const NAV = [
   ]},
   { group: "Investigation", items: [
     { to: "/alerts", label: "Alerts", icon: AlertIcon },
+    { to: "/logs", label: "Logs", icon: LogsIcon },
     { to: "/attacker-detection", label: "Detection Center", icon: DetectionIcon },
+    { to: "/detection-rules", label: "Detection Rules", icon: RuleIcon },
     { to: "/validation", label: "Detection Validation", icon: ValidationIcon },
     { to: "/cases", label: "Cases", icon: CaseIcon },
     { to: "/tasks", label: "Task Queue", icon: TaskIcon },
-    { to: "/search", label: "Search (SIEM)", icon: SearchIcon }
+    { to: "/search", label: "Search (SIEM)", icon: SearchIcon },
+    { to: "/host-graphs", label: "Host Graphs", icon: NetworkIcon }
   ]},
   { group: "Intelligence", items: [
     { to: "/mitre", label: "MITRE ATT&CK", icon: MitreIcon },
@@ -50,11 +61,18 @@ const NAV = [
   ]},
   { group: "Console", items: [
     { to: "/operations", label: "Operations", icon: OperationsIcon },
+    { to: "/reports", label: "Reports", icon: ReportIcon },
+    { to: "/audit-log", label: "Audit Log", icon: AuditIcon },
+    { to: "/collector", label: "Collector Management", icon: CollectorIcon },
+    { to: "/integrations", label: "Integrations", icon: IntegrationsIcon },
+    { to: "/admin/users", label: "Administration", icon: AdminIcon, adminOnly: true },
     { to: "/settings", label: "Settings", icon: SettingsIcon }
   ]}
 ];
 
 export default function Sidebar() {
+  const identity = useAuth();
+  const isAdmin = identity.roles?.some(role => String(role).toLowerCase() === "admin") || false;
   return (
     <Box
       component="aside"
@@ -94,7 +112,9 @@ export default function Sidebar() {
             {section.group}
           </Typography>
           <Stack gap={0.3}>
-            {section.items.map(({ to, label, icon: Icon }) => (
+            {section.items
+              .filter(item => !item.adminOnly || isAdmin)
+              .map(({ to, label, icon: Icon }) => (
               <Box
                 key={to}
                 component={NavLink}

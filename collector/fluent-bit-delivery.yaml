@@ -8,7 +8,10 @@ pipeline:
       format: json
       json_date_key: timestamp
       json_date_format: double
-      workers: 1
+      tls: ${SIEM_TLS}
+      tls.verify: ${SIEM_TLS_VERIFY}
+      workers: 2
+      compress: gzip
       # Uvicorn closes idle keep-alive connections after 5 seconds by default.
       net.keepalive_idle_timeout: 2s
       retry_limit: false
@@ -17,3 +20,16 @@ pipeline:
         - X-API-Key ${SIEM_KEY}
         - agent-id ${HOSTNAME}
         - hostname ${HOSTNAME}
+
+    # Dual-ship to Graylog (GELF TCP) - disabled for now.
+    # - name: gelf
+    #   match: "*"
+    #   host: ${GELF_HOST}
+    #   port: ${GELF_PORT}
+    #   mode: tcp
+    #   gelf_short_message_key: gelf_short_message
+    #   gelf_full_message_key: gelf_short_message
+    #   gelf_host_key: gelf_host
+    #   net.connect_timeout: 2
+    #   net.keepalive: off
+    #   retry_limit: 1

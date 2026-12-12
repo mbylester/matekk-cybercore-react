@@ -14,8 +14,24 @@ start the stack:
 ```powershell
 $env:PHASE6_DB_PASSWORD = "disposable_alphanumeric_value"
 $env:CYBERCORE_REPLAY_API_KEY = "disposable_replay_key"
-docker compose -p cybercore-phase6 -f docker-compose.phase6.yml up --build -d
+docker compose -p uigaps-phase6 -f docker-compose.phase6.yml up --build -d
 ```
+
+Demo authentication is disabled unless `DEMO_AUTH=true` is explicitly set.
+For local read-only UI/API checks, opt in only on this disposable stack by
+setting the flag and including the separate override file:
+
+```powershell
+$env:DEMO_AUTH = "true"
+$env:DEMO_AUTH_ROLES = "analyst,admin"
+docker compose -p uigaps-phase6 `
+  -f docker-compose.phase6.yml `
+  -f docker-compose.phase6.demo-auth.yml up --build -d
+```
+
+Do not set demo authentication in production; the API refuses to start when
+`DEMO_AUTH=true` and `DETECTION_ENVIRONMENT=prod`. The override is not included
+by the base command and contains no credentials, token, or key.
 
 The Compose stack is an ingestion/evaluation lab, not a Windows or Linux
 endpoint VM. For host telemetry, collect benign events from separately
@@ -29,7 +45,7 @@ Stop and remove only the named lab project and its volume after preserving any
 reports you need:
 
 ```powershell
-docker compose -p cybercore-phase6 -f docker-compose.phase6.yml down -v
+docker compose -p uigaps-phase6 -f docker-compose.phase6.yml down -v
 ```
 
 ## Replay format

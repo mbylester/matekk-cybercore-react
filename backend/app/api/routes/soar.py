@@ -1,3 +1,4 @@
+import asyncio
 import json
 from typing import Literal
 
@@ -201,7 +202,7 @@ async def response_action_callback(
         raise HTTPException(status_code=400, detail="Callback body must be valid JSON") from exc
     if not isinstance(body, dict) or not isinstance(body.get("request_id"), str) or not isinstance(body.get("status"), str):
         raise HTTPException(status_code=422, detail="Callback requires request_id and status")
-    return safety.apply_response_callback("connector", delivery_id or "", body["request_id"],
+    return await asyncio.to_thread(safety.apply_response_callback, "connector", delivery_id or "", body["request_id"],
                                           body["status"], body)
 
 
@@ -221,7 +222,7 @@ async def shuffle_execution_callback(
         raise HTTPException(status_code=400, detail="Callback body must be valid JSON") from exc
     if not isinstance(body, dict) or not isinstance(body.get("request_id"), str) or not isinstance(body.get("status"), str):
         raise HTTPException(status_code=422, detail="Callback requires request_id and status")
-    return safety.apply_shuffle_execution_callback("shuffle", delivery_id or "",
+    return await asyncio.to_thread(safety.apply_shuffle_execution_callback, "shuffle", delivery_id or "",
         body["request_id"], body["status"], body)
 
 
@@ -244,7 +245,7 @@ async def trigger_workflow_webhook(
         raise HTTPException(status_code=400, detail="Webhook body must be valid JSON") from exc
     if not isinstance(body, dict):
         raise HTTPException(status_code=422, detail="Webhook body must be a JSON object")
-    workflow = database.get_soar_workflow(workflow_id)
+    workflow = await asyncio.to_thread(database.get_soar_workflow, workflow_id)
     if workflow is None or not workflow.get("enabled"):
         raise HTTPException(status_code=404, detail="workflow not found or disabled")
     if (workflow.get("definition", {}).get("trigger", {}).get("type", "manual") != "webhook"):
@@ -252,7 +253,7 @@ async def trigger_workflow_webhook(
     context = {"trigger_type": "webhook", "webhook": body,
                "synthetic": bool(body.get("synthetic", False))}
     request_id = f"wh:{workflow_id}:{delivery_id}"
-    queued = database.enqueue_soar_execution(workflow_id, context, request_id, trigger_type="webhook")
+    queued = await asyncio.to_thread(database.enqueue_soar_execution, workflow_id, context, request_id, trigger_type="webhook")
     if queued is None:
         raise HTTPException(status_code=404, detail="workflow not found")
     return queued
@@ -262,7 +263,7 @@ async def trigger_workflow_webhook(
 async def execute_workflow(workflow_id: int, context: dict | None = None,
                            idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
                            actor: dict = Depends(require_analyst)):
-    workflow = database.get_soar_workflow(workflow_id)
+    workflow = await asyncio.to_thread(database.get_soar_workflow, workflow_id)
     if workflow is None:
         raise HTTPException(status_code=404, detail="workflow not found")
     try:
@@ -287,7 +288,7 @@ async def execute_workflow(workflow_id: int, context: dict | None = None,
         "sub": actor.get("sub"),
         "username": actor.get("preferred_username") or actor.get("username"),
     }
-    queued = database.enqueue_soar_execution(workflow_id, execution_context, request_id)
+    queued = await asyncio.to_thread(database.enqueue_soar_execution, workflow_id, execution_context, request_id)
     if queued is None:
         raise HTTPException(status_code=404, detail="workflow not found")
     return {**queued, "mode": workflow.get("mode", "native"), "step_count": len(definition["steps"])}

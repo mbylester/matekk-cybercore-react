@@ -1,12 +1,13 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Alert as MuiAlert, Dialog, DialogActions, DialogContent, DialogTitle, Drawer, Box, Typography, Chip, Stack, Button, IconButton, Divider, CircularProgress, TextField } from "@mui/material";
+import { Accordion, AccordionDetails, AccordionSummary, Alert as MuiAlert, Dialog, DialogActions, DialogContent, DialogTitle, Drawer, Box, Typography, Chip, Stack, Button, IconButton, Divider, CircularProgress, TextField, Tabs, Tab } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import CopyIcon from "@mui/icons-material/ContentCopy";
 import BlockIcon from "@mui/icons-material/GppBadOutlined";
 import HostIcon from "@mui/icons-material/LockOutlined";
 import CaseIcon from "@mui/icons-material/CreateNewFolderOutlined";
 import SearchIcon from "@mui/icons-material/ManageSearchOutlined";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMoreRounded";
 import { socApi } from "../services/socApi.js";
 import { api } from "../api/client.js";
 import { useToast } from "./Toast.jsx";
@@ -15,6 +16,9 @@ import { severityColor } from "../lib/badges.js";
 import { entityType } from "../lib/entity.js";
 import { colors, tint } from "../theme.js";
 import IpEnrichmentDetails from "../components/IpEnrichmentDetails.jsx";
+import EntityTimeline from "../components/EntityTimeline.jsx";
+
+const HostGraphsPanel = lazy(() => import("../components/HostGraphsPanel.jsx"));
 
 const Ctx = createContext({ open: () => {} });
 export const useEntity = () => useContext(Ctx);
@@ -32,12 +36,19 @@ const KV = ({ k, v }) => (
 
 export function EntityProvider({ children }) {
   const [value, setValue] = useState(null);
+  const [entityKind, setEntityKind] = useState(null);
+  const [entityTab, setEntityTab] = useState("overview");
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(false);
   const [confirmAction, setConfirmAction] = useState(null);
   const [actionError, setActionError] = useState("");
   const [integrationStatus, setIntegrationStatus] = useState(null);
   const [responseActions, setResponseActions] = useState([]);
+  const [hostGraphs, setHostGraphs] = useState({ data: null, source: "unavailable", error: null, errorCode: null });
+  const [hostRange, setHostRange] = useState("24h");
+  const [hostTelemetryOpen, setHostTelemetryOpen] = useState(false);
+  const [hostTelemetryLoading, setHostTelemetryLoading] = useState(false);
+  const [hostTelemetryLoaded, setHostTelemetryLoaded] = useState(false);
   const [intelResult, setIntelResult] = useState(null);
   const [virusTotalResult, setVirusTotalResult] = useState(null);
   const [intelBusy, setIntelBusy] = useState(false);
@@ -48,8 +59,17 @@ export function EntityProvider({ children }) {
   const [confirmationText, setConfirmationText] = useState("");
   const navigate = useNavigate();
   const toast = useToast();
-  const open = useCallback(v => setValue(v), []);
-  const close = () => { setValue(null); setData(null); };
+  const open = useCallback((entity, explicitType, initialTab = "overview") => {
+    const nextValue = typeof entity === "object" && entity !== null
+      ? entity.value
+      : entity;
+    const nextType = explicitType
+      || (typeof entity === "object" && entity !== null ? entity.type : null);
+    setEntityKind(nextType ? String(nextType).toLowerCase() : null);
+    setEntityTab(initialTab === "timeline" ? "timeline" : "overview");
+    setValue(String(nextValue ?? ""));
+  }, []);
+  const close = () => { setValue(null); setData(null); setEntityKind(null); };
   const openResponseConfirmation = action => {
     setResponseReason("");
     setConfirmationText("");
@@ -66,6 +86,10 @@ export function EntityProvider({ children }) {
   useEffect(() => {
     if (!value) return;
     setData(null);
+    setHostGraphs({ data: null, source: "unavailable", error: null, errorCode: null });
+    setHostRange("24h");
+    setHostTelemetryOpen(false);
+    setHostTelemetryLoaded(false);
     setIntelResult(null);
     setVirusTotalResult(null);
     setIntelError("");
@@ -81,8 +105,40 @@ export function EntityProvider({ children }) {
       .catch(() => setResponseActions([]));
   }, [value]);
 
-  const type = entityType(value || "");
+  const type = entityKind
+    ? entityKind === "ip" ? "IP" : entityKind === "user" ? "User" : entityKind === "host" ? "Host" : entityKind
+    : entityType(value || "");
+  const timelineEntityType = type === "IP"
+    ? "ip"
+    : type === "User"
+      ? "user"
+      : ["Host", "Domain"].includes(type)
+        ? "host"
+        : String(type).toLowerCase();
+  const hostName = data?.asset?.hostname
+    || data?.alerts?.find(alert => alert.hostname)?.hostname
+    || (type === "Host" ? value : null);
   const maxSev = data?.alerts?.some(a => a.severity === "critical") ? "critical" : data?.alerts?.some(a => a.severity === "medium") ? "medium" : "low";
+
+  async function loadHostTelemetry(hostname = hostName, range = hostRange) {
+    if (!hostname) return;
+    setHostTelemetryLoading(true);
+    try {
+      const graphs = await socApi.getHostGraphs(hostname, range);
+      setHostGraphs(graphs);
+    } catch (error) {
+      const failure = {
+        data: null,
+        source: "error",
+        error: error instanceof Error ? error.message : String(error),
+        errorCode: error?.code || null
+      };
+      setHostGraphs(failure);
+    } finally {
+      setHostTelemetryLoading(false);
+      setHostTelemetryLoaded(true);
+    }
+  }
 
   async function enrichPublicIp() {
     setBusy(true);
@@ -155,7 +211,7 @@ export function EntityProvider({ children }) {
   return (
     <Ctx.Provider value={{ open }}>
       {children}
-      <Drawer anchor="right" open={!!value} onClose={close} PaperProps={{ sx: { width: { xs: "100%", sm: 460 }, p: 3, bgcolor: colors.bgSoft, borderLeft: `1px solid ${colors.panelBorder}` } }}>
+      <Drawer anchor="right" open={!!value} onClose={close} PaperProps={{ sx: { width: { xs: "100%", sm: 760, md: 900 }, p: { xs: 2, sm: 3 }, bgcolor: colors.bgSoft, borderLeft: `1px solid ${colors.panelBorder}`, overflowX: "hidden" } }}>
         <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 2 }}>
           <Box sx={{ minWidth: 0 }}>
             <Typography sx={{ fontSize: 11, color: colors.accent, fontWeight: 800, letterSpacing: "0.04em" }}>Entity 360 · {type}</Typography>
@@ -167,7 +223,18 @@ export function EntityProvider({ children }) {
           <IconButton size="small" onClick={close} sx={{ border: `1px solid ${colors.panelBorder}`, bgcolor: colors.panel }}><CloseIcon fontSize="small" /></IconButton>
         </Stack>
 
-        {!data ? <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}><CircularProgress size={26} /></Box> : (<>
+        <Tabs
+          value={entityTab}
+          onChange={(_, tab) => setEntityTab(tab)}
+          aria-label="Entity context views"
+          sx={{ mb: 2, borderBottom: `1px solid ${colors.panelBorder}` }}
+        >
+          <Tab value="overview" label="Overview" />
+          <Tab value="timeline" label="Event Timeline" />
+        </Tabs>
+
+        {!data && entityTab === "overview" ? <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}><CircularProgress size={26} /></Box> : (<>
+          {data && <Box sx={{ display: entityTab === "overview" ? "block" : "none" }}>
           <Sec title="Risk score">
             <Bar value={data.risk} color={riskColor(data.risk)} />
             <Stack direction="row" gap={0.8} sx={{ mt: 1 }}>
@@ -265,6 +332,39 @@ export function EntityProvider({ children }) {
               </Stack>}
           </Sec>
 
+          {hostName && (
+            <Accordion
+              expanded={hostTelemetryOpen}
+              onChange={(_, expanded) => {
+                setHostTelemetryOpen(expanded);
+                if (expanded && !hostTelemetryLoaded) void loadHostTelemetry(hostName);
+              }}
+              disableGutters
+              sx={{ mb: 2, border: `1px solid ${colors.panelBorder}`, borderRadius: "10px !important", bgcolor: colors.panel, "&::before": { display: "none" } }}
+            >
+              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                <Typography sx={{ fontSize: 13, fontWeight: 700 }}>Host telemetry · {hostName}</Typography>
+              </AccordionSummary>
+              <AccordionDetails>
+                <Suspense fallback={<CircularProgress size={18} />}>
+                  <HostGraphsPanel
+                    data={hostGraphs.data}
+                    range={hostRange}
+                    loading={hostTelemetryLoading}
+                    error={hostGraphs.error}
+                    errorCode={hostGraphs.errorCode}
+                    source={hostGraphs.source}
+                    onRetry={() => void loadHostTelemetry(hostName)}
+                    onRangeChange={range => {
+                      setHostRange(range);
+                      void loadHostTelemetry(hostName, range);
+                    }}
+                  />
+                </Suspense>
+              </AccordionDetails>
+            </Accordion>
+          )}
+
           <Divider sx={{ my: 2 }} />
           <MuiAlert severity="info" sx={{ mb: 1.5 }}>
             Requests are checked by the backend. Real response actions require a second authorized approver; synthetic or dry-run requests are recorded without dispatch. Accepted means queued, not completed.
@@ -289,6 +389,18 @@ export function EntityProvider({ children }) {
                   <Typography sx={{ mt: 0.4, fontSize: 10.5, color: colors.textFaint, ...mono }}>Request {action.request_id}{action.expires_at ? ` · expires ${new Date(action.expires_at).toLocaleString()}` : ""}</Typography>
                 </Box>
               ))}</Stack>}
+          </Box>
+          </Box>}
+          <Box sx={{ display: entityTab === "timeline" ? "block" : "none" }}>
+            <EntityTimeline
+              entityType={timelineEntityType}
+              entityValue={value}
+              active={entityTab === "timeline"}
+              onOpenSearch={url => {
+                navigate(url);
+                close();
+              }}
+            />
           </Box>
         </>)}
       </Drawer>

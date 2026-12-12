@@ -1,25 +1,21 @@
-"""Bounded in-process state for sequence and first-seen correlation rules."""
-from bisect import bisect_right
-from collections import OrderedDict
-from dataclasses import dataclass
+"""Redis-backed state for sequence and first-seen correlation rules."""
 import math
+import uuid
+from dataclasses import dataclass
 from pathlib import Path
-import sys
-from threading import RLock
 from typing import Any
 
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
+from .redis_correlation_state import RedisCorrelationState
 from ..rules.sigma_loader import event_field_value, load_converted_rules
 
 _RULE_PATH = Path(__file__).resolve().parents[1] / "rules" / "correlation_rules.yml"
-_MAX_HOST_STATES = 5_000
 _MAX_EVENTS_PER_HOST = 100
-_MAX_FIRST_SEEN_KEYS = 50_000
-_MAX_EMITTED_SEQUENCES = 25_000
 _DEFAULT_MAX_LATENESS_SECONDS = 120
 _MAX_SEQUENCE_WINDOW_SECONDS = 86_400
+_FIRST_SEEN_TTL_SECONDS = 30 * 86_400
 
 
 class CorrelationRuleError(ValueError):
@@ -175,81 +171,27 @@ class CorrelationEngine:
         self,
         rules: list[dict[str, Any]] | None = None,
         *,
-        max_host_states: int = _MAX_HOST_STATES,
         max_events_per_host: int = _MAX_EVENTS_PER_HOST,
-        max_first_seen_keys: int = _MAX_FIRST_SEEN_KEYS,
         max_lateness_seconds: int = _DEFAULT_MAX_LATENESS_SECONDS,
-        max_emitted_sequences: int = _MAX_EMITTED_SEQUENCES,
+        redis_client: Any = None,
     ) -> None:
         self.rules = rules if rules is not None else load_correlation_rules()
-        self.max_host_states = max_host_states
         self.max_events_per_host = max_events_per_host
-        self.max_first_seen_keys = max_first_seen_keys
         self.max_lateness_seconds = max_lateness_seconds
-        self.max_emitted_sequences = max_emitted_sequences
-        self._observations: OrderedDict[tuple[str, bool], list[_Observation]] = OrderedDict()
-        self._watermarks: dict[tuple[str, bool], float] = {}
-        self._first_seen: OrderedDict[tuple[str, str, bool], float] = OrderedDict()
-        self._emitted_sequences: OrderedDict[tuple[Any, ...], None] = OrderedDict()
-        self._telemetry_last_seen: OrderedDict[str, float] = OrderedDict()
-        self._heartbeat_last_seen: OrderedDict[str, float] = OrderedDict()
-        self._silence_alerted: set[str] = set()
-        self._active_sequence_ids: tuple[int, ...] | None = None
-        self._sequence_number = 0
-        self._lock = RLock()
+        self.state = RedisCorrelationState(client=redis_client)
 
     def reset(self) -> None:
-        with self._lock:
-            self._observations.clear()
-            self._watermarks.clear()
-            self._first_seen.clear()
-            self._emitted_sequences.clear()
-            self._telemetry_last_seen.clear()
-            self._heartbeat_last_seen.clear()
-            self._silence_alerted.clear()
-            self._active_sequence_ids = None
-            self._sequence_number = 0
+        self.state.reset()
 
     def reset_sequences(self) -> None:
-        with self._lock:
-            self._observations.clear()
-            self._watermarks.clear()
-            self._emitted_sequences.clear()
-            self._telemetry_last_seen.clear()
-            self._heartbeat_last_seen.clear()
-            self._silence_alerted.clear()
-            self._active_sequence_ids = None
+        self.state.reset_sequences()
 
     def state_usage(self) -> dict[str, int]:
-        with self._lock:
-            observation_count = sum(len(items) for items in self._observations.values())
-            estimated_bytes = (
-                sys.getsizeof(self._observations)
-                + sys.getsizeof(self._watermarks)
-                + sys.getsizeof(self._first_seen)
-                + sys.getsizeof(self._emitted_sequences)
-                + sum(
-                    sys.getsizeof(key) + sys.getsizeof(items)
-                    + sum(sys.getsizeof(item) for item in items)
-                    for key, items in self._observations.items()
-                )
-                + sum(
-                    sys.getsizeof(key) + sys.getsizeof(value)
-                    for mapping in (self._watermarks, self._first_seen, self._emitted_sequences)
-                    for key, value in mapping.items()
-                )
-            )
-            return {
-                "host_states": len(self._observations),
-                "observations": observation_count,
-                "first_seen_keys": len(self._first_seen),
-                "emitted_sequences": len(self._emitted_sequences),
-                "max_host_states": self.max_host_states,
-                "max_events_per_host": self.max_events_per_host,
-                "max_first_seen_keys": self.max_first_seen_keys,
-                "max_emitted_sequences": self.max_emitted_sequences,
-                "shallow_estimate_bytes": estimated_bytes,
-            }
+        return {
+            **self.state.state_usage(),
+            "max_events_per_host": self.max_events_per_host,
+            "max_lateness_seconds": self.max_lateness_seconds,
+        }
 
     def observe_rule(
         self,
@@ -261,17 +203,18 @@ class CorrelationEngine:
         synthetic: bool,
         active_rule_ids: set[int] | None = None,
         window_overrides: dict[int, int] | None = None,
+        idempotency_token: str | None = None,
     ) -> list[CorrelationSignal]:
-        with self._lock:
-            return self._observe_rule(
-                rule_id,
-                hostname,
-                timestamp,
-                event,
-                synthetic=synthetic,
-                active_rule_ids=active_rule_ids,
-                window_overrides=window_overrides,
-            )
+        return self._observe_rule(
+            rule_id,
+            hostname,
+            timestamp,
+            event,
+            synthetic=synthetic,
+            active_rule_ids=active_rule_ids,
+            window_overrides=window_overrides,
+            idempotency_token=idempotency_token,
+        )
 
     def _observe_rule(
         self,
@@ -283,6 +226,7 @@ class CorrelationEngine:
         synthetic: bool,
         active_rule_ids: set[int] | None,
         window_overrides: dict[int, int] | None,
+        idempotency_token: str | None,
     ) -> list[CorrelationSignal]:
         if (
             not hostname
@@ -301,17 +245,12 @@ class CorrelationEngine:
             if rule["type"] == "sequence" and rule["id"] in active_ids
         ]
         active_sequence_ids = tuple(sorted(rule["id"] for rule in active_sequences))
-        if self._active_sequence_ids != active_sequence_ids:
-            self._observations.clear()
-            self._watermarks.clear()
-            self._emitted_sequences.clear()
-            self._active_sequence_ids = active_sequence_ids
-
-        key = (hostname.casefold(), synthetic)
+        key = (hostname.casefold(), synthetic, active_sequence_ids)
         signals = []
         sequence_source_ids = {
             stage for rule in active_sequences for stage in rule["stages"]
         }
+        event_token = idempotency_token or uuid.uuid4().hex
         effective_windows = window_overrides or {}
         for rule in active_sequences:
             window = effective_windows.get(rule["id"], rule["within_seconds"])
@@ -320,51 +259,56 @@ class CorrelationEngine:
                     f"rule {rule['id']}: tuned window_seconds must be in "
                     f"1..{_MAX_SEQUENCE_WINDOW_SECONDS}"
                 )
-        watermark = self._watermarks.get(key)
         if rule_id in sequence_source_ids:
-            if watermark is None or timestamp >= watermark - self.max_lateness_seconds:
-                self._sequence_number += 1
-                observation = _Observation(
-                    float(timestamp),
-                    self._sequence_number,
-                    int(rule_id),
-                    str(getattr(event, "event_id", "") or ""),
-                    _event_context(event),
-                )
-                history = self._observations.get(key)
-                if history is None:
-                    if len(self._observations) >= self.max_host_states:
-                        evicted, _ = self._observations.popitem(last=False)
-                        self._watermarks.pop(evicted, None)
-                    history = []
-                    self._observations[key] = history
-                else:
-                    self._observations.move_to_end(key)
-                insert_at = bisect_right(
-                    [(item.timestamp, item.sequence) for item in history],
-                    (observation.timestamp, observation.sequence),
-                )
-                history.insert(insert_at, observation)
-                new_watermark = max(
-                    timestamp, timestamp if watermark is None else watermark
-                )
-                self._watermarks[key] = new_watermark
-                max_window = max(
-                    effective_windows.get(rule["id"], rule["within_seconds"])
-                    for rule in active_sequences
-                )
-                cutoff = new_watermark - max_window - self.max_lateness_seconds
-                history[:] = [item for item in history if item.timestamp >= cutoff]
-                if len(history) > self.max_events_per_host:
-                    del history[: len(history) - self.max_events_per_host]
+            max_window = max(
+                effective_windows.get(rule["id"], rule["within_seconds"])
+                for rule in active_sequences
+            )
+            result = self.state.update_window(
+                "sequence",
+                key,
+                float(timestamp),
+                max_window,
+                f"{event_token}:source:{rule_id}",
+                {
+                    "rule_id": int(rule_id),
+                    "event_id": str(getattr(event, "event_id", "") or ""),
+                    "event_context": _event_context(event),
+                },
+                max_items=self.max_events_per_host,
+                max_lateness_seconds=self.max_lateness_seconds,
+                include_future=True,
+                assign_order=True,
+            )
+            if not result.late:
+                history = [
+                    _Observation(
+                        score,
+                        int(item["order"]),
+                        int(item["rule_id"]),
+                        str(item["event_id"]),
+                        str(item["event_context"]),
+                    )
+                    for score, item in result.entries
+                ]
                 signals.extend(
                     self._sequence_signals(
-                        key, history, active_ids, effective_windows
+                        key,
+                        history,
+                        active_ids,
+                        effective_windows,
+                        f"{event_token}:source:{rule_id}",
                     )
                 )
         signals.extend(
             self._first_seen_signals(
-                rule_id, hostname, timestamp, event, synthetic, active_ids
+                rule_id,
+                hostname,
+                timestamp,
+                event,
+                synthetic,
+                active_ids,
+                event_token,
             )
         )
         return signals
@@ -375,6 +319,7 @@ class CorrelationEngine:
         history: list[_Observation],
         active_rule_ids: set[int],
         window_overrides: dict[int, int],
+        idempotency_token: str,
     ) -> list[CorrelationSignal]:
         signals = []
         for rule in self.rules:
@@ -406,10 +351,11 @@ class CorrelationEngine:
                     key,
                     tuple((item.rule_id, item.timestamp, item.event_id) for item in matched),
                 )
-                if signature not in self._emitted_sequences:
-                    self._emitted_sequences[signature] = None
-                    while len(self._emitted_sequences) > self.max_emitted_sequences:
-                        self._emitted_sequences.popitem(last=False)
+                if self.state.claim_sequence_signal(
+                    signature,
+                    idempotency_token,
+                    ttl_seconds=window_seconds + self.max_lateness_seconds,
+                ):
                     signals.append(
                         CorrelationSignal(
                             rule_id=rule["id"],
@@ -443,6 +389,7 @@ class CorrelationEngine:
         event: Any,
         synthetic: bool,
         active_rule_ids: set[int],
+        idempotency_token: str,
     ) -> list[CorrelationSignal]:
         signals = []
         for rule in self.rules:
@@ -455,14 +402,14 @@ class CorrelationEngine:
             value = event_field_value(event, rule["field"])
             if value in (None, ""):
                 continue
-            key = (hostname.casefold(), str(value).casefold(), synthetic)
-            previous = self._first_seen.get(key)
-            if previous is not None and timestamp >= previous:
-                self._first_seen.move_to_end(key)
+            is_first = self.state.first_seen(
+                (hostname.casefold(), str(value).casefold(), synthetic, rule["id"]),
+                float(timestamp),
+                f"{idempotency_token}:first-seen:{rule['id']}",
+                ttl_seconds=_FIRST_SEEN_TTL_SECONDS,
+            )
+            if not is_first:
                 continue
-            if previous is None and len(self._first_seen) >= self.max_first_seen_keys:
-                self._first_seen.popitem(last=False)
-            self._first_seen[key] = float(timestamp)
             signals.append(
                 CorrelationSignal(
                     rule_id=rule["id"],
@@ -483,13 +430,9 @@ class CorrelationEngine:
         key = hostname.strip().casefold()
         if not key:
             return
-        with self._lock:
-            if key not in self._telemetry_last_seen and len(self._telemetry_last_seen) >= self.max_host_states:
-                evicted, _ = self._telemetry_last_seen.popitem(last=False)
-                self._silence_alerted.discard(evicted)
-            self._telemetry_last_seen[key] = float(timestamp)
-            self._telemetry_last_seen.move_to_end(key)
-            self._silence_alerted.discard(key)
+        rule = load_converted_rules()["heartbeat"]
+        ttl = int(rule["silence_threshold"] + rule["heartbeat_max_age"])
+        self.state.record_telemetry(key, float(timestamp), ttl_seconds=max(1, ttl))
 
     def check_heartbeat(
         self,
@@ -514,33 +457,29 @@ class CorrelationEngine:
             if heartbeat_max_age is None
             else heartbeat_max_age
         )
-        with self._lock:
-            if key not in self._heartbeat_last_seen and len(self._heartbeat_last_seen) >= self.max_host_states:
-                self._heartbeat_last_seen.popitem(last=False)
-            prev_hb = self._heartbeat_last_seen.get(key)
-            self._heartbeat_last_seen[key] = float(now_ts)
-            self._heartbeat_last_seen.move_to_end(key)
-            last_tel = self._telemetry_last_seen.get(key)
-            if last_tel is None or prev_hb is None:
-                return None
-            if (now_ts - prev_hb) > resolved_heartbeat_age:
-                return None
-            silence_seconds = now_ts - last_tel
-            if silence_seconds < resolved_silence or key in self._silence_alerted:
-                return None
-            self._silence_alerted.add(key)
-            return CorrelationSignal(
+        last_tel, prev_hb, should_alert = self.state.check_heartbeat(
+            key,
+            float(now_ts),
+            silence_threshold=resolved_silence,
+            heartbeat_max_age=resolved_heartbeat_age,
+        )
+        if last_tel is None or prev_hb is None:
+            return None
+        if (now_ts - prev_hb) > resolved_heartbeat_age or not should_alert:
+            return None
+        silence_seconds = now_ts - last_tel
+        return CorrelationSignal(
+            rule_id=rule["id"],
+            title=rule["title"],
+            level=rule["level"],
+            evidence=rule["evidence_template"].format(
                 rule_id=rule["id"],
-                title=rule["title"],
-                level=rule["level"],
-                evidence=rule["evidence_template"].format(
-                    rule_id=rule["id"],
-                    hostname=hostname,
-                    silence_seconds=int(silence_seconds),
-                    heartbeat_age=int(now_ts - prev_hb),
-                ),
-                mitre=rule["mitre"],
-            )
+                hostname=hostname,
+                silence_seconds=int(silence_seconds),
+                heartbeat_age=int(now_ts - prev_hb),
+            ),
+            mitre=rule["mitre"],
+        )
 
 
 correlation_engine = CorrelationEngine()

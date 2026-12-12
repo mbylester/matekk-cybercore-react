@@ -1,21 +1,27 @@
 """HTTP API endpoints."""
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
-from typing import Literal, Optional
+import logging
+import math
+import threading
+import unicodedata
+from typing import Any, Literal, Optional
 
 import time
 
-from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Request
+from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
+from sqlalchemy.exc import DBAPIError
 
 from ...repositories import database, operations_repository, rule_repository
-from ...rules.rule import CORRELATION, PARENT_ROLLUPS, RULES
 from ...services.detection_engine import THREAT_INTEL_RULE, analyze, Batch
 from ...core.security import require_event_read_key, require_key
 from ...core.oidc import require_admin, require_analyst
 from ...ingestion.normalization import normalize_event
 from ...ingestion.records import event_records as _event_records
 from ...services.mitre_coverage import get_mitre_coverage
+from ...services import mitre_heatmap
 from ...services.detectability_test import run_synthetic_rule_check
 from ...services.pipeline_validation import run_pipeline_validation
 from ...services.correlation_engine import correlation_engine
@@ -27,7 +33,7 @@ from ...services.telemetry_correlation import (
     correlation_query,
     matching_process_guids,
 )
-from ...services.metrics import record_ingest
+from ...services.metrics import record_ingest, record_rejected_fluent_bit_events
 from ...rules.sigma_loader import normalized_field_name
 from .dashboard import router as dashboard_router
 from .attacker_detection import router as attacker_detection_router
@@ -35,12 +41,12 @@ from .soar import router as soar_router
 from .integrations import router as integrations_router
 from .operations import router as operations_router
 from .evidence import router as evidence_router
+from .reports import router as reports_router
 
 from ...queue.redis_stream import (
     EventQueue,
     REDIS_EVENT_QUEUE_ENABLED,
-    get_event_queue,
-    ping_redis,
+    get_event_queue_for_host,
 )
 
 router = APIRouter(prefix="/api")
@@ -50,29 +56,102 @@ router.include_router(soar_router)
 router.include_router(integrations_router)
 router.include_router(operations_router)
 router.include_router(evidence_router)
+router.include_router(reports_router)
 
-FLUENT_BIT_MAX_RECORDS = 5000
+FLUENT_BIT_MAX_RECORDS = 20000
 INGESTION_BATCH_SIZE = 500
-CUSTOM_CORRELATION_RULES = [
-    {
-        "id": rule["id"],
-        "desc": rule["title"],
-        "source": "correlation",
-        "platform": None,
-        "metadata": {
-            "description": rule["description"],
-            "mitre": rule["mitre"],
-            "status": "experimental",
-        },
-    }
-    for rule in correlation_engine.rules
-]
 QUEUE_FULL_THRESHOLD_MULTIPLIER = 4
+FLUENT_BIT_REJECTION_LOG_INTERVAL_SECONDS = 60
+_fluent_bit_rejection_log_lock = threading.Lock()
+_last_fluent_bit_rejection_log_at = 0.0
+logger = logging.getLogger(__name__)
+
+
+def _database_safe_json_value(value: Any) -> bool:
+    if isinstance(value, str):
+        try:
+            value.encode("utf-8", errors="strict")
+        except UnicodeEncodeError:
+            return False
+        return all(
+            unicodedata.category(character) not in {"Cc", "Cs"}
+            or character in "\t\n\r"
+            for character in value
+        )
+    if isinstance(value, dict):
+        return all(
+            isinstance(key, str)
+            and _database_safe_json_value(key)
+            and _database_safe_json_value(item)
+            for key, item in value.items()
+        )
+    if isinstance(value, list):
+        return all(_database_safe_json_value(item) for item in value)
+    if isinstance(value, float):
+        return math.isfinite(value)
+    return value is None or isinstance(value, (bool, int))
+
+
+def _record_fluent_bit_rejections(count: int) -> None:
+    global _last_fluent_bit_rejection_log_at
+    if count <= 0:
+        return
+    record_rejected_fluent_bit_events(count)
+    now = time.monotonic()
+    with _fluent_bit_rejection_log_lock:
+        if (
+            now - _last_fluent_bit_rejection_log_at
+            < FLUENT_BIT_REJECTION_LOG_INTERVAL_SECONDS
+        ):
+            return
+        _last_fluent_bit_rejection_log_at = now
+    logger.warning(
+        "Rejected %s Fluent Bit event record(s); raw record content omitted",
+        count,
+    )
+
+
+def _require_suppression_reader(
+    x_api_key: str = Header(default=""),
+    authorization: str = Header(default=""),
+):
+    if x_api_key:
+        require_key(x_api_key)
+        return {"sub": "api-key", "preferred_username": "API key"}
+    scheme, separator, token = authorization.partition(" ")
+    credentials = (
+        HTTPAuthorizationCredentials(scheme=scheme, credentials=token)
+        if separator and token
+        else None
+    )
+    return require_analyst(credentials)
+
+
+def _require_suppression_admin(
+    actor: dict = Depends(_require_suppression_reader),
+):
+    return require_admin(actor)
 
 
 def _event_queue_is_full(queue: EventQueue) -> bool:
-    queue.stream.safe_trim(maxlen=queue.maxlen)
+    memory = queue.client.info("memory")
+    used_memory = int(memory.get("used_memory", 0) or 0)
+    max_memory = int(memory.get("maxmemory", 0) or 0)
+    if max_memory and used_memory >= max_memory * 0.8:
+        return True
     return queue.length() >= queue.maxlen * QUEUE_FULL_THRESHOLD_MULTIPLIER
+
+
+def _ensure_event_queue_capacity(queue: EventQueue) -> None:
+    try:
+        is_full = _event_queue_is_full(queue)
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("Redis event-queue capacity check failed")
+        raise HTTPException(
+            status_code=503, detail="Redis queue is unavailable"
+        ) from exc
+    if is_full:
+        raise HTTPException(status_code=503, detail="Redis queue is full")
 
 
 @router.post("/events", dependencies=[Depends(require_key)])
@@ -84,18 +163,13 @@ def ingest(batch: Batch):
         record_ingest(len(batch.events))
         return {"received": len(batch.events), "alerts": alerts}
 
-    queue = get_event_queue()
-    if not ping_redis(queue.client):
-        raise HTTPException(status_code=503, detail="Redis queue is unavailable")
-    if _event_queue_is_full(queue):
-        raise HTTPException(status_code=503, detail="Redis queue is full")
+    queue = get_event_queue_for_host(batch.hostname)
+    _ensure_event_queue_capacity(queue)
 
     message_id = None
     last_error = None
     for _ in range(3):
         try:
-            if not ping_redis(queue.client):
-                continue
             message_id = queue.publish(
                 batch.model_dump(mode="json"),
                 agent_id=batch.agent_id,
@@ -117,80 +191,130 @@ def ingest(batch: Batch):
 
 @router.post("/events/fluent-bit", dependencies=[Depends(require_key)])
 def ingest_fluent_bit(
-    records: list[dict] = Body(max_length=FLUENT_BIT_MAX_RECORDS),
+    records: list[Any] = Body(max_length=FLUENT_BIT_MAX_RECORDS),
     agent_id: str = Header(...),
     hostname: str = Header(...),
 ):
     """Ingest events from Fluent Bit."""
-    events = []
-    for index, record in enumerate(records):
+    if (
+        len(agent_id) > 64
+        or len(hostname) > 128
+        or not _database_safe_json_value(agent_id)
+        or not _database_safe_json_value(hostname)
+    ):
+        raise HTTPException(status_code=422, detail="Invalid agent identity headers")
+
+    events: list[dict[str, Any]] = []
+    rejected = 0
+    for record in records:
+        if not isinstance(record, dict) or not _database_safe_json_value(record):
+            rejected += 1
+            continue
         fields = record.get("event", record)
         if not isinstance(fields, dict):
-            raise HTTPException(
-                status_code=422,
-                detail=f"record {index} must be a JSON object",
-            )
+            rejected += 1
+            continue
+        try:
+            normalized = normalize_event(fields, hostname=hostname, raw_event=record)
+            Batch(agent_id=agent_id, hostname=hostname, events=[normalized])
+        except (OverflowError, TypeError, ValueError, ValidationError):
+            rejected += 1
+            continue
+        events.append(normalized)
 
-        events.append(normalize_event(fields, hostname=hostname, raw_event=record))
+    _record_fluent_bit_rejections(rejected)
+    if rejected and not events:
+        record_ingest(0)
+        return {"received": 0, "accepted": 0, "rejected": rejected, "alerts": 0}
+    if not events:
+        return {"received": 0, "accepted": 0, "rejected": 0, "alerts": 0}
 
-    try:
-        batches = [
-            Batch(
-                agent_id=agent_id,
-                hostname=hostname,
-                events=events[index:index + INGESTION_BATCH_SIZE],
-            )
-            for index in range(0, len(events), INGESTION_BATCH_SIZE)
-        ]
-    except ValidationError as exc:
-        raise HTTPException(
-            status_code=422,
-            detail=exc.errors(include_input=False),
-        ) from exc
+    batches = [
+        Batch(
+            agent_id=agent_id,
+            hostname=hostname,
+            events=events[index:index + INGESTION_BATCH_SIZE],
+        )
+        for index in range(0, len(events), INGESTION_BATCH_SIZE)
+    ]
 
     if not REDIS_EVENT_QUEUE_ENABLED:
-        database.touch_agent(agent_id, hostname)
-        retained_records = [
+        records_to_save = [
             record
-            for b in batches
-            for record in _event_records(b)
+            for batch in batches
+            for record in _event_records(batch)
         ]
-        database.save_ingested_events(retained_records)
-        alerts = sum(
-            analyze(b, event)
-            for b in batches
-            for event in b.events
-        )
-        record_ingest(len(events))
-        return {"received": len(events), "alerts": alerts}
-
-    queue = get_event_queue()
-    if not ping_redis(queue.client):
-        raise HTTPException(status_code=503, detail="Redis queue is unavailable")
-    if _event_queue_is_full(queue):
-        raise HTTPException(status_code=503, detail="Redis queue is full")
-
-    message_id = None
-    last_error = None
-    for _ in range(3):
-        try:
-            if not ping_redis(queue.client):
-                continue
-            message_id = queue.publish(
-                {"agent_id": agent_id, "hostname": hostname, "events": events},
+        if records_to_save:
+            database.touch_agent(agent_id, hostname)
+        rejected_indices = database.save_ingested_events_partial(records_to_save)
+        rejected += len(rejected_indices)
+        rejected_index_set = set(rejected_indices)
+        accepted_events = [
+            event
+            for index, event in enumerate(events)
+            if index not in rejected_index_set
+        ]
+        alerts = 0
+        for index in range(0, len(accepted_events), INGESTION_BATCH_SIZE):
+            batch = Batch(
                 agent_id=agent_id,
                 hostname=hostname,
+                events=accepted_events[index:index + INGESTION_BATCH_SIZE],
             )
-            if message_id:
-                break
-        except Exception as exc:  # noqa: BLE001
-            last_error = exc
-            time.sleep(0.2)
-    if not message_id:
-        raise HTTPException(status_code=503, detail="Redis queue write failed") from last_error
+            alerts += sum(analyze(batch, event) for event in batch.events)
+        accepted = len(accepted_events)
+        _record_fluent_bit_rejections(len(rejected_indices))
+        record_ingest(accepted)
+        return {
+            "received": accepted,
+            "accepted": accepted,
+            "rejected": rejected,
+            "alerts": alerts,
+        }
 
-    record_ingest(len(events))
-    return {"received": len(events), "queued": True, "message_id": message_id}
+    queue = get_event_queue_for_host(hostname)
+    _ensure_event_queue_capacity(queue)
+
+    # Publish in bounded chunks instead of one giant stream entry. A single
+    # 5,000-event message produced multi-megabyte entries that made health
+    # checks and Redis memory usage balloon.
+    message_ids: list[str] = []
+    last_error = None
+    for index in range(0, len(events), INGESTION_BATCH_SIZE):
+        chunk = events[index:index + INGESTION_BATCH_SIZE]
+        message_id = None
+        for _ in range(3):
+            try:
+                message_id = queue.publish(
+                    {
+                        "agent_id": agent_id,
+                        "hostname": hostname,
+                        "events": chunk,
+                    },
+                    agent_id=agent_id,
+                    hostname=hostname,
+                )
+                if message_id:
+                    break
+            except Exception as exc:  # noqa: BLE001
+                last_error = exc
+                time.sleep(0.2)
+        if not message_id:
+            raise HTTPException(
+                status_code=503, detail="Redis queue write failed"
+            ) from last_error
+        message_ids.append(message_id)
+
+    accepted = len(events)
+    record_ingest(accepted)
+    return {
+        "received": accepted,
+        "accepted": accepted,
+        "rejected": rejected,
+        "queued": True,
+        "message_id": message_ids[0],
+        "message_ids": message_ids,
+    }
 
 
 class DetectionSuppressionRequest(BaseModel):
@@ -289,24 +413,40 @@ class DetectionRuleStateRequest(BaseModel):
         return value
 
 
-@router.get("/detection/rules/state", dependencies=[Depends(require_key)])
+@router.get("/detection/rules/state", dependencies=[Depends(_require_suppression_reader)])
 def list_detection_rule_state(environment: str | None = None):
     try:
         selected = rule_repository.normalize_environment(environment)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     states = rule_repository.get_states(selected)
-    rules = [*RULES, *PARENT_ROLLUPS, *CORRELATION.values(), *CUSTOM_CORRELATION_RULES, THREAT_INTEL_RULE]
+    rules = mitre_heatmap._all_rules()
     response = []
     for rule in rules:
+        rule_id = int(rule["id"])
+        custom_rule = next(
+            (item for item in correlation_engine.rules if int(item["id"]) == rule_id),
+            None,
+        )
+        if custom_rule is not None:
+            tuning_fields = {"allowlist"}
+            if custom_rule["type"] == "sequence":
+                tuning_fields.add("window_seconds")
+        elif rule_id == THREAT_INTEL_RULE["id"]:
+            tuning_fields = {"allowlist", "min_confidence"}
+        else:
+            tuning_fields = {"allowlist"}
+            if rule.get("aggregation") or rule.get("count") is not None:
+                tuning_fields.update({"threshold", "window_seconds"})
         lifecycle = rule_repository.lifecycle_state(rule["id"], selected)
         response.append({
-            "rule_id": rule["id"],
+            "rule_id": rule_id,
             "title": rule.get("desc") or rule.get("title"),
             "source": rule.get("source"),
             "platform": rule.get("platform"),
             **lifecycle,
             "tuning": states.get(str(rule["id"]), {}).get("tuning", {}),
+            "tuning_fields": sorted(tuning_fields),
             "environment": selected,
             "metadata": rule.get("metadata", {}),
         })
@@ -321,13 +461,7 @@ def update_detection_rule_state(
 ):
     rules = {
         int(rule["id"]): rule
-        for rule in [
-            *RULES,
-            *PARENT_ROLLUPS,
-            *CORRELATION.values(),
-            *CUSTOM_CORRELATION_RULES,
-            THREAT_INTEL_RULE,
-        ]
+        for rule in mitre_heatmap._all_rules()
     }
     if rule_id not in rules:
         raise HTTPException(status_code=404, detail="rule not found")
@@ -380,6 +514,7 @@ def update_detection_rule_state(
     saved = rule_repository.set_state(
         rule_id, environment, body.enabled, body.tuning, body.reason, actor
     )
+    mitre_heatmap.clear_matrix_cache()
     if any(
         rule["id"] == rule_id and rule["type"] == "sequence"
         for rule in correlation_engine.rules
@@ -398,13 +533,7 @@ def list_detection_rule_state_history(
 ):
     known_rule_ids = {
         int(rule["id"])
-        for rule in [
-            *RULES,
-            *PARENT_ROLLUPS,
-            *CORRELATION.values(),
-            *CUSTOM_CORRELATION_RULES,
-            THREAT_INTEL_RULE,
-        ]
+        for rule in mitre_heatmap._all_rules()
     }
     if rule_id not in known_rule_ids:
         raise HTTPException(status_code=404, detail="rule not found")
@@ -417,30 +546,39 @@ def list_detection_rule_state_history(
     )
 
 
-@router.get("/detection/suppressions", dependencies=[Depends(require_key)])
-def list_detection_suppressions():
+@router.get("/detection/suppressions")
+def list_detection_suppressions(_actor: dict = Depends(_require_suppression_reader)):
     return database.list_suppressions()
 
 
-@router.post("/detection/suppressions", dependencies=[Depends(require_key)], status_code=201)
-def create_detection_suppression(body: DetectionSuppressionRequest):
+@router.post("/detection/suppressions", status_code=201)
+def create_detection_suppression(
+    body: DetectionSuppressionRequest,
+    actor: dict = Depends(_require_suppression_admin),
+):
     record = database.create_suppression(
         body.rule_id,
         body.hostname,
         body.user_name,
         body.reason,
         body.expires_at.isoformat(),
+        actor=actor,
     )
+    mitre_heatmap.clear_matrix_cache()
     record["active"] = True
     record["revoked_at"] = None
     return record
 
 
-@router.delete("/detection/suppressions/{suppression_id}", dependencies=[Depends(require_key)])
-def revoke_detection_suppression(suppression_id: int):
-    record = database.revoke_suppression(suppression_id)
+@router.delete("/detection/suppressions/{suppression_id}")
+def revoke_detection_suppression(
+    suppression_id: int,
+    actor: dict = Depends(_require_suppression_admin),
+):
+    record = database.revoke_suppression(suppression_id, actor=actor)
     if record is None:
         raise HTTPException(status_code=404, detail="suppression not found")
+    mitre_heatmap.clear_matrix_cache()
     return record
 
 
@@ -626,7 +764,12 @@ def get_detection_alert(alert_id: str):
     alert = database.get_alert(alert_id)
     if alert is None:
         raise HTTPException(status_code=404, detail="Detection alert not found")
-    return alert
+    report = operations_repository.get_reported_tool_attributions([alert_id]).get(
+        str(alert_id)
+    )
+    if report is None:
+        return alert
+    return {**alert, "reportedToolAttribution": report}
 
 
 @router.get(
@@ -690,6 +833,150 @@ def detection_correlation_coverage():
 def detection_coverage():
     """Report rule-, test-, and collector-backed ATT&CK coverage."""
     return get_mitre_coverage(operations_repository.get_verified_techniques())
+
+
+def _mitre_actor_id(actor: dict) -> str:
+    return str(actor.get("sub") or actor.get("preferred_username") or "analyst")
+
+
+def _check_mitre_rate_limit(request: Request, actor: dict) -> None:
+    client_ip = request.client.host if request.client else "unknown"
+    retry_after = mitre_heatmap.mitre_rate_limiter.consume(
+        f"{_mitre_actor_id(actor)}:{client_ip}"
+    )
+    if retry_after:
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "code": "mitre_rate_limited",
+                "detail": "MITRE coverage request limit exceeded; retry shortly.",
+            },
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
+def _mitre_matrix_or_504(
+    actor_id: str,
+    environment: str,
+    sources: tuple[str, ...],
+    include_subtechniques: bool,
+) -> tuple[dict, dict]:
+    try:
+        return mitre_heatmap.get_matrix_snapshot(
+            actor_id=actor_id,
+            environment=environment,
+            sources=sources,
+            include_subtechniques=include_subtechniques,
+        )
+    except DBAPIError as exc:
+        if not mitre_heatmap.is_statement_timeout(exc):
+            raise
+        raise HTTPException(
+            status_code=504,
+            detail={
+                "code": "mitre_coverage_timeout",
+                "detail": "The MITRE coverage state query timed out.",
+            },
+        ) from exc
+
+
+def _mitre_query_filters(
+    sources: list[str] | None,
+    environment: str,
+) -> tuple[tuple[str, ...], str]:
+    try:
+        return (
+            mitre_heatmap.normalize_sources(sources),
+            mitre_heatmap.normalize_environment(environment),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/detection/mitre/matrix")
+def detection_mitre_matrix(
+    request: Request,
+    source: list[str] | None = Query(default=None),
+    environment: str = Query(default="dev"),
+    include_subtechniques: bool = True,
+    actor: dict = Depends(require_analyst),
+):
+    _check_mitre_rate_limit(request, actor)
+    sources, selected_environment = _mitre_query_filters(source, environment)
+    matrix, _inputs = _mitre_matrix_or_504(
+        _mitre_actor_id(actor),
+        selected_environment,
+        sources,
+        include_subtechniques,
+    )
+    return matrix
+
+
+@router.get("/detection/mitre/techniques/{technique_id}")
+def detection_mitre_technique(
+    technique_id: str,
+    request: Request,
+    source: list[str] | None = Query(default=None),
+    environment: str = Query(default="dev"),
+    include_subtechniques: bool = True,
+    actor: dict = Depends(require_analyst),
+):
+    _check_mitre_rate_limit(request, actor)
+    if not mitre_heatmap.is_valid_technique_id(technique_id):
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "invalid_technique_id",
+                "detail": "technique_id must use ATT&CK form T1234 or T1234.001.",
+            },
+        )
+    sources, selected_environment = _mitre_query_filters(source, environment)
+    matrix, inputs = _mitre_matrix_or_504(
+        _mitre_actor_id(actor),
+        selected_environment,
+        sources,
+        include_subtechniques,
+    )
+    detail = mitre_heatmap.get_technique(matrix, inputs, technique_id)
+    if detail is None:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "technique_not_found", "detail": "ATT&CK technique not found in the pinned snapshot."},
+        )
+    return detail
+
+
+@router.get("/detection/mitre/navigator")
+def detection_mitre_navigator(
+    request: Request,
+    source: list[str] | None = Query(default=None),
+    environment: str = Query(default="dev"),
+    include_subtechniques: bool = True,
+    state: str = Query(default="all"),
+    q: str = Query(default="", max_length=200),
+    actor: dict = Depends(require_analyst),
+):
+    _check_mitre_rate_limit(request, actor)
+    if state not in {"all", "covered", "partial", "none"}:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "invalid_coverage_state",
+                "detail": "state must be all, covered, partial, or none.",
+            },
+        )
+    sources, selected_environment = _mitre_query_filters(source, environment)
+    matrix, _inputs = _mitre_matrix_or_504(
+        _mitre_actor_id(actor),
+        selected_environment,
+        sources,
+        include_subtechniques,
+    )
+    return mitre_heatmap.build_navigator_layer(
+        matrix,
+        state_filter=state,
+        query=q,
+    )
 
 
 @router.post(

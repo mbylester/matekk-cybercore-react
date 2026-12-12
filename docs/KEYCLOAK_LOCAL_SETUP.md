@@ -75,9 +75,10 @@ configuration targets `localhost:8081` so the token issuer matches
 `OIDC_ISSUER_URL`, even when the app is opened at `127.0.0.1`. It can be
 overridden with `VITE_KEYCLOAK_URL`, `VITE_KEYCLOAK_REALM`, and
 `VITE_KEYCLOAK_CLIENT_ID` in the frontend environment. Demo authentication is
-opt-in with
-`VITE_AUTH_MODE=demo` and must only be used with a backend explicitly
-configured for demo authentication in an isolated local environment. The demo
+opt-in with `VITE_AUTH_MODE=demo` and must only be used with a backend
+explicitly configured with `DEMO_AUTH=true` in an isolated local environment.
+Backend demo authentication is disabled by default and cannot be enabled when
+`DETECTION_ENVIRONMENT=prod`. The demo
 identity is intentionally neutral by default; set
 `VITE_DEMO_USERNAME=demo-user` and `VITE_DEMO_ROLES=analyst,admin` (or
 matching backend `DEMO_AUTH_USERNAME` and `DEMO_AUTH_ROLES`) only when a local

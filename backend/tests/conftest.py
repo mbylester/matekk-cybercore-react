@@ -1,4 +1,24 @@
+import os
+import shutil
+import tempfile
+from pathlib import Path
+
 import pytest
+
+_test_database_dir: str | None = None
+_database_url = os.environ.get("DATABASE_URL", "").strip()
+if not _database_url:
+    _test_database_dir = tempfile.mkdtemp(prefix="cybercore-pytest-")
+    _database_url = f"sqlite:///{(Path(_test_database_dir) / 'test.sqlite').as_posix()}"
+    os.environ["DATABASE_URL"] = _database_url
+elif not _database_url.startswith("sqlite:") and os.environ.get(
+    "CYBERCORE_ALLOW_NON_SQLITE_TEST_DATABASE"
+) != "1":
+    raise RuntimeError(
+        "Backend tests refuse non-SQLite DATABASE_URL values by default. "
+        "Use an isolated SQLite URL, or explicitly set "
+        "CYBERCORE_ALLOW_NON_SQLITE_TEST_DATABASE=1 for a disposable database."
+    )
 
 try:  # fakeredis 2.40 inspects redis-py decorators via function closures, which
     # Python 3.14 no longer exposes for built-in method descriptors.
@@ -9,6 +29,9 @@ else:
     _fakeredis_setup._get_args_to_warn = lambda method: set()
     _fakeredis_setup._init_parameters.cache_clear()
 
+import fakeredis
+
+from app.services import redis_correlation_state
 from app.core.oidc import require_analyst
 from app.main import app
 from app.models.database_models import Base
@@ -17,7 +40,20 @@ from app.repositories.database import engine
 
 @pytest.fixture(autouse=True, scope="session")
 def setup_test_database():
-    Base.metadata.create_all(bind=engine)
+    try:
+        Base.metadata.create_all(bind=engine)
+        yield
+    finally:
+        if _test_database_dir is not None:
+            engine.dispose()
+            shutil.rmtree(_test_database_dir)
+
+
+@pytest.fixture(autouse=True)
+def correlation_redis(monkeypatch):
+    client = fakeredis.FakeRedis(decode_responses=True)
+    monkeypatch.setattr(redis_correlation_state, "get_redis_client", lambda: client)
+    return client
 
 
 @pytest.fixture(autouse=True)

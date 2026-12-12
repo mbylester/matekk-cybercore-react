@@ -15,6 +15,11 @@ import { colors } from "../theme.js";
 import { severityColor, statusColor } from "../lib/badges.js";
 import { api } from "../api/client.js";
 
+const externalToolUrl = (envName, fallback) => {
+  const value = import.meta.env[envName];
+  return typeof value === "string" && value.trim() ? value.trim().replace(/\/$/, "") : fallback;
+};
+
 export default function CaseDrawer({ caseId, open, onClose, onChanged }) {
   const [item, setItem] = useState(null);
   const [note, setNote] = useState("");
@@ -120,12 +125,34 @@ export default function CaseDrawer({ caseId, open, onClose, onChanged }) {
             </Typography>
           </Box>
 
-          <Stack direction="row" spacing={1} sx={{ mb: 3 }}>
+          <Stack direction="row" spacing={1} sx={{ mb: 1.5 }}>
             <Button variant="contained" size="small" onClick={() => handleStatus(item.status === "open" ? "closed" : "open")} disabled={busy}>
               {item.status === "open" ? "Close Case" : "Reopen Case"}
             </Button>
             <Button variant="outlined" size="small" sx={{ borderColor: colors.panelBorder, color: colors.textDim }} onClick={refresh}>
               Refresh
+            </Button>
+          </Stack>
+          <Stack direction="row" spacing={1} sx={{ mb: 3 }} flexWrap="wrap">
+            <Button
+              variant="outlined"
+              size="small"
+              sx={{ borderColor: colors.panelBorder, color: colors.textDim }}
+              href={`${externalToolUrl("VITE_GRAYLOG_URL", "http://localhost:9000")}/search?q=${encodeURIComponent(item.hostname ? `hostname:"${item.hostname}"` : "*")}&rangetype=relative&relative=86400`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Pivot to Graylog
+            </Button>
+            <Button
+              variant="outlined"
+              size="small"
+              sx={{ borderColor: colors.panelBorder, color: colors.textDim }}
+              href={`${externalToolUrl("VITE_VELOCIRAPTOR_URL", "https://localhost:8889")}/app/index.html#/${item.hostname ? `search/${encodeURIComponent(item.hostname)}` : "dashboard"}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Open Velociraptor
             </Button>
           </Stack>
 

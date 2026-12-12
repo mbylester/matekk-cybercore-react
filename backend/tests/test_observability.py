@@ -14,7 +14,7 @@ def test_metrics_endpoint_is_token_protected_for_non_loopback(monkeypatch):
     monkeypatch.setattr(main_module.database, "ping_database", lambda: True)
 
     client = TestClient(app)
-    assert client.get("/metrics").status_code == 404
+    assert client.get("/metrics").status_code == 401
 
     response = client.get(
         "/metrics",

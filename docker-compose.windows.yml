@@ -1,0 +1,8 @@
+services:
+  fluent-bit-linux:
+    volumes: !override
+      - ./collector/fluent-bit-linux-docker.yaml:/fluent-bit/etc/fluent-bit-linux-docker.yaml:ro
+      - ./collector/managed-linux:/fluent-bit/etc/managed-linux:ro
+      - ./collector/fluent-bit-delivery.yaml:/fluent-bit/etc/fluent-bit-delivery.yaml:ro
+      - ./collector/data:/collector/data:ro
+      - fluentbitstorage:/var/lib/fluent-bit

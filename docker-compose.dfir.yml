@@ -1,0 +1,19 @@
+services:
+  velociraptor:
+    image: wlambert/velociraptor
+    profiles: ["dfir"]
+    restart: unless-stopped
+    environment:
+      VELOX_USER: "${VELOX_USER:?Set VELOX_USER for Velociraptor}"
+      VELOX_PASSWORD: "${VELOX_PASSWORD:?Set VELOX_PASSWORD for Velociraptor}"
+      VELOX_ROLE: administrator
+      VELOX_SERVER_URL: "${VELOX_SERVER_URL:-https://192.168.4.1:8889/}"
+      VELOX_FRONTEND_HOSTNAME: "${VELOX_FRONTEND_HOSTNAME:-192.168.4.1}"
+    ports:
+      - "127.0.0.1:${VELOX_GUI_PORT:-8889}:8889"
+      - "${API_BIND_ADDRESS:-127.0.0.1}:${VELOX_FRONTEND_PORT:-8000}:8000"
+    volumes:
+      - velociratordata:/velociraptor
+
+volumes:
+  velociratordata:

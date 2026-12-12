@@ -1420,6 +1420,44 @@ events:
     destination_port: 0
     direction: SEND
     Message: Firewall connection with no destination port.
+  recon.5290.positive:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Security
+    EventID: '5145'
+    EventData:
+      ShareName: \\*\IPC$
+      RelativeTargetName: samr
+      IpAddress: 198.51.100.24
+    Message: Synthetic SAMR named-pipe access over IPC$ during SMB/RPC enumeration.
+  recon.5290.negative:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Security
+    EventID: '5145'
+    EventData:
+      ShareName: \\*\IPC$
+      RelativeTargetName: MsFteWds
+      IpAddress: 203.0.113.8
+    Message: Synthetic IPC$ access to a named pipe outside the enumeration set.
+  recon.5291.positive:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Security
+    EventID: '5140'
+    EventData:
+      ShareName: \\*\IPC$
+      IpAddress: 198.51.100.24
+    Message: Synthetic IPC$ share access during SMB share enumeration.
+  recon.5291.negative:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Security
+    EventID: '5140'
+    EventData:
+      ShareName: \\*\Public
+      IpAddress: 203.0.113.8
+    Message: Synthetic access to an ordinary file share.
   phase3.5009.positive:
     synthetic: true
     timestamp: 1800000000

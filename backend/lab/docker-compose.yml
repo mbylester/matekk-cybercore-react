@@ -3,8 +3,8 @@
 # Keycloak is available as the local OIDC provider. OpenSearch is available as
 # a local development service, but the application's search API still uses
 # PostgreSQL. SeaweedFS stores private evidence objects through its S3 API.
-# The sample credentials and unauthenticated Redis service are local-development
-# settings only; do not expose these services to an untrusted network.
+# Credentials are required from environment variables. Redis is unauthenticated
+# and must remain on the loopback-published local network.
 #
 # Usage:  docker compose up -d
 #
@@ -13,14 +13,14 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: matekk
-      POSTGRES_PASSWORD: matekk
+      POSTGRES_USER: "${LAB_POSTGRES_USER:?Set LAB_POSTGRES_USER}"
+      POSTGRES_PASSWORD: "${LAB_POSTGRES_PASSWORD:?Set LAB_POSTGRES_PASSWORD}"
       POSTGRES_DB: cybercore
     # Host port 5433 avoids colliding with an existing local PostgreSQL service.
     ports: ["127.0.0.1:5433:5432"]
     volumes: ["pgdata:/var/lib/postgresql/data"]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U matekk -d cybercore"]
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d cybercore"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -43,13 +43,13 @@ services:
     restart: unless-stopped
     command: ["start-dev", "--import-realm"]
     env_file:
-      - .env.keycloak
+      - ../../.env.keycloak
     environment:
       KC_HEALTH_ENABLED: "true"
     ports: ["127.0.0.1:8081:8080"]
     volumes:
       - keycloakdata:/opt/keycloak/data
-      - ./keycloak/realms:/opt/keycloak/data/import:ro
+      - ../../keycloak/realms:/opt/keycloak/data/import:ro
 
   opensearch:
     image: opensearchproject/opensearch:2.17.0
@@ -67,6 +67,21 @@ services:
       retries: 12
       start_period: 60s
 
+  evidence-s3-config-init:
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile
+    restart: "no"
+    environment:
+      EVIDENCE_S3_BUCKET: matekk-evidence
+      EVIDENCE_S3_ACCESS_KEY: "${EVIDENCE_S3_ACCESS_KEY:?Set EVIDENCE_S3_ACCESS_KEY}"
+      EVIDENCE_S3_SECRET_KEY: "${EVIDENCE_S3_SECRET_KEY:?Set EVIDENCE_S3_SECRET_KEY}"
+      EVIDENCE_S3_BOOTSTRAP_ACCESS_KEY: "${EVIDENCE_S3_BOOTSTRAP_ACCESS_KEY:?Set EVIDENCE_S3_BOOTSTRAP_ACCESS_KEY}"
+      EVIDENCE_S3_BOOTSTRAP_SECRET_KEY: "${EVIDENCE_S3_BOOTSTRAP_SECRET_KEY:?Set EVIDENCE_S3_BOOTSTRAP_SECRET_KEY}"
+    command: ["python", "scripts/generate_seaweedfs_s3_config.py"]
+    volumes:
+      - seaweedconfig:/config
+
   seaweedfs:
     image: chrislusf/seaweedfs:4.50@sha256:c2658820e763294a9e9de7b36c81e59b879e3459148351aee4e31a126ca64860
     restart: unless-stopped
@@ -80,7 +95,10 @@ services:
     ports: ["127.0.0.1:8333:8333"]
     volumes:
       - seaweeddata:/data
-      - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+      - seaweedconfig:/etc/seaweedfs:ro
+    depends_on:
+      evidence-s3-config-init:
+        condition: service_completed_successfully
 
   evidence-bucket-init:
     image: public.ecr.aws/aws-cli/aws-cli:2.27.49
@@ -88,8 +106,8 @@ services:
     depends_on:
       - seaweedfs
     environment:
-      AWS_ACCESS_KEY_ID: matekk-bootstrap
-      AWS_SECRET_ACCESS_KEY: matekk-bootstrap-local-only
+      AWS_ACCESS_KEY_ID: "${EVIDENCE_S3_BOOTSTRAP_ACCESS_KEY:?Set EVIDENCE_S3_BOOTSTRAP_ACCESS_KEY}"
+      AWS_SECRET_ACCESS_KEY: "${EVIDENCE_S3_BOOTSTRAP_SECRET_KEY:?Set EVIDENCE_S3_BOOTSTRAP_SECRET_KEY}"
       AWS_DEFAULT_REGION: us-east-1
       AWS_EC2_METADATA_DISABLED: "true"
       EVIDENCE_S3_BUCKET: matekk-evidence
@@ -104,12 +122,12 @@ services:
 
   migrate:
     build:
-      context: ./backend
+      context: ../../backend
       dockerfile: Dockerfile
     env_file:
-      - ./backend/.env
+      - ../../backend/.env
     environment:
-      DATABASE_URL: postgresql+psycopg://matekk:matekk@postgres:5432/cybercore
+      DATABASE_URL: "postgresql+psycopg://${LAB_POSTGRES_USER:?Set LAB_POSTGRES_USER}:${LAB_POSTGRES_PASSWORD:?Set LAB_POSTGRES_PASSWORD}@postgres:5432/cybercore"
     command: ["alembic", "-c", "alembic.ini", "upgrade", "heads"]
     depends_on:
       postgres:
@@ -118,23 +136,24 @@ services:
 
   api:
     build:
-      context: ./backend
+      context: ../../backend
       dockerfile: Dockerfile
       args:
         INSTALL_OBSERVABILITY: "${INSTALL_OBSERVABILITY:-false}"
     env_file:
-      - ./backend/.env
+      - ../../backend/.env
     environment:
-      DATABASE_URL: postgresql+psycopg://matekk:matekk@postgres:5432/cybercore
+      DATABASE_URL: "postgresql+psycopg://${LAB_POSTGRES_USER:?Set LAB_POSTGRES_USER}:${LAB_POSTGRES_PASSWORD:?Set LAB_POSTGRES_PASSWORD}@postgres:5432/cybercore"
+      SIEM_KEY: "${LAB_SIEM_KEY:?Set LAB_SIEM_KEY}"
       REDIS_URL: redis://redis:6379/0
       REDIS_EVENT_QUEUE_ENABLED: "true"
       EVIDENCE_S3_ENDPOINT_URL: http://seaweedfs:8333
       EVIDENCE_S3_REGION: us-east-1
       EVIDENCE_S3_BUCKET: matekk-evidence
-      EVIDENCE_S3_ACCESS_KEY: matekk
-      EVIDENCE_S3_SECRET_KEY: matekkcybercore
+      EVIDENCE_S3_ACCESS_KEY: "${EVIDENCE_S3_ACCESS_KEY:?Set EVIDENCE_S3_ACCESS_KEY}"
+      EVIDENCE_S3_SECRET_KEY: "${EVIDENCE_S3_SECRET_KEY:?Set EVIDENCE_S3_SECRET_KEY}"
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
-      METRICS_TOKEN: "${METRICS_TOKEN:-local-dev-metrics-token}"
+      METRICS_TOKEN: "${METRICS_TOKEN:?Set METRICS_TOKEN}"
     ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
     depends_on:
       postgres:
@@ -152,3 +171,4 @@ volumes:
   keycloakdata:
   osdata:
   seaweeddata:
+  seaweedconfig:

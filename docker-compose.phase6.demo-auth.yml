@@ -1,0 +1,5 @@
+services:
+  phase6-api:
+    environment:
+      DEMO_AUTH: "${DEMO_AUTH:-false}"
+      DEMO_AUTH_ROLES: "${DEMO_AUTH_ROLES:-}"

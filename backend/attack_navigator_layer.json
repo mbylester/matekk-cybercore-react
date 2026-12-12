@@ -1839,7 +1839,7 @@
       "techniqueID": "T1562.006",
       "score": 40,
       "color": "#f1c40f",
-      "comment": "Rules: 5773; tests: present; configured telemetry: present; not independently validated",
+      "comment": "Rules: 5773, 9215; tests: present; configured telemetry: present; not independently validated",
       "enabled": true
     },
     {
@@ -2336,7 +2336,7 @@
       "techniqueID": "T1087.002",
       "score": 40,
       "color": "#f1c40f",
-      "comment": "Rules: 5609; tests: present; configured telemetry: present; not independently validated",
+      "comment": "Rules: 5290, 5609; tests: present; configured telemetry: present; not independently validated",
       "enabled": true
     },
     {
@@ -2371,7 +2371,7 @@
       "techniqueID": "T1135",
       "score": 40,
       "color": "#f1c40f",
-      "comment": "Rules: 5878; tests: present; configured telemetry: present; not independently validated",
+      "comment": "Rules: 5290, 5291, 5878; tests: present; configured telemetry: present; not independently validated",
       "enabled": true
     },
     {

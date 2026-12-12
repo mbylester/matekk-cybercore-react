@@ -55,16 +55,18 @@ Never use a production API key in the lab.
 
 ## Start the Docker lab
 
-Use only a dedicated lab Docker context. Provide two local, lab-only
-alphanumeric values; do not reuse production credentials:
+Use only a dedicated lab Docker context. Copy `.env.example` to the ignored
+repository-root `.env` and set disposable URL-safe lab database credentials,
+evidence-store credentials, and metrics token. Do not reuse production
+credentials. The lab API key is supplied through its existing backend
+configuration:
 
 ```powershell
-$env:LAB_POSTGRES_PASSWORD = "replace-with-a-lab-only-alphanumeric-value"
-$env:LAB_SIEM_KEY = "replace-with-a-different-lab-only-key"
 docker compose -f backend/lab/docker-compose.yml up --build -d
 ```
 
-The password is interpolated into the PostgreSQL URL, so keep it alphanumeric.
+Database credentials are interpolated into a PostgreSQL URL, so keep them
+URL-safe (letters, digits, underscore, and hyphen).
 The first build may need approved package/image access; after images and Python
 dependencies are available, runtime containers have no external network route.
 The service network is marked `internal`, PostgreSQL has no published port,

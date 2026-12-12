@@ -20,6 +20,10 @@ API_LATENCY = Histogram(
 INGEST_EVENTS = Counter(
     "matekk_ingest_events_total", "Events accepted by the ingest API", ("outcome",)
 )
+FLUENT_BIT_REJECTED_EVENTS = Counter(
+    "matekk_fluent_bit_rejected_events_total",
+    "Fluent Bit event records rejected before or during persistence",
+)
 INGEST_DELAY = Histogram(
     "matekk_ingest_delay_seconds",
     "Delay between queue enqueue time and event processing",
@@ -63,6 +67,11 @@ def record_ingest(count: int, outcome: str = "success", delay: float | None = No
         INGEST_EVENTS.labels(outcome).inc(count)
     if delay is not None:
         INGEST_DELAY.observe(max(0.0, delay))
+
+
+def record_rejected_fluent_bit_events(count: int) -> None:
+    if count > 0:
+        FLUENT_BIT_REJECTED_EVENTS.inc(count)
 
 
 def record_ingest_delay(delay: float) -> None:

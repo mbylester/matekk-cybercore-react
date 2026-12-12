@@ -1,13 +1,16 @@
 title: Scanner user agent or sensitive web path
 id: 52010000-0000-4000-8000-000000000001
 rule_id: 5201
-description: Detects known vulnerability scanner user agents or requests to commonly exposed administrative and configuration paths in victim web access logs.
+description: Detects known vulnerability scanner/recon user agents or requests to commonly exposed administrative and configuration paths in victim web access logs. Combines MITRE T1595.002 with SigmaHQ web-scanner patterns and Wazuh web attack/recon rule families.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: medium
 references:
   - https://attack.mitre.org/techniques/T1595/002/
+  - https://attack.mitre.org/techniques/T1595/003/
+  - https://github.com/SigmaHQ/sigma/tree/master/rules/web
+  - https://documentation.wazuh.com/current/user-manual/ruleset/rules-classification.html
 falsepositives:
   - Authorized vulnerability management and web application testing.
 tags:
@@ -20,9 +23,9 @@ logsource:
   category: web_access
 detection:
   scanner:
-    UserAgent|re: '(?i)(nmap|masscan|nessus|acunetix|nikto|sqlmap|zgrab|openvas|burp|spiderfoot|ffuf|gobuster|feroxbuster|dirbuster|dirb|wfuzz|nuclei|wpscan|hydra|medusa|commix|skipfish|whatweb|arachni)'
+    UserAgent|re: '(?i)(nmap|masscan|nessus|acunetix|nikto|sqlmap|zgrab|openvas|burp|spiderfoot|ffuf|gobuster|feroxbuster|dirbuster|dirb|wfuzz|nuclei|wpscan|hydra|medusa|commix|skipfish|whatweb|arachni|amass|subfinder|httpx|katana|naabu|gospider|hakrawler|dirsearch|jaeles|xsstrike|dalfox)'
   probe:
-    URL|re: '(?i)(^|/)(robots\.txt|\.git|admin|wp-login\.php|\.env|server-status)(/|$|\?)'
+    URL|re: '(?i)(^|/)(robots\.txt|\.git|admin|wp-login\.php|\.env|server-status|\.DS_Store|\.svn|\.hg|config\.json|phpinfo\.php)(/|$|\?)'
   condition: scanner or probe
 mitre:
   id: T1595.002

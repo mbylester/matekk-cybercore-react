@@ -1,4 +1,5 @@
 import os
+import re
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -47,19 +48,31 @@ if DETECTION_ENVIRONMENT not in DETECTION_ENVIRONMENTS:
     raise ValueError(
         "DETECTION_ENVIRONMENT must be one of: dev, test, prod"
     )
+API_BIND_ADDRESS = os.getenv("API_BIND_ADDRESS", "127.0.0.1").strip()
 OIDC_ISSUER_URL = os.getenv("OIDC_ISSUER_URL", "").rstrip("/")
 OIDC_AUDIENCE = os.getenv("OIDC_AUDIENCE", "")
 OIDC_JWKS_URL = os.getenv("OIDC_JWKS_URL", "").strip().rstrip("/")
 KEYCLOAK_DIRECTORY_CLIENT_ID = os.getenv("KEYCLOAK_DIRECTORY_CLIENT_ID", "").strip()
 KEYCLOAK_DIRECTORY_CLIENT_SECRET = os.getenv("KEYCLOAK_DIRECTORY_CLIENT_SECRET", "").strip()
+KEYCLOAK_DIRECTORY_WRITE_CLIENT_ID = os.getenv(
+    "KEYCLOAK_DIRECTORY_WRITE_CLIENT_ID", ""
+).strip()
+KEYCLOAK_DIRECTORY_WRITE_CLIENT_SECRET = os.getenv(
+    "KEYCLOAK_DIRECTORY_WRITE_CLIENT_SECRET", ""
+).strip()
 KEYCLOAK_DIRECTORY_ADMIN_BASE_URL = os.getenv(
     "KEYCLOAK_DIRECTORY_ADMIN_BASE_URL", ""
 ).strip().rstrip("/")
 KEYCLOAK_DIRECTORY_REALM = os.getenv("KEYCLOAK_DIRECTORY_REALM", "").strip()
 KEYCLOAK_DIRECTORY_ROLE_NAMES = tuple(
     role.strip()
-    for role in os.getenv("KEYCLOAK_DIRECTORY_ROLE_NAMES", "analyst,admin").split(",")
+    for role in os.getenv(
+        "KEYCLOAK_DIRECTORY_ROLE_NAMES", "viewer,analyst,admin"
+    ).split(",")
     if role.strip()
+)
+KEYCLOAK_DIRECTORY_WRITES_ENABLED = _env_bool(
+    "KEYCLOAK_DIRECTORY_WRITES_ENABLED", False
 )
 KEYCLOAK_DIRECTORY_TEAM_GROUP_PREFIX = os.getenv(
     "KEYCLOAK_DIRECTORY_TEAM_GROUP_PREFIX", ""
@@ -69,7 +82,11 @@ CORS_ALLOW_ORIGINS = tuple(
     for origin in os.getenv("CORS_ALLOW_ORIGINS", "").split(",")
     if origin.strip()
 )
-DEMO_AUTH = _env_bool("DEMO_AUTH", not (OIDC_ISSUER_URL and OIDC_AUDIENCE))
+DEMO_AUTH = _env_bool("DEMO_AUTH", False)
+if DEMO_AUTH and DETECTION_ENVIRONMENT == "prod":
+    raise ValueError("DEMO_AUTH cannot be enabled when DETECTION_ENVIRONMENT=prod")
+if DEMO_AUTH and API_BIND_ADDRESS not in {"127.0.0.1", "localhost", "::1"}:
+    raise ValueError("DEMO_AUTH is only allowed on a loopback API bind address")
 DEMO_AUTH_USERNAME = os.getenv("DEMO_AUTH_USERNAME", "demo-user").strip() or "demo-user"
 DEMO_AUTH_ROLES = tuple(
     role.strip().lower()
@@ -96,6 +113,36 @@ SOAR_ENCRYPTION_KEY = os.getenv("SOAR_ENCRYPTION_KEY", "")
 SOAR_CALLBACK_SECRET = os.getenv("SOAR_CALLBACK_SECRET", "")
 DB_PATH = os.getenv("DB_PATH", str(BACKEND_ROOT / "cybercore.sqlite"))
 EVENT_RETENTION_DAYS = _env_int("EVENT_RETENTION_DAYS", 30)
+# Non-alert/benign ingested logs are purged quickly to limit storage growth.
+# Attack-related logs (same host/agent near a detection alert) are kept for
+# EVENT_RETENTION_DAYS.
+NON_ALERT_EVENT_RETENTION_MINUTES = _positive_int("NON_ALERT_EVENT_RETENTION_MINUTES", 10)
+HOST_GRAPH_CACHE_TTL_SECONDS = min(
+    _positive_int("HOST_GRAPH_CACHE_TTL_SECONDS", 30),
+    300,
+)
+MITRE_COVERAGE_CACHE_TTL_SECONDS = min(
+    _positive_int("MITRE_COVERAGE_CACHE_TTL_SECONDS", 15),
+    300,
+)
+HOST_PORT_SCAN_THRESHOLD = min(
+    _positive_int("HOST_PORT_SCAN_THRESHOLD", 20),
+    10_000,
+)
+_entity_raw_redaction_extra_keys = tuple(
+    value.strip().lower()
+    for value in os.getenv("ENTITY_RAW_REDACTION_EXTRA_KEYS", "").split(",")
+    if value.strip()
+)
+if len(_entity_raw_redaction_extra_keys) > 32 or any(
+    not re.fullmatch(r"[a-z0-9_-]{1,64}", key)
+    for key in _entity_raw_redaction_extra_keys
+):
+    raise ValueError(
+        "ENTITY_RAW_REDACTION_EXTRA_KEYS must contain at most 32 comma-separated "
+        "keys using letters, numbers, underscores, or hyphens"
+    )
+ENTITY_RAW_REDACTION_EXTRA_KEYS = _entity_raw_redaction_extra_keys
 CASE_SLA_TARGET_HOURS = {
     "critical": _positive_int("CASE_SLA_CRITICAL_HOURS", 1),
     "high": _positive_int("CASE_SLA_HIGH_HOURS", 4),
@@ -117,6 +164,17 @@ OCSF_DEVICE_TYPE_ID = _env_int("OCSF_DEVICE_TYPE_ID", 2)
 
 if OCSF_DEVICE_TYPE_ID not in range(1, 16):
     raise ValueError("OCSF_DEVICE_TYPE_ID must be a valid OCSF endpoint type ID (1-15)")
+
+REPORT_OUTPUT_DIR = os.getenv("REPORT_OUTPUT_DIR", "")
+REPORT_RETENTION_DAYS = _env_int("REPORT_RETENTION_DAYS", 30)
+REPORT_MAX_ROWS = _env_int("REPORT_MAX_ROWS", 10_000)
+REPORT_MAX_BYTES = _env_int("REPORT_MAX_BYTES", 25 * 1024 * 1024)
+REPORT_MAX_CONCURRENT_USER = _env_int("REPORT_MAX_CONCURRENT_USER", 3)
+REPORT_MAX_CONCURRENT_GLOBAL = _env_int("REPORT_MAX_CONCURRENT_GLOBAL", 10)
+REPORT_SCHEDULE_MAX_PER_USER = _env_int("REPORT_SCHEDULE_MAX_PER_USER", 10)
+AUDIT_ANALYST_FULL_READ = os.getenv("AUDIT_ANALYST_FULL_READ", "false").strip().lower() in {
+    "1", "true", "yes", "on"
+}
 
 EVIDENCE_S3_ENDPOINT_URL = os.getenv("EVIDENCE_S3_ENDPOINT_URL", "http://localhost:8333")
 EVIDENCE_S3_REGION = os.getenv("EVIDENCE_S3_REGION", "us-east-1")

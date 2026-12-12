@@ -289,7 +289,15 @@ def _normalized_record(
         "level": str(
             _first_value(rec.get("level"), rec.get("Level"), fields.get("Level")) or ""
         ),
-        "hostname": _first_value(hostname, rec.get("hostname"), rec.get("host")),
+        "hostname": _first_value(
+            hostname,
+            rec.get("hostname"),
+            rec.get("host"),
+            rec.get("Computer"),
+            rec.get("computer"),
+            fields.get("Computer"),
+            fields.get("computer"),
+        ),
         "host_ip": _first_value(
             rec.get("host_ip"), rec.get("hostIp"), rec.get("agent_ip"),
             rec.get("local_ip"), fields.get("HostIp"), fields.get("HostIP"),
@@ -368,6 +376,24 @@ def _normalized_record(
         "parser_version": NORMALIZER_VERSION,
         "raw_event": dict(raw_payload),
     }
+    provider = _first_value(
+        event_fields.get("provider"),
+        rec.get("Provider"),
+        rec.get("provider"),
+        fields.get("Provider"),
+        fields.get("provider"),
+    )
+    user_sid = _first_value(
+        event_fields.get("user_sid"),
+        rec.get("UserSid"),
+        rec.get("user_sid"),
+        fields.get("UserSid"),
+        fields.get("user_sid"),
+    )
+    if provider is not None:
+        normalized["provider"] = str(provider)
+    if user_sid is not None:
+        normalized["user_sid"] = str(user_sid)
     normalized.update(event_fields)
     dns = rec.get("dns")
     if isinstance(dns, dict) and str(dns.get("type") or "").casefold() == "response":
@@ -396,7 +422,14 @@ def normalize_event(
     fields that this version does not normalize.
     """
     raw_payload = raw_event if raw_event is not None else rec
-    event_id = _first_value(rec.get("EventID"), rec.get("event_id"))
+    supplied_fields = rec.get("fields")
+    supplied_fields = supplied_fields if isinstance(supplied_fields, dict) else {}
+    event_id = _first_value(
+        rec.get("EventID"),
+        rec.get("event_id"),
+        supplied_fields.get("EventID"),
+        supplied_fields.get("event_id"),
+    )
     if event_id is not None:
         event_id = str(event_id)
 
@@ -405,8 +438,15 @@ def normalize_event(
     event_data = _event_data_fields(
         _first_value(rec.get("EventData"), rec.get("event_data"))
     )
-    fields = _canonicalize_event_fields({**parsed_fields, **event_data})
-    channel = _first_value(rec.get("Channel"), rec.get("channel"))
+    fields = _canonicalize_event_fields(
+        {**supplied_fields, **parsed_fields, **event_data}
+    )
+    channel = _first_value(
+        rec.get("Channel"),
+        rec.get("channel"),
+        supplied_fields.get("Channel"),
+        supplied_fields.get("channel"),
+    )
     if event_id is not None:
         fields["EventID"] = event_id
     if channel:

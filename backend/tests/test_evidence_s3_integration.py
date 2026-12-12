@@ -17,20 +17,26 @@ from app.repositories import evidence_repository
 from app.services.evidence_storage import S3EvidenceStorage
 
 _ENDPOINT = os.getenv("EVIDENCE_S3_TEST_ENDPOINT_URL")
+_ACCESS_KEY = os.getenv("EVIDENCE_S3_ACCESS_KEY")
+_SECRET_KEY = os.getenv("EVIDENCE_S3_SECRET_KEY")
 pytestmark = pytest.mark.skipif(
-    not _ENDPOINT,
-    reason="Set EVIDENCE_S3_TEST_ENDPOINT_URL to run the S3-compatible storage integration test",
+    not all((_ENDPOINT, _ACCESS_KEY, _SECRET_KEY)),
+    reason="Set the S3 test endpoint and evidence credentials to run this integration test",
 )
 
 
-def test_s3_upload_and_short_lived_presigned_download():
-    storage = S3EvidenceStorage(
+def _storage():
+    return S3EvidenceStorage(
         endpoint_url=_ENDPOINT or "",
         region=os.getenv("EVIDENCE_S3_REGION", "us-east-1"),
         bucket=os.getenv("EVIDENCE_S3_BUCKET", "matekk-evidence"),
-        access_key=os.getenv("EVIDENCE_S3_ACCESS_KEY", "matekk"),
-        secret_key=os.getenv("EVIDENCE_S3_SECRET_KEY", "matekkcybercore"),
+        access_key=_ACCESS_KEY or "",
+        secret_key=_SECRET_KEY or "",
     )
+
+
+def test_s3_upload_and_short_lived_presigned_download():
+    storage = _storage()
     key = f"integration-tests/{uuid.uuid4().hex}"
     content = b"private S3 integration evidence\n"
     try:
@@ -57,13 +63,7 @@ def test_s3_upload_and_short_lived_presigned_download():
 
 
 def test_evidence_api_upload_and_download_against_s3(monkeypatch):
-    storage = S3EvidenceStorage(
-        endpoint_url=_ENDPOINT or "",
-        region=os.getenv("EVIDENCE_S3_REGION", "us-east-1"),
-        bucket=os.getenv("EVIDENCE_S3_BUCKET", "matekk-evidence"),
-        access_key=os.getenv("EVIDENCE_S3_ACCESS_KEY", "matekk"),
-        secret_key=os.getenv("EVIDENCE_S3_SECRET_KEY", "matekkcybercore"),
-    )
+    storage = _storage()
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},

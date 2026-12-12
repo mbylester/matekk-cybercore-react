@@ -1,4 +1,6 @@
+import gzip
 import importlib
+import logging
 from datetime import datetime, timezone
 
 import pytest
@@ -10,6 +12,11 @@ from app.ingestion.ocsf import to_ocsf, to_ocsf_file
 from app.models.detection import Batch
 from app.main import app
 from app.services import detection_engine
+from app.services.metrics import FLUENT_BIT_REJECTED_EVENTS
+from app.services.telemetry_correlation import (
+    CORRELATION_COVERAGE_ALERT_LIMIT,
+    CORRELATION_COVERAGE_EVENT_LIMIT,
+)
 
 routes = importlib.import_module("app.api.routes.router")
 main_module = importlib.import_module("app.main")
@@ -158,6 +165,32 @@ def test_web_alert_process_correlation_endpoint_joins_sysmon_process_guid(monkey
     assert observed["process"]["process_guids"] == [process_guid.strip("{}").casefold()]
 
 
+def test_detection_alert_detail_includes_reported_tool_attribution(monkeypatch):
+    alert = {"id": 501, "description": "Web scanner detected", "synthetic": False}
+    report = {
+        "reported_tool": "Nmap",
+        "source": "user_reported",
+        "confidence": "unverified",
+    }
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        oidc.require_analyst,
+        lambda: {"sub": "analyst", "realm_access": {"roles": ["analyst"]}},
+    )
+    monkeypatch.setattr(routes.database, "get_alert", lambda _alert_id: alert)
+    monkeypatch.setattr(
+        routes.operations_repository,
+        "get_reported_tool_attributions",
+        lambda _alert_ids: {"501": report},
+    )
+
+    response = client.get("/api/detection/alerts/501")
+
+    assert response.status_code == 200
+    assert response.json()["description"] == "Web scanner detected"
+    assert response.json()["reportedToolAttribution"] == report
+
+
 def test_correlation_coverage_returns_bounded_endpoint_summary(monkeypatch):
     observed = {}
 
@@ -197,8 +230,8 @@ def test_correlation_coverage_returns_bounded_endpoint_summary(monkeypatch):
     assert result["window_hours"] == 24
     assert result["endpoints"][0]["hostname"] == "LAB-01"
     assert result["endpoints"][0]["sysmon_network_events"] == 0
-    assert observed["event_query"]["limit"] == 2000
-    assert observed["alert_query"]["limit"] == 500
+    assert observed["event_query"]["limit"] == CORRELATION_COVERAGE_EVENT_LIMIT
+    assert observed["alert_query"]["limit"] == CORRELATION_COVERAGE_ALERT_LIMIT
     assert abs(
         (datetime.now(timezone.utc) - observed["event_query"]["start_time"]).total_seconds()
         - 24 * 60 * 60
@@ -390,8 +423,12 @@ def test_event_ingestion_accepts_detection_events(monkeypatch):
 
 
 def test_event_ingestion_enqueues_when_redis_queue_is_enabled(monkeypatch):
+    class ClientStub:
+        def info(self, *_args):
+            return {"used_memory": 0, "maxmemory": 0}
+
     class QueueStub:
-        client = object()
+        client = ClientStub()
         maxlen = 1000
 
         def __init__(self):
@@ -416,8 +453,7 @@ def test_event_ingestion_enqueues_when_redis_queue_is_enabled(monkeypatch):
     queue = QueueStub()
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
     monkeypatch.setattr(routes, "REDIS_EVENT_QUEUE_ENABLED", True)
-    monkeypatch.setattr(routes, "get_event_queue", lambda: queue)
-    monkeypatch.setattr(routes, "ping_redis", lambda _client: True)
+    monkeypatch.setattr(routes, "get_event_queue_for_host", lambda _hostname: queue)
 
     response = client.post(
         "/api/events",
@@ -443,17 +479,25 @@ def test_event_ingestion_enqueues_when_redis_queue_is_enabled(monkeypatch):
 
 
 def test_fluent_bit_ingestion_returns_unavailable_when_redis_is_down(monkeypatch):
+    class ClientStub:
+        def info(self, *_args):
+            return {"used_memory": 0, "maxmemory": 0}
+
     class QueueStub:
-        client = object()
+        client = ClientStub()
         maxlen = 1000
 
         def length(self):
             return 0
 
+        def publish(self, *_args, **_kwargs):
+            raise RuntimeError("Redis connection failed")
+
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
     monkeypatch.setattr(routes, "REDIS_EVENT_QUEUE_ENABLED", True)
-    monkeypatch.setattr(routes, "get_event_queue", lambda: QueueStub())
-    monkeypatch.setattr(routes, "ping_redis", lambda _client: False)
+    monkeypatch.setattr(
+        routes, "get_event_queue_for_host", lambda _hostname: QueueStub()
+    )
 
     response = client.post(
         "/api/events/fluent-bit",
@@ -466,12 +510,16 @@ def test_fluent_bit_ingestion_returns_unavailable_when_redis_is_down(monkeypatch
     )
 
     assert response.status_code == 503
-    assert response.json()["error"] == "Redis queue is unavailable"
+    assert response.json()["error"] == "Redis queue write failed"
 
 
 def test_fluent_bit_ingestion_enqueues_normalized_events(monkeypatch):
+    class ClientStub:
+        def info(self, *_args):
+            return {"used_memory": 0, "maxmemory": 0}
+
     class QueueStub:
-        client = object()
+        client = ClientStub()
         maxlen = 1000
 
         def __init__(self):
@@ -497,8 +545,7 @@ def test_fluent_bit_ingestion_enqueues_normalized_events(monkeypatch):
     ingested_counts = []
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
     monkeypatch.setattr(routes, "REDIS_EVENT_QUEUE_ENABLED", True)
-    monkeypatch.setattr(routes, "get_event_queue", lambda: queue)
-    monkeypatch.setattr(routes, "ping_redis", lambda _client: True)
+    monkeypatch.setattr(routes, "get_event_queue_for_host", lambda _hostname: queue)
     monkeypatch.setattr(routes, "record_ingest", ingested_counts.append)
 
     response = client.post(
@@ -521,24 +568,18 @@ def test_fluent_bit_ingestion_enqueues_normalized_events(monkeypatch):
     assert ingested_counts == [1]
 
 
-def test_fluent_bit_ingestion_trims_processed_history_before_capacity_check(monkeypatch):
+def test_fluent_bit_ingestion_applies_redis_memory_backpressure(monkeypatch):
+    class ClientStub:
+        def info(self, *_args):
+            return {"used_memory": 90, "maxmemory": 100}
+
     class QueueStub:
-        client = object()
+        client = ClientStub()
         maxlen = 1000
 
         def __init__(self):
-            self.current_length = 4000
-            self.trim_called = False
+            self.current_length = 0
             self.published = []
-            self.stream = self.StreamStub(self)
-
-        class StreamStub:
-            def __init__(self, queue):
-                self.queue = queue
-
-            def safe_trim(self, **_kwargs):
-                self.queue.trim_called = True
-                self.queue.current_length = 0
 
         def length(self):
             return self.current_length
@@ -550,8 +591,7 @@ def test_fluent_bit_ingestion_trims_processed_history_before_capacity_check(monk
     queue = QueueStub()
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
     monkeypatch.setattr(routes, "REDIS_EVENT_QUEUE_ENABLED", True)
-    monkeypatch.setattr(routes, "get_event_queue", lambda: queue)
-    monkeypatch.setattr(routes, "ping_redis", lambda _client: True)
+    monkeypatch.setattr(routes, "get_event_queue_for_host", lambda _hostname: queue)
 
     response = client.post(
         "/api/events/fluent-bit",
@@ -563,9 +603,9 @@ def test_fluent_bit_ingestion_trims_processed_history_before_capacity_check(monk
         json=[{"message": "queued after trim", "timestamp": 1_800_000_000}],
     )
 
-    assert response.status_code == 200
-    assert queue.trim_called
-    assert len(queue.published) == 1
+    assert response.status_code == 503
+    assert response.json()["error"] == "Redis queue is full"
+    assert queue.published == []
 
 
 def test_fluent_bit_ingestion_normalizes_all_event_types(monkeypatch):
@@ -641,7 +681,12 @@ def test_fluent_bit_ingestion_splits_large_chunks_into_bounded_batches(monkeypat
     )
 
     assert response.status_code == 200
-    assert response.json() == {"received": 501, "alerts": 0}
+    assert response.json() == {
+        "received": 501,
+        "accepted": 501,
+        "rejected": 0,
+        "alerts": 0,
+    }
     assert sorted(seen_batch_sizes.values()) == [1, 500]
     assert touched == [("fluent-agent", "fluent-host")]
 
@@ -708,7 +753,12 @@ def test_fluent_bit_ingestion_normalizes_sysmon_and_structured_records(monkeypat
     )
 
     assert response.status_code == 200
-    assert response.json() == {"received": 5, "alerts": 0}
+    assert response.json() == {
+        "received": 5,
+        "accepted": 5,
+        "rejected": 0,
+        "alerts": 0,
+    }
     assert [event.source for event in normalized] == [
         "process", "fim", "fim", "fim", "process",
     ]
@@ -801,6 +851,26 @@ def test_normalized_structured_events_can_be_normalized_again(source, record):
     assert second_pass["source"] == source
     assert second_pass["parser_name"] == f"fluentbit_{source}_jsonl"
     assert second_pass["log"] == record["log"]
+
+
+def test_normalize_windows_computer_provider_and_user_sid():
+    record = {
+        "EventID": 9001,
+        "Computer": "EVENT-COMPUTER",
+        "Provider": "Synthetic-Provider",
+        "UserSid": "S-1-5-21-1001",
+        "Message": "synthetic Windows event",
+    }
+
+    trusted = normalize_event(record, hostname="header-host")
+    fallback = normalize_event(record)
+
+    assert trusted["hostname"] == "header-host"
+    assert fallback["hostname"] == "EVENT-COMPUTER"
+    assert trusted["provider"] == "Synthetic-Provider"
+    assert trusted["user_sid"] == "S-1-5-21-1001"
+    assert trusted["raw_event"] == record
+    assert fallback["raw_event"] == record
 
 
 def test_normalize_rfc5424_syslog_event():
@@ -1161,7 +1231,8 @@ def test_ocsf_adapter_maps_fim_and_generic_log():
     assert generic["metadata"]["profiles"] == ["host"]
     assert generic["message"] == "Example Windows event"
     assert generic["severity_id"] == 3
-    assert generic["raw_data"] == '{"EventID":9001}'
+    assert "raw_data" not in generic
+    assert "raw_event" not in generic["unmapped"]
 
 
 def test_ocsf_uses_base_event_when_system_actor_is_unknown():
@@ -1206,8 +1277,10 @@ def test_fluent_bit_persists_normalized_and_ocsf_records(monkeypatch):
     )
 
     assert response.status_code == 200
-    assert retained[0]["normalized_event"]["raw_event"]["EventID"] == 9001
+    assert retained[0]["raw_event"]["EventID"] == 9001
+    assert "raw_event" not in retained[0]["normalized_event"]
     assert retained[0]["ocsf_event"]["class_uid"] == 0
+    assert "raw_data" not in retained[0]["ocsf_event"]
 
 
 def test_fluent_bit_ingests_new_source_parsers(monkeypatch):
@@ -1249,7 +1322,12 @@ def test_fluent_bit_ingests_new_source_parsers(monkeypatch):
     )
 
     assert response.status_code == 200
-    assert response.json() == {"received": 3, "alerts": 0}
+    assert response.json() == {
+        "received": 3,
+        "accepted": 3,
+        "rejected": 0,
+        "alerts": 0,
+    }
     assert [record["source_type"] for record in retained] == [
         "syslog", "firewall", "web_server",
     ]
@@ -1337,9 +1415,160 @@ def test_fluent_bit_ingestion_rejects_invalid_event(monkeypatch):
         json=[{"source": "unknown", "message": sensitive_event_text}],
     )
 
-    assert response.status_code == 422
+    assert response.status_code == 200
     assert sensitive_event_text not in response.text
-    assert len(response.content) < 4096
+    assert response.json()["accepted"] == 0
+    assert response.json()["rejected"] == 1
+
+
+def test_fluent_bit_ingestion_keeps_valid_records_and_counts_bad_records(
+    monkeypatch, caplog
+):
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    monkeypatch.setattr(routes.database, "touch_agent", lambda *_args: None)
+    monkeypatch.setattr(routes, "analyze", lambda *_args: 0)
+    monkeypatch.setattr(routes, "_last_fluent_bit_rejection_log_at", 0.0)
+    saved = []
+    monkeypatch.setattr(
+        routes.database,
+        "save_ingested_events",
+        lambda records: saved.extend(records),
+    )
+    before_rejected = FLUENT_BIT_REJECTED_EVENTS._value.get()
+
+    with caplog.at_level(logging.WARNING, logger="app.api.routes.router"):
+        response = client.post(
+            "/api/events/fluent-bit",
+            headers={
+                "X-API-Key": "test-api-key",
+                "agent-id": "fluent-agent",
+                "hostname": "fluent-host",
+            },
+            json=[
+                {"message": "valid synthetic record one"},
+                {"message": "UTF-16-shaped\u0000garbage"},
+                {"message": "valid synthetic record two"},
+            ],
+        )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "received": 2,
+        "accepted": 2,
+        "rejected": 1,
+        "alerts": 0,
+    }
+    assert [record["normalized_event"]["log"] for record in saved] == [
+        "valid synthetic record one",
+        "valid synthetic record two",
+    ]
+    assert FLUENT_BIT_REJECTED_EVENTS._value.get() == before_rejected + 1
+    assert "UTF-16-shaped" not in caplog.text
+    assert "raw record content omitted" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "bad_message",
+    [
+        "contains\u0000nul",
+        "contains\u0001control",
+        "contains\ud800surrogate",
+    ],
+)
+def test_fluent_bit_ingestion_rejects_database_unsafe_text_per_record(
+    monkeypatch, bad_message
+):
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    saved = []
+    monkeypatch.setattr(
+        routes.database,
+        "save_ingested_events",
+        lambda records: saved.extend(records),
+    )
+
+    headers = {
+        "X-API-Key": "test-api-key",
+        "agent-id": "fluent-agent",
+        "hostname": "fluent-host",
+    }
+    if "\ud800" in bad_message:
+        headers["Content-Type"] = "application/json"
+        body = b'[{"message":"contains' + b"\\ud800" + b'surrogate"}]'
+        response = client.post("/api/events/fluent-bit", headers=headers, content=body)
+    else:
+        response = client.post(
+            "/api/events/fluent-bit",
+            headers=headers,
+            json=[{"message": bad_message}],
+        )
+
+    assert response.status_code == 200
+    assert response.json()["accepted"] == 0
+    assert response.json()["rejected"] == 1
+    assert saved == []
+    assert bad_message not in response.text
+
+
+def test_fluent_bit_ingestion_accepts_gzip_request_body(monkeypatch):
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+
+    response = client.post(
+        "/api/events/fluent-bit",
+        headers={
+            "X-API-Key": "test-api-key",
+            "agent-id": "gzip-check",
+            "hostname": "gzip-check",
+            "Content-Encoding": "gzip",
+            "Content-Type": "application/json",
+        },
+        content=gzip.compress(b"[]"),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["accepted"] == 0
+
+
+def test_fluent_bit_rejection_warning_is_rate_limited(monkeypatch, caplog):
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    monkeypatch.setattr(routes, "_last_fluent_bit_rejection_log_at", 0.0)
+    monkeypatch.setattr(routes.database, "save_ingested_events", lambda _records: None)
+
+    with caplog.at_level(logging.WARNING, logger="app.api.routes.router"):
+        for marker in ("first private payload", "second private payload"):
+            client.post(
+                "/api/events/fluent-bit",
+                headers={
+                    "X-API-Key": "test-api-key",
+                    "agent-id": "fluent-agent",
+                    "hostname": "fluent-host",
+                },
+                json=[{"message": marker + "\u0000"}],
+            )
+
+    warnings = [
+        record for record in caplog.records
+        if record.name == "app.api.routes.router"
+        and "Rejected" in record.getMessage()
+    ]
+    assert len(warnings) == 1
+    assert "private payload" not in caplog.text
+
+
+def test_fluent_bit_ingestion_returns_client_error_for_unparseable_json(monkeypatch):
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+
+    response = client.post(
+        "/api/events/fluent-bit",
+        headers={
+            "X-API-Key": "test-api-key",
+            "agent-id": "fluent-agent",
+            "hostname": "fluent-host",
+            "Content-Type": "application/json",
+        },
+        content=b"not-json",
+    )
+
+    assert response.status_code in {400, 422}
 
 
 def test_detection_engine_matches_event_log(monkeypatch):

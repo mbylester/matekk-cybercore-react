@@ -141,7 +141,7 @@ investigation establishes that conclusion.
 
 | Change | Purpose |
 | --- | --- |
-| Sysmon now uses Fluent Bit's `winevtlog` input. | This input uses the modern Windows Event Log API. The older `winlog` input remains for `Application`, `Setup`, and `Windows PowerShell`. |
+| All Windows event inputs use Fluent Bit's `winevtlog` input. | This uses the modern Windows Event Log API. Every input sets `read_existing_events: false`, so a missing offset database starts from new records instead of replaying the whole event log (the legacy `winlog` input re-read history). |
 | Sysmon has its own `sysmon.sqlite` offset file. | Its read position is kept separate from the other Windows channels. |
 | Windows filter and delivery policy is shared. | `fluent-bit-windows-filters.yaml` owns common normalization/filtering and `fluent-bit-delivery.yaml` owns HTTP delivery, retries, and bounded storage. |
 | The primary Sysmon input is unfiltered; the lab input is allowlisted. | The primary profile retains all Sysmon channel records. The lab profile keeps IDs 1, 3, 6, 7, 8, 10, 11, 12, 13, 14, 22, and 25 and adds CodeIntegrity 3076/3077. |

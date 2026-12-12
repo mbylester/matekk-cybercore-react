@@ -1,3 +1,4 @@
+import os
 from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config
@@ -17,11 +18,14 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-if not DATABASE_URL:
-    raise RuntimeError("DATABASE_URL must be set in backend/.env before running migrations.")
+migration_url = os.getenv("MIGRATOR_DATABASE_URL") or DATABASE_URL
+if not migration_url:
+    raise RuntimeError(
+        "MIGRATOR_DATABASE_URL or DATABASE_URL must be set before running migrations."
+    )
 
 # ConfigParser treats percent signs as interpolation markers; escape encoded URL characters.
-config.set_main_option("sqlalchemy.url", DATABASE_URL.replace("%", "%%"))
+config.set_main_option("sqlalchemy.url", migration_url.replace("%", "%%"))
 target_metadata = Base.metadata
 
 # other values from the config, defined by the needs of env.py,

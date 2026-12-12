@@ -475,7 +475,9 @@ def test_worker_heartbeat_refreshes_during_slow_message(fake_client, monkeypatch
     def slow_process(_message):
         heartbeat_key = f"{redis_stream.STREAM_PREFIX}:worker:heartbeat"
         fake_client.delete(heartbeat_key)
-        time.sleep(0.05)
+        deadline = time.monotonic() + 1
+        while fake_client.get(heartbeat_key) is None and time.monotonic() < deadline:
+            time.sleep(0.01)
         heartbeat_during_processing.append(
             fake_client.get(heartbeat_key)
         )

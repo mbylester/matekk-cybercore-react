@@ -26,6 +26,7 @@ function getDiscoveryUrl() {
 
 const KEYCLOAK_INIT_RETRIES = 3;
 const KEYCLOAK_INIT_RETRY_DELAY_MS = 2000;
+const KEYCLOAK_INIT_TIMEOUT_MS = 30000;
 
 async function fetchKeycloakDiscovery(discoveryUrl) {
   let lastNetworkError;
@@ -91,12 +92,26 @@ export function initializeKeycloak() {
       const discoveryUrl = getDiscoveryUrl();
       await fetchKeycloakDiscovery(discoveryUrl);
 
-      return keycloak.init({
-        onLoad: "login-required",
-        pkceMethod: "S256",
-        checkLoginIframe: false,
-        redirectUri: window.location.origin
-      });
+      let timeoutId;
+      try {
+        return await Promise.race([
+          keycloak.init({
+            onLoad: "login-required",
+            pkceMethod: "S256",
+            checkLoginIframe: false,
+            redirectUri: window.location.origin
+          }),
+          new Promise((_, reject) => {
+            timeoutId = window.setTimeout(() => {
+              reject(new Error(
+                "Keycloak sign-in initialization timed out. Check that the local Keycloak service is healthy, then retry sign-in."
+              ));
+            }, KEYCLOAK_INIT_TIMEOUT_MS);
+          })
+        ]);
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
     })().catch((error) => {
       initialization = null;
       throw error;

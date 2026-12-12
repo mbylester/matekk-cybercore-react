@@ -42,7 +42,8 @@ export function AuthProvider({ children }) {
 
   if (error) {
     const identityProviderUnavailable = error.includes("Could not connect to Keycloak")
-      || error.includes("Keycloak returned HTTP");
+      || error.includes("Keycloak returned HTTP")
+      || error.includes("Keycloak sign-in initialization timed out");
     return (
       <Box sx={{ minHeight: "100vh", display: "grid", placeItems: "center", p: 2 }}>
         <Paper role="alert" sx={{ width: "100%", maxWidth: 560, p: { xs: 2.5, sm: 4 } }}>

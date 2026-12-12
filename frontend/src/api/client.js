@@ -236,7 +236,7 @@ export const api = {
     `/detection-agent/approvals/${encodeURIComponent(sourceIp)}/${encodeURIComponent(approvalId)}`,
     body
   ),
-  cases: () => get("/cases"),
+  cases: (options = {}) => get("/cases", options),
   case: (id) => get(`/cases/${id}`),
   updateCase: (id, data) => patch(`/cases/${id}`, data),
   updateCaseMitigationChecklist: (id, body) => put(`/cases/${encodeURIComponent(id)}/mitigation-checklist`, body),
@@ -278,12 +278,12 @@ export const api = {
 
 export const detectionAgentApi = {
   health: () => get("/health"),
-  readiness: async () => {
-    const response = await fetch(`${BASE}/ready`);
+  readiness: async (options = {}) => {
+    const response = await fetch(`${BASE}/ready`, options);
     const payload = await response.json();
     return { ...payload, httpStatus: response.status };
   },
-  agents: () => get("/detection/agents"),
+  agents: (options = {}) => get("/detection/agents", options),
   alerts: (filters = {}) => {
     const query = new URLSearchParams();
     const alertFilters = typeof filters === "boolean"

@@ -97,6 +97,8 @@ DEFAULT_MAXLEN = int(os.getenv("REDIS_STREAM_MAXLEN", "1000"))
 DEFAULT_BLOCK_MS = int(os.getenv("REDIS_BLOCK_MS", "1000"))
 DEFAULT_MAX_RETRIES = int(os.getenv("REDIS_MAX_RETRIES", "3"))
 DEFAULT_DLQ_SUFFIX = os.getenv("REDIS_DLQ_SUFFIX", ":dlq")
+WORKER_HEARTBEAT_INTERVAL_SECONDS = 15
+WORKER_HEARTBEAT_TTL_SECONDS = 60
 REDIS_EVENT_QUEUE_ENABLED = os.getenv(
     "REDIS_EVENT_QUEUE_ENABLED", "false"
 ).strip().lower() in {"1", "true", "yes", "on"}
@@ -1708,29 +1710,89 @@ def run_event_queue_worker(
     queue.ensure_group(grp, start_id="0")
     processed = 0
     heartbeat_key = f"{STREAM_PREFIX}:worker:heartbeat"
-    queue.client.set(heartbeat_key, datetime.now(timezone.utc).isoformat(), ex=60)
+    heartbeat_stop = threading.Event()
+
+    def refresh_heartbeat() -> None:
+        while not heartbeat_stop.wait(WORKER_HEARTBEAT_INTERVAL_SECONDS):
+            try:
+                queue.client.set(
+                    heartbeat_key,
+                    datetime.now(timezone.utc).isoformat(),
+                    ex=WORKER_HEARTBEAT_TTL_SECONDS,
+                )
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(
+                    "Event worker heartbeat refresh failed (%s)",
+                    type(exc).__name__,
+                )
+
+    queue.client.set(
+        heartbeat_key,
+        datetime.now(timezone.utc).isoformat(),
+        ex=WORKER_HEARTBEAT_TTL_SECONDS,
+    )
+    heartbeat_thread = threading.Thread(
+        target=refresh_heartbeat,
+        daemon=True,
+        name="matekk-event-queue-heartbeat",
+    )
+    heartbeat_thread.start()
     recovery_start_id = "0-0"
     min_idle_time = max(block_ms, 1000)
 
-    while True:
-        if stop_event is not None and getattr(stop_event, "is_set", lambda: False)():
-            break
-        if max_messages is not None and processed >= max_messages:
-            break
+    try:
+        while True:
+            if stop_event is not None and getattr(stop_event, "is_set", lambda: False)():
+                break
+            if max_messages is not None and processed >= max_messages:
+                break
 
-        # Recover stale pending messages before reading new ones.
-        try:
-            recovery_start_id, recovered = queue.recover_pending(
+            # Recover stale pending messages before reading new ones.
+            try:
+                recovery_start_id, recovered = queue.recover_pending(
+                    group=grp,
+                    consumer=cons,
+                    min_idle_time=min_idle_time,
+                    count=count,
+                    start_id=recovery_start_id,
+                )
+                for message in recovered:
+                    try:
+                        process_event_batch(message)
+                        queue.ack(grp, message.id)
+                        from app.services.metrics import record_job
+
+                        record_job("events", "success")
+                    except Exception as exc:  # noqa: BLE001
+                        from app.services.metrics import record_job
+
+                        record_job("events", "failure")
+                        queue.handle_failure(message, exc, group=grp, max_attempts=queue.max_retries)
+                    processed += 1
+                    if max_messages is not None and processed >= max_messages:
+                        break
+            except Exception:  # noqa: BLE001
+                pass
+
+            if max_messages is not None and processed >= max_messages:
+                break
+
+            messages = queue.consume(
                 group=grp,
                 consumer=cons,
-                min_idle_time=min_idle_time,
                 count=count,
-                start_id=recovery_start_id,
+                block_ms=block_ms,
             )
-            for message in recovered:
+            if not messages:
+                if max_messages is not None:
+                    break
+                continue
+
+            for message in messages:
                 try:
                     process_event_batch(message)
                     queue.ack(grp, message.id)
+                    processed += 1
                     from app.services.metrics import record_job
 
                     record_job("events", "success")
@@ -1738,50 +1800,15 @@ def run_event_queue_worker(
                     from app.services.metrics import record_job
 
                     record_job("events", "failure")
-                    queue.handle_failure(message, exc, group=grp, max_attempts=queue.max_retries)
-                processed += 1
+                    queue.handle_failure(
+                        message, exc, group=grp, max_attempts=queue.max_retries
+                    )
+                    processed += 1
                 if max_messages is not None and processed >= max_messages:
                     break
-        except Exception:  # noqa: BLE001
-            pass
-
-        if max_messages is not None and processed >= max_messages:
-            break
-
-        messages = queue.consume(
-            group=grp,
-            consumer=cons,
-            count=count,
-            block_ms=block_ms,
-        )
-        if not messages:
-            try:
-                queue.client.set(heartbeat_key, datetime.now(timezone.utc).isoformat(), ex=60)
-            except Exception:  # noqa: BLE001
-                pass
-            if max_messages is not None:
-                break
-            continue
-
-        for message in messages:
-            try:
-                process_event_batch(message)
-                queue.ack(grp, message.id)
-                queue.client.set(heartbeat_key, datetime.now(timezone.utc).isoformat(), ex=60)
-                processed += 1
-                from app.services.metrics import record_job
-
-                record_job("events", "success")
-            except Exception as exc:  # noqa: BLE001
-                from app.services.metrics import record_job
-
-                record_job("events", "failure")
-                queue.handle_failure(
-                    message, exc, group=grp, max_attempts=queue.max_retries
-                )
-                processed += 1
-            if max_messages is not None and processed >= max_messages:
-                break
+    finally:
+        heartbeat_stop.set()
+        heartbeat_thread.join(timeout=5)
 
     return processed
 

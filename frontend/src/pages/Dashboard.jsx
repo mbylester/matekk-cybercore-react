@@ -35,6 +35,8 @@ export default function Dashboard({ onOpenPalette }) {
   const [agents, setAgents] = useState([]);
   const [agentsSource, setAgentsSource] = useState("unavailable");
   const [alertsSource, setAlertsSource] = useState("unavailable");
+  const [alertsSlow, setAlertsSlow] = useState(false);
+  const [alertsError, setAlertsError] = useState("");
   const [casesSource, setCasesSource] = useState("unavailable");
   const [overviewSource, setOverviewSource] = useState("unavailable");
   const [fastApiConnected, setFastApiConnected] = useState(false);
@@ -42,21 +44,73 @@ export default function Dashboard({ onOpenPalette }) {
   const [coverage, setCoverage] = useState(null);
   const [operations, setOperations] = useState(null);
   const [operationsError, setOperationsError] = useState("");
+  const [operationsSlow, setOperationsSlow] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState(null);
   const refreshInFlight = useRef(false);
+  const alertsInFlight = useRef(false);
+  const operationsInFlight = useRef(false);
   const { settings } = useConsoleSettings();
+
+  async function refreshAlerts() {
+    if (alertsInFlight.current) return;
+    alertsInFlight.current = true;
+    let slowRequestTimer;
+    setAlertsSlow(false);
+    setAlertsError("");
+    try {
+      slowRequestTimer = window.setTimeout(() => {
+        setAlertsSlow(true);
+        setAlertsSource(previous => previous === "recorded" || previous === "stale" ? "stale" : previous);
+      }, 15000);
+      const result = await detectionAgentApi.alerts();
+      setAlerts(result.map(toDashboardAlert));
+      setAlertsSource("recorded");
+    } catch (error) {
+      setAlertsError(error instanceof Error ? error.message : "Alert data is unavailable.");
+      setAlertsSource(previous => previous === "recorded" || previous === "stale" ? "stale" : "unavailable");
+    } finally {
+      window.clearTimeout(slowRequestTimer);
+      setAlertsSlow(false);
+      alertsInFlight.current = false;
+    }
+  }
+
+  async function refreshOperations() {
+    if (operationsInFlight.current) return;
+    operationsInFlight.current = true;
+    let slowRequestTimer;
+    setOperationsError("");
+    setOperationsSlow(false);
+    try {
+      slowRequestTimer = window.setTimeout(() => {
+        setOperationsSlow(true);
+      }, 15000);
+      setOperations(await api.detectionOperations());
+    } catch (error) {
+      setOperationsError(error instanceof Error ? error.message : "Operational metrics unavailable.");
+    } finally {
+      window.clearTimeout(slowRequestTimer);
+      setOperationsSlow(false);
+      operationsInFlight.current = false;
+    }
+  }
 
   async function refreshDashboard() {
     if (refreshInFlight.current) return;
     refreshInFlight.current = true;
     setRefreshing(true);
+    void refreshAlerts();
+    void refreshOperations();
+    const controller = new AbortController();
+    const requestTimeout = window.setTimeout(() => controller.abort(), 15000);
     try {
+      const requestOptions = { signal: controller.signal };
       const results = await Promise.allSettled([
-        detectionAgentApi.readiness(), detectionAgentApi.agents(),
-        detectionAgentApi.alerts(), api.cases(), api.detectionOperations()
+        detectionAgentApi.readiness(requestOptions), detectionAgentApi.agents(requestOptions),
+        api.cases(requestOptions)
       ]);
-      const [health, agentResult, alertResult, caseResult, operationResult] = results;
+      const [health, agentResult, caseResult] = results;
       setServiceHealth(health.status === "fulfilled" ? health.value : null);
       setFastApiConnected(health.status === "fulfilled" && health.value.ready === true);
       if (agentResult.status === "fulfilled") {
@@ -65,26 +119,15 @@ export default function Dashboard({ onOpenPalette }) {
       } else {
         setAgentsSource(previous => previous === "recorded" || previous === "stale" ? "stale" : "unavailable");
       }
-      if (alertResult.status === "fulfilled") {
-        setAlerts(alertResult.value.map(toDashboardAlert));
-        setAlertsSource("recorded");
-      } else {
-        setAlertsSource(previous => previous === "recorded" || previous === "stale" ? "stale" : "unavailable");
-      }
       if (caseResult.status === "fulfilled") {
         setCases(caseResult.value);
         setCasesSource("recorded");
       } else {
         setCasesSource(previous => previous === "recorded" || previous === "stale" ? "stale" : "unavailable");
       }
-      if (operationResult.status === "fulfilled") {
-        setOperations(operationResult.value);
-        setOperationsError("");
-      } else {
-        setOperationsError(operationResult.reason instanceof Error ? operationResult.reason.message : "Operational metrics unavailable.");
-      }
       setUpdatedAt(new Date());
     } finally {
+      window.clearTimeout(requestTimeout);
       refreshInFlight.current = false;
       setRefreshing(false);
     }
@@ -174,6 +217,8 @@ export default function Dashboard({ onOpenPalette }) {
       <InlineAlert severity="info" sx={{ mb: 2.5 }}>
         Counts and charts use persisted, non-synthetic alerts returned by CyberCore; the volume chart is bounded to the newest 100 loaded alerts. Collector freshness is shown separately from stored records.
       </InlineAlert>
+      {alertsSlow && <InlineAlert severity="warning" sx={{ mb: 2.5 }}>Alert data is taking longer than usual; the rest of the dashboard has refreshed.</InlineAlert>}
+      {alertsError && <InlineAlert severity="warning" sx={{ mb: 2.5 }}>Alert data could not be refreshed; showing the last successful data where available. {alertsError}</InlineAlert>}
 
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} sm={6} md={3}>
@@ -192,7 +237,7 @@ export default function Dashboard({ onOpenPalette }) {
 
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12}>
-          <OperationsSummary data={operations} coverageTechniques={coverage?.techniques || []} error={operationsError} onRefresh={refreshDashboard} />
+          <OperationsSummary data={operations} coverageTechniques={coverage?.techniques || []} error={operationsError} loadingSlow={operationsSlow} onRefresh={refreshDashboard} />
         </Grid>
       </Grid>
 
@@ -330,14 +375,18 @@ function HealthRow({ label, ready, detail }) {
   );
 }
 
-function OperationsSummary({ data, coverageTechniques = [], error, onRefresh }) {
+function OperationsSummary({ data, coverageTechniques = [], error, loadingSlow = false, onRefresh }) {
   const [reviewNotes, setReviewNotes] = useState({});
   const [reviewingId, setReviewingId] = useState(null);
   const [reviewError, setReviewError] = useState("");
   if (!data) {
     return (
-      <InlineAlert severity={error ? "error" : "info"}>
-        {error ? `Detection operations metrics unavailable: ${error}` : "Loading detection operations metrics."}
+      <InlineAlert severity={error ? "error" : loadingSlow ? "warning" : "info"}>
+        {error
+          ? `Detection operations metrics unavailable: ${error}`
+          : loadingSlow
+            ? "Detection operations metrics are still loading; the rest of the dashboard has refreshed."
+            : "Loading detection operations metrics."}
       </InlineAlert>
     );
   }
@@ -374,6 +423,7 @@ function OperationsSummary({ data, coverageTechniques = [], error, onRefresh }) 
 
   return (
     <Panel source={error ? "stale" : "recorded"} title="Detection operations & quality" meta={`${data.window_days}-day window · generated ${new Date(data.generated_at).toLocaleTimeString()}`}>
+      {loadingSlow && <InlineAlert severity="info" sx={{ mb: 1.5 }}>Metrics are taking longer than usual; showing the last successful snapshot.</InlineAlert>}
       {error && <InlineAlert severity="warning" sx={{ mb: 1.5 }}>A refresh failed; showing the last successful operations snapshot. {error}</InlineAlert>}
       <Grid container spacing={1.5} sx={{ mb: 2 }}>
         <Grid item xs={6} md={2}>

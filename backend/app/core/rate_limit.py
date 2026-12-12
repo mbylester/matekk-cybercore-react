@@ -7,10 +7,13 @@ doubles on every repeated violation, up to a cap.
 """
 from __future__ import annotations
 
+import ipaddress
 import os
+import socket
 import threading
 import time
 from collections import deque
+from functools import lru_cache
 
 
 def _env_int(name: str, default: int) -> int:
@@ -28,6 +31,11 @@ AUTH_MAX_FAILURES = _env_int("AUTH_MAX_FAILURES", 10)
 AUTH_FAILURE_WINDOW_SECONDS = _env_int("AUTH_FAILURE_WINDOW_SECONDS", 60)
 AUTH_LOCKOUT_SECONDS = _env_int("AUTH_LOCKOUT_SECONDS", 60)
 AUTH_MAX_LOCKOUT_SECONDS = _env_int("AUTH_MAX_LOCKOUT_SECONDS", 900)
+AUTH_TRUSTED_PROXY_HOSTS = tuple(
+    host.strip()
+    for host in os.getenv("AUTH_TRUSTED_PROXY_HOSTS", "").split(",")
+    if host.strip()
+)
 _MAX_TRACKED_CLIENTS = 50_000
 
 
@@ -107,5 +115,28 @@ auth_rate_limiter = AuthRateLimiter()
 
 
 def client_identity(request) -> str:
-    """Use the direct peer address; X-Forwarded-For is attacker-controlled."""
-    return request.client.host if request.client else "unknown"
+    """Use proxy-supplied client IPs only when the immediate peer is trusted."""
+    peer = request.client.host if request.client else "unknown"
+    if peer not in _trusted_proxy_addresses():
+        return peer
+
+    forwarded = request.headers.get("x-real-ip", "")
+    try:
+        return str(ipaddress.ip_address(forwarded))
+    except ValueError:
+        return peer
+
+
+@lru_cache(maxsize=1)
+def _trusted_proxy_addresses() -> frozenset[str]:
+    addresses = set()
+    for host in AUTH_TRUSTED_PROXY_HOSTS:
+        try:
+            addresses.add(str(ipaddress.ip_address(host)))
+        except ValueError:
+            try:
+                results = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+            except OSError:
+                continue
+            addresses.update(result[4][0] for result in results)
+    return frozenset(addresses)

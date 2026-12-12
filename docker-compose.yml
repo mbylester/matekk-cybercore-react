@@ -127,6 +127,7 @@ services:
       DATABASE_URL: postgresql+psycopg://matekk:matekk@postgres:5432/cybercore
       REDIS_URL: redis://redis:6379/0
       REDIS_EVENT_QUEUE_ENABLED: "true"
+      AUTH_TRUSTED_PROXY_HOSTS: frontend
       OIDC_JWKS_URL: http://keycloak:8080/realms/cybercore/protocol/openid-connect/certs
       KEYCLOAK_DIRECTORY_ADMIN_BASE_URL: "${KEYCLOAK_DIRECTORY_ADMIN_BASE_URL:-http://keycloak:8080}"
       EVIDENCE_S3_ENDPOINT_URL: http://seaweedfs:8333

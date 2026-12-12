@@ -226,6 +226,58 @@ def test_run_event_queue_worker_processes_max_messages(fake_client, monkeypatch)
     assert queue.stream.pending_range("g", count=10) == []
 
 
+def test_worker_heartbeat_refreshes_while_processing(fake_client, monkeypatch):
+    import threading
+
+    import app.queue.redis_stream as redis_stream
+
+    monkeypatch.setattr(redis_stream, "WORKER_HEARTBEAT_INTERVAL_SECONDS", 0.01)
+    heartbeat_key = f"{redis_stream.STREAM_PREFIX}:worker:heartbeat"
+    heartbeat_writes = []
+    original_set = fake_client.set
+
+    def track_heartbeat(key, *args, **kwargs):
+        if key == heartbeat_key:
+            heartbeat_writes.append(True)
+        return original_set(key, *args, **kwargs)
+
+    monkeypatch.setattr(fake_client, "set", track_heartbeat)
+    processing_started = threading.Event()
+    finish_processing = threading.Event()
+    stop_worker = threading.Event()
+
+    def block_processing(_message):
+        processing_started.set()
+        assert finish_processing.wait(timeout=2)
+
+    monkeypatch.setattr(redis_stream, "process_event_batch", block_processing)
+    queue = EventQueue(client=fake_client, group="g", consumer="heartbeat-test")
+    queue.ensure_group("g")
+    queue.enqueue_batch("agent-1", "host-1", [{"source": "log", "log": "queued"}])
+    worker = threading.Thread(
+        target=run_event_queue_worker,
+        kwargs={
+            "client": fake_client,
+            "group": "g",
+            "consumer": "heartbeat-test",
+            "block_ms": 0,
+            "max_messages": 1,
+            "stop_event": stop_worker,
+        },
+    )
+
+    worker.start()
+    try:
+        assert processing_started.wait(timeout=2)
+        time.sleep(0.05)
+        assert len(heartbeat_writes) >= 2
+    finally:
+        finish_processing.set()
+        worker.join(timeout=2)
+
+    assert not worker.is_alive()
+
+
 def test_event_batch_processing_propagates_database_failure(fake_client, monkeypatch):
     import app.repositories.database as database
     from app.services import detection_engine

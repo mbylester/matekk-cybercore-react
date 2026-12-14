@@ -8,8 +8,8 @@ pipeline:
       format: json
       json_date_key: timestamp
       json_date_format: double
-      tls: ${SIEM_TLS}
-      tls.verify: ${SIEM_TLS_VERIFY}
+      tls: ${SIEM_TLS:-off}
+      tls.verify: ${SIEM_TLS_VERIFY:-on}
       workers: 2
       compress: gzip
       # Uvicorn closes idle keep-alive connections after 5 seconds by default.

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link as RouterLink, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import {
   Alert as InlineAlert,
   Box,
@@ -23,8 +23,6 @@ import {
 import DownloadIcon from "@mui/icons-material/FileDownloadOutlined";
 import RefreshIcon from "@mui/icons-material/RefreshOutlined";
 import SearchIcon from "@mui/icons-material/SearchOutlined";
-import BoltIcon from "@mui/icons-material/BoltOutlined";
-import RadarIcon from "@mui/icons-material/RadarOutlined";
 import Layout from "../components/Layout.jsx";
 import AlertsTable from "../components/AlertsTable.jsx";
 import AlertDetailDrawer from "../components/AlertDetailDrawer.jsx";
@@ -34,6 +32,7 @@ import { api, detectionAgentApi } from "../api/client.js";
 import { getIdentity } from "../auth/keycloak.js";
 import { useLiveConnection } from "../context/LiveContext.jsx";
 import { useToast } from "../context/Toast.jsx";
+import { useAlertsPageData } from "../hooks/useAlertsPageData.js";
 import { colors } from "../theme.js";
 import { groupDuplicateAlerts } from "../utils/selectors.js";
 import { getToolingStatus } from "../utils/toolAttribution.js";
@@ -74,15 +73,6 @@ function toGroupedAlert(group, alert = group.alert) {
   };
 }
 
-function QueueMetric({ label, value, color }) {
-  return (
-    <Paper sx={{ p: 1.6, borderRadius: "12px", background: colors.panel }}>
-      <Typography sx={{ fontSize: 11, color: colors.textFaint, fontWeight: 700 }}>{label}</Typography>
-      <Typography sx={{ mt: 0.4, fontSize: 24, color, fontWeight: 800 }}>{value}</Typography>
-    </Paper>
-  );
-}
-
 function sourceStatusLabel(status) {
   return ({
     healthy: "Receiving",
@@ -106,106 +96,6 @@ function sourceStatusColor(status) {
   if (status === "healthy") return "success";
   if (["delayed", "degraded", "stale", "silent"].includes(status)) return "warning";
   return "default";
-}
-
-function SignalOverview({ alerts, connected, updatedAt }) {
-  const now = Date.now();
-  const windowMs = 24 * 60 * 60 * 1000;
-  const recent = alerts.filter(alert => {
-    const time = new Date(alert.time).getTime();
-    return Number.isFinite(time) && time >= now - windowMs && time <= now + 60_000;
-  });
-  const buckets = Array.from({ length: 12 }, (_, index) => {
-    const start = now - windowMs + index * 2 * 60 * 60 * 1000;
-    const end = start + 2 * 60 * 60 * 1000;
-    return recent.filter(alert => {
-      const time = new Date(alert.time).getTime();
-      return time >= start && time < end;
-    }).length;
-  });
-  const maxBucket = Math.max(1, ...buckets);
-  const points = buckets.map((count, index) => {
-    const x = 8 + index * (284 / Math.max(1, buckets.length - 1));
-    const y = 76 - (count / maxBucket) * 58;
-    return `${x},${y}`;
-  }).join(" ");
-  const severe = recent.filter(alert => ["high", "critical"].includes(alert.severity)).length;
-  const mapped = recent.filter(alert => alert.mitreTechnique).length;
-  const hosts = new Set(recent.map(alert => alert.hostname).filter(Boolean)).size;
-  const latest = [...alerts].sort((a, b) => new Date(b.time) - new Date(a.time)).slice(0, 3);
-  const relativeUpdated = updatedAt ? `${Math.max(0, Math.floor((now - updatedAt) / 1000))}s ago` : "Waiting for first sync";
-
-  return (
-    <Paper sx={{
-      mb: 2, overflow: "hidden", position: "relative", borderRadius: "16px",
-      background: `radial-gradient(ellipse at 12% -25%, rgba(var(--accent-rgb),0.16), transparent 58%), linear-gradient(135deg, ${colors.panel}, var(--bg-soft))`,
-      "&::after": { content: '""', position: "absolute", inset: 0, pointerEvents: "none", opacity: 0.28,
-        backgroundImage: "linear-gradient(rgba(var(--accent-rgb),0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(var(--accent-rgb),0.035) 1px, transparent 1px)", backgroundSize: "28px 28px" }
-    }}>
-      <Box sx={{ position: "relative", zIndex: 1, p: { xs: 1.6, sm: 2.2 } }}>
-        <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} gap={1} sx={{ mb: 1.7 }}>
-          <Stack direction="row" gap={1.1} alignItems="center">
-            <Box sx={{ width: 38, height: 38, display: "grid", placeItems: "center", borderRadius: "11px", color: colors.accent, bgcolor: "rgba(var(--accent-rgb),0.1)", border: "1px solid rgba(var(--accent-rgb),0.25)" }}><RadarIcon /></Box>
-            <Box>
-              <Typography sx={{ color: colors.text, fontWeight: 800, fontSize: 15 }}>Live signal intelligence</Typography>
-              <Typography sx={{ color: colors.textFaint, fontSize: 11.5 }}>A rolling view of recorded alert activity · last 24 hours</Typography>
-            </Box>
-          </Stack>
-          <Stack direction="row" gap={0.8} alignItems="center" sx={{ color: connected ? colors.ok : colors.warn, fontSize: 11, fontWeight: 800, letterSpacing: 0.4 }}>
-            <Box sx={{ width: 7, height: 7, borderRadius: "50%", bgcolor: "currentColor", boxShadow: "0 0 12px currentColor", animation: connected ? "alert-pulse 1.8s ease-out infinite" : "none", "@keyframes alert-pulse": { "0%": { boxShadow: "0 0 0 0 rgba(52,211,153,.55)" }, "70%": { boxShadow: "0 0 0 7px rgba(52,211,153,0)" }, "100%": { boxShadow: "0 0 0 0 rgba(52,211,153,0)" } } }} />
-            {connected ? "CONNECTED" : "RECONNECTING"}<Typography component="span" sx={{ color: colors.textFaint, fontSize: 10.5, fontWeight: 500, ml: 0.4 }}>· sync {relativeUpdated} · refreshes every 5s</Typography>
-          </Stack>
-        </Stack>
-
-        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "1.45fr 1fr" }, gap: 1.4 }}>
-          <Box sx={{ minWidth: 0, p: 1.5, borderRadius: "12px", border: `1px solid ${colors.panelBorder}`, bgcolor: "rgba(3,10,22,0.46)" }}>
-            <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.6 }}>
-              <Stack direction="row" gap={0.7} alignItems="center"><BoltIcon sx={{ color: colors.accent, fontSize: 17 }} /><Typography sx={{ color: colors.text, fontSize: 12, fontWeight: 800 }}>Event activity</Typography></Stack>
-              <Typography sx={{ color: colors.textFaint, fontSize: 10 }}>2 hour intervals</Typography>
-            </Stack>
-            <Box sx={{ display: "flex", alignItems: "flex-end", gap: 1.4 }}>
-              <Box>
-                <Typography sx={{ color: colors.accent, fontSize: 29, fontWeight: 900, lineHeight: 1.1 }}>{recent.length}</Typography>
-                <Typography sx={{ color: colors.textFaint, fontSize: 10 }}>events recorded</Typography>
-              </Box>
-              <Box sx={{ flex: 1, minWidth: 0, height: 82 }}>
-                <svg viewBox="0 0 300 88" preserveAspectRatio="none" width="100%" height="100%" role="img" aria-label="Alert event volume over the last 24 hours">
-                  <defs><linearGradient id="alert-area" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="var(--accent)" stopOpacity=".32" /><stop offset="100%" stopColor="var(--accent)" stopOpacity="0" /></linearGradient></defs>
-                  {[25, 50, 75].map(y => <line key={y} x1="0" x2="300" y1={y} y2={y} stroke="rgba(var(--accent-rgb),.12)" strokeDasharray="3 5" />)}
-                  <polygon points={`8,84 ${points} 292,84`} fill="url(#alert-area)" />
-                  <polyline points={points} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-                  {buckets.map((count, index) => count > 0 && <circle key={index} cx={8 + index * (284 / Math.max(1, buckets.length - 1))} cy={76 - (count / maxBucket) * 58} r="3" fill="var(--accent)" stroke="var(--panel)" strokeWidth="2" />)}
-                </svg>
-              </Box>
-            </Box>
-            <Stack direction="row" gap={{ xs: 1, sm: 2.6 }} sx={{ mt: 1.2, pt: 1, borderTop: `1px solid ${colors.panelBorder}` }}>
-              {[{ label: "HIGH PRIORITY", value: severe, color: colors.crit }, { label: "MAPPED TO ATT&CK", value: mapped, color: colors.accent }, { label: "AFFECTED HOSTS", value: hosts, color: colors.warn }].map(item => (
-                <Box key={item.label}><Typography sx={{ color: colors.textFaint, fontSize: 9, fontWeight: 800, letterSpacing: 0.6 }}>{item.label}</Typography><Typography sx={{ color: item.color, fontSize: 16, fontWeight: 900 }}>{item.value}</Typography></Box>
-              ))}
-            </Stack>
-          </Box>
-
-          <Box sx={{ minWidth: 0, p: 1.5, borderRadius: "12px", border: `1px solid ${colors.panelBorder}`, bgcolor: "rgba(3,10,22,0.46)" }}>
-            <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.7 }}>
-              <Typography sx={{ color: colors.text, fontSize: 12, fontWeight: 800 }}>Latest detections</Typography>
-              <Typography sx={{ color: colors.textFaint, fontSize: 10 }}>from loaded events</Typography>
-            </Stack>
-            {latest.length ? latest.map((alert, index) => {
-              const severityColor = alert.severity === "critical" || alert.severity === "high" ? colors.crit : alert.severity === "medium" ? colors.warn : colors.accent;
-              return <Stack key={alert.id} direction="row" gap={1} alignItems="center" sx={{ py: 0.75, borderTop: index ? `1px solid ${colors.panelBorder}` : "none" }}>
-                <Box sx={{ width: 8, height: 8, flex: "0 0 auto", borderRadius: "50%", bgcolor: severityColor, boxShadow: `0 0 10px ${severityColor}` }} />
-                <Box sx={{ minWidth: 0, flex: 1 }}>
-                  <Typography noWrap sx={{ color: colors.text, fontSize: 11.5, fontWeight: 700 }}>{alert.title || "Detection rule match"}</Typography>
-                  <Typography noWrap sx={{ color: colors.textFaint, fontSize: 10 }}>{alert.hostname || "Unknown host"} · {alert.mitreTechnique || "ATT&CK unmapped"}{alert.synthetic ? " · TEST" : ""}</Typography>
-                </Box>
-                <Typography sx={{ color: severityColor, fontSize: 9, fontWeight: 900, textTransform: "uppercase" }}>{alert.severity}</Typography>
-              </Stack>;
-            }) : <Typography sx={{ color: colors.textFaint, fontSize: 11, py: 2 }}>No recorded detections in the current feed.</Typography>}
-          </Box>
-        </Box>
-      </Box>
-    </Paper>
-  );
 }
 
 function toAlert(detection) {
@@ -293,16 +183,9 @@ function toAlert(detection) {
 }
 
 export default function Alerts({ onOpenPalette }) {
-  const [alerts, setAlerts] = useState([]);
-  const [telemetryHealth, setTelemetryHealth] = useState(null);
-  const [telemetryHealthError, setTelemetryHealthError] = useState("");
-  const [correlationCoverage, setCorrelationCoverage] = useState(null);
-  const [correlationCoverageError, setCorrelationCoverageError] = useState("");
   const [selected, setSelected] = useState(null);
   const alertDetailLoad = useRef({ id: null, pending: false, failed: false });
   const [params, setParams] = useSearchParams();
-  const [loading, setLoading] = useState(true);
-  const [updatedAt, setUpdatedAt] = useState(null);
   const [savingStatus, setSavingStatus] = useState(false);
   const [savingCase, setSavingCase] = useState(false);
   const [creatingCase, setCreatingCase] = useState(false);
@@ -322,7 +205,7 @@ export default function Alerts({ onOpenPalette }) {
   const [savingFeedback, setSavingFeedback] = useState(false);
   const [toolAttributionError, setToolAttributionError] = useState("");
   const [savingToolAttribution, setSavingToolAttribution] = useState(false);
-  const [error, setError] = useState("");
+  const [statusError, setStatusError] = useState("");
   const [updatingError, setUpdatingError] = useState("");
   const identity = getIdentity();
   const [query, setQuery] = useState("");
@@ -343,26 +226,22 @@ export default function Alerts({ onOpenPalette }) {
   const includeSynthetic = params.get("synthetic") === "true";
   const { connected } = useLiveConnection();
   const toast = useToast();
-
-  const load = useCallback(async (showLoading = true) => {
-    if (showLoading) setLoading(true);
-    setError("");
-    try {
-      const detections = await detectionAgentApi.alerts(includeSynthetic);
-      setAlerts(detections.map(toAlert));
-      setUpdatedAt(Date.now());
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load detection alerts.");
-    } finally {
-      if (showLoading) setLoading(false);
-    }
-  }, [includeSynthetic]);
-
-  useEffect(() => {
-    load();
-    const interval = setInterval(() => load(false), 5000);
-    return () => clearInterval(interval);
-  }, [load]);
+  const {
+    alerts,
+    setAlerts,
+    loading,
+    loadingMore,
+    hasMoreBatches,
+    loadMoreBatch,
+    error: loadError,
+    updatedAt,
+    load,
+    telemetryHealth,
+    telemetryHealthError,
+    correlationCoverage,
+    correlationCoverageError,
+  } = useAlertsPageData(includeSynthetic, toAlert);
+  const error = statusError || loadError;
 
   useEffect(() => {
     const selectableIds = new Set(alerts.filter(alert => !alert.caseId).map(alert => alert.id));
@@ -387,7 +266,7 @@ export default function Alerts({ onOpenPalette }) {
       })
       .catch(err => {
         if (active) {
-          setError(err instanceof Error ? err.message : "Could not check simulation status.");
+          setStatusError(err instanceof Error ? err.message : "Could not check simulation status.");
         }
       });
     return () => { active = false; };
@@ -401,40 +280,6 @@ export default function Alerts({ onOpenPalette }) {
       .then(setAssignmentDirectory)
       .catch(err => setAssignmentDirectoryError(err instanceof Error ? err.message : "Could not load case assignees."))
       .finally(() => setAssignmentDirectoryLoading(false));
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    const refreshHealth = () => api.detectionSourceHealth()
-      .then(data => {
-        if (!active) return;
-        setTelemetryHealth(data || null);
-        setTelemetryHealthError("");
-      })
-      .catch(err => {
-        if (active) setTelemetryHealthError(err instanceof Error ? err.message : "Telemetry health is unavailable.");
-      });
-    refreshHealth();
-    const interval = window.setInterval(refreshHealth, 15000);
-    return () => { active = false; window.clearInterval(interval); };
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    const refreshCoverage = () => api.detectionCorrelationCoverage()
-      .then(data => {
-        if (!active) return;
-        setCorrelationCoverage(data || null);
-        setCorrelationCoverageError("");
-      })
-      .catch(err => {
-        if (active) {
-          setCorrelationCoverageError(err instanceof Error ? err.message : "Correlation coverage is unavailable.");
-        }
-      });
-    refreshCoverage();
-    const interval = window.setInterval(refreshCoverage, 60000);
-    return () => { active = false; window.clearInterval(interval); };
   }, []);
 
   useEffect(() => {
@@ -545,6 +390,22 @@ export default function Alerts({ onOpenPalette }) {
       .filter(alert => toolingFilter === "all" || getToolingStatus(alert) === toolingFilter),
     [matchingAlerts, toolingFilter]
   );
+
+  const ALERTS_PER_PAGE = 5;
+  const [visibleCount, setVisibleCount] = useState(ALERTS_PER_PAGE);
+  useEffect(() => { setVisibleCount(ALERTS_PER_PAGE); }, [query, severityFilter, statusFilter, sourceFilter, toolingFilter, fromDateFilter, toDateFilter, includeSynthetic]);
+  const pagedShown = useMemo(() => shown.slice(0, visibleCount), [shown, visibleCount]);
+  const canLoadMore = shown.length > visibleCount || hasMoreBatches;
+  const handleLoadMore = async () => {
+    if (shown.length > visibleCount) {
+      setVisibleCount((c) => c + ALERTS_PER_PAGE);
+      return;
+    }
+    if (hasMoreBatches) {
+      await loadMoreBatch();
+      setVisibleCount((c) => c + ALERTS_PER_PAGE);
+    }
+  };
 
   const alertGroups = useMemo(() => groupDuplicateAlerts(alerts), [alerts]);
   const toolingCounts = useMemo(() => {
@@ -847,192 +708,7 @@ export default function Alerts({ onOpenPalette }) {
       {error && <InlineAlert severity="error" sx={{ mb: 2 }}>{error}</InlineAlert>}
       {updatingError && <InlineAlert severity="error" onClose={() => setUpdatingError("")} sx={{ mb: 2 }}>{updatingError}</InlineAlert>}
 
-      <Paper sx={{ p: 1.4, mb: 2, borderRadius: "12px", background: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
-        <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} gap={1}>
-          <Box>
-            <Typography sx={{ fontSize: 12.5, fontWeight: 750 }}>Telemetry freshness</Typography>
-            <Typography sx={{ mt: 0.25, fontSize: 10.5, color: colors.textFaint }}>
-              Health is inferred from backend event receipt across source families, not a direct collector heartbeat.
-            </Typography>
-          </Box>
-          <Button component={RouterLink} to="/operations" size="small" variant="outlined">Source health details</Button>
-        </Stack>
-        {telemetryHealthError && <InlineAlert severity="warning" sx={{ mt: 1 }}>{telemetryHealthError}</InlineAlert>}
-        {telemetryHealth?.sources?.length > 0 ? (
-          <Stack direction="row" gap={0.7} flexWrap="wrap" sx={{ mt: 1.1 }}>
-            {telemetryHealth.sources.map(source => (
-              <Chip
-                key={source.source_id}
-                size="small"
-                color={sourceStatusColor(source.status)}
-                variant={source.status === "healthy" ? "outlined" : "filled"}
-                label={`${source.label} · ${sourceStatusLabel(source.status)} · ${sourceAge(source.last_seen_age_seconds)}`}
-              />
-            ))}
-          </Stack>
-        ) : !telemetryHealthError && <Typography sx={{ mt: 0.8, fontSize: 10.5, color: colors.textFaint }}>Checking recent event receipt…</Typography>}
-        {telemetryHealth && <>
-          <Typography sx={{ mt: 0.8, fontSize: 10, color: colors.textFaint }}>
-            Source-family status and hostname completeness are aggregate samples{telemetryHealth.generated_at ? ` · updated ${new Date(telemetryHealth.generated_at).toLocaleTimeString()}` : ""}. Missing IPs are reported as absent from the stored event; current source-health metrics do not prove an IP was dropped by a collector.
-          </Typography>
-          {telemetryHealth.note && <InlineAlert severity={telemetryHealth.sample_truncated ? "warning" : "info"} sx={{ mt: 1, py: 0, "& .MuiAlert-message": { fontSize: 10.5 } }}>
-            {telemetryHealth.note}
-          </InlineAlert>}
-        </>}
-      </Paper>
-
-      <Paper sx={{ p: 1.4, mb: 2, borderRadius: "12px", background: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
-        <Box sx={{ mb: 1 }}>
-          <Typography sx={{ fontSize: 12.5, fontWeight: 750 }}>Sysmon correlation coverage · last 24 hours</Typography>
-          <Typography sx={{ mt: 0.25, fontSize: 10.5, color: colors.textFaint }}>
-            Event ID 3 is network telemetry; Event ID 1 is process creation. Web-alert match rates use eligible non-synthetic alerts and require the same endpoint, client IP, and a ±30-second window. A match is correlation evidence, not proof of causation.
-          </Typography>
-        </Box>
-        {correlationCoverageError && <InlineAlert severity="warning" sx={{ mb: 1 }}>{correlationCoverageError}</InlineAlert>}
-        {!correlationCoverage && !correlationCoverageError && (
-          <Typography sx={{ fontSize: 10.5, color: colors.textFaint }}>Loading endpoint correlation coverage…</Typography>
-        )}
-        {correlationCoverage && (
-          <>
-            <Box sx={{ overflowX: "auto" }}>
-              <Box role="table" aria-label="Sysmon correlation coverage by endpoint" sx={{ minWidth: 650 }}>
-                <Box role="row" sx={{ display: "grid", gridTemplateColumns: "minmax(190px, 1.5fr) repeat(2, minmax(110px, 0.8fr)) minmax(220px, 1.4fr)", gap: 1, px: 0.8, pb: 0.7, borderBottom: `1px solid ${colors.panelBorder}` }}>
-                  {["Endpoint", "Sysmon Event ID 3", "Sysmon Event ID 1", "Web-alert correlation"].map(label => (
-                    <Typography role="columnheader" key={label} sx={{ fontSize: 9.5, color: colors.textFaint, fontWeight: 700 }}>{label}</Typography>
-                  ))}
-                </Box>
-                {correlationCoverage.endpoints?.map(endpoint => (
-                  <Box
-                    role="row"
-                    key={`${endpoint.agent_id}:${endpoint.hostname}`}
-                    sx={{ display: "grid", gridTemplateColumns: "minmax(190px, 1.5fr) repeat(2, minmax(110px, 0.8fr)) minmax(220px, 1.4fr)", gap: 1, alignItems: "center", px: 0.8, py: 0.85, borderBottom: `1px solid ${colors.panelBorder}` }}
-                  >
-                    <Box role="cell">
-                      <Stack direction="row" gap={0.6} alignItems="center" flexWrap="wrap">
-                        <Typography sx={{ fontSize: 10.5, fontWeight: 700 }}>{endpoint.hostname}</Typography>
-                        <Chip size="small" variant="outlined" color={endpoint.status === "active" ? "success" : "default"} label={endpoint.status} />
-                      </Stack>
-                      {endpoint.agent_id !== endpoint.hostname && (
-                        <Typography sx={{ mt: 0.2, fontSize: 9, color: colors.textFaint, overflowWrap: "anywhere" }}>{endpoint.agent_id}</Typography>
-                      )}
-                    </Box>
-                    <Box role="cell">
-                      <Chip size="small" variant={endpoint.sysmon_network_events ? "outlined" : "filled"} color={endpoint.sysmon_network_events ? "success" : "default"} label={`${endpoint.sysmon_network_events} observed`} />
-                    </Box>
-                    <Box role="cell">
-                      <Chip size="small" variant={endpoint.sysmon_process_events ? "outlined" : "filled"} color={endpoint.sysmon_process_events ? "success" : "default"} label={`${endpoint.sysmon_process_events} observed`} />
-                    </Box>
-                    <Box role="cell">
-                      <Typography sx={{ fontSize: 10.5, color: colors.textDim }}>
-                        {endpoint.eligible_web_alerts
-                          ? `${endpoint.correlated_web_alerts}/${endpoint.eligible_web_alerts} matched · ${endpoint.correlation_rate_percent}%`
-                          : "No eligible web alerts"}
-                      </Typography>
-                      <Typography sx={{ mt: 0.2, fontSize: 9.5, color: colors.textFaint }}>
-                        {endpoint.web_alerts} web alerts · {endpoint.process_correlated_web_alerts} joined to Event ID 1
-                      </Typography>
-                    </Box>
-                  </Box>
-                ))}
-                {!correlationCoverage.endpoints?.length && (
-                  <Typography sx={{ px: 0.8, py: 1, fontSize: 10.5, color: colors.textFaint }}>
-                    No registered endpoints or recent telemetry in this window.
-                  </Typography>
-                )}
-              </Box>
-            </Box>
-            <Typography sx={{ mt: 0.8, fontSize: 9.5, color: colors.textFaint }}>
-              Counts and rates are based on retained 24-hour samples{correlationCoverage.generated_at ? ` · updated ${new Date(correlationCoverage.generated_at).toLocaleTimeString()}` : ""}.
-            </Typography>
-            {correlationCoverage.sample?.truncated && (
-              <InlineAlert severity="warning" sx={{ mt: 0.8, py: 0, "& .MuiAlert-message": { fontSize: 10 } }}>
-                The 24-hour telemetry or alert sample reached its query limit; counts and correlation rates may be incomplete.
-              </InlineAlert>
-            )}
-          </>
-        )}
-      </Paper>
-
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(4, minmax(0, 1fr))" }, gap: 1.2, mb: 2 }}>
-        <QueueMetric label="Open alert groups" value={counts.open} color={colors.accent} />
-        <QueueMetric label="Open critical groups" value={counts.critical} color={colors.crit} />
-        <QueueMetric label="Investigating groups" value={counts.investigating} color={colors.warn} />
-        <QueueMetric label="Closed groups" value={counts.closed} color={colors.textDim} />
-      </Box>
-
-      <Paper sx={{ p: 1.3, mb: 2, borderRadius: "12px", background: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
-        <Stack direction={{ xs: "column", md: "row" }} gap={1} alignItems={{ md: "center" }} justifyContent="space-between">
-          <Box>
-            <Typography sx={{ fontSize: 11.5, fontWeight: 750 }}>Tooling attribution coverage</Typography>
-            <Typography sx={{ mt: 0.2, fontSize: 10, color: colors.textFaint }}>
-              Counts use the loaded alert groups. A client fingerprint is not a named attack tool.
-            </Typography>
-          </Box>
-          <Stack direction="row" gap={0.7} flexWrap="wrap">
-            <Chip
-              size="small"
-              clickable
-              color="warning"
-              variant={toolingFilter === "named" ? "filled" : "outlined"}
-              label={`Named tool · ${toolingCounts.named}`}
-              onClick={() => setFilter("tooling", toolingFilter === "named" ? "all" : "named")}
-            />
-            <Chip
-              size="small"
-              clickable
-              color="info"
-              variant={toolingFilter === "client" ? "filled" : "outlined"}
-              label={`Client only · ${toolingCounts.client}`}
-              onClick={() => setFilter("tooling", toolingFilter === "client" ? "all" : "client")}
-            />
-            <Chip
-              size="small"
-              clickable
-              variant={toolingFilter === "behavior" ? "filled" : "outlined"}
-              label={`Behavior only · ${toolingCounts.behavior}`}
-              onClick={() => setFilter("tooling", toolingFilter === "behavior" ? "all" : "behavior")}
-            />
-          </Stack>
-        </Stack>
-      </Paper>
-
-      <SignalOverview alerts={alerts} connected={connected} updatedAt={updatedAt} />
-
-      <Paper sx={{ p: 1.4, mb: 2, borderRadius: "12px", background: colors.panel, border: `1px solid ${colors.panelBorder}` }}>
-        <Stack direction={{ xs: "column", md: "row" }} justifyContent="space-between" alignItems={{ md: "center" }} gap={1} sx={{ mb: 1 }}>
-          <Box>
-            <Typography sx={{ fontSize: 12.5, fontWeight: 750 }}>Live attack attempts</Typography>
-            <Typography sx={{ mt: 0.25, fontSize: 10.5, color: colors.textFaint }}>
-              Detected attacks grouped by rule (how many times each attack was seen in the loaded window).
-            </Typography>
-          </Box>
-          <Typography sx={{ fontSize: 10.5, color: colors.textFaint }}>
-            {alerts.length} alert event(s) loaded
-          </Typography>
-        </Stack>
-        <Stack direction="row" gap={1} flexWrap="wrap">
-          {attackAttempts.length === 0 ? (
-            <Typography sx={{ fontSize: 11, color: colors.textFaint }}>No attacks detected in the current window.</Typography>
-          ) : attackAttempts.map((item) => (
-            <Box key={item.key} sx={{ px: 1.1, py: 0.9, borderRadius: "10px", border: `1px solid ${colors.panelBorder}`, background: colors.bg, minWidth: 220 }}>
-              <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
-                <Typography sx={{ fontSize: 11, fontWeight: 700, color: colors.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {item.title}
-                </Typography>
-                <Chip size="small" label={`${item.count}x`} color={item.severity === "critical" || item.severity === "high" ? "error" : "warning"} />
-              </Stack>
-              <Typography sx={{ mt: 0.35, fontSize: 10, color: colors.textFaint }}>
-                Rule {item.rule_id} · last {item.lastSeen ? new Date(item.lastSeen).toLocaleTimeString() : "—"}
-              </Typography>
-            </Box>
-          ))}
-        </Stack>
-      </Paper>
-
       <Paper sx={{ p: { xs: 1.5, sm: 2.2 }, borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
-        <InlineAlert severity="info" sx={{ mb: 1.5 }}>
-          These are rule matches, not confirmed attacks or every collected log. The attack type is derived from the rule and event evidence; verify it against the raw event before attributing an attack. The observed source IP is the address recorded by the sensor, not necessarily the attacker's device when NAT, VPNs, or proxies are involved. "Unknown source" means no source IP was recorded; it does not by itself mean the activity is malicious. Raw events remain available in Search (SIEM).
-        </InlineAlert>
         <Tabs
           value={sourceFilter}
           onChange={(_, value) => setFilter("source", value)}
@@ -1125,20 +801,35 @@ export default function Alerts({ onOpenPalette }) {
 
         <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ pb: 1.2 }}>
           <Typography sx={{ color: colors.textDim, fontSize: 12.5 }}>
-            Showing {shown.length} alert groups from {shown.reduce((total, alert) => total + alert.occurrenceCount, 0)} matching events ({alerts.length} recent events loaded)
+            Showing {pagedShown.length} of {shown.length} grouped attack alerts
           </Typography>
           {loading && <CircularProgress size={16} />}
         </Stack>
 
         {loading && alerts.length === 0
           ? <Box sx={{ py: 5, textAlign: "center" }}><CircularProgress size={24} /></Box>
-          : shown.length
-            ? <Box sx={{ overflowX: "auto" }}><AlertsTable
-                data={shown}
-                selectedIds={selectedAlertIds}
-                onToggleSelection={toggleAlertSelection}
-                onRowClick={alert => { setSelected(alert); setParams(previous => { const next = new URLSearchParams(previous); next.set("id", alert.id); return next; }); }}
-              /></Box>
+          : pagedShown.length
+            ? <>
+                <Box sx={{ overflowX: "auto" }}><AlertsTable
+                  data={pagedShown}
+                  selectedIds={selectedAlertIds}
+                  onToggleSelection={toggleAlertSelection}
+                  onRowClick={alert => { setSelected(alert); setParams(previous => { const next = new URLSearchParams(previous); next.set("id", alert.id); return next; }); }}
+                /></Box>
+                {canLoadMore && (
+                  <Stack direction="row" justifyContent="center" sx={{ pt: 1.5 }}>
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      onClick={() => void handleLoadMore()}
+                      disabled={loadingMore}
+                      sx={{ textTransform: "none", borderColor: colors.border, color: colors.text }}
+                    >
+                      {loadingMore ? "Loading..." : "Load more"}
+                    </Button>
+                  </Stack>
+                )}
+              </>
             : <Typography sx={{ py: 5, color: colors.textFaint, fontSize: 13, textAlign: "center" }}>
                 {alerts.length ? "No alerts match these filters." : "No backend detections have been recorded yet."}
               </Typography>}

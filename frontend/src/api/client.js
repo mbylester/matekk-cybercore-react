@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { getAccessToken } from "../auth/keycloak.js";
 import { ApiError, apiErrorFromResponse } from "./errors.js";
+import { deduplicateHostRows } from "../components/hostGraphsUtils.js";
+import { failedResult, isDemoResult, writeResult } from "../services/socApiResult.js";
 
-const BASE = "/api";
+const BASE = "/api/v1";
 const REQUEST_TIMEOUT_MS = 15000;
 
 async function authorizedFetch(path, options = {}) {
@@ -211,8 +213,10 @@ export const api = {
     put(`/detection/rules/${encodeURIComponent(ruleId)}/state`, body),
   ruleHistory: (ruleId, environment = "dev", limit = 100) =>
     get(`/detection/rules/${encodeURIComponent(ruleId)}/history?environment=${encodeURIComponent(environment)}&limit=${limit}`, { cache: "no-store" }),
-  detectionRuleAlerts: () =>
-    get("/detection/alerts?limit=1000&include_synthetic=false", { cache: "no-store" }),
+  detectionRuleAlerts: (params = {}) => {
+    const suffix = queryString({ limit: 100, include_synthetic: false, ...params });
+    return get(`/detection/alerts?${suffix}`, { cache: "no-store" });
+  },
   listSuppressions: () => get("/detection/suppressions", { cache: "no-store" }),
   createSuppression: body => post("/detection/suppressions", body),
   revokeSuppression: id => del(`/detection/suppressions/${encodeURIComponent(id)}`),
@@ -362,7 +366,10 @@ export const api = {
     "Idempotency-Key": globalThis.crypto?.randomUUID?.() || `response-${Date.now()}-${Math.random().toString(16).slice(2)}`
   }),
   stats: () => get("/stats"),
-  alerts: () => get("/alerts"),
+  alerts: (params = {}) => {
+    const suffix = queryString({ limit: 100, ...params });
+    return get(`/alerts${suffix ? `?${suffix}` : ""}`);
+  },
   alertDetails: id => get(`/alerts/${encodeURIComponent(id)}`, { cache: "no-store" }),
   runAttackerDetection: (includeSynthetic = false) => post(
     `/detection-agent/run?include_synthetic=${includeSynthetic}`
@@ -414,7 +421,7 @@ export const api = {
 export const detectionAgentApi = {
   health: () => get("/health"),
   readiness: async () => {
-    const response = await fetch(`${BASE}/ready`);
+    const response = await fetch("/api/ready");
     const payload = await response.json();
     return { ...payload, httpStatus: response.status };
   },
@@ -424,7 +431,7 @@ export const detectionAgentApi = {
     const alertFilters = typeof filters === "boolean"
       ? { include_synthetic: filters }
       : filters;
-    Object.entries(alertFilters).forEach(([key, value]) => {
+    Object.entries({ limit: 1000, ...alertFilters }).forEach(([key, value]) => {
       if (value !== undefined && value !== null && value !== "") {
         query.set(key, String(value));
       }
@@ -434,6 +441,163 @@ export const detectionAgentApi = {
   },
   alert: alertId => get(`/detection/alerts/${encodeURIComponent(alertId)}`),
   processCorrelation: alertId => get(`/detection/alerts/${encodeURIComponent(alertId)}/process-correlation`)
+};
+
+let liveFeed = [];
+
+function apiResult(data) {
+  return {
+    data,
+    source: isDemoResult(data) ? "demo" : data?.mode === "live" ? "live" : "recorded",
+    error: null,
+    status: null,
+    errorCode: null,
+    warning: null
+  };
+}
+
+async function read(getter, transform = value => value) {
+  try {
+    const result = await getter();
+    return { ...apiResult(result), data: transform(result) };
+  } catch (error) {
+    return failedResult(error);
+  }
+}
+
+async function write(action) {
+  try {
+    return writeResult(await action());
+  } catch (error) {
+    return failedResult(error);
+  }
+}
+
+export const socApi = {
+  getAlerts: () => read(api.alerts, value => (Array.isArray(value) ? value : value?.items || [])),
+  getCollectorStatus: () => read(
+    api.collectorStatus,
+    data => ({
+      ...data,
+      state: data.state || data.status || "offline",
+      lastUpdate: data.lastUpdate || data.lastChecked || data.updatedAt || null
+    })
+  ),
+  getCollectorInputs: () => read(api.collectorInputs),
+  toggleCollectorInput: (id, enabled) => write(() => api.toggleCollectorInput(id, enabled)),
+  addCollectorInput: body => write(() => api.addCollectorInput(body)),
+  restartCollector: () => write(() => api.restartCollector()),
+  getCollectorMetrics: () => read(api.collectorMetrics),
+  getAuditLog: (limit = 100, params = {}) => read(() => api.auditLog(limit, params)),
+  getReports: () => read(() => api.reports()),
+  deleteReport: id => write(() => api.deleteReport(id)),
+  downloadReport: id => read(() => api.downloadReport(id)),
+  getReportSchedules: () => read(() => api.reportSchedules()),
+  createReportSchedule: body => write(() => api.createReportSchedule(body)),
+  updateReportSchedule: (id, body) => write(() => api.updateReportSchedule(id, body)),
+  deleteReportSchedule: id => write(() => api.deleteReportSchedule(id)),
+  getDetectionRules: (environment = "dev") => read(() => api.detectionRules(environment)),
+  updateDetectionRule: (ruleId, body) => write(() => api.updateDetectionRule(ruleId, body)),
+  getRuleHistory: (ruleId, environment = "dev") => read(() => api.ruleHistory(ruleId, environment)),
+  getDetectionRuleActivity: () => read(
+    api.detectionRuleAlerts,
+    value => (Array.isArray(value) ? value : value?.items || [])
+  ),
+  getDetectionCoverage: () => read(api.detectionCoverage),
+  getMitreMatrix: (params = {}) => read(() => api.mitreMatrix(params)),
+  getMitreTechnique: (techniqueId, params = {}) => read(() => api.mitreTechnique(techniqueId, params)),
+  getMitreNavigator: (params = {}) => read(() => api.mitreNavigator(params)),
+  testRule: techniqueId => read(() => api.testRule(techniqueId)),
+  getSuppressions: () => read(() => api.listSuppressions()),
+  createSuppression: body => write(() => api.createSuppression(body)),
+  revokeSuppression: id => write(() => api.revokeSuppression(id)),
+  getHosts: (params = {}) => read(
+    () => api.hostsList(params),
+    data => ({ ...data, items: deduplicateHostRows(data.items || []) })
+  ),
+  getHostGraphs: (hostname, range = "24h", topN = 10) => read(() => api.hostGraphs(hostname, range, topN)),
+  getEntityEvents: (type, value, params = {}) => read(() => api.entityEvents(type, value, params)),
+  getEntityEventRaw: (type, value, eventId) => read(() => api.entityEventRaw(type, value, eventId)),
+  exportPDF: async (reportType, options = {}) => {
+    try {
+      return apiResult(await api.exportPDF(reportType, options));
+    } catch (error) {
+      return failedResult(error);
+    }
+  },
+  saveSearch: (name, filters) => write(() => api.saveSearch(name, filters)),
+  getSavedSearches: () => read(
+    () => api.listSavedSearches(),
+    result => Array.isArray(result) ? result : result.items || []
+  ),
+  updateSavedSearch: (id, body) => write(() => api.updateSavedSearch(id, body)),
+  deleteSavedSearch: id => write(() => api.deleteSavedSearch(id)),
+  runSavedSearch: id => write(() => api.runSavedSearch(id)),
+  getSavedSearchNotifications: () => read(
+    () => api.savedSearchNotifications(),
+    result => Array.isArray(result) ? result : result.items || []
+  ),
+  markSavedSearchNotificationRead: id => write(() => api.markSavedSearchNotificationRead(id)),
+  markAllSavedSearchNotificationsRead: () => write(() => api.markAllSavedSearchNotificationsRead()),
+  getSearchFields: () => read(() => api.searchFields(), result => result.fields || []),
+  getSearchFieldValues: (field, prefix = "", limit = 20) => read(
+    () => api.searchFieldValues(field, prefix, limit),
+    result => result.values || []
+  ),
+  getUsers: (params = {}) => read(() => api.users(params)),
+  updateUser: (id, body) => write(() => api.updateUser(id, body)),
+  getAdminApiKeys: () => read(api.adminApiKeys),
+  revokeAdminApiKey: id => write(() => api.revokeAdminApiKey(id)),
+  getAdminSessions: (params = {}) => read(() => api.adminSessions(params)),
+  revokeAdminSession: id => write(() => api.revokeAdminSession(id)),
+  revokeUserSessions: userId => write(() => api.revokeUserSessions(userId)),
+  getCases: () => read(api.cases),
+  getAudit: () => read(api.audit),
+  getFeed: () => Promise.resolve(liveFeed.length
+    ? { ...apiResult(liveFeed), source: "live" }
+    : { data: [], source: "unavailable", error: "No live feed is connected." }
+  ),
+  getStats: () => read(api.stats),
+  getVolume: () => read(api.volume),
+  getAnalysts: () => read(api.analysts),
+  getMitre: () => read(api.mitre),
+  getAssets: () => read(api.assets),
+  getIocs: () => read(api.iocs),
+  getPlaybooks: () => read(api.playbooks),
+  getPlaybookRuns: () => read(api.playbookRuns),
+  getIntegrations: () => read(api.integrations),
+  getCsf: () => read(api.csf),
+  getGeo: () => read(api.geo),
+  getNetwork: () => read(api.network),
+  getOverview: () => read(api.overview),
+  getSearch: async query => {
+    try {
+      const data = await api.search(query);
+      const result = apiResult(data);
+      return { ...result, source: result.source === "recorded" ? "postgresql" : result.source };
+    } catch (error) {
+      return failedResult(error);
+    }
+  },
+  getEntity: value => read(() => api.entity(value)),
+  testIntegration: id => api.testIntegration(id),
+  toggleIntegration: id => api.toggleIntegration(id),
+  runPlaybook: (id, runId, steps) => api.runPlaybook(id, runId, steps),
+  createCase: body => api.createCase(body),
+  updateCase: (id, changes) => api.updateCase(id, changes),
+  getAnalystNames: async () => {
+    const result = await read(api.analysts);
+    return { ...result, data: Array.isArray(result.data) ? result.data.map(analyst => analyst.name) : [] };
+  },
+  setLiveFeed(lines) {
+    liveFeed = lines;
+  },
+  updateAlert: (id, changes) => api.updateAlert(id, changes),
+  updateAlertStatus: (id, status) => api.setAlertStatus(id, status),
+  assignAlert: (id, assignee) => api.updateAlert(id, { assignee }),
+  closeAlert: (id, reason) => api.updateAlert(id, { status: "closed", closeReason: reason }),
+  saveAlertNotes: (id, notes) => api.updateAlert(id, { notes }),
+  saveResponseChecklist: (id, checklist) => api.updateAlert(id, { checklist })
 };
 
 /**
@@ -475,12 +639,20 @@ export function useLiveFeed(onFeedLine, onAlertUpdate, onAlertCreated) {
                 if (line.startsWith("data:")) data.push(line.slice(5).trimStart());
               }
               if (data.length) {
-                const payload = JSON.parse(data.join("\n"));
-                if (event === "feed") onFeedLine?.(payload);
-                if (event === "alert-update") onAlertUpdate?.(payload);
-                if (event === "alert-created") onAlertCreated?.(payload);
+                try {
+                  const payload = JSON.parse(data.join("\n"));
+                  if (event === "feed") onFeedLine?.(payload);
+                  if (event === "alert-update") onAlertUpdate?.(payload);
+                  if (event === "alert-created") onAlertCreated?.(payload);
+                } catch (error) {
+                  console.error("Malformed SSE frame payload", error);
+                }
               }
               if (event === "hello") setConnected(true);
+              if (event === "reconnect") {
+                try { await reader.cancel(); } catch {}
+                break;
+              }
               boundary = buffer.indexOf("\n\n");
             }
           }

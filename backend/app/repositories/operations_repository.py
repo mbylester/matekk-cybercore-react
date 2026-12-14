@@ -1829,26 +1829,46 @@ def get_source_health_events(
     limit: int = 10_000,
     channels: list[str] | None = None,
     source_types: list[str] | None = None,
+    include_log: bool = True,
+    include_total: bool = True,
 ) -> tuple[list[dict[str, Any]], int]:
     """Return a bounded sample of recent, non-synthetic ingested events.
 
     When ``channels``/``source_types`` are supplied, the sample is restricted
     to the configured expected sources. Otherwise a single high-volume feed can
     fill the newest-N window and hide every other source from health reporting.
+    When ``include_total`` is false, fetch one extra row to signal truncation
+    rather than counting every matching event.
     """
     base_conditions, channel_condition, source_type_condition = (
         _source_health_conditions(since, channels, source_types)
     )
+    normalized_channel = IngestedEvent.normalized_event["channel"].as_string()
+    fields_channel = (
+        IngestedEvent.normalized_event["fields"]["Channel"].as_string()
+    )
+    normalized_event_id = (
+        IngestedEvent.normalized_event["event_id"].as_string()
+    )
+    fields_event_id = (
+        IngestedEvent.normalized_event["fields"]["EventID"].as_string()
+    )
+    normalized_log = IngestedEvent.normalized_event["log"].as_string()
     columns = (
         IngestedEvent.received_at,
         IngestedEvent.source_type,
         IngestedEvent.hostname,
         IngestedEvent.event_time,
         IngestedEvent.event_id,
-        IngestedEvent.normalized_event,
+        normalized_channel,
+        fields_channel,
+        normalized_event_id,
+        fields_event_id,
+        normalized_log if include_log else literal_column("NULL"),
         IngestedEvent.id,
     )
     order_by = (IngestedEvent.received_at.desc(), IngestedEvent.id.desc())
+    query_limit = limit if include_total else limit + 1
     with database.SessionLocal() as session:
         if channel_condition is not None and source_type_condition is not None:
             # UNION the two index-friendly predicates instead of OR-ing them.
@@ -1857,14 +1877,15 @@ def get_source_health_events(
             matching_ids = _source_health_union_ids(
                 base_conditions, channel_condition, source_type_condition
             )
-            total = session.scalar(
-                select(func.count()).select_from(matching_ids)
-            ) or 0
+            if include_total:
+                total = session.scalar(
+                    select(func.count()).select_from(matching_ids)
+                ) or 0
             rows = session.execute(
                 select(*columns)
                 .join(matching_ids, matching_ids.c.id == IngestedEvent.id)
                 .order_by(*order_by)
-                .limit(limit)
+                .limit(query_limit)
             ).all()
         else:
             conditions = list(base_conditions)
@@ -1873,23 +1894,39 @@ def get_source_health_events(
             if source_type_condition is not None:
                 conditions.append(source_type_condition)
             where_clause = and_(*conditions)
-            total = session.scalar(
-                select(func.count(IngestedEvent.id)).where(where_clause)
-            ) or 0
+            if include_total:
+                total = session.scalar(
+                    select(func.count(IngestedEvent.id)).where(where_clause)
+                ) or 0
             rows = session.execute(
                 select(*columns)
                 .where(where_clause)
                 .order_by(*order_by)
-                .limit(limit)
+                .limit(query_limit)
             ).all()
+    if not include_total:
+        total = len(rows)
+        rows = rows[:limit]
     events = []
-    for received_at, source_type, hostname, event_time, event_id, normalized, row_id in rows:
-        normalized = normalized if isinstance(normalized, dict) else {}
-        fields = normalized.get("fields")
-        fields = fields if isinstance(fields, dict) else {}
-        # Older queued batches stored the event ID only inside normalized_event;
-        # fall back to it so field-completeness checks stay accurate.
-        resolved_event_id = event_id or normalized.get("event_id") or fields.get("EventID")
+    for (
+        received_at,
+        source_type,
+        hostname,
+        event_time,
+        event_id,
+        channel,
+        fields_channel,
+        normalized_event_id,
+        fields_event_id,
+        log,
+        row_id,
+    ) in rows:
+        # Older queued records stored the event ID only in the normalized
+        # payload. Fall back to it so source-health reporting does not mark
+        # historical events as missing a required field.
+        reported_event_id = event_id
+        if reported_event_id in (None, ""):
+            reported_event_id = normalized_event_id or fields_event_id
         events.append({
             "id": row_id,
             "received_at": received_at,
@@ -1898,11 +1935,9 @@ def get_source_health_events(
             "event": {
                 "hostname": hostname,
                 "event_time": event_time,
-                "channel": normalized.get("channel")
-                if normalized.get("channel") is not None
-                else fields.get("Channel"),
-                "event_id": resolved_event_id,
-                "log": normalized.get("log"),
+                "channel": channel if channel is not None else fields_channel,
+                "event_id": reported_event_id,
+                "log": log,
             },
         })
     return events, int(total)

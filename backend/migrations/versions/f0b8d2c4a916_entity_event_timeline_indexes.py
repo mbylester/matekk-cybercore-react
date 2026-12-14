@@ -3,9 +3,11 @@
 Revision ID: f0b8d2c4a916
 Revises: e982d7a4c631
 """
-from typing import Sequence, Union
+import json
+from typing import Any, Sequence, Union
 
 from alembic import op
+from sqlalchemy import text
 
 
 revision: str = "f0b8d2c4a916"
@@ -14,7 +16,72 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
+def _replace_nul_characters(value: Any) -> Any:
+    if isinstance(value, str):
+        return value.replace("\x00", "\uFFFD")
+    if isinstance(value, list):
+        return [_replace_nul_characters(item) for item in value]
+    if isinstance(value, dict):
+        return {
+            _replace_nul_characters(key): _replace_nul_characters(item)
+            for key, item in value.items()
+        }
+    return value
+
+
 def upgrade() -> None:
+    connection = op.get_bind()
+    rows = connection.execute(
+        text(
+            """
+            SELECT id, normalized_event::text
+            FROM ingested_events
+            WHERE position(chr(92) || 'u0000' IN normalized_event::text) > 0
+            """
+        )
+    ).all()
+    for event_id, payload in rows:
+        sanitized = _replace_nul_characters(json.loads(payload))
+        connection.execute(
+            text(
+                """
+                UPDATE ingested_events
+                SET normalized_event = CAST(:payload AS json)
+                WHERE id = :event_id
+                """
+            ),
+            {"event_id": event_id, "payload": json.dumps(sanitized)},
+        )
+
+    indexes = (
+        "ix_ingested_events_hostname_time_id",
+        "ix_ingested_events_source_ip_time_id",
+        "ix_ingested_events_dest_ip_time_id",
+        "ix_ingested_events_user_time_id",
+    )
+    invalid_indexes = set(
+        connection.execute(
+            text(
+                """
+                SELECT index_class.relname
+                FROM pg_index
+                JOIN pg_class AS index_class ON index_class.oid = indexrelid
+                WHERE NOT indisvalid
+                  AND index_class.relname IN (
+                    'ix_ingested_events_hostname_time_id',
+                    'ix_ingested_events_source_ip_time_id',
+                    'ix_ingested_events_dest_ip_time_id',
+                    'ix_ingested_events_user_time_id'
+                  )
+                """
+            )
+        ).scalars()
+    )
+    with op.get_context().autocommit_block():
+        for index_name in indexes:
+            if index_name in invalid_indexes:
+                op.execute(f"DROP INDEX CONCURRENTLY IF EXISTS {index_name}")
+
     statements = (
         """
         CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_ingested_events_hostname_time_id

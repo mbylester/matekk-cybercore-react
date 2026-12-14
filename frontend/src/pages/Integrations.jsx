@@ -53,7 +53,7 @@ export default function Integrations({ onOpenPalette }) {
       name: "Graylog",
       category: "Log management",
       url: externalTool("VITE_GRAYLOG_URL", "http://localhost:9000"),
-      description: "Centralized log search, pipelines, retention, and RBAC. Fluent Bit dual-ships events to Graylog (GELF) while CyberCore remains the detection authority.",
+      description: "Optional centralized log search, pipelines, retention, and RBAC. Fluent Bit GELF dual-shipping is currently disabled; CyberCore remains the detection authority.",
       setup: "Start with: docker compose --profile logmgmt up -d. Default local login: admin / admin (change before non-lab use)."
     },
     {
@@ -130,7 +130,7 @@ export default function Integrations({ onOpenPalette }) {
               <Typography sx={{ fontSize: 14, fontWeight: 700 }}>Integration model</Typography>
             </Stack>
             <Typography sx={{ mt: 0.8, fontSize: 12, color: colors.textFaint }}>
-              CyberCore owns detection, alerting, and case workflow. Graylog is the log-search/retention layer (dual-shipped events); Velociraptor is the DFIR/evidence layer (link hunt/flow evidence back into cases).
+              CyberCore owns detection, alerting, case workflow, and raw log search. Graylog remains an optional log-search/retention layer, but current collector profiles do not dual-ship events; Velociraptor is the DFIR/evidence layer (link hunt/flow evidence back into cases).
             </Typography>
           </Panel>
         </Grid>

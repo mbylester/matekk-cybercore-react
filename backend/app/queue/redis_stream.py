@@ -1709,6 +1709,8 @@ def process_event_batch(
     if save_events:
         from app.ingestion.records import event_records
 
+        # Reuse the shared record builder so queued ingestion cannot drift from
+        # the direct path (event_id and synthetic must be persisted too).
         records = [
             record
             for batch in batches

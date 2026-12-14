@@ -7,6 +7,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.core import oidc
 from app.core.oidc import require_analyst
 from app.main import app
 from app.models.database_models import ApplicationState, Base, DetectionRuleState
@@ -295,6 +296,7 @@ def test_detail_validation_unknown_technique_and_source_validation(
 
 
 def test_analyst_authentication_is_required(monkeypatch, mitre_test_database):
+    monkeypatch.setattr(oidc, "DEMO_AUTH", False)
     prior = app.dependency_overrides.pop(require_analyst, None)
     try:
         assert client.get("/api/detection/mitre/matrix").status_code == 401

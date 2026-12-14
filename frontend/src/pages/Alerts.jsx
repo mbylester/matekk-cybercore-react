@@ -405,15 +405,21 @@ export default function Alerts({ onOpenPalette }) {
 
   useEffect(() => {
     let active = true;
-    const refreshHealth = () => api.detectionSourceHealth()
-      .then(data => {
-        if (!active) return;
-        setTelemetryHealth(data || null);
-        setTelemetryHealthError("");
-      })
-      .catch(err => {
-        if (active) setTelemetryHealthError(err instanceof Error ? err.message : "Telemetry health is unavailable.");
-      });
+    let healthRequestInFlight = false;
+    const refreshHealth = () => {
+      if (healthRequestInFlight) return;
+      healthRequestInFlight = true;
+      api.detectionSourceHealth()
+        .then(data => {
+          if (!active) return;
+          setTelemetryHealth(data || null);
+          setTelemetryHealthError("");
+        })
+        .catch(err => {
+          if (active) setTelemetryHealthError(err instanceof Error ? err.message : "Telemetry health is unavailable.");
+        })
+        .finally(() => { healthRequestInFlight = false; });
+    };
     refreshHealth();
     const interval = window.setInterval(refreshHealth, 15000);
     return () => { active = false; window.clearInterval(interval); };

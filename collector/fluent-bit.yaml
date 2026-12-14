@@ -27,6 +27,150 @@ parsers:
     regex: '^(?<date>\S+)\s+(?<time>\S+)\s+(?<action>\S+)\s+(?<protocol>\S+)\s+(?<src_ip>\S+)\s+(?<dst_ip>\S+)\s+(?<src_port>\S+)\s+(?<dst_port>\S+)\s+(?<size>\S+)\s+(?<tcpflags>\S+)\s+(?<tcpsyn>\S+)\s+(?<tcpack>\S+)\s+(?<tcpwin>\S+)\s+(?<icmptype>\S+)\s+(?<icmpcode>\S+)\s+(?<info>\S+)\s+(?<path>\S+)$'
 
 pipeline:
+  inputs:
+    - name: winlog
+      tag: windows.events
+      # Base Windows channels remain separate from the filtered audit channels.
+      channels: Setup,Windows PowerShell,Application
+      interval_sec: 1
+      db: winlog.sqlite
+      storage.type: filesystem
+
+    - name: winlog
+      tag: windows.security
+      channels: Security
+      interval_sec: 1
+      db: security.sqlite
+      storage.type: filesystem
+
+    # PowerShell Operational is a modern (ETW) channel; the legacy winlog
+    # plugin misreads it, so use winevtlog as for Sysmon.
+    - name: winevtlog
+      tag: windows.powershell
+      channels: Microsoft-Windows-PowerShell/Operational
+      interval_sec: 1
+      db: powershell.sqlite
+      read_existing_events: false
+      storage.type: filesystem
+
+    - name: winlog
+      tag: windows.system
+      channels: System
+      interval_sec: 1
+      db: system.sqlite
+      storage.type: filesystem
+
+    # Sysmon's Operational channel is collected through the modern Windows
+    # Event Log API. Keep the legacy winlog input for the other channels.
+    - name: winevtlog
+      tag: windows.events
+      channels: Microsoft-Windows-Sysmon/Operational
+      interval_sec: 1
+      db: sysmon.sqlite
+      read_existing_events: false
+      storage.type: filesystem
+
+    - name: winevtlog
+      tag: windows.wmi
+      channels: Microsoft-Windows-WMI-Activity/Operational
+      interval_sec: 1
+      db: wmi-activity.sqlite
+      read_existing_events: false
+      storage.type: filesystem
+
+    - name: winevtlog
+      tag: windows.taskscheduler
+      channels: Microsoft-Windows-TaskScheduler/Operational
+      interval_sec: 1
+      db: taskscheduler.sqlite
+      read_existing_events: false
+      storage.type: filesystem
+
+    - name: winevtlog
+      tag: windows.defender
+      channels: Microsoft-Windows-Windows Defender/Operational
+      interval_sec: 1
+      db: defender.sqlite
+      read_existing_events: false
+      storage.type: filesystem
+
+    - name: tail
+      tag: events.fim
+      path: '${MATEKK_ROOT}\collector\data\fim-*.jsonl'
+      refresh_interval: 2
+      parser: json
+      db: fim.sqlite
+      read_from_head: false
+      storage.type: filesystem
+
+    - name: tail
+      tag: events.process
+      path: '${MATEKK_ROOT}\collector\data\process-*.jsonl'
+      refresh_interval: 2
+      parser: json
+      db: process.sqlite
+      read_from_head: false
+      storage.type: filesystem
+
+    - name: tail
+      tag: events.network_inventory
+      path: '${MATEKK_ROOT}\collector\data\network-neighbors.jsonl'
+      refresh_interval: 30
+      parser: json
+      db: network-inventory.sqlite
+      read_from_head: false
+      storage.type: filesystem
+
+    # Configure Suricata EVE JSON output at this path. Fluent Bit forwards
+    # DNS and alert events; flow can be added but is high volume.
+    - name: tail
+      tag: events.suricata_dns
+      path: '${MATEKK_ROOT}\collector\data\*eve.json'
+      refresh_interval: 2
+      parser: json
+      db: suricata-eve.sqlite
+      read_from_head: false
+      storage.type: filesystem
+
+    - name: tail
+      tag: events.web_server
+      path: '${MATEKK_ROOT}\collector\data\web-access-*.jsonl'
+      refresh_interval: 2
+      parser: json
+      db: web-access.sqlite
+      read_from_head: false
+      storage.type: filesystem
+
+    - name: tail
+      tag: events.email
+      path: '${MATEKK_ROOT}\collector\data\email-gateway-*.jsonl'
+      refresh_interval: 2
+      parser: json
+      db: email-gateway.sqlite
+      read_from_head: false
+      storage.type: filesystem
+
+    # Synthetic M365 Unified Audit logs for mailbox collection, forwarding, and
+    # delegate-permission rules. Kept separate from the gateway email events so
+    # the source_type filter can label them m365_audit.
+    - name: tail
+      tag: events.m365
+      path: '${MATEKK_ROOT}\collector\data\m365-audit-*.jsonl'
+      refresh_interval: 2
+      parser: json
+      db: m365-audit.sqlite
+      read_from_head: false
+      storage.type: filesystem
+
+    - name: tail
+      tag: events.firewall
+      path: 'C:\Windows\System32\LogFiles\Firewall\pfirewall.log'
+      refresh_interval: 2
+      parser: windows_firewall_w3c
+      db: firewall.sqlite
+      read_from_head: false
+      storage.type: filesystem
+
   filters:
     # Ensure GELF has a short_message for every record type (GELF output drops
     # records when the configured key is missing). Runs on all tags.

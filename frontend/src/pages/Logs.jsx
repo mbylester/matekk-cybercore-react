@@ -57,7 +57,7 @@ export default function Logs({ onOpenPalette }) {
       const payload = await api.search({
         query: "",
         time_range: timeRange === "24h" ? "24h" : timeRange === "7d" ? "7d" : "1h",
-        limit: 500,
+        limit: 100,
       });
       const nextRows = normalizeRows(payload);
       setRows(nextRows);

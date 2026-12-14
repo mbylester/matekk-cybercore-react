@@ -31,6 +31,7 @@ from app.models.database_models import (
 )
 from app.repositories import database
 from app.repositories import operations_repository
+from app.services import operations_dashboard
 from app.main import app
 from app.api.routes import router as api_router
 from app.api.routes.dashboard import _can_deliver_sse_event, _stream_clients, broadcast
@@ -40,6 +41,7 @@ client = TestClient(app)
 
 def setup_function():
     reset_state()
+    operations_dashboard._source_health_sample_cache = None
 
 
 @pytest.fixture
@@ -703,9 +705,11 @@ def test_source_health_reads_event_id_from_normalized_event(
                 event_id=None,
                 synthetic=False,
                 normalized_event={
-                    "channel": "Security",
-                    "event_id": "4625",
                     "hostname": "HEALTH-HOST",
+                    "fields": {
+                        "Channel": "Security",
+                        "EventID": "4625",
+                    },
                     "log": "event text",
                     "synthetic": False,
                 },
@@ -724,6 +728,50 @@ def test_source_health_reads_event_id_from_normalized_event(
     assert security_source["events_sampled_24h"] == 1
     assert security_source["missing_field_counts_sampled"]["event_id"] == 0
     assert security_source["field_completeness_sampled"]["event_id"] == 1.0
+
+
+def test_source_health_sample_omits_log_unless_requested(supabase_test_database):
+    now = datetime.now(timezone.utc)
+    log_texts = {"event payload", "second event payload"}
+    with database.SessionLocal() as session:
+        session.add(Agent(agent_id="health-agent", hostname="HEALTH-HOST"))
+        session.add_all(
+            IngestedEvent(
+                agent_id="health-agent",
+                hostname="HEALTH-HOST",
+                event_time=now,
+                source_type="log",
+                event_id=event_id,
+                synthetic=False,
+                normalized_event={
+                    "channel": "Security",
+                    "event_id": event_id,
+                    "hostname": "HEALTH-HOST",
+                    "log": log_text,
+                },
+                received_at=now,
+            )
+            for event_id, log_text in zip(("4625", "4626"), log_texts)
+        )
+        session.commit()
+
+    channel_events, channel_total = operations_repository.get_source_health_events(
+        now - timedelta(hours=1),
+        limit=1,
+        channels=["security"],
+        include_log=False,
+        include_total=False,
+    )
+    log_events, log_total = operations_repository.get_source_health_events(
+        now - timedelta(hours=1),
+        source_types=["log"],
+    )
+
+    assert len(channel_events) == 1
+    assert channel_total == 2
+    assert channel_events[0]["event"]["log"] is None
+    assert log_total == 2
+    assert {event["event"]["log"] for event in log_events} == log_texts
 
 
 def test_case_closure_feedback_enters_analyst_queue(supabase_test_database, monkeypatch):

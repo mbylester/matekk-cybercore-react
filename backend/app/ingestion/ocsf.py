@@ -1,4 +1,5 @@
 """Adapters from the internal normalized event contract to OCSF 1.9.0."""
+import json
 import math
 import ntpath
 from datetime import datetime, timezone

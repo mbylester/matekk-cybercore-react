@@ -131,13 +131,18 @@ documented in [PHASE4_CORRELATION.md](./PHASE4_CORRELATION.md).
 
 Focused operations tests cover synthetic-event exclusion, source-health
 sampling and missing-field counts, dashboard noisy-rule ranking, feedback
-handling, and evaluation verification. The latest recorded workspace run
-completed with 1,279 backend tests passed and 2 skipped in 16m 51s. The frontend
-production build passed, and the rule validator reported zero errors across
-767 entries. The Sigma catalog validator checked 525 YAML files with zero
-errors. These are regression and catalog-integrity results, not independent
-evidence of detection efficacy; they do not change the independently validated
-count above.
+<<<<<<< HEAD
+handling, and evaluation verification. Merge validation passed: 1,177 backend
+tests passed, 2 were skipped, the frontend production build passed, and the rule
+validator reported zero errors across 767 entries. These are regression and
+=======
+handling, and evaluation verification. The backend test suite is the regression
+gate. The latest workspace run completed with 1,279 passed and 2 skipped in
+16m 51s. The Sigma catalog validator
+checked 525 YAML files with zero errors. These are regression and
+>>>>>>> origin/bry
+catalog-integrity results, not independent evidence of detection efficacy;
+they do not change the independently validated count above.
 
 ## Next-quarter roadmap
 

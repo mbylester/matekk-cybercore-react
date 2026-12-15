@@ -497,6 +497,7 @@ services:
     volumes:
       - ./collector/fluent-bit-validation.yaml:/fluent-bit/etc/fluent-bit-validation.yaml:ro
       - fluentbitvalidationstorage:/var/lib/fluent-bit
+<<<<<<< HEAD
   web-lab:
     build:
       context: ./backend/lab/web-lab
@@ -512,6 +513,8 @@ services:
       api:
         condition: service_healthy
 
+=======
+>>>>>>> origin/bry
 volumes:
   pgdata:
   redisdata:

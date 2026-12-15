@@ -3,8 +3,11 @@ import csv
 import json
 import re
 import uuid
+from copy import deepcopy
 from datetime import date, datetime, timezone
 from io import StringIO
+from threading import Lock
+from time import monotonic
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -25,6 +28,9 @@ router = APIRouter(prefix="/detection")
 _TECHNIQUE_ID = re.compile(r"^[A-Z]\d{4}(?:\.\d{3})?$")
 _MAX_REPORT_BYTES = 1_000_000
 _MAX_REGRESSION_EXPORT_EVENTS = 10_000
+_OPERATIONS_DASHBOARD_CACHE_TTL_SECONDS = 10
+_operations_dashboard_cache_lock = Lock()
+_operations_dashboard_cache: dict[int, tuple[float, dict[str, Any]]] = {}
 
 
 class FeedbackRequest(BaseModel):
@@ -321,7 +327,21 @@ def operations_dashboard(
     window_days: int = Query(default=30, ge=1, le=90),
 ):
     try:
-        return get_operations_dashboard(window_days=window_days)
+        with _operations_dashboard_cache_lock:
+            now = monotonic()
+            cached = _operations_dashboard_cache.get(window_days)
+            if (
+                cached is not None
+                and now - cached[0] < _OPERATIONS_DASHBOARD_CACHE_TTL_SECONDS
+            ):
+                return deepcopy(cached[1])
+
+            result = get_operations_dashboard(window_days=window_days)
+            _operations_dashboard_cache[window_days] = (
+                monotonic(),
+                deepcopy(result),
+            )
+            return result
     except ValueError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 

@@ -64,12 +64,16 @@ from ..models.database_models import (
 from ..models.soar_models import (SoarConnector, SoarExecutionEvent, SoarOutbox,
                                   SoarStepRun, SoarWorkflowVersion)
 from ..services.attack_taxonomy import classify_attack
-from ..services.entity_evidence_redaction import redact_evidence_payload, redact_sensitive_text
-from ..services.search_fields import SEARCH_FIELD_DEFINITIONS
+<<<<<<< HEAD
 from ..services.telemetry_correlation import (
     CORRELATION_COVERAGE_EVENT_LIMIT,
     CORRELATION_COVERAGE_EVENT_MAX_LIMIT,
 )
+=======
+from ..services.entity_evidence_redaction import redact_evidence_payload, redact_sensitive_text
+from ..services.search_fields import SEARCH_FIELD_DEFINITIONS
+from ..services.telemetry_correlation import CORRELATION_COVERAGE_EVENT_LIMIT
+>>>>>>> origin/bry
 
 if not DATABASE_URL:
     raise RuntimeError("DATABASE_URL must be set before starting the backend.")

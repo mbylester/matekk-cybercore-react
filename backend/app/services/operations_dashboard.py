@@ -1,6 +1,8 @@
 """Build an operational dashboard from production-only detection activity."""
+from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 import os
+from threading import Lock
 from typing import Any
 
 from ..repositories import operations_repository, rule_repository
@@ -93,6 +95,9 @@ _SOURCE_DEFINITIONS = {
         "required_fields": ("hostname", "event_time", "log"),
     },
 }
+_SOURCE_HEALTH_CACHE_TTL = timedelta(seconds=90)
+_source_health_cache_lock = Lock()
+_source_health_cache: tuple[tuple[str, ...], datetime, dict[str, Any]] | None = None
 
 
 def _expected_sources() -> list[str]:
@@ -343,6 +348,7 @@ def _source_health(
             "required_fields": list(definition["required_fields"]),
             "missing_field_counts_sampled": missing_counts,
             "field_completeness_sampled": completeness,
+            "sample_truncated": source_sampled,
         })
     return {
         "lookback_hours": 24,
@@ -360,6 +366,93 @@ def _source_health(
             "A source absent from a truncated sample is unverified, not declared silent."
         ),
     }
+
+
+def _persisted_source_health_snapshot(
+    now: datetime,
+) -> dict[str, Any] | None:
+    expected_sources = tuple(_expected_sources())
+    if not expected_sources:
+        return None
+
+    with _source_health_cache_lock:
+        cached = _source_health_cache
+    if cached is not None:
+        cached_sources, cached_at, snapshot = cached
+        if (
+            cached_sources == expected_sources
+            and now - cached_at <= _SOURCE_HEALTH_CACHE_TTL
+        ):
+            cached_snapshot = deepcopy(snapshot)
+            elapsed_seconds = max(0, (now - cached_at).total_seconds())
+            for source in cached_snapshot["sources"]:
+                age_seconds = source.get("last_seen_age_seconds")
+                if age_seconds is None:
+                    continue
+                age_seconds = max(0, int(age_seconds + elapsed_seconds))
+                source["last_seen_age_seconds"] = age_seconds
+                if age_seconds > source.get("stale_after_minutes", 15) * 60:
+                    source["status"] = "stale"
+            return cached_snapshot
+
+    states = operations_repository.get_source_health_statuses(
+        list(expected_sources)
+    )
+    if {state["source_id"] for state in states} != set(expected_sources):
+        return None
+
+    generated_at = max(state["last_evaluated_at"] for state in states)
+    stale_after_minutes, min_field_completeness, min_field_sample_count = (
+        _source_health_thresholds()
+    )
+    sources = []
+    for state in states:
+        source = dict(state["details"])
+        age_seconds = source.get("last_seen_age_seconds")
+        if age_seconds is not None:
+            age_seconds = max(
+                0,
+                int(age_seconds + (now - state["last_evaluated_at"]).total_seconds()),
+            )
+            source["last_seen_age_seconds"] = age_seconds
+            if age_seconds > source.get("stale_after_minutes", 15) * 60:
+                source["status"] = "stale"
+        sources.append(source)
+
+    return {
+        "generated_at": generated_at.isoformat(),
+        "lookback_hours": 24,
+        "sample_limit": 10_000,
+        "sampled_events": None,
+        "total_events": None,
+        "sample_truncated": any(
+            source.get("sample_truncated", False) for source in sources
+        ),
+        "stale_after_minutes": stale_after_minutes,
+        "min_field_completeness": min_field_completeness,
+        "min_field_sample_count": min_field_sample_count,
+        "delay_warning_seconds": _source_delay_warning_seconds(),
+        "sources": sources,
+        "note": (
+            "Showing the most recent scheduled source-health sample. "
+            "Aggregate sample totals refresh when the next check completes."
+        ),
+    }
+
+
+def _cache_source_health_snapshot(
+    snapshot: dict[str, Any],
+    *,
+    expected_sources: tuple[str, ...],
+    evaluated_at: datetime,
+) -> None:
+    global _source_health_cache
+    with _source_health_cache_lock:
+        _source_health_cache = (
+            expected_sources,
+            evaluated_at,
+            deepcopy(snapshot),
+        )
 
 
 def _rule_inventory() -> list[dict[str, Any]]:
@@ -425,6 +518,7 @@ def _source_delay_warning_seconds() -> int:
 
 def run_source_health_check(*, now: datetime | None = None) -> list[dict[str, Any]]:
     checked_at = now or datetime.now(timezone.utc)
+    expected_sources = tuple(_expected_sources())
     stale_after_minutes, min_completeness, min_samples = _source_health_thresholds()
     events, total_events, sampled_sources = _source_health_sample(
         checked_at - timedelta(hours=24)
@@ -439,14 +533,29 @@ def run_source_health_check(*, now: datetime | None = None) -> list[dict[str, An
         delay_warning_seconds=_source_delay_warning_seconds(),
         sampled_sources=sampled_sources,
     )
-    return operations_repository.record_source_health_statuses(
+    transitions = operations_repository.record_source_health_statuses(
         snapshot["sources"],
         evaluated_at=checked_at,
     )
+    _cache_source_health_snapshot(
+        {"generated_at": checked_at.isoformat(), **snapshot},
+        expected_sources=expected_sources,
+        evaluated_at=checked_at,
+    )
+    return transitions
 
 
 def get_source_health_snapshot(*, now: datetime | None = None) -> dict[str, Any]:
     checked_at = now or datetime.now(timezone.utc)
+    persisted_snapshot = _persisted_source_health_snapshot(checked_at)
+    if persisted_snapshot is not None:
+        return {
+            **persisted_snapshot,
+            "active_alerts": operations_repository.get_source_health_alerts(
+                _expected_sources()
+            )["active"],
+        }
+
     stale_after_minutes, min_completeness, min_samples = _source_health_thresholds()
     events, total_events, sampled_sources = _source_health_sample(
         checked_at - timedelta(hours=24)
@@ -460,6 +569,11 @@ def get_source_health_snapshot(*, now: datetime | None = None) -> dict[str, Any]
         min_field_sample_count=min_samples,
         delay_warning_seconds=_source_delay_warning_seconds(),
         sampled_sources=sampled_sources,
+    )
+    _cache_source_health_snapshot(
+        {"generated_at": checked_at.isoformat(), **snapshot},
+        expected_sources=tuple(_expected_sources()),
+        evaluated_at=checked_at,
     )
     return {
         "generated_at": checked_at.isoformat(),
@@ -473,13 +587,32 @@ def get_source_health_snapshot(*, now: datetime | None = None) -> dict[str, Any]
 def get_operations_dashboard(*, window_days: int = 30) -> dict[str, Any]:
     now = datetime.now(timezone.utc)
     cutoff = now - timedelta(days=window_days)
-    stale_after_minutes, min_completeness, min_samples = _source_health_thresholds()
 
     activity = operations_repository.get_alert_activity(cutoff)
     feedback = operations_repository.get_feedback_snapshot(since=cutoff)
-    ingested, total_ingested, sampled_sources = _source_health_sample(
-        now - timedelta(hours=24)
-    )
+    source_health = _persisted_source_health_snapshot(now)
+    if source_health is None:
+        stale_after_minutes, min_completeness, min_samples = (
+            _source_health_thresholds()
+        )
+        ingested, total_ingested, sampled_sources = _source_health_sample(
+            now - timedelta(hours=24)
+        )
+        source_health = _source_health(
+            ingested,
+            total_ingested,
+            now=now,
+            stale_after_minutes=stale_after_minutes,
+            min_field_completeness=min_completeness,
+            min_field_sample_count=min_samples,
+            delay_warning_seconds=_source_delay_warning_seconds(),
+            sampled_sources=sampled_sources,
+        )
+        _cache_source_health_snapshot(
+            {"generated_at": now.isoformat(), **source_health},
+            expected_sources=tuple(_expected_sources()),
+            evaluated_at=now,
+        )
     inventory = _rule_inventory()
     rule_metrics = []
     for rule in inventory:
@@ -532,16 +665,7 @@ def get_operations_dashboard(*, window_days: int = 30) -> dict[str, Any]:
                 "feedback is not used to auto-disable rules"
             ),
         },
-        "sources": _source_health(
-            ingested,
-            total_ingested,
-            now=now,
-            stale_after_minutes=stale_after_minutes,
-            min_field_completeness=min_completeness,
-            min_field_sample_count=min_samples,
-            delay_warning_seconds=_source_delay_warning_seconds(),
-            sampled_sources=sampled_sources,
-        ),
+        "sources": source_health,
         "source_alerts": operations_repository.get_source_health_alerts(
             _expected_sources()
         ),

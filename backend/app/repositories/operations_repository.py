@@ -2031,6 +2031,26 @@ def get_source_health_alerts(
     }
 
 
+def get_source_health_statuses(source_ids: list[str]) -> list[dict[str, Any]]:
+    if not source_ids:
+        return []
+    with database.SessionLocal() as session:
+        states = session.scalars(
+            select(DetectionSourceHealthState)
+            .where(DetectionSourceHealthState.source_id.in_(source_ids))
+            .order_by(DetectionSourceHealthState.source_id)
+        ).all()
+    return [
+        {
+            "source_id": state.source_id,
+            "status": state.status,
+            "details": state.details,
+            "last_evaluated_at": state.last_evaluated_at,
+        }
+        for state in states
+    ]
+
+
 def get_evaluation_activity() -> dict[str, Any] | None:
     with database.SessionLocal() as session:
         record = session.scalar(

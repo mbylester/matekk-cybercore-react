@@ -14,9 +14,11 @@ import ast
 import json
 import os
 import re
+from copy import deepcopy
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 from ruamel.yaml import YAML
@@ -1644,6 +1646,14 @@ def compute_coverage(
     }
 
 
+_COVERAGE_CACHE_LOCK = Lock()
+
+
+@lru_cache(maxsize=8)
+def _cached_profile_coverage(profile_name: str) -> dict[str, Any]:
+    return compute_coverage(profile_name=profile_name)
+
+
 def _coverage_status(technique: TechniqueCoverage) -> str:
     if technique.out_of_scope_reason:
         return "not_applicable"
@@ -1674,7 +1684,9 @@ def get_mitre_coverage(
     ``validation_evidence``, ``attack_validated``, ``coverage_state`` and
     ``telemetry``.
     """
-    coverage = compute_coverage(profile_name=profile_name)
+    selected_profile = _selected_profile_name(profile_name)
+    with _COVERAGE_CACHE_LOCK:
+        coverage = deepcopy(_cached_profile_coverage(selected_profile))
     verified = verified_techniques or {}
     techniques = []
     for item in coverage["techniques"]:

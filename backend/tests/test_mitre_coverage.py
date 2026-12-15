@@ -1,9 +1,12 @@
 import ast
 import json
 import re
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from app.rules.rule import CORRELATION, RULES
+from app.services import mitre_coverage
 from app.services.collector_profile import load_collector_config
 from app.services.mitre_coverage import (
     ATTACK_RELEASE,
@@ -20,6 +23,70 @@ from tools.generate_coverage import (
 
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_coverage_is_computed_once_for_concurrent_requests(monkeypatch):
+    calls = []
+
+    def compute_coverage(profile_name=None):
+        calls.append(profile_name)
+        time.sleep(0.05)
+        return {
+            "profile_name": profile_name,
+            "profile_config": "collector/fluent-bit.yaml",
+            "attack_version": ATTACK_VERSION,
+            "attack_release": ATTACK_RELEASE,
+            "techniques": [
+                {
+                    "id": "T1000",
+                    "validated": True,
+                    "claimed": True,
+                    "has_tests": True,
+                },
+                {
+                    "id": "T1001",
+                    "validated": True,
+                    "claimed": True,
+                    "has_tests": True,
+                },
+            ],
+            "summary": {
+                "attack_validated": 0,
+                "independently_validated_covered": 0,
+            },
+            "rule_inventory": [],
+            "gaps": [],
+            "gap_count": 0,
+            "note": "",
+        }
+
+    monkeypatch.setattr(mitre_coverage, "compute_coverage", compute_coverage)
+    mitre_coverage._cached_profile_coverage.cache_clear()
+    try:
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            first = executor.submit(
+                get_mitre_coverage,
+                {"T1000": {"run_id": 1}},
+                "windows",
+            )
+            second = executor.submit(
+                get_mitre_coverage,
+                {"T1000": {"run_id": 1}, "T1001": {"run_id": 2}},
+                "windows",
+            )
+            first_result = first.result()
+            second_result = second.result()
+
+        assert calls == ["windows"]
+        assert first_result["summary"]["attack_validated"] == 1
+        assert second_result["summary"]["attack_validated"] == 2
+        first_result["summary"]["attack_validated"] = 99
+        assert (
+            get_mitre_coverage(profile_name="windows")["summary"]["attack_validated"]
+            == 0
+        )
+    finally:
+        mitre_coverage._cached_profile_coverage.cache_clear()
 
 
 def test_coverage_marks_covered_only_when_rule_test_and_telemetry_exist():

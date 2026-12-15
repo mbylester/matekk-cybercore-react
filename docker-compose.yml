@@ -226,16 +226,17 @@ services:
       MIGRATOR_DB_USER: "${MIGRATOR_DB_USER:-cybercore_migrator}"
       MIGRATOR_DB_PASSWORD: "${MIGRATOR_DB_PASSWORD:?Set MIGRATOR_DB_PASSWORD in the repository-root .env}"
     entrypoint: ["/bin/sh", "-ec"]
-    command: |
-      export PGPASSWORD="$$POSTGRES_ADMIN_PASSWORD"
-      exec psql --no-psqlrc --set ON_ERROR_STOP=1 \
-        --host postgres --username "$$POSTGRES_ADMIN_USER" --dbname cybercore \
-        --set "owner_user=$$POSTGRES_ADMIN_USER" \
-        --set "app_user=$$APP_DB_USER" \
-        --set "app_password=$$APP_DB_PASSWORD" \
-        --set "migrator_user=$$MIGRATOR_DB_USER" \
-        --set "migrator_password=$$MIGRATOR_DB_PASSWORD" \
-        --file /scripts/bootstrap_database_roles.sql
+    command:
+      - |
+        export PGPASSWORD="$$POSTGRES_ADMIN_PASSWORD"
+        exec psql --no-psqlrc --set ON_ERROR_STOP=1 \
+          --host postgres --username "$$POSTGRES_ADMIN_USER" --dbname cybercore \
+          --set "owner_user=$$POSTGRES_ADMIN_USER" \
+          --set "app_user=$$APP_DB_USER" \
+          --set "app_password=$$APP_DB_PASSWORD" \
+          --set "migrator_user=$$MIGRATOR_DB_USER" \
+          --set "migrator_password=$$MIGRATOR_DB_PASSWORD" \
+          --file /scripts/bootstrap_database_roles.sql
     volumes:
       - ./backend/scripts/bootstrap_database_roles.sql:/scripts/bootstrap_database_roles.sql:ro
     depends_on:

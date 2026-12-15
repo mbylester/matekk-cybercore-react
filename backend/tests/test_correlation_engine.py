@@ -1,9 +1,6 @@
-<<<<<<< HEAD
 from pathlib import Path
-=======
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
->>>>>>> origin/bry
 from types import SimpleNamespace
 
 from app.services.correlation_engine import CorrelationEngine, load_correlation_rules

@@ -1771,7 +1771,7 @@ def _source_health_conditions(
         _channel_expression().in_(channel_values) if channel_values else None
     )
     source_type_condition = (
-        func.lower(IngestedEvent.source_type).in_(source_type_values)
+        IngestedEvent.source_type.in_(source_type_values)
         if source_type_values
         else None
     )
@@ -1887,9 +1887,13 @@ def get_source_health_events(
         normalized = normalized if isinstance(normalized, dict) else {}
         fields = normalized.get("fields")
         fields = fields if isinstance(fields, dict) else {}
+        channel = normalized.get("channel")
+        if channel is None:
+            channel = fields.get("Channel")
         # Older queued batches stored the event ID only inside normalized_event;
         # fall back to it so field-completeness checks stay accurate.
         resolved_event_id = event_id or normalized.get("event_id") or fields.get("EventID")
+        log = normalized.get("log")
         events.append({
             "id": row_id,
             "received_at": received_at,
@@ -1898,11 +1902,9 @@ def get_source_health_events(
             "event": {
                 "hostname": hostname,
                 "event_time": event_time,
-                "channel": normalized.get("channel")
-                if normalized.get("channel") is not None
-                else fields.get("Channel"),
+                "channel": channel,
                 "event_id": resolved_event_id,
-                "log": normalized.get("log"),
+                "log": log,
             },
         })
     return events, int(total)

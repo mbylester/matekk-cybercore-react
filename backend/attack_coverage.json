@@ -1,9 +1,5 @@
 {
-<<<<<<< HEAD
-  "generated_at": "2026-12-04",
-=======
   "generated_at": "2026-12-11",
->>>>>>> origin/bry
   "attack_version": "14.1",
   "domain": "enterprise-attack",
   "description": "Rule mappings from the live rule catalog. Coverage state also requires referenced tests and configured collector telemetry.",
@@ -6669,15 +6665,6 @@
       ]
     },
     {
-      "id": 6113,
-      "name": "Environmental Keying to Target Domain Hostname or MAC",
-      "mitre": "T1480.001",
-      "source": "generic log",
-      "fields": [
-        "log"
-      ]
-    },
-    {
       "id": 6114,
       "name": "Bulk Email Account Enumeration via Exchange or M365",
       "mitre": "T1087.003",
@@ -7416,9 +7403,45 @@
       ]
     },
     {
+      "id": 6196,
+      "name": "Bulk File Exfiltration Over Bluetooth OBEX",
+      "mitre": "T1011.001",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
       "id": 6200,
       "name": "ModSecurity SQL Injection Attack Detected",
       "mitre": "T1190",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6201,
+      "name": "Direct Cloud VM SSH Key Injection",
+      "mitre": "T1021.008",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6202,
+      "name": "Activity in Unused or Unsupported Cloud Region",
+      "mitre": "T1535",
+      "source": "generic log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
+      "id": 6203,
+      "name": "Temporary Elevated Cloud Role Assumption",
+      "mitre": "T1548.005",
       "source": "generic log",
       "fields": [
         "log"
@@ -8141,43 +8164,35 @@
     }
   ],
   "summary": {
-<<<<<<< HEAD
-    "total_rules": 766,
-    "unique_techniques": 620,
+    "total_rules": 769,
+    "unique_techniques": 624,
     "total_techniques": 625,
-    "mapped_rules": 766,
+    "mapped_rules": 769,
     "unmapped_rules": 0,
-=======
-    "total_rules": 622,
-    "unique_techniques": 475,
-    "total_techniques": 625,
-    "mapped_rules": 621,
-    "unmapped_rules": 1,
->>>>>>> origin/bry
     "invalid_mappings": [],
-    "covered": 492,
-    "telemetry_only": 4,
+    "covered": 496,
+    "telemetry_only": 0,
     "neither": 1,
-    "claimed_covered": 540,
-    "test_referenced_covered": 492,
-    "validated_covered": 492,
+    "claimed_covered": 544,
+    "test_referenced_covered": 496,
+    "validated_covered": 496,
     "attack_validated": 0,
     "independently_validated_covered": 0,
     "out_of_scope": 80,
     "by_state": {
       "neither": 1,
-      "telemetry_only": 4,
+      "telemetry_only": 0,
       "rule_without_test": 0,
       "partial": 48,
-      "covered": 492,
+      "covered": 496,
       "telemetry_unassessed": 0,
       "not_applicable": 80
     },
     "by_status": {
-      "fully_covered": 492,
+      "fully_covered": 496,
       "partial": 48,
       "rule_only": 0,
-      "telemetry_only": 4,
+      "telemetry_only": 0,
       "test_missing": 0,
       "gap": 1,
       "not_applicable": 80
@@ -8217,11 +8232,11 @@
         "total": 191,
         "out_of_scope": 0,
         "in_scope_total": 191,
-        "claimed_covered": 189,
-        "test_referenced_covered": 169,
-        "test_referenced_percentage": 88.5,
-        "validated_covered": 169,
-        "fully_covered_percentage": 88.5
+        "claimed_covered": 191,
+        "test_referenced_covered": 171,
+        "test_referenced_percentage": 89.5,
+        "validated_covered": 171,
+        "fully_covered_percentage": 89.5
       },
       "discovery": {
         "total": 46,
@@ -8247,11 +8262,11 @@
         "total": 19,
         "out_of_scope": 0,
         "in_scope_total": 19,
-        "claimed_covered": 18,
-        "test_referenced_covered": 17,
-        "test_referenced_percentage": 89.5,
-        "validated_covered": 17,
-        "fully_covered_percentage": 89.5
+        "claimed_covered": 19,
+        "test_referenced_covered": 18,
+        "test_referenced_percentage": 94.7,
+        "validated_covered": 18,
+        "fully_covered_percentage": 94.7
       },
       "impact": {
         "total": 27,
@@ -8277,11 +8292,11 @@
         "total": 23,
         "out_of_scope": 0,
         "in_scope_total": 23,
-        "claimed_covered": 22,
-        "test_referenced_covered": 20,
-        "test_referenced_percentage": 87.0,
-        "validated_covered": 20,
-        "fully_covered_percentage": 87.0
+        "claimed_covered": 23,
+        "test_referenced_covered": 21,
+        "test_referenced_percentage": 91.3,
+        "validated_covered": 21,
+        "fully_covered_percentage": 91.3
       },
       "persistence": {
         "total": 115,
@@ -8297,11 +8312,11 @@
         "total": 104,
         "out_of_scope": 0,
         "in_scope_total": 104,
-        "claimed_covered": 103,
-        "test_referenced_covered": 87,
-        "test_referenced_percentage": 83.7,
-        "validated_covered": 87,
-        "fully_covered_percentage": 83.7
+        "claimed_covered": 104,
+        "test_referenced_covered": 88,
+        "test_referenced_percentage": 84.6,
+        "validated_covered": 88,
+        "fully_covered_percentage": 84.6
       },
       "reconnaissance": {
         "total": 44,

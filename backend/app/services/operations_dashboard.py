@@ -259,6 +259,7 @@ def _source_health(
         {**row, "received_at": _utc_datetime(row["received_at"])}
         for row in events
     ]
+    recent_cutoff = now - timedelta(hours=1)
     source_rows = []
     for source_id in _expected_sources():
         definition = _SOURCE_DEFINITIONS[source_id]
@@ -275,13 +276,12 @@ def _source_health(
             delay_ms = (row["received_at"] - event_at).total_seconds() * 1000
             if delay_ms < 0:
                 clock_skew_count += 1
-            else:
+            elif row["received_at"] >= recent_cutoff:
                 ingestion_delays_ms.append(delay_ms)
         latest = max(
             (row["received_at"] for row in matched),
             default=None,
         )
-        recent_cutoff = now - timedelta(hours=1)
         events_last_hour = sum(
             row["received_at"] >= recent_cutoff for row in matched
         )

@@ -134,7 +134,7 @@ pipeline:
       refresh_interval: 2
       parser: json
       db: web-access.sqlite
-      read_from_head: false
+      read_from_head: true
       storage.type: filesystem
       buffer_chunk_size: 64k
       buffer_max_size: 1M

@@ -21,10 +21,8 @@ T1070.002,Clear Linux or Mac System Logs,defense-evasion,true,true,false,partial
 T1070.008,Clear Mailbox Data,defense-evasion,true,true,false,partial,Microsoft-Windows-Sysmon/Operational EventID 1: configured but rule-incompatible,Cloud; Linux; Windows; macOS
 T1078.004,Cloud Accounts,defense-evasion,true,true,false,partial,aws_cloudtrail EventID *: not configured in selected profile; firewall EventID *: configured but rule-incompatible,Cloud
 T1222.002,Linux and Mac File and Directory Permissions Modification,defense-evasion,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
-T1535,Unused/Unsupported Cloud Regions,defense-evasion,false,true,true,telemetry only,firewall EventID *: configured but rule-incompatible,Cloud
 T1548.001,Setuid and Setgid,defense-evasion,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1548.003,Sudo and Sudo Caching,defense-evasion,true,true,false,partial,linux-auth EventID *: not configured in selected profile,Linux; macOS
-T1548.005,Temporary Elevated Cloud Access,defense-evasion,false,true,true,telemetry only,firewall EventID *: configured but rule-incompatible,Cloud
 T1562.007,Disable or Modify Cloud Firewall,defense-evasion,true,true,false,partial,aws_cloudtrail EventID *: not configured in selected profile; firewall EventID *: configured but rule-incompatible,Cloud
 T1562.008,Disable or Modify Cloud Logs,defense-evasion,true,true,false,partial,aws_cloudtrail EventID *: not configured in selected profile; firewall EventID *: configured but rule-incompatible,Cloud
 T1562.012,Disable or Modify Linux Audit System,defense-evasion,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux
@@ -33,12 +31,10 @@ T1574.006,Dynamic Linker Hijacking,defense-evasion,true,true,false,partial,linux
 T1053.003,Cron,execution,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1053.006,Systemd Timers,execution,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux
 T1059.004,Unix Shell,execution,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
-T1011.001,Exfiltration Over Bluetooth,exfiltration,false,true,true,telemetry only,firewall EventID *: configured but rule-incompatible,Linux; Windows; macOS
 T1537,Transfer Data to Cloud Account,exfiltration,true,true,false,partial,aws_cloudtrail EventID *: not configured in selected profile; firewall EventID *: configured but rule-incompatible,Cloud
 T1496,Resource Hijacking,impact,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Containers; Cloud; Linux; Windows; macOS
 T1566.004,Spearphishing Voice,initial-access,true,true,false,partial,voip_pbx EventID *: not configured in selected profile,Cloud; Linux; Windows; macOS
 T1021.004,SSH,lateral-movement,true,true,false,partial,linux-auth EventID *: not configured in selected profile,Linux; macOS
-T1021.008,Direct Cloud VM Connections,lateral-movement,false,true,true,telemetry only,firewall EventID *: configured but rule-incompatible,Cloud
 T1563.001,SSH Hijacking,lateral-movement,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1037.004,RC Scripts,persistence,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
 T1098.004,SSH Authorized Keys,persistence,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Cloud; Linux; Network; macOS

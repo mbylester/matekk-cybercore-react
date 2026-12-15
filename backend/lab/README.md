@@ -176,12 +176,14 @@ Configure `DETECTION_EXPECTED_SOURCES` to the sources actually deployed (the
 `windows-system`, `linux-auth`, `linux-auditd`, `ndr-suricata`, `ndr-zeek`,
 `aws-cloudtrail`, `m365-audit`, `yara`, `windows-silketw`, and
 `windows-defender`.
-`DETECTION_SOURCE_STALE_MINUTES` defaults to 15 and accepts 1–1440. Health counts and field completeness use at most the
-most recent 10,000 non-synthetic events from 24 hours; when truncated, a source
-missing from the sample is reported as unverified, not silent. Windows records
-require host, event time, event ID, and channel; Linux records require host,
-event time, and log. Field completeness is a sampled health signal, not proof
-that a source emits every field needed by every rule.
+`DETECTION_SOURCE_STALE_MINUTES` defaults to 15 and accepts 1–1440. Health counts
+and field completeness use at most 10,000 non-synthetic events from 24 hours,
+sampled separately per channel so high-volume sources do not crowd out quieter
+ones. When the sample is truncated, a source missing from it is reported as
+unverified, not silent. Windows records require host, event time, event ID, and
+channel; Linux records require host, event time, and log. Field completeness is
+a sampled health signal, not proof that a source emits every field needed by
+every rule.
 The default source set also includes `windows-events` for Setup, the legacy
 Windows PowerShell channel, and Application events; optional FIM/process JSONL
 inputs are not included unless separately configured.

@@ -694,42 +694,99 @@ def test_source_health_handles_nul_json_and_excludes_synthetic_events(
     assert security_source["events_sampled_24h"] == 1
 
 
-def test_source_health_reads_event_id_from_normalized_event(
+def test_source_health_uses_normalized_event_id_when_column_is_empty(
     supabase_test_database,
+    monkeypatch,
 ):
+    monkeypatch.setenv("DETECTION_EXPECTED_SOURCES", "windows-security")
     now = datetime.now(timezone.utc)
     with database.SessionLocal() as session:
         session.add(Agent(agent_id="health-agent", hostname="HEALTH-HOST"))
-        session.add(
-            IngestedEvent(
-                agent_id="health-agent",
-                hostname="HEALTH-HOST",
-                event_time=now,
-                source_type="log",
-                event_id=None,
-                synthetic=False,
-                normalized_event={
-                    "channel": "Security",
-                    "event_id": "4625",
-                    "hostname": "HEALTH-HOST",
-                    "log": "event text",
-                    "synthetic": False,
-                },
-                received_at=now,
-            )
+        session.add_all(
+            [
+                IngestedEvent(
+                    agent_id="health-agent",
+                    hostname="HEALTH-HOST",
+                    event_time=now,
+                    source_type="log",
+                    event_id=None,
+                    synthetic=False,
+                    normalized_event={
+                        "channel": "Security",
+                        "hostname": "HEALTH-HOST",
+                        **(
+                            {"fields": {"EventID": "4625"}}
+                            if index % 2 == 0
+                            else {"event_id": "4625"}
+                        ),
+                    },
+                    received_at=now,
+                )
+                for index in range(10)
+            ]
         )
         session.commit()
 
     response = client.get("/api/detection/source-health")
 
     assert response.status_code == 200
-    security_source = next(
+    source = next(
         source for source in response.json()["sources"]
         if source["source_id"] == "windows-security"
     )
-    assert security_source["events_sampled_24h"] == 1
-    assert security_source["missing_field_counts_sampled"]["event_id"] == 0
-    assert security_source["field_completeness_sampled"]["event_id"] == 1.0
+    assert source["status"] == "healthy"
+    assert source["missing_field_counts_sampled"]["event_id"] == 0
+    assert source["field_completeness_sampled"]["event_id"] == 1.0
+
+
+def test_source_health_sample_is_stratified_by_event_channel(
+    supabase_test_database,
+):
+    now = datetime.now(timezone.utc)
+    channel_counts = {
+        "Microsoft-Windows-Sysmon/Operational": 10,
+        "Security": 3,
+        "Application": 2,
+    }
+    with database.SessionLocal() as session:
+        session.add(Agent(agent_id="health-agent", hostname="HEALTH-HOST"))
+        for channel, count in channel_counts.items():
+            session.add_all(
+                [
+                    IngestedEvent(
+                        agent_id="health-agent",
+                        hostname="HEALTH-HOST",
+                        event_time=now,
+                        source_type="log",
+                        event_id="1",
+                        synthetic=False,
+                        normalized_event={
+                            "channel": channel,
+                            "event_id": "1",
+                            "hostname": "HEALTH-HOST",
+                        },
+                        received_at=now - timedelta(seconds=index),
+                    )
+                    for index in range(count)
+                ]
+            )
+        session.commit()
+
+    events, total = operations_repository.get_source_health_events(
+        now - timedelta(hours=24),
+        limit=6,
+    )
+
+    assert total == 15
+    assert len(events) == 6
+    assert all(
+        events[index]["received_at"] >= events[index + 1]["received_at"]
+        for index in range(len(events) - 1)
+    )
+    assert {
+        channel: sum(row["event"]["channel"] == channel for row in events)
+        for channel in channel_counts
+    } == {channel: 2 for channel in channel_counts}
 
 
 def test_case_closure_feedback_enters_analyst_queue(supabase_test_database, monkeypatch):

@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from app.services.operations_dashboard import (
     _DEFAULT_EXPECTED_SOURCES,
@@ -90,6 +90,71 @@ def test_source_health_marks_field_quality_degraded_only_after_minimum_sample(
         min_field_sample_count=10,
     )
     assert below_minimum["sources"][0]["status"] == "healthy"
+
+
+def test_source_health_delay_uses_recent_receipts_not_recovered_backlog(monkeypatch):
+    monkeypatch.setenv("DETECTION_EXPECTED_SOURCES", "windows-security")
+    now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    delayed_backlog = [
+        {
+            "received_at": now - timedelta(hours=2) + timedelta(seconds=index),
+            "source_type": "log",
+            "event": {
+                "hostname": "host-1",
+                "event_time": (
+                    now - timedelta(hours=2, seconds=120) + timedelta(seconds=index)
+                ).isoformat(),
+                "event_id": "4625",
+                "channel": "Security",
+            },
+        }
+        for index in range(3)
+    ]
+    recent = [
+        {
+            "received_at": now - timedelta(seconds=index),
+            "source_type": "log",
+            "event": {
+                "hostname": "host-1",
+                "event_time": (now - timedelta(seconds=index + 1)).isoformat(),
+                "event_id": "4625",
+                "channel": "Security",
+            },
+        }
+        for index in range(3)
+    ]
+
+    recovered = _source_health(
+        delayed_backlog + recent,
+        6,
+        now=now,
+        stale_after_minutes=15,
+        delay_warning_seconds=30,
+    )["sources"][0]
+
+    assert recovered["status"] == "healthy"
+    assert recovered["events_sampled_24h"] == 6
+    assert recovered["ingestion_delay_sample_count"] == 3
+    assert recovered["ingestion_delay_p95_ms"] == 1000
+
+    currently_delayed = _source_health(
+        [
+            {
+                **row,
+                "event": {
+                    **row["event"],
+                    "event_time": (row["received_at"] - timedelta(seconds=31)).isoformat(),
+                },
+            }
+            for row in recent
+        ],
+        3,
+        now=now,
+        stale_after_minutes=15,
+        delay_warning_seconds=30,
+    )["sources"][0]
+
+    assert currently_delayed["status"] == "delayed"
 
 
 def test_source_health_supports_optional_native_collectors(monkeypatch):

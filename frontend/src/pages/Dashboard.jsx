@@ -375,7 +375,12 @@ function OperationsSummary({ data, coverageTechniques = [], error, onRefresh }) 
     );
   }
   const sources = data.sources?.sources || [];
-  const unhealthySources = sources.filter(source => source.status !== "healthy");
+  const unhealthySources = sources.filter(source => (
+    source.status !== "healthy" && source.status !== "unverified_sample_limit"
+  ));
+  const unverifiedSources = sources.filter(
+    source => source.status === "unverified_sample_limit"
+  );
   const runtime = data.runtime || {};
   const evaluation = data.evaluation || {};
   const severity = data.alerts?.counts_by_severity || {};
@@ -457,7 +462,13 @@ function OperationsSummary({ data, coverageTechniques = [], error, onRefresh }) 
           </Stack>
           {unhealthySources.length > 0 && (
             <InlineAlert severity="warning" sx={{ mt: 1.2 }}>
-              {unhealthySources.length} expected source(s) are not currently healthy.
+              {unhealthySources.length} expected source(s) have a health warning.
+            </InlineAlert>
+          )}
+          {unverifiedSources.length > 0 && (
+            <InlineAlert severity="info" sx={{ mt: unhealthySources.length > 0 ? 0.8 : 1.2 }}>
+              {unverifiedSources.length} expected source(s) could not be assessed because the 24-hour event sample is capped.
+              They are unverified, not confirmed unhealthy.
             </InlineAlert>
           )}
         </Grid>

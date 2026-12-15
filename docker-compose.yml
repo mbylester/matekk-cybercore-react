@@ -321,9 +321,9 @@ services:
         INSTALL_OBSERVABILITY: "${INSTALL_OBSERVABILITY:-false}"
     env_file:
       - ./backend/.env
+    restart: unless-stopped
     cpus: 1.5
     mem_limit: 2g
-    restart: unless-stopped
     environment:
       DATABASE_URL: "postgresql+psycopg://${APP_DB_USER:-cybercore_app}:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in the repository-root .env}@pgbouncer:5432/cybercore"
       REDIS_URL: "redis://cybercore:${REDIS_PASSWORD:?Set REDIS_PASSWORD in the repository-root .env}@redis:6379/0"
@@ -348,7 +348,7 @@ services:
       COLLECTOR_INPUTS_STATE_PATH: /collector/managed-linux/collector-inputs-linux.json
       COLLECTOR_METRICS_URL: http://fluent-bit-linux:2020/api/v1/metrics
       COLLECTOR_RELOAD_URL: http://fluent-bit-linux:2020/api/v2/reload
-    ports: ["${API_BIND_ADDRESS:-127.0.0.1}:${API_PORT:-8000}:8000"]
+    ports: ["${API_BIND_IP:-${API_BIND_ADDRESS:-127.0.0.1}}:${API_PORT:-8000}:8000"]
     networks:
       - default
       - redis-private
@@ -497,7 +497,6 @@ services:
     volumes:
       - ./collector/fluent-bit-validation.yaml:/fluent-bit/etc/fluent-bit-validation.yaml:ro
       - fluentbitvalidationstorage:/var/lib/fluent-bit
-<<<<<<< HEAD
   web-lab:
     build:
       context: ./backend/lab/web-lab
@@ -508,13 +507,14 @@ services:
       SIEM_KEY: test-api-key
       AGENT_ID: web-lab
       HOSTNAME: web-lab
+      WEB_ACCESS_LOG: /collector/data/web-access-web-lab.jsonl
     ports: ["127.0.0.1:4180:8080"]
+    volumes:
+      - ./collector/data:/collector/data
     depends_on:
       api:
         condition: service_healthy
 
-=======
->>>>>>> origin/bry
 volumes:
   pgdata:
   redisdata:

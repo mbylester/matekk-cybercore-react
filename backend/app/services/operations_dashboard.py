@@ -1,6 +1,7 @@
 """Build an operational dashboard from production-only detection activity."""
 from datetime import datetime, timedelta, timezone
 import os
+import logging
 import threading
 import time
 from typing import Any
@@ -11,6 +12,8 @@ from ..rules.rule_lifecycle import rule_status
 from .correlation_engine import correlation_engine
 from .detection_engine import THREAT_INTEL_RULE, get_runtime_metrics
 from .mitre_coverage import get_mitre_coverage
+
+logger = logging.getLogger(__name__)
 
 _DEFAULT_EXPECTED_SOURCES = (
     "windows-events",
@@ -104,6 +107,10 @@ _source_health_sample_cache: tuple[
     int,
     set[str],
 ] | None = None
+_OPERATIONS_DASHBOARD_CACHE_TTL_SECONDS = 30
+_OPERATIONS_DASHBOARD_CACHE_LOCK = threading.Lock()
+_operations_dashboard_cache: dict[int, tuple[float, dict[str, Any]]] = {}
+_operations_dashboard_refreshing: set[int] = set()
 
 
 def _expected_sources() -> list[str]:
@@ -527,7 +534,7 @@ def get_source_health_snapshot(*, now: datetime | None = None) -> dict[str, Any]
     }
 
 
-def get_operations_dashboard(*, window_days: int = 30) -> dict[str, Any]:
+def _build_operations_dashboard(*, window_days: int = 30) -> dict[str, Any]:
     now = datetime.now(timezone.utc)
     cutoff = now - timedelta(days=window_days)
     stale_after_minutes, min_completeness, min_samples = _source_health_thresholds()
@@ -607,3 +614,48 @@ def get_operations_dashboard(*, window_days: int = 30) -> dict[str, Any]:
         "runtime": get_runtime_metrics(),
         "coverage": coverage,
     }
+
+
+def _refresh_operations_dashboard(window_days: int) -> None:
+    try:
+        snapshot = _build_operations_dashboard(window_days=window_days)
+    except Exception:
+        logger.exception("Detection operations dashboard refresh failed")
+    else:
+        with _OPERATIONS_DASHBOARD_CACHE_LOCK:
+            _operations_dashboard_cache[window_days] = (time.monotonic(), snapshot)
+    finally:
+        with _OPERATIONS_DASHBOARD_CACHE_LOCK:
+            _operations_dashboard_refreshing.discard(window_days)
+
+
+def get_operations_dashboard(*, window_days: int = 30) -> dict[str, Any]:
+    """Return the latest operations snapshot and refresh stale data in background."""
+    with _OPERATIONS_DASHBOARD_CACHE_LOCK:
+        cached = _operations_dashboard_cache.get(window_days)
+        now = time.monotonic()
+        if cached is not None:
+            stale = now - cached[0] >= _OPERATIONS_DASHBOARD_CACHE_TTL_SECONDS
+            should_refresh = stale and window_days not in _operations_dashboard_refreshing
+            if should_refresh:
+                _operations_dashboard_refreshing.add(window_days)
+            snapshot = cached[1]
+        else:
+            should_refresh = False
+            snapshot = None
+
+    if should_refresh:
+        threading.Thread(
+            target=_refresh_operations_dashboard,
+            args=(window_days,),
+            name=f"operations-dashboard-refresh-{window_days}d",
+            daemon=True,
+        ).start()
+    if snapshot is not None:
+        return snapshot
+
+    # Startup prewarms the normal 30-day snapshot. This synchronous fallback
+    # supports other windows and keeps the endpoint correct on direct calls.
+    _refresh_operations_dashboard(window_days)
+    with _OPERATIONS_DASHBOARD_CACHE_LOCK:
+        return _operations_dashboard_cache[window_days][1]

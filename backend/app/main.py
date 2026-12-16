@@ -69,7 +69,10 @@ from .services.metrics import (
     refresh_queue_metrics,
     render_metrics,
 )
-from .services.operations_dashboard import run_source_health_check
+from .services.operations_dashboard import (
+    get_operations_dashboard,
+    run_source_health_check,
+)
 
 # REDIS_EVENT_QUEUE_ENABLED is defined in app.queue.redis_stream
 
@@ -414,6 +417,12 @@ async def _source_health_monitor_loop():
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    try:
+        await asyncio.to_thread(get_operations_dashboard)
+        logger.info("Warmed detection operations dashboard cache during startup")
+    except Exception:
+        logger.exception("Startup detection operations dashboard cache warmup failed")
+
     try:
         created_partitions = await asyncio.to_thread(
             database.ensure_ingested_event_partitions

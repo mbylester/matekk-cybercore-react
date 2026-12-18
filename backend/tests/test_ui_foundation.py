@@ -169,6 +169,9 @@ def test_saved_search_endpoints_and_pdf_export(monkeypatch):
     assert pdf.headers["content-type"] == "application/pdf"
     assert pdf.content.startswith(b"%PDF-1.4")
     assert b"/Count 3" in pdf.content
+    assert pdf.content.count(b"(MATEKK CYBERCORE)") == 3
+    assert b"(PAGE | 1 OF 3)" in pdf.content
+    assert b"(PAGE | 3 OF 3)" in pdf.content
     engine.dispose()
 
 

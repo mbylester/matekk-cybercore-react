@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, detectionAgentApi } from "../api/client.js";
 import { useLiveEvents } from "../context/LiveContext.jsx";
 import { useSharedPolling } from "./useSharedPolling.js";
 
-const FETCH_SIZE = 200;
+const FETCH_SIZE = 100;
 
 function normalizeId(value) {
   const num = Number(value);
@@ -12,6 +12,7 @@ function normalizeId(value) {
 
 export function useAlertsPageData(includeSynthetic, toAlert) {
   const [alerts, setAlerts] = useState([]);
+  const alertsRequestInFlight = useRef(false);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMoreBatches, setHasMoreBatches] = useState(false);
@@ -24,6 +25,8 @@ export function useAlertsPageData(includeSynthetic, toAlert) {
   const { alertCreated } = useLiveEvents();
 
   const load = useCallback(async (showLoading = true) => {
+    if (alertsRequestInFlight.current) return;
+    alertsRequestInFlight.current = true;
     if (showLoading) setLoading(true);
     setError("");
     try {
@@ -36,15 +39,17 @@ export function useAlertsPageData(includeSynthetic, toAlert) {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load detection alerts.");
     } finally {
+      alertsRequestInFlight.current = false;
       if (showLoading) setLoading(false);
     }
   }, [includeSynthetic, toAlert]);
 
   const loadMoreBatch = useCallback(async () => {
-    if (loadingMore) return;
+    if (loadingMore || alertsRequestInFlight.current) return;
     const last = alerts[alerts.length - 1];
     const beforeId = normalizeId(last?.id);
     if (beforeId == null) return;
+    alertsRequestInFlight.current = true;
     setLoadingMore(true);
     setError("");
     try {
@@ -65,6 +70,7 @@ export function useAlertsPageData(includeSynthetic, toAlert) {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load more alerts.");
     } finally {
+      alertsRequestInFlight.current = false;
       setLoadingMore(false);
     }
   }, [alerts, includeSynthetic, loadingMore, toAlert]);

@@ -1,13 +1,40 @@
 """Bounded process-local metrics for detection throughput and evaluation latency."""
 from collections import deque
+import os
 from threading import Lock
 from time import monotonic
 from typing import Any
+
+from prometheus_client import Gauge
+
+from ..repositories import rule_repository
+from ..rules.rule_lifecycle import rule_statuses
 
 _MAX_SAMPLES = 10_000
 _WINDOW_SECONDS = 60.0
 _samples: deque[tuple[float, float]] = deque(maxlen=_MAX_SAMPLES)
 _lock = Lock()
+_enabled_rule_count = Gauge(
+    "matekk_enabled_detection_rules",
+    "Detection rules enabled for each deployment environment",
+    ("environment",),
+)
+MIN_PROD_RULES = max(1, int(os.getenv("MIN_PROD_RULES", "1")))
+
+
+def enabled_rules(environment: str) -> list[int]:
+    """Return the rule IDs enabled after lifecycle defaults and overrides."""
+    selected = rule_repository.normalize_environment(environment)
+    return [
+        rule_id
+        for rule_id in rule_statuses()
+        if rule_repository.is_enabled(rule_id, selected)
+    ]
+
+
+def set_enabled_rules(environment: str, count: int) -> None:
+    selected = rule_repository.normalize_environment(environment)
+    _enabled_rule_count.labels(environment=selected).set(max(0, int(count)))
 
 
 def record_detection(duration_seconds: float, *, synthetic: bool) -> None:

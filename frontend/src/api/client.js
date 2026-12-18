@@ -443,7 +443,7 @@ export const detectionAgentApi = {
       }
     });
     const suffix = query.toString();
-    return get(`/detection/alerts${suffix ? `?${suffix}` : ""}`);
+    return get(`/detection/alerts${suffix ? `?${suffix}` : ""}`, { cache: "no-store", timeoutMs: 30000 });
   },
   alert: alertId => get(`/detection/alerts/${encodeURIComponent(alertId)}`),
   processCorrelation: alertId => get(`/detection/alerts/${encodeURIComponent(alertId)}/process-correlation`)

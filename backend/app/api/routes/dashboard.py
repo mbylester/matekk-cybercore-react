@@ -422,6 +422,61 @@ def get_stats():
     return stats
 
 
+
+def query_paginated_alerts(
+    *,
+    min_level: int = 0,
+    max_level: int | None = None,
+    agent_id: str | None = None,
+    exclude_agent_id: str | None = None,
+    hostname: str | None = None,
+    source_ip: str | None = None,
+    rule_id: int | None = None,
+    status: str | None = None,
+    since: datetime | None = None,
+    until: datetime | None = None,
+    limit: int = 100,
+    synthetic: bool = False,
+    include_synthetic: bool = False,
+    before_id: int | None = None,
+    frontend_shape: bool = True,
+) -> list[dict[str, Any]]:
+    if max_level is not None and min_level > max_level:
+        raise HTTPException(status_code=422, detail="min_level must be less than or equal to max_level")
+    if since is not None and until is not None and since > until:
+        raise HTTPException(status_code=422, detail="since must be earlier than or equal to until")
+
+    alerts = database.get_alerts(
+        min_level=min_level,
+        agent_id=agent_id,
+        exclude_agent_id=exclude_agent_id,
+        max_level=max_level,
+        hostname=hostname,
+        source_ip=source_ip,
+        rule_id=rule_id,
+        status=status,
+        since=since,
+        until=until,
+        limit=limit,
+        synthetic=synthetic,
+        include_synthetic=include_synthetic,
+        before_id=before_id,
+    )
+    reports = operations_repository.get_reported_tool_attributions(
+        [alert["id"] for alert in alerts]
+    )
+    if frontend_shape:
+        return [
+            {**_frontend_alert(alert), "reportedToolAttribution": reports.get(str(alert["id"]))}
+            for alert in alerts
+        ]
+    return [
+        {**alert, "reportedToolAttribution": reports[str(alert["id"])]}
+        if str(alert["id"]) in reports
+        else alert
+        for alert in alerts
+    ]
+
 @router.get("/alerts")
 def get_alerts():
     alerts = database.get_alerts()
@@ -1314,33 +1369,31 @@ async def stream(actor: dict[str, Any] = Depends(require_analyst)):
         _stream_clients.add(queue)
         try:
             initial_alerts = await asyncio.to_thread(
-                database.get_alerts, limit=1000, include_synthetic=False
+                database.get_alerts, limit=1, include_synthetic=False
             )
-            last_alert_id = max(
-                (int(alert["id"]) for alert in initial_alerts if str(alert.get("id", "")).isdecimal()),
-                default=0,
-            )
+            latest_id = initial_alerts[0].get("id") if initial_alerts else 0
+            last_alert_id = int(latest_id) if str(latest_id).isdecimal() else 0
             yield f"event: hello\ndata: {{\"msg\":\"connected\"}}\n\n"
             while True:
                 try:
                     event, data = await asyncio.wait_for(queue.get(), timeout=2)
                 except asyncio.TimeoutError:
-                    # Detection workers (including the optional Redis worker) write
-                    # directly to PostgreSQL, so poll persisted IDs to publish newly
-                    # created alerts to every open SSE client.
-                    current_alerts = await asyncio.to_thread(
-                        database.get_alerts, limit=1000, include_synthetic=False
+                    # Fetch only alerts newer than the last SSE-delivered ID.
+                    fresh_alerts = await asyncio.to_thread(
+                        database.get_alerts,
+                        limit=100,
+                        include_synthetic=False,
+                        after_id=last_alert_id,
                     )
-                    fresh_alerts = [alert for alert in current_alerts
-                        if str(alert.get("id", "")).isdecimal()
-                        and int(alert["id"]) > last_alert_id]
-                    for alert in reversed(fresh_alerts):
+                    for alert in fresh_alerts:
                         yield "event: alert-created\ndata: " + json.dumps(
                             _frontend_alert(alert), separators=(",", ":"),
                             default=lambda value: value.isoformat() if isinstance(value, datetime) else str(value),
                         ) + "\n\n"
                     if fresh_alerts:
-                        last_alert_id = max(int(alert["id"]) for alert in fresh_alerts)
+                        latest_id = fresh_alerts[-1].get("id")
+                        if str(latest_id).isdecimal():
+                            last_alert_id = int(latest_id)
                     yield ": keep-alive\n\n"
                     continue
                 if not _can_deliver_sse_event(event, data, actor):

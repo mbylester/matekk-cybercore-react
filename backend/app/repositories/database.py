@@ -2884,6 +2884,8 @@ def get_alerts(
     since: Optional[datetime] = None,
     until: Optional[datetime] = None,
     include_synthetic: bool = False,
+    before_id: Optional[int] = None,
+    after_id: Optional[int] = None,
 ) -> list[dict]:
     stmt = select(DetectionAlert).where(DetectionAlert.level >= min_level)
     if not include_synthetic:
@@ -2908,7 +2910,13 @@ def get_alerts(
     if until is not None:
         stmt = stmt.where(DetectionAlert.ts <= until)
 
-    stmt = stmt.order_by(DetectionAlert.id.desc()).limit(max(1, min(limit, 1000)))
+    if before_id is not None:
+        stmt = stmt.where(DetectionAlert.id < before_id)
+    if after_id is not None:
+        stmt = stmt.where(DetectionAlert.id > after_id)
+
+    ordering = DetectionAlert.id.asc() if after_id is not None else DetectionAlert.id.desc()
+    stmt = stmt.order_by(ordering).limit(max(1, min(limit, 1000)))
 
     with SessionLocal() as session:
         alerts = session.scalars(stmt).all()

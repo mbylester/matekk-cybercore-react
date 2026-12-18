@@ -394,9 +394,10 @@ services:
       COLLECTOR_RELOAD_URL: "${COLLECTOR_RELOAD_URL:-http://fluent-bit-linux:2020/api/v2/reload}"
     ports: ["${API_BIND_ADDRESS:-127.0.0.1}:${API_PORT:-8000}:8000"]
     healthcheck:
-      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=2).read()\""]
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=8).read()\""]
       interval: 15s
-      timeout: 3s
+      timeout: 10s
+      start_period: 90s
       retries: 10
     networks:
       - edge
@@ -490,6 +491,7 @@ services:
   frontend:
     read_only: true
     cap_drop: ["ALL"]
+    cap_add: ["CHOWN", "SETGID", "SETUID"]
     security_opt: ["no-new-privileges:true"]
     tmpfs:
       - /tmp:size=16m,noexec,nosuid,nodev
@@ -508,7 +510,7 @@ services:
     restart: unless-stopped
     cpus: 0.25
     mem_limit: 128m
-    ports: ["127.0.0.1:${FRONTEND_PORT:-5173}:8080"]
+    ports: ["127.0.0.1:${FRONTEND_PORT:-5173}:80"]
     depends_on:
       api:
         condition: service_started

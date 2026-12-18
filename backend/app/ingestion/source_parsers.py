@@ -46,6 +46,8 @@ _SSH_INVALID_USER = re.compile(
     r"(?P<src_ip>[0-9A-Fa-f:.]+)(?:\s|$)",
     re.IGNORECASE,
 )
+_AUDIT_RECORD = re.compile(r"\btype=(?P<kind>[A-Z0-9_]+)\b.*?msg=audit\((?P<time>\d+(?:\.\d+)?):(?P<serial>\d+)\)")
+_AUDIT_ARG = re.compile(r'\ba(?P<index>\d+)=(?:"(?P<quoted>(?:\\.|[^"\\])*)"|(?P<plain>\S+))')
 
 _SYSLOG_LEVELS = {
     0: "critical",
@@ -81,6 +83,40 @@ def _ssh_auth_fields(message: str) -> dict[str, str]:
     if not match:
         return {}
     return {"user": match.group("user"), "src_ip": match.group("src_ip")}
+
+
+def is_auditd_record(message: str) -> bool:
+    """Return whether a line contains a Linux audit event envelope."""
+    return _AUDIT_RECORD.search(message) is not None
+
+
+def parse_auditd_execve(message: str) -> dict[str, Any] | None:
+    """Extract process execution details from a Linux audit EXECVE record."""
+    event = _AUDIT_RECORD.search(message)
+    if event is None or event.group("kind") != "EXECVE":
+        return None
+    argv: list[str] = []
+    for match in _AUDIT_ARG.finditer(message):
+        index = int(match.group("index"))
+        value = match.group("quoted") if match.group("quoted") is not None else match.group("plain")
+        value = re.sub(r"\\([\\\"])", r"\1", value)
+        while len(argv) <= index:
+            argv.append("")
+        argv[index] = value
+    if not argv or not argv[0]:
+        return None
+    syscall = re.search(r"\bpid=(\d+)\b", message)
+    parent = re.search(r"\bppid=(\d+)\b", message)
+    return {
+        "event_id": event.group("serial"),
+        "event_time": float(event.group("time")),
+        "serial": event.group("serial"),
+        "argv": argv,
+        "process_name": argv[0].replace("\\", "/").rsplit("/", 1)[-1],
+        "command_line": " ".join(argv),
+        "process_id": syscall.group(1) if syscall else None,
+        "parent_process_id": parent.group(1) if parent else None,
+    }
 
 
 def parse_syslog_record(record: dict[str, Any], message: str) -> dict[str, Any]:

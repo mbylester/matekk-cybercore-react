@@ -12,7 +12,7 @@ import os
 import socket
 import threading
 import time
-from collections import deque
+from collections import defaultdict, deque
 from functools import lru_cache
 
 
@@ -112,6 +112,51 @@ class AuthRateLimiter:
 
 
 auth_rate_limiter = AuthRateLimiter()
+
+# Bound expensive report/search/validation routes per client and protect worker
+# capacity from a burst of concurrent requests. State is process-local because
+# it is only a best-effort resource guard; authentication throttling remains
+# independent.
+_RESOURCE_WINDOW_SECONDS = 60.0
+_resource_lock = threading.Lock()
+_resource_hits: dict[tuple[str, str], deque[float]] = defaultdict(deque)
+_resource_in_flight: dict[tuple[str, str], int] = {}
+
+
+def resource_rate_allowed(resource: str, client: str, *, limit: int) -> bool:
+    now = time.monotonic()
+    key = (resource, client)
+    with _resource_lock:
+        hits = _resource_hits[key]
+        cutoff = now - _RESOURCE_WINDOW_SECONDS
+        while hits and hits[0] <= cutoff:
+            hits.popleft()
+        if len(hits) >= max(1, limit):
+            return False
+        hits.append(now)
+        return True
+
+
+def acquire_resource_concurrency(
+    resource: str, client: str, *, max_concurrent: int
+) -> bool:
+    key = (resource, client)
+    with _resource_lock:
+        active = _resource_in_flight.get(key, 0)
+        if active >= max(1, max_concurrent):
+            return False
+        _resource_in_flight[key] = active + 1
+        return True
+
+
+def release_resource_concurrency(resource: str, client: str) -> None:
+    key = (resource, client)
+    with _resource_lock:
+        active = _resource_in_flight.get(key, 0)
+        if active <= 1:
+            _resource_in_flight.pop(key, None)
+        else:
+            _resource_in_flight[key] = active - 1
 
 
 def client_identity(request) -> str:

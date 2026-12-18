@@ -3,30 +3,38 @@ import hmac
 import os
 import gzip
 import zlib
+import httpx
 import threading
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
 import logging
 from time import perf_counter
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .api.routes.dashboard import broadcast
 from .api.routes.admin import router as admin_router
 from .api.routes.router import router
 from .api.routes.ui_foundation import router as ui_foundation_router
 from .core.config import (
+    APP_ENV,
     CORS_ALLOW_ORIGINS,
     DETECTION_ENVIRONMENT,
-    EVENT_RETENTION_DAYS,
     METRICS_TOKEN,
-    SLA_ESCALATION_SCAN_SECONDS,
+    SCHEDULER_ENABLED,
     SIMULATED_ATTACKS_ENABLED,
+    EVIDENCE_S3_ENDPOINT_URL,
+    OIDC_JWKS_URL,
+    OIDC_ISSUER_URL,
 )
+from .core.oidc import require_admin
 from .core.identity_directory import get_keycloak_assignment_directory
 from .core.observability import (
+    actor_sub_context,
     configure_json_logging,
     configure_optional_observability,
     request_context,
@@ -35,10 +43,12 @@ from .core.observability import (
 )
 from .core.rate_limit import (
     AUTH_RATE_LIMIT_ENABLED,
+    acquire_resource_concurrency,
     auth_rate_limiter,
     client_identity,
+    release_resource_concurrency,
+    resource_rate_allowed,
 )
-from .data.mock_store import state
 from .queue.redis_stream import (
     EVENT_QUEUE_WORKER_ENABLED,
     REDIS_EVENT_QUEUE_ENABLED,
@@ -69,79 +79,13 @@ from .services.metrics import (
     refresh_queue_metrics,
     render_metrics,
 )
-from .services.operations_dashboard import (
-    get_operations_dashboard,
-    run_source_health_check,
-)
+from .services.operations_dashboard import get_operations_dashboard
+from .services.operational_metrics import MIN_PROD_RULES, enabled_rules, set_enabled_rules
 
 # REDIS_EVENT_QUEUE_ENABLED is defined in app.queue.redis_stream
 
 logger = logging.getLogger(__name__)
 _metrics_auth_warning_logged = False
-
-
-async def _feed_loop():
-    index = 0
-    while True:
-        await asyncio.sleep(2.2)
-        feed_lines = state["feedLines"]
-        line = feed_lines[index % len(feed_lines)]
-        index += 1
-        ts = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-        await broadcast("feed", {**line, "ts": ts})
-
-
-async def _event_retention_loop():
-    from .core.config import NON_ALERT_EVENT_RETENTION_MINUTES
-
-    while True:
-        try:
-            deleted = await asyncio.to_thread(
-                database.cleanup_ingested_events,
-                EVENT_RETENTION_DAYS,
-                NON_ALERT_EVENT_RETENTION_MINUTES,
-            )
-            if deleted:
-                logger.info("Removed %s ingested event logs past retention", deleted)
-            processed_messages_deleted = await asyncio.to_thread(
-                database.cleanup_processed_queue_messages
-            )
-            if processed_messages_deleted:
-                logger.info(
-                    "Removed %s processed queue markers past retention",
-                    processed_messages_deleted,
-                )
-            expired_risk = await asyncio.to_thread(database.cleanup_entity_risk_states)
-            if expired_risk:
-                logger.info("Removed %s expired entity risk records", expired_risk)
-            expired_indicators = await asyncio.to_thread(
-                database.cleanup_expired_threat_intel_indicators
-            )
-            if expired_indicators:
-                logger.info(
-                    "Removed %s expired threat-intelligence indicators",
-                    expired_indicators,
-                )
-            record_job("retention", "success")
-        except Exception:
-            record_job("retention", "failure")
-            logger.exception("Ingested-event retention cleanup failed")
-        await asyncio.sleep(60)
-
-
-async def _event_partition_maintenance_loop():
-    while True:
-        await asyncio.sleep(24 * 60 * 60)
-        try:
-            created = await asyncio.to_thread(
-                database.ensure_ingested_event_partitions
-            )
-            if created:
-                logger.info("Created %s daily ingested-event partitions", created)
-            record_job("event_partition_maintenance", "success")
-        except Exception:
-            record_job("event_partition_maintenance", "failure")
-            logger.exception("Daily ingested-event partition maintenance failed")
 
 
 async def _simulated_attack_loop():
@@ -165,35 +109,6 @@ async def _simulated_attack_loop():
         else:
             scenario_index = (scenario_index + 1) % scenario_count()
         await asyncio.sleep(SIMULATION_INTERVAL_SECONDS)
-
-
-async def _evidence_retention_scheduler():
-    """Schedule evidence purges through Redis tasks when the queue is enabled."""
-    while True:
-        try:
-            await asyncio.to_thread(cleanup_expired_reports)
-            await asyncio.to_thread(run_due_report_schedules)
-            if REDIS_EVENT_QUEUE_ENABLED:
-                queue = get_event_queue(
-                    name="tasks",
-                    group="matekk-maintenance",
-                    consumer="retention-scheduler",
-                )
-                day = datetime.now(timezone.utc).date().isoformat()
-                lock_key = f"{STREAM_PREFIX}:schedule:evidence-retention:{day}"
-                if queue.client.set(lock_key, "1", nx=True, ex=48 * 60 * 60):
-                    try:
-                        queue.publish({"job_type": "purge_expired_evidence"})
-                    except Exception:
-                        queue.client.delete(lock_key)
-                        raise
-            else:
-                await asyncio.to_thread(purge_expired_evidence)
-                record_job("maintenance", "success")
-        except Exception as exc:
-            record_job("maintenance", "failure")
-            logger.warning("Evidence retention scheduling failed (%s)", type(exc).__name__)
-        await asyncio.sleep(60 if REDIS_EVENT_QUEUE_ENABLED else 24 * 60 * 60)
 
 
 def _process_evidence_retention_message(queue, message) -> None:
@@ -238,183 +153,6 @@ def _run_evidence_retention_worker(stop_event: threading.Event) -> None:
             stop_event.wait(5)
 
 
-async def _soar_worker_loop():
-    """Poll the PostgreSQL transactional outbox for durable workflow jobs."""
-    from .services.soar import process_one_queued_workflow
-
-    schema_warning = False
-    while True:
-        try:
-            schema_ready = await asyncio.to_thread(database.soar_outbox_schema_available)
-            if not schema_ready:
-                if not schema_warning:
-                    logger.warning(
-                        "SOAR worker is waiting for the SOAR schema; run 'alembic upgrade heads'"
-                    )
-                    schema_warning = True
-                await asyncio.sleep(15)
-                continue
-            schema_warning = False
-            handled = await process_one_queued_workflow("api-worker")
-            if not handled:
-                await asyncio.sleep(0.5)
-        except Exception:
-            logger.exception("SOAR worker iteration failed")
-            await asyncio.sleep(2)
-
-
-async def _soar_expiry_loop():
-    """Queue firewall rollback work for approved blocks after their TTL."""
-    from .services.safety import expire_due_blocks
-
-    while True:
-        try:
-            expired = await asyncio.to_thread(expire_due_blocks)
-            record_job("response_expiry", "success", expired)
-        except Exception:
-            record_job("response_expiry", "failure")
-            logger.exception("SOAR block expiry check failed")
-        await asyncio.sleep(30)
-
-
-async def _case_sla_escalation_loop():
-    while True:
-        try:
-            notifications = await asyncio.to_thread(
-                database.run_case_sla_escalations
-            )
-            for notification in notifications:
-                await broadcast("feed", {
-                    "tag": "SLA",
-                    "level": notification["severity"],
-                    "text": notification["message"],
-                    "notification_id": notification["notificationKey"],
-                    "recipient_sub": notification["recipientSub"],
-                    "recipient_team": notification["recipientTeam"],
-                    "ts": notification["createdAt"],
-                })
-        except Exception:
-            logger.exception("Case, task, and detection-action SLA scan failed")
-        await asyncio.sleep(SLA_ESCALATION_SCAN_SECONDS)
-
-
-async def _saved_search_scheduler_loop():
-    directory_checked_at = 0.0
-    enabled_owner_subs: set[str] = set()
-    directory_available = False
-    warned_directory_missing = False
-    system_actor = {
-        "sub": "system:saved-search-scheduler",
-        "preferred_username": "saved-search-scheduler",
-    }
-    while True:
-        try:
-            now = perf_counter()
-            if now - directory_checked_at >= 60:
-                directory = await asyncio.to_thread(get_keycloak_assignment_directory)
-                directory_checked_at = now
-                directory_available = directory is not None
-                enabled_owner_subs = {
-                    str(user.get("sub"))
-                    for user in (directory or {}).get("users", [])
-                    if user.get("sub") and user.get("enabled") is True
-                }
-                if directory_available:
-                    warned_directory_missing = False
-            if not directory_available:
-                if not warned_directory_missing:
-                    logger.warning(
-                        "Scheduled searches are paused because the Keycloak user directory is not configured"
-                    )
-                    warned_directory_missing = True
-                await asyncio.sleep(30)
-                continue
-
-            due_searches = await asyncio.to_thread(database.claim_due_saved_searches)
-            for saved in due_searches:
-                owner_sub = str(saved.get("owner_sub", ""))
-                if owner_sub not in enabled_owner_subs:
-                    schedule = saved.get("schedule", {})
-                    await asyncio.to_thread(
-                        database.update_saved_search,
-                        owner_sub,
-                        saved["id"],
-                        {
-                            "schedule": {
-                                "enabled": False,
-                                "interval_minutes": schedule.get("interval_minutes", 15),
-                                "threshold": schedule.get("threshold", 1),
-                                "pause_reason": "owner_disabled",
-                            }
-                        },
-                        system_actor,
-                    )
-                    continue
-                try:
-                    query = saved["query"]
-                    payload = query if isinstance(query, dict) else {"query": query}
-                    request = SearchRequest.model_validate(payload)
-                    result = await asyncio.to_thread(
-                        execute_search,
-                        request,
-                        timeout_seconds=10,
-                    )
-                    await asyncio.to_thread(
-                        database.complete_scheduled_search,
-                        saved["id"],
-                        owner_sub,
-                        result_count=result["total"],
-                    )
-                except Exception as exc:
-                    await asyncio.to_thread(
-                        database.complete_scheduled_search,
-                        saved["id"],
-                        owner_sub,
-                        result_count=None,
-                        error=f"{type(exc).__name__}: {exc}",
-                    )
-                    logger.warning(
-                        "Scheduled search %s failed (%s)",
-                        saved.get("id"),
-                        type(exc).__name__,
-                    )
-        except Exception:
-            logger.exception("Saved-search scheduler iteration failed")
-        await asyncio.sleep(30)
-
-
-async def _source_health_monitor_loop():
-    try:
-        interval = int(os.getenv("DETECTION_SOURCE_HEALTH_INTERVAL_SECONDS", "60"))
-        if not 15 <= interval <= 3600:
-            raise ValueError(
-                "DETECTION_SOURCE_HEALTH_INTERVAL_SECONDS must be in 15..3600"
-            )
-    except ValueError:
-        logger.exception("Invalid source-health monitor interval; monitor not started")
-        return
-    while True:
-        try:
-            transitions = await asyncio.to_thread(run_source_health_check)
-            for transition in transitions:
-                message = (
-                    "Telemetry source health %s: source=%s status=%s previous_status=%s",
-                    transition["event_type"],
-                    transition["source_id"],
-                    transition["status"],
-                    transition["previous_status"],
-                )
-                if transition["event_type"] == "recovered":
-                    logger.info(*message)
-                else:
-                    logger.warning(*message)
-            record_job("source_health", "success")
-        except Exception:
-            record_job("source_health", "failure")
-            logger.exception("Scheduled telemetry source-health check failed")
-        await asyncio.sleep(interval)
-
-
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     try:
@@ -437,17 +175,22 @@ async def lifespan(_app: FastAPI):
         record_job("event_partition_maintenance", "failure")
         logger.exception("Startup ingested-event partition maintenance failed")
 
-    tasks = [
-        asyncio.create_task(_feed_loop()),
-        asyncio.create_task(_event_partition_maintenance_loop()),
-        asyncio.create_task(_event_retention_loop()),
-        asyncio.create_task(_evidence_retention_scheduler()),
-        asyncio.create_task(_soar_worker_loop()),
-        asyncio.create_task(_soar_expiry_loop()),
-        asyncio.create_task(_case_sla_escalation_loop()),
-        asyncio.create_task(_saved_search_scheduler_loop()),
-        asyncio.create_task(_source_health_monitor_loop()),
-    ]
+    tasks: list[asyncio.Task] = []
+    if SCHEDULER_ENABLED:
+        from . import scheduler as _scheduler
+
+        tasks.extend([
+            asyncio.create_task(_scheduler._event_partition_maintenance_loop()),
+            asyncio.create_task(_scheduler._event_retention_loop()),
+            asyncio.create_task(_scheduler._evidence_retention_scheduler()),
+            asyncio.create_task(_scheduler._soar_worker_loop()),
+            asyncio.create_task(_scheduler._soar_response_worker_loop()),
+            asyncio.create_task(_scheduler._soar_resume_worker_loop()),
+            asyncio.create_task(_scheduler._soar_expiry_loop()),
+            asyncio.create_task(_scheduler._case_sla_escalation_loop()),
+            asyncio.create_task(_scheduler._saved_search_scheduler_loop()),
+            asyncio.create_task(_scheduler._source_health_monitor_loop()),
+        ])
     if SIMULATED_ATTACKS_ENABLED:
         tasks.append(asyncio.create_task(_simulated_attack_loop()))
     worker_stop = threading.Event()
@@ -490,9 +233,9 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(
     title="MATEKK CYBERCORE API",
     lifespan=lifespan,
-    docs_url="/docs" if DETECTION_ENVIRONMENT == "dev" else None,
-    redoc_url="/redoc" if DETECTION_ENVIRONMENT == "dev" else None,
-    openapi_url="/openapi.json" if DETECTION_ENVIRONMENT == "dev" else None,
+    docs_url="/docs" if APP_ENV == "dev" else None,
+    redoc_url="/redoc" if APP_ENV == "dev" else None,
+    openapi_url="/openapi.json" if APP_ENV == "dev" else None,
 )
 if CORS_ALLOW_ORIGINS:
     app.add_middleware(
@@ -505,13 +248,17 @@ if CORS_ALLOW_ORIGINS:
             "Content-Type",
             "X-API-Key",
             "X-Request-ID",
+            "X-SOAR-Signature",
+            "X-SOAR-Delivery-ID",
+            "X-SOAR-Timestamp",
         ],
         expose_headers=["Content-Disposition", "X-Request-ID"],
         max_age=600,
     )
-app.include_router(router)
-app.include_router(ui_foundation_router, prefix="/api")
-app.include_router(admin_router, prefix="/api")
+for _api_prefix in ("/api", "/api/v1"):
+    app.include_router(router, prefix=_api_prefix)
+    app.include_router(ui_foundation_router, prefix=_api_prefix)
+    app.include_router(admin_router, prefix=_api_prefix)
 configure_json_logging()
 configure_optional_observability(app)
 
@@ -552,14 +299,53 @@ async def auth_rate_limit(request: Request, call_next):
         )
     response = await call_next(request)
     if response.status_code == 401:
+        logger.warning(
+            "Authentication denied sub=%s path=%s",
+            actor_sub_context.get(),
+            request.url.path,
+        )
         lockout = auth_rate_limiter.record_failure(client)
         if lockout:
             logger.warning(
                 "Auth rate limit triggered client=%s lockout=%ss", client, lockout
             )
+    elif response.status_code == 403:
+        logger.warning(
+            "Authorization denied sub=%s path=%s",
+            actor_sub_context.get(),
+            request.url.path,
+        )
     elif response.status_code < 400:
         auth_rate_limiter.record_success(client)
     return response
+
+
+@app.middleware("http")
+async def protected_resource_rate_limit(request: Request, call_next):
+    normalized_path = request.url.path
+    if normalized_path.startswith("/api/v1/"):
+        normalized_path = "/api/" + normalized_path[len("/api/v1/"):]
+    protected = (
+        "/api/search",
+        "/api/reports",
+        "/api/threat-intel",
+        "/api/detection/validation",
+        "/api/pipeline-validation",
+        "/api/detection/pipeline-validation",
+    )
+    if not normalized_path.startswith(protected):
+        return await call_next(request)
+    resource = next(path for path in protected if normalized_path.startswith(path))
+    identity = client_identity(request)
+    limit = 120 if resource == "/api/reports" else 30
+    if not resource_rate_allowed(resource, identity, limit=limit):
+        return JSONResponse(status_code=429, content={"error":{"code":"rate_limited","message":"Resource rate limit exceeded","request_id":getattr(request.state,"request_id","")}})
+    if not acquire_resource_concurrency(resource, identity, max_concurrent=5):
+        return JSONResponse(status_code=429, content={"error":{"code":"concurrency_limit_exceeded","message":"Too many concurrent requests","request_id":getattr(request.state,"request_id","")}})
+    try:
+        return await call_next(request)
+    finally:
+        release_resource_concurrency(resource, identity)
 
 
 @app.middleware("http")
@@ -567,6 +353,7 @@ async def request_context_and_metrics(request: Request, call_next):
     request_id, trace_id = request_context(request)
     request_token = request_id_context.set(request_id)
     trace_token = trace_id_context.set(trace_id)
+    sub_token = actor_sub_context.set("unknown")
     request.state.request_id = request_id
     started = asyncio.get_running_loop().time()
     status_code = 500
@@ -581,23 +368,30 @@ async def request_context_and_metrics(request: Request, call_next):
         route_template = getattr(route, "path", "unmatched")
         record_request(request.method, route_template, status_code, elapsed)
         logger.info(
-            "HTTP request completed method=%s route=%s status=%s duration_ms=%.3f",
+            "HTTP request completed method=%s route=%s status=%s sub=%s duration_ms=%.3f",
             request.method,
             route_template,
             status_code,
+            actor_sub_context.get(),
             elapsed * 1000,
         )
         if route_template == "/api/events" and status_code >= 400:
             from .services.metrics import record_ingest
 
             record_ingest(1, "failure")
+        actor_sub_context.reset(sub_token)
         request_id_context.reset(request_token)
         trace_id_context.reset(trace_token)
 
 
 @app.get("/health")
 @app.get("/api/health")
+@app.get("/api/v1/health")
 def health():
+    return {"status": "ok", "ok": True}
+
+
+def _health_details() -> dict:
     database_available = False
     try:
         database_available = database.ping_database()
@@ -633,9 +427,34 @@ def health():
         )
         dependencies_ready = dependencies_ready and queue_ready
         response["ready"] = dependencies_ready
+    degraded = []
+    for name, url in (
+        ("s3", EVIDENCE_S3_ENDPOINT_URL),
+        ("oidc", OIDC_JWKS_URL or (f"{OIDC_ISSUER_URL}/protocol/openid-connect/certs" if OIDC_ISSUER_URL else "")),
+        ("opensearch", os.getenv("OPENSEARCH_URL", "")),
+    ):
+        if not url:
+            if name != "opensearch":
+                degraded.append(name)
+            continue
+        try:
+            with httpx.Client(timeout=1.5) as client:
+                http_response = client.get(url.rstrip("/") + ("/" if name == "opensearch" else ""))
+                if http_response.status_code >= 500:
+                    degraded.append(name)
+        except Exception:
+            degraded.append(name)
+    if degraded:
+        response["degraded"] = degraded
 
     API_READY.set(1 if dependencies_ready else 0)
     return response
+
+
+@app.get("/api/health/details")
+@app.get("/api/v1/health/details")
+def health_details(actor: dict = Depends(require_admin)):
+    return _health_details()
 
 
 @app.get("/metrics", include_in_schema=False)
@@ -665,7 +484,11 @@ def metrics(request: Request):
             },
         )
 
-    health()
+    _health_details()
+    try:
+        set_enabled_rules(DETECTION_ENVIRONMENT, len(enabled_rules(DETECTION_ENVIRONMENT)))
+    except Exception:  # noqa: BLE001
+        pass
     if REDIS_EVENT_QUEUE_ENABLED:
         try:
             refresh_queue_metrics(get_event_queue())
@@ -677,9 +500,12 @@ def metrics(request: Request):
 
 @app.get("/ready")
 @app.get("/api/ready")
+@app.get("/api/v1/ready")
 def readiness():
     """Report whether required database and queue dependencies are ready."""
-    status = health()
+    status = _health_details()
+    if APP_ENV == "prod" and len(enabled_rules("prod")) < MIN_PROD_RULES:
+        return JSONResponse(status_code=503, content={"ready": False, "active_rules": len(enabled_rules("prod"))})
     return JSONResponse(
         status_code=200 if status["ready"] else 503,
         content=status,
@@ -688,8 +514,48 @@ def readiness():
 
 @app.exception_handler(HTTPException)
 async def http_error_response(_request, exc: HTTPException):
-    return JSONResponse(
-        status_code=exc.status_code,
-        content={"error": exc.detail},
-        headers=exc.headers,
-    )
+    request_id = getattr(_request.state, "request_id", "")
+    if isinstance(exc.detail, dict):
+        code = str(exc.detail.get("code") or exc.detail.get("error") or "http_error")
+        detail = str(exc.detail.get("detail") or exc.detail.get("message") or exc.detail)
+        nested_detail = exc.detail.get("detail") if isinstance(exc.detail, dict) else None
+        envelope = {"code":code,"message":detail,"request_id":request_id}
+        if nested_detail:
+            envelope["detail"] = str(nested_detail)
+        return JSONResponse(status_code=exc.status_code, content={"error":envelope,"detail":detail}, headers=exc.headers)
+    detail = exc.detail if isinstance(exc.detail, str) else str(exc.detail)
+    code = {400:"bad_request",401:"unauthorized",403:"forbidden",404:"not_found",409:"conflict",422:"validation_error",429:"rate_limited",503:"service_unavailable"}.get(exc.status_code, "http_error")
+    return JSONResponse(status_code=exc.status_code, content={"error":{"code":code,"message":detail,"request_id":request_id}}, headers=exc.headers)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_response(request: Request, exc: RequestValidationError):
+    request_id = getattr(request.state, "request_id", "")
+    details = []
+    for error in exc.errors():
+        safe_error = dict(error)
+        if "ctx" in safe_error:
+            safe_error["ctx"] = {
+                str(key): str(value)
+                for key, value in safe_error["ctx"].items()
+            }
+        safe_error["input"] = str(safe_error.get("input")) if safe_error.get("input") is not None else None
+        details.append(safe_error)
+    primary_message = "Invalid request"
+    if details:
+        primary_message = str(details[0].get("msg") or primary_message)
+    return JSONResponse(status_code=422, content={"error":{"code":"validation_error","message":primary_message,"request_id":request_id,"details":details},"detail":primary_message})
+
+
+@app.exception_handler(StarletteHTTPException)
+async def starlette_error_response(request: Request, exc: StarletteHTTPException):
+    request_id = getattr(request.state, "request_id", "")
+    message = str(exc.detail)
+    return JSONResponse(status_code=exc.status_code, content={"error":{"code":"http_error","message":message,"request_id":request_id},"detail":message})
+
+
+@app.exception_handler(Exception)
+async def unhandled_error_response(request: Request, exc: Exception):
+    request_id = getattr(request.state, "request_id", "")
+    logger.exception("Unhandled API exception", exc_info=exc)
+    return JSONResponse(status_code=500, content={"error":{"code":"internal_error","message":"Internal server error","request_id":request_id}})

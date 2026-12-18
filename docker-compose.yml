@@ -9,6 +9,8 @@
 # Usage:  docker compose up -d
 #
 x-event-worker-environment: &event-worker-environment
+  ENVIRONMENT: "${ENVIRONMENT:-prod}"
+  DETECTION_ENVIRONMENT: "${DETECTION_ENVIRONMENT:-prod}"
   DATABASE_URL: "postgresql+psycopg://${APP_DB_USER:-cybercore_app}:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in the repository-root .env}@pgbouncer:5432/cybercore"
   REDIS_URL: "redis://cybercore:${REDIS_PASSWORD:?Set REDIS_PASSWORD in the repository-root .env}@redis:6379/0"
   REDIS_EVENT_QUEUE_ENABLED: "true"
@@ -26,8 +28,13 @@ x-event-worker-common: &event-worker-common
   restart: unless-stopped
   command: ["python", "-m", "app.event_worker"]
   networks:
-    - default
-    - redis-private
+    - app
+    - data
+  read_only: true
+  cap_drop: ["ALL"]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs:
+    - /tmp:size=64m,noexec,nosuid,nodev
   depends_on:
     pgbouncer:
       condition: service_healthy
@@ -38,7 +45,16 @@ x-event-worker-common: &event-worker-common
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+    read_only: true
+    cap_drop: ["ALL"]
+    cap_add: ["SETUID", "SETGID", "DAC_OVERRIDE", "CHOWN", "FOWNER"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+      - /var/run/postgresql:size=16m,nosuid,nodev
+    networks:
+      - data
     restart: unless-stopped
     cpus: 1.5
     mem_limit: 1.5g
@@ -75,7 +91,16 @@ services:
       retries: 10
 
   pgbouncer:
-    image: edoburu/pgbouncer:v1.26.1-p0
+    image: edoburu/pgbouncer:v1.26.1-p0@sha256:488422e38cff912895d0d65d8963fcd306e6ac589a724398b6eb8e294e94d624
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid,nodev
+      - /var/run/pgbouncer:size=16m,mode=1777,nosuid,nodev
+      - /etc/pgbouncer:size=8m,mode=1777,noexec,nosuid,nodev
+    networks:
+      - data
     restart: unless-stopped
     cpus: 0.5
     mem_limit: 128m
@@ -100,7 +125,12 @@ services:
       retries: 12
 
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid,nodev
     restart: unless-stopped
     cpus: 1.0
     mem_limit: 768m
@@ -109,11 +139,11 @@ services:
       - sh
       - -ec
       - |
-        printf 'user default off\nuser cybercore on >%s ~matekk:* +@read +@write +@stream +@transaction +@scripting +ping +info +scan +select\n' "$$REDIS_PASSWORD" > /tmp/redis-users.acl
+        printf 'user default off\nuser cybercore on >%s ~matekk:* ~cybercore:* &matekk:* +@read +@write +@stream +@transaction +@scripting +@pubsub +ping +info +scan +select\n' "$$REDIS_PASSWORD" > /tmp/redis-users.acl
         exec redis-server --appendonly yes --appendfsync everysec --save "" --maxmemory 350mb --maxmemory-policy noeviction --auto-aof-rewrite-percentage 100 --auto-aof-rewrite-min-size 64mb --aclfile /tmp/redis-users.acl
     shm_size: 256m
     networks:
-      - redis-private
+      - data
     environment:
       REDIS_PASSWORD: "${REDIS_PASSWORD:?Set REDIS_PASSWORD in the repository-root .env}"
     ports: ["127.0.0.1:${REDIS_HOST_PORT:-6380}:6379"]
@@ -127,7 +157,16 @@ services:
       retries: 10
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.3.3
+    image: quay.io/keycloak/keycloak:26.3.3@sha256:6a7217a100bd3e5de4063a27a538ef999a3c5a88c4b4ec0ffc0a642aee7b2597
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=128m,noexec,nosuid,nodev
+    networks:
+      - edge
+      - app
+      - data
     profiles: ["identity"]
     restart: unless-stopped
     cpus: 1.0
@@ -140,10 +179,21 @@ services:
     ports: ["127.0.0.1:8081:8080"]
     volumes:
       - keycloakdata:/opt/keycloak/data
+      # start-dev re-augments Quarkus on every boot and writes here; the named
+      # volume keeps the read-only root filesystem while seeding the image files.
+      - keycloaklib:/opt/keycloak/lib/quarkus
       - ./keycloak/realms:/opt/keycloak/data/import:ro
 
   opensearch:
-    image: opensearchproject/opensearch:2.17.0
+    image: opensearchproject/opensearch:2.17.0@sha256:7b9517dff561f54456fad947f11820fa595a340fd1034fc63d57b77f724b3f8f
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=128m,noexec,nosuid,nodev
+    networks:
+      - data
+    profiles: ["search"]
     restart: unless-stopped
     cpus: 1.0
     mem_limit: 1g
@@ -164,7 +214,16 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+    read_only: true
+    cap_drop: ["ALL"]
+    cap_add: ["DAC_OVERRIDE", "FOWNER"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid,nodev
+    networks:
+      - data
     restart: "no"
+    user: "0:0"
     environment:
       EVIDENCE_S3_BUCKET: matekk-evidence
       EVIDENCE_S3_ACCESS_KEY: "${EVIDENCE_S3_ACCESS_KEY:?Set EVIDENCE_S3_ACCESS_KEY in the repository-root .env}"
@@ -177,6 +236,13 @@ services:
 
   seaweedfs:
     image: chrislusf/seaweedfs:4.50@sha256:c2658820e763294a9e9de7b36c81e59b879e3459148351aee4e31a126ca64860
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+    networks:
+      - data
     restart: unless-stopped
     cpus: 0.5
     mem_limit: 256m
@@ -196,7 +262,14 @@ services:
         condition: service_completed_successfully
 
   evidence-bucket-init:
-    image: public.ecr.aws/aws-cli/aws-cli:2.27.49
+    image: public.ecr.aws/aws-cli/aws-cli:2.27.49@sha256:bad3346a39098ab077be6ed58c7e1fe68321a4a844c7c740318100013e6c3581
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid,nodev
+    networks:
+      - data
     restart: "no"
     depends_on:
       - seaweedfs
@@ -216,7 +289,14 @@ services:
         done
 
   db-roles-bootstrap:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid,nodev
+    networks:
+      - data
     restart: "no"
     environment:
       POSTGRES_ADMIN_USER: "${POSTGRES_USER:?Set POSTGRES_USER in the repository-root .env}"
@@ -247,6 +327,13 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=32m,noexec,nosuid,nodev
+    networks:
+      - data
     env_file:
       - ./backend/.env
     environment:
@@ -261,6 +348,10 @@ services:
     restart: "no"
 
   api:
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp"]
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -272,11 +363,16 @@ services:
     mem_limit: 2g
     restart: unless-stopped
     environment:
+      ENVIRONMENT: "${ENVIRONMENT:-prod}"
+      DETECTION_ENVIRONMENT: "${DETECTION_ENVIRONMENT:-prod}"
+      DEMO_AUTH: "${DEMO_AUTH:-false}"
+      API_BIND_ADDRESS: "${API_BIND_ADDRESS:-127.0.0.1}"
       DATABASE_URL: "postgresql+psycopg://${APP_DB_USER:-cybercore_app}:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in the repository-root .env}@pgbouncer:5432/cybercore"
       REDIS_URL: "redis://cybercore:${REDIS_PASSWORD:?Set REDIS_PASSWORD in the repository-root .env}@redis:6379/0"
       REDIS_EVENT_QUEUE_ENABLED: "true"
       AUTH_TRUSTED_PROXY_HOSTS: frontend
       EVENT_QUEUE_WORKER_ENABLED: "false"
+      SCHEDULER_ENABLED: "false"
       EVENT_QUEUE_SHARD_COUNT: "${EVENT_QUEUE_SHARD_COUNT:-1}"
       REPORT_OUTPUT_DIR: "/var/lib/cybercore/generated-reports"
       OIDC_JWKS_URL: http://keycloak:8080/realms/cybercore/protocol/openid-connect/certs
@@ -290,16 +386,22 @@ services:
       METRICS_TOKEN: "${METRICS_TOKEN:?Set METRICS_TOKEN in the repository-root .env}"
       MATEKK_TELEMETRY_PROFILE: "${MATEKK_TELEMETRY_PROFILE:-windows}"
       TELEMETRY_PROFILE_ROOT: /collector
-      COLLECTOR_PROFILE: linux
-      COLLECTOR_CONFIG_PATH: /collector/fluent-bit-linux-docker.yaml
-      COLLECTOR_MANAGED_INPUTS_PATH: /collector/managed-linux/fluent-bit-managed-linux.yaml
-      COLLECTOR_INPUTS_STATE_PATH: /collector/managed-linux/collector-inputs-linux.json
-      COLLECTOR_METRICS_URL: http://fluent-bit-linux:2020/api/v1/metrics
-      COLLECTOR_RELOAD_URL: http://fluent-bit-linux:2020/api/v2/reload
+      COLLECTOR_PROFILE: "${COLLECTOR_PROFILE:-linux}"
+      COLLECTOR_CONFIG_PATH: "${COLLECTOR_CONFIG_PATH:-/collector/fluent-bit-linux-docker.yaml}"
+      COLLECTOR_MANAGED_INPUTS_PATH: "${COLLECTOR_MANAGED_INPUTS_PATH:-/collector/managed-linux/fluent-bit-managed-linux.yaml}"
+      COLLECTOR_INPUTS_STATE_PATH: "${COLLECTOR_INPUTS_STATE_PATH:-/collector/managed-linux/collector-inputs-linux.json}"
+      COLLECTOR_METRICS_URL: "${COLLECTOR_METRICS_URL:-http://fluent-bit-linux:2020/api/v1/metrics}"
+      COLLECTOR_RELOAD_URL: "${COLLECTOR_RELOAD_URL:-http://fluent-bit-linux:2020/api/v2/reload}"
     ports: ["${API_BIND_ADDRESS:-127.0.0.1}:${API_PORT:-8000}:8000"]
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=2).read()\""]
+      interval: 15s
+      timeout: 3s
+      retries: 10
     networks:
-      - default
-      - redis-private
+      - edge
+      - app
+      - data
       - collector-private
       - validation-private
     volumes:
@@ -350,7 +452,52 @@ services:
       <<: *event-worker-environment
       EVENT_QUEUE_SHARD_INDEX: "3"
 
+  scheduler:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    env_file:
+      - ./backend/.env
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp"]
+    cpus: 0.5
+    mem_limit: 512m
+    restart: unless-stopped
+    command: ["python", "-m", "app.scheduler"]
+    environment:
+      ENVIRONMENT: "${ENVIRONMENT:-prod}"
+      DETECTION_ENVIRONMENT: "${DETECTION_ENVIRONMENT:-prod}"
+      DATABASE_URL: "postgresql+psycopg://${APP_DB_USER:-cybercore_app}:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in the repository-root .env}@pgbouncer:5432/cybercore"
+      REDIS_URL: "redis://cybercore:${REDIS_PASSWORD:?Set REDIS_PASSWORD in the repository-root .env}@redis:6379/0"
+      REDIS_EVENT_QUEUE_ENABLED: "true"
+      EVENT_QUEUE_WORKER_ENABLED: "false"
+      SCHEDULER_ENABLED: "false"
+    networks:
+      - app
+      - data
+    volumes:
+      - ./collector:/collector:ro
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
   frontend:
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid,nodev
+      - /var/cache/nginx:size=32m,noexec,nosuid,nodev
+      - /var/run:size=8m,noexec,nosuid,nodev
+    networks:
+      - edge
+      - app
     build:
       context: .
       dockerfile: frontend/Dockerfile
@@ -358,23 +505,26 @@ services:
         VITE_KEYCLOAK_URL: "${VITE_KEYCLOAK_URL:-http://localhost:8081}"
         VITE_KEYCLOAK_REALM: "${VITE_KEYCLOAK_REALM:-cybercore}"
         VITE_KEYCLOAK_CLIENT_ID: "${VITE_KEYCLOAK_CLIENT_ID:-cybercore-web}"
-        VITE_AUTH_MODE: "${VITE_AUTH_MODE:-oidc}"
-        VITE_DEMO_USERNAME: "${VITE_DEMO_USERNAME:-demo-user}"
-        VITE_DEMO_ROLES: "${VITE_DEMO_ROLES:-}"
     restart: unless-stopped
     cpus: 0.25
     mem_limit: 128m
-    ports: ["127.0.0.1:${FRONTEND_PORT:-5173}:80"]
+    ports: ["127.0.0.1:${FRONTEND_PORT:-5173}:8080"]
     depends_on:
       api:
         condition: service_started
 
   fluent-bit-linux:
-    image: cr.fluentbit.io/fluent/fluent-bit:3.2.10
+    image: cr.fluentbit.io/fluent/fluent-bit:3.2.10@sha256:d6dec000c4929a439562525728c708f6e99800d7ddc82efd6aa4f45f3a20b562
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=32m,noexec,nosuid,nodev
     profiles: ["collector"]
     restart: unless-stopped
     mem_limit: 512m
     networks:
+      - app
       - collector-private
     command: ["-c", "/fluent-bit/etc/fluent-bit-linux-docker.yaml"]
     env_file:
@@ -407,7 +557,13 @@ services:
   # which Fluent Bit already tails as events.suricata_dns. Best used on
   # Linux hosts with host networking; Windows Docker Desktop capture is limited.
   suricata:
-    image: jasonish/suricata:7.0
+    image: jasonish/suricata:7.0@sha256:6f915ca62512c9859e888648765515b73b209dfa8a03a65edf1607f17e11fa51
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=32m,noexec,nosuid,nodev
+      - /var/run/suricata:size=8m,nosuid,nodev
     profiles: ["network-sensor"]
     restart: unless-stopped
     network_mode: host
@@ -420,7 +576,12 @@ services:
       - ./collector/data:/var/log/suricata
 
   fluent-bit-validation:
-    image: cr.fluentbit.io/fluent/fluent-bit:3.2.10
+    image: cr.fluentbit.io/fluent/fluent-bit:3.2.10@sha256:d6dec000c4929a439562525728c708f6e99800d7ddc82efd6aa4f45f3a20b562
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=32m,noexec,nosuid,nodev
     restart: unless-stopped
     hostname: validation-lab
     command: ["-c", "/fluent-bit/etc/fluent-bit-validation.yaml"]
@@ -428,6 +589,7 @@ services:
       HOSTNAME: validation-lab
       SIEM_KEY: "${SIEM_KEY:?Set SIEM_KEY in the repository-root .env}"
     networks:
+      - app
       - validation-private
     depends_on:
       api:
@@ -440,6 +602,7 @@ volumes:
   redisdata:
   reportdata:
   keycloakdata:
+  keycloaklib:
   osdata:
   seaweeddata:
   seaweedconfig:
@@ -447,7 +610,9 @@ volumes:
   fluentbitvalidationstorage:
 
 networks:
-  redis-private:
+  edge:
+  app:
+  data:
     internal: true
   collector-private:
     internal: true

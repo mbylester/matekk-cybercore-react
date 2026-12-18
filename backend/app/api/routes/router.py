@@ -35,7 +35,7 @@ from ...services.telemetry_correlation import (
 )
 from ...services.metrics import record_ingest, record_rejected_fluent_bit_events
 from ...rules.sigma_loader import normalized_field_name
-from .dashboard import router as dashboard_router
+from .dashboard import query_paginated_alerts, router as dashboard_router
 from .attacker_detection import router as attacker_detection_router
 from .soar import router as soar_router
 from .integrations import router as integrations_router
@@ -49,7 +49,7 @@ from ...queue.redis_stream import (
     get_event_queue_for_host,
 )
 
-router = APIRouter(prefix="/api")
+router = APIRouter()
 router.include_router(dashboard_router)
 router.include_router(attacker_detection_router)
 router.include_router(soar_router)
@@ -116,12 +116,8 @@ def _record_fluent_bit_rejections(count: int) -> None:
 
 
 def _require_suppression_reader(
-    x_api_key: str = Header(default=""),
     authorization: str = Header(default=""),
 ):
-    if x_api_key:
-        require_key(x_api_key)
-        return {"sub": "api-key", "preferred_username": "API key"}
     scheme, separator, token = authorization.partition(" ")
     credentials = (
         HTTPAuthorizationCredentials(scheme=scheme, credentials=token)
@@ -208,7 +204,6 @@ def ingest_fluent_bit(
                 f"maximum is {FLUENT_BIT_MAX_RECORDS}"
             ),
         )
-
     if (
         len(agent_id) > 64
         or len(hostname) > 128
@@ -229,7 +224,8 @@ def ingest_fluent_bit(
             continue
         try:
             normalized = normalize_event(fields, hostname=hostname, raw_event=record)
-            Batch(agent_id=agent_id, hostname=hostname, events=[normalized])
+            event_hostname = str(normalized.get("hostname") or hostname)
+            Batch(agent_id=agent_id, hostname=event_hostname, events=[normalized])
         except (OverflowError, TypeError, ValueError, ValidationError):
             rejected += 1
             continue
@@ -243,19 +239,21 @@ def ingest_fluent_bit(
         return {"received": 0, "accepted": 0, "rejected": 0, "alerts": 0}
 
     try:
+        batches_by_host: dict[str, list[dict[str, Any]]] = {}
+        for event in events:
+            event_hostname = str(event.get("hostname") or hostname)
+            batches_by_host.setdefault(event_hostname, []).append(event)
+
         batches = [
-            Batch(
-                agent_id=agent_id,
-                hostname=hostname,
-                events=events[index:index + INGESTION_BATCH_SIZE],
-            )
-            for index in range(0, len(events), INGESTION_BATCH_SIZE)
+            Batch(agent_id=agent_id, hostname=event_hostname, events=chunk)
+            for event_hostname, host_events in batches_by_host.items()
+            for chunk in [
+                host_events[index:index + INGESTION_BATCH_SIZE]
+                for index in range(0, len(host_events), INGESTION_BATCH_SIZE)
+            ]
         ]
     except ValidationError as exc:
         errors = exc.errors(include_input=False)
-        # Fluent Bit's HTTP client cannot read a response body above 4 KiB and
-        # treats such a delivery as failed, so summarize and truncate the
-        # validation errors instead of returning every error record.
         summarized = [
             {
                 "loc": error.get("loc"),
@@ -307,27 +305,27 @@ def ingest_fluent_bit(
             "alerts": alerts,
         }
 
-    queue = get_event_queue_for_host(hostname)
-    _ensure_event_queue_capacity(queue)
-
     # Publish in bounded chunks instead of one giant stream entry. A single
     # 5,000-event message produced multi-megabyte entries that made health
     # checks and Redis memory usage balloon.
     message_ids: list[str] = []
     last_error = None
-    for index in range(0, len(events), INGESTION_BATCH_SIZE):
-        chunk = events[index:index + INGESTION_BATCH_SIZE]
+    for batch in batches:
+        batch_hostname = str(batch.hostname or hostname)
+        queue = get_event_queue_for_host(batch_hostname)
+        _ensure_event_queue_capacity(queue)
+        chunk = [event.model_dump(mode="json") for event in batch.events]
         message_id = None
         for _ in range(3):
             try:
                 message_id = queue.publish(
                     {
                         "agent_id": agent_id,
-                        "hostname": hostname,
+                        "hostname": batch_hostname,
                         "events": chunk,
                     },
                     agent_id=agent_id,
-                    hostname=hostname,
+                    hostname=batch_hostname,
                 )
                 if message_id:
                     break
@@ -401,22 +399,45 @@ class DetectionRuleStateRequest(BaseModel):
         if unknown:
             raise ValueError(f"unsupported tuning key(s): {', '.join(sorted(unknown))}")
         allowlist = value.get("allowlist", {})
-        if not isinstance(allowlist, dict):
-            raise ValueError("allowlist must map normalized event fields to string lists")
-        normalized_allowlist = {}
-        for field, values in allowlist.items():
-            normalized_field = normalized_field_name(field)
-            if normalized_field is None:
-                raise ValueError(f"allowlist field {field!r} has no normalized mapping")
-            if not isinstance(values, list) or not values or not all(
-                isinstance(item, str) and item.strip() for item in values
-            ):
-                raise ValueError(
-                    "allowlist values must be non-empty lists of non-empty strings"
-                )
-            normalized_allowlist[normalized_field] = [
-                item.strip() for item in values
-            ]
+        normalized_allowlist = []
+        if "allowlist" not in value:
+            entries = []
+        elif isinstance(allowlist, list):
+            entries = allowlist
+        elif isinstance(allowlist, dict):
+            entries = [] if not allowlist else [allowlist]
+        else:
+            raise ValueError("allowlist must be a mapping or list of mappings")
+        for entry in entries:
+            if not isinstance(entry, dict) or not entry:
+                raise ValueError("each allowlist entry must be a non-empty mapping")
+            reason = entry.get("reason")
+            expires_at = entry.get("expires_at")
+            if not isinstance(reason, str) or not reason.strip():
+                raise ValueError("allowlist entries require a non-empty reason")
+            if not isinstance(expires_at, str) or not expires_at.strip():
+                raise ValueError("allowlist entries require a non-empty expires_at")
+            try:
+                parsed_expiry = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise ValueError("allowlist expires_at must be ISO-8601") from exc
+            if parsed_expiry.tzinfo is None:
+                parsed_expiry = parsed_expiry.replace(tzinfo=timezone.utc)
+            if parsed_expiry <= datetime.now(timezone.utc):
+                raise ValueError("allowlist expires_at must be in the future")
+            normalized_entry = {"reason": reason.strip(), "expires_at": parsed_expiry.isoformat()}
+            for field, values in entry.items():
+                if field in {"reason", "expires_at"}:
+                    continue
+                normalized_field = normalized_field_name(field)
+                if normalized_field is None:
+                    raise ValueError(f"allowlist field {field!r} has no normalized mapping")
+                if not isinstance(values, list) or not values or not all(
+                    isinstance(item, str) and item.strip() for item in values
+                ):
+                    raise ValueError("allowlist values must be non-empty lists of non-empty strings")
+                normalized_entry[normalized_field] = [item.strip() for item in values]
+            normalized_allowlist.append(normalized_entry)
         if "allowlist" in value:
             value = {**value, "allowlist": normalized_allowlist}
         for key, minimum in (("threshold", 2), ("window_seconds", 1)):
@@ -748,44 +769,25 @@ def list_alerts(
     limit: int = Query(default=100, ge=1, le=1000),
     synthetic: bool = False,
     include_synthetic: bool = False,
+    before_id: Optional[int] = Query(default=None, ge=1),
 ):
-    if max_level is not None and min_level > max_level:
-        raise HTTPException(
-            status_code=422,
-            detail="min_level must be less than or equal to max_level",
-        )
-    if since is not None and until is not None and since > until:
-        raise HTTPException(
-            status_code=422,
-            detail="since must be earlier than or equal to until",
-        )
-    alerts = database.get_alerts(
-        min_level,
-        agent_id,
-        limit,
-        synthetic=synthetic,
-        exclude_agent_id=exclude_agent_id,
+    return query_paginated_alerts(
+        min_level=min_level,
         max_level=max_level,
+        agent_id=agent_id,
+        exclude_agent_id=exclude_agent_id,
         hostname=hostname,
         source_ip=source_ip,
         rule_id=rule_id,
         status=status,
         since=since,
         until=until,
+        limit=limit,
+        synthetic=synthetic,
         include_synthetic=include_synthetic,
+        before_id=before_id,
+        frontend_shape=False,
     )
-    reports = operations_repository.get_reported_tool_attributions(
-        [alert["id"] for alert in alerts]
-    )
-    return [
-        {
-            **alert,
-            "reportedToolAttribution": reports[str(alert["id"])],
-        }
-        if str(alert["id"]) in reports
-        else alert
-        for alert in alerts
-    ]
 
 
 @router.get("/detection/agents", dependencies=[Depends(require_analyst)])

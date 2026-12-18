@@ -6,6 +6,8 @@ from typing import Any
 
 from .source_parsers import (
     parse_firewall_record,
+    parse_auditd_execve,
+    is_auditd_record,
     parse_suricata_record,
     parse_syslog_record,
     parse_web_access_record,
@@ -195,6 +197,8 @@ def _platform(rec: dict[str, Any], channel: Any) -> str | None:
         or channel.casefold().startswith("microsoft-windows-")
     ):
         return "windows"
+    if isinstance(channel, str) and channel.casefold().startswith("linux-"):
+        return "linux"
     return None
 
 
@@ -528,6 +532,15 @@ def normalize_event(
 
     # Preserve structured records from the optional FIM/process JSONL inputs.
     input_source = str(_first_value(rec.get("source_type"), rec.get("source")) or "").lower()
+    auditd_channel = "auditd" in str(
+        _first_value(rec.get("channel"), rec.get("Channel"), fields.get("Channel")) or ""
+    ).casefold()
+    if (
+        auditd_channel
+        and input_source in {"", "log", "auditd", "linux-auditd"}
+        and is_auditd_record(message)
+    ):
+        input_source = "auditd"
     if not input_source and str(rec.get("event_type") or "").casefold() in {
         "alert", "flow", "dns"
     } and any(key in rec for key in ("alert", "dns", "flow", "src_ip", "dest_ip")):
@@ -547,6 +560,50 @@ def normalize_event(
             raw_payload=raw_payload,
             fields=parsed,
             **parsed,
+        )
+
+    if input_source in {"auditd", "linux-auditd"}:
+        parsed = parse_auditd_execve(message)
+        if parsed is None:
+            return _normalized_record(
+                rec,
+                source="log",
+                source_type="log",
+                parser_name="auditd_raw",
+                hostname=hostname,
+                event_id=event_id,
+                message=message or str(rec),
+                raw_payload=raw_payload,
+                fields={"Channel": "linux-auditd", "Platform": "linux"},
+            )
+        return _normalized_record(
+            rec,
+            source="process",
+            source_type="process",
+            parser_name="auditd_execve",
+            hostname=hostname,
+            event_id=parsed.pop("event_id"),
+            message=message,
+            event_time_override=parsed.pop("event_time"),
+            raw_payload=raw_payload,
+            fields={
+                "Channel": "linux-auditd",
+                "Platform": "linux",
+                "ProcessName": parsed.get("process_name"),
+                "CommandLine": parsed.get("command_line"),
+                "ProcessId": parsed.get("process_id"),
+                "ParentProcessId": parsed.get("parent_process_id"),
+                "AuditSerial": parsed.get("serial"),
+                "Argv": parsed.get("argv"),
+            },
+            process_name=parsed.get("process_name"),
+            command_line=parsed.get("command_line"),
+            pid=int(parsed["process_id"])
+            if isinstance(parsed.get("process_id"), str)
+            and parsed["process_id"].isdigit()
+            else None,
+            parent_process_id=parsed.get("parent_process_id"),
+            argv=parsed.get("argv"),
         )
 
     if input_source in {"suricata", "suricata_alert", "suricata_flow"}:
@@ -604,7 +661,7 @@ def normalize_event(
             source="log",
             source_type="web_server",
             parser_name=parsed.pop("parser_name"),
-            hostname=_first_value(hostname, parsed.pop("hostname", None)),
+            hostname=_first_value(parsed.pop("hostname", None), hostname),
             event_id=event_id,
             message=str(parsed.pop("message", message)),
             event_time_override=parsed.pop("event_time", None),

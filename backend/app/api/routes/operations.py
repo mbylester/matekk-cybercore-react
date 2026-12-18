@@ -28,7 +28,7 @@ router = APIRouter(prefix="/detection")
 _TECHNIQUE_ID = re.compile(r"^[A-Z]\d{4}(?:\.\d{3})?$")
 _MAX_REPORT_BYTES = 1_000_000
 _MAX_REGRESSION_EXPORT_EVENTS = 10_000
-_OPERATIONS_DASHBOARD_CACHE_TTL_SECONDS = 10
+_OPERATIONS_DASHBOARD_CACHE_TTL_SECONDS = 60
 _operations_dashboard_cache_lock = Lock()
 _operations_dashboard_cache: dict[int, tuple[float, dict[str, Any]]] = {}
 
@@ -327,7 +327,24 @@ def operations_dashboard(
     window_days: int = Query(default=30, ge=1, le=90),
 ):
     try:
-        with _operations_dashboard_cache_lock:
+        cache_entry = _operations_dashboard_cache.get(window_days)
+        now = monotonic()
+        if cache_entry is not None:
+            if (
+                now - cache_entry[0] < _OPERATIONS_DASHBOARD_CACHE_TTL_SECONDS
+                or _operations_dashboard_cache_lock.locked()
+            ):
+                return deepcopy(cache_entry[1])
+
+        if not _operations_dashboard_cache_lock.acquire(blocking=False):
+            if cache_entry is not None:
+                return deepcopy(cache_entry[1])
+            raise HTTPException(
+                status_code=503,
+                detail="Operations metrics are refreshing; retry shortly.",
+                headers={"Retry-After": "5"},
+            )
+        try:
             now = monotonic()
             cached = _operations_dashboard_cache.get(window_days)
             if (
@@ -342,6 +359,8 @@ def operations_dashboard(
                 deepcopy(result),
             )
             return result
+        finally:
+            _operations_dashboard_cache_lock.release()
     except ValueError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 

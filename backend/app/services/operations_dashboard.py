@@ -96,6 +96,7 @@ _SOURCE_DEFINITIONS = {
     },
 }
 _SOURCE_HEALTH_CACHE_TTL = timedelta(seconds=90)
+_INGESTION_DELAY_SAMPLE_WINDOW = timedelta(minutes=5)
 _source_health_cache_lock = Lock()
 _source_health_cache: tuple[tuple[str, ...], datetime, dict[str, Any]] | None = None
 
@@ -107,6 +108,12 @@ def _expected_sources() -> list[str]:
         if configured is not None
         else list(_DEFAULT_EXPECTED_SOURCES)
     )
+    if os.getenv("COLLECTOR_PROFILE", "").strip().casefold() == "windows":
+        values = [
+            source_id
+            for source_id in values
+            if source_id not in {"linux-auth", "linux-auditd"}
+        ]
     unknown = sorted(set(values) - set(_SOURCE_DEFINITIONS))
     if unknown:
         raise ValueError(
@@ -259,6 +266,7 @@ def _source_health(
         {**row, "received_at": _utc_datetime(row["received_at"])}
         for row in events
     ]
+    delay_sample_cutoff = now - _INGESTION_DELAY_SAMPLE_WINDOW
     recent_cutoff = now - timedelta(hours=1)
     source_rows = []
     for source_id in _expected_sources():
@@ -276,7 +284,7 @@ def _source_health(
             delay_ms = (row["received_at"] - event_at).total_seconds() * 1000
             if delay_ms < 0:
                 clock_skew_count += 1
-            elif row["received_at"] >= recent_cutoff:
+            elif row["received_at"] >= delay_sample_cutoff:
                 ingestion_delays_ms.append(delay_ms)
         latest = max(
             (row["received_at"] for row in matched),

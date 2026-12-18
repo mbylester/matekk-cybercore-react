@@ -1,6 +1,8 @@
 services:
   api:
     environment:
+      # This host collects Windows event channels, not Linux auth or audit logs.
+      DETECTION_EXPECTED_SOURCES: "windows-events,windows-security,windows-sysmon,windows-powershell,windows-system"
       COLLECTOR_PROFILE: windows
       COLLECTOR_CONFIG_PATH: /collector/fluent-bit.yaml
       COLLECTOR_MANAGED_INPUTS_PATH: /collector/fluent-bit-managed-windows.yaml

@@ -186,7 +186,14 @@ the Windows-host override.
 
 The default Compose collector mode remains unchanged and targets the optional
 Docker/Linux Fluent Bit sidecar. The Windows-host override is explicit and
-does not modify the Windows collector listener or firewall by itself.
+does not modify the Windows collector listener or firewall by itself. It also
+limits expected-source health to the five Windows channels collected on this
+host. The `windows` collector profile excludes Linux auth/syslog and auditd
+from expected-source health even if the generic expected-source list includes
+them; add those sources only when real Linux feeds are configured. Ingestion
+delay percentiles use events received in the previous five minutes, so
+recovered historical events do not make a currently flowing source appear
+delayed.
 
 ### Shared feature-page API endpoints
 

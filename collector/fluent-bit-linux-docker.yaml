@@ -1,4 +1,4 @@
-includes:
+﻿includes:
   - managed-linux/fluent-bit-managed-linux.yaml
   - fluent-bit-delivery.yaml
 
@@ -10,7 +10,7 @@ service:
   http_listen: 0.0.0.0
   http_port: 2020
   hot_reload: on
-  storage.path: /var/lib/fluent-bit/storage
+  storage.path: ${AGENT_STORAGE_DIR}/storage
   storage.sync: normal
   storage.checksum: on
   storage.backlog.mem_limit: 20M

@@ -105,7 +105,56 @@ class AuthRateLimiter:
 
 auth_rate_limiter = AuthRateLimiter()
 
+_resource_hits: dict[tuple[str, str], deque[float]] = {}
+_resource_concurrency: dict[tuple[str, str], int] = {}
+_resource_lock = threading.Lock()
+
 
 def client_identity(request) -> str:
     """Use the direct peer address; X-Forwarded-For is attacker-controlled."""
     return request.client.host if request.client else "unknown"
+
+
+def resource_rate_allowed(
+    resource: str,
+    identity: str,
+    *,
+    limit: int,
+    window_seconds: float = 60.0,
+) -> bool:
+    key = (resource, identity)
+    now = time.monotonic()
+    with _resource_lock:
+        hits = _resource_hits.setdefault(key, deque())
+        cutoff = now - window_seconds
+        while hits and hits[0] <= cutoff:
+            hits.popleft()
+        if len(hits) >= limit:
+            return False
+        hits.append(now)
+        return True
+
+
+def acquire_resource_concurrency(
+    resource: str,
+    identity: str,
+    *,
+    max_concurrent: int,
+) -> bool:
+    key = (resource, identity)
+    with _resource_lock:
+        current = _resource_concurrency.get(key, 0)
+        if current >= max_concurrent:
+            return False
+        _resource_concurrency[key] = current + 1
+        return True
+
+
+def release_resource_concurrency(resource: str, identity: str) -> None:
+    key = (resource, identity)
+    with _resource_lock:
+        current = _resource_concurrency.get(key, 0)
+        if current <= 1:
+            _resource_concurrency.pop(key, None)
+        else:
+            _resource_concurrency[key] = current - 1

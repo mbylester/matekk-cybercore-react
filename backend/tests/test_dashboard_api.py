@@ -74,6 +74,28 @@ def seed_detection_alert(alert_id=1159):
         session.commit()
 
 
+def test_agent_owner_queries_are_limited_to_owned_agents(supabase_test_database, monkeypatch):
+    with database.SessionLocal() as session:
+        session.add_all([
+            Agent(agent_id="owned-agent", hostname="owned-host", owner_user_id="owner-1"),
+            Agent(agent_id="other-agent", hostname="other-host", owner_user_id="owner-2"),
+        ])
+        session.commit()
+    assert database.get_agent_ids_for_owner("owner-1") == {"owned-agent"}
+    monkeypatch.setattr(oidc, "_demo_auth_enabled", lambda: False)
+    monkeypatch.setattr(oidc, "verify_access_token", lambda _token: {
+        "sub": "owner-1", "realm_access": {"roles": ["agent-owner"]}
+    })
+    monkeypatch.setattr("app.main.verify_access_token", lambda _token: {
+        "sub": "owner-1", "realm_access": {"roles": ["agent-owner"]}
+    })
+
+    response = client.get("/api/detection/agents", headers={"Authorization": "Bearer owner-token"})
+
+    assert response.status_code == 200
+    assert [agent["agent_id"] for agent in response.json()] == ["owned-agent"]
+
+
 def allow_suppression_admin(monkeypatch):
     def require_analyst(credentials):
         if credentials is None or credentials.credentials != "admin-test-token":
@@ -171,7 +193,7 @@ def test_synthetic_alert_is_separate_from_operational_dashboard(supabase_test_da
     synthetic = client.get("/api/detection/alerts?synthetic=true").json()
     assert len(synthetic) == 1
     assert synthetic[0]["synthetic"] is True
-    assert synthetic[0]["event_id"] == "1"
+    assert "event_id" not in synthetic[0]
     all_alerts = client.get("/api/detection/alerts?include_synthetic=true").json()
     assert len(all_alerts) == 2
     overview = client.get("/api/overview").json()
@@ -541,6 +563,11 @@ def test_analyst_feedback_and_reviewed_evaluation_gate(supabase_test_database, m
             "preferred_username": "test-admin",
             "realm_access": {"roles": ["admin"]},
         },
+    )
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        oidc.require_analyst,
+        lambda: {"sub": "test-admin", "realm_access": {"roles": ["admin"]}},
     )
     verified = client.post(
         f"/api/detection/evaluations/{run_id}/verify",
@@ -1559,7 +1586,7 @@ def test_case_action_effectiveness_export_rejects_oversized_results(
     )
     response = client.get("/api/detection/case-action-effectiveness/export")
     assert response.status_code == 413
-    assert "narrow the date range" in response.json()["error"]
+    assert "narrow the date range" in response.json()["error"]["message"]
 
 
 def test_regression_filter_presets_are_scoped_to_authenticated_analyst(
@@ -1791,6 +1818,8 @@ def test_synthetic_evaluation_cannot_validate_techniques(
     )
     assert response.status_code == 422
     error = response.json().get("detail") or response.json().get("error")
+    if isinstance(error, dict):
+        error = error.get("message", "")
     assert expected_error in error
 
 
@@ -1807,7 +1836,17 @@ def test_custom_correlation_rules_support_enablement_and_window_tuning(
             "realm_access": {"roles": ["admin"]},
         },
     )
-    headers = {"X-API-Key": "phase4-rule-state-key"}
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        oidc.require_analyst,
+        lambda: {"sub": "test-admin", "realm_access": {"roles": ["admin"]}},
+    )
+    monkeypatch.setattr(
+        api_router,
+        "require_analyst",
+        lambda credentials: {"sub": "test-admin", "realm_access": {"roles": ["admin"]}},
+    )
+    headers = {"Authorization": "Bearer admin-test-token"}
     listed = client.get(
         "/api/detection/rules/state?environment=test",
         headers=headers,
@@ -1926,7 +1965,7 @@ def test_analyst_routes_require_bearer_token_and_realm_role(
     assert client.get(endpoint, headers={"Authorization": "Bearer bad-token"}).status_code == 401
     assert client.get(
         endpoint, headers={"Authorization": "Bearer viewer-token"}
-    ).status_code == 403
+    ).status_code == 200
     assert client.get(
         endpoint, headers={"Authorization": "Bearer analyst-token"}
     ).status_code == 200
@@ -1954,7 +1993,7 @@ def test_detection_suppressions_require_scope_reason_and_future_expiry(
 
     assert client.get(endpoint).status_code == 401
     assert client.post(endpoint, json=request).status_code == 401
-    assert client.post(endpoint, headers=api_key_headers, json=request).status_code == 403
+    assert client.post(endpoint, headers=api_key_headers, json=request).status_code == 401
     assert client.post(
         endpoint,
         headers=admin_headers,
@@ -1983,7 +2022,7 @@ def test_detection_suppressions_require_scope_reason_and_future_expiry(
     assert not database.is_alert_suppressed(4201, "other-host", "LAB\\administrator")
     assert not database.is_alert_suppressed(4201, "lab-host", "another-user")
 
-    listed = client.get(endpoint, headers=api_key_headers)
+    listed = client.get(endpoint, headers=admin_headers)
     assert listed.status_code == 200
     assert listed.json()[0]["id"] == suppression["id"]
 
@@ -2179,6 +2218,7 @@ def test_search_route_rejects_unbounded_or_unsupported_requests(supabase_test_da
     assert literal_query.json()["total"] == 0
     assert client.post("/api/search", json={"filter": "raw SQL"}).status_code == 422
     assert client.post("/api/search", json={"attack_types": "unknown"}).status_code == 422
+    assert client.post("/api/search", json={"limit": 101}).status_code == 422
     assert client.post("/api/search", json={"offset": 10001}).status_code == 422
 
 
@@ -2214,12 +2254,15 @@ def test_alert_api_returns_recorded_endpoint_and_telemetry_context(supabase_test
 
     assert detection_response.status_code == 200
     detection_alert = detection_response.json()[0]
-    assert detection_alert["source"] == "firewall"
+    assert detection_alert["source_ip"] == "192.0.2.1"
     assert detection_alert["target_ip"] == "192.0.2.10"
-    assert (
-        detection_alert["matched_events"][0]["event_time"]
-        == "2027-01-15T08:00:00.000000Z"
-    )
+    assert detection_alert["occurrence_count"] == 1
+    assert not {"log", "event_id", "matched_fields", "matched_events", "source"} & detection_alert.keys()
+
+    detail_response = client.get("/api/detection/alerts/1159")
+
+    assert detail_response.status_code == 200
+    assert detail_response.json()["matched_events"][0]["event_time"] == "2027-01-15T08:00:00.000000Z"
 
 
 def test_alert_and_case_mutations_are_persisted(supabase_test_database, monkeypatch):
@@ -2245,7 +2288,7 @@ def test_alert_and_case_mutations_are_persisted(supabase_test_database, monkeypa
     assert alert_history.json()[0]["actorUsername"] == "test-analyst"
     missing_alert = client.patch("/api/alerts/missing", json={})
     assert missing_alert.status_code == 404
-    assert missing_alert.json() == {"error": "not found"}
+    assert missing_alert.json()["error"]["message"] == "not found"
 
     created = client.post(
         "/api/cases",
@@ -3327,6 +3370,50 @@ def test_detection_alert_hunting_filters(supabase_test_database):
     assert live_only.json() == []
 
 
+def test_detection_alert_pagination_applies_cursor_before_limit(
+    supabase_test_database,
+):
+    with database.SessionLocal() as session:
+        session.add(Agent(agent_id="paged-agent", hostname="paged-host"))
+        session.flush()
+        session.add_all(
+            [
+                DetectionAlert(
+                    id=alert_id,
+                    agent_id="paged-agent",
+                    hostname="paged-host",
+                    rule_id=1001,
+                    level=5,
+                    description=f"Alert {alert_id}",
+                    log="pagination test",
+                )
+                for alert_id in range(1, 1206)
+            ]
+        )
+        session.commit()
+
+    collected_ids = []
+    before_id = None
+    before_ts = None
+    while True:
+        params = {"limit": 200}
+        if before_id is not None:
+            params["before_id"] = before_id
+            params["before_ts"] = before_ts
+        response = client.get("/api/detection/alerts", params=params)
+        assert response.status_code == 200
+        page = response.json()
+        if not page:
+            break
+        page_ids = [int(alert["id"]) for alert in page]
+        assert page_ids == sorted(page_ids, reverse=True)
+        collected_ids.extend(page_ids)
+        before_id = page_ids[-1]
+        before_ts = page[-1]["last_seen"]
+
+    assert collected_ids == list(range(1205, 0, -1))
+
+
 def test_detection_alert_hunting_rejects_reversed_ranges(supabase_test_database):
     response = client.get(
         "/api/detection/alerts",
@@ -3337,7 +3424,7 @@ def test_detection_alert_hunting_rejects_reversed_ranges(supabase_test_database)
     )
 
     assert response.status_code == 422
-    assert response.json()["error"] == "since must be earlier than or equal to until"
+    assert response.json()["error"]["message"] == "since must be earlier than or equal to until"
 
 
 def test_ingested_detection_alert_is_saved_and_listed(supabase_test_database, monkeypatch):
@@ -3393,8 +3480,9 @@ def test_ingested_detection_alert_is_saved_and_listed(supabase_test_database, mo
     assert matching_alerts[0]["source_ip"] == "192.0.2.44"
     assert matching_alerts[0]["description"] == "SSH authentication failed"
     assert matching_alerts[0]["mitre_technique"] == "T1110.001"
-    assert matching_alerts[0]["matched_fields"]["log"]
-    assert matching_alerts[0]["matched_events"][0]["hostname"] == "endpoint-1"
+    assert matching_alerts[0]["occurrence_count"] == 1
+    assert "matched_fields" not in matching_alerts[0]
+    assert "matched_events" not in matching_alerts[0]
 
 
 def test_entity_playbook_and_retired_response_simulations(supabase_test_database):

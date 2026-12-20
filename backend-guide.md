@@ -524,12 +524,18 @@ C:\Program Files\fluent-bit\bin\fluent-bit.exe
 
 If you chose a different location, substitute that path in the commands.
 
-### Configure the ingestion key and start the backend
+### Configure agent ingestion and start the backend
 
-Set `SIEM_KEY` in `backend\.env` to a long, private random value. Do not commit
-the file, put the key in frontend code, or share it in screenshots. Keep
-`DATABASE_URL` configured there as well. Restart the backend after changing
-either value.
+For each endpoint, create an enrolled agent and install its protected
+per-agent `X-Agent-Key` config. `SIEM_KEY` is retained only as a bootstrap and
+migration key; after old collectors have moved to per-agent keys, set
+`ALLOW_LEGACY_AGENT_KEY=false` and restart the API. Do not put `SIEM_KEY`, a
+database credential, or an agent key in frontend code or source control. Keep
+`DATABASE_URL` private in `backend\\.env`.
+
+For LAN/VPN/Tailscale deployment, keep the API on loopback behind the private
+TLS reverse proxy. Follow [Agent Network Security](docs/AGENT_NETWORK_SECURITY.md)
+for firewall boundaries, optional mTLS, credential handling, and audit checks.
 
 From the repository root, start the backend in one PowerShell window:
 
@@ -688,8 +694,10 @@ and permissions before broadening the Security filter.
 The host profile is `collector/fluent-bit-linux.yaml`. It tails
 `/var/log/auth.log` and `/var/log/secure` when present, plus
 `/var/log/audit/audit.log`. The auth/syslog lines are parsed by the backend;
-auditd records are retained as raw log messages. Linux process execution is
-collected through auditd rather than a separate process agent.
+auditd `EXECVE` records are normalized into process events with command-line
+and argument fields while retaining the raw record. Other auditd records remain
+raw log messages. Linux process execution is collected through auditd rather
+than a separate process agent.
 
 For a Linux host using systemd journald, the Compose `collector` profile runs
 `fluent-bit-linux` with `collector/fluent-bit-linux-docker.yaml`. It reads only
@@ -1050,9 +1058,9 @@ still cause loss or duplicates.
 | --- | --- | --- | --- |
 | `GET` | `/health` | API health | None |
 | `GET` | `/api/health` | API health alias | None |
-| `POST` | `/api/events` | Submit an agent event batch | `X-API-Key` |
-| `POST` | `/api/events/fluent-bit` | Ingest Fluent Bit JSON event records | `X-API-Key`, `agent-id`, `hostname` |
-| `GET` | `/api/events/normalized` | Read retained normalized and mapped OCSF events | `X-Event-Read-Key` |
+| `POST` | `/api/events` | Submit an agent event batch | Enrolled `X-Agent-Key` (`SIEM_KEY` only when legacy fallback is enabled) |
+| `POST` | `/api/events/fluent-bit` | Ingest Fluent Bit JSON event records | Enrolled `X-Agent-Key` (`SIEM_KEY` only when legacy fallback is enabled) |
+| `GET` | `/api/events/normalized` | Read retained normalized and mapped OCSF events | Analyst/admin Bearer token and `X-Event-Read-Key` |
 | `GET` | `/api/detection/agents` | List known agents | Analyst/admin Bearer token |
 | `GET` | `/api/detection/alerts` | List detection alerts | Analyst/admin Bearer token |
 | `GET` | `/api/stats` | Dashboard statistics (case counts are database-backed; remaining demo metrics are sample data) | Analyst/admin Bearer token |

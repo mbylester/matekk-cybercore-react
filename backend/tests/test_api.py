@@ -19,8 +19,110 @@ from app.services.telemetry_correlation import (
 )
 
 routes = importlib.import_module("app.api.routes.router")
+agent_routes = importlib.import_module("app.api.routes.agents")
 main_module = importlib.import_module("app.main")
 client = TestClient(app)
+
+
+def test_enrolled_agent_token_binds_ingest_identity(monkeypatch):
+    touched = []
+    monkeypatch.setattr(security, "API_KEY", "legacy-key")
+    monkeypatch.setattr(routes.database, "authenticate_agent_token", lambda token, ip=None: {
+        "agent_id": "registered-agent", "hostname": "registered-host", "per_agent": True
+    } if token == "agent-secret" else None)
+    monkeypatch.setattr(routes.database, "touch_agent", lambda *args: touched.append(args))
+    monkeypatch.setattr(routes.database, "save_ingested_events_partial", lambda _records: [])
+
+    response = client.post(
+        "/api/events/fluent-bit",
+        headers={"X-Agent-Key": "agent-secret", "agent-id": "spoofed", "hostname": "spoofed-host"},
+        json=[{"message": "agent event"}],
+    )
+
+    assert response.status_code == 200
+    assert touched == [("registered-agent", "registered-host")]
+
+
+def test_legacy_shared_key_can_be_disabled_for_agent_ingest(monkeypatch):
+    monkeypatch.setattr(security, "API_KEY", "bootstrap-key")
+    monkeypatch.setattr(security, "ALLOW_LEGACY_AGENT_KEY", False)
+    monkeypatch.setattr(routes.database, "authenticate_agent_token", lambda *_args: None)
+
+    response = client.post(
+        "/api/events/fluent-bit",
+        headers={"X-API-Key": "bootstrap-key", "agent-id": "vm-1", "hostname": "vm-1"},
+        json=[{"message": "must use enrolled key"}],
+    )
+
+    assert response.status_code == 401
+
+
+def test_agent_heartbeat_updates_registered_inventory(monkeypatch):
+    observations = []
+    monkeypatch.setattr(routes.database, "authenticate_agent_token", lambda token, ip=None: {
+        "agent_id": "registered-agent", "hostname": "registered-host", "per_agent": True
+    } if token == "agent-secret" else None)
+    monkeypatch.setattr(
+        routes.database,
+        "heartbeat_agent",
+        lambda agent_id, ip, os_name, version: observations.append((agent_id, ip, os_name, version)) or True,
+    )
+
+    response = client.post(
+        "/api/agents/heartbeat",
+        headers={"X-Agent-Key": "agent-secret"},
+        json={"os": "Windows 11", "version": "3.2.1"},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"agent_id": "registered-agent", "status": "active"}
+    assert observations == [("registered-agent", "testclient", "Windows 11", "3.2.1")]
+
+
+def test_bulk_agent_enrollment_uses_requested_count(monkeypatch):
+    created = []
+    audited = []
+    monkeypatch.setitem(app.dependency_overrides, agent_routes.require_admin_access, lambda: {"sub": "operator-1"})
+    monkeypatch.setattr(agent_routes.database, "create_agent", lambda *args: created.append(args))
+    monkeypatch.setattr(agent_routes, "_audit", lambda *args: audited.append(args))
+
+    response = client.post("/api/agents/enroll/bulk", json={"hostname_prefix": "vm", "count": 3})
+
+    assert response.status_code == 201
+    payload = response.json()
+    assert payload["count"] == 3
+    assert [agent["hostname"] for agent in payload["agents"]] == ["vm-01", "vm-02", "vm-03"]
+    assert len({agent["agent_id"] for agent in payload["agents"]}) == 3
+    assert len({agent["enrollment_key"] for agent in payload["agents"]}) == 3
+    assert len(created) == 3
+    assert len(audited) == 3
+    assert all("enrollment_key" not in audit[4] for audit in audited)
+
+
+def test_agent_overview_is_scoped_and_returns_health_and_activity(monkeypatch):
+    monkeypatch.setitem(app.dependency_overrides, oidc.require_scoped_analyst, lambda: {"sub": "owner-1"})
+    monkeypatch.setattr(agent_routes.database, "get_agents", lambda: [{
+        "agent_id": "agent-1", "hostname": "vm-1", "owner_user_id": "owner-1",
+        "status": "active", "last_heartbeat_at": "2026-01-01T00:00:00Z",
+        "last_event_at": "2026-01-01T00:00:00Z",
+    }])
+    monkeypatch.setattr(agent_routes.database, "get_ingested_events", lambda **kwargs: [{
+        "id": 1, "agent_id": kwargs["agent_id"], "source_type": "windows_event",
+        "event_time": "2026-01-01T00:00:00Z", "message": "logon",
+    }])
+    monkeypatch.setattr(agent_routes.database, "get_alerts", lambda **kwargs: [{
+        "id": "alert-1", "agent_id": kwargs["agent_id"], "level": 8,
+        "description": "Suspicious logon", "ts": "2026-01-01T00:00:00Z",
+    }])
+
+    response = client.get("/api/agents/agent-1/overview")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["health"]["status"] == "active"
+    assert payload["sources"][0]["source_type"] == "windows_event"
+    assert payload["events"][0]["agent_id"] == "agent-1"
+    assert payload["alerts"][0]["agent_id"] == "agent-1"
 
 
 @pytest.fixture(autouse=True)
@@ -510,7 +612,7 @@ def test_fluent_bit_ingestion_returns_unavailable_when_redis_is_down(monkeypatch
     )
 
     assert response.status_code == 503
-    assert response.json()["error"] == "Redis queue write failed"
+    assert response.json()["error"]["message"] == "Redis queue write failed"
 
 
 def test_fluent_bit_ingestion_enqueues_normalized_events(monkeypatch):
@@ -604,7 +706,7 @@ def test_fluent_bit_ingestion_applies_redis_memory_backpressure(monkeypatch):
     )
 
     assert response.status_code == 503
-    assert response.json()["error"] == "Redis queue is full"
+    assert response.json()["error"]["message"] == "Redis queue is full"
     assert queue.published == []
 
 
@@ -1318,24 +1420,40 @@ def test_fluent_bit_ingests_new_source_parsers(monkeypatch):
                 "source": "web_server",
                 "log": '203.0.113.8 - alice [24/Oct/2026:10:00:00 +0000] "GET /login HTTP/1.1" 404 123',
             },
+            {
+                "source": "log",
+                "platform": "linux",
+                "channel": "linux-auditd",
+                "timestamp": 1_800_000_000,
+                "log": (
+                    'type=EXECVE msg=audit(1800000000.001:456): argc=2 '
+                    'a0="/usr/bin/whoami" a1="--all"'
+                ),
+            },
         ],
     )
 
     assert response.status_code == 200
     assert response.json() == {
-        "received": 3,
-        "accepted": 3,
+        "received": 4,
+        "accepted": 4,
         "rejected": 0,
         "alerts": 0,
     }
     assert [record["source_type"] for record in retained] == [
-        "syslog", "firewall", "web_server",
+        "syslog", "firewall", "web_server", "process",
     ]
     # Generic syslog messages are not necessarily network activity. Keep them
     # in Base Event until a more specific semantic parser identifies a class.
-    assert [record["ocsf_event"]["class_uid"] for record in retained] == [0, 4001, 4002]
+    assert [record["ocsf_event"]["class_uid"] for record in retained[:3]] == [
+        0, 4001, 4002,
+    ]
     assert [record["normalized_event"]["parser_name"] for record in retained] == [
-        "syslog_rfc5424", "firewall_json", "web_access_combined",
+        "syslog_rfc5424", "firewall_json", "web_access_combined", "auditd_execve",
+    ]
+    assert retained[3]["normalized_event"]["process_name"] == "/usr/bin/whoami"
+    assert retained[3]["normalized_event"]["fields"]["Argv"] == [
+        "/usr/bin/whoami", "--all",
     ]
 
 

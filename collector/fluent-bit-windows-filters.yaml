@@ -1,4 +1,4 @@
-pipeline:
+﻿pipeline:
   filters:
     # Windows event inputs emit EventID as a number, but grep regexes require
     # a string. Convert it before any EventID-based filtering runs.

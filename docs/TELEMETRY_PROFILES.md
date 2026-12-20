@@ -82,12 +82,13 @@ sudo env SIEM_KEY='your-api-key' SIEM_HOST='api-host' SIEM_PORT=8000 bash ./coll
 
 The collector does not install or enable auditd or firewall logging rules.
 Auditd must already emit the required records. Fluent Bit forwards audit records
-as raw text; the application does not currently turn audit `EXECVE` records into
-normalized process events, so auditd is not counted as process-creation
-telemetry. SSH authentication messages are parsed for username and source IP;
-unrelated auth messages remain raw text. Process/FIM JSONL, firewall-log, and
-Suricata EVE inputs are not configured in this Linux endpoint profile; network
-sensor collection uses the separate NDR profile.
+as raw text; the application normalizes `EXECVE` records into process events
+with command-line and argument fields while retaining the original record.
+Auditd-scoped Sigma rules can evaluate these events, and other audit records
+remain raw log events. SSH authentication messages are parsed for username and
+source IP; unrelated auth messages remain raw text. Process/FIM JSONL,
+firewall-log, and Suricata EVE inputs are not configured in this Linux endpoint
+profile; network sensor collection uses the separate NDR profile.
 
 Shell-history collection is intentionally omitted because it is often incomplete
 and can contain credentials or other sensitive data. No macOS profile is
@@ -118,8 +119,11 @@ telemetry.
 ## Cloud and YARA producers
 
 These standalone producers send normalized records to
-`POST /api/events/fluent-bit` using `SIEM_HOST`, `SIEM_PORT`, and `SIEM_KEY`.
-They use plain HTTP and are intended for a trusted network or loopback boundary.
+`POST /api/events/fluent-bit` using an enrolled per-agent `X-Agent-Key`.
+Set `SIEM_HOST`, `SIEM_PORT`, and TLS/mTLS certificate values from the agent's
+protected enrollment config. See [agent network security](AGENT_NETWORK_SECURITY.md).
+The shared `SIEM_KEY` is a temporary migration/bootstrap credential; disable
+legacy agent-key fallback after all producers are enrolled.
 
 - `poll_aws_cloudtrail.py` requires `boto3` for live S3 polling. Configure
   `AWS_REGION` (default `us-east-1`) and `AWS_CLOUDTRAIL_BUCKET`; use

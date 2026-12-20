@@ -1,5 +1,6 @@
 """Database access for detection alerts, agents, and cases."""
 from contextlib import contextmanager
+from contextvars import ContextVar, Token
 from datetime import datetime, timedelta, timezone
 from collections import Counter
 from copy import deepcopy
@@ -38,7 +39,8 @@ from sqlalchemy import (
     union_all,
 )
 from sqlalchemy.exc import DBAPIError, DataError, IntegrityError
-from sqlalchemy.orm import selectinload, sessionmaker
+from sqlalchemy.orm import Session, selectinload, sessionmaker, with_loader_criteria
+from sqlalchemy import event as sqlalchemy_event
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
@@ -108,6 +110,36 @@ if USING_DEFAULT_DATABASE or (
 ):
     Base.metadata.create_all(engine)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+_agent_scope: ContextVar[frozenset[str] | None] = ContextVar("agent_scope", default=None)
+
+
+def set_agent_scope(agent_ids: set[str] | list[str] | None) -> Token:
+    return _agent_scope.set(None if agent_ids is None else frozenset(str(value) for value in agent_ids))
+
+
+def reset_agent_scope(token: Token) -> None:
+    _agent_scope.reset(token)
+
+
+def get_agent_ids_for_owner(owner_user_id: str) -> set[str]:
+    if not owner_user_id:
+        return set()
+    with SessionLocal() as session:
+        return set(session.scalars(select(Agent.agent_id).where(Agent.owner_user_id == owner_user_id)).all())
+
+
+@sqlalchemy_event.listens_for(Session, "do_orm_execute")
+def _apply_agent_ownership_scope(execute_state):
+    if not execute_state.is_select:
+        return
+    scope = _agent_scope.get()
+    if scope is None:
+        return
+    execute_state.statement = execute_state.statement.options(
+        with_loader_criteria(IngestedEvent, IngestedEvent.agent_id.in_(scope), include_aliases=True),
+        with_loader_criteria(DetectionAlert, DetectionAlert.agent_id.in_(scope), include_aliases=True),
+        with_loader_criteria(Agent, Agent.agent_id.in_(scope), include_aliases=True),
+    )
 
 SEVERITY_LEVELS = {"low": 3, "medium": 6, "high": 10, "critical": 13}
 _SEARCH_ATTACK_TYPE_TACTICS = {
@@ -850,6 +882,9 @@ def _serialize_case_alert(alert: DetectionAlert) -> dict:
     ) if value), None)
     return {
         "id": str(alert.id),
+        "occurrence_count": alert.occurrence_count,
+        "first_seen": _as_utc(alert.first_seen).isoformat(),
+        "last_seen": _as_utc(alert.ts).isoformat(),
         "rule_id": alert.rule_id,
         "mitre_technique": alert.mitre_technique,
         "title": alert.description,
@@ -934,7 +969,11 @@ def _serialize_case_closure_review(
     }
 
 
-def _serialize_alert(alert: DetectionAlert) -> dict:
+def _serialize_alert(
+    alert: DetectionAlert,
+    *,
+    include_event_details: bool = True,
+) -> dict:
     intel_matches = alert.threat_intel_matches or []
     matched_fields = alert.matched_fields or {}
     matched_events = alert.matched_events or []
@@ -958,9 +997,12 @@ def _serialize_alert(alert: DetectionAlert) -> dict:
         matched_fields.get("DestinationAddress"), matched_fields.get("host_ip"),
         latest_event.get("host_ip"),
     ) if value), None)
-    return {
+    serialized = {
         "id": alert.id,
         "ts": alert.ts,
+        "first_seen": alert.first_seen,
+        "last_seen": alert.ts,
+        "occurrence_count": alert.occurrence_count,
         "agent_id": alert.agent_id,
         "hostname": alert.hostname,
         "rule_id": alert.rule_id,
@@ -971,8 +1013,6 @@ def _serialize_alert(alert: DetectionAlert) -> dict:
         "attack_category": attack["attack_category"],
         "attack_tool": attack["attack_tool"],
         "source_ip": source_ip,
-        "log": alert.log,
-        "event_id": alert.event_id,
         "synthetic": alert.synthetic,
         "user_name": alert.user_name,
         "case_id": f"C-{alert.case_id:03d}" if alert.case_id else None,
@@ -984,12 +1024,18 @@ def _serialize_alert(alert: DetectionAlert) -> dict:
             default=None,
         ),
         "mitre_technique": alert.mitre_technique,
-        "matched_fields": matched_fields,
-        "matched_events": matched_events,
-        "source": latest_event.get("source_type") or latest_event.get("source"),
         "target_ip": target_ip,
         "confidence": alert.confidence,
     }
+    if include_event_details:
+        serialized.update({
+            "log": alert.log,
+            "event_id": alert.event_id,
+            "matched_fields": matched_fields,
+            "matched_events": matched_events,
+            "source": latest_event.get("source_type") or latest_event.get("source"),
+        })
+    return serialized
 
 
 def _serialize_incident(incident: DetectionIncident) -> dict:
@@ -1179,6 +1225,14 @@ def _accumulate_entity_risk(
 
 
 def _incident_fingerprint(alert: DetectionAlert) -> str:
+    if alert.aggregation_key and alert.aggregation_bucket:
+        identity = {
+            "aggregation_bucket": _as_utc(alert.aggregation_bucket).isoformat(),
+            "aggregation_key": alert.aggregation_key,
+        }
+        return hashlib.sha256(
+            json.dumps(identity, sort_keys=True, ensure_ascii=True).encode("utf-8")
+        ).hexdigest()
     identity = {
         "event_id": alert.event_id or "",
         "hostname": alert.hostname.casefold(),
@@ -1208,6 +1262,8 @@ def _incident_timeline_entry(alert: DetectionAlert, fingerprint: str) -> dict[st
         "fingerprint": fingerprint,
         "alert_id": alert.id,
         "timestamp": _as_utc(alert.ts).isoformat(),
+        "first_seen": _as_utc(alert.first_seen).isoformat(),
+        "occurrence_count": alert.occurrence_count,
         "rule_id": alert.rule_id,
         "title": alert.description,
         "level": alert.level,
@@ -1286,17 +1342,28 @@ def _update_alert_incident(
 
     fingerprints = list(incident.event_fingerprints or [])
     fingerprint_set = set(fingerprints)
-    timeline = list(incident.event_timeline or [])
+    timeline_by_fingerprint = {
+        entry.get("fingerprint"): entry
+        for entry in incident.event_timeline or []
+        if entry.get("fingerprint")
+    }
     for fingerprint, row in distinct.items():
-        if fingerprint in fingerprint_set:
-            continue
-        fingerprints.append(fingerprint)
-        fingerprint_set.add(fingerprint)
-        timeline.append(_incident_timeline_entry(row, fingerprint))
-    timeline.sort(key=lambda item: (item["timestamp"], item["alert_id"]))
+        if fingerprint not in fingerprint_set:
+            fingerprints.append(fingerprint)
+            fingerprint_set.add(fingerprint)
+        timeline_by_fingerprint[fingerprint] = _incident_timeline_entry(
+            row, fingerprint
+        )
+    timeline = sorted(
+        timeline_by_fingerprint.values(),
+        key=lambda item: (item["timestamp"], item["alert_id"]),
+    )
     incident.event_timeline = timeline[-_MAX_INCIDENT_TIMELINE_ENTRIES:]
     incident.event_fingerprints = fingerprints[-_MAX_INCIDENT_FINGERPRINTS:]
-    incident.alert_count = min(len(fingerprints), _MAX_INCIDENT_FINGERPRINTS)
+    incident.alert_count = min(
+        sum(max(1, int(row.occurrence_count or 1)) for row in distinct.values()),
+        _MAX_INCIDENT_FINGERPRINTS,
+    )
     if timeline:
         incident.started_at = min(
             _as_utc(incident.started_at),
@@ -1455,13 +1522,125 @@ def _agent_needs_refresh(agent: Agent, hostname: str, now: datetime) -> bool:
     return now - last_seen >= timedelta(seconds=30)
 
 
+def _alert_aggregation_identity(alert: dict[str, Any]) -> tuple[str, datetime]:
+    ts = alert["ts"]
+    if ts.tzinfo is None:
+        ts = ts.replace(tzinfo=timezone.utc)
+    bucket_seconds = 300
+    bucket = datetime.fromtimestamp(
+        int(ts.timestamp()) // bucket_seconds * bucket_seconds,
+        tz=timezone.utc,
+    )
+    identity = {
+        "agent_id": str(alert["agent_id"]).casefold(),
+        "hostname": str(alert["hostname"]).casefold(),
+        "rule_id": int(alert["rule_id"]),
+        "source_ip": str(alert.get("source_ip") or "").casefold(),
+        "synthetic": bool(alert.get("synthetic", False)),
+        "user_name": str(alert.get("user_name") or "").casefold(),
+    }
+    key = hashlib.sha256(
+        json.dumps(identity, sort_keys=True, ensure_ascii=True).encode("utf-8")
+    ).hexdigest()
+    return key, bucket
+
+
+def _upsert_detection_alert(
+    session,
+    alert_data: dict[str, Any],
+) -> tuple[DetectionAlert, bool]:
+    data = dict(alert_data)
+    event_time = data["ts"]
+    if event_time.tzinfo is None:
+        event_time = event_time.replace(tzinfo=timezone.utc)
+    data["ts"] = event_time
+    data["first_seen"] = event_time
+    data["occurrence_count"] = 1
+    data["matched_events"] = (
+        data.get("matched_events")[-1:]
+        if isinstance(data.get("matched_events"), list)
+        else None
+    )
+    aggregation_key, aggregation_bucket = _alert_aggregation_identity(data)
+    data["aggregation_key"] = aggregation_key
+    data["aggregation_bucket"] = aggregation_bucket
+
+    dialect = session.bind.dialect.name if session.bind is not None else ""
+    insert_alert = (
+        postgresql_insert(DetectionAlert)
+        if dialect == "postgresql"
+        else sqlite_insert(DetectionAlert)
+    )
+    statement = insert_alert.values(**data)
+    excluded = statement.excluded
+    is_latest = excluded.ts >= DetectionAlert.ts
+    greatest = func.greatest if dialect == "postgresql" else func.max
+    least = func.least if dialect == "postgresql" else func.min
+    update_values = {
+        "ts": greatest(DetectionAlert.ts, excluded.ts),
+        "first_seen": least(DetectionAlert.first_seen, excluded.ts),
+        "occurrence_count": DetectionAlert.occurrence_count + 1,
+        "level": case(
+            (is_latest, excluded.level),
+            else_=DetectionAlert.level,
+        ),
+        "description": case(
+            (is_latest, excluded.description),
+            else_=DetectionAlert.description,
+        ),
+        "source_ip": case(
+            (is_latest, excluded.source_ip),
+            else_=DetectionAlert.source_ip,
+        ),
+        "log": case((is_latest, excluded.log), else_=DetectionAlert.log),
+        "event_id": case(
+            (is_latest, excluded.event_id),
+            else_=DetectionAlert.event_id,
+        ),
+        "matched_fields": case(
+            (is_latest, excluded.matched_fields),
+            else_=DetectionAlert.matched_fields,
+        ),
+        "matched_events": case(
+            (is_latest, excluded.matched_events),
+            else_=DetectionAlert.matched_events,
+        ),
+        "threat_intel_matches": case(
+            (is_latest, excluded.threat_intel_matches),
+            else_=DetectionAlert.threat_intel_matches,
+        ),
+        "mitre_technique": case(
+            (is_latest, excluded.mitre_technique),
+            else_=DetectionAlert.mitre_technique,
+        ),
+        "confidence": case(
+            (is_latest, excluded.confidence),
+            else_=DetectionAlert.confidence,
+        ),
+    }
+    result = session.execute(
+        statement.on_conflict_do_update(
+            index_elements=[
+                DetectionAlert.aggregation_key,
+                DetectionAlert.aggregation_bucket,
+            ],
+            set_=update_values,
+        ).returning(DetectionAlert.id, DetectionAlert.occurrence_count)
+    ).one()
+    alert = session.get(DetectionAlert, result.id)
+    if alert is None:
+        raise RuntimeError("Persisted detection alert could not be reloaded.")
+    session.refresh(alert)
+    return alert, result.occurrence_count == 1
+
+
 def touch_agent(agent_id: str, hostname: str) -> None:
     now = datetime.now(timezone.utc)
 
     with SessionLocal() as session:
         agent = session.get(Agent, agent_id)
         if agent is None:
-            agent = Agent(agent_id=agent_id, hostname=hostname, last_seen=now)
+            agent = Agent(agent_id=agent_id, hostname=hostname, last_seen=now, last_event_at=now)
             session.add(agent)
             try:
                 session.commit()
@@ -1476,12 +1655,85 @@ def touch_agent(agent_id: str, hostname: str) -> None:
                     agent.hostname = hostname
                     agent.last_seen = now
         else:
-            if not _agent_needs_refresh(agent, hostname, now):
-                return
-            agent.hostname = hostname
-            agent.last_seen = now
+            refresh = _agent_needs_refresh(agent, hostname, now)
+            if refresh:
+                agent.hostname = hostname
+                agent.last_seen = now
+            else:
+                if not hasattr(agent, "last_event_at"):
+                    return
+                last_event = getattr(agent, "last_event_at", None)
+                if isinstance(last_event, datetime):
+                    if last_event.tzinfo is None:
+                        last_event = last_event.replace(tzinfo=timezone.utc)
+                    if now - last_event < timedelta(seconds=30):
+                        return
+            agent.last_event_at = now
 
         session.commit()
+
+
+def authenticate_agent_token(token: str, remote_ip: str | None = None) -> dict[str, Any] | None:
+    """Return active enrolled agent identity for a plaintext presented token."""
+    if not token:
+        return None
+    digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    with SessionLocal() as session:
+        agent = session.scalar(select(Agent).where(Agent.token_hash == digest))
+        if agent is None or agent.disabled or agent.status != "active":
+            return None
+        agent.last_ip = remote_ip
+        session.commit()
+        return {"agent_id": agent.agent_id, "hostname": agent.hostname, "per_agent": True}
+
+
+def heartbeat_agent(agent_id: str, remote_ip: str | None, os_name: str | None, version: str | None) -> bool:
+    now = datetime.now(timezone.utc)
+    with SessionLocal() as session:
+        agent = session.get(Agent, agent_id)
+        if agent is None or agent.disabled or agent.status != "active":
+            return False
+        agent.last_seen = now
+        agent.last_heartbeat_at = now
+        agent.last_ip = remote_ip
+        if os_name:
+            agent.os = os_name[:128]
+        if version:
+            agent.version = version[:64]
+        session.commit()
+        return True
+
+
+def create_agent(agent_id: str, hostname: str, owner_user_id: str | None, token: str, os_name: str | None = None, version: str | None = None) -> None:
+    with SessionLocal() as session:
+        session.add(Agent(agent_id=agent_id, hostname=hostname, owner_user_id=owner_user_id,
+                          token_hash=hashlib.sha256(token.encode("utf-8")).hexdigest(),
+                          os=os_name, version=version, status="active", disabled=False))
+        session.commit()
+
+
+def rotate_agent_token(agent_id: str, token: str) -> bool:
+    with SessionLocal() as session:
+        agent = session.get(Agent, agent_id)
+        if agent is None:
+            return False
+        agent.token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        agent.disabled = False
+        agent.status = "active"
+        session.commit()
+        return True
+
+
+def disable_agent(agent_id: str) -> bool:
+    with SessionLocal() as session:
+        agent = session.get(Agent, agent_id)
+        if agent is None:
+            return False
+        agent.disabled = True
+        agent.status = "disabled"
+        agent.token_hash = None
+        session.commit()
+        return True
 
 
 def save_alert(
@@ -1507,28 +1759,27 @@ def save_alert(
     if event_id or synthetic:
         log = f"{log}; Synthetic={synthetic}"
     with SessionLocal() as session:
-        alert = DetectionAlert(
-                agent_id=agent_id,
-                hostname=hostname,
-                ts=datetime.fromtimestamp(ts, tz=timezone.utc),
-                rule_id=rule_id,
-                level=level,
-                description=desc,
-                source_ip=ip,
-                log=log[:1000],
-                event_id=event_id or None,
-                synthetic=synthetic,
-                user_name=user_name,
-                threat_intel_matches=threat_intel_matches,
-                mitre_technique=mitre_technique,
-                matched_fields=matched_fields,
-                matched_events=matched_events,
-                confidence=confidence,
-            )
-        session.add(alert)
-        session.flush()
+        alert, created = _upsert_detection_alert(session, {
+            "agent_id": agent_id,
+            "hostname": hostname,
+            "ts": datetime.fromtimestamp(ts, tz=timezone.utc),
+            "rule_id": rule_id,
+            "level": level,
+            "description": desc,
+            "source_ip": ip,
+            "log": log[:1000],
+            "event_id": event_id or None,
+            "synthetic": synthetic,
+            "user_name": user_name,
+            "threat_intel_matches": threat_intel_matches,
+            "mitre_technique": mitre_technique,
+            "matched_fields": matched_fields,
+            "matched_events": matched_events,
+            "confidence": confidence,
+        })
         _persist_alert_correlation_state(session, [alert])
-        _enqueue_alert_created_workflows(session, [alert])
+        if created:
+            _enqueue_alert_created_workflows(session, [alert])
         session.commit()
 
 
@@ -1682,31 +1933,33 @@ def persist_queue_message(
             session.flush()
 
             session.execute(insert(IngestedEvent), records)
-            alert_rows = [
-                DetectionAlert(
-                    agent_id=agent_id,
-                    hostname=hostname,
-                    ts=datetime.fromtimestamp(float(alert["ts"]), tz=timezone.utc),
-                    rule_id=int(alert["rule_id"]),
-                    level=int(alert["level"]),
-                    description=str(alert["description"]),
-                    source_ip=alert.get("source_ip"),
-                    user_name=alert.get("user_name"),
-                    event_id=alert.get("event_id"),
-                    synthetic=bool(alert.get("synthetic", False)),
-                    log=str(alert.get("log") or "")[:1000],
-                    threat_intel_matches=alert.get("threat_intel_matches"),
-                    mitre_technique=alert.get("mitre_technique"),
-                    matched_fields=alert.get("matched_fields"),
-                    matched_events=alert.get("matched_events"),
-                    confidence=alert.get("confidence"),
-                )
-                for alert in alerts
-            ]
-            session.add_all(alert_rows)
-            session.flush()
-            _persist_alert_correlation_state(session, alert_rows)
-            _enqueue_alert_created_workflows(session, alert_rows)
+            new_alert_rows = []
+            for alert_data in alerts:
+                alert, created = _upsert_detection_alert(session, {
+                    "agent_id": agent_id,
+                    "hostname": hostname,
+                    "ts": datetime.fromtimestamp(
+                        float(alert_data["ts"]),
+                        tz=timezone.utc,
+                    ),
+                    "rule_id": int(alert_data["rule_id"]),
+                    "level": int(alert_data["level"]),
+                    "description": str(alert_data["description"]),
+                    "source_ip": alert_data.get("source_ip"),
+                    "user_name": alert_data.get("user_name"),
+                    "event_id": alert_data.get("event_id"),
+                    "synthetic": bool(alert_data.get("synthetic", False)),
+                    "log": str(alert_data.get("log") or "")[:1000],
+                    "threat_intel_matches": alert_data.get("threat_intel_matches"),
+                    "mitre_technique": alert_data.get("mitre_technique"),
+                    "matched_fields": alert_data.get("matched_fields"),
+                    "matched_events": alert_data.get("matched_events"),
+                    "confidence": alert_data.get("confidence"),
+                })
+                _persist_alert_correlation_state(session, [alert])
+                if created:
+                    new_alert_rows.append(alert)
+            _enqueue_alert_created_workflows(session, new_alert_rows)
             session.commit()
             return True
     except IntegrityError:
@@ -2379,9 +2632,9 @@ def search_records(
             DetectionAlert.level.label("alert_level"),
             alert_field("action").label("action"),
             DetectionAlert.mitre_technique.label("mitre_technique"),
-            literal(None, type_=JSON).label("normalized_event"),
+            literal(None, type_=IngestedEvent.normalized_event.type).label("normalized_event"),
             literal(None, type_=IngestedEvent.raw_event.type).label("raw_event"),
-            literal(None, type_=JSON).label("ocsf_event"),
+            literal(None, type_=IngestedEvent.ocsf_event.type).label("ocsf_event"),
         ).where(*alert_filters)
 
     statements = [statement for statement in (events, alerts) if statement is not None]
@@ -2884,6 +3137,9 @@ def get_alerts(
     since: Optional[datetime] = None,
     until: Optional[datetime] = None,
     include_synthetic: bool = False,
+    before_id: Optional[int] = None,
+    before_ts: Optional[datetime] = None,
+    include_event_details: bool = True,
 ) -> list[dict]:
     stmt = select(DetectionAlert).where(DetectionAlert.level >= min_level)
     if not include_synthetic:
@@ -2907,12 +3163,34 @@ def get_alerts(
         stmt = stmt.where(DetectionAlert.ts >= since)
     if until is not None:
         stmt = stmt.where(DetectionAlert.ts <= until)
+    if before_ts is not None and before_id is not None:
+        if engine.dialect.name == "sqlite":
+            alert_time = func.julianday(DetectionAlert.ts)
+            cursor_time = func.julianday(before_ts.isoformat())
+        else:
+            alert_time = DetectionAlert.ts
+            cursor_time = before_ts
+        stmt = stmt.where(or_(
+            alert_time < cursor_time,
+            and_(
+                alert_time == cursor_time,
+                DetectionAlert.id < before_id,
+            ),
+        ))
+    elif before_id is not None:
+        stmt = stmt.where(DetectionAlert.id < before_id)
 
-    stmt = stmt.order_by(DetectionAlert.id.desc()).limit(max(1, min(limit, 1000)))
+    stmt = stmt.order_by(
+        DetectionAlert.ts.desc(),
+        DetectionAlert.id.desc(),
+    ).limit(max(1, min(limit, 1000)))
 
     with SessionLocal() as session:
         alerts = session.scalars(stmt).all()
-        return [_serialize_alert(alert) for alert in alerts]
+        return [
+            _serialize_alert(alert, include_event_details=include_event_details)
+            for alert in alerts
+        ]
 
 
 def get_detection_incidents(
@@ -3102,6 +3380,8 @@ def update_alert_status(
         if status is not None and status != alert.status:
             previous_status = alert.status
             alert.status = status
+            alert.aggregation_key = None
+            alert.aggregation_bucket = None
             _record_audit(
                 session,
                 "alert",
@@ -3123,20 +3403,32 @@ def get_agents() -> list[dict]:
         result = []
 
         for agent in agents:
-            last_seen = agent.last_seen
-            if last_seen.tzinfo is None:
-                last_seen = last_seen.replace(tzinfo=timezone.utc)
+            heartbeat = agent.last_heartbeat_at
+            if heartbeat is not None and heartbeat.tzinfo is None:
+                heartbeat = heartbeat.replace(tzinfo=timezone.utc)
+            never_connected = heartbeat is None and agent.last_event_at is None and bool(agent.token_hash)
+            online = heartbeat is not None and (now - heartbeat).total_seconds() <= 90
+            if agent.disabled or agent.status == "disabled":
+                runtime_status = "disabled"
+            elif online:
+                runtime_status = "active"
+            elif never_connected:
+                runtime_status = "never connected"
+            else:
+                runtime_status = "disconnected"
 
             result.append(
                 {
                     "agent_id": agent.agent_id,
                     "hostname": agent.hostname,
                     "last_seen": agent.last_seen,
-                    "status": (
-                        "active"
-                        if (now - last_seen).total_seconds() < 60
-                        else "disconnected"
-                    ),
+                    "status": runtime_status,
+                    "last_ip": agent.last_ip,
+                    "os": agent.os,
+                    "version": agent.version,
+                    "last_heartbeat_at": agent.last_heartbeat_at,
+                    "last_event_at": agent.last_event_at,
+                    "owner_user_id": agent.owner_user_id,
                 }
             )
 
@@ -3280,7 +3572,7 @@ def get_host_graphs(
         if is_postgresql:
             session.execute(select(func.set_config(
                 "statement_timeout",
-                f"{max(1, min(int(timeout_seconds), 30)) * 1000}ms",
+                f"{max(1, min(int(timeout_seconds), 120)) * 1000}ms",
                 True,
             )))
         process_label = process_name
@@ -5068,6 +5360,8 @@ def link_alert_to_case(
 
         old_case = session.get(Case, old_case_id) if old_case_id is not None else None
         alert.case_id = case_number
+        alert.aggregation_key = None
+        alert.aggregation_bucket = None
         alert_entity_id = str(alert.id)
         action = "case_linked" if case is not None else "case_unlinked"
         details = {

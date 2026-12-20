@@ -1,7 +1,7 @@
 # Lab web target (authorized use only)
 
-A deliberately vulnerable, synthetic web app for practising attacks from a Kali
-VM and watching them land in the MATEKK CyberCore detection pipeline.
+A deliberately vulnerable, synthetic web app for local practice and watching
+requests land in the MATEKK CyberCore detection pipeline.
 
 - No real users, credentials, or data. All content is fake.
 - Python 3 standard library only; no pip install required.
@@ -9,32 +9,16 @@ VM and watching them land in the MATEKK CyberCore detection pipeline.
 - The running Fluent Bit Windows collector already tails `web-access-*.jsonl`,
   labels it `source_type=web_server`, and ships it to `/api/events/fluent-bit`.
 
-Do not expose this app to the internet or an untrusted network. Use an isolated
-host-only/private virtual network between the Kali VM and this host.
+Do not expose this app to the internet or an untrusted network. By default, it
+is reachable only from the host; use an isolated host-only/private network only
+if you deliberately reconfigure its exposure.
 
-## Docker / public exposure (current state)
+## Docker / local-only exposure
 
-The Docker path binds `0.0.0.0:8088`. By explicit user risk acceptance, the
-`Lab Web 8088 (Kali VM)` firewall rule was widened to any remote address, and a
-Cloudflare quick tunnel provides a public HTTPS URL. Direct public TCP 8088 is
-still not reachable without router port-forwarding.
-
-- Public URL: the ephemeral `trycloudflare.com` URL printed by `cloudflared`.
-- The container sets `LAB_WEB_TRUST_PROXY_HEADERS=1`, so `remote_addr` comes
-  from `CF-Connecting-IP`/`X-Forwarded-For` instead of the tunnel socket peer.
-  Direct callers can spoof those headers; acceptable only for this lab.
-- Anyone with the URL can reach the deliberately vulnerable app. There is no
-  authentication or access control. Stop it when testing is finished.
-
-Elevated helpers:
-
-```powershell
-# Widen the firewall to any remote address
-powershell -NoProfile -ExecutionPolicy Bypass -File ".\lab\vuln-web\Set-PublicExposure.ps1"
-
-# Stop the container, stop cloudflared, restore the VM-only firewall scope
-powershell -NoProfile -ExecutionPolicy Bypass -File ".\lab\vuln-web\Stop-PublicExposure.ps1"
-```
+The Docker port is published on `127.0.0.1:8088` only, so the app is reachable
+from the host at `http://127.0.0.1:8088` and is not published to the LAN or
+internet. The container listens on its internal interface for Docker's port
+forwarding. No firewall rule or tunnel is needed for local use.
 
 ## Start
 
@@ -44,47 +28,17 @@ On the Windows host, from the repository root:
 python lab/vuln-web/app.py --port 8088
 ```
 
-By default it binds to `127.0.0.1`, which a VM cannot reach. Bind it to the
-VMware network address instead so the app sees the real Kali IP as
-`remote_addr`:
+By default it binds to `127.0.0.1` and is reachable only from this host. Do not
+override `--host` or `LAB_WEB_HOST` to `0.0.0.0` unless you intentionally want
+to expose the vulnerable app on every host interface.
 
 ```powershell
-ipconfig
-python lab/vuln-web/app.py --host 0.0.0.0 --port 8088
+python lab/vuln-web/app.py --host 127.0.0.1 --port 8088
 ```
 
-On this host the VMware adapter IPs are `192.168.62.1` (VMnet1, host-only) and
-`192.168.4.1` (VMnet8, NAT), plus `192.168.254.123` on the host Wi-Fi LAN.
-Binding to `0.0.0.0` covers all of them, but the firewall rule intentionally
-allows inbound 8088 only from `192.168.62.0/24` (VMnet1) and
-`192.168.4.0/24` (VMnet8 NAT). The Wi-Fi LAN `192.168.254.0/24` is deliberately
-excluded, so an Android/phone client on Wi-Fi cannot reach this lab target.
-From the VM open `http://192.168.62.1:8088` (host-only) or
-`http://192.168.4.1:8088` (NAT). Check the VM's adapter mode in VMware
-Workstation -> Virtual Network Editor if unsure.
-
-Do not use `netsh interface portproxy` for this lab: it connects to the app
-from the host loopback, so every request is logged as `127.0.0.1` and alerts
-lose the attacker's real IP.
-
-Allow inbound TCP 8088 only from the VM networks in Windows Defender Firewall.
-The active rule on this host is `Lab Web 8088 (Kali VM)`:
-
-```powershell
-New-NetFirewallRule -DisplayName "Lab Web 8088 (Kali VM)" -Direction Inbound `
-  -LocalPort 8088 -Protocol TCP -Action Allow `
-  -RemoteAddress 192.168.62.0/24,192.168.4.0/24
-```
-
-To re-apply the VM-only scope to an existing rule:
-
-```powershell
-Set-NetFirewallRule -DisplayName "Lab Web 8088 (Kali VM)" `
-  -RemoteAddress 192.168.62.0/24,192.168.4.0/24
-```
-
-Do not add `192.168.254.0/24` back unless you intentionally want Wi-Fi clients
-to reach the lab app.
+The host-side Docker binding is also loopback-only. A VM or other device
+cannot connect through that published port; keep the target local unless you
+deliberately change the exposure configuration.
 
 Useful options: `--host`, `--port`, `--log`, `--hostname`,
 `--trust-proxy-headers`. Environment equivalents: `LAB_WEB_HOST`,
@@ -214,13 +168,12 @@ them pointed only at the lab host.
      "SELECT id, ts, rule_id, source_ip FROM alerts WHERE rule_id IN (5213,5214) ORDER BY id DESC LIMIT 5;"
    ```
 
-   `source_ip` should be the Kali VM address (for example `192.168.62.128`),
-   matching `remote_addr` in `collector/data/web-access-lab.jsonl`.
+   When intentionally configured for an isolated VM, `source_ip` should be the
+   Kali VM address, matching `remote_addr` in the raw log.
 
-With the app bound directly to the VMware network (`--host 0.0.0.0`), the
-`remote_addr` field and the alert `source_ip` show the actual Kali VM address.
-A Windows `netsh portproxy` forward would instead show `127.0.0.1`, because the
-proxy terminates the connection on the host.
+With the default loopback binding, requests from this host are logged as
+`127.0.0.1`. Access from a VM is unavailable unless exposure is deliberately
+reconfigured for an isolated lab network.
 
 Fluent Bit uses a tail database, so events written before the collector starts
 are still read from the head of a new file. If you rotate or rename the file,

@@ -17,7 +17,7 @@ from sqlalchemy.exc import DBAPIError
 from ...repositories import database, operations_repository, rule_repository
 from ...services.detection_engine import THREAT_INTEL_RULE, analyze, Batch
 from ...core.security import require_event_read_key, require_key, require_agent_key
-from ...core.oidc import require_admin, require_analyst
+from ...core.oidc import require_admin, require_analyst, require_scoped_analyst
 from ...ingestion.normalization import normalize_event
 from ...ingestion.records import event_records as _event_records
 from ...services.mitre_coverage import get_mitre_coverage
@@ -152,10 +152,17 @@ def _ensure_event_queue_capacity(queue: EventQueue) -> None:
 
 @router.post("/events")
 def ingest(batch: Batch, agent_identity: dict[str, Any] = Depends(require_agent_key)):
+    if agent_identity.get("per_agent"):
+        batch.agent_id = agent_identity["agent_id"]
+        batch.hostname = agent_identity["hostname"]
     if agent_identity.get("hostname") and batch.hostname != agent_identity["hostname"]:
         raise HTTPException(status_code=403, detail="batch hostname does not match authenticated agent")
     if agent_identity.get("per_agent") and agent_identity.get("agent_id") and batch.agent_id != agent_identity["agent_id"]:
         raise HTTPException(status_code=403, detail="batch agent_id does not match authenticated agent")
+    # Bind event-level attribution too. The batch is the authenticated
+    # identity boundary; event payloads may contain stale or forged hosts.
+    for event in batch.events:
+        event.hostname = batch.hostname
     if not REDIS_EVENT_QUEUE_ENABLED:
         database.touch_agent(batch.agent_id, batch.hostname)
         database.save_ingested_events(_event_records(batch))
@@ -192,11 +199,16 @@ def ingest(batch: Batch, agent_identity: dict[str, Any] = Depends(require_agent_
 @router.post("/events/fluent-bit")
 def ingest_fluent_bit(
     records: list[Any] = Body(max_length=FLUENT_BIT_MAX_RECORDS),
-    agent_id: str = Header(...),
-    hostname: str = Header(...),
+    agent_id: str = Header(default=""),
+    hostname: str = Header(default=""),
     agent_identity: dict[str, Any] = Depends(require_agent_key),
 ):
     """Ingest events from Fluent Bit."""
+    if agent_identity.get("per_agent"):
+        agent_id = agent_identity["agent_id"]
+        hostname = agent_identity["hostname"]
+    if not agent_id or not hostname:
+        raise HTTPException(status_code=422, detail="agent identity headers are required for legacy SIEM key ingestion")
     if agent_identity.get("hostname") and hostname != agent_identity["hostname"]:
         raise HTTPException(status_code=403, detail="hostname header does not match authenticated agent")
     if agent_identity.get("per_agent") and agent_identity.get("agent_id") and agent_id != agent_identity["agent_id"]:
@@ -221,7 +233,11 @@ def ingest_fluent_bit(
             continue
         try:
             normalized = normalize_event(fields, hostname=hostname, raw_event=record)
-            event_hostname = str(normalized.get("hostname") or hostname)
+            # The authenticated agent registry is authoritative for host
+            # attribution. Do not let an event payload split a batch across
+            # arbitrary hostnames.
+            event_hostname = hostname
+            normalized["hostname"] = hostname
             Batch(agent_id=agent_id, hostname=event_hostname, events=[normalized])
         except (OverflowError, TypeError, ValueError, ValidationError):
             rejected += 1
@@ -616,7 +632,7 @@ def revoke_detection_suppression(
     return record
 
 
-@router.get("/events/normalized", dependencies=[Depends(require_event_read_key)])
+@router.get("/events/normalized", dependencies=[Depends(require_event_read_key), Depends(require_scoped_analyst)])
 def list_ingested_events(
     agent_id: Optional[str] = None,
     limit: int = Query(default=100, ge=1, le=500),
@@ -625,7 +641,7 @@ def list_ingested_events(
     return database.get_ingested_events(limit=limit, agent_id=agent_id)
 
 
-@router.get("/network-inventory", dependencies=[Depends(require_analyst)])
+@router.get("/network-inventory", dependencies=[Depends(require_scoped_analyst)])
 def get_network_inventory():
     """Return the latest passive Windows neighbor-table snapshot, if available."""
     records = database.get_ingested_events(
@@ -676,7 +692,7 @@ def _lookup_mac_vendor(mac_address: str) -> str | None:
         return None
 
 
-@router.get("/recon/telemetry", dependencies=[Depends(require_analyst)])
+@router.get("/recon/telemetry", dependencies=[Depends(require_scoped_analyst)])
 def list_recon_telemetry(
     after_id: Optional[int] = Query(default=None, ge=0),
     limit: int = Query(default=500, ge=1, le=500),
@@ -732,7 +748,7 @@ def list_recon_telemetry(
     return telemetry
 
 
-@router.get("/detection/alerts", dependencies=[Depends(require_analyst)])
+@router.get("/detection/alerts", dependencies=[Depends(require_scoped_analyst)])
 def list_alerts(
     min_level: int = Query(default=0, ge=0, le=15),
     max_level: Optional[int] = Query(default=None, ge=0, le=15),
@@ -748,8 +764,14 @@ def list_alerts(
     synthetic: bool = False,
     include_synthetic: bool = False,
     before_id: Optional[int] = Query(default=None, ge=1),
+    before_ts: Optional[datetime] = None,
 ):
-    return query_paginated_alerts(
+    if since is not None and until is not None and since > until:
+        raise HTTPException(
+            status_code=422,
+            detail="since must be earlier than or equal to until",
+        )
+    alerts = query_paginated_alerts(
         min_level=min_level,
         max_level=max_level,
         agent_id=agent_id,
@@ -764,16 +786,29 @@ def list_alerts(
         synthetic=synthetic,
         include_synthetic=include_synthetic,
         before_id=before_id,
+        before_ts=before_ts,
         frontend_shape=False,
+        include_event_details=False,
     )
+    reports = operations_repository.get_reported_tool_attributions(
+        [alert["id"] for alert in alerts]
+    )
+    return [
+        (
+            {**alert, "reportedToolAttribution": reports[str(alert["id"])]}
+            if str(alert["id"]) in reports
+            else alert
+        )
+        for alert in alerts
+    ]
 
 
-@router.get("/detection/agents", dependencies=[Depends(require_analyst)])
+@router.get("/detection/agents", dependencies=[Depends(require_scoped_analyst)])
 def list_agents():
     return database.get_agents()
 
 
-@router.get("/detection/alerts/{alert_id}", dependencies=[Depends(require_analyst)])
+@router.get("/detection/alerts/{alert_id}", dependencies=[Depends(require_scoped_analyst)])
 def get_detection_alert(alert_id: str):
     """Return one alert with its stored event fields and original log evidence."""
     alert = database.get_alert(alert_id)
@@ -789,7 +824,7 @@ def get_detection_alert(alert_id: str):
 
 @router.get(
     "/detection/alerts/{alert_id}/process-correlation",
-    dependencies=[Depends(require_analyst)],
+    dependencies=[Depends(require_scoped_analyst)],
 )
 def get_alert_process_correlation(alert_id: str):
     """Correlate a web alert with same-endpoint Sysmon network/process telemetry."""
@@ -820,7 +855,7 @@ def get_alert_process_correlation(alert_id: str):
 
 @router.get(
     "/detection/correlation-coverage",
-    dependencies=[Depends(require_analyst)],
+    dependencies=[Depends(require_scoped_analyst)],
 )
 def detection_correlation_coverage():
     """Summarize recent per-endpoint Sysmon availability and web-alert matches."""
@@ -844,7 +879,7 @@ def detection_correlation_coverage():
     )
 
 
-@router.get("/detection/coverage", dependencies=[Depends(require_analyst)])
+@router.get("/detection/coverage", dependencies=[Depends(require_scoped_analyst)])
 def detection_coverage():
     """Report rule-, test-, and collector-backed ATT&CK coverage."""
     return get_mitre_coverage(operations_repository.get_verified_techniques())
@@ -914,7 +949,7 @@ def detection_mitre_matrix(
     source: list[str] | None = Query(default=None),
     environment: str = Query(default="dev"),
     include_subtechniques: bool = True,
-    actor: dict = Depends(require_analyst),
+    actor: dict = Depends(require_scoped_analyst),
 ):
     _check_mitre_rate_limit(request, actor)
     sources, selected_environment = _mitre_query_filters(source, environment)
@@ -934,7 +969,7 @@ def detection_mitre_technique(
     source: list[str] | None = Query(default=None),
     environment: str = Query(default="dev"),
     include_subtechniques: bool = True,
-    actor: dict = Depends(require_analyst),
+    actor: dict = Depends(require_scoped_analyst),
 ):
     _check_mitre_rate_limit(request, actor)
     if not mitre_heatmap.is_valid_technique_id(technique_id):
@@ -969,7 +1004,7 @@ def detection_mitre_navigator(
     include_subtechniques: bool = True,
     state: str = Query(default="all"),
     q: str = Query(default="", max_length=200),
-    actor: dict = Depends(require_analyst),
+    actor: dict = Depends(require_scoped_analyst),
 ):
     _check_mitre_rate_limit(request, actor)
     if state not in {"all", "covered", "partial", "none"}:
@@ -996,7 +1031,7 @@ def detection_mitre_navigator(
 
 @router.post(
     "/detection/coverage/{technique_id}/test",
-    dependencies=[Depends(require_analyst)],
+    dependencies=[Depends(require_scoped_analyst)],
 )
 def run_detection_coverage_test(technique_id: str):
     coverage = get_mitre_coverage(operations_repository.get_verified_techniques())
@@ -1011,7 +1046,7 @@ def run_detection_coverage_test(technique_id: str):
 
 @router.post(
     "/detection/pipeline-validation",
-    dependencies=[Depends(require_analyst)],
+    dependencies=[Depends(require_scoped_analyst)],
 )
 def run_detection_pipeline_validation():
     """Run one synthetic alert through the isolated Fluent Bit intake."""

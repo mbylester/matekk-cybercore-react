@@ -1,4 +1,4 @@
-includes:
+﻿includes:
   - fluent-bit-delivery.yaml
 
 service:
@@ -10,7 +10,7 @@ service:
   http_port: 2021
   health_check: on
   storage.metrics: on
-  storage.path: collector/storage-etw
+  storage.path: ${AGENT_STORAGE_DIR}/storage
   storage.sync: normal
   storage.checksum: on
   storage.backlog.mem_limit: 20M
@@ -24,7 +24,7 @@ pipeline:
       path_key: log_file
       refresh_interval: 2
       read_from_head: false
-      db: silketw-lab.sqlite
+      db: ${AGENT_STORAGE_DIR}/silketw-lab.sqlite
       storage.type: filesystem
       buffer_chunk_size: 64k
       buffer_max_size: 1M

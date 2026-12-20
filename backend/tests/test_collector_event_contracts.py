@@ -59,7 +59,27 @@ def test_collector_profiles_resolve_shared_delivery_outputs(filename):
     assert output["uri"] == "/api/events/fluent-bit"
     assert output["port"] == "${SIEM_PORT}"
     assert output["retry_limit"] is False
-    assert "X-API-Key ${SIEM_KEY}" in output["header"]
+    assert output["tls"] == "${SIEM_TLS}"
+    assert output["tls.verify"] == "${SIEM_TLS_VERIFY}"
+    assert output["tls.ca_file"] == "${SIEM_CA_CERT}"
+    assert output["tls.crt_file"] == "${SIEM_CLIENT_CERT}"
+    assert output["tls.key_file"] == "${SIEM_CLIENT_KEY}"
+    assert "X-Agent-Key ${AGENT_KEY}" in output["header"]
+    assert "agent-id ${AGENT_ID}" in output["header"]
+    assert "hostname ${AGENT_HOSTNAME}" in output["header"]
+
+
+def test_agent_env_template_and_state_paths_are_per_agent():
+    template = (COLLECTOR_ROOT / "agent.env.example").read_text(encoding="utf-8")
+    for name in ("SIEM_HOST", "SIEM_PORT", "SIEM_CA_CERT", "SIEM_CLIENT_CERT", "SIEM_CLIENT_KEY", "AGENT_ID", "AGENT_KEY", "AGENT_HOSTNAME", "AGENT_STORAGE_DIR"):
+        assert f"{name}=" in template
+
+    for filename in ("fluent-bit.yaml", "fluent-bit-linux.yaml"):
+        config = load_collector_config(COLLECTOR_ROOT / filename)
+        assert config["service"]["storage.path"] == "${AGENT_STORAGE_DIR}/storage"
+        for item in config["pipeline"]["inputs"]:
+            if item.get("name") in {"tail", "systemd", "winevtlog"} and "db" in item:
+                assert item["db"].startswith("${AGENT_STORAGE_DIR}/")
 
 
 @pytest.mark.parametrize("filename", COLLECTOR_PROFILES)

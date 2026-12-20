@@ -673,17 +673,34 @@ def test_persist_queue_message_is_atomic_and_idempotent(monkeypatch):
         assert database.persist_queue_message(
             "1700000000000-0", "queue-agent", "queue-host", records, alerts
         ) is True
+        second_records = [{
+            **records[0],
+            "event_time": event_time + timedelta(seconds=1),
+            "normalized_event": {"log": "Another failed password"},
+        }]
+        second_alerts = [{
+            **alerts[0],
+            "ts": (event_time + timedelta(seconds=1)).timestamp(),
+            "log": "Another failed password",
+        }]
+        assert database.persist_queue_message(
+            "1700000000001-0",
+            "queue-agent",
+            "queue-host",
+            second_records,
+            second_alerts,
+        ) is True
         assert database.persist_queue_message(
             "1700000000000-0", "queue-agent", "queue-host", records, alerts
         ) is False
 
         with session_factory() as session:
-            assert session.query(ProcessedQueueMessage).count() == 1
-            assert session.query(IngestedEvent).count() == 1
+            assert session.query(ProcessedQueueMessage).count() == 2
+            assert session.query(IngestedEvent).count() == 2
             assert session.query(DetectionAlert).count() == 1
-            assert session.query(DetectionAlert).one().threat_intel_matches == alerts[0][
-                "threat_intel_matches"
-            ]
+            aggregate = session.query(DetectionAlert).one()
+            assert aggregate.occurrence_count == 2
+            assert aggregate.threat_intel_matches == alerts[0]["threat_intel_matches"]
             assert session.query(Agent).count() == 1
     finally:
         engine.dispose()
@@ -698,7 +715,11 @@ def test_alert_persistence_builds_deduplicated_incident_and_decay_risk(monkeypat
     Base.metadata.create_all(engine)
     session_factory = sessionmaker(bind=engine)
     monkeypatch.setattr(database, "SessionLocal", session_factory)
+    # Keep both alerts in one aggregation bucket without making the first one
+    # old enough to trigger measurable risk decay.
     start = datetime.now(timezone.utc)
+    if int(start.timestamp()) % 300 >= 285:
+        start -= timedelta(seconds=20)
 
     with session_factory() as session:
         session.add(Agent(agent_id="risk-agent", hostname="risk-host"))
@@ -716,7 +737,7 @@ def test_alert_persistence_builds_deduplicated_incident_and_decay_risk(monkeypat
                 "source"
             ] == "test-feed"
         assert database.get_detection_incidents() == []
-        assert database.get_entity_risk_scores()[0]["risk_score"] == 12
+        assert abs(database.get_entity_risk_scores()[0]["risk_score"] - 12) < 0.05
 
         database.save_alert(
             "risk-agent", "risk-host", (start + timedelta(seconds=10)).timestamp(),
@@ -727,12 +748,10 @@ def test_alert_persistence_builds_deduplicated_incident_and_decay_risk(monkeypat
         assert len(incidents) == 1
         incident = incidents[0]
         assert incident["alert_count"] == 2
-        assert [entry["event_id"] for entry in incident["timeline"]] == [
-            "auth-1", "auth-2"
-        ]
+        assert [entry["event_id"] for entry in incident["timeline"]] == ["auth-2"]
+        assert incident["timeline"][0]["occurrence_count"] == 2
         assert incident["mitre_techniques"] == ["T1110.001"]
         assert [entry["technique_id"] for entry in incident["mitre_chain"]] == [
-            "T1110.001",
             "T1110.001",
         ]
         assert all(
@@ -743,13 +762,6 @@ def test_alert_persistence_builds_deduplicated_incident_and_decay_risk(monkeypat
             entry["id"] for entry in incident["alerts"]
         ] == [entry["alert_id"] for entry in incident["timeline"]]
         assert incident["risk_score"] > 20
-
-        database.save_alert(
-            "risk-agent", "risk-host", start.timestamp(), 1001, 6,
-            "SSH authentication failed", "192.0.2.10", "MITRE=T1110.001; first event",
-            "auth-1", False, "analyst",
-        )
-        assert database.get_detection_incidents()[0]["alert_count"] == 2
 
         database.save_alert(
             "risk-agent", "risk-host", (start + timedelta(hours=6, seconds=10)).timestamp(),
@@ -775,7 +787,8 @@ def test_alert_persistence_builds_deduplicated_incident_and_decay_risk(monkeypat
             {"sub": "analyst-1", "preferred_username": "analyst"},
         )
         assert case is not None
-        assert len(case["alerts"]) == 2
+        assert len(case["alerts"]) == 1
+        assert case["alerts"][0]["occurrence_count"] == 2
         assert database.create_case_from_incident(
             grouped_incident["id"],
             {"sub": "analyst-1", "preferred_username": "analyst"},
@@ -803,6 +816,81 @@ def test_alert_persistence_builds_deduplicated_incident_and_decay_risk(monkeypat
         )["risk_score"]
         assert operational_host_risk == 24
         assert synthetic_host_risk == 26
+    finally:
+        engine.dispose()
+
+
+def test_alert_persistence_aggregates_firings_in_five_minute_buckets(monkeypatch):
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine)
+    monkeypatch.setattr(database, "SessionLocal", session_factory)
+    start = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
+
+    with session_factory() as session:
+        session.add(Agent(agent_id="aggregate-agent", hostname="aggregate-host"))
+        session.commit()
+
+    try:
+        for offset, event_id in ((0, "event-1"), (60, "event-2")):
+            database.save_alert(
+                "aggregate-agent",
+                "aggregate-host",
+                (start + timedelta(seconds=offset)).timestamp(),
+                1001,
+                8,
+                "Repeated detection",
+                "192.0.2.20",
+                f"evidence-{event_id}",
+                event_id,
+                user_name="analyst",
+                matched_events=[{"event_id": event_id}],
+            )
+
+        with session_factory() as session:
+            aggregates = session.query(DetectionAlert).order_by(
+                DetectionAlert.id
+            ).all()
+            assert len(aggregates) == 1
+            assert aggregates[0].occurrence_count == 2
+            assert aggregates[0].first_seen.replace(tzinfo=timezone.utc) == start
+            assert aggregates[0].ts.replace(tzinfo=timezone.utc) == (
+                start + timedelta(seconds=60)
+            )
+            assert aggregates[0].event_id == "event-2"
+            assert aggregates[0].matched_events == [{"event_id": "event-2"}]
+
+        database.save_alert(
+            "aggregate-agent",
+            "aggregate-host",
+            (start + timedelta(seconds=300)).timestamp(),
+            1001,
+            8,
+            "Repeated detection",
+            "192.0.2.20",
+            "evidence-event-3",
+            "event-3",
+            user_name="analyst",
+        )
+
+        with session_factory() as session:
+            aggregates = session.query(DetectionAlert).order_by(
+                DetectionAlert.id
+            ).all()
+            assert [alert.occurrence_count for alert in aggregates] == [2, 1]
+
+        pages = database.get_alerts(limit=1)
+        assert pages[0]["occurrence_count"] == 1
+        older_page = database.get_alerts(
+            limit=1,
+            before_id=pages[0]["id"],
+            before_ts=pages[0]["last_seen"],
+        )
+        assert older_page[0]["occurrence_count"] == 2
     finally:
         engine.dispose()
 

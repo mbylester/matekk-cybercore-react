@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ...core.config import ABUSEIPDB_API_KEY, VIRUSTOTAL_API_KEY
-from ...core.oidc import require_analyst
+from ...core.oidc import require_analyst, require_scoped_analyst
 from ...repositories import database
 from ...services.response_actions import shuffle_configuration_error
 from ...services.threat_intel import lookup_abuseipdb, lookup_virustotal
@@ -70,7 +70,7 @@ class ResponseActionRequest(BaseModel):
         return self
 
 
-@router.get("/integrations/status", dependencies=[Depends(require_analyst)])
+@router.get("/integrations/status", dependencies=[Depends(require_scoped_analyst)])
 def integrations_status():
     return {
         "threatIntel": {
@@ -89,36 +89,36 @@ def integrations_status():
     }
 
 
-@router.post("/threat-intel/abuseipdb", dependencies=[Depends(require_analyst)])
+@router.post("/threat-intel/abuseipdb", dependencies=[Depends(require_scoped_analyst)])
 async def enrich_public_ip(
     body: PublicIPLookupRequest,
-    actor: dict[str, Any] = Depends(require_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_analyst),
 ):
     return await lookup_abuseipdb(body.indicator, actor)
 
 
-@router.post("/threat-intel/virustotal", dependencies=[Depends(require_analyst)])
+@router.post("/threat-intel/virustotal", dependencies=[Depends(require_scoped_analyst)])
 async def enrich_public_ip_virustotal(
     body: PublicIPLookupRequest,
-    actor: dict[str, Any] = Depends(require_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_analyst),
 ):
     return await lookup_virustotal(body.indicator, actor)
 
 
-@router.get("/threat-intel/feeds", dependencies=[Depends(require_analyst)])
+@router.get("/threat-intel/feeds", dependencies=[Depends(require_scoped_analyst)])
 def list_threat_intel_feeds():
     return public_feed_status()
 
 
-@router.post("/threat-intel/feeds/{feed_id}/sync", dependencies=[Depends(require_analyst)])
+@router.post("/threat-intel/feeds/{feed_id}/sync", dependencies=[Depends(require_scoped_analyst)])
 async def synchronize_threat_intel_feed(
     feed_id: str,
-    actor: dict[str, Any] = Depends(require_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_analyst),
 ):
     return await sync_feed(feed_id, actor)
 
 
-@router.get("/threat-intel/indicators", dependencies=[Depends(require_analyst)])
+@router.get("/threat-intel/indicators", dependencies=[Depends(require_scoped_analyst)])
 def list_threat_intel_indicators(
     indicator_type: Literal["ip", "domain", "url", "hash"] | None = None,
     limit: int = 100,
@@ -126,10 +126,10 @@ def list_threat_intel_indicators(
     return database.list_threat_intel_indicators(indicator_type, limit)
 
 
-@router.post("/threat-intel/indicators", dependencies=[Depends(require_analyst)])
+@router.post("/threat-intel/indicators", dependencies=[Depends(require_scoped_analyst)])
 def add_threat_intel_indicator(
     body: ThreatIntelIndicatorRequest,
-    actor: dict[str, Any] = Depends(require_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_analyst),
 ):
     indicator_type, indicator_value = canonicalize_indicator(body.type, body.value)
     now = datetime.now(timezone.utc)
@@ -164,10 +164,10 @@ def add_threat_intel_indicator(
     }
 
 
-@router.post("/response-actions", dependencies=[Depends(require_analyst)])
+@router.post("/response-actions", dependencies=[Depends(require_scoped_analyst)])
 async def submit_response_action(
     body: ResponseActionRequest,
-    actor: dict[str, Any] = Depends(require_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_analyst),
     request: Request = None,
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ):

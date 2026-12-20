@@ -7,6 +7,7 @@ import binascii
 import html
 import json
 import re
+import shlex
 from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import unquote_plus
@@ -610,3 +611,63 @@ def parse_web_access_record(record: dict[str, Any], message: str) -> dict[str, A
         "parser_name": parser_name,
     }
     return {key: value for key, value in values.items() if value not in (None, "")}
+
+
+def is_auditd_record(message: str) -> bool:
+    """Detect whether a raw message is a Linux auditd record."""
+    if not message or not isinstance(message, str):
+        return False
+    return "type=" in message and ("msg=audit(" in message or "audit(" in message)
+
+
+def parse_auditd_execve(message: str) -> dict[str, Any] | None:
+    """Parse a Linux auditd EXECVE message into normalized process fields.
+
+    Expected format:
+        type=EXECVE msg=audit(1699000000.123:456): argc=3 a0="/usr/bin/nmap" a1="-F" a2="127.0.0.1"
+    """
+    if not message or not re.search(r"(?:^|\s)type=EXECVE(?:\s|$)", message):
+        return None
+
+    timestamp = None
+    serial = None
+    audit_match = re.search(r"\bmsg=audit\(([0-9.]+):(\d+)\)", message)
+    if audit_match:
+        try:
+            timestamp = float(audit_match.group(1))
+        except ValueError:
+            pass
+        serial = audit_match.group(2)
+
+    argc_match = re.search(r"\bargc=(\d+)", message)
+    if argc_match is None:
+        return None
+    argc = int(argc_match.group(1))
+    arguments = {
+        int(match.group("index")): re.sub(r"\\([\\\"])", r"\1", match.group("value"))
+        for match in re.finditer(
+            r'\ba(?P<index>\d+)="(?P<value>(?:\\.|[^"\\])*)"', message
+        )
+        if int(match.group("index")) < argc
+    }
+    if 0 not in arguments:
+        return None
+    argv = [arguments[index] for index in sorted(arguments)]
+    process_name = argv[0]
+    process_id_match = re.search(r"(?:^|\s)pid=(\d+)(?:\s|$)", message)
+    parent_process_id_match = re.search(r"(?:^|\s)ppid=(\d+)(?:\s|$)", message)
+
+    return {
+        "event_id": serial,
+        "event_time": timestamp,
+        "process_name": process_name,
+        "command_line": shlex.join(argv),
+        "process_id": process_id_match.group(1) if process_id_match else None,
+        "parent_process_id": (
+            parent_process_id_match.group(1) if parent_process_id_match else None
+        ),
+        "serial": serial,
+        "argv": argv,
+        "parser_name": "auditd_execve",
+        "source_type": "linux-auditd",
+    }

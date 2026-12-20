@@ -118,3 +118,11 @@ Detection alerts persist `mitre_technique`, `matched_fields`,
 are evidence summaries, not proof of malicious intent. Synthetic fixture
 events remain marked synthetic and must not be used as production validation
 results.
+
+Repeated firings for the same rule, agent, host, user, source IP, and
+synthetic/production class are stored as one alert aggregate per fixed
+five-minute UTC bucket. The record carries `occurrence_count`, `first_seen`,
+and `last_seen`; its event evidence fields represent only the latest firing.
+Full ingested event records remain in `ingested_events` under their existing
+retention policy, so aggregation reduces duplicated alert rows without
+discarding the source telemetry.

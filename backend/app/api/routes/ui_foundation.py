@@ -18,13 +18,13 @@ from ...core.config import HOST_GRAPH_CACHE_TTL_SECONDS, HOST_PORT_SCAN_THRESHOL
 from ...core.identity_directory import (
     get_keycloak_assignment_directory,
 )
-from ...core.oidc import require_admin, require_analyst
+from ...core.oidc import require_admin, require_analyst, require_scoped_analyst
 from ...repositories import database, rule_repository
 from ...services import collector_management
 from ...services.search_query import SearchRequest, execute_search, normalize_saved_query
 from .router import list_detection_rule_state
 
-router = APIRouter(dependencies=[Depends(require_analyst)])
+router = APIRouter(dependencies=[Depends(require_scoped_analyst)])
 logger = logging.getLogger(__name__)
 _ENTITY_RATE_WINDOW_SECONDS = 60
 _ENTITY_READS_PER_WINDOW = 120
@@ -177,7 +177,7 @@ def _record_collector_audit(
     )
 
 
-def _collector_admin(request: Request, actor: dict[str, Any] = Depends(require_analyst)):
+def _collector_admin(request: Request, actor: dict[str, Any] = Depends(require_scoped_analyst)):
     try:
         return require_admin(actor)
     except HTTPException as exc:
@@ -332,7 +332,7 @@ def get_host_graphs(
     ),
     range: Literal["1h", "6h", "24h", "7d", "30d"] = Query(default="24h"),
     top_n: int = Query(default=10, ge=1, le=25),
-    actor: dict = Depends(require_analyst),
+    actor: dict = Depends(require_scoped_analyst),
 ):
     _check_entity_rate_limit(request, actor, raw=False)
     durations = {
@@ -363,7 +363,7 @@ def get_host_graphs(
             bucket_count=bucket_counts[range],
             top_n=top_n,
             port_scan_threshold=HOST_PORT_SCAN_THRESHOLD,
-            timeout_seconds=30,
+            timeout_seconds=60,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -553,13 +553,14 @@ def _is_ip_address(value: str) -> bool:
 def list_hosts(
     request: Request,
     q: str | None = Query(default=None, max_length=128),
+    agent_id: str | None = Query(default=None, max_length=64),
     agent_status: Literal["active", "disconnected", "not-installed"] | None = Query(default=None),
     has_alerts: bool | None = Query(default=None),
     sort: Literal["hostname", "last_seen", "alert_severity"] = Query(default="hostname"),
     order: Literal["asc", "desc"] = Query(default="asc"),
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0, le=100_000),
-    actor: dict = Depends(require_analyst),
+    actor: dict = Depends(require_scoped_analyst),
 ):
     _check_entity_rate_limit(request, actor, raw=False)
     end_time = datetime.now(timezone.utc)
@@ -602,6 +603,7 @@ def list_hosts(
                 ]).casefold()
             )
             and (agent_status is None or host["agentStatus"] == agent_status)
+            and (agent_id is None or agent_id in host["agentIds"])
             and (has_alerts is None or host["hasAlerts"] is has_alerts)
         ]
         reverse = order == "desc"
@@ -645,6 +647,7 @@ def list_hosts(
         "offset": offset,
         "availableFilters": {
             "agentStatus": ["active", "disconnected", "not-installed"],
+            "agentIds": sorted({agent_id for host in hosts for agent_id in host["agentIds"]}),
         },
         "window": {
             "start": start_time.isoformat(),
@@ -660,7 +663,7 @@ def get_host_events(
     limit: int = Query(default=50, ge=1, le=50),
     offset: int = Query(default=0, ge=0, le=10_000),
     source_type: str | None = Query(default=None, max_length=32),
-    actor: dict = Depends(require_analyst),
+    actor: dict = Depends(require_scoped_analyst),
 ):
     _check_entity_rate_limit(request, actor, raw=False)
     end_time = datetime.now(timezone.utc)
@@ -768,7 +771,7 @@ def get_entity_events(
     start: datetime | None = Query(default=None),
     end: datetime | None = Query(default=None),
     sort: Literal["asc", "desc"] = Query(default="desc"),
-    actor: dict = Depends(require_analyst),
+    actor: dict = Depends(require_scoped_analyst),
 ):
     _check_entity_rate_limit(request, actor, raw=False)
     entity_value = _validate_entity_value(entity_type, value)
@@ -804,7 +807,7 @@ def get_entity_event_raw(
     entity_type: str = Path(min_length=1, max_length=16),
     value: str = Path(min_length=1, max_length=256),
     event_id: int = Path(ge=1),
-    actor: dict = Depends(require_analyst),
+    actor: dict = Depends(require_scoped_analyst),
 ):
     _check_entity_rate_limit(request, actor, raw=True)
     entity_value = _validate_entity_value(entity_type, value)
@@ -829,7 +832,7 @@ def get_entity_event_raw(
 
 
 @router.post("/searches/saved", status_code=201)
-def save_search(body: SavedSearchWrite, actor: dict = Depends(require_analyst)):
+def save_search(body: SavedSearchWrite, actor: dict = Depends(require_scoped_analyst)):
     try:
         saved = database.save_saved_search(
             str(actor["sub"]),
@@ -845,7 +848,7 @@ def save_search(body: SavedSearchWrite, actor: dict = Depends(require_analyst)):
 
 
 @router.get("/searches/saved")
-def list_saved_searches(actor: dict = Depends(require_analyst)):
+def list_saved_searches(actor: dict = Depends(require_scoped_analyst)):
     items = database.list_saved_searches(str(actor["sub"]))
     scheduled = [
         item for item in items
@@ -886,7 +889,7 @@ def list_saved_searches(actor: dict = Depends(require_analyst)):
 def update_saved_search(
     search_id: str,
     body: SavedSearchUpdate,
-    actor: dict = Depends(require_analyst),
+    actor: dict = Depends(require_scoped_analyst),
 ):
     updates = body.model_dump(exclude_unset=True)
     if "schedule" in updates:
@@ -906,14 +909,14 @@ def update_saved_search(
 
 
 @router.delete("/searches/saved/{search_id}", status_code=204)
-def delete_saved_search(search_id: str, actor: dict = Depends(require_analyst)):
+def delete_saved_search(search_id: str, actor: dict = Depends(require_scoped_analyst)):
     if not database.delete_saved_search(str(actor["sub"]), search_id, actor):
         raise HTTPException(status_code=404, detail="saved search not found")
     return Response(status_code=204)
 
 
 @router.post("/searches/saved/{search_id}/run")
-def run_saved_search(search_id: str, actor: dict = Depends(require_analyst)):
+def run_saved_search(search_id: str, actor: dict = Depends(require_scoped_analyst)):
     saved = next(
         (
             item
@@ -952,14 +955,14 @@ def run_saved_search(search_id: str, actor: dict = Depends(require_analyst)):
 @router.get("/searches/notifications")
 def get_search_notifications(
     limit: int = Query(default=50, ge=1, le=100),
-    actor: dict = Depends(require_analyst),
+    actor: dict = Depends(require_scoped_analyst),
 ):
     items = database.list_saved_search_notifications(str(actor["sub"]), limit)
     return {"items": items, "mode": "live"}
 
 
 @router.post("/searches/notifications/read-all")
-def mark_all_search_notifications_read(actor: dict = Depends(require_analyst)):
+def mark_all_search_notifications_read(actor: dict = Depends(require_scoped_analyst)):
     updated = database.mark_all_saved_search_notifications_read(str(actor["sub"]))
     return {"updated": updated, "read": True, "mode": "live"}
 
@@ -967,7 +970,7 @@ def mark_all_search_notifications_read(actor: dict = Depends(require_analyst)):
 @router.post("/searches/notifications/{notification_id}/read")
 def mark_search_notification_read(
     notification_id: str,
-    actor: dict = Depends(require_analyst),
+    actor: dict = Depends(require_scoped_analyst),
 ):
     if not database.mark_saved_search_notification_read(
         str(actor["sub"]),

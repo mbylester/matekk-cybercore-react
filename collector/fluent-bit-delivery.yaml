@@ -1,4 +1,4 @@
-pipeline:
+﻿pipeline:
   outputs:
     - name: http
       match: "*"
@@ -6,10 +6,14 @@ pipeline:
       port: ${SIEM_PORT}
       uri: /api/events/fluent-bit
       format: json
-      json_date_key: timestamp
-      json_date_format: double
       tls: ${SIEM_TLS}
       tls.verify: ${SIEM_TLS_VERIFY}
+      # Optional mTLS client identity and private CA for a dedicated agent CA.
+      tls.ca_file: ${SIEM_CA_CERT}
+      tls.crt_file: ${SIEM_CLIENT_CERT}
+      tls.key_file: ${SIEM_CLIENT_KEY}
+      json_date_key: timestamp
+      json_date_format: double
       workers: 2
       compress: gzip
       # Uvicorn closes idle keep-alive connections after 5 seconds by default.
@@ -17,9 +21,9 @@ pipeline:
       retry_limit: false
       storage.total_limit_size: 1G
       header:
-        - X-API-Key ${SIEM_KEY}
-        - agent-id ${HOSTNAME}
-        - hostname ${HOSTNAME}
+        - X-Agent-Key ${AGENT_KEY}
+        - agent-id ${AGENT_ID}
+        - hostname ${AGENT_HOSTNAME}
 
     # Dual-ship to Graylog (GELF TCP) - disabled for now.
     # - name: gelf

@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from app.services.operations_dashboard import (
     _DEFAULT_EXPECTED_SOURCES,
@@ -90,6 +90,75 @@ def test_source_health_marks_field_quality_degraded_only_after_minimum_sample(
         min_field_sample_count=10,
     )
     assert below_minimum["sources"][0]["status"] == "healthy"
+
+
+def test_source_health_delay_uses_recent_events_not_historical_replay(monkeypatch):
+    monkeypatch.setenv("DETECTION_EXPECTED_SOURCES", "windows-security")
+    now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    sample = [
+        {
+            "received_at": now - timedelta(hours=2),
+            "event": {
+                "hostname": "host-1",
+                "event_time": (now - timedelta(hours=4)).isoformat(),
+                "event_id": "4624",
+                "channel": "Security",
+            },
+        }
+        for _ in range(10)
+    ]
+    sample.extend(
+        {
+            "received_at": now - timedelta(minutes=5),
+            "event": {
+                "hostname": "host-1",
+                "event_time": (now - timedelta(minutes=5, seconds=2)).isoformat(),
+                "event_id": "4624",
+                "channel": "Security",
+            },
+        }
+        for _ in range(3)
+    )
+
+    source = _source_health(
+        sample,
+        len(sample),
+        now=now,
+        stale_after_minutes=15,
+        delay_warning_seconds=30,
+    )["sources"][0]
+
+    assert source["status"] == "healthy"
+    assert source["ingestion_delay_p95_ms"] == 7_200_000
+    assert source["ingestion_delay_recent_sample_count"] == 3
+    assert source["ingestion_delay_recent_p95_ms"] == 2_000
+
+
+def test_source_health_marks_recent_ingestion_backlog_delayed(monkeypatch):
+    monkeypatch.setenv("DETECTION_EXPECTED_SOURCES", "windows-security")
+    now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    sample = [
+        {
+            "received_at": now - timedelta(minutes=5),
+            "event": {
+                "hostname": "host-1",
+                "event_time": (now - timedelta(minutes=10)).isoformat(),
+                "event_id": "4624",
+                "channel": "Security",
+            },
+        }
+        for _ in range(3)
+    ]
+
+    source = _source_health(
+        sample,
+        len(sample),
+        now=now,
+        stale_after_minutes=15,
+        delay_warning_seconds=30,
+    )["sources"][0]
+
+    assert source["status"] == "delayed"
 
 
 def test_source_health_supports_optional_native_collectors(monkeypatch):

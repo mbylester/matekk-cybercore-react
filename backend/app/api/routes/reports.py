@@ -25,14 +25,14 @@ from ...core.config import (
     REPORT_RETENTION_DAYS,
     REPORT_SCHEDULE_MAX_PER_USER,
 )
-from ...core.oidc import require_admin, require_analyst
+from ...core.oidc import require_admin, require_analyst, require_scoped_analyst
 from ...core.identity_directory import get_keycloak_assignment_directory
 from ...models.database_models import AuditLog, ReportRecord, ReportSchedule
 from ...repositories import database, rule_repository
 from ...repositories.database import SessionLocal
 from ...services.entity_evidence_redaction import redact_sensitive_text
 
-router = APIRouter(dependencies=[Depends(require_analyst)])
+router = APIRouter(dependencies=[Depends(require_scoped_analyst)])
 
 REPORT_TYPES = {
     "alerts", "cases", "audit", "detection_rules",
@@ -328,7 +328,7 @@ def _report_header(report_type: str, title: str, actor: dict, filters: dict, row
 
 
 @router.post("/reports/export")
-def export_report(body: ReportExportRequest, request: Request, actor: dict = Depends(require_analyst)):
+def export_report(body: ReportExportRequest, request: Request, actor: dict = Depends(require_scoped_analyst)):
     if not _global_semaphore.acquire(blocking=False):
         raise HTTPException(status_code=429, detail="Too many report generations are running")
     if not _user_semaphore.acquire(blocking=False):
@@ -421,7 +421,7 @@ def export_report(body: ReportExportRequest, request: Request, actor: dict = Dep
 
 
 @router.get("/reports")
-def list_reports(actor: dict = Depends(require_analyst)):
+def list_reports(actor: dict = Depends(require_scoped_analyst)):
     with SessionLocal() as session:
         stmt = select(ReportRecord).order_by(ReportRecord.created_at.desc(), ReportRecord.id.desc()).limit(500)
         if not _is_admin(actor):
@@ -431,7 +431,7 @@ def list_reports(actor: dict = Depends(require_analyst)):
 
 
 @router.get("/reports/{report_id}/download")
-def download_report(report_id: int, actor: dict = Depends(require_analyst)):
+def download_report(report_id: int, actor: dict = Depends(require_scoped_analyst)):
     with SessionLocal() as session:
         record = session.get(ReportRecord, report_id)
         if record is None or (not _is_admin(actor) and record.owner_sub != _owner_sub(actor)):
@@ -446,7 +446,7 @@ def download_report(report_id: int, actor: dict = Depends(require_analyst)):
 
 
 @router.delete("/reports/{report_id}")
-def delete_report(report_id: int, actor: dict = Depends(require_analyst)):
+def delete_report(report_id: int, actor: dict = Depends(require_scoped_analyst)):
     with SessionLocal() as session:
         record = session.get(ReportRecord, report_id)
         if record is None or (not _is_admin(actor) and record.owner_sub != _owner_sub(actor)):
@@ -471,7 +471,7 @@ def _next_report_run(frequency: str, hour: int, minute: int, now: datetime | Non
 
 
 @router.post("/reports/schedules", status_code=201)
-def create_report_schedule(body: ReportScheduleWrite, actor: dict = Depends(require_analyst)):
+def create_report_schedule(body: ReportScheduleWrite, actor: dict = Depends(require_scoped_analyst)):
     with SessionLocal() as session:
         count = session.scalar(
             select(func.count(ReportSchedule.id)).where(
@@ -504,7 +504,7 @@ def create_report_schedule(body: ReportScheduleWrite, actor: dict = Depends(requ
 
 
 @router.get("/reports/schedules")
-def list_report_schedules(actor: dict = Depends(require_analyst)):
+def list_report_schedules(actor: dict = Depends(require_scoped_analyst)):
     with SessionLocal() as session:
         stmt = select(ReportSchedule).order_by(ReportSchedule.next_run.asc(), ReportSchedule.id.asc())
         if not _is_admin(actor):
@@ -514,7 +514,7 @@ def list_report_schedules(actor: dict = Depends(require_analyst)):
 
 
 @router.patch("/reports/schedules/{schedule_id}")
-def update_report_schedule(schedule_id: int, body: ReportScheduleWrite, actor: dict = Depends(require_analyst)):
+def update_report_schedule(schedule_id: int, body: ReportScheduleWrite, actor: dict = Depends(require_scoped_analyst)):
     with SessionLocal() as session:
         schedule = session.get(ReportSchedule, schedule_id)
         if schedule is None or (not _is_admin(actor) and schedule.owner_sub != _owner_sub(actor)):
@@ -537,7 +537,7 @@ def update_report_schedule(schedule_id: int, body: ReportScheduleWrite, actor: d
 
 
 @router.delete("/reports/schedules/{schedule_id}")
-def delete_report_schedule(schedule_id: int, actor: dict = Depends(require_analyst)):
+def delete_report_schedule(schedule_id: int, actor: dict = Depends(require_scoped_analyst)):
     with SessionLocal() as session:
         schedule = session.get(ReportSchedule, schedule_id)
         if schedule is None or (not _is_admin(actor) and schedule.owner_sub != _owner_sub(actor)):

@@ -18,6 +18,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .api.routes.dashboard import broadcast
 from .api.routes.admin import router as admin_router
+from .api.routes.agents import router as agents_router
 from .api.routes.router import router
 from .api.routes.ui_foundation import router as ui_foundation_router
 from .core.config import (
@@ -31,7 +32,8 @@ from .core.config import (
     OIDC_JWKS_URL,
     OIDC_ISSUER_URL,
 )
-from .core.oidc import require_admin
+from .core import oidc
+from .core.oidc import require_admin, token_roles, verify_access_token
 from .core.identity_directory import get_keycloak_assignment_directory
 from .core.observability import (
     actor_sub_context,
@@ -230,6 +232,32 @@ app = FastAPI(
     redoc_url="/redoc" if APP_ENV == "dev" else None,
     openapi_url="/openapi.json" if APP_ENV == "dev" else None,
 )
+
+
+@app.middleware("http")
+async def apply_request_agent_scope(request: Request, call_next):
+    """Carry OIDC ownership into sync ORM work executed by FastAPI threads."""
+    if not request.url.path.startswith("/api/"):
+        return await call_next(request)
+    claims = None
+    authorization = request.headers.get("authorization", "")
+    if authorization.lower().startswith("bearer "):
+        try:
+            claims = verify_access_token(authorization[7:].strip())
+        except HTTPException:
+            claims = None
+    elif oidc._demo_auth_enabled():
+        claims = oidc._dev_claims()
+    scope_token = None
+    if claims:
+        roles = token_roles(claims)
+        agent_ids = None if "admin" in roles else database.get_agent_ids_for_owner(str(claims.get("sub") or ""))
+        scope_token = database.set_agent_scope(agent_ids)
+    try:
+        return await call_next(request)
+    finally:
+        if scope_token is not None:
+            database.reset_agent_scope(scope_token)
 if CORS_ALLOW_ORIGINS:
     app.add_middleware(
         CORSMiddleware,
@@ -240,6 +268,7 @@ if CORS_ALLOW_ORIGINS:
             "Authorization",
             "Content-Type",
             "X-API-Key",
+            "X-Agent-Key",
             "X-Request-ID",
             "X-SOAR-Signature",
             "X-SOAR-Delivery-ID",
@@ -252,6 +281,7 @@ for _api_prefix in ("/api", "/api/v1"):
     app.include_router(router, prefix=_api_prefix)
     app.include_router(ui_foundation_router, prefix=_api_prefix)
     app.include_router(admin_router, prefix=_api_prefix)
+    app.include_router(agents_router, prefix=_api_prefix)
 configure_json_logging()
 configure_optional_observability(app)
 
@@ -381,7 +411,17 @@ async def request_context_and_metrics(request: Request, call_next):
 @app.get("/api/health")
 @app.get("/api/v1/health")
 def health():
-    return {"status": "ok", "ok": True}
+    database_available = False
+    try:
+        database_available = database.ping_database()
+    except Exception:  # noqa: BLE001
+        database_available = False
+    return {
+        "status": "ok",
+        "ok": True,
+        "ready": database_available,
+        "database_available": database_available,
+    }
 
 
 def _health_details() -> dict:

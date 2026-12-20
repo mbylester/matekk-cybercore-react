@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Alert as InlineAlert, Grid, Paper, Box, Typography, Button, Stack, CircularProgress, TextField } from "@mui/material";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { Alert as InlineAlert, Grid, Paper, Box, Typography, Button, Stack, CircularProgress, TextField, MenuItem } from "@mui/material";
 import AgentIcon from "@mui/icons-material/DnsOutlined";
 import DetectionIcon from "@mui/icons-material/NotificationsActiveOutlined";
 import SeverityIcon from "@mui/icons-material/ReportProblemOutlined";
@@ -36,6 +36,8 @@ export default function Dashboard({ onOpenPalette }) {
   const { open: openEntity } = useEntity();
   const [ov, setOv] = useState(null);
   const [agents, setAgents] = useState([]);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const agentFilter = searchParams.get("agent_id") || "all";
   const [agentsSource, setAgentsSource] = useState("unavailable");
   const [alertsSource, setAlertsSource] = useState("unavailable");
   const [casesSource, setCasesSource] = useState("unavailable");
@@ -57,7 +59,7 @@ export default function Dashboard({ onOpenPalette }) {
     try {
       const results = await Promise.allSettled([
         detectionAgentApi.readiness(), detectionAgentApi.agents(),
-        detectionAgentApi.alerts(), api.cases(), api.detectionOperations()
+        detectionAgentApi.alerts({ limit: 100, agent_id: agentFilter === "all" ? undefined : agentFilter }), api.cases(), api.detectionOperations()
       ]);
       const [health, agentResult, alertResult, caseResult, operationResult] = results;
       setServiceHealth(health.status === "fulfilled" ? health.value : null);
@@ -98,11 +100,11 @@ export default function Dashboard({ onOpenPalette }) {
     if (!settings.refreshSeconds) return undefined;
     const timer = window.setInterval(refreshDashboard, settings.refreshSeconds * 1000);
     return () => window.clearInterval(timer);
-  }, [settings.refreshSeconds]);
+  }, [settings.refreshSeconds, agentFilter]);
 
   useEffect(() => {
     let active = true;
-    Promise.allSettled([api.overview(), api.detectionCoverage()]).then(results => {
+    Promise.allSettled([api.overview(agentFilter === "all" ? "" : agentFilter), api.detectionCoverage()]).then(results => {
       if (!active) return;
       const setters = [setOv, setCoverage];
       results.forEach((result, index) => {
@@ -116,7 +118,7 @@ export default function Dashboard({ onOpenPalette }) {
       });
     });
     return () => { active = false; };
-  }, []);
+  }, [agentFilter]);
 
   function exportAlerts() {
     const columns = ["id", "severity", "attackType", "attackTool", "title", "source", "status", "time"];
@@ -155,7 +157,8 @@ export default function Dashboard({ onOpenPalette }) {
       count: counts.get(day)
     }));
   }, [alerts]);
-  const onlineAgents = agents.filter(agent => agent.status === "active").length;
+  const visibleAgents = agentFilter === "all" ? agents : agents.filter(agent => agent.agent_id === agentFilter);
+  const onlineAgents = visibleAgents.filter(agent => agent.status === "active").length;
   const highSeverityDetections = alerts.filter(alert => alert.severity === "high" || alert.severity === "critical").length;
   const criticalDetections = alerts.filter(alert => alert.severity === "critical").length;
   return (
@@ -165,6 +168,9 @@ export default function Dashboard({ onOpenPalette }) {
           <Typography sx={{ display: { xs: "none", lg: "block" }, fontSize: 11, color: colors.textFaint, mr: 0.5 }}>
             {updatedAt ? `Updated ${updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "Loading dashboard"}
           </Typography>
+          <TextField select size="small" label="Agent / host" value={agentFilter} onChange={event => { const next = new URLSearchParams(searchParams); if (event.target.value === "all") next.delete("agent_id"); else next.set("agent_id", event.target.value); setSearchParams(next); }} sx={{ minWidth: 160, "& .MuiInputBase-root": { height: 34, fontSize: 11 } }}>
+            <MenuItem value="all">All agents</MenuItem>{agents.map(agent => <MenuItem key={agent.agent_id} value={agent.agent_id}>{agent.hostname}</MenuItem>)}
+          </TextField>
           <Button aria-label="Export alerts" size="small" onClick={exportAlerts} disabled={!alerts.length} startIcon={<DownloadIcon />} sx={{ minWidth: { xs: 34, sm: "auto" }, px: { xs: 0.7, sm: 1.2 }, border: `1px solid ${colors.panelBorder}`, color: colors.textDim }}>
             <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>Export</Box>
           </Button>
@@ -180,7 +186,7 @@ export default function Dashboard({ onOpenPalette }) {
 
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard source={agentsSource} label="Detection Agents" value={agents.length} hint={fastApiConnected ? "registered with FastAPI" : "latest loaded inventory"} icon={<AgentIcon sx={{ fontSize: 16 }} />} tone={colors.accent} glow="rgba(var(--accent-rgb),0.3)" />
+          <StatCard source={agentsSource} label="Detection Agents" value={visibleAgents.length} hint={fastApiConnected ? (agentFilter === "all" ? "registered with FastAPI" : "selected agent") : "latest loaded inventory"} icon={<AgentIcon sx={{ fontSize: 16 }} />} tone={colors.accent} glow="rgba(var(--accent-rgb),0.3)" />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
           <StatCard source={alertsSource} to="/detection-agents" label="Detections" value={alerts.length} hint="latest 100 persisted alerts" icon={<DetectionIcon sx={{ fontSize: 16 }} />} tone={colors.warn} glow="rgba(255,182,72,0.3)" />
@@ -189,7 +195,7 @@ export default function Dashboard({ onOpenPalette }) {
           <StatCard source={alertsSource} to="/detection-agents" label="High / Critical" value={highSeverityDetections} hint={`${criticalDetections} critical detections`} icon={<SeverityIcon sx={{ fontSize: 16 }} />} tone={colors.crit} glow="rgba(255,92,122,0.3)" />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard source={agentsSource} label="Agents Online" value={onlineAgents} hint={`of ${agents.length} registered`} icon={<OnlineIcon sx={{ fontSize: 16 }} />} tone={colors.ok} glow="rgba(255,92,122,0.3)" />
+          <StatCard source={agentsSource} label="Agents Online" value={onlineAgents} hint={`of ${visibleAgents.length} selected`} icon={<OnlineIcon sx={{ fontSize: 16 }} />} tone={colors.ok} glow="rgba(255,92,122,0.3)" />
         </Grid>
       </Grid>
 
@@ -287,15 +293,15 @@ export default function Dashboard({ onOpenPalette }) {
 
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} md={6}>
-          <Panel source={agentsSource} title="Detection Agent Fleet" meta={fastApiConnected ? `${onlineAgents} active · ${agents.length - onlineAgents} disconnected` : "Latest loaded inventory"}>
-            {agents.map(agent => (
+          <Panel source={agentsSource} title="Detection Agent Fleet" meta={fastApiConnected ? `${onlineAgents} active · ${visibleAgents.length - onlineAgents} disconnected` : "Latest loaded inventory"}>
+            {visibleAgents.map(agent => (
               <Box key={agent.agent_id} sx={{ display: "grid", gridTemplateColumns: "1fr 110px 100px", alignItems: "center", gap: 1.5, mb: 1, p: "6px 8px", borderRadius: "8px" }}>
                 <Box><Typography sx={{ fontSize: 13, fontWeight: 600 }}>{agent.hostname}</Typography><Typography sx={{ fontSize: 11, color: colors.textFaint }}>{agent.agent_id}</Typography></Box>
                 <Typography sx={{ fontSize: 11.5, color: colors.textDim }}>{agent.last_seen ? toBackendDate(agent.last_seen).toLocaleString() : "No heartbeat"}</Typography>
                 <Typography sx={{ fontSize: 11, fontWeight: 700, color: agent.status === "active" ? colors.ok : colors.textFaint, textAlign: "right", textTransform: "capitalize" }}>{agent.status || "unknown"}</Typography>
               </Box>
             ))}
-            {fastApiConnected && agents.length === 0 && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>No agents have checked in yet.</Typography>}
+            {fastApiConnected && visibleAgents.length === 0 && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>No agents have checked in yet.</Typography>}
             {!fastApiConnected && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>Agent status will appear when FastAPI is available.</Typography>}
           </Panel>
         </Grid>
@@ -314,12 +320,13 @@ export default function Dashboard({ onOpenPalette }) {
         </Grid>
       </Grid>
 
-      <Panel source={alertsSource} title="Recent backend detections" meta={`${groupDuplicateAlerts(alerts).length} alert groups · ${alerts.length} latest events`} sx={{ mb: 2.5 }}>
+      <Panel source={alertsSource} title="Recent backend detections" meta={`${groupDuplicateAlerts(alerts).length} alert groups · ${alerts.reduce((total, alert) => total + (alert.occurrenceCount || 1), 0)} firings`} sx={{ mb: 2.5 }}>
         <AlertsTable
           data={groupDuplicateAlerts(alerts).slice(0, 6).map(group => ({
             ...group.alert,
-            occurrenceCount: group.events.length,
-            firstSeen: group.events[group.events.length - 1]?.time || group.alert.time
+            occurrenceCount: group.occurrenceCount,
+            firstSeen: group.firstSeen || group.alert.time,
+            lastSeen: group.lastSeen || group.alert.time
           }))}
           onRowClick={setSelected}
         />
@@ -532,8 +539,12 @@ function OperationsFeed() {
 function toDashboardAlert(alert) {
   const severity = alert.level >= 12 ? "critical" : alert.level >= 8 ? "high" : alert.level >= 5 ? "medium" : "low";
   const parsedTime = toBackendDate(alert.ts);
+  const time = Number.isNaN(parsedTime.getTime()) ? "" : parsedTime.toISOString();
   return {
     id: String(alert.id),
+    occurrenceCount: Math.max(1, Number(alert.occurrence_count) || 1),
+    firstSeen: alert.first_seen || time,
+    lastSeen: alert.last_seen || time,
     title: alert.description,
     attackType: alert.attack_type || "Detection rule match",
     attackCategory: alert.attack_category || "other",
@@ -548,7 +559,7 @@ function toDashboardAlert(alert) {
     severity,
     status: alert.status || "new",
     source: "FastAPI detection",
-    time: Number.isNaN(parsedTime.getTime()) ? "" : parsedTime.toISOString(),
+    time,
     evidence: alert.log
   };
 }

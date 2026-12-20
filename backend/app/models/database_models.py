@@ -1,4 +1,4 @@
-﻿from datetime import datetime
+﻿from datetime import datetime, timezone
 from typing import Optional
 
 from sqlalchemy import (
@@ -37,6 +37,16 @@ class Agent(Base):
     last_seen: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"), onupdate=text("CURRENT_TIMESTAMP")
     )
+    last_heartbeat_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_event_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    owner_user_id: Mapped[Optional[str]] = mapped_column(String(255), nullable=True, index=True)
+    token_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, unique=True)
+    status: Mapped[str] = mapped_column(String(24), default="active", server_default="active")
+    last_ip: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    os: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    version: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    enrolled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"))
+    disabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     alerts: Mapped[list["DetectionAlert"]] = relationship(back_populates="agent")
 
 
@@ -92,6 +102,11 @@ class EntityRiskState(Base):
 class DetectionAlert(Base):
     __tablename__ = "alerts"
     __table_args__ = (
+        UniqueConstraint(
+            "aggregation_key",
+            "aggregation_bucket",
+            name="uq_alerts_aggregation_key_bucket",
+        ),
         Index(
             "ix_alerts_host_stats",
             "ts",
@@ -114,6 +129,13 @@ class DetectionAlert(Base):
 
     id: Mapped[int] = mapped_column(LARGE_ID, primary_key=True)
     ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"))
+    first_seen: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+    )
+    occurrence_count: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    aggregation_key: Mapped[Optional[str]] = mapped_column(String(64))
+    aggregation_bucket: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     agent_id: Mapped[str] = mapped_column(String(64), ForeignKey("agents.agent_id"))
     hostname: Mapped[str] = mapped_column(String(128))
     rule_id: Mapped[int] = mapped_column(Integer)

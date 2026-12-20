@@ -112,7 +112,7 @@ def test_api_rejects_demo_auth_path_when_flag_is_unset(monkeypatch):
             app.dependency_overrides[oidc.require_analyst] = previous
 
     assert response.status_code == 401
-    assert response.json()["error"] == "Bearer access token required"
+    assert response.json()["error"]["message"] == "Bearer access token required"
 
 
 def test_demo_auth_cannot_start_in_production():

@@ -1,0 +1,182 @@
+﻿pipeline:
+  inputs:
+    # `winevtlog` uses the modern Windows Event Log API and, with
+    # `read_existing_events: false`, only tails new records. The legacy `winlog`
+    # input (previously used here) re-read the entire event log whenever its
+    # bookmark file was missing, which replayed days of history into the API.
+    - name: winevtlog
+      tag: windows.events
+      channels: Setup,Windows PowerShell,Application
+      interval_sec: 1
+      db: ${AGENT_STORAGE_DIR}/winlog.sqlite
+      read_existing_events: false
+      storage.type: filesystem
+
+
+    - name: winevtlog
+      tag: windows.powershell
+      channels: Microsoft-Windows-PowerShell/Operational
+      interval_sec: 1
+      db: ${AGENT_STORAGE_DIR}/powershell.sqlite
+      read_existing_events: false
+      storage.type: filesystem
+
+    - name: winevtlog
+      tag: windows.system
+      channels: System
+      interval_sec: 1
+      db: ${AGENT_STORAGE_DIR}/system.sqlite
+      read_existing_events: false
+      storage.type: filesystem
+
+    - name: winevtlog
+      tag: windows.events
+      channels: Microsoft-Windows-Sysmon/Operational
+      interval_sec: 1
+      db: ${AGENT_STORAGE_DIR}/sysmon.sqlite
+      read_existing_events: false
+      storage.type: filesystem
+
+    - name: winevtlog
+      tag: windows.wmi
+      channels: Microsoft-Windows-WMI-Activity/Operational
+      interval_sec: 1
+      db: ${AGENT_STORAGE_DIR}/wmi-activity.sqlite
+      read_existing_events: false
+      storage.type: filesystem
+
+    - name: winevtlog
+      tag: windows.taskscheduler
+      channels: Microsoft-Windows-TaskScheduler/Operational
+      interval_sec: 1
+      db: ${AGENT_STORAGE_DIR}/taskscheduler.sqlite
+      read_existing_events: false
+      storage.type: filesystem
+
+    - name: winevtlog
+      tag: windows.defender
+      channels: Microsoft-Windows-Windows Defender/Operational
+      interval_sec: 1
+      db: ${AGENT_STORAGE_DIR}/defender.sqlite
+      read_existing_events: false
+      storage.type: filesystem
+
+    - name: tail
+      tag: events.fim
+      path: '${MATEKK_ROOT}\collector\data\fim-*.jsonl'
+      refresh_interval: 2
+      parser: json
+      db: ${AGENT_STORAGE_DIR}/fim.sqlite
+      read_from_head: false
+      storage.type: filesystem
+      buffer_chunk_size: 64k
+      buffer_max_size: 1M
+      skip_long_lines: on
+      rotate_wait: 30
+      db.locking: true
+      mem_buf_limit: 50M
+
+    - name: tail
+      tag: events.process
+      path: '${MATEKK_ROOT}\collector\data\process-*.jsonl'
+      refresh_interval: 2
+      parser: json
+      db: ${AGENT_STORAGE_DIR}/process.sqlite
+      read_from_head: false
+      storage.type: filesystem
+      buffer_chunk_size: 64k
+      buffer_max_size: 1M
+      skip_long_lines: on
+      rotate_wait: 30
+      db.locking: true
+      mem_buf_limit: 50M
+
+    - name: tail
+      tag: events.network_inventory
+      path: '${MATEKK_ROOT}\collector\data\network-neighbors.jsonl'
+      refresh_interval: 30
+      parser: json
+      db: ${AGENT_STORAGE_DIR}/network-inventory.sqlite
+      read_from_head: false
+      storage.type: filesystem
+      buffer_chunk_size: 64k
+      buffer_max_size: 1M
+      skip_long_lines: on
+      rotate_wait: 30
+      db.locking: true
+      mem_buf_limit: 50M
+
+    - name: tail
+      tag: events.suricata_dns
+      path: '${MATEKK_ROOT}\collector\data\*eve.json'
+      refresh_interval: 2
+      parser: json
+      db: ${AGENT_STORAGE_DIR}/suricata-eve.sqlite
+      read_from_head: false
+      storage.type: filesystem
+      buffer_chunk_size: 64k
+      buffer_max_size: 1M
+      skip_long_lines: on
+      rotate_wait: 30
+      db.locking: true
+      mem_buf_limit: 50M
+
+    - name: tail
+      tag: events.web_server
+      path: '${MATEKK_ROOT}\collector\data\web-access-*.jsonl'
+      refresh_interval: 2
+      parser: json
+      db: ${AGENT_STORAGE_DIR}/web-access.sqlite
+      read_from_head: false
+      storage.type: filesystem
+      buffer_chunk_size: 64k
+      buffer_max_size: 1M
+      skip_long_lines: on
+      rotate_wait: 30
+      db.locking: true
+      mem_buf_limit: 50M
+
+    - name: tail
+      tag: events.email
+      path: '${MATEKK_ROOT}\collector\data\email-gateway-*.jsonl'
+      refresh_interval: 2
+      parser: json
+      db: ${AGENT_STORAGE_DIR}/email-gateway.sqlite
+      read_from_head: false
+      storage.type: filesystem
+      buffer_chunk_size: 64k
+      buffer_max_size: 1M
+      skip_long_lines: on
+      rotate_wait: 30
+      db.locking: true
+      mem_buf_limit: 50M
+
+    - name: tail
+      tag: events.m365
+      path: '${MATEKK_ROOT}\collector\data\m365-audit-*.jsonl'
+      refresh_interval: 2
+      parser: json
+      db: ${AGENT_STORAGE_DIR}/m365-audit.sqlite
+      read_from_head: false
+      storage.type: filesystem
+      buffer_chunk_size: 64k
+      buffer_max_size: 1M
+      skip_long_lines: on
+      rotate_wait: 30
+      db.locking: true
+      mem_buf_limit: 50M
+
+    - name: tail
+      tag: events.firewall
+      path: 'C:\Windows\System32\LogFiles\Firewall\pfirewall.log'
+      refresh_interval: 2
+      parser: windows_firewall_w3c
+      db: ${AGENT_STORAGE_DIR}/firewall.sqlite
+      read_from_head: false
+      storage.type: filesystem
+      buffer_chunk_size: 64k
+      buffer_max_size: 1M
+      skip_long_lines: on
+      rotate_wait: 30
+      db.locking: true
+      mem_buf_limit: 50M

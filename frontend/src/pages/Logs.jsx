@@ -17,7 +17,7 @@ import {
 import { useSearchParams } from "react-router-dom";
 import Layout from "../components/Layout.jsx";
 import Panel from "../components/Panel.jsx";
-import { api } from "../api/client";
+import { api, detectionAgentApi } from "../api/client";
 import { colors } from "../theme";
 import { useLiveConnection } from "../context/LiveContext.jsx";
 
@@ -35,6 +35,7 @@ function normalizeRows(payload) {
     source_type: row.source_type ?? row.source ?? "—",
     event_id: row.event_id ?? row.eventId ?? "—",
     hostname: row.hostname ?? row.host ?? "—",
+    agent_id: row.agent_id ?? row.agentId ?? "",
     user: row.user_name ?? row.username ?? row.user ?? "—",
     source_ip: row.source_ip ?? row.src_ip ?? row.ip ?? "—",
     action: row.action ?? row.message ?? row.summary ?? "—",
@@ -49,6 +50,8 @@ export default function Logs({ onOpenPalette }) {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [agents, setAgents] = useState([]);
+  const agentFilter = params.get("agent_id") || "all";
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -57,7 +60,8 @@ export default function Logs({ onOpenPalette }) {
       const payload = await api.search({
         query: "",
         time_range: timeRange === "24h" ? "24h" : timeRange === "7d" ? "7d" : "1h",
-        limit: 500,
+        limit: 100,
+        agent_id: agentFilter === "all" ? undefined : agentFilter,
       });
       const nextRows = normalizeRows(payload);
       setRows(nextRows);
@@ -70,11 +74,13 @@ export default function Logs({ onOpenPalette }) {
     } finally {
       setLoading(false);
     }
-  }, [timeRange]);
+  }, [agentFilter, timeRange]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => { detectionAgentApi.agents().then(setAgents).catch(() => setAgents([])); }, []);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -118,6 +124,9 @@ export default function Logs({ onOpenPalette }) {
               <MenuItem value="1h">Last 1h</MenuItem>
               <MenuItem value="24h">Last 24h</MenuItem>
               <MenuItem value="7d">Last 7d</MenuItem>
+            </TextField>
+            <TextField select size="small" label="Agent / host" value={agentFilter} onChange={event => { const next = new URLSearchParams(params); if (event.target.value === "all") next.delete("agent_id"); else next.set("agent_id", event.target.value); setParams(next); }} sx={{ minWidth: 170 }}>
+              <MenuItem value="all">All agents</MenuItem>{agents.map(agent => <MenuItem key={agent.agent_id} value={agent.agent_id}>{agent.hostname}</MenuItem>)}
             </TextField>
             <IconButton aria-label="Refresh logs" onClick={() => void load()} sx={{ border: `1px solid ${colors.border}` }}>
               <RefreshIcon fontSize="small" />

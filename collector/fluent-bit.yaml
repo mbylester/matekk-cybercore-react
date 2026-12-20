@@ -1,4 +1,4 @@
-includes:
+﻿includes:
   - fluent-bit-managed-windows.yaml
   - fluent-bit-windows-filters.yaml
   - fluent-bit-delivery.yaml
@@ -13,7 +13,7 @@ service:
   hot_reload: on
   health_check: on
   storage.metrics: on
-  storage.path: collector/storage
+  storage.path: ${AGENT_STORAGE_DIR}/storage
   storage.sync: normal
   storage.checksum: on
   storage.backlog.mem_limit: 20M

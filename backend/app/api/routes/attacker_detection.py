@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from ...core.oidc import require_analyst, require_approver
+from ...core.oidc import require_analyst, require_scoped_analyst, require_approver
 from ...services import attacker_detection
 
 router = APIRouter(prefix="/detection-agent", tags=["attacker-detection"])
@@ -46,36 +46,36 @@ def _validated_source_ip(source_ip: str) -> str:
         raise HTTPException(status_code=422, detail="A valid source IP is required") from exc
 
 
-@router.post("/run", dependencies=[Depends(require_analyst)])
+@router.post("/run", dependencies=[Depends(require_scoped_analyst)])
 def run_attacker_detection(include_synthetic: bool = Query(default=False)):
     return attacker_detection.run_attacker_detection(
         include_synthetic=include_synthetic
     )
 
 
-@router.get("/history", dependencies=[Depends(require_analyst)])
+@router.get("/history", dependencies=[Depends(require_scoped_analyst)])
 def get_attacker_history(include_synthetic: bool = Query(default=False)):
     return attacker_detection.get_attacker_history(
         include_synthetic=include_synthetic
     )
 
 
-@router.patch("/mitigations/{source_ip}", dependencies=[Depends(require_analyst)])
+@router.patch("/mitigations/{source_ip}", dependencies=[Depends(require_scoped_analyst)])
 def update_attacker_mitigation(
     source_ip: str,
     body: MitigationUpdate,
-    actor: dict = Depends(require_analyst),
+    actor: dict = Depends(require_scoped_analyst),
 ):
     return attacker_detection.update_mitigation(
         _validated_source_ip(source_ip), body.step_id, body.status, actor
     )
 
 
-@router.post("/approvals/{source_ip}", dependencies=[Depends(require_analyst)])
+@router.post("/approvals/{source_ip}", dependencies=[Depends(require_scoped_analyst)])
 def request_attacker_approval(
     source_ip: str,
     body: ApprovalRequest,
-    actor: dict = Depends(require_analyst),
+    actor: dict = Depends(require_scoped_analyst),
 ):
     try:
         return attacker_detection.request_block_approval(

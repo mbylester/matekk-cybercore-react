@@ -27,6 +27,16 @@ x-event-worker-common: &event-worker-common
   mem_limit: 2g
   restart: unless-stopped
   command: ["python", "-m", "app.event_worker"]
+  healthcheck:
+    test:
+      - CMD
+      - python
+      - -c
+      - "from app.ingestion.normalization import normalize_event; from app.queue.redis_stream import ping_redis; assert callable(normalize_event) and ping_redis()"
+    interval: 15s
+    timeout: 5s
+    retries: 3
+    start_period: 30s
   networks:
     - app
     - data
@@ -176,6 +186,9 @@ services:
       - .env.keycloak
     environment:
       KC_HEALTH_ENABLED: "true"
+      KC_HTTP_RELATIVE_PATH: /identity
+      KC_PROXY_HEADERS: xforwarded
+      KC_HOSTNAME: "${KEYCLOAK_PUBLIC_URL:-https://172.20.202.137/identity}"
     ports: ["127.0.0.1:8081:8080"]
     volumes:
       - keycloakdata:/opt/keycloak/data
@@ -238,6 +251,7 @@ services:
     image: chrislusf/seaweedfs:4.50@sha256:c2658820e763294a9e9de7b36c81e59b879e3459148351aee4e31a126ca64860
     read_only: true
     cap_drop: ["ALL"]
+    cap_add: ["DAC_OVERRIDE", "CHOWN", "FOWNER"]
     security_opt: ["no-new-privileges:true"]
     tmpfs:
       - /tmp:size=64m,noexec,nosuid,nodev
@@ -306,16 +320,17 @@ services:
       MIGRATOR_DB_USER: "${MIGRATOR_DB_USER:-cybercore_migrator}"
       MIGRATOR_DB_PASSWORD: "${MIGRATOR_DB_PASSWORD:?Set MIGRATOR_DB_PASSWORD in the repository-root .env}"
     entrypoint: ["/bin/sh", "-ec"]
-    command: |
-      export PGPASSWORD="$$POSTGRES_ADMIN_PASSWORD"
-      exec psql --no-psqlrc --set ON_ERROR_STOP=1 \
-        --host postgres --username "$$POSTGRES_ADMIN_USER" --dbname cybercore \
-        --set "owner_user=$$POSTGRES_ADMIN_USER" \
-        --set "app_user=$$APP_DB_USER" \
-        --set "app_password=$$APP_DB_PASSWORD" \
-        --set "migrator_user=$$MIGRATOR_DB_USER" \
-        --set "migrator_password=$$MIGRATOR_DB_PASSWORD" \
-        --file /scripts/bootstrap_database_roles.sql
+    command:
+      - |
+        export PGPASSWORD="$$POSTGRES_ADMIN_PASSWORD"
+        exec psql --no-psqlrc --set ON_ERROR_STOP=1 \
+          --host postgres --username "$$POSTGRES_ADMIN_USER" --dbname cybercore \
+          --set "owner_user=$$POSTGRES_ADMIN_USER" \
+          --set "app_user=$$APP_DB_USER" \
+          --set "app_password=$$APP_DB_PASSWORD" \
+          --set "migrator_user=$$MIGRATOR_DB_USER" \
+          --set "migrator_password=$$MIGRATOR_DB_PASSWORD" \
+          --file /scripts/bootstrap_database_roles.sql
     volumes:
       - ./backend/scripts/bootstrap_database_roles.sql:/scripts/bootstrap_database_roles.sql:ro
     depends_on:
@@ -365,6 +380,7 @@ services:
       ENVIRONMENT: "${ENVIRONMENT:-prod}"
       DETECTION_ENVIRONMENT: "${DETECTION_ENVIRONMENT:-prod}"
       DEMO_AUTH: "${DEMO_AUTH:-false}"
+      ALLOW_LEGACY_AGENT_KEY: "${ALLOW_LEGACY_AGENT_KEY:-false}"
       API_BIND_ADDRESS: "${API_BIND_ADDRESS:-127.0.0.1}"
       DATABASE_URL: "postgresql+psycopg://${APP_DB_USER:-cybercore_app}:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in the repository-root .env}@pgbouncer:5432/cybercore"
       REDIS_URL: "redis://cybercore:${REDIS_PASSWORD:?Set REDIS_PASSWORD in the repository-root .env}@redis:6379/0"
@@ -373,8 +389,8 @@ services:
       SCHEDULER_ENABLED: "false"
       EVENT_QUEUE_SHARD_COUNT: "${EVENT_QUEUE_SHARD_COUNT:-1}"
       REPORT_OUTPUT_DIR: "/var/lib/cybercore/generated-reports"
-      OIDC_JWKS_URL: http://keycloak:8080/realms/cybercore/protocol/openid-connect/certs
-      KEYCLOAK_DIRECTORY_ADMIN_BASE_URL: "${KEYCLOAK_DIRECTORY_ADMIN_BASE_URL:-http://keycloak:8080}"
+      OIDC_JWKS_URL: http://keycloak:8080/identity/realms/cybercore/protocol/openid-connect/certs
+      KEYCLOAK_DIRECTORY_ADMIN_BASE_URL: "${KEYCLOAK_DIRECTORY_ADMIN_BASE_URL:-http://keycloak:8080/identity}"
       EVIDENCE_S3_ENDPOINT_URL: http://seaweedfs:8333
       EVIDENCE_S3_REGION: us-east-1
       EVIDENCE_S3_BUCKET: matekk-evidence
@@ -418,6 +434,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      event-worker:
+        condition: service_healthy
       evidence-bucket-init:
         condition: service_completed_successfully
       migrate:
@@ -451,6 +469,7 @@ services:
       EVENT_QUEUE_SHARD_INDEX: "3"
 
   scheduler:
+    profiles: ["scheduler"]
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -488,6 +507,7 @@ services:
   frontend:
     read_only: true
     cap_drop: ["ALL"]
+    cap_add: ["CHOWN", "DAC_OVERRIDE", "SETUID", "SETGID"]
     security_opt: ["no-new-privileges:true"]
     tmpfs:
       - /tmp:size=16m,noexec,nosuid,nodev
@@ -506,10 +526,41 @@ services:
     restart: unless-stopped
     cpus: 0.25
     mem_limit: 128m
-    ports: ["127.0.0.1:${FRONTEND_PORT:-5173}:8080"]
+    ports: ["127.0.0.1:${FRONTEND_PORT:-5173}:80"]
     depends_on:
       api:
         condition: service_started
+
+  secure-edge:
+    image: nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
+    profiles: ["secure-edge"]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: ["ALL"]
+    cap_add: ["CHOWN", "SETUID", "SETGID", "NET_BIND_SERVICE"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid,nodev
+      - /var/cache/nginx:size=16m,noexec,nosuid,nodev
+      - /var/run:size=8m,noexec,nosuid,nodev
+      - /etc/nginx/conf.d:size=1m,noexec,nosuid,nodev
+    environment:
+      NGINX_ENVSUBST_FILTER: "^(CENTRAL_SERVER_NAME|AGENT_ALLOWED_CIDR|USER_ALLOWED_CIDR)$"
+      CENTRAL_SERVER_NAME: "${CENTRAL_SERVER_NAME:-localhost}"
+      AGENT_ALLOWED_CIDR: "${AGENT_ALLOWED_CIDR:-127.0.0.1/32}"
+      USER_ALLOWED_CIDR: "${USER_ALLOWED_CIDR:-127.0.0.1/32}"
+    ports:
+      - "${SECURE_EDGE_BIND_ADDRESS:-127.0.0.1}:${SECURE_EDGE_PORT:-443}:443"
+    networks:
+      - edge
+    volumes:
+      - ./deploy/nginx/central-agent.compose.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./deploy/pki:/etc/nginx/pki:ro
+    depends_on:
+      api:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
 
   fluent-bit-linux:
     image: cr.fluentbit.io/fluent/fluent-bit:3.2.10@sha256:d6dec000c4929a439562525728c708f6e99800d7ddc82efd6aa4f45f3a20b562

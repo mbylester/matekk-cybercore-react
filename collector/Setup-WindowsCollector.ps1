@@ -1,4 +1,4 @@
-# One-computer Windows collector setup for MATEKK CyberCore.
+# Windows collector setup for MATEKK CyberCore.
 # Run from an elevated PowerShell terminal:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File ".\collector\Setup-WindowsCollector.ps1"
 #
@@ -49,7 +49,9 @@ $auditSubcategories = @(
     'Other Object Access Events',  # 4698 -> rule 4305
     'User Account Management',     # 4720 -> rule 4201
     'Security Group Management',   # 4732 -> rule 4202
-    'Logon'                        # 4624/4625 -> rules 1001, 1002, 1201
+    'Logon',                       # 4624/4625 -> rules 1001, 1002, 1201
+    'File Share',                  # 5140 -> SMB share access
+    'Detailed File Share'         # 5145 -> SMB share and named-pipe access
 )
 foreach ($subcategory in $auditSubcategories) {
     Invoke-NativeCommand -FilePath 'auditpol' `
@@ -92,10 +94,11 @@ if (Test-Path -LiteralPath $rootEnv -PathType Leaf) {
     $portLine = Get-Content -LiteralPath $rootEnv | Where-Object { $_ -match '^\s*API_PORT\s*=' } | Select-Object -Last 1
     if ($portLine -match '^\s*API_PORT\s*=\s*(\d+)\s*$') { $apiPort = $Matches[1] }
 }
-$env:SIEM_HOST = '127.0.0.1'
-$env:SIEM_PORT = $apiPort
+Import-CollectorEnvironment -RepositoryRoot $repositoryRoot
+if ([string]::IsNullOrWhiteSpace($env:SIEM_HOST)) { $env:SIEM_HOST = '127.0.0.1' }
+if ([string]::IsNullOrWhiteSpace($env:SIEM_PORT)) { $env:SIEM_PORT = $apiPort }
 Write-Host "Backend: http://$($env:SIEM_HOST):$($env:SIEM_PORT)"
-Write-Host 'The SIEM key is read from backend\.env by the launcher.'
+Write-Host 'For a managed agent service, use Install-Agent-Windows.ps1 with this VM enrollment response.'
 
 $launcher = Join-Path $repositoryRoot 'collector\Start-FluentBit.ps1'
 & $launcher

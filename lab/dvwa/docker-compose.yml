@@ -1,0 +1,55 @@
+# DVWA (Damn Vulnerable Web Application) lab target for MATEKK CyberCore.
+# AUTHORIZED LAB USE ONLY. Do not expose to the internet or an untrusted network.
+#
+# Run from the repository root:
+#   docker compose -f lab/dvwa/docker-compose.yml up -d
+#
+# Then open http://127.0.0.1:8089 and log in with admin / password.
+# Complete DVWA setup at /setup.php ("Create / Reset Database") on first run.
+#
+# The host-side port is loopback-only.
+
+services:
+  dvwa:
+    image: ghcr.io/digininja/dvwa:latest
+    container_name: matekk-dvwa
+    restart: unless-stopped
+    depends_on:
+      - dvwa-db
+    environment:
+      DB_SERVER: dvwa-db
+      DB_DATABASE: dvwa
+      DB_USER: dvwa
+      DB_PASSWORD: dvwa
+      # Default DVWA security level; change in the UI as needed for exercises.
+      DEFAULT_SECURITY_LEVEL: low
+    ports:
+      - "127.0.0.1:8089:80"
+    volumes:
+      # Log the real client IP when requests arrive via Cloudflare tunnel / proxy.
+      - ./apache-realip.conf:/etc/apache2/conf-enabled/zz-realip.conf:ro
+    command: >
+      sh -c "a2enmod remoteip >/dev/null 2>&1 || true;
+      exec docker-php-entrypoint apache2-foreground"
+    security_opt:
+      - no-new-privileges:true
+
+  dvwa-db:
+    image: mariadb:10.11
+    container_name: matekk-dvwa-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: dvwa-root
+      MYSQL_DATABASE: dvwa
+      MYSQL_USER: dvwa
+      MYSQL_PASSWORD: dvwa
+    volumes:
+      - dvwa_db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  dvwa_db:

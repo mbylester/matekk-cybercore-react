@@ -17,7 +17,7 @@ from ...models.database_models import AuditLog
 from ...repositories.database import SessionLocal
 
 from ...repositories import database, operations_repository
-from ...core.oidc import require_admin, require_analyst
+from ...core.oidc import require_admin, require_analyst, require_scoped_analyst
 from ...core.config import AUDIT_ANALYST_FULL_READ
 from ...services.entity_evidence_redaction import redact_sensitive_text
 from ...services.search_query import (
@@ -27,8 +27,52 @@ from ...services.search_query import (
     search_field_metadata,
 )
 
-router = APIRouter(dependencies=[Depends(require_analyst)])
+router = APIRouter(dependencies=[Depends(require_scoped_analyst)])
 _stream_clients: set[asyncio.Queue] = set()
+
+
+def query_paginated_alerts(
+    *,
+    min_level: int = 0,
+    max_level: int | None = None,
+    agent_id: str | None = None,
+    exclude_agent_id: str | None = None,
+    hostname: str | None = None,
+    source_ip: str | None = None,
+    rule_id: int | None = None,
+    status: str | None = None,
+    since: datetime | None = None,
+    until: datetime | None = None,
+    limit: int = 100,
+    synthetic: bool = False,
+    include_synthetic: bool = False,
+    before_id: int | None = None,
+    before_ts: datetime | None = None,
+    frontend_shape: bool = True,
+    include_event_details: bool = False,
+) -> list[dict] | dict:
+    bounded_limit = max(1, min(limit, 1000))
+    alerts = database.get_alerts(
+        min_level=min_level,
+        max_level=max_level,
+        agent_id=agent_id,
+        exclude_agent_id=exclude_agent_id,
+        hostname=hostname,
+        source_ip=source_ip,
+        rule_id=rule_id,
+        status=status,
+        since=since,
+        until=until,
+        limit=bounded_limit,
+        synthetic=synthetic,
+        include_synthetic=include_synthetic,
+        before_id=before_id,
+        before_ts=before_ts,
+        include_event_details=include_event_details,
+    )
+    if frontend_shape:
+        return {"items": alerts, "total": len(alerts), "limit": bounded_limit}
+    return alerts
 
 
 def _validate_assignment_target(
@@ -381,11 +425,14 @@ def _frontend_alert(alert: dict[str, Any]) -> dict[str, Any]:
     )
     return {
         "id": str(alert["id"]),
+        "occurrence_count": alert.get("occurrence_count", 1),
+        "first_seen": alert.get("first_seen") or alert["ts"],
+        "last_seen": alert.get("last_seen") or alert["ts"],
         "title": alert["description"],
         "attack_type": alert.get("attack_type"),
         "attack_category": alert.get("attack_category"),
         "attack_tool": alert.get("attack_tool"),
-        "classification": f"Rule #{alert['rule_id']} · {alert['hostname']}",
+        "classification": f"Rule #{alert['rule_id']} ? {alert['hostname']}",
         "rule_id": alert["rule_id"],
         "hostname": alert["hostname"],
         "user_name": alert.get("user_name"),
@@ -455,7 +502,7 @@ def get_alert_detail(alert_id: str):
 async def update_alert(
     alert_id: str,
     body: UpdateAlertRequest,
-    actor: dict[str, Any] = Depends(require_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_analyst),
 ):
     alert = await asyncio.to_thread(database.update_alert_status, alert_id, body.status, actor)
     if alert is None:
@@ -469,7 +516,7 @@ async def update_alert(
 async def link_alert_case(
     alert_id: str,
     body: LinkAlertRequest,
-    actor: dict[str, Any] = Depends(require_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_analyst),
 ):
     alert = await asyncio.to_thread(database.link_alert_to_case, alert_id, body.case_id, actor)
     if alert is None:
@@ -507,7 +554,7 @@ def get_case_task_queue(
     q: str = Query(default="", max_length=512),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0, le=10000),
-    actor: dict[str, Any] = Depends(require_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_analyst),
 ):
     return database.get_case_task_queue(
         actor,
@@ -522,7 +569,7 @@ def get_case_task_queue(
 
 @router.get("/case-sla/policy")
 def get_case_sla_policy(
-    actor: dict[str, Any] = Depends(require_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_analyst),
 ):
     policy = database.get_case_sla_policy()
     try:
@@ -561,14 +608,14 @@ def update_case_sla_policy(
 @router.get("/case-sla/notifications")
 def get_case_sla_notifications(
     limit: int = Query(default=50, ge=1, le=200),
-    actor: dict[str, Any] = Depends(require_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_analyst),
 ):
     return database.get_case_sla_notifications(actor, limit=limit)
 
 
 @router.get("/cases/assignees")
 def get_case_assignees(
-    actor: dict[str, Any] = Depends(require_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_analyst),
 ):
     return database.get_case_assignees(actor)
 
@@ -595,7 +642,7 @@ def get_case_tasks(case_id: str):
 async def create_case_task(
     case_id: str,
     body: CreateCaseTaskRequest,
-    actor: dict[str, Any] = Depends(require_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_analyst),
 ):
     try:
         task = await asyncio.to_thread(database.create_case_task,
@@ -629,7 +676,7 @@ async def update_case_task(
     case_id: str,
     task_id: int,
     body: UpdateCaseTaskRequest,
-    actor: dict[str, Any] = Depends(require_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_analyst),
 ):
     try:
         task = await asyncio.to_thread(database.update_case_task,
@@ -689,7 +736,7 @@ def get_incident(incident_id: int, include_synthetic: bool = False):
 @router.post("/incidents/{incident_id}/case", status_code=201)
 async def create_incident_case(
     incident_id: int,
-    actor: dict[str, Any] = Depends(require_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_analyst),
 ):
     try:
         case = await asyncio.to_thread(database.create_case_from_incident, incident_id, actor)
@@ -709,7 +756,7 @@ async def create_incident_case(
 @router.post("/cases", status_code=201)
 async def create_case(
     body: CreateCaseRequest,
-    actor: dict[str, Any] = Depends(require_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_analyst),
 ):
     title = (body.title or "").strip()
     if not title:
@@ -736,7 +783,7 @@ async def create_case(
 @router.post("/cases/from-alerts", status_code=201)
 async def create_case_from_alerts(
     body: CreateCaseFromAlertsRequest,
-    actor: dict[str, Any] = Depends(require_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_analyst),
 ):
     title = body.title.strip()
     if not title:
@@ -772,7 +819,7 @@ async def create_case_from_alerts(
 async def assign_case(
     case_id: str,
     body: AssignCaseRequest,
-    actor: dict[str, Any] = Depends(require_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_analyst),
 ):
     try:
         case = await asyncio.to_thread(database.assign_case,
@@ -799,7 +846,7 @@ async def assign_case(
 async def update_case(
     case_id: str,
     body: UpdateCaseRequest,
-    actor: dict[str, Any] = Depends(require_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_analyst),
 ):
     if body.status and body.status not in {"open", "investigating", "closed"}:
         raise HTTPException(status_code=400, detail="invalid status")
@@ -826,7 +873,7 @@ async def update_case(
     await broadcast("feed", {
         "tag": "iris",
         "level": "" if case["status"] in {"closed", "recovered"} else "warn",
-        "text": f"Case {case['id']} updated · {case['status']} · {case['owner']}",
+        "text": f"Case {case['id']} updated ? {case['status']} ? {case['owner']}",
         "ts": _now_iso(),
     })
     return case
@@ -836,7 +883,7 @@ async def update_case(
 def update_case_mitigation_checklist(
     case_id: str,
     body: UpdateCaseMitigationChecklistRequest,
-    actor: dict[str, Any] = Depends(require_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_analyst),
 ):
     try:
         case = database.update_case_mitigation_checklist(
@@ -855,7 +902,7 @@ def update_case_mitigation_checklist(
 async def mark_case_fully_recovered(
     case_id: str,
     body: ConfirmCaseRecoveryRequest,
-    actor: dict[str, Any] = Depends(require_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_analyst),
 ):
     try:
         case = await asyncio.to_thread(database.mark_case_fully_recovered,
@@ -895,7 +942,7 @@ def get_case_history(
 async def add_case_evidence(
     case_id: str,
     body: CreateEvidenceRequest,
-    actor: dict[str, Any] = Depends(require_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_analyst),
 ):
     title = body.title.strip()
     if not title:
@@ -923,7 +970,7 @@ def get_audit_log(
     outcome: str | None = Query(default=None, max_length=64),
     target: str | None = Query(default=None, max_length=256),
     sort: Literal["asc", "desc"] = Query(default="desc"),
-    actor_claim: dict = Depends(require_analyst),
+    actor_claim: dict = Depends(require_scoped_analyst),
 ):
     roles = actor_claim.get("realm_access", {}).get("roles", []) or actor_claim.get("roles", []) or []
     is_admin = "admin" in {str(role).lower() for role in roles}
@@ -1237,8 +1284,8 @@ def _count_by(items, key):
 
 
 @router.get("/overview")
-def get_overview():
-    alerts = [_frontend_alert(alert) for alert in database.get_alerts(limit=100)]
+def get_overview(agent_id: str | None = Query(default=None, max_length=64)):
+    alerts = [_frontend_alert(alert) for alert in database.get_alerts(limit=100, agent_id=agent_id)]
     target_counts = Counter(
         (alert.get("hostname") or "Unknown host", alert.get("target_ip"))
         for alert in alerts
@@ -1306,7 +1353,7 @@ def toggle_integration(integration_id: str):
 
 
 @router.get("/stream")
-async def stream(actor: dict[str, Any] = Depends(require_analyst)):
+async def stream(actor: dict[str, Any] = Depends(require_scoped_analyst)):
     async def events():
         import json
 

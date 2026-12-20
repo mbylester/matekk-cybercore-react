@@ -7,6 +7,7 @@ const COMMANDS = [
   { label: "Dashboard", to: "/" },
   { label: "Threat Map", to: "/threat-map" },
   { label: "Alerts", to: "/alerts" },
+  { label: "Event Management", to: "/event-management" },
   { label: "Detection Center", to: "/attacker-detection" },
   { label: "Cases", to: "/cases" },
   { label: "Task Queue", to: "/tasks" },

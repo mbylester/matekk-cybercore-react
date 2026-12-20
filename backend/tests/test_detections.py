@@ -25,6 +25,37 @@ def _analyze(monkeypatch, record):
     return detection_engine.analyze(batch, batch.events[0]), saved
 
 
+def test_auditd_execve_process_fields_reach_linux_detection_rules(monkeypatch):
+    record = {
+        "source": "log",
+        "platform": "linux",
+        "channel": "linux-auditd",
+        "timestamp": 1_800_000_000,
+        "synthetic": True,
+        "log": (
+            'type=EXECVE msg=audit(1800000000.001:456): argc=3 '
+            'a0="/usr/bin/masscan" a1="-p" a2="80"'
+        ),
+    }
+
+    event = Batch(
+        agent_id="endpoint-01",
+        hostname="workstation-01",
+        events=[normalize_event(record)],
+    ).events[0]
+    assert event.source == "process"
+    assert event.channel == "linux-auditd"
+    assert event.event_id == 456
+    assert event.process_name == "/usr/bin/masscan"
+    assert event.command_line == "/usr/bin/masscan -p 80"
+    assert event.fields["Argv"] == ["/usr/bin/masscan", "-p", "80"]
+
+    count, saved = _analyze(monkeypatch, record)
+
+    assert count >= 1
+    assert any(alert[3] == 6007 for alert in saved)
+
+
 def test_office_parent_spawning_script_host_alerts_with_context(monkeypatch):
     count, saved = _analyze(
         monkeypatch,

@@ -33,6 +33,7 @@ import fakeredis
 
 from app.services import redis_correlation_state
 from app.core.oidc import require_analyst
+from app.core import rate_limit
 from app.main import app
 from app.models.database_models import Base
 from app.repositories.database import engine
@@ -69,3 +70,15 @@ def allow_test_analyst():
         app.dependency_overrides.pop(require_analyst, None)
     else:
         app.dependency_overrides[require_analyst] = previous
+
+
+@pytest.fixture(autouse=True)
+def isolate_resource_rate_limits():
+    """Keep independent tests from sharing the app's in-memory rate windows."""
+    with rate_limit._resource_lock:
+        rate_limit._resource_hits.clear()
+        rate_limit._resource_concurrency.clear()
+    yield
+    with rate_limit._resource_lock:
+        rate_limit._resource_hits.clear()
+        rate_limit._resource_concurrency.clear()

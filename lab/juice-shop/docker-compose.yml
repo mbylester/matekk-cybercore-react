@@ -1,0 +1,42 @@
+﻿# OWASP Juice Shop lab target (authorized use only)
+# Run from repository root:
+#   docker compose -f lab/juice-shop/docker-compose.yml up -d --build
+#
+# Access via the logging proxy (logs go to collector/data/web-access-juice.jsonl):
+#   http://127.0.0.1:3002
+services:
+  juice-shop:
+    image: bkimminich/juice-shop:v19.1.1
+    container_name: matekk-juice-shop
+    restart: unless-stopped
+    expose:
+      - "3000"
+    read_only: false
+    security_opt:
+      - no-new-privileges:true
+
+  juice-proxy:
+    build:
+      context: ../..
+      dockerfile: lab/juice-shop/Dockerfile
+    image: matekk-juice-proxy:local
+    container_name: matekk-juice-proxy
+    restart: unless-stopped
+    depends_on:
+      - juice-shop
+    ports:
+      - "127.0.0.1:3002:3002"
+    environment:
+      JUICE_UPSTREAM: http://juice-shop:3000
+      LAB_WEB_HOST: "0.0.0.0"
+      LAB_WEB_PORT: "3002"
+      LAB_WEB_LOG: /app/collector/data/web-access-juice.jsonl
+      LAB_WEB_HOSTNAME: JUICE-SHOP-01
+      LAB_WEB_TRUST_PROXY_HEADERS: "1"
+    volumes:
+      - ../../collector/data:/app/collector/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true

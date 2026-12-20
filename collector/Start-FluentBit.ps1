@@ -32,12 +32,12 @@ if ($IsWindows -or $env:OS -eq "Windows_NT") {
 
 Set-MatekkCollectorEnvironment -RepositoryRoot $repositoryRoot
 
-if ([string]::IsNullOrWhiteSpace($env:SIEM_KEY)) {
-    while ([string]::IsNullOrWhiteSpace($env:SIEM_KEY)) {
-        $secureKey = Read-Host "Enter the same SIEM_KEY as the backend" -AsSecureString
-        $env:SIEM_KEY = [System.Net.NetworkCredential]::new("", $secureKey).Password
-        if ([string]::IsNullOrWhiteSpace($env:SIEM_KEY)) {
-            Write-Warning "The SIEM key cannot be blank. Please try again."
+if ([string]::IsNullOrWhiteSpace($env:AGENT_KEY)) {
+    while ([string]::IsNullOrWhiteSpace($env:AGENT_KEY)) {
+        $secureKey = Read-Host "Enter this agent's enrollment key" -AsSecureString
+        $env:AGENT_KEY = [System.Net.NetworkCredential]::new("", $secureKey).Password
+        if ([string]::IsNullOrWhiteSpace($env:AGENT_KEY)) {
+            Write-Warning "The agent enrollment key cannot be blank. Please try again."
         }
     }
 }

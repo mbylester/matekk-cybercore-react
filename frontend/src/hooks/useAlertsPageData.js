@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, detectionAgentApi } from "../api/client.js";
 import { useLiveEvents } from "../context/LiveContext.jsx";
 import { useSharedPolling } from "./useSharedPolling.js";
+import { mergeAlertPage } from "./alertsPagination.js";
 
 const FETCH_SIZE = 200;
 
@@ -10,7 +11,7 @@ function normalizeId(value) {
   return Number.isFinite(num) && num > 0 ? num : null;
 }
 
-export function useAlertsPageData(includeSynthetic, toAlert) {
+export function useAlertsPageData(includeSynthetic, toAlert, agentId = "") {
   const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -27,18 +28,23 @@ export function useAlertsPageData(includeSynthetic, toAlert) {
     if (showLoading) setLoading(true);
     setError("");
     try {
-      const response = await detectionAgentApi.alerts({ include_synthetic: includeSynthetic, limit: FETCH_SIZE });
+      const response = await detectionAgentApi.alerts({ include_synthetic: includeSynthetic, limit: FETCH_SIZE, agent_id: agentId || undefined });
       const detections = Array.isArray(response) ? response : (response?.items || []);
       const mapped = detections.map(toAlert);
-      setAlerts(mapped);
-      setHasMoreBatches(detections.length >= FETCH_SIZE);
+      if (showLoading) {
+        setAlerts(mapped);
+        setHasMoreBatches(detections.length >= FETCH_SIZE);
+      } else {
+        setAlerts(previous => mergeAlertPage(previous, mapped));
+        setHasMoreBatches(previous => detections.length >= FETCH_SIZE || previous);
+      }
       setUpdatedAt(Date.now());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load detection alerts.");
     } finally {
       if (showLoading) setLoading(false);
     }
-  }, [includeSynthetic, toAlert]);
+  }, [agentId, includeSynthetic, toAlert]);
 
   const loadMoreBatch = useCallback(async () => {
     if (loadingMore) return;
@@ -50,8 +56,10 @@ export function useAlertsPageData(includeSynthetic, toAlert) {
     try {
       const response = await detectionAgentApi.alerts({
         include_synthetic: includeSynthetic,
+        agent_id: agentId || undefined,
         limit: FETCH_SIZE,
         before_id: beforeId,
+        before_ts: last?.lastSeen || last?.time,
       });
       const detections = Array.isArray(response) ? response : (response?.items || []);
       const mapped = detections.map(toAlert);
@@ -67,9 +75,10 @@ export function useAlertsPageData(includeSynthetic, toAlert) {
     } finally {
       setLoadingMore(false);
     }
-  }, [alerts, includeSynthetic, loadingMore, toAlert]);
+  }, [agentId, alerts, includeSynthetic, loadingMore, toAlert]);
 
-  useSharedPolling(() => load(false), { intervalMs: 10000, pauseWhenSseConnected: true, immediate: false });
+  // Repeat firings update an existing alert ID and are not announced by the new-alert SSE.
+  useSharedPolling(() => load(false), { intervalMs: 10000, immediate: false });
   useEffect(() => {
     void load(true);
   }, [load]);

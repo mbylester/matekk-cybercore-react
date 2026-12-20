@@ -101,7 +101,7 @@ into process events.
 | 47 | T1546.005 — Trap | Persistence | Linux auditd / syslog | Establish which supported shell trap changes are observable; otherwise remove from the cohort. |
 | 48 | T1562.003 — Impair Command History Logging | Defense Evasion | Windows PowerShell 4104 / Sysmon 1; Linux auditd | Scope OS-specific behavior, verify fields and log policy, and test benign administration. |
 | 49 | T1548.001 — Setuid and Setgid | Privilege Escalation | Linux auditd | Parse file mode/ownership or relevant execution records; verify audit rules capture changes. |
-| 50 | T1059.004 — Unix Shell | Execution | Linux auditd / journal | Parse auditd EXECVE/process fields or suitable shell records; verify events are present and add paired tests. |
+| 50 | T1059.004 — Unix Shell | Execution | Linux auditd / journal | Verify Ubuntu auditd EXECVE delivery and paired rule positives/negatives against host-generated events. |
 
 The planned entries are a prioritized engineering backlog, **not covered
 techniques**. If source-policy or field checks show that an item cannot be

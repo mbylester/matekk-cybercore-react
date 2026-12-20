@@ -212,7 +212,7 @@ def test_virustotal_lookup_reports_missing_server_credential(monkeypatch):
     )
 
     assert response.status_code == 503
-    assert "not configured" in response.json()["error"]
+    assert "not configured" in response.json()["error"]["message"]
 
 
 def test_public_ip_lookup_persists_provider_evidence(monkeypatch):
@@ -362,7 +362,7 @@ def test_abuseipdb_rate_limit_returns_clear_provider_error(monkeypatch):
     )
 
     assert response.status_code == 503
-    assert "rate limit" in response.json()["error"]
+    assert "rate limit" in response.json()["error"]["message"]
 
 
 def test_response_action_requires_confirmation_and_known_target(monkeypatch):
@@ -525,4 +525,4 @@ def test_provider_failures_have_clear_http_errors(monkeypatch):
     )
 
     assert response.status_code == 503
-    assert "not configured" in response.json()["error"]
+    assert "not configured" in response.json()["error"]["message"]

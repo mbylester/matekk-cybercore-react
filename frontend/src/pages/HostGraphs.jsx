@@ -34,6 +34,7 @@ import ResourceState from "../components/ResourceState.jsx";
 import { useEntity } from "../context/Entity.jsx";
 import { useLiveConnection } from "../context/LiveContext.jsx";
 import { socApi } from "../services/socApi.js";
+import { detectionAgentApi } from "../api/client.js";
 import { colors } from "../theme.js";
 import { entitySearchUrl } from "../components/entityTimelineUtils.js";
 import { hostGraphUrl, normalizeHostGraphRange } from "../components/hostGraphsUtils.js";
@@ -68,6 +69,8 @@ function HostInventory({ onOpenPalette }) {
   const [queryInput, setQueryInput] = useState("");
   const [query, setQuery] = useState("");
   const [agentStatus, setAgentStatus] = useState("");
+  const [agentId, setAgentId] = useState("");
+  const [agents, setAgents] = useState([]);
   const [alertFilter, setAlertFilter] = useState("");
   const [sort, setSort] = useState("hostname");
   const [order, setOrder] = useState("asc");
@@ -94,11 +97,14 @@ function HostInventory({ onOpenPalette }) {
     q: query || undefined,
     agent_status: agentStatus || undefined,
     has_alerts: alertFilter === "" ? undefined : alertFilter,
+    agent_id: agentId || undefined,
     sort,
     order,
     limit,
     offset: page * limit
-  }), [query, agentStatus, alertFilter, sort, order, limit, page]);
+  }), [query, agentStatus, agentId, alertFilter, sort, order, limit, page]);
+
+  useEffect(() => { detectionAgentApi.agents().then(setAgents).catch(() => setAgents([])); }, []);
 
   useEffect(() => {
     let active = true;
@@ -157,6 +163,11 @@ function HostInventory({ onOpenPalette }) {
                   <MenuItem value="active">Active</MenuItem>
                   <MenuItem value="disconnected">Disconnected</MenuItem>
                   <MenuItem value="not-installed">No agent</MenuItem>
+                </TextField>
+              </FormControl>
+              <FormControl size="small" sx={{ minWidth: 175 }}>
+                <TextField select label="Agent / host" value={agentId} onChange={event => { setAgentId(event.target.value); setPage(0); }}>
+                  <MenuItem value="">All agents</MenuItem>{agents.map(agent => <MenuItem key={agent.agent_id} value={agent.agent_id}>{agent.hostname}</MenuItem>)}
                 </TextField>
               </FormControl>
               <FormControl size="small" sx={{ minWidth: 140 }}>

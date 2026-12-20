@@ -1,4 +1,4 @@
-service:
+﻿service:
   flush: 1
   daemon: off
   log_level: info
@@ -41,6 +41,6 @@ pipeline:
       retry_limit: false
       storage.total_limit_size: 32M
       header:
-        - X-API-Key ${SIEM_KEY}
-        - agent-id ${HOSTNAME}
-        - hostname ${HOSTNAME}
+        - X-Agent-Key ${AGENT_KEY}
+        - agent-id ${AGENT_ID}
+        - hostname ${AGENT_HOSTNAME}

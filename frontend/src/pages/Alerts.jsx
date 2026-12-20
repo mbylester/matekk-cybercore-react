@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Alert as InlineAlert,
   Box,
@@ -34,7 +34,6 @@ import { useLiveConnection } from "../context/LiveContext.jsx";
 import { useToast } from "../context/Toast.jsx";
 import { useAlertsPageData } from "../hooks/useAlertsPageData.js";
 import { colors } from "../theme.js";
-import { groupDuplicateAlerts } from "../utils/selectors.js";
 import { getToolingStatus } from "../utils/toolAttribution.js";
 import { getCaseAssignmentRequest } from "../lib/caseAssignment.js";
 
@@ -57,20 +56,6 @@ function toLocalDateInputValue(value) {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
-}
-
-function toGroupedAlert(group, alert = group.alert) {
-  return {
-    ...alert,
-    occurrenceCount: group.events.length,
-    firstSeen: group.events[group.events.length - 1]?.time || alert.time,
-    groupedAlerts: group.events,
-    groupedAlertIds: group.groupedAlertIds,
-    groupedDetections: group.groupedDetections,
-    groupedTools: group.groupedTools,
-    techniqueFamily: group.techniqueFamily,
-    groupedByTechnique: group.groupedByTechnique
-  };
 }
 
 function sourceStatusLabel(status) {
@@ -99,46 +84,9 @@ function sourceStatusColor(status) {
 }
 
 function toAlert(detection) {
-  const matchedEvents = Array.isArray(detection.matched_events) ? detection.matched_events : [];
-  const lastMatchedEvent = matchedEvents[matchedEvents.length - 1];
-  const eventContext = lastMatchedEvent && typeof lastMatchedEvent === "object"
-    ? lastMatchedEvent
-    : {};
-  const matchedFields = detection.matched_fields || {};
-  const sourceIp = detection.source_ip
-    || eventContext.source_ip
-    || matchedFields.source_ip
-    || matchedFields.src_ip
-    || null;
-  const targetIp = detection.target_ip
-    || eventContext.target_ip
-    || matchedFields.destination_ip
-    || matchedFields.dst_ip
-    || matchedFields.DestinationIp
-    || matchedFields.DestinationAddress
-    || matchedFields.host_ip
-    || matchedFields.HostIp
-    || matchedFields.HostIP
-    || eventContext.host_ip
-    || detection.host_ip
-    || null;
-  const resolvedSourceIp = sourceIp
-    || matchedFields.src_ip
-    || matchedFields.SourceIp
-    || matchedFields.SourceAddress
-    || matchedFields.SourceNetworkAddress
-    || matchedFields.IpAddress
-    || null;
-  const targetIpIsEndpoint = Boolean(
-    matchedFields.host_ip || matchedFields.HostIp || matchedFields.HostIP
-    || eventContext.host_ip || detection.host_ip
-  ) && !(
-    eventContext.target_ip || matchedFields.destination_ip || matchedFields.dst_ip
-    || matchedFields.DestinationIp || matchedFields.DestinationAddress
-  );
-  const eventId = detection.event_id || eventContext.event_id || null;
-  const sourceType = detection.source || eventContext.source_type || eventContext.source || null;
-  const eventTime = eventContext.event_time || detection.ts;
+  const sourceIp = detection.source_ip || null;
+  const targetIp = detection.target_ip || null;
+  const alertTime = detection.last_seen || detection.ts;
   const severity = detection.level >= 12
     ? "critical"
     : detection.level >= 8
@@ -149,6 +97,9 @@ function toAlert(detection) {
 
   return {
     id: String(detection.id),
+    occurrenceCount: Math.max(1, Number(detection.occurrence_count) || 1),
+    firstSeen: detection.first_seen || alertTime,
+    lastSeen: alertTime,
     title: detection.description,
     attackType: detection.attack_type || "Detection rule match",
     attackCategory: detection.attack_category || "other",
@@ -157,36 +108,30 @@ function toAlert(detection) {
     ruleId: detection.rule_id,
     level: detection.level,
     agentId: detection.agent_id,
-    attacker: resolvedSourceIp || "Unknown source",
-    sourceIp: resolvedSourceIp,
-    targetIpIsEndpoint,
+    attacker: sourceIp || "Unknown source",
+    sourceIp,
     targetIp,
-    hasSourceIp: Boolean(String(resolvedSourceIp || "").trim()),
-    eventId,
-    sourceType,
-    channel: eventContext.channel || matchedFields.channel || matchedFields.Channel || null,
+    hasSourceIp: Boolean(String(sourceIp || "").trim()),
     target: detection.hostname,
     hostname: detection.hostname,
     severity,
     status: detection.status,
     confidence: detection.confidence,
     mitreTechnique: detection.mitre_technique,
-    matchedFields,
-    matchedEvents,
     caseId: detection.case_id || null,
     synthetic: Boolean(detection.synthetic),
     reportedToolAttribution: detection.reportedToolAttribution || null,
-    source: `${sourceType || "Unknown"}${eventId ? ` · E${eventId}` : ""}`,
-    time: new Date(eventTime).toISOString(),
-    evidence: detection.log
+    time: new Date(alertTime).toISOString()
   };
 }
 
 export default function Alerts({ onOpenPalette }) {
+  const navigate = useNavigate();
   const [selected, setSelected] = useState(null);
   const alertDetailLoad = useRef({ id: null, pending: false, failed: false });
   const [params, setParams] = useSearchParams();
   const [savingStatus, setSavingStatus] = useState(false);
+  const [savingBulkStatus, setSavingBulkStatus] = useState(false);
   const [savingCase, setSavingCase] = useState(false);
   const [creatingCase, setCreatingCase] = useState(false);
   const [caseOptions, setCaseOptions] = useState([]);
@@ -209,8 +154,11 @@ export default function Alerts({ onOpenPalette }) {
   const [updatingError, setUpdatingError] = useState("");
   const identity = getIdentity();
   const [query, setQuery] = useState("");
+  const [agents, setAgents] = useState([]);
+  const agentFilter = params.get("agent_id") || "all";
   const severityFilter = params.get("severity") || "all";
-  const statusFilter = params.get("status") || "all";
+  const requestedStatusFilter = params.get("status");
+  const statusFilter = STATUSES.includes(requestedStatusFilter) ? requestedStatusFilter : "all";
   const requestedFromDate = params.get("fromDate") || "";
   const fromDateFilter = isValidDateFilter(requestedFromDate) ? requestedFromDate : "";
   const requestedToDate = params.get("toDate") || "";
@@ -240,8 +188,10 @@ export default function Alerts({ onOpenPalette }) {
     telemetryHealthError,
     correlationCoverage,
     correlationCoverageError,
-  } = useAlertsPageData(includeSynthetic, toAlert);
+  } = useAlertsPageData(includeSynthetic, toAlert, agentFilter === "all" ? "" : agentFilter);
   const error = statusError || loadError;
+
+  useEffect(() => { detectionAgentApi.agents().then(setAgents).catch(() => setAgents([])); }, []);
 
   useEffect(() => {
     const selectableIds = new Set(alerts.filter(alert => !alert.caseId).map(alert => alert.id));
@@ -325,10 +275,9 @@ export default function Alerts({ onOpenPalette }) {
       return undefined;
     }
     if (selected?.id === id) return undefined;
-    const group = groupDuplicateAlerts(alerts).find(item => item.events.some(event => event.id === id));
-    const linkedAlert = group?.events.find(event => event.id === id);
-    if (group && linkedAlert) {
-      setSelected(toGroupedAlert(group, linkedAlert));
+    const listedAlert = alerts.find(alert => alert.id === id);
+    if (listedAlert) {
+      setSelected(listedAlert);
       return undefined;
     }
 
@@ -377,21 +326,19 @@ export default function Alerts({ onOpenPalette }) {
           && (!fromDateFilter || alertDate >= fromDateFilter)
           && (!toDateFilter || alertDate <= toDateFilter));
       const matchesQuery = !normalizedQuery || [
-        alert.attackType, alert.attackTool, alert.title, alert.classification, alert.sourceIp, alert.targetIp, alert.sourceType,
-        alert.eventId, alert.hostname, alert.agentId, alert.evidence
+        alert.attackType, alert.attackTool, alert.title, alert.classification, alert.sourceIp, alert.targetIp,
+        alert.hostname, alert.agentId
       ].some(value => String(value || "").toLowerCase().includes(normalizedQuery));
       return matchesSeverity && matchesStatus && matchesSource && matchesDate && matchesQuery;
     });
   }, [alerts, fromDateFilter, query, severityFilter, sourceFilter, statusFilter, toDateFilter]);
 
   const shown = useMemo(
-    () => groupDuplicateAlerts(matchingAlerts)
-      .map(group => toGroupedAlert(group))
-      .filter(alert => toolingFilter === "all" || getToolingStatus(alert) === toolingFilter),
+    () => matchingAlerts.filter(alert => toolingFilter === "all" || getToolingStatus(alert) === toolingFilter),
     [matchingAlerts, toolingFilter]
   );
 
-  const ALERTS_PER_PAGE = 5;
+  const ALERTS_PER_PAGE = 100;
   const [visibleCount, setVisibleCount] = useState(ALERTS_PER_PAGE);
   useEffect(() => { setVisibleCount(ALERTS_PER_PAGE); }, [query, severityFilter, statusFilter, sourceFilter, toolingFilter, fromDateFilter, toDateFilter, includeSynthetic]);
   const pagedShown = useMemo(() => shown.slice(0, visibleCount), [shown, visibleCount]);
@@ -407,22 +354,24 @@ export default function Alerts({ onOpenPalette }) {
     }
   };
 
-  const alertGroups = useMemo(() => groupDuplicateAlerts(alerts), [alerts]);
   const toolingCounts = useMemo(() => {
     const counts = { named: 0, client: 0, behavior: 0 };
-    for (const group of alertGroups) {
-      counts[getToolingStatus(toGroupedAlert(group))] += 1;
+    for (const alert of alerts) {
+      counts[getToolingStatus(alert)] += 1;
     }
     return counts;
-  }, [alertGroups]);
+  }, [alerts]);
   const counts = useMemo(() => ({
-    open: alertGroups.filter(group => group.alert.status !== "closed").length,
-    critical: alertGroups.filter(group => group.alert.severity === "critical" && group.alert.status !== "closed").length,
-    investigating: alertGroups.filter(group => group.alert.status === "investigating").length,
-    closed: alertGroups.filter(group => group.alert.status === "closed").length,
-    unknownSource: alertGroups.filter(group => !group.alert.hasSourceIp).length,
-    identifiedSource: alertGroups.filter(group => group.alert.hasSourceIp).length
-  }), [alertGroups]);
+    unknownSource: alerts.filter(alert => !alert.hasSourceIp).length,
+    identifiedSource: alerts.filter(alert => alert.hasSourceIp).length
+  }), [alerts]);
+  const statusCounts = useMemo(() => Object.fromEntries([
+    ["all", alerts.length],
+    ...STATUSES.filter(status => status !== "all").map(status => [
+      status,
+      alerts.filter(alert => alert.status === status).length
+    ])
+  ]), [alerts]);
 
   const attackAttempts = useMemo(() => {
     const byKey = new Map();
@@ -458,11 +407,9 @@ export default function Alerts({ onOpenPalette }) {
     if (!selected) return [];
     const selectedTime = Date.parse(selected.time || "");
     if (!Number.isFinite(selectedTime)) return [];
-    const selectedGroup = alertGroups.find(group => group.events.some(item => item.id === selected.id));
-    const selectedIds = new Set(selectedGroup?.events.map(item => item.id) || [selected.id]);
     const normalize = value => String(value || "").trim().toLowerCase();
     return alerts.flatMap(candidate => {
-      if (selectedIds.has(candidate.id)) return [];
+      if (candidate.id === selected.id) return [];
       const candidateTime = Date.parse(candidate.time || "");
       const differenceMs = Math.abs(candidateTime - selectedTime);
       const minutesApart = Math.round(differenceMs / 60000);
@@ -474,7 +421,7 @@ export default function Alerts({ onOpenPalette }) {
       if (selected.ruleId != null && String(selected.ruleId) === String(candidate.ruleId)) reasons.push(`Same rule · #${candidate.ruleId}`);
       return reasons.length ? [{ ...candidate, relatedReasons: reasons, minutesApart }] : [];
     }).sort((a, b) => a.minutesApart - b.minutesApart).slice(0, 10);
-  }, [alerts, alertGroups, selected]);
+  }, [alerts, selected]);
 
   function setFilter(key, value) {
     const next = new URLSearchParams(params);
@@ -507,6 +454,37 @@ export default function Alerts({ onOpenPalette }) {
       toast("Alert status was not saved.", { severity: "error" });
     } finally {
       setSavingStatus(false);
+    }
+  }
+
+  async function updateSelectedStatuses(status) {
+    const ids = [...selectedAlertIds];
+    if (!ids.length) return;
+    setSavingBulkStatus(true);
+    setUpdatingError("");
+    try {
+      const results = await Promise.allSettled(ids.map(id => api.setAlertStatus(id, status)));
+      const updatedIds = new Set(
+        results.flatMap((result, index) => result.status === "fulfilled" ? [ids[index]] : [])
+      );
+      if (updatedIds.size) {
+        setAlerts(previous => previous.map(alert => (
+          updatedIds.has(alert.id) ? { ...alert, status } : alert
+        )));
+        setSelectedAlertIds(previous => new Set([...previous].filter(id => !updatedIds.has(id))));
+      }
+
+      const failedCount = results.length - updatedIds.size;
+      if (failedCount) {
+        const firstFailure = results.find(result => result.status === "rejected")?.reason;
+        const message = `${updatedIds.size} alert${updatedIds.size === 1 ? "" : "s"} updated; ${failedCount} could not be updated${firstFailure instanceof Error ? `: ${firstFailure.message}` : "."}`;
+        setUpdatingError(message);
+        toast(message, { severity: "error" });
+      } else {
+        toast(`${updatedIds.size} alert${updatedIds.size === 1 ? "" : "s"} marked ${status}.`, { severity: "success" });
+      }
+    } finally {
+      setSavingBulkStatus(false);
     }
   }
 
@@ -562,7 +540,7 @@ export default function Alerts({ onOpenPalette }) {
       "low"
     );
     const summary = targetAlerts.map(alert => (
-      `Alert #${alert.id} · ${alert.severity} · ${alert.title} · host ${alert.hostname || "not recorded"} · source IP ${alert.sourceIp || "not recorded"} · target IP ${alert.targetIp || "not recorded"} · event source ${alert.sourceType || "not recorded"} · event ID ${alert.eventId || "not recorded"} · rule ${alert.ruleId || "not recorded"} · ATT&CK ${alert.mitreTechnique || "not mapped"} · event ${alert.time || "time not recorded"}${alert.occurrenceCount > 1 ? ` · ${alert.occurrenceCount} grouped matches` : ""}`
+      `Alert #${alert.id} · ${alert.severity} · ${alert.title} · host ${alert.hostname || "not recorded"} · source IP ${alert.sourceIp || "not recorded"} · target IP ${alert.targetIp || "not recorded"} · rule ${alert.ruleId || "not recorded"} · ATT&CK ${alert.mitreTechnique || "not mapped"} · first seen ${alert.firstSeen || "not recorded"} · last seen ${alert.lastSeen || alert.time || "not recorded"} · ${alert.occurrenceCount} firings`
     )).join("\n").slice(0, 10000);
     setCaseDraft({
       title: targetAlerts.length === 1
@@ -673,7 +651,7 @@ export default function Alerts({ onOpenPalette }) {
   }
 
   function exportCsv() {
-    const cols = ["id", "attackType", "attackTool", "title", "classification", "attacker", "target", "targetIp", "severity", "status", "source", "time"];
+    const cols = ["id", "occurrenceCount", "firstSeen", "lastSeen", "attackType", "attackTool", "title", "classification", "attacker", "target", "targetIp", "severity", "status", "time"];
     const esc = value => `"${String(value ?? "").replace(/"/g, '""')}"`;
     const csv = [cols.join(","), ...shown.map(alert => cols.map(column => esc(alert[column])).join(","))].join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -710,13 +688,28 @@ export default function Alerts({ onOpenPalette }) {
 
       <Paper sx={{ p: { xs: 1.5, sm: 2.2 }, borderRadius: "16px", background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
         <Tabs
+          value={statusFilter}
+          onChange={(_, value) => setFilter("status", value)}
+          variant="scrollable"
+          allowScrollButtonsMobile
+          sx={{ mb: 1, borderBottom: `1px solid ${colors.panelBorder}` }}
+        >
+          {STATUSES.map(status => (
+            <Tab
+              key={status}
+              value={status}
+              label={`${status === "all" ? "All statuses" : status[0].toUpperCase() + status.slice(1)} (${statusCounts[status]})`}
+            />
+          ))}
+        </Tabs>
+        <Tabs
           value={sourceFilter}
           onChange={(_, value) => setFilter("source", value)}
           variant="scrollable"
           allowScrollButtonsMobile
           sx={{ mb: 1.5, borderBottom: `1px solid ${colors.panelBorder}` }}
         >
-          <Tab value="all" label={`All groups (${alertGroups.length})`} />
+          <Tab value="all" label={`All alerts (${alerts.length})`} />
           <Tab value="unknown" label={`Unknown source (${counts.unknownSource})`} />
           <Tab value="identified" label={`Identified source (${counts.identifiedSource})`} />
         </Tabs>
@@ -729,11 +722,20 @@ export default function Alerts({ onOpenPalette }) {
             sx={{ mb: 1.5, p: 1.2, borderRadius: "10px", bgcolor: "rgba(var(--accent-rgb),0.07)", border: `1px solid ${colors.panelBorder}` }}
           >
             <Typography sx={{ fontSize: 12, color: colors.textDim }}>
-              {selectedForCase.length}/{MAX_CASE_ALERTS} unlinked alerts selected for a new case
+              {selectedForCase.length}/{MAX_CASE_ALERTS} unlinked alerts selected
             </Typography>
-            <Stack direction="row" gap={1}>
+            <Stack direction={{ xs: "column", sm: "row" }} flexWrap="wrap" gap={1}>
+              <Button size="small" disabled={savingBulkStatus} onClick={() => updateSelectedStatuses("acknowledged")}>
+                Acknowledge
+              </Button>
+              <Button size="small" disabled={savingBulkStatus} onClick={() => updateSelectedStatuses("investigating")}>
+                Mark investigating
+              </Button>
+              <Button size="small" disabled={savingBulkStatus} onClick={() => updateSelectedStatuses("closed")}>
+                Close selected
+              </Button>
               <Button size="small" onClick={() => setSelectedAlertIds(new Set())}>Clear selection</Button>
-              <Button size="small" variant="contained" onClick={openCreateCaseDialog}>
+              <Button size="small" variant="contained" disabled={savingBulkStatus} onClick={openCreateCaseDialog}>
                 Create case from alerts
               </Button>
             </Stack>
@@ -741,11 +743,11 @@ export default function Alerts({ onOpenPalette }) {
         )}
         <Stack direction={{ xs: "column", lg: "row" }} gap={1} alignItems={{ lg: "center" }} justifyContent="space-between" sx={{ mb: 1.5 }}>
           <Stack direction="row" gap={1} flexWrap="wrap">
+            <TextField select size="small" label="Agent / host" value={agentFilter} onChange={event => setFilter("agent_id", event.target.value)} sx={{ minWidth: 185 }}>
+              <MenuItem value="all">All agents</MenuItem>{agents.map(agent => <MenuItem key={agent.agent_id} value={agent.agent_id}>{agent.hostname}</MenuItem>)}
+            </TextField>
             <TextField select size="small" label="Severity" value={severityFilter} onChange={event => setFilter("severity", event.target.value)} sx={{ minWidth: 145 }}>
               {SEVERITIES.map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value === "all" ? "All severities" : value === "critical" ? "High + critical" : value}</MenuItem>)}
-            </TextField>
-            <TextField select size="small" label="Status" value={statusFilter} onChange={event => setFilter("status", event.target.value)} sx={{ minWidth: 165 }}>
-              {STATUSES.map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value === "all" ? "All statuses" : value}</MenuItem>)}
             </TextField>
             <TextField select size="small" label="Tooling" value={toolingFilter} onChange={event => setFilter("tooling", event.target.value)} sx={{ minWidth: 175 }}>
               <MenuItem value="all">All attribution states</MenuItem>
@@ -792,7 +794,7 @@ export default function Alerts({ onOpenPalette }) {
             size="small"
             value={query}
             onChange={event => setQuery(event.target.value)}
-            placeholder="Search alert, host, IP, rule, or evidence"
+            placeholder="Search alert, host, IP, or rule"
             inputProps={{ "aria-label": "Search alerts" }}
             InputProps={{ startAdornment: <SearchIcon sx={{ color: colors.textFaint, mr: 1, fontSize: 18 }} /> }}
             sx={{ width: { xs: "100%", lg: 360 } }}
@@ -801,7 +803,7 @@ export default function Alerts({ onOpenPalette }) {
 
         <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ pb: 1.2 }}>
           <Typography sx={{ color: colors.textDim, fontSize: 12.5 }}>
-            Showing {pagedShown.length} of {shown.length} grouped attack alerts
+            Showing {pagedShown.length} of {shown.length} loaded alert records
           </Typography>
           {loading && <CircularProgress size={16} />}
         </Stack>
@@ -809,35 +811,37 @@ export default function Alerts({ onOpenPalette }) {
         {loading && alerts.length === 0
           ? <Box sx={{ py: 5, textAlign: "center" }}><CircularProgress size={24} /></Box>
           : pagedShown.length
-            ? <>
-                <Box sx={{ overflowX: "auto" }}><AlertsTable
+            ? <Box sx={{ overflowX: "auto" }}><AlertsTable
                   data={pagedShown}
                   selectedIds={selectedAlertIds}
                   onToggleSelection={toggleAlertSelection}
                   onRowClick={alert => { setSelected(alert); setParams(previous => { const next = new URLSearchParams(previous); next.set("id", alert.id); return next; }); }}
                 /></Box>
-                {canLoadMore && (
-                  <Stack direction="row" justifyContent="center" sx={{ pt: 1.5 }}>
-                    <Button
-                      variant="outlined"
-                      size="small"
-                      onClick={() => void handleLoadMore()}
-                      disabled={loadingMore}
-                      sx={{ textTransform: "none", borderColor: colors.border, color: colors.text }}
-                    >
-                      {loadingMore ? "Loading..." : "Load more"}
-                    </Button>
-                  </Stack>
-                )}
-              </>
             : <Typography sx={{ py: 5, color: colors.textFaint, fontSize: 13, textAlign: "center" }}>
-                {alerts.length ? "No alerts match these filters." : "No backend detections have been recorded yet."}
+                {alerts.length
+                  ? hasMoreBatches
+                    ? "No loaded alert records match these filters yet. Load more to continue searching."
+                    : "No alerts match these filters."
+                  : "No backend detections have been recorded yet."}
               </Typography>}
+        {canLoadMore && (
+          <Stack direction="row" justifyContent="center" sx={{ pt: 1.5 }}>
+            <Button
+              variant="outlined"
+              size="small"
+              onClick={() => void handleLoadMore()}
+              disabled={loadingMore}
+              sx={{ textTransform: "none", borderColor: colors.border, color: colors.text }}
+            >
+              {loadingMore ? "Loading..." : shown.length > visibleCount ? "Show more alerts" : "Load more alerts"}
+            </Button>
+          </Stack>
+        )}
       </Paper>
 
       <AlertDetailDrawer
         alert={selected}
-        telemetrySources={telemetryHealth?.sources || []}
+        onOpenEventManagement={alert => navigate(`/event-management?alertId=${encodeURIComponent(alert.id)}`)}
         caseOptions={caseOptions}
         history={history}
         historyError={historyError}
@@ -874,7 +878,7 @@ export default function Alerts({ onOpenPalette }) {
         <DialogContent>
           <Stack gap={1.5} sx={{ pt: 1 }}>
             <InlineAlert severity="info">
-              {caseAlerts.length} {caseAlerts.length === 1 ? "alert" : "alerts"} will be linked in the same transaction with recorded host/IP, rule, ATT&CK mapping, and event context. The source alert and its stored evidence will remain available from the case timeline. If an alert was linked elsewhere meanwhile, the case will not be created.
+              {caseAlerts.length} {caseAlerts.length === 1 ? "alert" : "alerts"} will be linked in the same transaction with their host/IP, rule, ATT&CK mapping, and firing counts. If an alert was linked elsewhere meanwhile, the case will not be created.
             </InlineAlert>
             {caseAlerts.some(alert => alert.synthetic) && (
               <InlineAlert severity="warning">

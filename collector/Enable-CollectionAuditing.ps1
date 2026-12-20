@@ -2,7 +2,7 @@
 .SYNOPSIS
     Enables Windows audit policies required for CyberCore collection detections:
     - EventID 4663 (Audit File System) for T1005 / T1025 / T1074
-    - EventID 5145 (Audit Detailed File Share) for T1039
+    - EventID 5140 (Audit File Share) and 5145 (Audit Detailed File Share) for SMB activity
     - EventID 6416 (Audit PNP Activity) for T1025
 #>
 param(
@@ -15,6 +15,7 @@ $ErrorActionPreference = "Stop"
 Write-Host "Enabling Windows audit subcategories for Collection telemetry..."
 auditpol /set /subcategory:"File System" /success:enable /failure:enable | Out-Null
 auditpol /set /subcategory:"Removable Storage" /success:enable /failure:enable | Out-Null
+auditpol /set /subcategory:"File Share" /success:enable /failure:enable | Out-Null
 auditpol /set /subcategory:"Detailed File Share" /success:enable /failure:enable | Out-Null
 auditpol /set /subcategory:"PNP Activity" /success:enable | Out-Null
 if ($EnableWindowsFilteringPlatform) {
@@ -41,4 +42,4 @@ foreach ($targetPath in $AuditPaths) {
     Write-Host "Applied File System read/write SACL on $targetPath"
 }
 
-Write-Host "Collection auditing enabled (EventIDs 4663, 5145, 6416)."
+Write-Host "Collection auditing enabled (EventIDs 4663, 5140, 5145, 6416)."

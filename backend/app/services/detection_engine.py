@@ -637,7 +637,10 @@ def _analyze_event(
     for rule in RULES:
         if not rule_repository.is_enabled(rule["id"]):
             continue
-        source_matches = rule["source"] == ev.source or (
+        source_matches = ev.source in {
+            rule["source"],
+            *rule.get("source_aliases", ()),
+        } or (
             rule["source"] == "firewall" and ev.source_type == "firewall"
         )
         if not source_matches:

@@ -20,6 +20,7 @@ from .config import (
 
 request_id_context: ContextVar[str] = ContextVar("request_id", default="-")
 trace_id_context: ContextVar[str] = ContextVar("trace_id", default="-")
+actor_sub_context: ContextVar[str] = ContextVar("actor_sub", default="unknown")
 _TRACEPARENT = re.compile(r"^[\da-fA-F]{2}-([\da-fA-F]{32})-[\da-fA-F]{16}-[\da-fA-F]{2}$")
 _SAFE_ID = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
 _SENSITIVE = re.compile(

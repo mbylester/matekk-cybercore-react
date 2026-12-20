@@ -285,7 +285,7 @@ def test_entity_timeline_returns_504_for_database_statement_timeout(
     monkeypatch.setattr(database, "search_entity_events", timeout)
     response = client.get("/api/entities/host/web-01/events")
     assert response.status_code == 504
-    assert "timed out" in response.json()["error"]
+    assert "timed out" in response.json()["error"]["message"]
 
 
 def test_entity_raw_evidence_is_capped_and_access_is_audited(entity_database):

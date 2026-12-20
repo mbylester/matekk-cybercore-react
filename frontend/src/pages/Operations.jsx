@@ -190,7 +190,7 @@ export default function Operations({ onOpenPalette }) {
                         )}
                         {alert.status === "delayed" && (
                           <Typography sx={{ fontSize: 11 }}>
-                            Sample p95 ingestion delay is {formatLatency(alert.details.ingestion_delay_p95_ms)}; warning threshold is {alert.details.delay_warning_seconds}s.
+                            Last-hour p95 ingestion delay is {formatLatency(alert.details.ingestion_delay_recent_p95_ms)}; warning threshold is {alert.details.delay_warning_seconds}s.
                           </Typography>
                         )}
                       </Alert>
@@ -245,7 +245,7 @@ export default function Operations({ onOpenPalette }) {
                             Last received: {formatAge(source.last_seen_age_seconds)}
                           </Typography>
                           <Typography sx={{ fontSize: 11.5, color: source.status === "delayed" ? colors.warn : colors.textDim }}>
-                            Ingestion p50 / p95: {formatLatency(source.ingestion_delay_p50_ms)} / {formatLatency(source.ingestion_delay_p95_ms)}
+                            Ingestion p95 (last hour): {formatLatency(source.ingestion_delay_recent_p95_ms)}; 24h p50 / p95: {formatLatency(source.ingestion_delay_p50_ms)} / {formatLatency(source.ingestion_delay_p95_ms)}
                           </Typography>
                         </Stack>
                         {source.clock_skew_events_sampled > 0 && (

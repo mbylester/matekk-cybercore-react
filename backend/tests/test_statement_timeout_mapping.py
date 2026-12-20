@@ -20,7 +20,7 @@ def _statement_timeout(*_args, **_kwargs):
 def _assert_timeout_response(response):
     assert response.status_code == 504
     assert set(response.json()) == {"error"}
-    assert "timed out" in response.json()["error"].lower()
+    assert "timed out" in response.json()["error"]["message"].lower()
 
 
 def test_host_graph_statement_timeout_maps_to_standard_504(monkeypatch):

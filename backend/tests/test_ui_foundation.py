@@ -33,7 +33,10 @@ def test_collector_and_host_graph_routes_use_persisted_data(monkeypatch):
     engine = isolated_database(monkeypatch)
     now = datetime.now(timezone.utc)
     with database.SessionLocal() as session:
-        session.add(Agent(agent_id="agent-1", hostname="test-host", last_seen=now))
+        session.add(Agent(
+            agent_id="agent-1", hostname="test-host", last_seen=now,
+            last_heartbeat_at=now,
+        ))
         session.add(IngestedEvent(
             agent_id="agent-1",
             hostname="test-host",

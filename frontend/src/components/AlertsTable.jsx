@@ -74,13 +74,13 @@ function AlertsTable({
               groupedRuleIds.length
                 ? `Rules ${groupedRuleIds.map(id => `#${id}`).join(", ")}`
                 : `${alert.groupedDetections.length} detections`,
-              `${alert.occurrenceCount} events in 5m`
+              `${alert.occurrenceCount} firings`
             ]
           : [
               i.getValue() || null,
               alert.ruleId ? `Rule #${alert.ruleId}` : null,
               alert.mitreTechnique || null,
-              alert.occurrenceCount > 1 ? `${alert.occurrenceCount} events in 5m` : null
+              alert.occurrenceCount > 1 ? `${alert.occurrenceCount} firings` : null
             ].filter(Boolean);
         return (
           <Box>
@@ -153,7 +153,7 @@ function AlertsTable({
         <Box>
           <EntityLink value={i.getValue() || "—"} />
           <Typography
-            title={i.row.original.targetIp || "Target IP not recorded in this event"}
+            title={i.row.original.targetIp || "Target IP not recorded"}
             sx={{ fontSize: 10.5, color: colors.textFaint, mt: 0.25 }}
           >
             {i.row.original.targetIp
@@ -177,10 +177,6 @@ function AlertsTable({
     col.accessor("status", {
       header: "Status",
       cell: i => <Chip size="small" label={i.getValue()} color={statusColor(i.getValue())} sx={{ fontWeight: 700, textTransform: "capitalize" }} />
-    }),
-    col.accessor("source", {
-      header: "Source / event",
-      cell: i => <Box title={`${i.row.original.sourceType || "Unknown source"}${i.row.original.eventId ? ` · Event ID ${i.row.original.eventId}` : ""}`}>{i.getValue()}</Box>
     }),
     col.accessor("time", {
       header: "Time",
@@ -208,7 +204,7 @@ function AlertsTable({
     overscan: 8
   });
 
-  const GRID = "36px 52px minmax(130px,1.8fr) minmax(100px,0.9fr) minmax(110px,1.35fr) minmax(86px,1fr) 68px 74px minmax(82px,0.9fr) 92px";
+  const GRID = "36px 52px minmax(130px,1.8fr) minmax(100px,0.9fr) minmax(110px,1.35fr) minmax(86px,1fr) 68px 74px 92px";
   const MIN_W = 830;
 
   return (

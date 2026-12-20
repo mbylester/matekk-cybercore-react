@@ -1,4 +1,4 @@
-includes:
+﻿includes:
   - fluent-bit-delivery.yaml
 
 service:
@@ -10,7 +10,7 @@ service:
   http_port: 2020
   health_check: on
   storage.metrics: on
-  storage.path: /var/lib/fluent-bit/storage
+  storage.path: ${AGENT_STORAGE_DIR}/storage
   storage.sync: normal
   storage.checksum: on
   storage.backlog.mem_limit: 20M
@@ -25,7 +25,7 @@ pipeline:
       refresh_interval: 2
       read_from_head: false
       parser: json
-      db: /var/lib/fluent-bit/zeek-dns.sqlite
+      db: ${AGENT_STORAGE_DIR}/zeek-dns.sqlite
       storage.type: filesystem
 
     - name: tail
@@ -35,7 +35,7 @@ pipeline:
       refresh_interval: 2
       read_from_head: false
       parser: json
-      db: /var/lib/fluent-bit/zeek-net.sqlite
+      db: ${AGENT_STORAGE_DIR}/zeek-net.sqlite
       storage.type: filesystem
 
     - name: tail
@@ -45,7 +45,7 @@ pipeline:
       refresh_interval: 2
       read_from_head: false
       parser: json
-      db: /var/lib/fluent-bit/suricata.sqlite
+      db: ${AGENT_STORAGE_DIR}/suricata.sqlite
       storage.type: filesystem
 
   filters:

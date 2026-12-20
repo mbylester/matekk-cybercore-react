@@ -1,4 +1,4 @@
-includes:
+﻿includes:
   - fluent-bit-delivery.yaml
 
 service:
@@ -10,7 +10,7 @@ service:
   http_port: 2020
   health_check: on
   storage.metrics: on
-  storage.path: /var/lib/fluent-bit/storage
+  storage.path: ${AGENT_STORAGE_DIR}/storage
   storage.sync: normal
   storage.checksum: on
   storage.backlog.mem_limit: 20M
@@ -24,7 +24,7 @@ pipeline:
       path_key: log_file
       refresh_interval: 2
       read_from_head: false
-      db: /var/lib/fluent-bit/auth.sqlite
+      db: ${AGENT_STORAGE_DIR}/auth.sqlite
       storage.type: filesystem
 
     - name: tail
@@ -33,13 +33,13 @@ pipeline:
       path_key: log_file
       refresh_interval: 2
       read_from_head: false
-      db: /var/lib/fluent-bit/auditd.sqlite
+      db: ${AGENT_STORAGE_DIR}/auditd.sqlite
       storage.type: filesystem
 
     - name: systemd
       tag: linux.journal
       read_from_tail: true
-      db: /var/lib/fluent-bit/journal.sqlite
+      db: ${AGENT_STORAGE_DIR}/journal.sqlite
       storage.type: filesystem
 
     - name: tail
@@ -48,7 +48,7 @@ pipeline:
       path_key: log_file
       refresh_interval: 2
       read_from_head: false
-      db: /var/lib/fluent-bit/cron.sqlite
+      db: ${AGENT_STORAGE_DIR}/cron.sqlite
       storage.type: filesystem
 
     - name: tail
@@ -57,7 +57,7 @@ pipeline:
       path_key: log_file
       refresh_interval: 2
       read_from_head: false
-      db: /var/lib/fluent-bit/syslog.sqlite
+      db: ${AGENT_STORAGE_DIR}/syslog.sqlite
       storage.type: filesystem
 
   filters:

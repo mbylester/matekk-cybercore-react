@@ -2,10 +2,8 @@
 # Run from the repository root:
 #   docker compose -f lab/vuln-web/docker-compose.yml up -d --build
 #
-# PUBLIC EXPOSURE - explicit risk acceptance recorded in chat.
-# This binds all host interfaces and depends on the Windows Firewall rule
-# "Lab Web 8088 (Kali VM)" being widened to any remote address. Stop exposure
-# immediately with lab/vuln-web/Stop-PublicExposure.ps1.
+# The host-side port is loopback-only; the container listener remains available
+# to Docker on its internal interface.
 services:
   vuln-web:
     build:
@@ -17,7 +15,7 @@ services:
     cpus: 0.5
     mem_limit: 128m
     ports:
-      - "0.0.0.0:8088:8088"
+      - "127.0.0.1:8088:8088"
     volumes:
       - ../../collector/data:/app/collector/data
     read_only: true

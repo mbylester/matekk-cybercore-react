@@ -1,4 +1,4 @@
-includes:
+﻿includes:
   - fluent-bit-windows-filters.yaml
   - fluent-bit-delivery.yaml
 
@@ -11,7 +11,7 @@ service:
   http_port: 2020
   health_check: on
   storage.metrics: on
-  storage.path: collector/storage-lab
+  storage.path: ${AGENT_STORAGE_DIR}/storage
   storage.sync: normal
   storage.checksum: on
   storage.backlog.mem_limit: 20M
@@ -23,7 +23,7 @@ pipeline:
       tag: windows.sysmon
       channels: Microsoft-Windows-Sysmon/Operational
       interval_sec: 1
-      db: sysmon-lab.sqlite
+      db: ${AGENT_STORAGE_DIR}/sysmon-lab.sqlite
       read_existing_events: false
       storage.type: filesystem
 
@@ -31,7 +31,7 @@ pipeline:
       tag: windows.security
       channels: Security
       interval_sec: 1
-      db: security-lab.sqlite
+      db: ${AGENT_STORAGE_DIR}/security-lab.sqlite
       read_existing_events: false
       storage.type: filesystem
 
@@ -39,7 +39,7 @@ pipeline:
       tag: windows.powershell
       channels: Microsoft-Windows-PowerShell/Operational
       interval_sec: 1
-      db: powershell-lab.sqlite
+      db: ${AGENT_STORAGE_DIR}/powershell-lab.sqlite
       read_existing_events: false
       storage.type: filesystem
 
@@ -47,7 +47,7 @@ pipeline:
       tag: windows.system
       channels: System
       interval_sec: 1
-      db: system-lab.sqlite
+      db: ${AGENT_STORAGE_DIR}/system-lab.sqlite
       read_existing_events: false
       storage.type: filesystem
 
@@ -55,7 +55,7 @@ pipeline:
       tag: windows.codeintegrity
       channels: Microsoft-Windows-CodeIntegrity/Operational
       interval_sec: 1
-      db: codeintegrity-lab.sqlite
+      db: ${AGENT_STORAGE_DIR}/codeintegrity-lab.sqlite
       read_existing_events: false
       storage.type: filesystem
 
@@ -63,7 +63,7 @@ pipeline:
       tag: windows.wmi
       channels: Microsoft-Windows-WMI-Activity/Operational
       interval_sec: 1
-      db: wmi-activity-lab.sqlite
+      db: ${AGENT_STORAGE_DIR}/wmi-activity-lab.sqlite
       read_existing_events: false
       storage.type: filesystem
 
@@ -71,7 +71,7 @@ pipeline:
       tag: windows.taskscheduler
       channels: Microsoft-Windows-TaskScheduler/Operational
       interval_sec: 1
-      db: taskscheduler-lab.sqlite
+      db: ${AGENT_STORAGE_DIR}/taskscheduler-lab.sqlite
       read_existing_events: false
       storage.type: filesystem
 
@@ -79,6 +79,6 @@ pipeline:
       tag: windows.defender
       channels: Microsoft-Windows-Windows Defender/Operational
       interval_sec: 1
-      db: defender-lab.sqlite
+      db: ${AGENT_STORAGE_DIR}/defender-lab.sqlite
       read_existing_events: false
       storage.type: filesystem

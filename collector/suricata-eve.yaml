@@ -1,4 +1,4 @@
-# Suricata EVE output snippet for CyberCore.
+﻿# Suricata EVE output snippet for CyberCore.
 # Merge into your active suricata.yaml, or use as reference.
 # Run Suricata from the repository root so the relative path resolves to
 # collector/data/suricata-eve.json, which Fluent Bit tails.

@@ -39,7 +39,7 @@ function Resolve-FluentBitPath {
 
 function Import-CollectorEnvironment {
     param([Parameter(Mandatory = $true)][string]$RepositoryRoot)
-    foreach ($relativePath in @('collector\.env', 'backend\.env')) {
+    foreach ($relativePath in @('collector\agent.env', 'collector\.env', 'backend\.env')) {
         $envFile = Join-Path $RepositoryRoot $relativePath
         if (-not (Test-Path -LiteralPath $envFile -PathType Leaf)) {
             continue
@@ -66,7 +66,14 @@ function Set-MatekkCollectorEnvironment {
     param([Parameter(Mandatory = $true)][string]$RepositoryRoot)
     Import-CollectorEnvironment -RepositoryRoot $RepositoryRoot
     $env:MATEKK_ROOT = $RepositoryRoot
-    $env:HOSTNAME = $env:COMPUTERNAME
+    if ([string]::IsNullOrWhiteSpace($env:AGENT_HOSTNAME)) {
+        $env:AGENT_HOSTNAME = if ([string]::IsNullOrWhiteSpace($env:HOSTNAME)) { $env:COMPUTERNAME } else { $env:HOSTNAME }
+    }
+    $env:HOSTNAME = $env:AGENT_HOSTNAME
+    if ([string]::IsNullOrWhiteSpace($env:AGENT_ID)) { $env:AGENT_ID = $env:AGENT_HOSTNAME }
+    if ([string]::IsNullOrWhiteSpace($env:AGENT_STORAGE_DIR)) {
+        $env:AGENT_STORAGE_DIR = Join-Path (Join-Path $env:ProgramData 'Matekk\Agent') "$($env:AGENT_ID)\state"
+    }
     $env:SIEM_HOST = if ([string]::IsNullOrWhiteSpace($env:SIEM_HOST)) { '127.0.0.1' } else { $env:SIEM_HOST }
     $defaultPort = if ([string]::IsNullOrWhiteSpace($env:API_PORT)) { '8000' } else { $env:API_PORT }
     $env:SIEM_PORT = if ([string]::IsNullOrWhiteSpace($env:SIEM_PORT)) { $defaultPort } else { $env:SIEM_PORT }

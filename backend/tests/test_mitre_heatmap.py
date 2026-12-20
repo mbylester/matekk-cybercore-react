@@ -70,9 +70,9 @@ def test_matrix_uses_pinned_snapshot_and_reports_real_source_categories(
         "impact",
     ]
     assert matrix["summary"]["total_techniques"] == 625
-    assert matrix["summary"]["total_rules"] == 622
+    assert matrix["summary"]["total_rules"] == 624
     assert matrix["source_rule_counts"] == {
-        "sigma": 589,
+        "sigma": 591,
         "correlation": 32,
         "threat-intel": 1,
     }
@@ -360,12 +360,11 @@ def test_statement_timeout_maps_to_structured_504(monkeypatch, mitre_test_databa
     response = client.get("/api/detection/mitre/matrix")
 
     assert response.status_code == 504
-    assert response.json() == {
-        "error": {
-            "code": "mitre_coverage_timeout",
-            "detail": "The MITRE coverage state query timed out.",
-        }
-    }
+    body = response.json()
+    assert body["error"]["code"] == "mitre_coverage_timeout"
+    assert body["error"]["message"] == "The MITRE coverage state query timed out."
+    assert body["error"]["detail"] == "The MITRE coverage state query timed out."
+    assert body["detail"] == "The MITRE coverage state query timed out."
 
 
 def test_matrix_cache_isolated_by_source_environment_and_analyst(

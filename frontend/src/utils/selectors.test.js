@@ -30,6 +30,26 @@ test("groups same host, user, rule, and synthetic type within five minutes", () 
   assert.equal(grouped[1].alert.id, "2");
 });
 
+test("sums persisted firing counts and spans aggregate first/last-seen times", () => {
+  const grouped = groupDuplicateAlerts([
+    alert(1, 1_800_000_000_000, {
+      occurrenceCount: 3,
+      firstSeen: new Date(1_800_000_000_000 - 120_000).toISOString(),
+      lastSeen: new Date(1_800_000_000_000).toISOString()
+    }),
+    alert(2, 1_800_000_030_000, {
+      occurrenceCount: 5,
+      firstSeen: new Date(1_800_000_000_000 - 60_000).toISOString(),
+      lastSeen: new Date(1_800_000_030_000).toISOString()
+    })
+  ]);
+
+  assert.equal(grouped.length, 1);
+  assert.equal(grouped[0].occurrenceCount, 8);
+  assert.equal(grouped[0].firstSeen, new Date(1_800_000_000_000 - 120_000).toISOString());
+  assert.equal(grouped[0].lastSeen, new Date(1_800_000_030_000).toISOString());
+});
+
 test("does not combine alerts across host, user, rule, or synthetic boundary", () => {
   const grouped = groupDuplicateAlerts([
     alert(1, 1_800_000_000_000),

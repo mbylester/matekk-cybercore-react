@@ -8,6 +8,30 @@ _MAX_SAMPLES = 10_000
 _WINDOW_SECONDS = 60.0
 _samples: deque[tuple[float, float]] = deque(maxlen=_MAX_SAMPLES)
 _lock = Lock()
+MIN_PROD_RULES = 1
+_enabled_rules: dict[str, list[str]] = {}
+
+
+def enabled_rules(environment: str) -> list[str]:
+    cached = _enabled_rules.get(environment)
+    if cached is not None:
+        return cached
+    try:
+        from ..rules.sigma_loader import load_all_sigma_rules
+        rules = load_all_sigma_rules()
+        cached = [
+            str(rule["id"])
+            for rule in rules
+            if not rule.get("metadata", {}).get("rollup_children")
+        ]
+    except Exception:
+        cached = []
+    _enabled_rules[environment] = cached
+    return cached
+
+
+def set_enabled_rules(environment: str, count: int) -> None:
+    _enabled_rules[environment] = [str(index) for index in range(count)]
 
 
 def record_detection(duration_seconds: float, *, synthetic: bool) -> None:

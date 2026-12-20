@@ -262,7 +262,9 @@ def _source_health(
             if _matches_source(row["event"], definition)
         ]
         ingestion_delays_ms = []
+        recent_ingestion_delays_ms = []
         clock_skew_count = 0
+        recent_cutoff = now - timedelta(hours=1)
         for row in matched:
             event_at = _event_time(row["event"].get("event_time"))
             if event_at is None:
@@ -272,11 +274,12 @@ def _source_health(
                 clock_skew_count += 1
             else:
                 ingestion_delays_ms.append(delay_ms)
+                if row["received_at"] >= recent_cutoff:
+                    recent_ingestion_delays_ms.append(delay_ms)
         latest = max(
             (row["received_at"] for row in matched),
             default=None,
         )
-        recent_cutoff = now - timedelta(hours=1)
         events_last_hour = sum(
             row["received_at"] >= recent_cutoff for row in matched
         )
@@ -314,8 +317,8 @@ def _source_health(
         ):
             status = "degraded"
         elif (
-            len(ingestion_delays_ms) >= 3
-            and (_percentile(ingestion_delays_ms, 0.95) or 0)
+            len(recent_ingestion_delays_ms) >= 3
+            and (_percentile(recent_ingestion_delays_ms, 0.95) or 0)
             > delay_warning_seconds * 1000
         ):
             status = "delayed"
@@ -338,6 +341,10 @@ def _source_health(
             "ingestion_delay_sample_count": len(ingestion_delays_ms),
             "ingestion_delay_p50_ms": _percentile(ingestion_delays_ms, 0.50),
             "ingestion_delay_p95_ms": _percentile(ingestion_delays_ms, 0.95),
+            "ingestion_delay_recent_sample_count": len(recent_ingestion_delays_ms),
+            "ingestion_delay_recent_p95_ms": _percentile(
+                recent_ingestion_delays_ms, 0.95
+            ),
             "clock_skew_events_sampled": clock_skew_count,
             "delay_warning_seconds": delay_warning_seconds,
             "required_fields": list(definition["required_fields"]),

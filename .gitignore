@@ -25,6 +25,8 @@ __pycache__/
 !**/.env.example
 !**/.env.*.example
 .env.keycloak
+/deploy/pki/*
+!/deploy/pki/README.md
 /backend/monitoring/prometheus/metrics-token.local
 .DS_Store
 # local application data
@@ -35,6 +37,7 @@ backend/cybercore.sqlite.backup-*
 
 collector/storage/
 collector/storage-lab/
+collector/agent.env
 collector/_archive/
 /storage/
 collector/data/*.jsonl

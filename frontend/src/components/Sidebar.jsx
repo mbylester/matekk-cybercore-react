@@ -3,6 +3,7 @@ import { Box, Stack, Typography, Divider } from "@mui/material";
 import DashboardIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import MapIcon from "@mui/icons-material/HubOutlined";
 import AlertIcon from "@mui/icons-material/WarningAmberOutlined";
+import EventIcon from "@mui/icons-material/EventNoteOutlined";
 import DetectionIcon from "@mui/icons-material/RadarOutlined";
 import RuleIcon from "@mui/icons-material/RuleOutlined";
 import CaseIcon from "@mui/icons-material/FolderOpenOutlined";
@@ -35,6 +36,7 @@ const NAV = [
   ]},
   { group: "Investigation", items: [
     { to: "/alerts", label: "Alerts", icon: AlertIcon },
+    { to: "/event-management", label: "Event Management", icon: EventIcon },
     { to: "/logs", label: "Logs", icon: LogsIcon },
     { to: "/attacker-detection", label: "Detection Center", icon: DetectionIcon },
     { to: "/detection-rules", label: "Detection Rules", icon: RuleIcon },

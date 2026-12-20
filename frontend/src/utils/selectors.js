@@ -101,10 +101,29 @@ export function groupDuplicateAlerts(alerts, windowSeconds = 300) {
       const ruleIds = new Set(
         events.map(alertRuleId).filter(value => value != null).map(String)
       );
+      const occurrenceCount = events.reduce(
+        (total, event) => total + Math.max(1, Number(event.occurrenceCount) || 1),
+        0
+      );
+      const firstSeen = events.reduce((earliest, event) => {
+        const value = event.firstSeen || event.time;
+        return value && (!earliest || new Date(value) < new Date(earliest))
+          ? value
+          : earliest;
+      }, null);
+      const lastSeen = events.reduce((latest, event) => {
+        const value = event.lastSeen || event.time;
+        return value && (!latest || new Date(value) > new Date(latest))
+          ? value
+          : latest;
+      }, null);
       return {
         id: group.id,
         events,
         alert: group.events[group.events.length - 1],
+        occurrenceCount,
+        firstSeen,
+        lastSeen,
         groupedAlertIds: events.map(event => String(event.id)),
         groupedDetections: [...groupedDetections.values()],
         groupedTools,

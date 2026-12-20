@@ -92,7 +92,7 @@ class SearchRequest(BaseModel):
     attack_types: Literal[
         "recon", "lateral_movement", "privilege_escalation", "exfiltration"
     ] | None = None
-    limit: int = Field(default=50, ge=1, le=1000)
+    limit: int = Field(default=50, ge=1, le=100)
     offset: int = Field(default=0, ge=0, le=10000)
 
     @field_validator("start_time", "end_time")

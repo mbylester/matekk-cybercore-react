@@ -48,6 +48,14 @@ if DETECTION_ENVIRONMENT not in DETECTION_ENVIRONMENTS:
     raise ValueError(
         "DETECTION_ENVIRONMENT must be one of: dev, test, prod"
     )
+APP_ENV = os.getenv(
+    "APP_ENV",
+    os.getenv("ENVIRONMENT", DETECTION_ENVIRONMENT),
+).strip().casefold()
+if APP_ENV not in DETECTION_ENVIRONMENTS:
+    raise ValueError("APP_ENV must be one of: dev, test, prod")
+SCHEDULER_ENABLED = _env_bool("SCHEDULER_ENABLED", False)
+ALLOW_LEGACY_AGENT_KEY = _env_bool("ALLOW_LEGACY_AGENT_KEY", APP_ENV != "prod")
 API_BIND_ADDRESS = os.getenv("API_BIND_ADDRESS", "127.0.0.1").strip()
 OIDC_ISSUER_URL = os.getenv("OIDC_ISSUER_URL", "").rstrip("/")
 OIDC_AUDIENCE = os.getenv("OIDC_AUDIENCE", "")

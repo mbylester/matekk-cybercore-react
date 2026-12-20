@@ -1,4 +1,4 @@
-includes:
+﻿includes:
   - ..\fluent-bit-windows-filters.yaml
   - ..\fluent-bit-delivery.yaml
 
@@ -11,7 +11,7 @@ service:
   http_port: 2020
   health_check: on
   storage.metrics: on
-  storage.path: ${MATEKK_ROOT}\collector\storage
+  storage.path: ${AGENT_STORAGE_DIR}/storage
   storage.sync: normal
   storage.checksum: on
   storage.backlog.mem_limit: 20M
@@ -28,7 +28,7 @@ pipeline:
       path: ${MATEKK_ROOT}\collector\data\suricata-eve.json
       refresh_interval: 2
       parser: json
-      db: ${MATEKK_ROOT}\suricata-eve.sqlite
+      db: ${AGENT_STORAGE_DIR}/suricata-eve.sqlite
       read_from_head: true
       storage.type: filesystem
       buffer_chunk_size: 64k

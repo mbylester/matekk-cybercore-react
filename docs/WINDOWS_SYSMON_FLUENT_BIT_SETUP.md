@@ -542,26 +542,28 @@ protected.
 2. Clone or copy the project so the endpoint has `collector/` and
    `Sysmon/sysmonconfig-export.xml`. Do not copy another computer's active
    Fluent Bit SQLite databases or storage queue.
-3. Review and apply the Sysmon configuration on that endpoint. Confirm its
-   Event Log channel is enabled and that the desired paths are included.
-4. Open PowerShell in the new clone and set the backend host before launching
-   Fluent Bit. Use a DNS name or private IP, without `http://` and without the
-   port:
+3. Open **Administrator PowerShell** in the new clone and set the backend host
+   before setup. Use a DNS name or private IP, without `http://` and without
+   the port:
 
    ```powershell
    $env:SIEM_HOST = 'siem-server.example.lan'
    $env:SIEM_PORT = '8000'
-   powershell -ExecutionPolicy Bypass -File '.\collector\Start-FluentBit.ps1'
+   powershell -ExecutionPolicy Bypass -File '.\collector\Setup-WindowsCollector.ps1'
    ```
 
-   Fluent Bit posts to `/api/events/fluent-bit`. When the backend is on the same
-   computer, leave `SIEM_HOST` unset; it defaults to `127.0.0.1`. Set
-   `SIEM_PORT` when the API is published on a non-default port.
-5. Enter the backend's `SIEM_KEY` at the secure prompt. Do not place the key in
+   Setup applies Sysmon and Windows audit policies, including File Share and
+   Detailed File Share auditing (Security events 5140 and 5145), then starts
+   Fluent Bit. These audit events can increase Security log volume. When the
+   backend is on the same computer, leave `SIEM_HOST` unset; it defaults to
+   `127.0.0.1`. Set `SIEM_PORT` to the port published by the backend.
+4. Enter the backend's `SIEM_KEY` at the secure prompt. Do not place the key in
    the YAML file, source control, a screenshot, or a command copied into chat.
-6. Repeat the benign probe test. The event should be collected without an
-   alert; use Fluent Bit input/output metrics and backend request logs to
-   confirm delivery. Alerts are reserved for configured detection matches.
+5. Keep the collector terminal open and confirm its output reports successful
+   delivery to the configured backend. Repeat the benign probe test. The event
+   should be collected without an alert; use Fluent Bit input/output metrics
+   and backend request logs to confirm delivery. Alerts are reserved for
+   configured detection matches.
 
 Each collector needs its own local offset databases and `collector\storage`
 directory. Keep them between restarts on the same endpoint. Do not share these

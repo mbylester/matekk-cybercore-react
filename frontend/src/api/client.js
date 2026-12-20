@@ -133,7 +133,7 @@ function mitreQuery(params = {}) {
 }
 
 export const api = {
-  overview: () => get("/overview"),
+  overview: (agentId = "") => get(`/overview${agentId ? `?agent_id=${encodeURIComponent(agentId)}` : ""}`),
   geo: () => get("/geo"),
   integrations: () => get("/integrations"),
   integrationStatus: () => get("/integrations/status"),
@@ -225,7 +225,7 @@ export const api = {
     return get(`/hosts${query ? `?${query}` : ""}`, { cache: "no-store" });
   },
   hostGraphs: (hostname, range = "24h", topN = 10) =>
-    get(`/hosts/${encodeURIComponent(hostname)}/graphs?range=${encodeURIComponent(range)}&top_n=${encodeURIComponent(topN)}`, { cache: "no-store" }),
+    get(`/hosts/${encodeURIComponent(hostname)}/graphs?range=${encodeURIComponent(range)}&top_n=${encodeURIComponent(topN)}`, { cache: "no-store", timeoutMs: 60000 }),
   entityEvents: (type, value, params = {}) => {
     const query = new URLSearchParams();
     Object.entries(params).forEach(([key, item]) => {
@@ -426,6 +426,10 @@ export const detectionAgentApi = {
     return { ...payload, httpStatus: response.status };
   },
   agents: () => get("/detection/agents"),
+  agentOverview: agentId => get(`/agents/${encodeURIComponent(agentId)}/overview`),
+  enroll: body => post("/agents/enroll", body),
+  enrollBulk: body => post("/agents/enroll/bulk", body),
+  disable: agentId => post(`/agents/${encodeURIComponent(agentId)}/disable`, {}),
   alerts: (filters = {}) => {
     const query = new URLSearchParams();
     const alertFilters = typeof filters === "boolean"

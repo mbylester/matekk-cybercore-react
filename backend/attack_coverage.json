@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-11",
+  "generated_at": "2026-12-20",
   "attack_version": "14.1",
   "domain": "enterprise-attack",
   "description": "Rule mappings from the live rule catalog. Coverage state also requires referenced tests and configured collector telemetry.",
@@ -1343,6 +1343,30 @@
     {
       "id": 5214,
       "name": "Web request contains SQL injection payload",
+      "mitre": "T1190",
+      "source": "generic log",
+      "fields": [
+        "SourceIp",
+        "HttpRequestBodyNormalized",
+        "URLNormalized",
+        "CookieNormalized"
+      ]
+    },
+    {
+      "id": 5215,
+      "name": "Web request contains XSS payload",
+      "mitre": "T1189",
+      "source": "generic log",
+      "fields": [
+        "SourceIp",
+        "HttpRequestBodyNormalized",
+        "URLNormalized",
+        "CookieNormalized"
+      ]
+    },
+    {
+      "id": 5216,
+      "name": "Web request contains command injection payload",
       "mitre": "T1190",
       "source": "generic log",
       "fields": [
@@ -2847,7 +2871,7 @@
     },
     {
       "id": 5723,
-      "name": "WMI execution via PowerShell Win32_Process or wmiprvse spawning shell",
+      "name": "WMI execution via PowerShell or wmiprvse child process",
       "mitre": "T1047",
       "source": "windows process",
       "fields": [
@@ -6799,10 +6823,10 @@
     }
   ],
   "summary": {
-    "total_rules": 622,
+    "total_rules": 624,
     "unique_techniques": 475,
     "total_techniques": 625,
-    "mapped_rules": 621,
+    "mapped_rules": 623,
     "unmapped_rules": 1,
     "invalid_mappings": [],
     "covered": 398,

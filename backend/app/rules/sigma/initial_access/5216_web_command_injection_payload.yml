@@ -1,0 +1,50 @@
+title: Web request contains command injection payload
+id: 52160000-0000-4000-8000-000000000016
+rule_id: 5216
+description: Detects common OS command injection syntax in web request bodies, URLs, and cookies, including shell metacharacters chained to system commands.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1190/
+  - https://owasp.org/www-community/attacks/Command_Injection
+falsepositives:
+  - Authorized penetration testing or rare legitimate input containing shell-like punctuation.
+tags:
+  - attack.t1190
+  - attack.initial_access
+level: high
+logsource:
+  product: generic
+  service: webserver
+  category: web_access
+detection:
+  selection_body:
+    HttpRequestBodyNormalized|re: '(?i)(?:[;&|]\s*|\|\||&&|`|\$\()\s*(?:whoami|id\b|uname\b|hostname\b|cat\s+/(?:etc|proc)|ls\b|pwd\b|dir\b|type\s+\w|ipconfig\b|ifconfig\b|net\s+user|netstat\b|nc(?:at)?\b|curl\b|wget\b|powershell\b|pwsh\b|cmd(?:\.exe)?\b|/bin/(?:ba)?sh\b|bash\b|sh\b|python\b|perl\b|php\b|ruby\b)|\b(?:cmd\.exe\s*/c|powershell(?:\.exe)?\s+-|/bin/(?:ba)?sh\s+-c)\b'
+  selection_url:
+    URLNormalized|re: '(?i)(?:[;&|]\s*|\|\||&&|`|\$\()\s*(?:whoami|id\b|uname\b|hostname\b|cat\s+/(?:etc|proc)|ls\b|pwd\b|dir\b|type\s+\w|ipconfig\b|ifconfig\b|net\s+user|netstat\b|nc(?:at)?\b|curl\b|wget\b|powershell\b|pwsh\b|cmd(?:\.exe)?\b|/bin/(?:ba)?sh\b|bash\b|sh\b|python\b|perl\b|php\b|ruby\b)|\b(?:cmd\.exe\s*/c|powershell(?:\.exe)?\s+-|/bin/(?:ba)?sh\s+-c)\b'
+  selection_cookie:
+    CookieNormalized|re: '(?i)(?:[;&|]\s*|\|\||&&|`|\$\()\s*(?:whoami|id\b|uname\b|hostname\b|cat\s+/(?:etc|proc)|ls\b|pwd\b|dir\b|type\s+\w|ipconfig\b|ifconfig\b|net\s+user|netstat\b|nc(?:at)?\b|curl\b|wget\b|powershell\b|pwsh\b|cmd(?:\.exe)?\b|/bin/(?:ba)?sh\b|bash\b|sh\b|python\b|perl\b|php\b|ruby\b)|\b(?:cmd\.exe\s*/c|powershell(?:\.exe)?\s+-|/bin/(?:ba)?sh\s+-c)\b'
+  condition: selection_body or selection_url or selection_cookie
+mitre:
+  id: T1190
+  name: Exploit Public-Facing Application
+required_fields:
+  - SourceIp
+  - HttpRequestBodyNormalized
+  - URLNormalized
+  - CookieNormalized
+severity_rationale:
+  - Shell metacharacters chained to OS commands in request input are a strong indicator of command injection attempts.
+benign_explanations:
+  - Authorized penetration testing or developer debugging with deliberate command-like input.
+tuning:
+  - Requires web access events with source_type web_server. HttpRequestBodyNormalized, URLNormalized, and CookieNormalized combine raw values with decoded variants when available.
+  - Tune the command allowlist/regex for application-specific inputs that legitimately contain shell punctuation.
+known_evasions:
+  - Payloads split across fields, delivered via non-logged headers/bodies, obfuscated commands, or uncommon command names not covered by this pattern.
+test_events:
+  positive: web.5216.positive
+  negative: web.5216.negative
+confidence_rationale: High confidence because shell separators followed by OS command tokens in web input are uncommon in normal application traffic.

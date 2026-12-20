@@ -296,9 +296,21 @@ def compile_sigma_rule(data: dict[str, Any], path: Path) -> dict[str, Any]:
     channels = {_SERVICES[item] for item in services}
     source = _CATEGORIES[category]
     platform = product
+    source_aliases = (
+        ("process",)
+        if platform == "linux" and source == "log" and "auditd" in services
+        else ()
+    )
 
     def matcher(event: Event) -> bool:
-        if event.platform != platform or event.source != source:
+        auditd_process_event = (
+            "process" in source_aliases
+            and event.source == "process"
+            and (event.channel or "").casefold() == _SERVICES["auditd"]
+        )
+        if event.platform != platform or (
+            event.source != source and not auditd_process_event
+        ):
             return False
         if platform == "windows" and (event.channel or "").casefold() not in channels:
             return False
@@ -341,6 +353,7 @@ def compile_sigma_rule(data: dict[str, Any], path: Path) -> dict[str, Any]:
         "tags": data.get("tags", []),
         "level": level,
         "source": source,
+        "source_aliases": source_aliases,
         "platform": platform,
         "desc": data["title"],
         "matcher": matcher,

@@ -81,6 +81,23 @@ def _phase5_rule_matches(rule_id, record):
     return rule["matcher"](event)
 
 
+def test_wmi_execution_detects_non_shell_child_spawned_by_wmiprvse():
+    calc_path = r"C:\Windows\Temp\det_test_calc.exe"
+    assert _phase5_rule_matches(5723, {
+        "EventID": "4688",
+        "Channel": "Security",
+        "EventData": {
+            "CreatorProcessName": r"C:\Windows\System32\wbem\WmiPrvSE.exe",
+            "NewProcessName": calc_path,
+            "CommandLine": calc_path,
+        },
+    })
+    assert not _phase5_rule_matches(
+        5723,
+        _process_event(calc_path, calc_path),
+    )
+
+
 def test_t1552_006_gpp_credential_search_matches_and_benign_search_does_not():
     assert _phase5_rule_matches(
         5157,

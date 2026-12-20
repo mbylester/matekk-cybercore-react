@@ -1,0 +1,50 @@
+﻿title: Web request contains XSS payload
+id: 52150000-0000-4000-8000-000000000015
+rule_id: 5215
+description: Detects common cross-site scripting (XSS) payloads in web request bodies, URLs, and cookies, including script tags, event handlers, and javascript URIs.
+status: experimental
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: high
+references:
+  - https://attack.mitre.org/techniques/T1189/
+  - https://owasp.org/www-community/attacks/xss/
+falsepositives:
+  - Authorized penetration testing or developer debugging that submits HTML/JavaScript-like strings.
+tags:
+  - attack.t1189
+  - attack.initial_access
+level: high
+logsource:
+  product: generic
+  service: webserver
+  category: web_access
+detection:
+  selection_body:
+    HttpRequestBodyNormalized|re: '(?i)(<\s*script\b|javascript\s*:|<\s*(?:img|svg|iframe|object|embed|body|details|video|audio|math)\b[^>]{0,200}?\b(?:onerror|onload|onclick|onmouseover|onfocus|onpageshow|onanimationstart|ontoggle)\s*=|on(?:error|load|click|mouseover|focus|pageshow|animationstart|toggle)\s*=\s*(?:["'']|javascript:|alert|prompt|confirm|fetch)|\bdocument\.(?:cookie|location|domain)\b|\bwindow\.(?:location|open)\b|<\s*/?\s*script\s*>)'
+  selection_url:
+    URLNormalized|re: '(?i)(<\s*script\b|javascript\s*:|<\s*(?:img|svg|iframe|object|embed|body|details|video|audio|math)\b[^>]{0,200}?\b(?:onerror|onload|onclick|onmouseover|onfocus|onpageshow|onanimationstart|ontoggle)\s*=|on(?:error|load|click|mouseover|focus|pageshow|animationstart|toggle)\s*=\s*(?:["'']|javascript:|alert|prompt|confirm|fetch)|\bdocument\.(?:cookie|location|domain)\b|\bwindow\.(?:location|open)\b|<\s*/?\s*script\s*>)'
+  selection_cookie:
+    CookieNormalized|re: '(?i)(<\s*script\b|javascript\s*:|<\s*(?:img|svg|iframe|object|embed|body|details|video|audio|math)\b[^>]{0,200}?\b(?:onerror|onload|onclick|onmouseover|onfocus|onpageshow|onanimationstart|ontoggle)\s*=|on(?:error|load|click|mouseover|focus|pageshow|animationstart|toggle)\s*=\s*(?:["'']|javascript:|alert|prompt|confirm|fetch)|\bdocument\.(?:cookie|location|domain)\b|\bwindow\.(?:location|open)\b|<\s*/?\s*script\s*>)'
+  condition: selection_body or selection_url or selection_cookie
+mitre:
+  id: T1189
+  name: Drive-by Compromise
+required_fields:
+  - SourceIp
+  - HttpRequestBodyNormalized
+  - URLNormalized
+  - CookieNormalized
+severity_rationale:
+  - Script tags, event-handler payloads, and javascript URIs in request input are strong indicators of reflected or stored XSS attempts.
+benign_explanations:
+  - Developers or testers intentionally submitting HTML/JavaScript payloads to a lab application.
+tuning:
+  - Requires web access events with source_type web_server. HttpRequestBodyNormalized, URLNormalized, and CookieNormalized combine raw values with decoded variants produced by repeated URL decoding, HTML entity unescaping, unicode escape decoding, and full or embedded base64/hex decoding.
+  - Tune the regex to reduce matches on legitimate rich-text fields that allow limited HTML.
+known_evasions:
+  - Payloads split across fields, delivered via non-logged headers, or using uncommon event handlers/encodings not covered by this pattern.
+test_events:
+  positive: web.5215.positive
+  negative: web.5215.negative
+confidence_rationale: High confidence because the matched strings are common XSS execution primitives rather than ordinary web traffic.

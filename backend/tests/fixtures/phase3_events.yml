@@ -8666,6 +8666,22 @@ events:
     request_body: '{"username":"admin","password":"wrong"}'
     Cookie: lab_session=normal-session-token
     Message: POST /api/login
+  web.5215.positive:
+    synthetic: true
+    source_type: web_server
+    platform: generic
+    source_ip: 198.51.100.31
+    url: /search?q=%3Csvg%20onload%3Dalert(1)%3E
+    request_body: '<svg onload="alert(1)">'
+    Message: GET /search
+  web.5215.negative:
+    synthetic: true
+    source_type: web_server
+    platform: generic
+    source_ip: 203.0.113.31
+    url: /search?q=welcome
+    request_body: '{"query":"welcome"}'
+    Message: GET /search
   phase3.3002.positive:
     synthetic: true
     timestamp: 1800000000
@@ -9131,3 +9147,19 @@ events:
       SubjectUserName: LAB\analyst
 
       '
+  web.5216.positive:
+    synthetic: true
+    source_type: web_server
+    platform: generic
+    source_ip: 198.51.100.32
+    url: /tools/ping?host=127.0.0.1
+    request_body: 'host=127.0.0.1; whoami'
+    Message: POST /tools/ping
+  web.5216.negative:
+    synthetic: true
+    source_type: web_server
+    platform: generic
+    source_ip: 203.0.113.32
+    url: /search?q=welcome
+    request_body: 'query=welcome'
+    Message: POST /search

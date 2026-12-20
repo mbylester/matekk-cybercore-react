@@ -23,7 +23,7 @@ logsource:
   category: web_access
 detection:
   scanner:
-    UserAgent|re: '(?i)(nmap|masscan|nessus|acunetix|nikto|sqlmap|zgrab|openvas|burp|spiderfoot|ffuf|gobuster|feroxbuster|dirbuster|dirb|wfuzz|nuclei|wpscan|hydra|medusa|commix|skipfish|whatweb|arachni|amass|subfinder|httpx|katana|naabu|gospider|hakrawler|dirsearch|jaeles|xsstrike|dalfox)'
+    UserAgent|re: '(?i)(nmap|masscan|nessus|acunetix|nikto|sqlmap|zgrab|openvas|burp|spiderfoot|ffuf|fuzz[\s_-]*faster|gobuster|feroxbuster|dirbuster|dirb|wfuzz|nuclei|wpscan|hydra|medusa|commix|skipfish|whatweb|arachni|amass|subfinder|httpx|katana|naabu|gospider|hakrawler|dirsearch|jaeles|xsstrike|dalfox)'
   probe:
     URL|re: '(?i)(^|/)(robots\.txt|\.git|admin|wp-login\.php|\.env|server-status|\.DS_Store|\.svn|\.hg|config\.json|phpinfo\.php)(/|$|\?)'
   condition: scanner or probe

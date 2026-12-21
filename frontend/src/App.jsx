@@ -31,6 +31,7 @@ const HostGraphs = lazy(() => import("./pages/HostGraphs.jsx"));
 const Reports = lazy(() => import("./pages/Reports.jsx"));
 const AuditLog = lazy(() => import("./pages/AuditLog.jsx"));
 const AdminUsers = lazy(() => import("./pages/AdminUsers.jsx"));
+const LanSetupTutorial = lazy(() => import("./pages/LanSetupTutorial.jsx"));
 
 export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -77,6 +78,7 @@ export default function App() {
         <Route path="/soar" element={<Soar onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/workflow-builder" element={<WorkflowBuilder onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/settings" element={<Settings onOpenPalette={() => setPaletteOpen(true)} />} />
+        <Route path="/lan-setup" element={<LanSetupTutorial onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/admin/users" element={<AdminUsers onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/operations" element={<Operations onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/collector" element={<CollectorManagement onOpenPalette={() => setPaletteOpen(true)} />} />

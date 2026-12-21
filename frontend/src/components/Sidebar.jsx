@@ -26,6 +26,7 @@ import IntegrationsIcon from "@mui/icons-material/HubOutlined";
 import ReportIcon from "@mui/icons-material/SummarizeOutlined";
 import AuditIcon from "@mui/icons-material/HistoryEduOutlined";
 import AdminIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
+import TutorialIcon from "@mui/icons-material/SchoolOutlined";
 import { colors } from "../theme.js";
 import { useAuth } from "../context/AuthContext.jsx";
 
@@ -67,6 +68,7 @@ const NAV = [
     { to: "/audit-log", label: "Audit Log", icon: AuditIcon },
     { to: "/collector", label: "Collector Management", icon: CollectorIcon },
     { to: "/integrations", label: "Integrations", icon: IntegrationsIcon },
+    { to: "/lan-setup", label: "LAN Setup Tutorial", icon: TutorialIcon },
     { to: "/admin/users", label: "Administration", icon: AdminIcon, adminOnly: true },
     { to: "/settings", label: "Settings", icon: SettingsIcon }
   ]}

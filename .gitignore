@@ -27,6 +27,7 @@ __pycache__/
 .env.keycloak
 /deploy/pki/*
 !/deploy/pki/README.md
+!/deploy/pki/siem-server.crt
 /backend/monitoring/prometheus/metrics-token.local
 .DS_Store
 # local application data

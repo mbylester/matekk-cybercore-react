@@ -30,9 +30,23 @@ $storageRoot = Join-Path $agentRoot 'state'
 New-Item -ItemType Directory -Path $storageRoot -Force | Out-Null
 $fluentBit = Resolve-FluentBitPath
 $repositoryRoot = Get-MatekkRepositoryRoot
-$configPath = Join-Path $repositoryRoot 'collector\fluent-bit.yaml'
 $scheme = if ($SiemPort -eq 443) { 'https' } else { 'http' }
 $tls = if ($SiemPort -eq 443) { 'on' } else { 'off' }
+$defaultServerCert = Join-Path $repositoryRoot 'deploy\pki\siem-server.crt'
+if ($tls -eq 'on' -and [string]::IsNullOrWhiteSpace($SiemCaCert)) {
+    if (-not (Test-Path -LiteralPath $defaultServerCert -PathType Leaf)) {
+        throw "HTTPS requires SIEM CA/server certificate, but $defaultServerCert was not found."
+    }
+    $SiemCaCert = $defaultServerCert
+}
+$installedPkiRoot = Join-Path $agentRoot 'pki'
+New-Item -ItemType Directory -Path $installedPkiRoot -Force | Out-Null
+if ($SiemCaCert) {
+    $installedServerCa = Join-Path $installedPkiRoot 'siem-server.crt'
+    Copy-Item -LiteralPath $SiemCaCert -Destination $installedServerCa -Force
+    $SiemCaCert = $installedServerCa
+}
+$configPath = Join-Path $repositoryRoot 'collector\fluent-bit.yaml'
 $envPath = Join-Path $agentRoot 'agent.env'
 $envLines = @(
     "SIEM_HOST=$SiemHost"

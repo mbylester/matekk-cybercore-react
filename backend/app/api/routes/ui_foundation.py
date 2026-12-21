@@ -141,7 +141,10 @@ class CollectorInputToggle(BaseModel):
 def collector_status():
     agents = database.get_agents()
     active_agents = [agent for agent in agents if agent["status"] == "active"]
-    disconnected_agents = [agent for agent in agents if agent["status"] != "active"]
+    disconnected_agents = [
+        agent for agent in agents
+        if agent["status"] not in ("active", "disabled")
+    ]
     state = (
         "unknown" if not agents
         else "online" if not disconnected_agents

@@ -984,6 +984,25 @@ def test_wfp_port_scan_only_alerts_for_remote_unicast_destinations(
         assert "DistinctCount=10" in alerts[0][7]
 
 
+@pytest.mark.parametrize("event_id", ["1116", "1117"])
+def test_windows_defender_malware_detection_alerts(monkeypatch, event_id):
+    count, saved = _analyze(
+        monkeypatch,
+        {
+            "EventID": event_id,
+            "Channel": "Microsoft-Windows-Windows Defender/Operational",
+            "platform": "windows",
+            "timestamp": 1_800_000_800,
+            "hostname": "Win-Bry-Vm-01",
+            "Message": "Virus:DOS/EICAR_Test_File",
+        },
+        hostname="Win-Bry-Vm-01",
+    )
+
+    assert count == 1
+    assert saved[0][3] == 6024
+
+
 def test_sigma_subset_rejects_unsupported_condition_syntax():
     definition = {
         "title": "Unsupported condition",

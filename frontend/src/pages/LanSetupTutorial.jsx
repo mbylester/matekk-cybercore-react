@@ -59,11 +59,11 @@ const steps = [
     body: (
       <>
         <Typography sx={bodySx}>
-          On the CyberCore server, identify the IPv4 address of the LAN adapter. The examples use <b>172.16.22.4</b>; replace it with the server's actual address.
+          On the CyberCore server, identify the IPv4 address of the LAN adapter. The examples use <b>172.16.22.10</b>; replace it with the server's actual address.
         </Typography>
         <CodeBlock value={"ipconfig"} />
         <Typography sx={bodySx}>From the new device, test TCP access to secure edge HTTPS:</Typography>
-        <CodeBlock value={"Test-NetConnection 172.16.22.4 -Port 443"} />
+        <CodeBlock value={"Test-NetConnection 172.16.22.10 -Port 443"} />
         <Alert severity="info" sx={{ mt: 2 }}>TCP must succeed before troubleshooting certificates or agent credentials. Check routing, VLANs, Windows/Linux firewalls, and the secure-edge listener.</Alert>
       </>
     )
@@ -74,7 +74,7 @@ const steps = [
     body: (
       <>
         <Typography sx={bodySx}>
-          The HTTPS certificate SAN must match the IP or DNS name used to open CyberCore. For IP access, it should include <code>IP:172.16.22.4</code>.
+          The HTTPS certificate SAN must match the IP or DNS name used to open CyberCore. For IP access, it should include <code>IP:172.16.22.10</code>.
         </Typography>
         <Alert severity="warning" sx={{ mt: 2 }}>
           Do not disable TLS verification permanently. The server certificate trust file and the per-agent mTLS client certificate/key are separate credentials.
@@ -91,7 +91,7 @@ const steps = [
     title: "Open CyberCore and sign in",
     body: (
       <>
-        <Typography sx={bodySx}>Open <code>https://172.16.22.4/</code> from the new device.</Typography>
+        <Typography sx={bodySx}>Open <code>https://172.16.22.10/</code> from the new device.</Typography>
         <Alert severity="info" sx={{ mt: 2 }}>If using DNS instead of an IP, use that name consistently for the browser URL, Keycloak issuer, API configuration, and certificate SAN.</Alert>
         <Typography sx={bodySx}>Sign in with the configured Keycloak account and confirm the Dashboard, Collector status, and live stream load without persistent 401/429 errors.</Typography>
         <Alert severity="warning" sx={{ mt: 2 }}>A browser warning should remain only if the private certificate is not trusted or the URL/IP is not covered by the certificate SAN.</Alert>
@@ -124,7 +124,7 @@ const steps = [
         <CodeBlock value={[
           ".\\collector\\Install-Agent-Windows.ps1",
           "  -EnrollmentResponsePath C:\\path\\to\\agent-enrollment.json",
-          "  -SiemHost 172.16.22.4",
+          "  -SiemHost 172.16.22.10",
           "  -SiemPort 443",
           "  -SiemCaCert C:\\path\\to\\siem-server.crt",
           "  -SiemClientCert C:\\path\\to\\agent.crt",

@@ -117,10 +117,12 @@ const steps = [
   },
   {
     label: "Collector",
-    title: "Install Fluent Bit on Windows",
+    title: "Install Fluent Bit on Windows or Linux",
     body: (
       <>
-        <Typography sx={bodySx}>Copy the repository/collector package and required enrollment/PKI files to the endpoint, then open elevated PowerShell in the repository.</Typography>
+        <Typography sx={bodySx}>Copy the repository/collector package and required enrollment/PKI files to the endpoint. Choose the setup for the endpoint operating system.</Typography>
+        <Typography sx={{ ...bodySx, fontWeight: 600 }}>Windows</Typography>
+        <Typography sx={bodySx}>Open elevated PowerShell in the repository, then run:</Typography>
         <CodeBlock value={[
           ".\\collector\\Install-Agent-Windows.ps1",
           "  -EnrollmentResponsePath C:\\path\\to\\agent-enrollment.json",
@@ -138,6 +140,40 @@ const steps = [
           "SIEM_CLIENT_CERT=<path>\\agent.crt",
           "SIEM_CLIENT_KEY=<path>\\agent.key"
         ].join("\n")} />
+        <Alert severity="info" sx={{ mt: 2 }}>
+          Linux endpoints use the separate Linux installer described in the next step.
+        </Alert>
+      </>
+    )
+  },
+  {
+    label: "Linux collector",
+    title: "Install the collector on Linux",
+    body: (
+      <>
+        <Typography sx={bodySx}>
+          Copy the repository checkout, enrollment JSON, and the server/agent mTLS files to the Linux endpoint. Python 3 and Fluent Bit must already be installed and <code>fluent-bit</code> must be available in <code>PATH</code>.
+        </Typography>
+        <CodeBlock label="Verify prerequisites" value={"python3 --version\nfluent-bit --version"} />
+        <Typography sx={bodySx}>
+          Optionally enable Linux audit telemetry before starting the collector. The setup script supports Debian-derived systems with <code>apt-get</code> and installs/configures <code>auditd</code>.
+        </Typography>
+        <CodeBlock value={"sudo ./collector/setup-auditd.sh"} />
+        <Typography sx={bodySx}>
+          Install the enrolled collector and heartbeat as systemd services. Port 443 enables HTTPS and certificate verification; arguments 4–6 are optional but required for mTLS.
+        </Typography>
+        <CodeBlock value={[
+          "sudo ./collector/Install-Agent-Linux.sh \\",
+          "  ./enrollment.json \\",
+          "  172.16.22.10 \\",
+          "  443 \\",
+          "  ./siem-server.crt \\",
+          "  ./agent.crt \\",
+          "  ./agent.key"
+        ].join("\n")} />
+        <Alert severity="warning" sx={{ mt: 2 }}>
+          Keep the enrollment JSON and private agent key readable only by authorized administrators. The Linux installer protects <code>/etc/matekk-agent/agent.env</code> with mode <code>0600</code>.
+        </Alert>
       </>
     )
   },
@@ -146,14 +182,76 @@ const steps = [
     title: "Verify the collector is delivering",
     body: (
       <>
-        <Typography sx={bodySx}>Start/restart the Windows service and check it:</Typography>
+        <Typography sx={bodySx}>For Windows, restart/check the managed service:</Typography>
         <CodeBlock value={"Restart-Service MatekkFluentBit\nGet-Service MatekkFluentBit"} />
+        <Typography sx={bodySx}>For Linux, check both systemd services:</Typography>
+        <CodeBlock value={"sudo ./collector/Start-Agent-Linux.sh status"} />
         <Typography sx={bodySx}>
           Open <b>Collector Management</b> on the central system and confirm the endpoint appears active. Server logs should show HTTP 200 for <code>/api/events/fluent-bit</code>.
         </Typography>
         <Alert severity="success" sx={{ mt: 2 }}>
           HTTP 200 confirms TLS and credentials are working. Use 401/403 logs to distinguish agent-key, hostname/header, or mTLS failures.
         </Alert>
+      </>
+    )
+  },
+  {
+    label: "Failed logins",
+    title: "Validate Windows and Linux failed-login alerts",
+    body: (
+      <>
+        <Typography sx={bodySx}>
+          Run controlled authentication failures from an authorized attacker PC. Alert conditions require collector delivery, matching source-address fields, and repeated events within the configured window.
+        </Typography>
+        <Alert severity="warning" sx={{ mt: 2 }}>
+          Only test accounts and systems you are authorized to access. Use disposable passwords and stop immediately if the target has lockout controls or affects production access.
+        </Alert>
+
+        <Typography sx={{ ...bodySx, fontWeight: 600 }}>Windows SMB / NTLM</Typography>
+        <Typography sx={bodySx}>
+          Send five or more failed SMB attempts to the Windows target from the attacker. Keep all attempts within five minutes.
+        </Typography>
+        <CodeBlock value={[
+          "netexec smb 172.16.20.4 -u Bryan -p 'Invalid-Password-1'",
+          "netexec smb 172.16.20.4 -u Bryan -p 'Invalid-Password-2'",
+          "netexec smb 172.16.20.4 -u Bryan -p 'Invalid-Password-3'",
+          "netexec smb 172.16.20.4 -u Bryan -p 'Invalid-Password-4'",
+          "netexec smb 172.16.20.4 -u Bryan -p 'Invalid-Password-5'"
+        ].join("\n")} />
+        <Typography sx={bodySx}>
+          On the Windows target, verify five type-3 <code>4625</code> events and a later type-3 <code>4624</code> event after a valid login:
+        </Typography>
+        <CodeBlock value={[
+          "Get-WinEvent -FilterHashtable @{LogName='Security';Id=4624,4625} -MaxEvents 100 |",
+          "  Format-Table TimeCreated,Id,Message -Wrap"
+        ].join("\n")} />
+        <CodeBlock label="Valid login" value={"netexec smb 172.16.20.4 -u Bryan -p '<valid-password>'"} />
+        <Typography sx={bodySx}>
+          Rule <code>1201</code> correlates at least five <code>4625</code> failures by source IP, username, and logon type within 300 seconds, then needs a matching <code>4624</code> success.
+        </Typography>
+
+        <Typography sx={{ ...bodySx, fontWeight: 600 }}>Linux SSH</Typography>
+        <Typography sx={bodySx}>
+          From the attacker, send at least five failed SSH password attempts within 60 seconds:
+        </Typography>
+        <CodeBlock value={[
+          "for i in {1..5}; do",
+          "  ssh -o PreferredAuthentications=password -o PubkeyAuthentication=no \\",
+          "    bryan@<linux-target-ip>",
+          "  sleep 1",
+          "done"
+        ].join("\n")} />
+        <Typography sx={bodySx}>
+          On the Linux target, confirm the authentication log received the failures:
+        </Typography>
+        <CodeBlock value={"sudo grep 'Failed password' /var/log/auth.log | tail -n 20"} />
+        <Typography sx={bodySx}>
+          Rule <code>1100</code> groups five matching SSH failures from the same source within 60 seconds. The Linux collector must be running and <code>/var/log/auth.log</code> must be included in the Linux Fluent Bit input.
+        </Typography>
+        <CodeBlock value={[
+          "sudo ./collector/Start-Agent-Linux.sh status",
+          "sudo journalctl -u matekk-agent.service -u matekk-agent-heartbeat.service --no-pager -n 50"
+        ].join("\n")} />
       </>
     )
   },

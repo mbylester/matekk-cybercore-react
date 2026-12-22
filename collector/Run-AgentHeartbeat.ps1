@@ -50,6 +50,39 @@ function Get-AgentClientCertificate {
     if ([string]::IsNullOrWhiteSpace($certPath) -or [string]::IsNullOrWhiteSpace($keyPath)) { return $null }
     if (-not (Test-Path -LiteralPath $certPath -PathType Leaf) -or -not (Test-Path -LiteralPath $keyPath -PathType Leaf)) { return $null }
 
+    # Prefer a PFX because Schannel consumes X509Certificate2 private keys directly.
+    $openssl = Get-Command openssl.exe -ErrorAction SilentlyContinue
+    if (-not $openssl) {
+        foreach ($candidate in @(
+            (Join-Path $env:ProgramFiles 'Git\usr\bin\openssl.exe'),
+            (Join-Path ${env:ProgramFiles(x86)} 'Git\usr\bin\openssl.exe'),
+            'C:\Program Files\OpenSSL-Win64\bin\openssl.exe'
+        )) {
+            if ($candidate -and (Test-Path -LiteralPath $candidate -PathType Leaf)) { $openssl = $candidate; break }
+        }
+    }
+    if ($openssl) {
+        $opensslExe = if ($openssl -is [string]) { $openssl } else { $openssl.Source }
+        $pfx = Join-Path ([IO.Path]::GetTempPath()) ("matekk-agent-{0}.pfx" -f [guid]::NewGuid().ToString('N'))
+        try {
+            & $opensslExe pkcs12 -export -inkey $keyPath -in $certPath -out $pfx -passout 'pass:' 2>$null
+            if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $pfx -PathType Leaf)) {
+                $flags = [Security.Cryptography.X509Certificates.X509KeyStorageFlags]::MachineKeySet -bor `
+                    [Security.Cryptography.X509Certificates.X509KeyStorageFlags]::Exportable
+                $cert = New-Object Security.Cryptography.X509Certificates.X509Certificate2($pfx, '', $flags)
+                if ($cert.HasPrivateKey) {
+                    $script:CertLoadMethod = 'OPENSSL_PFX_SCHANNEL'
+                    Remove-Item -LiteralPath $pfx -Force -ErrorAction SilentlyContinue
+                    return $cert
+                }
+            }
+        } catch {
+            $script:CertLoadMethod = "OPENSSL_PFX_FAILED:$($_.Exception.Message)"
+        } finally {
+            Remove-Item -LiteralPath $pfx -Force -ErrorAction SilentlyContinue
+        }
+    }
+
     # Preferred: load the PEM key into the AES CSP directly (.NET Framework, no external tools).
     try {
         $pem = (Get-Content -LiteralPath $keyPath -Raw) -replace '-----BEGIN [^-]+-----', '' -replace '-----END [^-]+-----', ''
@@ -164,7 +197,7 @@ if ($caCert -and $protocol -eq 'https') {
 }
 
 if ($Diagnose) {
-    Write-Host 'HEARTBEAT_VERSION=2026-12-22-PKCS8-MODERN-TLS-FIX'
+    Write-Host 'HEARTBEAT_VERSION=2026-12-22-PFX-SCHANNEL-FIX'
     Write-Host "TLS_CLIENT_PROTOCOL=$([Net.ServicePointManager]::SecurityProtocol)"
     Write-Host "URL=$url"
     Write-Host "COLLECTOR_HOST=$collectorHost"

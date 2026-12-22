@@ -10,6 +10,8 @@ foreach ($line in Get-Content -LiteralPath $envPath) {
         [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2], 'Process')
     }
 }
+$protocolType = [Enum]::Parse([Net.SecurityProtocolType], 'Tls12')
+[Net.ServicePointManager]::SecurityProtocol = $protocolType
 if ([string]::IsNullOrWhiteSpace($env:AGENT_KEY) -or [string]::IsNullOrWhiteSpace($env:SIEM_HOST)) { exit 2 }
 $protocol = if ($env:SIEM_SCHEME) { $env:SIEM_SCHEME } elseif ($env:SIEM_PORT -eq '443') { 'https' } else { 'http' }
 $url = "${protocol}://$($env:SIEM_HOST):$($env:SIEM_PORT)/api/agents/heartbeat"
@@ -159,7 +161,8 @@ if ($caCert -and $protocol -eq 'https') {
 }
 
 if ($Diagnose) {
-    Write-Host 'HEARTBEAT_VERSION=2026-12-22-PKCS8-FIX'
+    Write-Host 'HEARTBEAT_VERSION=2026-12-22-PKCS8-TLS12-FIX'
+    Write-Host "TLS_CLIENT_PROTOCOL=$([Net.ServicePointManager]::SecurityProtocol)"
     Write-Host "URL=$url"
     Write-Host "COLLECTOR_HOST=$collectorHost"
     Write-Host "CA_CERT_EXISTS=$(if ($env:SIEM_CA_CERT) { Test-Path -LiteralPath $env:SIEM_CA_CERT -PathType Leaf } else { $false })"

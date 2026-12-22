@@ -156,6 +156,122 @@ const steps = [
         </Alert>
       </>
     )
+  },
+  {
+    label: "Juice target",
+    title: "Run OWASP Juice Shop as the member web target",
+    body: (
+      <>
+        <Typography sx={bodySx}>
+          The vulnerable Juice Shop target runs on the member PC. Run the logging proxy and keep it on an isolated/trusted lab VLAN or VPN; do not publish it directly to the internet.
+        </Typography>
+        <CodeBlock value={"docker compose -f lab\\juice-shop\\docker-compose.yml up -d --build"} />
+        <Typography sx={bodySx}>
+          The repository compose file uses a loopback-only proxy binding. For authorized LAN access, change the <code>juice-proxy</code> port in <code>lab/juice-shop/docker-compose.yml</code> from:
+        </Typography>
+        <CodeBlock value={'ports:\n  - "127.0.0.1:3002:3002"'} />
+        <Typography sx={bodySx}>to a LAN-restricted binding:</Typography>
+        <CodeBlock value={'ports:\n  - "0.0.0.0:3002:3002"'} />
+        <Alert severity="warning" sx={{ mt: 2 }}>
+          <code>0.0.0.0</code> makes the port available on host interfaces; Docker and Windows Firewall/router ACLs must still restrict who can reach TCP 3002.
+        </Alert>
+        <Typography sx={bodySx}>
+          Find the member PC LAN IP with <code>ipconfig</code>, test TCP 3002, then open <code>http://&lt;member-PC-IP&gt;:3002</code> from an authorized attacker PC.
+        </Typography>
+        <CodeBlock value={"Test-NetConnection <member-PC-IP> -Port 3002"} />
+      </>
+    )
+  },
+  {
+    label: "Juice firewall",
+    title: "Restrict access to authorized lab networks",
+    body: (
+      <>
+        <Typography sx={bodySx}>
+          Apply a Windows Firewall rule on the member PC for the lab attacker subnet. Replace the example CIDR and port as needed.
+        </Typography>
+        <CodeBlock value={[
+          "New-NetFirewallRule `",
+          '  -DisplayName "Authorized Juice Shop 3002" `',
+          "  -Direction Inbound `",
+          "  -Protocol TCP `",
+          "  -LocalPort 3002 `",
+          "  -RemoteAddress 172.16.22.0/24 `",
+          "  -Action Allow"
+        ].join("\n")} />
+        <Alert severity="error" sx={{ mt: 2 }}>
+          The rule is only a host control. VLAN/router ACLs should also prevent unauthorized devices from reaching the vulnerable target.
+        </Alert>
+      </>
+    )
+  },
+  {
+    label: "Juice logs",
+    title: "Verify the logging proxy creates web JSONL",
+    body: (
+      <>
+        <Typography sx={bodySx}>
+          The Juice logging proxy should remain the browser-facing entry point. It sends the upstream application traffic to Juice Shop and writes JSON request records to <code>collector/data/web-access-juice.jsonl</code> through the Compose bind mount.
+        </Typography>
+        <CodeBlock value={"Get-Content .\\collector\\data\\web-access-juice.jsonl -Tail 10"} />
+        <Typography sx={bodySx}>
+          Generate traffic by browsing or attacking Juice Shop, then confirm records contain <code>source_type=web_server</code>, the member hostname, remote address, URL, HTTP method/status, and user agent.
+        </Typography>
+        <Alert severity="info" sx={{ mt: 2 }}>
+          The backend does not need Docker port 3002 forwarded to secure-edge 443. Those ports have different purposes: 3002 is user/attacker access, while 443 delivers collector telemetry to CyberCore.
+        </Alert>
+      </>
+    )
+  },
+  {
+    label: "Log collector",
+    title: "Tail Juice logs with the member agent",
+    body: (
+      <>
+        <Typography sx={bodySx}>
+          The member PC's enrolled Fluent Bit already uses a managed Windows tail input for <code>collector\data\web-access-*.jsonl</code>, which includes <code>web-access-juice.jsonl</code>.
+        </Typography>
+        <CodeBlock value={[
+          "SIEM_HOST=<CyberCore LAN IP or DNS>",
+          "SIEM_PORT=443",
+          "SIEM_TLS=on",
+          "SIEM_TLS_VERIFY=on",
+          "SIEM_CA_CERT=<server certificate or trusted CA>",
+          "SIEM_CLIENT_CERT=<member unique agent.crt>",
+          "SIEM_CLIENT_KEY=<member unique agent.key>",
+          "AGENT_KEY=<member enrollment key>",
+          "AGENT_ID=<member agent ID>",
+          "AGENT_HOSTNAME=<member unique hostname>"
+        ].join("\n")} />
+        <Alert severity="warning" sx={{ mt: 2 }}>
+          This setup requires Docker, the logging proxy, JSONL volume, and Fluent Bit to be on a host that Fluent Bit can read. If Docker runs on another PC, do not assume another collector can see the bind-mounted file; ship/shared-mount the log or collect it from that Docker host.
+        </Alert>
+      </>
+    )
+  },
+  {
+    label: "Juice verify",
+    title: "Verify user access and central telemetry",
+    body: (
+      <>
+        <Typography sx={bodySx}>Restart/check the member collector and verify its status:</Typography>
+        <CodeBlock value={"Restart-Service MatekkFluentBit\nGet-Service MatekkFluentBit"} />
+        <Typography sx={bodySx}>
+          Check the central server/Collector Management and confirm:
+        </Typography>
+        <CodeBlock value={[
+          "1. Authorized attacker PC can open http://<member-PC-IP>:3002",
+          "2. web-access-juice.jsonl receives requests",
+          "3. Fluent Bit tails web-access-*.jsonl",
+          "4. /api/events/fluent-bit returns HTTP 200",
+          "5. Collector Management shows the unique member agent",
+          "6. Web logs normalize with source_type=web_server"
+        ].join("\n")} />
+        <Alert severity="success" sx={{ mt: 2 }}>
+          3002 and 443 are independent paths: 3002 is vulnerable-app access; 443 is encrypted/mTLS collector delivery.
+        </Alert>
+      </>
+    )
   }
 ];
 

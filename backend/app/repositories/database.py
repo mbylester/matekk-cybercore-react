@@ -1659,6 +1659,7 @@ def touch_agent(agent_id: str, hostname: str) -> None:
             if refresh:
                 agent.hostname = hostname
                 agent.last_seen = now
+                agent.last_event_at = now
             else:
                 if not hasattr(agent, "last_event_at"):
                     return
@@ -1687,7 +1688,13 @@ def authenticate_agent_token(token: str, remote_ip: str | None = None) -> dict[s
         return {"agent_id": agent.agent_id, "hostname": agent.hostname, "per_agent": True}
 
 
-def heartbeat_agent(agent_id: str, remote_ip: str | None, os_name: str | None, version: str | None) -> bool:
+def heartbeat_agent(
+    agent_id: str,
+    remote_ip: str | None,
+    os_name: str | None,
+    version: str | None,
+    collector_host: str | None = None,
+) -> bool:
     now = datetime.now(timezone.utc)
     with SessionLocal() as session:
         agent = session.get(Agent, agent_id)
@@ -1700,6 +1707,8 @@ def heartbeat_agent(agent_id: str, remote_ip: str | None, os_name: str | None, v
             agent.os = os_name[:128]
         if version:
             agent.version = version[:64]
+        if collector_host:
+            agent.collector_host = collector_host[:256]
         session.commit()
         return True
 
@@ -3406,8 +3415,19 @@ def get_agents() -> list[dict]:
             heartbeat = agent.last_heartbeat_at
             if heartbeat is not None and heartbeat.tzinfo is None:
                 heartbeat = heartbeat.replace(tzinfo=timezone.utc)
-            never_connected = heartbeat is None and agent.last_event_at is None and bool(agent.token_hash)
+            last_event = agent.last_event_at
+            if last_event is not None and last_event.tzinfo is None:
+                last_event = last_event.replace(tzinfo=timezone.utc)
+            last_seen = agent.last_seen
+            if last_seen is not None and last_seen.tzinfo is None:
+                last_seen = last_seen.replace(tzinfo=timezone.utc)
+            recent_activity = any(
+                timestamp is not None and (now - timestamp).total_seconds() <= 90
+                for timestamp in (heartbeat, last_event, last_seen)
+            )
+            never_connected = heartbeat is None and last_event is None and last_seen is None and bool(agent.token_hash)
             online = heartbeat is not None and (now - heartbeat).total_seconds() <= 90
+            online = online or recent_activity
             if agent.disabled or agent.status == "disabled":
                 runtime_status = "disabled"
             elif online:
@@ -3426,6 +3446,7 @@ def get_agents() -> list[dict]:
                     "last_ip": agent.last_ip,
                     "os": agent.os,
                     "version": agent.version,
+                    "collector_host": agent.collector_host,
                     "last_heartbeat_at": agent.last_heartbeat_at,
                     "last_event_at": agent.last_event_at,
                     "owner_user_id": agent.owner_user_id,

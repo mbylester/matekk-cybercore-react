@@ -96,7 +96,7 @@ _CATEGORIES = {
     "email": "log",
     "firewall": "firewall",
 }
-_VALUE_OPERATORS = {"equals", "contains", "startswith", "endswith", "re"}
+_VALUE_OPERATORS = {"equals", "contains", "startswith", "endswith", "re", "cidr"}
 _CONDITION_TOKEN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|[()]")
 _TIMEFRAME = re.compile(r"^([1-9][0-9]*)([smhd])$")
 

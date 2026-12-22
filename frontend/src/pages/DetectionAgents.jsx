@@ -30,6 +30,16 @@ function downloadEnrollment(agent) {
   URL.revokeObjectURL(url);
 }
 
+async function downloadPkiBundle(agent) {
+  const blob = await detectionAgentApi.pkiBundle(agent);
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${agent.agent_id}-pki.zip`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 export default function DetectionAgents({ onOpenPalette, activeTab = "agents", onTabChange }) {
   const [agents, setAgents] = useState([]);
   const [alerts, setAlerts] = useState([]);
@@ -114,7 +124,10 @@ export default function DetectionAgents({ onOpenPalette, activeTab = "agents", o
                       <Box><Typography sx={{ fontSize: 12.5, fontWeight: 700 }}>{agent.hostname}</Typography><Typography sx={{ fontSize: 10.5, color: colors.textFaint }}>{agent.agent_id} · Owner: {agent.owner_user_id || "Unassigned"}</Typography></Box>
                       <Typography sx={{ fontSize: 11.5, color: colors.textDim }}>{agent.last_ip || "—"}</Typography>
                       <Typography sx={{ fontSize: 11.5, color: colors.textDim }}>{agent.os || "Unknown"}</Typography>
-                      <Typography sx={{ fontSize: 11.5, color: colors.textDim }}>{agent.version || "Unknown"}</Typography>
+                      <Box>
+                        <Typography sx={{ fontSize: 11.5, color: colors.textDim }}>{agent.collector_host || "Unknown"}</Typography>
+                        <Typography sx={{ fontSize: 10, color: colors.textFaint }}>{agent.version || "Unknown version"}</Typography>
+                      </Box>
                       <Typography sx={{ fontSize: 11, color: colors.textFaint }}>{formatTime(agent.last_event_at)}</Typography>
                       <Typography sx={{ fontSize: 11, color: colors.textFaint }}>{formatTime(agent.last_heartbeat_at)}</Typography>
                       <Stack direction="row" gap={0.5} alignItems="center"><Chip size="small" label={agent.status} color={agent.status === "active" ? "success" : "default"} />{agent.status !== "disabled" && <Button size="small" color="error" onClick={async event => { event.stopPropagation(); await detectionAgentApi.disable(agent.agent_id); await load(false); }}>Disable</Button>}</Stack>
@@ -170,7 +183,27 @@ export default function DetectionAgents({ onOpenPalette, activeTab = "agents", o
         <DialogContent>
           {enrollment ? <Stack gap={1.5} sx={{ pt: 1 }}><Alert severity="warning">Download each enrollment file now. Each contains a one-time key and is shown only once.</Alert>{enrollment.agents.map(agent => <Stack key={agent.agent_id} direction={{ xs: "column", sm: "row" }} gap={1} alignItems={{ sm: "center" }} sx={{ p: 1, border: `1px solid ${colors.panelBorder}`, borderRadius: 1 }}><Box sx={{ flex: 1 }}><Typography sx={{ fontSize: 12, fontWeight: 700 }}>{agent.hostname}</Typography><Typography sx={{ fontSize: 10, color: colors.textFaint }}>{agent.agent_id}</Typography><Typography sx={{ fontSize: 10, color: colors.textDim, overflowWrap: "anywhere" }}>{agent.enrollment_key}</Typography></Box><Button size="small" onClick={() => downloadEnrollment(agent)}>Download enrollment JSON</Button></Stack>)}<Button onClick={() => navigator.clipboard.writeText(JSON.stringify(enrollment.agents, null, 2))}>Copy all configs</Button><Typography variant="caption">On each VM, use only its matching JSON file and installer. See collector/AGENT_INSTALL.md.</Typography></Stack> : <Stack gap={2} sx={{ pt: 1 }}><TextField autoFocus label="Hostname prefix" value={newHostname} onChange={event => setNewHostname(event.target.value)} required helperText="Hosts are named with a numeric suffix, such as workstation-01." /><TextField label="Number of agents" type="number" value={enrollmentCount} onChange={event => setEnrollmentCount(Math.max(1, Math.min(50, Number(event.target.value) || 1)))} inputProps={{ min: 1, max: 50 }} /><TextField label="Owner user ID (optional)" value={owner} onChange={event => setOwner(event.target.value)} helperText="Assign these VMs to an operator." /></Stack>}
         </DialogContent>
-        <DialogActions><Button onClick={() => setAddOpen(false)}>{enrollment ? "Done" : "Cancel"}</Button>{!enrollment && <Button disabled={!newHostname.trim() || busy} variant="contained" onClick={async () => { setBusy(true); setError(""); try { setEnrollment(await detectionAgentApi.enrollBulk({ hostname_prefix: newHostname.trim(), count: enrollmentCount, owner_user_id: owner.trim() || null })); await load(false); } catch (err) { setError(err.message || "Enrollment failed"); } finally { setBusy(false); } }}>Create {enrollmentCount} agent{enrollmentCount === 1 ? "" : "s"}</Button>}</DialogActions>
+        <DialogActions>
+          {enrollment && <Button
+            disabled={busy}
+            variant="outlined"
+            onClick={async () => {
+              setBusy(true);
+              setError("");
+              try {
+                for (const agent of enrollment.agents) await downloadPkiBundle(agent);
+              } catch (err) {
+                setError(err.message || "PKI bundle download failed.");
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Download all PKI ZIPs
+          </Button>}
+          <Button onClick={() => setAddOpen(false)}>{enrollment ? "Done" : "Cancel"}</Button>
+          {!enrollment && <Button disabled={!newHostname.trim() || busy} variant="contained" onClick={async () => { setBusy(true); setError(""); try { setEnrollment(await detectionAgentApi.enrollBulk({ hostname_prefix: newHostname.trim(), count: enrollmentCount, owner_user_id: owner.trim() || null })); await load(false); } catch (err) { setError(err.message || "Enrollment failed"); } finally { setBusy(false); } }}>Create {enrollmentCount} agent{enrollmentCount === 1 ? "" : "s"}</Button>}
+        </DialogActions>
       </Dialog>
       <Dialog open={Boolean(selectedAgent)} onClose={() => setSelectedAgent(null)} fullWidth maxWidth="md">
         <DialogTitle>{selectedAgent?.hostname || "Agent details"}</DialogTitle>
@@ -181,6 +214,7 @@ export default function DetectionAgents({ onOpenPalette, activeTab = "agents", o
             <Box>
               <Typography>Owner: {selectedAgent.owner_user_id || "Unassigned"}</Typography>
               <Typography>Status: {agentOverview.health.status} · IP: {selectedAgent.last_ip || "Unknown"} · OS/version: {selectedAgent.os || "Unknown"} / {selectedAgent.version || "Unknown"}</Typography>
+              <Typography>Collector: {selectedAgent.collector_host || "Unknown (not reported yet)"}</Typography>
               <Typography>Last heartbeat: {formatTime(agentOverview.health.last_heartbeat_at)} · Last event: {formatTime(agentOverview.health.last_event_at)}</Typography>
               <Typography sx={{ fontSize: 11, color: colors.textFaint }}>Agent ID: {selectedAgent.agent_id}</Typography>
             </Box>

@@ -1,6 +1,7 @@
 """Normalized event fields, command variants, and Sigma value matching."""
 import base64
 import binascii
+import ipaddress
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -114,11 +115,18 @@ def _matches_value(actual: Any, expected: Any, operator: str, path: Path) -> boo
             raise SigmaRuleError(
                 f"{path}: nested values are not supported for {operator}"
             )
+        pattern = None
+        network = None
         if operator == "re":
             try:
                 pattern = re.compile(str(expected_item), re.IGNORECASE)
             except re.error as exc:
                 raise SigmaRuleError(f"{path}: invalid regular expression: {exc}") from exc
+        elif operator == "cidr":
+            try:
+                network = ipaddress.ip_network(str(expected_item), strict=False)
+            except ValueError as exc:
+                raise SigmaRuleError(f"{path}: invalid CIDR value {expected_item!r}: {exc}") from exc
         for actual_item in actual_values:
             if actual_item is None:
                 continue
@@ -132,6 +140,11 @@ def _matches_value(actual: Any, expected: Any, operator: str, path: Path) -> boo
                 matched = actual_text.casefold().startswith(expected_text.casefold())
             elif operator == "endswith":
                 matched = actual_text.casefold().endswith(expected_text.casefold())
+            elif operator == "cidr":
+                try:
+                    matched = ipaddress.ip_address(actual_text.strip()) in network
+                except ValueError:
+                    matched = False
             else:
                 matched = bool(pattern.search(actual_text))
             if matched:

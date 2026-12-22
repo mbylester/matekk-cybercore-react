@@ -410,16 +410,20 @@ def _correlate_sigma_rule(
     idempotency_token: str,
 ) -> int:
     aggregation = rule["aggregation"]
-    field = aggregation["field"]
-    value = event_field_value(ev, field)
-    if value in (None, ""):
-        return 0
+    group_fields = aggregation.get("group_by") or [aggregation["field"]]
+    group_values: list[tuple[str, str]] = []
+    for field in group_fields:
+        value = event_field_value(ev, field)
+        if value in (None, ""):
+            return 0
+        group_values.append((field, str(value)))
     required_fields = rule["metadata"]["required_fields"]
     if any(event_field_value(ev, required) in (None, "") for required in required_fields):
         return 0
 
     synthetic = bool(getattr(ev, "synthetic", False))
-    key = (rule["id"], batch.hostname.casefold(), str(value).casefold(), synthetic)
+    group_identity = tuple((name, value.casefold()) for name, value in group_values)
+    key = (rule["id"], batch.hostname.casefold(), group_identity, synthetic)
     timestamp = float(ev.ts)
     tuning = rule_repository.tuning_for(rule["id"])
     window = int(tuning.get("window_seconds", aggregation["window"]))
@@ -456,10 +460,18 @@ def _correlate_sigma_rule(
     if not result.triggered:
         return 0
 
-    evidence = (
-        f"{rule['evidence_builder'](ev)}; CorrelationField={field}; "
-        f"CorrelationValue={value}; Count={len(result.entries)}"
-    )
+    if len(group_values) == 1:
+        field, value = group_values[0]
+        evidence = (
+            f"{rule['evidence_builder'](ev)}; CorrelationField={field}; "
+            f"CorrelationValue={value}; Count={len(result.entries)}"
+        )
+    else:
+        group_desc = ",".join(f"{name}={value}" for name, value in group_values)
+        evidence = (
+            f"{rule['evidence_builder'](ev)}; CorrelationGroup={group_desc}; "
+            f"Count={len(result.entries)}"
+        )
     if distinct_field:
         distinct_values = sorted(
             {item["distinct"] for _, item in result.entries}

@@ -1,7 +1,9 @@
+from starlette.requests import Request
+
 from fastapi.testclient import TestClient
 
 from app.core import security
-from app.core.rate_limit import AuthRateLimiter, auth_rate_limiter
+from app.core.rate_limit import AuthRateLimiter, auth_rate_limiter, client_identity
 from app.main import app
 
 
@@ -44,6 +46,22 @@ def test_limiter_window_expiry_and_success_reset():
     assert limiter.record_failure("a") == 0
 
 
+def test_client_identity_uses_forwarded_ip_only_from_trusted_proxy(monkeypatch):
+    monkeypatch.setenv("TRUSTED_PROXY_CIDRS", "172.21.0.0/16")
+    trusted = Request({
+        "type": "http",
+        "headers": [(b"x-forwarded-for", b"192.0.2.10")],
+        "client": ("172.21.0.5", 1234),
+    })
+    untrusted = Request({
+        "type": "http",
+        "headers": [(b"x-forwarded-for", b"192.0.2.10")],
+        "client": ("198.51.100.20", 1234),
+    })
+    assert client_identity(trusted) == "192.0.2.10"
+    assert client_identity(untrusted) == "198.51.100.20"
+
+
 def test_api_returns_429_after_repeated_invalid_api_keys(monkeypatch):
     monkeypatch.setattr(security, "API_KEY", "correct-test-key")
     auth_rate_limiter.reset()
@@ -62,5 +80,19 @@ def test_api_returns_429_after_repeated_invalid_api_keys(monkeypatch):
         assert locked.status_code == 429
         assert int(locked.headers["Retry-After"]) >= 1
         assert client.get("/health").status_code == 200  # health stays reachable
+    finally:
+        auth_rate_limiter.reset()
+
+
+def test_missing_credentials_do_not_trigger_auth_lockout(monkeypatch):
+    monkeypatch.setattr(security, "API_KEY", "correct-test-key")
+    auth_rate_limiter.reset()
+    client = TestClient(app)
+    try:
+        responses = [
+            client.get("/api/v1/detection/rules/state").status_code
+            for _ in range(auth_rate_limiter.max_failures + 2)
+        ]
+        assert responses == [401] * (auth_rate_limiter.max_failures + 2)
     finally:
         auth_rate_limiter.reset()

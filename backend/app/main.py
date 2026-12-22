@@ -250,8 +250,7 @@ async def apply_request_agent_scope(request: Request, call_next):
         claims = oidc._dev_claims()
     scope_token = None
     if claims:
-        roles = token_roles(claims)
-        agent_ids = None if "admin" in roles else database.get_agent_ids_for_owner(str(claims.get("sub") or ""))
+        agent_ids = database.get_agent_ids_for_owner(str(claims.get("sub") or ""))
         scope_token = database.set_agent_scope(agent_ids)
     try:
         return await call_next(request)
@@ -322,6 +321,14 @@ async def auth_rate_limit(request: Request, call_next):
         )
     response = await call_next(request)
     if response.status_code == 401:
+        credential_present = any((
+            request.headers.get("authorization", "").strip(),
+            request.headers.get("x-api-key", "").strip(),
+            request.headers.get("x-agent-key", "").strip(),
+            request.headers.get("x-event-read-key", "").strip(),
+        ))
+        if not credential_present:
+            return response
         logger.warning(
             "Authentication denied sub=%s path=%s",
             actor_sub_context.get(),

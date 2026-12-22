@@ -17,6 +17,13 @@ class AbuseIPDBConnector(Connector):
     endpoint = "https://api.abuseipdb.com/api/v2"
 
     @staticmethod
+    def _rate_limit_message(response: httpx.Response) -> str:
+        retry_after = response.headers.get("Retry-After")
+        if retry_after:
+            return f"AbuseIPDB rate limit reached; retry after {retry_after}"
+        return "AbuseIPDB rate limit reached; retry later"
+
+    @staticmethod
     def _public_ip(value: str) -> str:
         try:
             parsed = ipaddress.ip_address(value.strip())
@@ -35,6 +42,8 @@ class AbuseIPDBConnector(Connector):
                 response = await client.get(f"{self.endpoint}/blacklist",
                     params={"confidenceMinimum": 100, "limit": 1},
                     headers={"Key": key, "Accept": "application/json"})
+            if response.status_code == 429:
+                raise ValueError(self._rate_limit_message(response))
             if response.status_code != 200:
                 raise ValueError(f"AbuseIPDB connection check failed (HTTP {response.status_code})")
             return {"ok": True, "message": "AbuseIPDB credential accepted"}
@@ -56,6 +65,8 @@ class AbuseIPDBConnector(Connector):
             raise ValueError("AbuseIPDB lookup timed out") from exc
         except httpx.RequestError as exc:
             raise ValueError("AbuseIPDB lookup could not reach the service") from exc
+        if response.status_code == 429:
+            raise ValueError(self._rate_limit_message(response))
         if response.status_code != 200:
             raise ValueError(f"AbuseIPDB lookup failed (HTTP {response.status_code})")
         try:

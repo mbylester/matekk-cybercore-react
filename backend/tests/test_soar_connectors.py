@@ -1,9 +1,11 @@
 import asyncio
 
+import httpx
 import pytest
 from cryptography.fernet import Fernet
 
 from app.connectors.abuseipdb import AbuseIPDBConnector
+from app.connectors import abuseipdb
 from app.connectors import cloudflare_firewall
 from app.connectors.cloudflare_firewall import CloudflareFirewallConnector
 from app.services import connectors
@@ -40,6 +42,27 @@ def test_abuseipdb_refuses_private_and_documentation_ips_before_network():
     for address in ("10.0.0.4", "127.0.0.1", "198.51.100.7"):
         with pytest.raises(ValueError, match="not sent"):
             asyncio.run(connector.execute("lookup_ip", {"ip": address}, {}, {"api_key": "not-real"}))
+
+
+def test_abuseipdb_rate_limit_includes_retry_guidance(monkeypatch):
+    class Response:
+        status_code = 429
+        headers = httpx.Headers({"Retry-After": "60"})
+
+    class Client:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def get(self, *_args, **_kwargs):
+            return Response()
+
+    monkeypatch.setattr(abuseipdb.httpx, "AsyncClient", lambda **_kwargs: Client())
+    with pytest.raises(ValueError, match="retry after 60"):
+        asyncio.run(AbuseIPDBConnector().execute(
+            "lookup_ip", {"ip": "8.8.8.8"}, {}, {"api_key": "not-real"}))
 
 
 def test_cloudflare_firewall_refuses_non_public_targets_before_network():

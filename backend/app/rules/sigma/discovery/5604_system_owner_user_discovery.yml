@@ -38,6 +38,8 @@ required_fields:
   - EventID
   - Image
   - CommandLine
+  - SourceIp
+  - DestinationIp
 severity_rationale:
   - Attackers enumerate active sessions before credential harvesting or lateral movement.
 benign_explanations:

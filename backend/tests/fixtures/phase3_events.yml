@@ -1617,6 +1617,8 @@ events:
     EventData:
       Image: C:\Windows\System32\quser.exe
       CommandLine: quser.exe /server:192.0.2.15
+      SourceIp: 192.0.2.10
+      DestinationIp: 192.0.2.15
     Message: Sanitized synthetic Windows event for rule fixture.
   phase3.5604.whoami_positive:
     synthetic: true
@@ -1626,6 +1628,8 @@ events:
     EventData:
       Image: C:\Windows\System32\whoami.exe
       CommandLine: whoami.exe /all
+      SourceIp: 192.0.2.10
+      DestinationIp: 192.0.2.10
     Message: Sanitized synthetic Windows event for rule fixture.
   phase3.5604.negative:
     synthetic: true
@@ -4567,7 +4571,7 @@ events:
     EventID: '3'
     EventData:
       Image: C:\Python311\python.exe
-      DestinationIp: 127.0.0.1
+      DestinationIp: 172.16.22.4
     Message: Sanitized synthetic Windows event for rule fixture.
   phase3.5772.positive:
     synthetic: true

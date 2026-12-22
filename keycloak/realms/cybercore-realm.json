@@ -83,6 +83,7 @@
       "redirectUris": [
         "https://172.20.202.137/*",
         "https://172.16.22.3/*",
+        "https://172.16.22.4/*",
         "http://localhost:5173/*",
         "http://127.0.0.1:5173/*",
         "http://localhost:5174/*",
@@ -91,6 +92,7 @@
       "webOrigins": [
         "https://172.20.202.137",
         "https://172.16.22.3",
+        "https://172.16.22.4",
         "http://localhost:5173",
         "http://127.0.0.1:5173",
         "http://localhost:5174",

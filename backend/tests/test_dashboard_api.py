@@ -96,6 +96,27 @@ def test_agent_owner_queries_are_limited_to_owned_agents(supabase_test_database,
     assert [agent["agent_id"] for agent in response.json()] == ["owned-agent"]
 
 
+def test_admin_queries_are_still_limited_by_owner_user(supabase_test_database, monkeypatch):
+    with database.SessionLocal() as session:
+        session.add_all([
+            Agent(agent_id="owned-agent", hostname="owned-host", owner_user_id="owner-1"),
+            Agent(agent_id="other-agent", hostname="other-host", owner_user_id="owner-2"),
+        ])
+        session.commit()
+    monkeypatch.setattr(oidc, "_demo_auth_enabled", lambda: False)
+    monkeypatch.setattr(oidc, "verify_access_token", lambda _token: {
+        "sub": "owner-1", "realm_access": {"roles": ["admin"]}
+    })
+    monkeypatch.setattr("app.main.verify_access_token", lambda _token: {
+        "sub": "owner-1", "realm_access": {"roles": ["admin"]}
+    })
+
+    response = client.get("/api/detection/agents", headers={"Authorization": "Bearer admin-token"})
+
+    assert response.status_code == 200
+    assert [agent["agent_id"] for agent in response.json()] == ["owned-agent"]
+
+
 def allow_suppression_admin(monkeypatch):
     def require_analyst(credentials):
         if credentials is None or credentials.credentials != "admin-test-token":

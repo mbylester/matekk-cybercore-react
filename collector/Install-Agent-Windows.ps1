@@ -70,17 +70,16 @@ if ($LASTEXITCODE -ne 0) { throw 'Could not restrict permissions on the agent cr
 
 $serviceName = 'MatekkFluentBit'
 $binaryPath = '"{0}" -c "{1}"' -f $fluentBit, $configPath
+$serviceRegistryPath = "HKLM:\SYSTEM\CurrentControlSet\Services\$serviceName"
 if (Get-Service -Name $serviceName -ErrorAction SilentlyContinue) {
     Stop-Service -Name $serviceName -Force -ErrorAction SilentlyContinue
     Set-Service -Name $serviceName -StartupType Automatic
-    & sc.exe config $serviceName "binPath= $binaryPath" | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Could not update the Fluent Bit service command.' }
+    Set-ItemProperty -LiteralPath $serviceRegistryPath -Name ImagePath -Value $binaryPath -Force
 } else {
     New-Service -Name $serviceName -DisplayName 'MATEKK CyberCore Agent' `
         -Description 'Collects local telemetry and securely delivers it to the central MATEKK server.' `
         -BinaryPathName $binaryPath -StartupType Automatic | Out-Null
 }
-$serviceRegistryPath = "HKLM:\SYSTEM\CurrentControlSet\Services\$serviceName"
 $serviceEnvironment = @(
     "SIEM_HOST=$SiemHost", "SIEM_PORT=$SiemPort", "SIEM_SCHEME=$scheme", "SIEM_TLS=$tls", "SIEM_TLS_VERIFY=on",
     "SIEM_CA_CERT=$SiemCaCert", "SIEM_CLIENT_CERT=$SiemClientCert", "SIEM_CLIENT_KEY=$SiemClientKey",

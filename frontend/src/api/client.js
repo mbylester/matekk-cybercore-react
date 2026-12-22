@@ -429,6 +429,15 @@ export const detectionAgentApi = {
   agentOverview: agentId => get(`/agents/${encodeURIComponent(agentId)}/overview`),
   enroll: body => post("/agents/enroll", body),
   enrollBulk: body => post("/agents/enroll/bulk", body),
+  pkiBundle: async agent => {
+    const response = await authorizedFetch(`/agents/${encodeURIComponent(agent.agent_id)}/pki-bundle`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enrollment_key: agent.enrollment_key })
+    });
+    if (!response.ok) throw await apiErrorFromResponse(response, "POST", `/agents/${encodeURIComponent(agent.agent_id)}/pki-bundle`);
+    return response.blob();
+  },
   disable: agentId => post(`/agents/${encodeURIComponent(agentId)}/disable`, {}),
   alerts: (filters = {}) => {
     const query = new URLSearchParams();

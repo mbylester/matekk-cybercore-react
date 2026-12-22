@@ -381,6 +381,8 @@ services:
       DETECTION_ENVIRONMENT: "${DETECTION_ENVIRONMENT:-prod}"
       DEMO_AUTH: "${DEMO_AUTH:-false}"
       ALLOW_LEGACY_AGENT_KEY: "${ALLOW_LEGACY_AGENT_KEY:-false}"
+      TRUSTED_PROXY_CIDRS: "${TRUSTED_PROXY_CIDRS:-172.16.0.0/12}"
+      AGENT_PKI_ROOT: "/var/lib/matekk/pki"
       API_BIND_ADDRESS: "${API_BIND_ADDRESS:-127.0.0.1}"
       DATABASE_URL: "postgresql+psycopg://${APP_DB_USER:-cybercore_app}:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in the repository-root .env}@pgbouncer:5432/cybercore"
       REDIS_URL: "redis://cybercore:${REDIS_PASSWORD:?Set REDIS_PASSWORD in the repository-root .env}@redis:6379/0"
@@ -400,12 +402,12 @@ services:
       METRICS_TOKEN: "${METRICS_TOKEN:?Set METRICS_TOKEN in the repository-root .env}"
       MATEKK_TELEMETRY_PROFILE: "${MATEKK_TELEMETRY_PROFILE:-windows}"
       TELEMETRY_PROFILE_ROOT: /collector
-      COLLECTOR_PROFILE: "${COLLECTOR_PROFILE:-linux}"
+      COLLECTOR_PROFILE: "${COLLECTOR_PROFILE:-windows}"
       COLLECTOR_CONFIG_PATH: "${COLLECTOR_CONFIG_PATH:-/collector/fluent-bit-linux-docker.yaml}"
       COLLECTOR_MANAGED_INPUTS_PATH: "${COLLECTOR_MANAGED_INPUTS_PATH:-/collector/managed-linux/fluent-bit-managed-linux.yaml}"
       COLLECTOR_INPUTS_STATE_PATH: "${COLLECTOR_INPUTS_STATE_PATH:-/collector/managed-linux/collector-inputs-linux.json}"
-      COLLECTOR_METRICS_URL: "${COLLECTOR_METRICS_URL:-http://fluent-bit-linux:2020/api/v1/metrics}"
-      COLLECTOR_RELOAD_URL: "${COLLECTOR_RELOAD_URL:-http://fluent-bit-linux:2020/api/v2/reload}"
+      COLLECTOR_METRICS_URL: "${COLLECTOR_METRICS_URL:-http://host.docker.internal:2020/api/v1/metrics}"
+      COLLECTOR_RELOAD_URL: "${COLLECTOR_RELOAD_URL:-http://host.docker.internal:2020/api/v2/reload}"
     ports: ["${API_BIND_ADDRESS:-127.0.0.1}:${API_PORT:-8000}:8000"]
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=2).read()\""]
@@ -420,6 +422,8 @@ services:
       - validation-private
     volumes:
       - reportdata:/var/lib/cybercore/generated-reports
+      - "${MATEKK_PKI_ROOT:?Set MATEKK_PKI_ROOT to the central Matekk-PKI directory}:/var/lib/matekk/pki"
+      - ./deploy/pki/siem-server.crt:/var/lib/matekk/pki/siem-server.crt:ro
       - ./collector/telemetry-to-technique.yml:/collector/telemetry-to-technique.yml:ro
       - ./collector/fluent-bit.yaml:/collector/fluent-bit.yaml:ro
       - ./collector/fluent-bit-managed-windows.yaml:/collector/fluent-bit-managed-windows.yaml:ro

@@ -65,18 +65,20 @@ def test_agent_heartbeat_updates_registered_inventory(monkeypatch):
     monkeypatch.setattr(
         routes.database,
         "heartbeat_agent",
-        lambda agent_id, ip, os_name, version: observations.append((agent_id, ip, os_name, version)) or True,
+        lambda agent_id, ip, os_name, version, collector_host=None: observations.append(
+            (agent_id, ip, os_name, version, collector_host)
+        ) or True,
     )
 
     response = client.post(
         "/api/agents/heartbeat",
         headers={"X-Agent-Key": "agent-secret"},
-        json={"os": "Windows 11", "version": "3.2.1"},
+        json={"os": "Windows 11", "version": "3.2.1", "collector_host": "collector.local:8001"},
     )
 
     assert response.status_code == 200
     assert response.json() == {"agent_id": "registered-agent", "status": "active"}
-    assert observations == [("registered-agent", "testclient", "Windows 11", "3.2.1")]
+    assert observations == [("registered-agent", "testclient", "Windows 11", "3.2.1", "collector.local:8001")]
 
 
 def test_bulk_agent_enrollment_uses_requested_count(monkeypatch):

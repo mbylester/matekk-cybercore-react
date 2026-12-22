@@ -27,11 +27,14 @@ detection:
       - \pwsh.exe
       - \curl.exe
   filter_local:
-    DestinationIp|startswith:
-      - '127.'
-      - '10.'
-      - '192.168.'
-      - '::1'
+    DestinationIp|cidr:
+      - '127.0.0.0/8'
+      - '10.0.0.0/8'
+      - '172.16.0.0/12'
+      - '192.168.0.0/16'
+      - '169.254.0.0/16'
+      - '::1/128'
+      - 'fe80::/10'
   condition: selection and not filter_local
 mitre:
   id: T1041

@@ -45,6 +45,7 @@ class Agent(Base):
     last_ip: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     os: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
     version: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    collector_host: Mapped[Optional[str]] = mapped_column(String(256), nullable=True)
     enrolled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"))
     disabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     alerts: Mapped[list["DetectionAlert"]] = relationship(back_populates="agent")

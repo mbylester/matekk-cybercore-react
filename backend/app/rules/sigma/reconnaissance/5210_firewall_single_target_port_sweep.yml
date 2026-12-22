@@ -1,17 +1,17 @@
 title: Firewall source scans multiple destination ports on one host
 id: 52100000-0000-4000-8000-000000000010
 rule_id: 5210
-description: Detects one inbound TCP source connecting to four or more distinct destination ports within five minutes. Only blocked or verdict-less connections are counted; gateway/DNS sources, ICMP, and UDP traffic are excluded.
+description: Detects one inbound TCP source connecting to ten or more distinct destination ports on the same destination host within five minutes. Only blocked or unknown-verdict connections are counted. Gateway and loopback sources and non-TCP traffic are excluded.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '3'
+rule_version: '4'
 confidence: medium
 references:
-  - https://attack.mitre.org/techniques/T1595/001/
+  - https://attack.mitre.org/techniques/T1595/
 falsepositives:
-  - Approved vulnerability scans, service discovery, and endpoint health checks.
+  - Approved vulnerability scans, service discovery, monitoring, and endpoint health checks.
 tags:
-  - attack.t1595.001
+  - attack.t1595
   - attack.reconnaissance
 level: medium
 logsource:
@@ -20,22 +20,31 @@ logsource:
   category: network_connection
 detection:
   selection:
+    SourceIp|re: '.+'
     DestinationIp|re: '.+'
     DestinationPort|re: '.+'
     Direction: RECEIVE
-    FirewallActionClass|re: '^(blocked|unknown)$'
+    FirewallActionClass:
+      - blocked
+      - unknown
     Protocol|re: '^(?:6|TCP)$'
-  remote_source:
-    SourceIp|re: '^(?!192\.168\.254\.254$)(?!127\.)(?!::1$).+'
-  condition: selection and remote_source
+  filter_local:
+    SourceIp|cidr:
+      - '172.20.200.1/32'
+      - '192.168.1.1/32'
+      - '127.0.0.0/8'
+      - '::1/128'
+  condition: selection and not filter_local
 correlation:
-  field: SourceIp
+  group_by:
+    - SourceIp
+    - DestinationIp
   distinct_field: DestinationPort
-  count: 4
+  count: 10
   timeframe: 5m
 mitre:
-  id: T1595.001
-  name: Scanning IP Blocks
+  id: T1595
+  name: Active Scanning
 required_fields:
   - SourceIp
   - DestinationIp
@@ -44,15 +53,20 @@ required_fields:
   - FirewallActionClass
   - Protocol
 severity_rationale:
-  - A source probing many distinct ports is consistent with network service scanning but does not establish intent.
+  - A source probing many distinct ports on one host is consistent with port scanning but does not establish intent.
 benign_explanations:
   - Approved network discovery, vulnerability scans, service monitoring, and endpoint health checks.
 tuning:
-  - Tune the distinct destination-port threshold and five-minute window to the network baseline and authorized scanner inventory; the default threshold is four ports.
-  - Requires normalized inbound TCP firewall events with a non-loopback source IP, blocked or unknown firewall action, destination IP, and destination port.
-  - Excludes the local gateway/DNS address (192.168.254.254) and non-TCP protocols so NAT/DNS replies, ICMP echo, and UDP/SSDP traffic do not satisfy the port-spread correlation.
+  - Tune the ten-port threshold and five-minute window to the network baseline.
+  - Exclude authorized scanners using the scanner inventory.
+  - Requires normalized firewall events with all fields listed in required_fields.
+  - The local gateway (172.20.200.1) and DNS server (192.168.1.1) are excluded to reduce NAT and DNS reply noise.
 known_evasions:
   - Scans distributed across source addresses or stretched beyond the time window may not reach the threshold.
+  - Horizontal scans across many hosts are not detected, because counting is per destination host.
+  - Allowed connections, including those to open ports, do not count toward the threshold.
+  - Scans from the excluded gateway, or NATed behind it, are not detected.
+  - UDP scans and other non-TCP probes are not detected.
 test_events:
   positive: recon.5210.positive
   negative: recon.5210.negative

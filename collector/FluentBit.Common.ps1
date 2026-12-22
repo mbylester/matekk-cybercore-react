@@ -80,6 +80,10 @@ function Set-MatekkCollectorEnvironment {
     if ($env:SIEM_PORT -notmatch '^[0-9]{1,5}$' -or [int]$env:SIEM_PORT -lt 1 -or [int]$env:SIEM_PORT -gt 65535) {
         throw 'SIEM_PORT must be a valid TCP port between 1 and 65535.'
     }
+    $https = [int]$env:SIEM_PORT -eq 443
+    $env:SIEM_SCHEME = if ([string]::IsNullOrWhiteSpace($env:SIEM_SCHEME)) { if ($https) { 'https' } else { 'http' } } else { $env:SIEM_SCHEME }
+    $env:SIEM_TLS = if ([string]::IsNullOrWhiteSpace($env:SIEM_TLS)) { if ($https) { 'on' } else { 'off' } } else { $env:SIEM_TLS }
+    $env:SIEM_TLS_VERIFY = if ([string]::IsNullOrWhiteSpace($env:SIEM_TLS_VERIFY)) { if ($https) { 'on' } else { 'off' } } else { $env:SIEM_TLS_VERIFY }
 }
 
 function Invoke-NativeCommand {

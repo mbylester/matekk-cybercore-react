@@ -1,10 +1,10 @@
 title: Inbound firewall source scans multiple destination IP addresses
 id: 52090000-0000-4000-8000-000000000009
 rule_id: 5209
-description: Detects one remote source connecting to nine or more distinct destination IP addresses within five minutes. Only blocked or verdict-less inbound connections are counted.
+description: Detects one remote source connecting to nine or more distinct destination IP addresses within five minutes. Only blocked or unknown-verdict inbound connections are counted. Gateway, DNS and loopback sources and multicast or broadcast destinations are excluded.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: medium
 references:
   - https://attack.mitre.org/techniques/T1595/001/
@@ -20,13 +20,25 @@ logsource:
   category: network_connection
 detection:
   selection:
+    SourceIp|re: '.+'
     DestinationIp|re: '.+'
-    DestinationPort|re: '.+'
     Direction: RECEIVE
-    FirewallActionClass|re: '^(blocked|unknown)$'
-  remote_source:
-    SourceIp|re: '^(?!127\.)(?!::1$).+'
-  condition: selection and remote_source
+    FirewallActionClass:
+      - blocked
+      - unknown
+  filter_local:
+    SourceIp|cidr:
+      - '172.20.200.1/32'
+      - '192.168.1.1/32'
+      - '127.0.0.0/8'
+      - '::1/128'
+  filter_group_traffic:
+    DestinationIp|cidr:
+      - '224.0.0.0/4'
+      - '255.255.255.255/32'
+      - '172.20.203.255/32'
+      - 'ff00::/8'
+  condition: selection and not filter_local and not filter_group_traffic
 correlation:
   field: SourceIp
   distinct_field: DestinationIp
@@ -38,7 +50,6 @@ mitre:
 required_fields:
   - SourceIp
   - DestinationIp
-  - DestinationPort
   - Direction
   - FirewallActionClass
 severity_rationale:
@@ -46,10 +57,13 @@ severity_rationale:
 benign_explanations:
   - Approved network discovery, vulnerability scans, service monitoring, and load balancer health checks.
 tuning:
-  - Tune the distinct destination threshold and five-minute window to the network baseline and authorized scanner inventory.
-  - Requires normalized firewall events with source_type firewall, inbound Direction=RECEIVE, blocked or unknown firewall action, and source/destination IP and destination port fields.
+  - Tune the nine-destination threshold and five-minute window to the network baseline and authorized scanner inventory.
+  - Requires normalized inbound firewall events with all fields listed in required_fields.
+  - Update the gateway, DNS and subnet broadcast addresses to match the monitored network.
 known_evasions:
   - Scans distributed across source addresses or stretched beyond the time window may not reach the threshold.
+  - Allowed connections do not count toward the threshold.
+  - Scans from the excluded gateway or DNS server, or NATed behind them, are not detected.
 test_events:
   positive: recon.5209.positive
   negative: recon.5209.negative

@@ -1,14 +1,24 @@
 """Administrator managed agent enrollment and credential lifecycle."""
+import io
+import json
 import secrets
 import uuid
+import zipfile
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from ...repositories import database
 from ...core.security import require_agent_key
 from ...core.oidc import require_scoped_analyst
+from ...services.agent_pki import (
+    AgentPKIError,
+    bundle_already_downloaded,
+    issue_agent_material,
+    mark_bundle_downloaded,
+)
 from .admin import _audit, require_admin_access
 
 router = APIRouter(prefix="/agents", tags=["agents"])
@@ -18,6 +28,7 @@ class AgentHeartbeat(BaseModel):
     model_config = ConfigDict(extra="forbid")
     os: str | None = Field(default=None, max_length=128)
     version: str | None = Field(default=None, max_length=64)
+    collector_host: str | None = Field(default=None, max_length=256)
 
 
 @router.post("/heartbeat")
@@ -25,7 +36,9 @@ def heartbeat(payload: AgentHeartbeat, request: Request, identity: dict = Depend
     if not identity.get("per_agent"):
         raise HTTPException(401, "heartbeat requires an enrolled agent key")
     remote_ip = request.client.host if request.client else None
-    if not database.heartbeat_agent(identity["agent_id"], remote_ip, payload.os, payload.version):
+    if not database.heartbeat_agent(
+        identity["agent_id"], remote_ip, payload.os, payload.version, payload.collector_host
+    ):
         raise HTTPException(401, "agent is disabled or unknown")
     return {"agent_id": identity["agent_id"], "status": "active"}
 
@@ -46,6 +59,11 @@ class AgentEnrollmentBatch(BaseModel):
     owner_user_id: str | None = Field(default=None, max_length=255)
     os: str | None = Field(default=None, max_length=128)
     version: str | None = Field(default=None, max_length=64)
+
+
+class PKIBundleRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    enrollment_key: str = Field(min_length=20, max_length=128)
 
 
 def _provision(agent_id: str, hostname: str, owner: str | None, os_name: str | None, version: str | None):
@@ -89,6 +107,50 @@ def enroll_bulk(payload: AgentEnrollmentBatch, actor: dict = Depends(require_adm
             "batch_count": len(agents),
         })
     return {"count": len(agents), "agents": agents}
+
+
+@router.post("/{agent_id}/pki-bundle")
+def download_pki_bundle(
+    agent_id: str,
+    payload: PKIBundleRequest,
+    actor: dict = Depends(require_admin_access),
+):
+    agents = {item["agent_id"]: item for item in database.get_agents()}
+    agent = agents.get(agent_id)
+    if agent is None:
+        raise HTTPException(404, "agent not found")
+    try:
+        if bundle_already_downloaded(agent_id):
+            raise HTTPException(410, "agent PKI bundle has already been downloaded")
+    except AgentPKIError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    try:
+        material = issue_agent_material(agent_id)
+    except AgentPKIError as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
+        for filename, content in material.items():
+            bundle.writestr(filename, content)
+        bundle.writestr(
+            f"{agent_id}-enrollment.json",
+            json.dumps(
+                {
+                    "agent_id": agent_id,
+                    "hostname": agent["hostname"],
+                    "enrollment_key": payload.enrollment_key,
+                },
+                indent=2,
+            ),
+        )
+    archive.seek(0)
+    try:
+        mark_bundle_downloaded(agent_id)
+    except AgentPKIError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    headers = {"Content-Disposition": f'attachment; filename="{agent_id}-pki.zip"'}
+    return StreamingResponse(io.BytesIO(archive.read()), media_type="application/zip", headers=headers)
 
 
 @router.get("/{agent_id}/overview")

@@ -8,6 +8,7 @@ doubles on every repeated violation, up to a cap.
 from __future__ import annotations
 
 import os
+import ipaddress
 import threading
 import time
 from collections import deque
@@ -110,9 +111,40 @@ _resource_concurrency: dict[tuple[str, str], int] = {}
 _resource_lock = threading.Lock()
 
 
+def _trusted_proxy_networks() -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]:
+    raw = os.getenv("TRUSTED_PROXY_CIDRS", "")
+    networks = []
+    for value in raw.split(","):
+        value = value.strip()
+        if not value:
+            continue
+        try:
+            networks.append(ipaddress.ip_network(value, strict=False))
+        except ValueError:
+            continue
+    return tuple(networks)
+
+
 def client_identity(request) -> str:
-    """Use the direct peer address; X-Forwarded-For is attacker-controlled."""
-    return request.client.host if request.client else "unknown"
+    """Use a forwarded client IP only when the direct peer is a trusted proxy."""
+    peer = request.client.host if request.client else "unknown"
+    if peer == "unknown":
+        return peer
+    try:
+        peer_address = ipaddress.ip_address(peer)
+    except ValueError:
+        return peer
+    if not any(peer_address in network for network in _trusted_proxy_networks()):
+        return peer
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        candidate = forwarded.split(",", 1)[0].strip()
+        try:
+            ipaddress.ip_address(candidate)
+            return candidate
+        except ValueError:
+            pass
+    return peer
 
 
 def resource_rate_allowed(

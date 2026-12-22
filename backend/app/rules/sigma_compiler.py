@@ -321,27 +321,47 @@ def compile_sigma_rule(data: dict[str, Any], path: Path) -> dict[str, Any]:
     aggregation = None
     if "correlation" in data:
         correlation = data["correlation"]
+        allowed = {"field", "group_by", "count", "timeframe", "distinct_field"}
         if (
             not isinstance(correlation, dict)
-            or set(correlation) not in (
-                {"field", "count", "timeframe"},
-                {"field", "count", "timeframe", "distinct_field"},
-            )
+            or not {"count", "timeframe"}.issubset(correlation)
+            or not set(correlation).issubset(allowed)
+            or ("field" not in correlation and "group_by" not in correlation)
+            or ("field" in correlation and "group_by" in correlation)
         ):
             raise SigmaRuleError(
-                f"{path}: correlation supports field, count, timeframe, and optional distinct_field"
+                f"{path}: correlation supports count, timeframe, field or group_by, and optional distinct_field"
             )
-        field = correlation["field"]
+
+        if "group_by" in correlation:
+            group_by = correlation["group_by"]
+            if isinstance(group_by, str):
+                group_by = [group_by]
+            if (
+                not isinstance(group_by, list)
+                or not group_by
+                or not all(isinstance(item, str) and item for item in group_by)
+            ):
+                raise SigmaRuleError(f"{path}: correlation.group_by must be a field name or list of field names")
+            field = group_by[0] if len(group_by) == 1 else None
+            group_fields = list(group_by)
+        else:
+            field = correlation["field"]
+            if not isinstance(field, str) or not field:
+                raise SigmaRuleError(f"{path}: correlation.field must be a field name")
+            group_fields = [field]
+
         count = correlation["count"]
-        if not isinstance(field, str) or not field:
-            raise SigmaRuleError(f"{path}: correlation.field must be a field name")
         if not isinstance(count, int) or count < 2:
             raise SigmaRuleError(f"{path}: correlation.count must be an integer >= 2")
         aggregation = {
-            "field": field,
             "count": count,
             "window": _timeframe_seconds(correlation["timeframe"], path),
+            "group_by": group_fields,
         }
+        # Preserve single-field key for backward-compatible runtime paths.
+        if field is not None:
+            aggregation["field"] = field
         if "distinct_field" in correlation:
             distinct_field = correlation["distinct_field"]
             if not isinstance(distinct_field, str) or not distinct_field:
@@ -460,6 +480,21 @@ def load_sigma_rules(directory: Path | None = None) -> list[dict[str, Any]]:
     return compiled
 
 
+def _sanitize_for_pysigma(value: Any) -> Any:
+    if isinstance(value, dict):
+        sanitized = {}
+        for key, item in value.items():
+            if isinstance(key, str) and key.endswith("|cidr"):
+                # pySigma may not support cidr; local compiler does.
+                sanitized[key[:-5]] = item
+            else:
+                sanitized[key] = _sanitize_for_pysigma(item)
+        return sanitized
+    if isinstance(value, list):
+        return [_sanitize_for_pysigma(item) for item in value]
+    return value
+
+
 def validate_with_pysigma(path: Path) -> None:
     """Validate the standard Sigma portion using pySigma when installed.
 
@@ -479,6 +514,7 @@ def validate_with_pysigma(path: Path) -> None:
     standard = {key: value for key, value in data.items() if key in standard_keys}
     if standard.get("status") == "testing":
         standard["status"] = "test"  # Sigma's canonical status spelling.
+    standard = _sanitize_for_pysigma(standard)
     service = standard.get("logsource", {}).get("service")
     if isinstance(service, list):
         # The runtime schema permits alternative channels; validate the shared

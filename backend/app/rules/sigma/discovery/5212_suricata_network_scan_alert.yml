@@ -25,7 +25,6 @@ logsource:
 detection:
   selection_signature:
     AlertSignature|contains:
-      - 'SCAN'
       - 'Nmap'
       - 'nmap'
       - 'masscan'
@@ -35,7 +34,6 @@ detection:
     AlertCategory|contains:
       - 'Scan'
       - 'Reconnaissance'
-      - 'Attempted Information Leak'
   condition: selection_signature or selection_category
 mitre:
   id: T1046

@@ -1,7 +1,7 @@
 title: Firewall source scans multiple destination ports on one host
 id: 52100000-0000-4000-8000-000000000010
 rule_id: 5210
-description: Detects one inbound TCP source connecting to ten or more distinct destination ports on the same destination host within five minutes. Only blocked or unknown-verdict connections are counted. Gateway and loopback sources and non-TCP traffic are excluded.
+description: Detects one inbound TCP source connecting to fifteen or more distinct destination ports on the same destination host within five minutes. Only blocked or unknown-verdict connections are counted. Gateway and loopback sources and non-TCP traffic are excluded.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '4'
@@ -40,7 +40,7 @@ correlation:
     - SourceIp
     - DestinationIp
   distinct_field: DestinationPort
-  count: 10
+  count: 15
   timeframe: 5m
 mitre:
   id: T1595
@@ -57,7 +57,7 @@ severity_rationale:
 benign_explanations:
   - Approved network discovery, vulnerability scans, service monitoring, and endpoint health checks.
 tuning:
-  - Tune the ten-port threshold and five-minute window to the network baseline.
+  - Tune the fifteen-port threshold and five-minute window to the network baseline.
   - Exclude authorized scanners using the scanner inventory.
   - Requires normalized firewall events with all fields listed in required_fields.
   - The local gateway (172.20.200.1) and DNS server (192.168.1.1) are excluded to reduce NAT and DNS reply noise.

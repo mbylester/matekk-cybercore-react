@@ -821,7 +821,7 @@ def test_recon_ip_block_rule_ignores_outbound_connections(monkeypatch):
 
 
 def test_recon_port_sweep_rule_counts_distinct_destination_ports(monkeypatch):
-    ports = [22, 23, 53, 80]
+    ports = [21, 22, 23, 25, 53, 80, 110, 139, 443, 445, 465, 587, 993, 995, 3389]
     for index, port in enumerate(ports):
         count, saved = _analyze(
             monkeypatch,
@@ -842,7 +842,7 @@ def test_recon_port_sweep_rule_counts_distinct_destination_ports(monkeypatch):
     assert count == 1
     assert saved[0][3] == 5210
     assert "DistinctField=DestinationPort" in saved[0][7]
-    assert "DistinctCount=4" in saved[0][7]
+    assert "DistinctCount=15" in saved[0][7]
 
 
 def test_recon_port_sweep_rule_ignores_fewer_than_four_distinct_ports(monkeypatch):
@@ -958,7 +958,7 @@ def test_wfp_port_scan_only_alerts_for_remote_unicast_destinations(
     monkeypatch, destination_ip, expected_alerts
 ):
     alerts = []
-    for index, port in enumerate([22, 23, 25, 53, 80, 445, 3389]):
+    for index, port in enumerate([21, 22, 23, 25, 53, 80, 443, 445, 3389, 8080]):
         count, saved = _analyze(
             monkeypatch,
             {
@@ -981,7 +981,7 @@ def test_wfp_port_scan_only_alerts_for_remote_unicast_destinations(
     assert len(alerts) == expected_alerts
     if alerts:
         assert alerts[0][3] == 5211
-        assert "DistinctCount=5" in alerts[0][7]
+        assert "DistinctCount=10" in alerts[0][7]
 
 
 def test_sigma_subset_rejects_unsupported_condition_syntax():

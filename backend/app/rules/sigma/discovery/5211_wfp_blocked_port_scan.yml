@@ -1,7 +1,7 @@
 title: Inbound WFP blocked connections to multiple destination ports
 id: 52110000-0000-4000-8000-000000000011
 rule_id: 5211
-description: Detects one remote TCP source generating Windows Filtering Platform blocked-connection events (5157) to five or more distinct destination ports within two minutes. Gateway/DNS sources, ICMP, and UDP (including SSDP) are excluded. Mapped to MITRE T1046 and aligned with SigmaHQ/Wazuh Windows network-scan detection patterns.
+description: Detects one remote TCP source generating Windows Filtering Platform blocked-connection events (5157) to ten or more distinct destination ports within two minutes. Gateway/DNS sources, ICMP, and UDP (including SSDP) are excluded. Mapped to MITRE T1046 and aligned with SigmaHQ/Wazuh Windows network-scan detection patterns.
 status: experimental
 author: MATEKK CyberCore
 rule_version: '3'
@@ -34,7 +34,7 @@ detection:
 correlation:
   field: SourceIp
   distinct_field: DestinationPort
-  count: 5
+  count: 10
   timeframe: 2m
 mitre:
   id: T1046

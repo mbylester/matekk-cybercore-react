@@ -103,6 +103,22 @@ def _source_ip(event: Event) -> str | None:
     ))
 
 
+def _is_scan_source(event: Event) -> bool:
+    source_ip = _source_ip(event)
+    if not source_ip:
+        return False
+    try:
+        address = ipaddress.ip_address(source_ip)
+    except ValueError:
+        return False
+    return not (
+        address.is_loopback
+        or address.is_unspecified
+        or address.is_multicast
+        or address.is_link_local
+    )
+
+
 def _target_ip(event: Event) -> str | None:
     return _canonical_ip(_field(
         event,
@@ -409,6 +425,8 @@ def _correlate_sigma_rule(
     alert_sink: Callable[..., None],
     idempotency_token: str,
 ) -> int:
+    if rule["id"] in {5210, 5211, 5212} and not _is_scan_source(ev):
+        return 0
     aggregation = rule["aggregation"]
     group_fields = aggregation.get("group_by") or [aggregation["field"]]
     group_values: list[tuple[str, str]] = []

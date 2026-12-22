@@ -100,7 +100,11 @@ function Get-AgentClientCertificate {
         $rsaParams.DP = $integers[6]
         $rsaParams.DQ = $integers[7]
         $rsaParams.InverseQ = $integers[8]
-        $rsa = New-Object System.Security.Cryptography.RSACryptoServiceProvider
+        $csp = New-Object System.Security.Cryptography.CspParameters
+        $csp.ProviderType = 24  # PROV_RSA_AES supports SHA-256 TLS client authentication
+        $csp.ProviderName = 'Microsoft Enhanced RSA and AES Cryptographic Provider'
+        $keySize = $rsaParams.Modulus.Length * 8
+        $rsa = New-Object System.Security.Cryptography.RSACryptoServiceProvider($keySize, $csp)
         $rsa.ImportParameters($rsaParams)
         $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($certPath)
         $cert.PrivateKey = $rsa

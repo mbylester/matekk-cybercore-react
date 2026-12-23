@@ -1147,7 +1147,7 @@
       "unknown_fields": [],
       "event_ids": [],
       "source_available": {
-        "default": false,
+        "default": true,
         "lab": false,
         "linux": false,
         "ndr": false,
@@ -1157,6 +1157,7 @@
         "threat_intel": false
       },
       "runnable_profiles": [
+        "default",
         "cloud"
       ],
       "cannot_run_reason": null
@@ -1184,7 +1185,7 @@
       "unknown_fields": [],
       "event_ids": [],
       "source_available": {
-        "default": false,
+        "default": true,
         "lab": false,
         "linux": false,
         "ndr": false,
@@ -1194,6 +1195,7 @@
         "threat_intel": false
       },
       "runnable_profiles": [
+        "default",
         "cloud"
       ],
       "cannot_run_reason": null
@@ -1221,7 +1223,7 @@
       "unknown_fields": [],
       "event_ids": [],
       "source_available": {
-        "default": false,
+        "default": true,
         "lab": false,
         "linux": false,
         "ndr": false,
@@ -1231,6 +1233,7 @@
         "threat_intel": false
       },
       "runnable_profiles": [
+        "default",
         "cloud"
       ],
       "cannot_run_reason": null
@@ -1343,6 +1346,163 @@
         "12",
         "13",
         "14"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/collection/5994_remote_data_staging.yml",
+      "rule_id": 5994,
+      "title": "Sensitive Archive Staged to Remote UNC or SSH Share",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/collection/6007_browser_session_hijacking.yml",
+      "rule_id": 6100,
+      "title": "Browser Remote-Debugging or Session Hijack Attempt",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/collection/6009_info_repository_bulk_export.yml",
+      "rule_id": 6101,
+      "title": "Bulk Export from Information Repository or Wiki",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/collection/6051_remote_share_archive_staging.yml",
+      "rule_id": 6051,
+      "title": "Archive Written to a Remote SMB Share",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "accessmask",
+        "eventid",
+        "relativetargetname",
+        "sharename"
+      ],
+      "mapped_fields": {
+        "accessmask": "access_mask",
+        "eventid": "event_id",
+        "relativetargetname": "relative_target_name",
+        "sharename": "share_name"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "5145"
       ],
       "source_available": {
         "default": true,
@@ -2185,6 +2345,413 @@
       "runnable_profiles": [
         "default",
         "ndr"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/command_and_control/5973_ndr_dynamic_resolution_fastflux.yml",
+      "rule_id": 5973,
+      "title": "NDR Fast-Flux or Dynamic C2 DNS Resolution",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/command_and_control/5974_ndr_dga_dns_calculation.yml",
+      "rule_id": 5974,
+      "title": "NDR High-Entropy DGA DNS Calculation Query",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/command_and_control/5975_ndr_encrypted_c2_channel.yml",
+      "rule_id": 5975,
+      "title": "NDR Anomalous Non-Standard Port TLS or Self-Signed JA3 Channel",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/command_and_control/5976_ndr_dead_drop_resolver.yml",
+      "rule_id": 5976,
+      "title": "NDR C2 Dead-Drop Resolver Lookup",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/command_and_control/5977_ndr_bidirectional_web_c2.yml",
+      "rule_id": 5977,
+      "title": "NDR Bidirectional C2 via Legitimate Web API",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/command_and_control/5978_ndr_one_way_web_c2.yml",
+      "rule_id": 5978,
+      "title": "NDR One-Way Web Service C2 Beacon",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/command_and_control/5979_ndr_fallback_c2_channel.yml",
+      "rule_id": 5979,
+      "title": "NDR C2 Fallback Channel Switch Detected",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/command_and_control/5980_ndr_multistage_c2_channel.yml",
+      "rule_id": 5980,
+      "title": "NDR Multi-Stage C2 Channel Escalation",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/command_and_control/5984_ndr_encoded_c2_payload.yml",
+      "rule_id": 5984,
+      "title": "NDR Encoded C2 Payload in Network Traffic",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/command_and_control/5985_ndr_standard_encoding_c2.yml",
+      "rule_id": 5985,
+      "title": "NDR Standard Base64 or Hex Encoded C2 Beacon",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/command_and_control/5986_ndr_nonstandard_encoding_c2.yml",
+      "rule_id": 5986,
+      "title": "NDR Custom XOR or Non-Standard Encoded C2 Beacon",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
       ],
       "cannot_run_reason": null
     },
@@ -3504,6 +4071,88 @@
       "runnable_profiles": [
         "default",
         "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/credential_access/5213_web_login_failure_burst.yml",
+      "rule_id": 5213,
+      "title": "Repeated web login failures from one client",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "httpstatus",
+        "sourceip"
+      ],
+      "mapped_fields": {
+        "httpstatus": "http_status",
+        "sourceip": "src_ip"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/credential_access/5214_web_sql_injection_payload.yml",
+      "rule_id": 5214,
+      "title": "Web request contains SQL injection payload",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "cookienormalized",
+        "httprequestbodynormalized",
+        "sourceip",
+        "urlnormalized"
+      ],
+      "mapped_fields": {
+        "cookienormalized": "cookie_normalized",
+        "httprequestbodynormalized": "http_request_body_normalized",
+        "sourceip": "src_ip",
+        "urlnormalized": "url_normalized"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
       ],
       "cannot_run_reason": null
     },
@@ -4844,7 +5493,7 @@
       "unknown_fields": [],
       "event_ids": [],
       "source_available": {
-        "default": false,
+        "default": true,
         "lab": false,
         "linux": false,
         "ndr": false,
@@ -4854,6 +5503,7 @@
         "threat_intel": false
       },
       "runnable_profiles": [
+        "default",
         "cloud"
       ],
       "cannot_run_reason": null
@@ -4881,7 +5531,7 @@
       "unknown_fields": [],
       "event_ids": [],
       "source_available": {
-        "default": false,
+        "default": true,
         "lab": false,
         "linux": false,
         "ndr": false,
@@ -4891,6 +5541,7 @@
         "threat_intel": false
       },
       "runnable_profiles": [
+        "default",
         "cloud"
       ],
       "cannot_run_reason": null
@@ -4967,6 +5618,117 @@
       "runnable_profiles": [
         "default",
         "ndr"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/credential_access/5965_container_api_socket_access.yml",
+      "rule_id": 5965,
+      "title": "Container Runtime Socket or Kubernetes ServiceAccount API Access",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/credential_access/5966_container_steal_app_token.yml",
+      "rule_id": 5966,
+      "title": "Container or Workload Application Access Token Stolen",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/credential_access/6019_forged_web_cookie_replay.yml",
+      "rule_id": 6102,
+      "title": "Forged or Anomalous Web Session Cookie Replay",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
       ],
       "cannot_run_reason": null
     },
@@ -10852,6 +11614,635 @@
       "cannot_run_reason": null
     },
     {
+      "file": "app/rules/sigma/defense_evasion/5957_docker_privileged_container_deploy.yml",
+      "rule_id": 5957,
+      "title": "Privileged or Host-Namespace Container Deployed",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/defense_evasion/5958_docker_build_image_on_host.yml",
+      "rule_id": 5958,
+      "title": "Container Image Built Locally on Host",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/defense_evasion/5967_container_app_token_reuse.yml",
+      "rule_id": 5967,
+      "title": "Stolen Container or Workload Application Access Token Reused",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/defense_evasion/5971_ndr_traffic_signaling.yml",
+      "rule_id": 5971,
+      "title": "NDR Out-of-Band Traffic Signaling Sequence",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/defense_evasion/5972_ndr_port_knocking.yml",
+      "rule_id": 5972,
+      "title": "NDR Sequential Closed-Port Knocking Detected",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/defense_evasion/5987_lnk_icon_smuggling.yml",
+      "rule_id": 5987,
+      "title": "LNK Shortcut Icon Smuggling Referencing LOLBin or UNC",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/defense_evasion/5988_masquerade_file_type_mismatch.yml",
+      "rule_id": 5988,
+      "title": "File Magic-Bytes vs Extension Masquerade Detected",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/defense_evasion/5989_break_process_trees_ppid_spoof.yml",
+      "rule_id": 5989,
+      "title": "Parent-PID Spoofing or Broken Process Tree Detected",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/defense_evasion/5990_indicator_removal_from_tools.yml",
+      "rule_id": 5990,
+      "title": "Stripped or Patched Offensive Tool Binary Detected",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/defense_evasion/5991_etw_dynamic_api_resolution.yml",
+      "rule_id": 5991,
+      "title": "Dynamic GetProcAddress or LoadLibrary API Resolution",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/defense_evasion/6001_etw_pe_injection_hollowing.yml",
+      "rule_id": 6103,
+      "title": "Portable Executable Injection or Process Hollowing",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/defense_evasion/6002_etw_debugger_evasion.yml",
+      "rule_id": 6104,
+      "title": "Anti-Debug IsDebuggerPresent or CheckRemoteDebuggerPresent Check",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/defense_evasion/6003_ad_domain_account_anomaly.yml",
+      "rule_id": 6105,
+      "title": "Anomalous Domain Account Logon Activity",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/defense_evasion/6004_ad_rogue_domain_controller.yml",
+      "rule_id": 6106,
+      "title": "Rogue Domain Controller or DCShadow Replication",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/defense_evasion/6012_code_signing_abuse.yml",
+      "rule_id": 6107,
+      "title": "Self-Signed or Tampered Code-Signing Certificate Abuse",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/defense_evasion/6014_vm_sandbox_evasion_checks.yml",
+      "rule_id": 6108,
+      "title": "Hypervisor or Sandbox Artifact Enumeration",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/defense_evasion/6015_user_activity_idle_evasion.yml",
+      "rule_id": 6109,
+      "title": "User-Activity Idle Check Sandbox Evasion",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
       "file": "app/rules/sigma/defense_evasion/6016_linux_valid_account_login.yml",
       "rule_id": 6016,
       "title": "Successful Linux SSH authentication",
@@ -10889,6 +12280,80 @@
       "cannot_run_reason": null
     },
     {
+      "file": "app/rules/sigma/defense_evasion/6016_time_based_sandbox_evasion.yml",
+      "rule_id": 6110,
+      "title": "Extended Sleep or RDTSC Time-Delta Sandbox Evasion",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/defense_evasion/6017_yara_vba_stomping_macro.yml",
+      "rule_id": 6111,
+      "title": "Office VBA Stomping or P-Code Source Mismatch Detected",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
       "file": "app/rules/sigma/defense_evasion/6018_linux_security_service_disabled.yml",
       "rule_id": 6018,
       "title": "Linux security service stopped or disabled",
@@ -10922,6 +12387,80 @@
       },
       "runnable_profiles": [
         "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/defense_evasion/6021_execution_guardrails_check.yml",
+      "rule_id": 6112,
+      "title": "Payload Execution Guardrail Condition Check",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/defense_evasion/6022_environmental_keying_check.yml",
+      "rule_id": 6113,
+      "title": "Environmental Keying to Target Domain Hostname or MAC",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
       ],
       "cannot_run_reason": null
     },
@@ -11105,12 +12644,14 @@
         "destinationip",
         "destinationport",
         "eventid",
+        "protocol",
         "sourceip"
       ],
       "mapped_fields": {
         "destinationip": "dst_ip",
         "destinationport": "dst_port",
         "eventid": "event_id",
+        "protocol": "protocol",
         "sourceip": "src_ip"
       },
       "missing_fields": [],
@@ -11313,7 +12854,7 @@
     {
       "file": "app/rules/sigma/discovery/5604_system_owner_user_discovery.yml",
       "rule_id": 5604,
-      "title": "Logged-on user session discovery via quser",
+      "title": "Local user and session discovery via whoami or quser",
       "status": "experimental",
       "default_enabled": {
         "dev": true,
@@ -11325,13 +12866,17 @@
       "validation": "sigma",
       "fields": [
         "commandline",
+        "destinationip",
         "eventid",
-        "image"
+        "image",
+        "sourceip"
       ],
       "mapped_fields": {
         "commandline": "command_line",
+        "destinationip": "dst_ip",
         "eventid": "event_id",
-        "image": "process_name"
+        "image": "process_name",
+        "sourceip": "src_ip"
       },
       "missing_fields": [],
       "unknown_fields": [],
@@ -11445,7 +12990,7 @@
     {
       "file": "app/rules/sigma/discovery/5607_local_group_discovery_net1.yml",
       "rule_id": 5607,
-      "title": "Local privileged group enumeration via net1 localgroup",
+      "title": "Local group enumeration via net or net1 localgroup",
       "status": "experimental",
       "default_enabled": {
         "dev": true,
@@ -12313,6 +13858,117 @@
       "cannot_run_reason": null
     },
     {
+      "file": "app/rules/sigma/discovery/5959_container_resource_discovery.yml",
+      "rule_id": 5959,
+      "title": "Container and Cluster Resource Discovery Command",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/discovery/5999_application_window_discovery.yml",
+      "rule_id": 5999,
+      "title": "Application Window Enumeration via GetWindowText or EnumWindows",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/discovery/6000_system_location_discovery.yml",
+      "rule_id": 6000,
+      "title": "System Geo-IP or Locale Location Discovery",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
       "file": "app/rules/sigma/discovery/6004_linux_account_discovery.yml",
       "rule_id": 6004,
       "title": "Linux account discovery utility execution",
@@ -12420,6 +14076,43 @@
       },
       "runnable_profiles": [
         "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/discovery/6006_m365_email_account_enumeration.yml",
+      "rule_id": 6114,
+      "title": "Bulk Email Account Enumeration via Exchange or M365",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
       ],
       "cannot_run_reason": null
     },
@@ -13502,7 +15195,7 @@
     {
       "file": "app/rules/sigma/execution/5723_wmi_multichannel_wmiprvse_or_ps.yml",
       "rule_id": 5723,
-      "title": "WMI execution via PowerShell Win32_Process or wmiprvse spawning shell",
+      "title": "WMI execution via PowerShell or wmiprvse child process",
       "status": "experimental",
       "default_enabled": {
         "dev": true,
@@ -13514,13 +15207,11 @@
       "validation": "sigma",
       "fields": [
         "eventid",
-        "image",
         "parentimage",
         "scriptblocktext"
       ],
       "mapped_fields": {
         "eventid": "event_id",
-        "image": "process_name",
         "parentimage": "parent_process_name",
         "scriptblocktext": "script_block_text"
       },
@@ -14017,6 +15708,154 @@
         "default",
         "lab",
         "windows_etw"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/execution/5960_k8s_orchestration_job_created.yml",
+      "rule_id": 5960,
+      "title": "Suspicious Container Orchestration Job or CronJob Created",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/execution/5961_docker_untrusted_image_started.yml",
+      "rule_id": 5961,
+      "title": "Container Started from Untrusted Registry Image",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/execution/5962_docker_container_exec_admin.yml",
+      "rule_id": 5962,
+      "title": "Interactive Shell or Admin Command Executed Inside Container",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/execution/6005_software_deployment_tool_abuse.yml",
+      "rule_id": 6115,
+      "title": "Abused Software Deployment Tool Spawning Shell",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
       ],
       "cannot_run_reason": null
     },
@@ -14796,6 +16635,154 @@
       "cannot_run_reason": null
     },
     {
+      "file": "app/rules/sigma/exfiltration/5981_ndr_scheduled_exfil_transfer.yml",
+      "rule_id": 5981,
+      "title": "NDR Periodic Scheduled Outbound Data Transfer",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/exfiltration/5982_ndr_chunked_size_limit_exfil.yml",
+      "rule_id": 5982,
+      "title": "NDR Fixed-Chunk Split Outbound Exfiltration",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/exfiltration/5983_ndr_symmetric_encrypted_exfil.yml",
+      "rule_id": 5983,
+      "title": "NDR Symmetric Encrypted Exfiltration Over Non-C2 Protocol",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/exfiltration/5993_exfil_over_physical_medium.yml",
+      "rule_id": 5993,
+      "title": "Bulk Sensitive File Copy to Physical USB Medium",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
       "file": "app/rules/sigma/impact/4003_linux_possible_crypto_miner.yml",
       "rule_id": 4003,
       "title": "Possible crypto miner",
@@ -15395,6 +17382,265 @@
       "cannot_run_reason": null
     },
     {
+      "file": "app/rules/sigma/impact/5968_docker_container_oom_dos.yml",
+      "rule_id": 5968,
+      "title": "Container Endpoint Denial of Service or OOM Resource Exhaustion",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/impact/5969_ndr_direct_network_flood.yml",
+      "rule_id": 5969,
+      "title": "NDR Direct Network SYN or UDP Flood",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/impact/5970_ndr_reflection_amplification_flood.yml",
+      "rule_id": 5970,
+      "title": "NDR DNS NTP or SSDP Reflection Amplification Flood",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/impact/5995_endpoint_disk_wipe_utility.yml",
+      "rule_id": 5995,
+      "title": "Endpoint Raw Disk Wipe Utility Executed",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/impact/5996_os_exhaustion_flood.yml",
+      "rule_id": 5996,
+      "title": "OS Fork-Bomb or File-Descriptor Exhaustion Flood",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/impact/5997_service_exhaustion_flood.yml",
+      "rule_id": 5997,
+      "title": "Service Crash-Loop or Connection Exhaustion Flood",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/impact/5998_application_exhaustion_flood.yml",
+      "rule_id": 5998,
+      "title": "Application Worker Pool or Heap Exhaustion Flood",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
       "file": "app/rules/sigma/impact/6012_linux_service_stop.yml",
       "rule_id": 6012,
       "title": "Linux service stopped from command line",
@@ -15465,6 +17711,170 @@
       },
       "runnable_profiles": [
         "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/impact/6018_ndr_app_system_dos_exploit.yml",
+      "rule_id": 6116,
+      "title": "Application or System Crash-Exploit DoS Signature",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/impact/6024_windows_defender_malware_detection.yml",
+      "rule_id": 6024,
+      "title": "Windows Defender malware or potentially unwanted software detected",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "eventid"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "1116",
+        "1117"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/initial_access/5215_web_xss_payload.yml",
+      "rule_id": 5215,
+      "title": "Web request contains XSS payload",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "cookienormalized",
+        "httprequestbodynormalized",
+        "sourceip",
+        "urlnormalized"
+      ],
+      "mapped_fields": {
+        "cookienormalized": "cookie_normalized",
+        "httprequestbodynormalized": "http_request_body_normalized",
+        "sourceip": "src_ip",
+        "urlnormalized": "url_normalized"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/initial_access/5216_web_command_injection_payload.yml",
+      "rule_id": 5216,
+      "title": "Web request contains command injection payload",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "cookienormalized",
+        "httprequestbodynormalized",
+        "sourceip",
+        "urlnormalized"
+      ],
+      "mapped_fields": {
+        "cookienormalized": "cookie_normalized",
+        "httprequestbodynormalized": "http_request_body_normalized",
+        "sourceip": "src_ip",
+        "urlnormalized": "url_normalized"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
       ],
       "cannot_run_reason": null
     },
@@ -15677,6 +18087,199 @@
       },
       "runnable_profiles": [
         "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/initial_access/5992_removable_media_replication.yml",
+      "rule_id": 5992,
+      "title": "Executable or Autorun Dropped on Removable Media",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/initial_access/6008_drive_by_compromise_payload.yml",
+      "rule_id": 6117,
+      "title": "Drive-by Compromise Browser Spawning Payload",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/initial_access/6020_spearphishing_via_service.yml",
+      "rule_id": 6118,
+      "title": "External Phishing Lure Delivered via Collaboration Service",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/initial_access/6050_external_device_recognized.yml",
+      "rule_id": 6050,
+      "title": "New External Device Recognized",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "eventid"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "6416"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/initial_access/6052_autorun_marker_on_secondary_volume.yml",
+      "rule_id": 6052,
+      "title": "Autorun Marker Written to a Secondary Volume",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "eventid",
+        "targetfilename"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "targetfilename": "file_path"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "11"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
       ],
       "cannot_run_reason": null
     },
@@ -16338,7 +18941,7 @@
       "unknown_fields": [],
       "event_ids": [],
       "source_available": {
-        "default": false,
+        "default": true,
         "lab": false,
         "linux": false,
         "ndr": false,
@@ -16348,6 +18951,7 @@
         "threat_intel": false
       },
       "runnable_profiles": [
+        "default",
         "cloud"
       ],
       "cannot_run_reason": null
@@ -19097,7 +21701,7 @@
       "unknown_fields": [],
       "event_ids": [],
       "source_available": {
-        "default": false,
+        "default": true,
         "lab": false,
         "linux": false,
         "ndr": false,
@@ -19107,6 +21711,7 @@
         "threat_intel": false
       },
       "runnable_profiles": [
+        "default",
         "cloud"
       ],
       "cannot_run_reason": null
@@ -19134,7 +21739,7 @@
       "unknown_fields": [],
       "event_ids": [],
       "source_available": {
-        "default": false,
+        "default": true,
         "lab": false,
         "linux": false,
         "ndr": false,
@@ -19144,7 +21749,82 @@
         "threat_intel": false
       },
       "runnable_profiles": [
+        "default",
         "cloud"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/persistence/5963_docker_implant_image_commit.yml",
+      "rule_id": 5963,
+      "title": "Running Container Committed or Implanted into Internal Image",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/persistence/5964_k8s_cluster_role_binding.yml",
+      "rule_id": 5964,
+      "title": "Privileged Container ClusterRoleBinding or RBAC Role Assigned",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
       ],
       "cannot_run_reason": null
     },
@@ -19262,6 +21942,117 @@
       },
       "runnable_profiles": [
         "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/persistence/6010_installer_package_script_abuse.yml",
+      "rule_id": 6119,
+      "title": "Malicious Post-Install Script in DEB RPM or MSI Package",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/persistence/6011_compromised_client_binary_fim.yml",
+      "rule_id": 6120,
+      "title": "Client Software Binary Hash Mismatch Detected by FIM",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/persistence/6013_unauthorized_socket_filter.yml",
+      "rule_id": 6121,
+      "title": "Unauthorized eBPF or Raw-Socket Packet Filter Loaded",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
       ],
       "cannot_run_reason": null
     },
@@ -19666,14 +22457,12 @@
       "validation": "sigma",
       "fields": [
         "destinationip",
-        "destinationport",
         "direction",
         "firewallactionclass",
         "sourceip"
       ],
       "mapped_fields": {
         "destinationip": "dst_ip",
-        "destinationport": "dst_port",
         "direction": "direction",
         "firewallactionclass": "firewall_action_class",
         "sourceip": "src_ip"
@@ -19714,6 +22503,7 @@
         "destinationport",
         "direction",
         "firewallactionclass",
+        "protocol",
         "sourceip"
       ],
       "mapped_fields": {
@@ -19721,6 +22511,7 @@
         "destinationport": "dst_port",
         "direction": "direction",
         "firewallactionclass": "firewall_action_class",
+        "protocol": "protocol",
         "sourceip": "src_ip"
       },
       "missing_fields": [],
@@ -19738,6 +22529,96 @@
       },
       "runnable_profiles": [
         "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5290_smb_rpc_enumeration_burst.yml",
+      "rule_id": 5290,
+      "title": "SMB/RPC service enumeration burst",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "eventid",
+        "relativetargetname",
+        "sharename",
+        "sourceip"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "relativetargetname": "relative_target_name",
+        "sharename": "share_name",
+        "sourceip": "src_ip"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "5145"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5291_smb_ipc_share_enumeration_burst.yml",
+      "rule_id": 5291,
+      "title": "SMB IPC$ share enumeration burst",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "eventid",
+        "sharename",
+        "sourceip"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "sharename": "share_name",
+        "sourceip": "src_ip"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "5140"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
       ],
       "cannot_run_reason": null
     },
@@ -19837,6 +22718,894 @@
       ],
       "mapped_fields": {
         "useragent": "user_agent"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5934_ct_lookalike_cert_issued.yml",
+      "rule_id": 5934,
+      "title": "Certificate Transparency TLS Cert Issued for Lookalike Domain",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5935_passive_dns_mx_weaponization.yml",
+      "rule_id": 5935,
+      "title": "Passive DNS MX Record Weaponization on Lookalike Domain",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5936_rdap_newly_registered_domain.yml",
+      "rule_id": 5936,
+      "title": "Newly Registered Domain Accessed via RDAP Age Check",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5939_public_repo_secret_exposed.yml",
+      "rule_id": 5939,
+      "title": "Exposed Secret or API Key Detected in Public Code Repository",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5940_edge_dns_zone_probe.yml",
+      "rule_id": 5940,
+      "title": "External DNS Zone Transfer or ANY Query Enumeration Probe",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5941_waf_external_ip_sweep.yml",
+      "rule_id": 5941,
+      "title": "Non-Allowlisted External Perimeter IP or Port Sweep",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5942_honeypot_client_fingerprint.yml",
+      "rule_id": 5942,
+      "title": "Honeypot or WAF Client-Configuration Fingerprinting Hit",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5943_mail_gw_recon_phish_link.yml",
+      "rule_id": 5943,
+      "title": "Inbound Pretext or Information-Harvesting Phishing Link",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5944_mail_gw_recon_attachment.yml",
+      "rule_id": 5944,
+      "title": "Inbound Pretext or Reconnaissance Phishing Attachment",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5945_cti_leaked_org_credentials.yml",
+      "rule_id": 5945,
+      "title": "Leaked Organizational Credential Detected in Breach or Stealer Feed",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5946_domain_property_drift.yml",
+      "rule_id": 5946,
+      "title": "Unauthorized Domain Property or SPF/DMARC Record Modification",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5947_edge_appliance_enum_probe.yml",
+      "rule_id": 5947,
+      "title": "External Firewall or VPN Appliance Enumeration Probe",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5948_edge_firmware_version_probe.yml",
+      "rule_id": 5948,
+      "title": "External Edge Appliance Firmware Version Enumeration Probe",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5949_waf_sensitive_path_scrape.yml",
+      "rule_id": 5949,
+      "title": "Automated Google-Dork or Sensitive-Path Web Scraping Detected",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5950_cti_dangling_cdn_cname.yml",
+      "rule_id": 5950,
+      "title": "Dangling CDN CNAME or Subdomain Takeover Risk Detected",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/reconnaissance/5951_cti_scan_db_exposure.yml",
+      "rule_id": 5951,
+      "title": "New External Exposure Observed in Public Scan Database Feed",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/resource_development/5933_cti_lookalike_domain_registered.yml",
+      "rule_id": 5933,
+      "title": "Lookalike or Typosquat Domain Registered Targeting Brand",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/resource_development/5937_cti_compromised_domain_hit.yml",
+      "rule_id": 5937,
+      "title": "Compromised or URLhaus-Flagged Domain Infrastructure Hit",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/resource_development/5938_cti_staged_link_target.yml",
+      "rule_id": 5938,
+      "title": "Staged Phishing or Malware Link Target Detected",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/resource_development/5952_cti_rogue_dns_server.yml",
+      "rule_id": 5952,
+      "title": "Rogue or Newly Created Authoritative DNS Server for Lookalike Domain",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/resource_development/5953_cti_cloud_web_service_abuse.yml",
+      "rule_id": 5953,
+      "title": "Brand-Impersonating Phishing or C2 Hosted on Cloud Web Service",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/resource_development/5954_cti_staged_malware_upload.yml",
+      "rule_id": 5954,
+      "title": "Brand-Targeted Malware Payload Uploaded to External Staging Host",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/resource_development/5955_web_integrity_driveby_target.yml",
+      "rule_id": 5955,
+      "title": "Drive-by or Web-Skimmer Script Injection Detected on Perimeter Web Asset",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": true,
+        "lab": false,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/resource_development/5956_cti_seo_poisoning_url.yml",
+      "rule_id": 5956,
+      "title": "Brand or Installer SEO-Poisoning Redirect URL Detected",
+      "status": "experimental",
+      "default_enabled": {
+        "dev": true,
+        "test": false,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
       },
       "missing_fields": [],
       "unknown_fields": [],
@@ -22125,7 +25894,7 @@
   ],
   "errors": [],
   "summary": {
-    "total": 525,
+    "total": 625,
     "errors": 0,
     "converted": 52,
     "converted_by_runtime": {
@@ -22137,8 +25906,8 @@
       "heartbeat": 1,
       "threat_intel": 1
     },
-    "runnable_default": 436,
-    "runnable_lab": 248,
+    "runnable_default": 544,
+    "runnable_lab": 254,
     "runnable_linux": 55,
     "runnable_ndr": 20,
     "runnable_cloud": 14,

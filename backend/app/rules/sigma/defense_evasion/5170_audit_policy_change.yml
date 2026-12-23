@@ -2,7 +2,7 @@ title: Windows audit policy changed
 id: 55e2fa25-ced8-4dfa-a97e-582de49354e9
 rule_id: 5170
 description: Detects Security Event ID 4719, which records a change to the system audit policy.
-status: experimental
+status: stable
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: medium

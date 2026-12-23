@@ -1,0 +1,56 @@
+title: Repeated Windows logon failures from one source
+id: 7c5b0c1e-3f0d-4b53-9a77-2f6f1f5d6025
+rule_id: 6025
+description: Correlates failed network and remote interactive Windows logons from one source address, whether or not the attacker gets in.
+status: stable
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: medium
+references:
+  - https://attack.mitre.org/techniques/T1110/001/
+falsepositives:
+  - Services or mapped drives that keep retrying an expired password.
+  - Shared NAT gateways and vulnerability scanners.
+tags:
+  - attack.t1110.001
+  - attack.credential_access
+level: high
+logsource:
+  product: windows
+  service: security
+  category: authentication
+detection:
+  selection:
+    EventID: '4625'
+    LogonType:
+      - '3'
+      - '10'
+  filter_no_remote_source:
+    IpAddress:
+      - '-'
+      - '127.0.0.1'
+      - '::1'
+  condition: selection and not filter_no_remote_source
+correlation:
+  field: IpAddress
+  count: 10
+  timeframe: 5m
+mitre:
+  id: T1110.001
+  name: Password Guessing
+required_fields:
+  - EventID
+  - IpAddress
+  - LogonType
+severity_rationale:
+  - Ten failures from one source in five minutes is faster than normal mistyping and matches password guessing.
+benign_explanations:
+  - A service with an outdated password can fail repeatedly from one address.
+tuning:
+  - Raise the threshold or allowlist IpAddress for known scanners and gateways.
+known_evasions:
+  - Slow guessing, distributed sources, and logons without a source address are not covered.
+test_events:
+  positive: phase3.6025.positive
+  negative: phase3.6025.negative
+confidence_rationale: Medium confidence because the rate is unusual for a person, but a misconfigured service can produce the same pattern.

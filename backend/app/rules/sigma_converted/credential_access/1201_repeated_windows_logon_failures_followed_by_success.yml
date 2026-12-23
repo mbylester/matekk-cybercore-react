@@ -2,7 +2,7 @@ title: Repeated Windows logon failures followed by success
 id: 00000000-0000-4000-8000-000000001201
 rule_id: 1201
 description: Repeated Windows logon failures followed by success
-status: testing
+status: stable
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: high

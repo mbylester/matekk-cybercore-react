@@ -2,7 +2,7 @@ title: Linux security service stopped or disabled
 id: b7f49809-6d3b-48c6-a009-2a194f681203
 rule_id: 6018
 description: Detects systemctl stop or disable commands targeting common Linux security services.
-status: experimental
+status: stable
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: medium

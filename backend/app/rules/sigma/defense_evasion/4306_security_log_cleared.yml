@@ -2,7 +2,7 @@ title: Windows Security audit log cleared
 id: 00000000-0000-4000-8000-000000004306
 rule_id: 4306
 description: Detects clearing of the Windows Security audit log.
-status: testing
+status: stable
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: medium

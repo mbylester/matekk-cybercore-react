@@ -2,7 +2,7 @@ title: Clear or truncate Linux system log files
 id: 57410000-0000-4000-8000-000000005741
 rule_id: 5741
 description: Detects Linux auditd commands deleting, shredding, or truncating /var/log authentication and system logs.
-status: experimental
+status: stable
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: high

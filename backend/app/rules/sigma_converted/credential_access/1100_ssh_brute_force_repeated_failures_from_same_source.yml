@@ -2,7 +2,7 @@ title: 'SSH brute force: repeated failures from same source'
 id: 00000000-0000-4000-8000-000000001100
 rule_id: 1100
 description: 'SSH brute force: repeated failures from same source'
-status: testing
+status: stable
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: high

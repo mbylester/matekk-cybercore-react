@@ -81,7 +81,7 @@ def test_coverage_rule_ids_come_from_rule_attack_metadata():
     assert techniques["T1003.007"]["rule_ids"] == [5145, 5676, 6021]
     assert techniques["T1070.002"]["rule_ids"] == [5741, 6022]
     assert techniques["T1555.005"]["rule_ids"] == [5159, 5872, 6023]
-    assert techniques["T1110.001"]["rule_ids"] == [1001, 1002, 1100, 1201, 5102, 5213]
+    assert techniques["T1110.001"]["rule_ids"] == [1001, 1002, 1100, 1201, 5102, 5213, 6025]
     assert techniques["T1110.002"]["rule_ids"] == [5147]
     assert techniques["T1110.003"]["rule_ids"] == [5148]
     assert techniques["T1110.002"]["covered"] is True

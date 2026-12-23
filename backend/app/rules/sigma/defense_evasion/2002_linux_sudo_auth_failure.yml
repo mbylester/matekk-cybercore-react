@@ -2,7 +2,7 @@ title: sudo authentication failure
 id: 00000000-0000-4000-8000-000000002002
 rule_id: 2002
 description: Detects a sudo authentication failure.
-status: testing
+status: stable
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: low

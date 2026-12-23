@@ -2,7 +2,7 @@ title: RDP session hijacking via tscon.exe
 id: 56720000-0000-4000-8000-000000005672
 rule_id: 5672
 description: "Detects execution of tscon.exe with /dest: to attach to another user's disconnected or active RDP session without knowing their password."
-status: experimental
+status: stable
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: high

@@ -2,7 +2,7 @@ title: Member added to the local Administrators group
 id: 00000000-0000-4000-8000-000000004202
 rule_id: 4202
 description: Detects a member added to the built-in local Administrators group.
-status: testing
+status: stable
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: medium

@@ -2,7 +2,7 @@ title: Windows Firewall disabled via netsh advfirewall
 id: 56110000-0000-4000-8000-000000005611
 rule_id: 5611
 description: Detects netsh.exe commands disabling the Windows Defender Firewall state across profiles.
-status: experimental
+status: stable
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: high

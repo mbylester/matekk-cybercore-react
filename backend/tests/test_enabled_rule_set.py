@@ -18,6 +18,8 @@ from app.services import detection_engine, operational_metrics
 client = TestClient(main.app)
 ACTOR = {"sub": "test-admin", "preferred_username": "test-admin"}
 SSH_FAILED, SSH_INVALID_USER, SSH_BRUTE_FORCE, THREAT_INTEL = 1001, 1002, 1100, 9301
+# Not stable, so a separate process sees it as off by default in prod.
+SUDO_COMMAND = 2001
 
 
 @pytest.fixture(autouse=True)
@@ -30,6 +32,10 @@ def prod_rules(monkeypatch):
         rule_repository._cache.clear()
 
     monkeypatch.setenv("DETECTION_ENVIRONMENT", "prod")
+    # Start from one default rule, whichever rules the catalog marks as stable.
+    monkeypatch.setattr(
+        rule_repository, "default_enabled", lambda rule_id, _environment: rule_id == THREAT_INTEL
+    )
     clear()
     yield
     clear()
@@ -59,7 +65,6 @@ def test_enabled_set_applies_database_overrides_to_lifecycle_defaults():
 
 
 def test_only_rules_the_engine_can_run_are_counted():
-    # Lifecycle default in prod: only the threat-intelligence rule.
     assert operational_metrics.enabled_rules("prod") == [str(THREAT_INTEL)]
     # Brute force counts the SSH failure rules' matches, so it is idle without them.
     _set(SSH_BRUTE_FORCE, True)
@@ -167,7 +172,7 @@ def test_separate_worker_process_picks_up_a_state_change():
         rule_repository._CACHE_SECONDS = 0.2
         def active():
             enabled = rule_repository.enabled_rule_ids()
-            return any(rule["id"] == 1001 for rule in detection_engine._active_rules(enabled))
+            return any(rule["id"] == 2001 for rule in detection_engine._active_rules(enabled))
         print("before", active(), flush=True)
         sys.stdin.readline()
         deadline = time.monotonic() + 10
@@ -187,7 +192,7 @@ def test_separate_worker_process_picks_up_a_state_change():
     )
     try:
         assert worker.stdout.readline().split() == ["before", "False"]
-        _set(SSH_FAILED, True)
+        _set(SUDO_COMMAND, True)
         output, _ = worker.communicate("go\n", timeout=30)
         assert output.split() == ["after", "True"]
     finally:

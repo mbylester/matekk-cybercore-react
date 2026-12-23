@@ -77,6 +77,21 @@ default, including an administrator's explicit decision to enable a deprecated
 rule. The rules-state API reports `status`, `default_enabled`, `overridden`, and
 the effective `enabled` value so the reason for activation is visible.
 
+### Rules enabled by default in production
+
+The stable rules run in production by default. Besides 9301, they are:
+
+- Login failures and brute force: 1001, 1002, 1003, 1100, 1201, 2002, 5148, 6025
+- Account and log tampering: 4201, 4202, 4306, 5170, 5611, 5678, 5682, 5741, 6001, 6018
+- Credential theft and compromise: 5613, 5614, 5637, 5671, 5672, 5673, 6024
+
+`backend/tests/test_prod_rule_promotion.py` runs each one through the engine with
+an attack and a benign record in the shape the collectors send. To promote a rule,
+add both records there, then set its status to `stable`. The records are synthetic,
+so check alert volume on real hosts after deployment. Rules 5611, 5613, 5614, 5637,
+5671, 5672, 5673 and 5682 need Sysmon, because Security 4688 process details are not
+read from the rendered message.
+
 ### Default noise controls
 
 Rule 5203 (`High-volume DNS queries from one source`) is disabled in `dev`, `test`,

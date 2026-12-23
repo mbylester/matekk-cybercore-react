@@ -2,7 +2,7 @@ title: SSH authentication failed
 id: 00000000-0000-4000-8000-000000001001
 rule_id: 1001
 description: Detects an SSH authentication failure in Linux auth/syslog.
-status: testing
+status: stable
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: low

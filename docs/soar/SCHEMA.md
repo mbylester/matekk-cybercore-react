@@ -495,7 +495,7 @@ Replay protection and provenance for inbound callbacks and webhooks.
 | `headers` | Redacted header subset |
 | `received_at`, `processed_at` | |
 
-`UNIQUE(source, delivery_id)` makes replay a no-op.
+A delivery ID already recorded for any source is refused with HTTP 409. `UNIQUE(source, delivery_id)` backs this up.
 
 ### 3.15 `soar_execution_events` (new)
 

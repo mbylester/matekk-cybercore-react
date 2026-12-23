@@ -126,7 +126,12 @@ def _trusted_proxy_networks() -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Net
 
 
 def client_identity(request) -> str:
-    """Use a forwarded client IP only when the direct peer is a trusted proxy."""
+    """Return the nearest address that is not one of our trusted proxies.
+
+    Each proxy adds the address it saw to the right of X-Forwarded-For, so read
+    from the right and stop at the first address no trusted proxy vouches for.
+    Anything further left was sent by the client and can be made up.
+    """
     peer = request.client.host if request.client else "unknown"
     if peer == "unknown":
         return peer
@@ -134,17 +139,15 @@ def client_identity(request) -> str:
         peer_address = ipaddress.ip_address(peer)
     except ValueError:
         return peer
-    if not any(peer_address in network for network in _trusted_proxy_networks()):
-        return peer
-    forwarded = request.headers.get("x-forwarded-for", "")
-    if forwarded:
-        candidate = forwarded.split(",", 1)[0].strip()
+    trusted = _trusted_proxy_networks()
+    forwarded = ",".join(request.headers.getlist("x-forwarded-for")).split(",")
+    client = peer_address
+    while forwarded and any(client in network for network in trusted):
         try:
-            ipaddress.ip_address(candidate)
-            return candidate
+            client = ipaddress.ip_address(forwarded.pop().strip())
         except ValueError:
-            pass
-    return peer
+            break
+    return str(client)
 
 
 def resource_rate_allowed(

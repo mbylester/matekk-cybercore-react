@@ -6,6 +6,7 @@ import hmac
 import ipaddress
 import json
 import re
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -27,6 +28,8 @@ BLOCK_TTL_HOURS = 24
 ACTOR_RATE_LIMIT = 10
 TARGET_RATE_LIMIT = 3
 RATE_WINDOW_MINUTES = 60
+CALLBACK_MAX_SKEW_SECONDS = 300
+DELIVERY_ID_USED = "X-SOAR-Delivery-ID was already used; the earlier request was accepted"
 _HOSTNAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
 
 
@@ -536,13 +539,29 @@ def expire_due_blocks() -> int:
     return count
 
 
-def verify_callback_signature(raw_body: bytes, signature: str | None) -> None:
+def verify_callback_signature(raw_body: bytes, signature: str | None,
+                              timestamp: str | None, delivery_id: str | None) -> None:
+    """Check the HMAC over "<timestamp>\\n<delivery id>\\n<raw body>" and the request's age.
+
+    This does not detect repeats: each handler claims the delivery ID in the same
+    transaction that saves its result, so a failed request can still be retried.
+    """
     if len(SOAR_CALLBACK_SECRET.encode("utf-8")) < 32:
         raise HTTPException(status_code=503,
             detail="SOAR_CALLBACK_SECRET must be configured with at least 32 bytes")
-    expected = "sha256=" + hmac.new(SOAR_CALLBACK_SECRET.encode(), raw_body, hashlib.sha256).hexdigest()
-    if not signature or not hmac.compare_digest(signature, expected):
+    if not signature or not timestamp or not delivery_id:
+        raise HTTPException(status_code=401,
+            detail="X-SOAR-Signature, X-SOAR-Timestamp and X-SOAR-Delivery-ID are required")
+    # Header values are latin-1 text and cannot contain a newline, so the three
+    # signed parts cannot be shifted into one another.
+    signed = f"{timestamp}\n{delivery_id}\n".encode("latin-1") + raw_body
+    expected = "sha256=" + hmac.new(SOAR_CALLBACK_SECRET.encode(), signed, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(signature.encode("latin-1"), expected.encode()):
         raise HTTPException(status_code=401, detail="Invalid callback signature")
+    if (not re.fullmatch(r"[0-9]{1,12}", timestamp)
+            or abs(time.time() - int(timestamp)) > CALLBACK_MAX_SKEW_SECONDS):
+        raise HTTPException(status_code=401,
+            detail=f"X-SOAR-Timestamp must be Unix seconds within {CALLBACK_MAX_SKEW_SECONDS} seconds of server time")
 
 
 def apply_response_callback(source: str, delivery_id: str, request_id: str,
@@ -553,11 +572,8 @@ def apply_response_callback(source: str, delivery_id: str, request_id: str,
     if not delivery_id or len(delivery_id) > 128:
         raise HTTPException(status_code=422, detail="A valid callback delivery ID is required")
     with database.SessionLocal() as session:
-        prior = session.scalar(select(SoarWebhookDelivery).where(
-            SoarWebhookDelivery.source == source,
-            SoarWebhookDelivery.delivery_id == delivery_id))
-        if prior:
-            return {"accepted": True, "duplicate": True}
+        if database.webhook_delivery_used(session, delivery_id):
+            raise HTTPException(status_code=409, detail=DELIVERY_ID_USED)
         row = session.scalar(select(SoarResponseAction).where(
             SoarResponseAction.request_id == request_id).with_for_update())
         if row is None:
@@ -617,11 +633,8 @@ def apply_shuffle_execution_callback(source: str, delivery_id: str, request_id: 
     if not delivery_id or len(delivery_id) > 128:
         raise HTTPException(status_code=422, detail="A valid callback delivery ID is required")
     with database.SessionLocal() as session:
-        prior = session.scalar(select(SoarWebhookDelivery).where(
-            SoarWebhookDelivery.source == source,
-            SoarWebhookDelivery.delivery_id == delivery_id))
-        if prior:
-            return {"accepted": True, "duplicate": True}
+        if database.webhook_delivery_used(session, delivery_id):
+            raise HTTPException(status_code=409, detail=DELIVERY_ID_USED)
         execution = session.scalar(select(SoarExecution).where(
             SoarExecution.request_id == request_id).with_for_update())
         if execution is None:

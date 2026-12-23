@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import json
 from typing import Literal
 
@@ -191,11 +192,12 @@ async def response_action_callback(
     request: Request,
     signature: str | None = Header(default=None, alias="X-SOAR-Signature"),
     delivery_id: str | None = Header(default=None, alias="X-SOAR-Delivery-ID"),
+    timestamp: str | None = Header(default=None, alias="X-SOAR-Timestamp"),
 ):
     raw = await request.body()
     if len(raw) > 65536:
         raise HTTPException(status_code=413, detail="Callback payload is too large")
-    safety.verify_callback_signature(raw, signature)
+    safety.verify_callback_signature(raw, signature, timestamp, delivery_id)
     try:
         body = json.loads(raw)
     except (ValueError, UnicodeDecodeError) as exc:
@@ -211,11 +213,12 @@ async def shuffle_execution_callback(
     request: Request,
     signature: str | None = Header(default=None, alias="X-SOAR-Signature"),
     delivery_id: str | None = Header(default=None, alias="X-SOAR-Delivery-ID"),
+    timestamp: str | None = Header(default=None, alias="X-SOAR-Timestamp"),
 ):
     raw = await request.body()
     if len(raw) > 65536:
         raise HTTPException(status_code=413, detail="Callback payload is too large")
-    safety.verify_callback_signature(raw, signature)
+    safety.verify_callback_signature(raw, signature, timestamp, delivery_id)
     try:
         body = json.loads(raw)
     except (ValueError, UnicodeDecodeError) as exc:
@@ -232,11 +235,12 @@ async def trigger_workflow_webhook(
     request: Request,
     signature: str | None = Header(default=None, alias="X-SOAR-Signature"),
     delivery_id: str | None = Header(default=None, alias="X-SOAR-Delivery-ID"),
+    timestamp: str | None = Header(default=None, alias="X-SOAR-Timestamp"),
 ):
     raw = await request.body()
     if len(raw) > 65536:
         raise HTTPException(status_code=413, detail="Webhook payload is too large")
-    safety.verify_callback_signature(raw, signature)
+    safety.verify_callback_signature(raw, signature, timestamp, delivery_id)
     if not delivery_id or len(delivery_id) > 48:
         raise HTTPException(status_code=422, detail="X-SOAR-Delivery-ID must be 1 to 48 characters")
     try:
@@ -253,9 +257,12 @@ async def trigger_workflow_webhook(
     context = {"trigger_type": "webhook", "webhook": body,
                "synthetic": bool(body.get("synthetic", False))}
     request_id = f"wh:{workflow_id}:{delivery_id}"
-    queued = await asyncio.to_thread(database.enqueue_soar_execution, workflow_id, context, request_id, trigger_type="webhook")
+    queued = await asyncio.to_thread(database.enqueue_soar_execution, workflow_id, context, request_id, trigger_type="webhook",
+        delivery_id=delivery_id, payload_hash=hashlib.sha256(raw).hexdigest())
     if queued is None:
         raise HTTPException(status_code=404, detail="workflow not found")
+    if queued["duplicate"]:
+        raise HTTPException(status_code=409, detail=safety.DELIVERY_ID_USED)
     return queued
 
 

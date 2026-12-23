@@ -45,9 +45,8 @@ and the Shuffle API key.
 
 The event is delivered to the configured URL. Make the Shuffle workflow accept
 the payload as its trigger input. On completion, have the Shuffle workflow post
-to the `callback_url` with a unique `X-SOAR-Delivery-ID` and
-`X-SOAR-Signature: sha256=<hex HMAC-SHA256>`. The signature is calculated over
-the exact UTF-8 JSON request body using `SOAR_CALLBACK_SECRET`. The callback
+to the `callback_url` with the headers described in
+[Signing requests to CyberCore](#signing-requests-to-cybercore). The callback
 body is:
 
 ```json
@@ -92,10 +91,52 @@ and [Bearer API authentication](https://shuffler.io/docs/API).
 
 For a CyberCore workflow whose trigger type is `webhook`, send JSON to
 `POST /api/soar/webhooks/{workflow_id}`. Include a unique
-`X-SOAR-Delivery-ID` (maximum 48 characters) and the same HMAC signature header
-over the exact raw request body. Payloads are limited to 64 KiB. Reusing a
-delivery ID is idempotent. A signed body with `"synthetic": true` is always
-recorded as dry-run.
+`X-SOAR-Delivery-ID` (maximum 48 characters) and sign the request as described
+in [Signing requests to CyberCore](#signing-requests-to-cybercore). Payloads are
+limited to 64 KiB. A signed body with `"synthetic": true` is always recorded as
+dry-run.
+
+## Signing requests to CyberCore
+
+The same rules apply to `/api/soar/callbacks/shuffle`,
+`/api/soar/callbacks/response-actions` and `/api/soar/webhooks/{workflow_id}`.
+Send these headers with every request:
+
+| Header | Value |
+|---|---|
+| `X-SOAR-Timestamp` | Current time in whole Unix seconds, for example `1767225600` |
+| `X-SOAR-Delivery-ID` | A new random ID for each delivery, such as a UUID. It must be unique across all three routes. |
+| `X-SOAR-Signature` | `sha256=` followed by the hex HMAC-SHA256, keyed with `SOAR_CALLBACK_SECRET` |
+
+The HMAC covers the timestamp, a newline (`\n`), the delivery ID, a newline, and
+then the exact bytes of the request body. Do not gzip the body.
+
+```python
+import hashlib, hmac, json, time, uuid
+import requests
+
+def send(url, secret, payload):
+    body = json.dumps(payload).encode()
+    timestamp = str(int(time.time()))
+    delivery_id = str(uuid.uuid4())
+    signed = f"{timestamp}\n{delivery_id}\n".encode() + body
+    signature = hmac.new(secret.encode(), signed, hashlib.sha256).hexdigest()
+    return requests.post(url, data=body, timeout=10, headers={
+        "Content-Type": "application/json",
+        "X-SOAR-Timestamp": timestamp,
+        "X-SOAR-Delivery-ID": delivery_id,
+        "X-SOAR-Signature": f"sha256={signature}",
+    })
+```
+
+| Response | Meaning |
+|---|---|
+| `401` | A header is missing, the signature is wrong, or the timestamp is more than 5 minutes from the server's time. Keep the sender's clock synchronized. |
+| `409` with "X-SOAR-Delivery-ID was already used" | The earlier request was accepted. Treat this as delivered and do not send it again. Other `409` messages describe a different conflict. |
+
+If a request times out or gets a `5xx`, retry with the **same** delivery ID, a
+new timestamp and a new signature. A delivery ID is only used up once a request
+has been accepted, so a retry can never run the same work twice.
 
 ## Status and retries
 

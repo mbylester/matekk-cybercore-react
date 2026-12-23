@@ -14,6 +14,9 @@ server {
     ssl_verify_client optional;
     ssl_verify_depth 2;
 
+    # X-Forwarded-For is replaced with $remote_addr in every location. Do not
+    # append ($proxy_add_x_forwarded_for): visitors can send their own value.
+
     client_max_body_size 16m;
     add_header X-Content-Type-Options nosniff always;
     add_header Referrer-Policy no-referrer always;
@@ -24,7 +27,7 @@ server {
         if ($ssl_client_verify != SUCCESS) { return 403; }
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-Proto https;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_pass http://127.0.0.1:8000;
     }
 
@@ -34,18 +37,32 @@ server {
         if ($ssl_client_verify != SUCCESS) { return 403; }
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-Proto https;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_pass http://127.0.0.1:8000;
     }
 
     # Human UI and API requests still require OIDC. Expose this listener only
     # to the analyst/admin LAN or VPN subnet at the host firewall as well.
+    # /api/ goes straight to the API. Through the UI container, every user would
+    # appear as one address and share one login lockout.
+    location /api/ {
+        allow 10.20.20.0/24;
+        deny all;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_http_version 1.1;
+        proxy_buffering off;
+        proxy_read_timeout 1h;
+        proxy_pass http://127.0.0.1:8000;
+    }
+
     location / {
         allow 10.20.20.0/24; # analyst/admin subnet or Tailscale ACL range
         deny all;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-Proto https;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_pass http://127.0.0.1:5173;
     }
 }

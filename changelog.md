@@ -4,6 +4,17 @@ Notable project changes are recorded here. This changelog describes the current
 backend, database, and related UI changes; it is not an exhaustive history of
 every frontend change.
 
+## 2026-12-23
+
+### Spoofed visitor addresses and replayed webhooks
+
+- A made-up `X-Forwarded-For` no longer resets the login lockout: the API ignores
+  addresses that no trusted proxy added, and the Nginx configurations replace the
+  header instead of appending to it.
+- **Breaking for webhook senders:** signed SOAR callbacks and webhooks must include
+  `X-SOAR-Timestamp`, and the signature now covers the timestamp and delivery ID.
+  Old or repeated requests are refused. See `docs/UPGRADING.md`.
+
 ## 2026-12-09
 
 ### Windows collector uses winevtlog for every channel

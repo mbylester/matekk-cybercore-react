@@ -4,7 +4,7 @@ rule_id: 6002
 description: Detects Linux audit records for local group creation or membership changes.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: low
 references:
   - https://attack.mitre.org/techniques/T1098/
@@ -13,7 +13,7 @@ falsepositives:
 tags:
   - attack.t1098
   - attack.persistence
-level: high
+level: medium
 logsource:
   product: linux
   service: auditd
@@ -37,6 +37,7 @@ required_fields:
   - log
 severity_rationale:
   - Local group changes can grant access or privileges and merit review.
+  - Any audit record that mentions /etc/group matches.
 benign_explanations:
   - Approved administration, package installation, and configuration management.
 tuning:

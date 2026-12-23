@@ -4,7 +4,7 @@ rule_id: 6012
 description: Detects a command-line request to stop or disable a Linux service.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: low
 references:
   - https://attack.mitre.org/techniques/T1489/
@@ -13,7 +13,7 @@ falsepositives:
 tags:
   - attack.t1489
   - attack.impact
-level: high
+level: medium
 logsource:
   product: linux
   service: auditd
@@ -29,6 +29,7 @@ required_fields:
   - log
 severity_rationale:
   - Stopping or disabling services can disrupt defenses or availability and warrants review.
+  - Stopping a service is also routine administration.
 benign_explanations:
   - Administrators stop or disable services during maintenance.
 tuning:

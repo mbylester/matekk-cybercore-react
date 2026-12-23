@@ -81,7 +81,7 @@ def test_coverage_rule_ids_come_from_rule_attack_metadata():
     assert techniques["T1003.007"]["rule_ids"] == [5145, 5676, 6021]
     assert techniques["T1070.002"]["rule_ids"] == [5741, 6022]
     assert techniques["T1555.005"]["rule_ids"] == [5159, 5872, 6023]
-    assert techniques["T1110.001"]["rule_ids"] == [1001, 1002, 1100, 1201, 5102, 5213, 6025]
+    assert techniques["T1110.001"]["rule_ids"] == [1001, 1002, 1100, 1201, 5102, 5213, 6025, 6123]
     assert techniques["T1110.002"]["rule_ids"] == [5147]
     assert techniques["T1110.003"]["rule_ids"] == [5148]
     assert techniques["T1110.002"]["covered"] is True
@@ -176,8 +176,6 @@ def test_sysmon_partial_techniques_have_compatible_configured_telemetry():
         "T1006": {"9"},
         "T1014": {"6"},
         "T1055.012": {"25"},
-        "T1055.013": {"25"},
-        "T1564.010": {"25"},
         "T1123": {"12", "13", "14"},
         "T1125": {"12", "13", "14"},
     }
@@ -194,6 +192,11 @@ def test_sysmon_partial_techniques_have_compatible_configured_telemetry():
             and event_ids.intersection(telemetry["event_ids"])
             for telemetry in technique["telemetry"]
         )
+
+    # Their only rules repeated rule 5766 and could never fire.
+    for technique_id in ("T1055.013", "T1564.010"):
+        assert techniques[technique_id]["rule_ids"] == []
+        assert techniques[technique_id]["covered"] is False
 
     scan_technique = techniques["T1595.001"]
     assert scan_technique["has_rule"] is True

@@ -4,7 +4,7 @@ rule_id: 5887
 description: Detects sdelete, cipher /w, or diskpart clean used to securely wipe disk free space or destroy partitions and data.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: high
 references:
   - https://attack.mitre.org/techniques/T1561/001/
@@ -14,7 +14,7 @@ tags:
   - attack.t1561
   - attack.t1561.001
   - attack.impact
-level: critical
+level: high
 logsource:
   product: windows
   service: sysmon
@@ -43,6 +43,7 @@ required_fields:
   - CommandLine
 severity_rationale:
   - Wiping tools destroy forensic artifacts and render host data unrecoverable.
+  - SDelete and cipher /w are also used for approved clean-up.
 benign_explanations:
   - IT asset sanitization prior to hardware disposal.
 tuning:

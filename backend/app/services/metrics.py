@@ -24,6 +24,11 @@ FLUENT_BIT_REJECTED_EVENTS = Counter(
     "matekk_fluent_bit_rejected_events_total",
     "Fluent Bit event records rejected before or during persistence",
 )
+INCOMPLETE_EVENTS = Counter(
+    "matekk_incomplete_events_total",
+    "Accepted events that lack fields their detection rules read",
+    ("source_type",),
+)
 INGEST_DELAY = Histogram(
     "matekk_ingest_delay_seconds",
     "Delay between queue enqueue time and event processing",
@@ -79,6 +84,10 @@ def record_ingest(count: int, outcome: str = "success", delay: float | None = No
 def record_rejected_fluent_bit_events(count: int) -> None:
     if count > 0:
         FLUENT_BIT_REJECTED_EVENTS.inc(count)
+
+
+def record_incomplete_events(source_type: str) -> None:
+    INCOMPLETE_EVENTS.labels(source_type).inc()
 
 
 def record_ingest_delay(delay: float) -> None:

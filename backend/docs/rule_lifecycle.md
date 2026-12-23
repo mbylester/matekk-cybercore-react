@@ -33,7 +33,11 @@ status (`experimental`, `testing`, `stable`, or `deprecated`), author, rule
 version, references, data source (`logsource`), required normalized fields,
 false-positive explanations, severity and confidence rationales, tuning notes,
 and known evasion notes. Phase 3 rules also reference one positive and one benign
-negative event in the synthetic fixture catalog. Sigma's
+negative event in the synthetic fixture catalog. Converted rules do the same with
+`tests/fixtures/converted_events.yml`, whose samples are lists of records, and
+`tests/test_converted_rule_fixtures.py` replays them through the engine. Two
+active rules may not share the same logic: only the first could fire, so merge
+them or mark one `deprecated`. Sigma's
 canonical spelling `test` is accepted as an alias for the project status
 `testing` during validation.
 

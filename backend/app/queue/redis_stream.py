@@ -1986,6 +1986,7 @@ def process_event_batch(
                 alert.get("matched_fields"),
                 alert.get("matched_events"),
                 alert.get("confidence"),
+                alert.get("occurrences", 1),
             )
 
     return {"received": len(events), "alerts": alerts, "agent_id": agent_id, "hostname": hostname}

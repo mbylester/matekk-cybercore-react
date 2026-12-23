@@ -4,7 +4,7 @@ rule_id: 5729
 description: Detects wscript.exe, cscript.exe, or mshta.exe executing .js/.jse scripts or inline ActiveXObject/WScript.Shell/javascript payloads.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: high
 references:
   - https://attack.mitre.org/techniques/T1059/007/
@@ -13,7 +13,7 @@ falsepositives:
 tags:
   - attack.t1059.007
   - attack.execution
-level: high
+level: medium
 logsource:
   product: windows
   service:
@@ -46,6 +46,7 @@ required_fields:
   - CommandLine
 severity_rationale:
   - JScript/HTA initial access and LOLBin execution via wscript/cscript/mshta is a common red-team delivery technique.
+  - Logon and management scripts also match.
 benign_explanations:
   - Legacy internal Windows JScript maintenance tools.
 tuning:

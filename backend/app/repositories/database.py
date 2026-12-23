@@ -1651,7 +1651,10 @@ def _upsert_detection_alert(
     # The latest firing supplies the details, as if they were saved one by one.
     data = dict(max(reversed(firings), key=lambda firing: firing["ts"]))
     data["first_seen"] = min(firing["ts"] for firing in firings)
-    data["occurrence_count"] = len(firings)
+    # One log line can stand for several occurrences.
+    occurrences = sum(firing.get("occurrences", 1) for firing in firings)
+    data.pop("occurrences", None)
+    data["occurrence_count"] = occurrences
     data["matched_events"] = (
         data.get("matched_events")[-1:]
         if isinstance(data.get("matched_events"), list)
@@ -1728,7 +1731,7 @@ def _upsert_detection_alert(
     if alert is None:
         raise RuntimeError("Persisted detection alert could not be reloaded.")
     session.refresh(alert)
-    return alert, result.occurrence_count == len(firings)
+    return alert, result.occurrence_count == occurrences
 
 
 def touch_agent(agent_id: str, hostname: str) -> None:
@@ -1871,6 +1874,7 @@ def save_alert(
     matched_fields: Optional[dict[str, Any]] = None,
     matched_events: Optional[list[dict[str, Any]]] = None,
     confidence: Optional[str] = None,
+    occurrences: int = 1,
 ) -> None:
     if event_id and f"EventID={event_id}" not in log:
         log = f"{log}; EventID={event_id}"
@@ -1894,6 +1898,7 @@ def save_alert(
             "matched_fields": matched_fields,
             "matched_events": matched_events,
             "confidence": confidence,
+            "occurrences": occurrences,
         }])
         _persist_alert_correlation_state(session, [(alert, [(_as_utc(alert.ts), alert.level)])])
         if created:
@@ -2076,6 +2081,7 @@ def _save_batch_alerts(session, alerts: list[tuple[str, str, dict]]) -> None:
             "matched_fields": alert_data.get("matched_fields"),
             "matched_events": alert_data.get("matched_events"),
             "confidence": alert_data.get("confidence"),
+            "occurrences": int(alert_data.get("occurrences") or 1),
         }
         groups.setdefault(_alert_aggregation_identity(firing), []).append(firing)
 

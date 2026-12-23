@@ -4,7 +4,7 @@ rule_id: 5743
 description: Detects Linux auditd activity modifying /etc/pam.d/ configurations or dropping shared objects into /lib*/security/ for backdoor authentication.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: high
 references:
   - https://attack.mitre.org/techniques/T1556/003/
@@ -13,7 +13,7 @@ falsepositives:
 tags:
   - attack.t1556.003
   - attack.credential_access
-level: critical
+level: high
 logsource:
   product: linux
   service: auditd
@@ -41,6 +41,7 @@ required_fields:
   - log
 severity_rationale:
   - Malicious PAM modules capture cleartext SSH/sudo passwords or allow universal backdoor logins.
+  - Copying a file in the PAM folders during maintenance also matches.
 benign_explanations:
   - System package updates or authorized SSSD/MFA PAM enrollment.
 tuning:

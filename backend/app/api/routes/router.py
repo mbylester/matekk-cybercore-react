@@ -24,6 +24,7 @@ from ...ingestion.detection_pass import collect_batch_alerts
 from ...ingestion.event_identity import repeated_indexes, stable_event_key
 from ...ingestion.normalization import normalize_event
 from ...ingestion.records import event_records as _event_records
+from ...ingestion.required_fields import flag_incomplete_events
 from ...services.mitre_coverage import get_mitre_coverage
 from ...services import mitre_heatmap
 from ...services.detectability_test import run_synthetic_rule_check
@@ -221,10 +222,11 @@ def ingest(batch: Batch, agent_identity: dict[str, Any] = Depends(require_agent_
     # identity boundary; event payloads may contain stale or forged hosts.
     for event in batch.events:
         event.hostname = batch.hostname
+    incomplete = flag_incomplete_events(batch.events)
     if not REDIS_EVENT_QUEUE_ENABLED:
         alerts, _ = _process_directly(batch.agent_id, batch.hostname, [batch], False)
         record_ingest(len(batch.events))
-        return {"received": len(batch.events), "alerts": alerts}
+        return {"received": len(batch.events), "alerts": alerts, **incomplete}
 
     queue = get_event_queue_for_host(batch.hostname)
     _ensure_event_queue_capacity(queue)
@@ -238,7 +240,12 @@ def ingest(batch: Batch, agent_identity: dict[str, Any] = Depends(require_agent_
         raise HTTPException(status_code=503, detail="Redis queue write failed") from exc
 
     record_ingest(len(batch.events))
-    return {"received": len(batch.events), "queued": True, "message_id": message_id}
+    return {
+        "received": len(batch.events),
+        "queued": True,
+        "message_id": message_id,
+        **incomplete,
+    }
 
 @router.post("/events/fluent-bit")
 def ingest_fluent_bit(
@@ -308,6 +315,9 @@ def ingest_fluent_bit(
             for index in range(0, len(host_events), INGESTION_BATCH_SIZE)
         ]
     ]
+    incomplete = flag_incomplete_events(
+        event for batch in batches for event in batch.events
+    )
 
     if not REDIS_EVENT_QUEUE_ENABLED:
         alerts, rejected_indices = _process_directly(agent_id, hostname, batches, True)
@@ -320,6 +330,7 @@ def ingest_fluent_bit(
             "accepted": accepted,
             "rejected": rejected,
             "alerts": alerts,
+            **incomplete,
         }
 
     # Publish in bounded chunks instead of one giant stream entry. A single
@@ -353,6 +364,7 @@ def ingest_fluent_bit(
         "queued": True,
         "message_id": message_ids[0],
         "message_ids": message_ids,
+        **incomplete,
     }
 
 

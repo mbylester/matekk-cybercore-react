@@ -377,6 +377,7 @@ def compile_sigma_rule(data: dict[str, Any], path: Path) -> dict[str, Any]:
         "platform": platform,
         "desc": data["title"],
         "matcher": matcher,
+        "detection": data["detection"],
         "evidence_builder": lambda event: _evidence(
             event, data["title"], mitre["id"] if mitre else None,
             required_fields, data.get("author", "MATEKK CyberCore"),

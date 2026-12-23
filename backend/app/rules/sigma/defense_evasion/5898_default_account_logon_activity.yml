@@ -4,7 +4,7 @@ rule_id: 5898
 description: Detects Windows Security EventID 4624/4625 logon attempts targeting built-in default accounts (Guest, DefaultAccount, WDAGUtilityAccount).
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: high
 references:
   - https://attack.mitre.org/techniques/T1078/001/
@@ -13,7 +13,7 @@ falsepositives:
 tags:
   - attack.t1078.001
   - attack.defense_evasion
-level: high
+level: medium
 logsource:
   product: windows
   service: security
@@ -36,6 +36,7 @@ required_fields:
   - TargetUserName
 severity_rationale:
   - Built-in default accounts should be disabled; any logon or authentication attempt indicates default-credential abuse or probing.
+  - A single failed Guest logon matches.
 benign_explanations:
   - Authorized vulnerability scanners checking for enabled Guest accounts.
 tuning:

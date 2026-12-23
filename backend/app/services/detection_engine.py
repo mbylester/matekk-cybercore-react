@@ -13,10 +13,18 @@ from ..rules.rule import CORRELATION, PARENT_ROLLUPS, RULES
 from ..rules.sigma_loader import event_field_value, load_converted_rules
 from .correlation_engine import correlation_engine, validate_correlation_sources
 from .operational_metrics import record_detection, runtime_snapshot
+from .ssh_attempts import (
+    attempt_count,
+    connection_attempt,
+    new_attempts,
+    pam_source_ip,
+    unmatched_ssh_kind,
+)
 from .threat_intel_matching import match_event_indicators
 
 _MAX_CORRELATION_HITS_PER_KEY = 100
 _MAX_CORRELATION_LATENESS_SECONDS = 120
+_SSH_GROUP = "ssh_fail"
 THREAT_INTEL_RULE = load_converted_rules()["threat_intel"]
 _RULES_BY_ID = {
     int(rule["id"]): rule
@@ -238,6 +246,7 @@ def _emit_alert(
     alert_sink: Callable[..., None],
     threat_intel_matches: list[dict[str, Any]] | None = None,
     alert_confidence: str | None = None,
+    occurrences: int = 1,
 ) -> int:
     ip = _canonical_ip(ip) or _source_ip(ev)
     target_ip = _target_ip(ev) or _host_ip(ev)
@@ -309,6 +318,8 @@ def _emit_alert(
     if host_ip:
         matched_event["host_ip"] = host_ip
     matched_events = [matched_event]
+    # Sinks that predate repeat counts need not accept the argument.
+    repeats = {"occurrences": occurrences} if occurrences > 1 else {}
     alert_sink(
         batch.agent_id,
         batch.hostname,
@@ -326,6 +337,7 @@ def _emit_alert(
         matched_fields,
         matched_events,
         alert_confidence or metadata.get("confidence"),
+        **repeats,
     )
     return 1
 
@@ -564,14 +576,13 @@ def _correlate_sigma_rule(
 def _correlate_rule_group(
     batch: Batch,
     ev: Event,
-    rule: dict[str, Any],
+    group: str | None,
     ip: str | None,
     *,
     enabled: frozenset[int],
     alert_sink: Callable[..., None],
     idempotency_token: str,
 ) -> int:
-    group = rule.get("group")
     if not group or not ip:
         return 0
     correlation = CORRELATION[group]
@@ -583,21 +594,26 @@ def _correlate_rule_group(
     tuning = rule_repository.tuning_for(correlation["id"])
     window = int(tuning.get("window_seconds", correlation["window"]))
     threshold = int(tuning.get("threshold", correlation["count"]))
+    is_ssh = group == _SSH_GROUP
     result = correlation_engine.state.update_window(
         "window",
         ("rule_group", key),
         timestamp,
         window,
         idempotency_token,
-        {"event_id": str(ev.event_id or "")},
+        connection_attempt(ev, idempotency_token)
+        if is_ssh
+        else {"event_id": str(ev.event_id or "")},
         threshold=threshold,
         max_items=_MAX_CORRELATION_HITS_PER_KEY,
         max_lateness_seconds=_MAX_CORRELATION_LATENESS_SECONDS,
+        count_items=new_attempts if is_ssh else None,
     )
     if not result.triggered:
         return 0
 
-    evidence = f"{len(result.entries)} events in {window}s from {ip}"
+    counted = "failed logins" if is_ssh else "events"
+    evidence = f"{result.count} {counted} in {window}s from {ip}"
     emitted = _emit_alert(
         batch,
         ev,
@@ -609,6 +625,34 @@ def _correlate_rule_group(
         alert_sink=alert_sink,
     )
     return emitted
+
+
+def _correlate_unmatched_ssh(
+    batch: Batch,
+    ev: Event,
+    *,
+    enabled: frozenset[int],
+    alert_sink: Callable[..., None],
+    idempotency_token: str,
+) -> int:
+    """Count SSH lines that no rule reports: PAM failures and successful logins.
+
+    sshd logs its own line about the same attempt, so an alert for the PAM line
+    would report one login twice.
+    """
+    if getattr(ev, "platform", None) != "linux" or unmatched_ssh_kind(ev.log) is None:
+        return 0
+    if not any(rule.get("group") == _SSH_GROUP for rule in _active_rules(enabled)):
+        return 0
+    return _correlate_rule_group(
+        batch,
+        ev,
+        _SSH_GROUP,
+        _source_ip(ev) or _canonical_ip(pam_source_ip(ev.log)),
+        enabled=enabled,
+        alert_sink=alert_sink,
+        idempotency_token=idempotency_token,
+    )
 
 
 def _emit_correlation_signals(
@@ -717,6 +761,13 @@ def _analyze_event(
         alert_sink=save,
         idempotency_token=f"{event_token}:windows-logon",
     )
+    fired += _correlate_unmatched_ssh(
+        batch,
+        ev,
+        enabled=enabled,
+        alert_sink=save,
+        idempotency_token=f"{event_token}:group:{_SSH_GROUP}",
+    )
 
     for rule in _active_rules(enabled):
         source_matches = ev.source in {
@@ -784,6 +835,7 @@ def _analyze_event(
             ip,
             evidence,
             alert_sink=save,
+            occurrences=attempt_count(ev.log) if rule.get("platform") == "linux" else 1,
         )
         fired += emitted
         if emitted:
@@ -793,7 +845,7 @@ def _analyze_event(
         fired += _correlate_rule_group(
             batch,
             ev,
-            rule,
+            rule.get("group"),
             ip,
             enabled=enabled,
             alert_sink=save,

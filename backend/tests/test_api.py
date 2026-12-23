@@ -1442,6 +1442,9 @@ def test_fluent_bit_ingests_new_source_parsers(monkeypatch):
         "accepted": 4,
         "rejected": 0,
         "alerts": 0,
+        # The firewall rules only look at inbound traffic.
+        "incomplete": 1,
+        "missing_fields": {"firewall": ["Direction"]},
     }
     assert [record["source_type"] for record in retained] == [
         "syslog", "firewall", "web_server", "process",

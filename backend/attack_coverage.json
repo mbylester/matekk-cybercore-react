@@ -3296,8 +3296,8 @@
     },
     {
       "id": 5766,
-      "name": "Process Argument Spoofing / Tampering (Sysmon 25)",
-      "mitre": "T1564.010",
+      "name": "Process Image Tampering (Sysmon 25)",
+      "mitre": "T1055.012",
       "source": "windows log",
       "fields": [
         "EventID",
@@ -3815,16 +3815,6 @@
       ]
     },
     {
-      "id": 5817,
-      "name": "Process Hollowing Detection via Sysmon ProcessTampering",
-      "mitre": "T1055.012",
-      "source": "windows log",
-      "fields": [
-        "EventID",
-        "Image"
-      ]
-    },
-    {
       "id": 5818,
       "name": "Exfiltration Over Webhook Services (Discord / Telegram / Slack)",
       "mitre": "T1567.004",
@@ -3983,16 +3973,6 @@
       "name": "System Binary Masquerading in User-Writable Location",
       "mitre": "T1036.005",
       "source": "windows process",
-      "fields": [
-        "EventID",
-        "Image"
-      ]
-    },
-    {
-      "id": 5834,
-      "name": "Process Doppelganging / Transaction Tampering (Sysmon 25)",
-      "mitre": "T1055.013",
-      "source": "windows log",
       "fields": [
         "EventID",
         "Image"
@@ -6128,6 +6108,26 @@
       ]
     },
     {
+      "id": 6122,
+      "name": "SSH key authentication failed",
+      "mitre": "T1110",
+      "source": "linux log",
+      "fields": [
+        "log",
+        "src_ip",
+        "user"
+      ]
+    },
+    {
+      "id": 6123,
+      "name": "Linux login failure reported by PAM",
+      "mitre": "T1110.001",
+      "source": "linux log",
+      "fields": [
+        "log"
+      ]
+    },
+    {
       "id": 9201,
       "name": "Office execution followed by download and scheduled task",
       "mitre": "T1053.005",
@@ -6844,35 +6844,35 @@
     }
   ],
   "summary": {
-    "total_rules": 626,
-    "unique_techniques": 475,
+    "total_rules": 628,
+    "unique_techniques": 473,
     "total_techniques": 625,
-    "mapped_rules": 625,
+    "mapped_rules": 627,
     "unmapped_rules": 1,
     "invalid_mappings": [],
-    "covered": 398,
-    "telemetry_only": 0,
+    "covered": 396,
+    "telemetry_only": 2,
     "neither": 1,
-    "claimed_covered": 447,
-    "test_referenced_covered": 398,
-    "validated_covered": 398,
+    "claimed_covered": 445,
+    "test_referenced_covered": 396,
+    "validated_covered": 396,
     "attack_validated": 0,
     "independently_validated_covered": 0,
     "out_of_scope": 80,
     "by_state": {
       "neither": 1,
-      "telemetry_only": 0,
+      "telemetry_only": 2,
       "rule_without_test": 0,
       "partial": 49,
-      "covered": 398,
+      "covered": 396,
       "telemetry_unassessed": 97,
       "not_applicable": 80
     },
     "by_status": {
-      "fully_covered": 398,
+      "fully_covered": 396,
       "partial": 49,
       "rule_only": 0,
-      "telemetry_only": 0,
+      "telemetry_only": 2,
       "test_missing": 0,
       "gap": 98,
       "not_applicable": 80
@@ -6906,9 +6906,9 @@
         "total": 191,
         "out_of_scope": 0,
         "in_scope_total": 191,
-        "claimed_covered": 153,
-        "validated_covered": 133,
-        "fully_covered_percentage": 69.6
+        "claimed_covered": 151,
+        "validated_covered": 131,
+        "fully_covered_percentage": 68.6
       },
       "discovery": {
         "total": 46,
@@ -6970,9 +6970,9 @@
         "total": 104,
         "out_of_scope": 0,
         "in_scope_total": 104,
-        "claimed_covered": 86,
-        "validated_covered": 69,
-        "fully_covered_percentage": 66.3
+        "claimed_covered": 85,
+        "validated_covered": 68,
+        "fully_covered_percentage": 65.4
       },
       "reconnaissance": {
         "total": 44,

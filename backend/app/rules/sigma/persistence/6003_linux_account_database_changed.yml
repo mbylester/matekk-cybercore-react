@@ -4,7 +4,7 @@ rule_id: 6003
 description: Detects audit records for changes to local account and credential databases.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: low
 references:
   - https://attack.mitre.org/techniques/T1098/
@@ -13,7 +13,7 @@ falsepositives:
 tags:
   - attack.t1098
   - attack.persistence
-level: high
+level: low
 logsource:
   product: linux
   service: auditd
@@ -34,6 +34,7 @@ required_fields:
   - log
 severity_rationale:
   - Changes to local account databases can alter identity and authentication state and warrant review.
+  - Any audit record that mentions /etc/passwd matches.
 benign_explanations:
   - Approved account provisioning, password changes, and configuration management.
 tuning:

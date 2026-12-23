@@ -4,7 +4,7 @@ rule_id: 5839
 description: Detects Linux commands or scripts accessing /proc/<pid>/mem via dd, python, perl, or gcore for process memory injection or credential extraction.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: high
 references:
   - https://attack.mitre.org/techniques/T1055/009/
@@ -13,7 +13,7 @@ falsepositives:
 tags:
   - attack.t1055.009
   - attack.defense_evasion
-level: critical
+level: medium
 logsource:
   product: linux
   service: auditd
@@ -31,6 +31,7 @@ required_fields:
   - log
 severity_rationale:
   - Writing to /proc/<pid>/mem injects shellcode into running Linux processes without LD_PRELOAD or ptrace attach.
+  - The /mem text also matches /proc/meminfo, which many tools read.
 benign_explanations:
   - Interactive developer debugging sessions.
 tuning:

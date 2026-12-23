@@ -70,16 +70,16 @@ def test_matrix_uses_pinned_snapshot_and_reports_real_source_categories(
         "impact",
     ]
     assert matrix["summary"]["total_techniques"] == 625
-    assert matrix["summary"]["total_rules"] == 626
+    assert matrix["summary"]["total_rules"] == 628
     assert matrix["source_rule_counts"] == {
-        "sigma": 593,
+        "sigma": 595,
         "correlation": 32,
         "threat-intel": 1,
     }
     assert sum(matrix["source_rule_counts"].values()) == matrix["summary"]["total_rules"]
     assert matrix["unknown_mappings"] == []
     assert matrix["summary"]["subtechnique_total"] == 424
-    assert matrix["summary"]["subtechnique_percentage"] == 74.8
+    assert matrix["summary"]["subtechnique_percentage"] == 74.5
     assert all(
         rule["source"] in {"sigma", "correlation", "threat-intel"}
         for rule in matrix["unmapped_rules"]

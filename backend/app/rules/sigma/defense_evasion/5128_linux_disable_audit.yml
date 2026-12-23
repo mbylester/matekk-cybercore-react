@@ -4,7 +4,7 @@ rule_id: 5128
 description: Detects Linux audit records invoking auditctl to disable audit collection.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: medium
 references:
   - https://attack.mitre.org/techniques/T1562.012/
@@ -13,7 +13,7 @@ falsepositives:
 tags:
   - attack.t1562.012
   - attack.defense_evasion
-level: high
+level: medium
 logsource:
   product: linux
   service: auditd
@@ -29,6 +29,7 @@ required_fields:
   - log
 severity_rationale:
   - Audit-control changes can remove security visibility and are high priority to verify.
+  - Any use of auditctl matches, including listing the rules.
 benign_explanations:
   - Approved audit daemon maintenance and system hardening.
 tuning:

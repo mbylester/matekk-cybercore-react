@@ -1547,7 +1547,7 @@ def test_fluent_bit_ingestion_keeps_valid_records_and_counts_bad_records(
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
     monkeypatch.setattr(routes.database, "touch_agent", lambda *_args: None)
     monkeypatch.setattr(routes, "analyze", lambda *_args: 0)
-    monkeypatch.setattr(routes, "_last_fluent_bit_rejection_log_at", 0.0)
+    monkeypatch.setattr(routes, "_last_fluent_bit_rejection_log_at", None)
     saved = []
     monkeypatch.setattr(
         routes.database,
@@ -1648,9 +1648,73 @@ def test_fluent_bit_ingestion_accepts_gzip_request_body(monkeypatch):
     assert response.json()["accepted"] == 0
 
 
+def test_gzip_request_body_over_decompressed_limit_is_rejected(monkeypatch):
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    monkeypatch.setattr(
+        main_module, "GZIP_MAX_DECOMPRESSED_BYTES", 4096, raising=False
+    )
+    saved = []
+    monkeypatch.setattr(
+        routes.database, "save_ingested_events", lambda records: saved.extend(records)
+    )
+    # 64 KiB of JSON that compresses to a few hundred bytes.
+    body = b"[" + b",".join([b'{"message":"' + b"a" * 60 + b'"}'] * 1000) + b"]"
+
+    response = client.post(
+        "/api/events/fluent-bit",
+        headers={
+            "X-API-Key": "test-api-key",
+            "agent-id": "gzip-check",
+            "hostname": "gzip-check",
+            "Content-Encoding": "gzip",
+            "Content-Type": "application/json",
+        },
+        content=gzip.compress(body),
+    )
+
+    assert response.status_code == 413
+    assert saved == []
+
+
+def test_gzip_request_body_within_limit_is_still_accepted(monkeypatch):
+    monkeypatch.setattr(security, "API_KEY", "test-api-key")
+    monkeypatch.setattr(
+        main_module, "GZIP_MAX_DECOMPRESSED_BYTES", 4096, raising=False
+    )
+
+    response = client.post(
+        "/api/events/fluent-bit",
+        headers={
+            "X-API-Key": "test-api-key",
+            "agent-id": "gzip-check",
+            "hostname": "gzip-check",
+            "Content-Encoding": "gzip",
+            "Content-Type": "application/json",
+        },
+        content=gzip.compress(b"[]"),
+    )
+
+    assert response.status_code == 200
+
+
+def test_first_fluent_bit_rejection_is_logged_soon_after_boot(monkeypatch, caplog):
+    # time.monotonic() counts from boot, so it can be under the 60 s log
+    # interval on a freshly started host. The first rejection must still log.
+    monkeypatch.setattr(routes, "_last_fluent_bit_rejection_log_at", None)
+    monkeypatch.setattr(routes.time, "monotonic", lambda: 5.0)
+
+    with caplog.at_level(logging.WARNING, logger="app.api.routes.router"):
+        routes._record_fluent_bit_rejections(1)
+
+    assert any(
+        "Rejected 1 Fluent Bit event record" in record.getMessage()
+        for record in caplog.records
+    )
+
+
 def test_fluent_bit_rejection_warning_is_rate_limited(monkeypatch, caplog):
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
-    monkeypatch.setattr(routes, "_last_fluent_bit_rejection_log_at", 0.0)
+    monkeypatch.setattr(routes, "_last_fluent_bit_rejection_log_at", None)
     monkeypatch.setattr(routes.database, "save_ingested_events", lambda _records: None)
 
     with caplog.at_level(logging.WARNING, logger="app.api.routes.router"):

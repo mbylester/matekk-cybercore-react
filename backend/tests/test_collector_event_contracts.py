@@ -465,3 +465,30 @@ def test_yara_deduplication_survives_reload_and_detects_changed_files(tmp_path):
     third, seen = module._scan_paths([str(tmp_path)], 1_000_000, rules, None, seen)
     assert len(third) == 1
     assert third[0]["source_type"] == "yara"
+
+
+SERVICE_PROFILES = (
+    "fluent-bit.yaml",
+    "fluent-bit.no-security.yaml",
+    "fluent-bit.tails-only.yaml",
+    "fluent-bit-windows-lab.yaml",
+    "fluent-bit-windows-etw.yaml",
+    "fluent-bit-linux.yaml",
+    "fluent-bit-linux-docker.yaml",
+    "fluent-bit-ndr.yaml",
+    "fluent-bit-validation.yaml",
+)
+
+
+@pytest.mark.parametrize("filename", SERVICE_PROFILES)
+def test_collector_retry_backoff_is_capped(filename):
+    # Outputs use retry_limit: false, so Fluent Bit's default backoff
+    # (base 5 s, cap 2000 s) can leave about 30 minutes between retries
+    # after an API outage. Every profile must cap the wait.
+    import yaml
+
+    text = (ROOT / "collector" / filename).read_text(encoding="utf-8-sig")
+    service = yaml.safe_load(text)["service"]
+    assert int(service["scheduler.base"]) >= 1
+    assert int(service["scheduler.cap"]) <= 60
+    assert int(service["scheduler.base"]) <= int(service["scheduler.cap"])

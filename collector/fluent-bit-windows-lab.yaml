@@ -4,6 +4,9 @@
 
 service:
   flush: 5
+  # Cap the wait between delivery retries (default cap is 2000 s).
+  scheduler.base: 2
+  scheduler.cap: 60
   daemon: off
   log_level: info
   http_server: on

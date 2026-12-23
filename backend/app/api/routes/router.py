@@ -63,7 +63,9 @@ INGESTION_BATCH_SIZE = 500
 QUEUE_FULL_THRESHOLD_MULTIPLIER = 4
 FLUENT_BIT_REJECTION_LOG_INTERVAL_SECONDS = 60
 _fluent_bit_rejection_log_lock = threading.Lock()
-_last_fluent_bit_rejection_log_at = 0.0
+# None until the first warning. time.monotonic() counts from boot, so a 0.0
+# start would hide every rejection in the first minute after a host boots.
+_last_fluent_bit_rejection_log_at: float | None = None
 logger = logging.getLogger(__name__)
 
 
@@ -100,7 +102,8 @@ def _record_fluent_bit_rejections(count: int) -> None:
     now = time.monotonic()
     with _fluent_bit_rejection_log_lock:
         if (
-            now - _last_fluent_bit_rejection_log_at
+            _last_fluent_bit_rejection_log_at is not None
+            and now - _last_fluent_bit_rejection_log_at
             < FLUENT_BIT_REJECTION_LOG_INTERVAL_SECONDS
         ):
             return

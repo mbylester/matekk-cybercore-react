@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from "@mui/material";
 import RefreshIcon from "@mui/icons-material/RefreshOutlined";
 import Layout from "../components/Layout.jsx";
+import AgentOwner from "../components/AgentOwner.jsx";
 import Panel from "../components/Panel.jsx";
 import { detectionAgentApi } from "../api/client.js";
 import { colors } from "../theme.js";
@@ -212,7 +213,14 @@ export default function DetectionAgents({ onOpenPalette, activeTab = "agents", o
           {!agentOverview && !agentOverviewError && <CircularProgress size={22} sx={{ mt: 2 }} />}
           {agentOverview && <Stack gap={2} sx={{ pt: 1 }}>
             <Box>
-              <Typography>Owner: {selectedAgent.owner_user_id || "Unassigned"}</Typography>
+              <AgentOwner
+                key={selectedAgent.agent_id}
+                agent={selectedAgent}
+                onChanged={ownerUserId => {
+                  setSelectedAgent(current => current && { ...current, owner_user_id: ownerUserId });
+                  load(false);
+                }}
+              />
               <Typography>Status: {agentOverview.health.status} · IP: {selectedAgent.last_ip || "Unknown"} · OS/version: {selectedAgent.os || "Unknown"} / {selectedAgent.version || "Unknown"}</Typography>
               <Typography>Collector: {selectedAgent.collector_host || "Unknown (not reported yet)"}</Typography>
               <Typography>Last heartbeat: {formatTime(agentOverview.health.last_heartbeat_at)} · Last event: {formatTime(agentOverview.health.last_event_at)}</Typography>

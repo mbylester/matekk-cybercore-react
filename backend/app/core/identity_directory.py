@@ -706,3 +706,32 @@ def get_keycloak_assignment_directory() -> dict[str, Any] | None:
         _directory_cache_key = cache_key
         _directory_cache_expires_at = monotonic() + _CACHE_TTL_SECONDS
     return directory
+
+
+def require_enabled_directory_user(user_id: str) -> None:
+    """Raise unless this Keycloak user ID belongs to a user who can sign in."""
+    def find() -> dict[str, Any] | None:
+        directory = get_keycloak_assignment_directory()
+        if directory is None:
+            raise _directory_error(
+                "directory_not_configured",
+                "User directory is not configured, so the user cannot be checked; "
+                "set the Keycloak directory service-account credentials.",
+            )
+        return next((user for user in directory["users"] if user["sub"] == user_id), None)
+
+    user = find()
+    if user is None:
+        # The user may have been created since the list was cached.
+        _clear_directory_cache()
+        user = find()
+    if user is None:
+        raise _directory_error(
+            "unknown_owner", "No user has this ID.",
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        )
+    if user["enabled"] is not True:
+        raise _directory_error(
+            "owner_disabled", "This user's account is disabled.",
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        )

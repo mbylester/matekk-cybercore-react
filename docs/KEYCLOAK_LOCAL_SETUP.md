@@ -48,7 +48,10 @@ asset changes, and identity administration. Admins also pass approver checks.
 
 Only `admin` sees every agent. Every other role sees the agents, events, alerts
 and incidents of the agents it owns, so a user who owns no agent sees none. An
-admin sets the owner when enrolling an agent.
+admin sets the owner when enrolling an agent, and can change it later under
+Detection Center, in the agent's details. That needs the Keycloak directory
+service account described below, because the new owner must be an enabled user. The change also moves the agent's
+existing alerts, and reaches open live alert streams within a few seconds.
 
 The realm import creates two `cybercore` users, `admin` and `analyst`. Their
 first passwords come from `CYBERCORE_ADMIN_INITIAL_PASSWORD` and

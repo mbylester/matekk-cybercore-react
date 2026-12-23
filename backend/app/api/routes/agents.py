@@ -11,6 +11,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from ...repositories import database
+from ...core.identity_directory import require_enabled_directory_user
 from ...core.security import require_agent_key
 from ...core.oidc import require_scoped_analyst, require_scoped_viewer
 from ...services.agent_pki import (
@@ -19,7 +20,7 @@ from ...services.agent_pki import (
     issue_agent_material,
     mark_bundle_downloaded,
 )
-from .admin import _audit, require_admin_access
+from .admin import _audit, _record_failure, require_admin_access
 
 router = APIRouter(prefix="/agents", tags=["agents"])
 
@@ -59,6 +60,11 @@ class AgentEnrollmentBatch(BaseModel):
     owner_user_id: str | None = Field(default=None, max_length=255)
     os: str | None = Field(default=None, max_length=128)
     version: str | None = Field(default=None, max_length=64)
+
+
+class AgentOwnerUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    owner_user_id: str = Field(min_length=1, max_length=255)
 
 
 class PKIBundleRequest(BaseModel):
@@ -209,6 +215,22 @@ def rotate(agent_id: str, actor: dict = Depends(require_admin_access)):
             "install_config": {"headers": {"X-Agent-Key": token}, "agent_id": agent_id,
                               "endpoint": "/api/events/fluent-bit", "heartbeat_endpoint": "/api/agents/heartbeat",
                               "heartbeat_interval_seconds": 30}}
+
+
+@router.put("/{agent_id}/owner")
+def change_owner(agent_id: str, payload: AgentOwnerUpdate, actor: dict = Depends(require_admin_access)):
+    try:
+        require_enabled_directory_user(payload.owner_user_id)
+    except HTTPException as exc:
+        _record_failure(actor, "agent_owner_changed", agent_id, exc)
+        raise
+    change = database.set_agent_owner(agent_id, payload.owner_user_id)
+    if change is None:
+        _audit(actor, "agent_owner_changed", agent_id, "failed", {"reason": "agent_not_found"})
+        raise HTTPException(404, "agent not found")
+    _audit(actor, "agent_owner_changed", agent_id, "success",
+           {**change, "owner_user_id": payload.owner_user_id})
+    return {"agent_id": agent_id, "owner_user_id": payload.owner_user_id}
 
 
 @router.post("/{agent_id}/disable")

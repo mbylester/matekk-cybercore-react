@@ -83,6 +83,7 @@ WRITE_ROUTES = {
         POST /agents/enroll
         POST /agents/enroll/bulk
         POST /agents/{agent_id}/disable
+        PUT /agents/{agent_id}/owner
         POST /agents/{agent_id}/pki-bundle
         POST /agents/{agent_id}/rotate
         PUT /case-sla/policy

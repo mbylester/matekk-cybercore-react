@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.routes import dashboard
-from app.core import oidc
+from app.core import identity_directory, oidc
 from app.core.oidc import require_viewer
 from app.main import app
 from app.models.database_models import Agent, DetectionAlert, DetectionIncident, EntityRiskState
@@ -87,7 +87,7 @@ def test_analyst_who_is_also_an_admin_sees_every_agent(two_agents, sign_in):
     assert _agent_ids() == {"mine", "theirs"}
 
 
-def _stream_after_new_alerts(monkeypatch, *, broadcast_update=False):
+def _stream_after_new_alerts(monkeypatch, *, broadcast_update=False, before_alerts=None, wait_for=None):
     """Read /api/stream as a client while alerts land on both agents."""
     monkeypatch.setattr(dashboard, "_STREAM_POLL_SECONDS", 0.05, raising=False)
 
@@ -131,11 +131,13 @@ def _stream_after_new_alerts(monkeypatch, *, broadcast_update=False):
             async with asyncio.timeout(10):
                 while "event: hello" not in "".join(chunks):
                     await asyncio.sleep(0.01)
+            if before_alerts:
+                await asyncio.to_thread(before_alerts)
             ids = await asyncio.to_thread(add_alerts)
             if broadcast_update:
                 for alert_id, host in zip(ids, ("my-host", "their-host")):
                     await dashboard.broadcast("alert-update", {"id": alert_id, "hostname": host})
-            marker = "event: alert-update" if broadcast_update else "event: alert-created"
+            marker = wait_for or ("event: alert-update" if broadcast_update else "event: alert-created")
             async with asyncio.timeout(10):
                 while marker not in "".join(chunks):
                     await asyncio.sleep(0.01)
@@ -252,3 +254,109 @@ def test_incidents_and_entity_risk_follow_agent_ownership(two_incidents, sign_in
         assert client.get(f"/api/incidents/{incident['id']}", headers=AUTH).status_code == 200
     risks = client.get("/api/incidents/entity-risk", headers=AUTH).json()
     assert {risk["entity_value"] for risk in risks} == expected
+
+
+def _change_owner(agent_id, owner):
+    return client.put(
+        f"/api/agents/{agent_id}/owner", json={"owner_user_id": owner}, headers=AUTH
+    )
+
+
+@pytest.fixture
+def directory(monkeypatch):
+    """The Keycloak user list, already loaded from the realm."""
+    content = {"users": [
+        {"sub": "user-1", "username": "ana", "enabled": True},
+        {"sub": "user-2", "username": "ben", "enabled": True},
+        {"sub": "left", "username": "old", "enabled": False},
+    ]}
+    monkeypatch.setattr(identity_directory, "get_keycloak_assignment_directory", lambda: content)
+    return content
+
+
+def test_changing_the_owner_moves_the_agent_and_its_alerts(two_agents, sign_in, directory):
+    sign_in("admin", sub="boss")
+    response = _change_owner("theirs", " user-1 ")
+    assert response.status_code == 200
+    assert response.json() == {"agent_id": "theirs", "owner_user_id": "user-1"}
+
+    sign_in("analyst", sub="user-1")
+    assert _agent_ids() == {"mine", "theirs"}
+    assert _alert_hosts() == {"my-host", "their-host"}
+    sign_in("analyst", sub="user-2")
+    assert _agent_ids() == set()
+    assert _alert_hosts() == set()
+
+
+def test_owner_change_is_audited_with_old_and_new_owner(
+    two_agents, sign_in, directory, monkeypatch
+):
+    recorded = []
+    monkeypatch.setattr(database, "record_audit_event", lambda *args: recorded.append(args))
+    sign_in("admin", sub="boss")
+    assert _change_owner("theirs", "user-1").status_code == 200
+    (_, target, action, actor, details), = recorded
+    assert (target, action, actor["sub"]) == ("theirs", "agent_owner_changed", "boss")
+    assert details == {
+        "outcome": "success", "previous_owner_user_id": "user-2", "owner_user_id": "user-1",
+    }
+
+
+@pytest.mark.parametrize("role", OWNER_ONLY_ROLES)
+def test_only_admins_can_change_the_owner(two_agents, sign_in, role):
+    sign_in(role)
+    assert _change_owner("mine", "user-2").status_code == 403
+    assert _agent_ids() == {"mine"}
+
+
+def test_changing_the_owner_rejects_unknown_agents_and_blank_owners(two_agents, sign_in, directory):
+    sign_in("admin")
+    assert _change_owner("missing", "user-1").status_code == 404
+    assert _change_owner("theirs", "   ").status_code == 422
+
+
+@pytest.mark.parametrize("new_owner, visible", [("user-1", True), ("user-2", False)])
+def test_open_stream_follows_an_owner_change(two_agents, sign_in, monkeypatch, new_owner, visible):
+    """The stream stays connected, so it must not keep the ownership it opened with."""
+    agent_id, host = ("theirs", "their-host") if visible else ("mine", "my-host")
+    sign_in("analyst")
+    body = _stream_after_new_alerts(
+        monkeypatch, broadcast_update=True,
+        before_alerts=lambda: database.set_agent_owner(agent_id, new_owner),
+        wait_for=": keep-alive",
+    )
+    assert (host in body) is visible
+
+
+@pytest.mark.parametrize("owner, code", [
+    ("user-11", "unknown_owner"), ("ana", "unknown_owner"), ("left", "owner_disabled"),
+])
+def test_an_owner_who_cannot_sign_in_is_rejected(two_agents, sign_in, directory, owner, code):
+    sign_in("admin", sub="user-2")
+    response = _change_owner("theirs", owner)
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == code
+    sign_in("viewer", sub="user-2")
+    assert _agent_ids() == {"theirs"}
+
+
+def test_owner_is_not_changed_when_the_user_list_is_not_set_up(two_agents, sign_in, monkeypatch):
+    monkeypatch.setattr(identity_directory, "get_keycloak_assignment_directory", lambda: None)
+    sign_in("admin", sub="user-2")
+    response = _change_owner("theirs", "user-1")
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "directory_not_configured"
+    sign_in("viewer", sub="user-2")
+    assert _agent_ids() == {"theirs"}
+
+
+def test_a_user_created_after_the_list_was_cached_can_be_the_owner(two_agents, sign_in, monkeypatch):
+    lists = [{"users": []}, {"users": [{"sub": "user-3", "username": "new", "enabled": True}]}]
+    cleared = []
+    monkeypatch.setattr(
+        identity_directory, "get_keycloak_assignment_directory", lambda: lists[len(cleared)]
+    )
+    monkeypatch.setattr(identity_directory, "_clear_directory_cache", lambda: cleared.append(1))
+    sign_in("admin")
+    assert _change_owner("theirs", "user-3").status_code == 200
+    assert cleared == [1]

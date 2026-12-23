@@ -1,4 +1,5 @@
 """Database access for detection alerts, agents, and cases."""
+import asyncio
 from contextlib import contextmanager
 from contextvars import ContextVar, Token
 from datetime import datetime, timedelta, timezone
@@ -126,6 +127,20 @@ def get_agent_ids_for_owner(owner_user_id: str) -> set[str]:
         return set()
     with SessionLocal() as session:
         return set(session.scalars(select(Agent.agent_id).where(Agent.owner_user_id == owner_user_id)).all())
+
+
+async def refresh_agent_scope(owner_user_id: str) -> None:
+    """Re-read ownership for a long-lived request. Does nothing for unscoped callers."""
+    if _agent_scope.get() is None:
+        return
+
+    def owned() -> set[str]:
+        # Runs in a copied context, so lifting the scope here affects only this
+        # lookup. The old scope would hide agents the caller has just been given.
+        _agent_scope.set(None)
+        return get_agent_ids_for_owner(owner_user_id)
+
+    set_agent_scope(await asyncio.to_thread(owned))
 
 
 @sqlalchemy_event.listens_for(Session, "do_orm_execute")
@@ -1741,6 +1756,18 @@ def rotate_agent_token(agent_id: str, token: str) -> bool:
         agent.status = "active"
         session.commit()
         return True
+
+
+def set_agent_owner(agent_id: str, owner_user_id: str) -> dict[str, str | None] | None:
+    """Change who owns an agent. Returns the previous owner, or None if there is no such agent."""
+    with SessionLocal() as session:
+        agent = session.get(Agent, agent_id)
+        if agent is None:
+            return None
+        previous = agent.owner_user_id
+        agent.owner_user_id = owner_user_id
+        session.commit()
+        return {"previous_owner_user_id": previous}
 
 
 def disable_agent(agent_id: str) -> bool:

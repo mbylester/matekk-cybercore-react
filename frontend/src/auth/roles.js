@@ -7,6 +7,7 @@ const hasAny = (roles, allowed) => Array.isArray(roles) && roles.some(role => al
 
 export const canSignIn = roles => hasAny(roles, READ_ROLES);
 export const canWrite = roles => hasAny(roles, WRITE_ROLES);
+export const canAdminister = roles => hasAny(roles, ["admin"]);
 export const canApprove = roles => hasAny(roles, ["approver", "admin"]);
 
 export function readOnlyNotice(roles) {

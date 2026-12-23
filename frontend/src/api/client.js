@@ -438,6 +438,8 @@ export const detectionAgentApi = {
     if (!response.ok) throw await apiErrorFromResponse(response, "POST", `/agents/${encodeURIComponent(agent.agent_id)}/pki-bundle`);
     return response.blob();
   },
+  changeOwner: (agentId, ownerUserId) =>
+    put(`/agents/${encodeURIComponent(agentId)}/owner`, { owner_user_id: ownerUserId }),
   disable: agentId => post(`/agents/${encodeURIComponent(agentId)}/disable`, {}),
   alerts: (filters = {}) => {
     const query = new URLSearchParams();

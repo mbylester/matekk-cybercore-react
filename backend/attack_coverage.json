@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20",
+  "generated_at": "2026-12-23",
   "attack_version": "14.1",
   "domain": "enterprise-attack",
   "description": "Rule mappings from the live rule catalog. Coverage state also requires referenced tests and configured collector telemetry.",
@@ -1287,7 +1287,6 @@
       "fields": [
         "SourceIp",
         "DestinationIp",
-        "DestinationPort",
         "Direction",
         "FirewallActionClass"
       ]
@@ -1295,7 +1294,7 @@
     {
       "id": 5210,
       "name": "Firewall source scans multiple destination ports on one host",
-      "mitre": "T1595.001",
+      "mitre": "T1595",
       "source": "generic log",
       "fields": [
         "SourceIp",
@@ -1634,7 +1633,9 @@
       "fields": [
         "EventID",
         "Image",
-        "CommandLine"
+        "CommandLine",
+        "SourceIp",
+        "DestinationIp"
       ]
     },
     {
@@ -5878,6 +5879,15 @@
       ]
     },
     {
+      "id": 6024,
+      "name": "Windows Defender malware or potentially unwanted software detected",
+      "mitre": "T1204",
+      "source": "windows log",
+      "fields": [
+        "EventID"
+      ]
+    },
+    {
       "id": 6050,
       "name": "New External Device Recognized",
       "mitre": "T1200",
@@ -6823,10 +6833,10 @@
     }
   ],
   "summary": {
-    "total_rules": 624,
+    "total_rules": 625,
     "unique_techniques": 475,
     "total_techniques": 625,
-    "mapped_rules": 623,
+    "mapped_rules": 624,
     "unmapped_rules": 1,
     "invalid_mappings": [],
     "covered": 398,

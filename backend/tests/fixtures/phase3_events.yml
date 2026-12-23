@@ -7492,6 +7492,29 @@ events:
     platform: linux
     channel: linux-auditd
     log: 'type=EXECVE msg=audit(1800000000.001:19): argc=2 a0="keepassxc-cli" a1="help"'
+  phase3.6024.positive:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Microsoft-Windows-Windows Defender/Operational
+    EventID: '1116'
+    EventData:
+      Threat Name: Virus:DOS/EICAR_Test_File
+      Severity Name: Severe
+      Category Name: Virus
+      Path: file:_C:\Users\test-user\Downloads\eicar.com
+      Detection User: LAB\test-user
+    Message: Sanitized synthetic Defender detection of the EICAR test file.
+  phase3.6024.negative:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Microsoft-Windows-Windows Defender/Operational
+    EventID: '1001'
+    EventData:
+      Scan Type: Antimalware
+      Scan Parameters: Quick Scan
+      Domain: LAB
+      User: test-user
+    Message: Sanitized synthetic Defender scan-finished event with no detections.
   phase3.6050.positive:
     synthetic: true
     timestamp: 1800000000

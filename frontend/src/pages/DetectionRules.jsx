@@ -22,6 +22,7 @@ import {
   Typography
 } from "@mui/material";
 import RefreshIcon from "@mui/icons-material/RefreshRounded";
+import CollapsibleFilters from "../components/CollapsibleFilters.jsx";
 import Layout from "../components/Layout.jsx";
 import Panel from "../components/Panel.jsx";
 import DemoDataBanner from "../components/DemoDataBanner.jsx";
@@ -476,7 +477,7 @@ export default function DetectionRules({ onOpenPalette }) {
       )}
       {canAdmin && rulesResource.source === "demo" && (
         <Alert severity="warning" sx={{ mb: 2 }}>
-          Rule controls are disabled while the rule list is demo data. Reconnect to the backend before making changes.
+          Rule controls are disabled while the rule list is demo data. They become available when the server is back.
         </Alert>
       )}
       {hasSupportingDemoData && rulesResource.source !== "demo" && (
@@ -525,6 +526,8 @@ export default function DetectionRules({ onOpenPalette }) {
               inputProps={{ "aria-label": "Search rules by ID or title" }}
               sx={{ flex: 1, minWidth: { md: 200 } }}
             />
+            <CollapsibleFilters activeCount={[severityFilter, lifecycleFilter, sourceFilter, platformFilter, enabledFilter].filter(Boolean).length}>
+            <Stack direction={{ xs: "column", md: "row" }} flexWrap={{ md: "wrap" }} useFlexGap spacing={1.25}>
             <TextField
               select
               size="small"
@@ -581,6 +584,8 @@ export default function DetectionRules({ onOpenPalette }) {
               <MenuItem value="enabled">Enabled</MenuItem>
               <MenuItem value="disabled">Disabled</MenuItem>
             </TextField>
+            </Stack>
+            </CollapsibleFilters>
           </Stack>
           {activityResource.error && (
             <Alert
@@ -652,7 +657,7 @@ export default function DetectionRules({ onOpenPalette }) {
             />
           )}
           <Typography variant="caption" color="text.secondary">
-            Source and platform values come from the backend rule registry. Tuning controls are limited to the fields supported by each rule.
+            You can only tune the settings each rule supports.
           </Typography>
         </Stack>
       </Panel>
@@ -837,7 +842,7 @@ export default function DetectionRules({ onOpenPalette }) {
             <Stack spacing={1.5}>
               {testDialog.data.scope && <Typography variant="body2">{testDialog.data.scope}</Typography>}
               {testDialog.source === "demo" && (
-                <Alert severity="warning">This is a demo result; no backend technique test was executed.</Alert>
+                <Alert severity="warning">This is a demo result; no technique test was run.</Alert>
               )}
               {testDialog.source !== "demo" && (
                 <Alert severity="info">

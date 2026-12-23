@@ -51,7 +51,7 @@ export function buildTheme(mode) {
       background: { default: p.bg, paper: p.panel },
       primary: { main: p.accent, contrastText: p.onAccent },
       secondary: { main: p.accent2 },
-      success: { main: p.ok }, warning: { main: p.warn }, error: { main: p.crit },
+      success: { main: p.ok }, warning: { main: p.warn }, error: { main: p.crit, contrastText: p.onAccent },
       text: { primary: p.text, secondary: p.textDim },
       divider: p.border
     },

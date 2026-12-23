@@ -69,6 +69,15 @@ test("MITRE URL filters parse and serialize without dropping unrelated state", (
   assert.equal(serialized.has("technique"), false);
 });
 
+test("the environment stays unset until someone chooses one, and any choice is kept in the link", () => {
+  const filters = parseMitreFilters(new URLSearchParams());
+  assert.equal(filters.environment, "");
+  assert.equal(updateMitreSearchParams(new URLSearchParams(), filters, { query: "x" }).has("environment"), false);
+  const chosen = updateMitreSearchParams(new URLSearchParams(), filters, { environment: "dev" });
+  assert.equal(chosen.get("environment"), "dev");
+  assert.equal(parseMitreFilters(chosen).environment, "dev");
+});
+
 test("MITRE matrix filters state and searchable technique content", () => {
   const filtered = filterMitreTactics(sample.tactics, {
     state: "partial",
@@ -92,7 +101,7 @@ test("CSV export quotes values and neutralizes formula-like technique names", ()
   });
   assert.ok(csv.startsWith("\uFEFF"));
   assert.ok(csv.includes("\"'=HYPERLINK(\"\"bad\"\")\""));
-  assert.ok(csv.includes("\"DEMO DATA - not live or persisted\"") === false);
+  assert.ok(csv.includes("\"DEMO DATA - not live or saved\"") === false);
   assert.ok(csv.includes("\"T1059.001\""));
   assert.ok(csv.includes("\"T1059\"") === false);
   assert.ok(csv.includes(`"${MITRE_EFFECTIVENESS_DISCLAIMER}"`));
@@ -103,7 +112,7 @@ test("CSV export quotes values and neutralizes formula-like technique names", ()
     query: "",
     includeSubtechniques: true
   }, "demo");
-  assert.ok(demo.includes("\"DEMO DATA - not live or persisted\""));
+  assert.ok(demo.includes("\"DEMO DATA - not live or saved\""));
   assert.ok(demo.includes("\"unmapped_rule\""));
   assert.ok(demo.includes("\"unknown_mapping\""));
 });

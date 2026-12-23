@@ -33,6 +33,7 @@ import ResourceState from "../components/ResourceState.jsx";
 import { useLiveConnection } from "../context/LiveContext.jsx";
 import { socApi } from "../services/socApi.js";
 import { colors } from "../theme.js";
+import { COVERAGE_DEFINITION, COVERAGE_LABEL, COVERAGE_STATE_LABELS, coverageFigure } from "../lib/coverage.js";
 import {
   buildMitreCoverageCsv,
   filterMitreTactics,
@@ -57,9 +58,9 @@ const SOURCE_LABELS = {
   "threat-intel": "Threat intel"
 };
 const STATE_STYLE = {
-  covered: { label: "Mapped", color: colors.ok, background: "rgba(52,211,153,.08)" },
-  partial: { label: "Partial", color: colors.warn, background: "rgba(251,191,36,.08)" },
-  none: { label: "No rule", color: colors.textFaint, background: "rgba(119,144,171,.07)" }
+  covered: { label: COVERAGE_STATE_LABELS.covered, color: colors.ok, background: "rgba(52,211,153,.08)" },
+  partial: { label: COVERAGE_STATE_LABELS.partial, color: colors.warn, background: "rgba(251,191,36,.08)" },
+  none: { label: COVERAGE_STATE_LABELS.none, color: colors.textFaint, background: "rgba(119,144,171,.07)" }
 };
 const PARTIAL_REASON_LABELS = {
   all_mapped_rules_disabled: "all mapped rules are disabled",
@@ -69,12 +70,12 @@ const PARTIAL_REASON_LABELS = {
 
 function stateDescription(technique) {
   const counts = `${technique.enabled_rule_count} enabled, ${technique.disabled_rule_count} disabled`;
-  if (technique.coverage_state === "covered") return `Mapped rule coverage; ${counts}.`;
+  if (technique.coverage_state === "covered") return `Covered: ${counts}.`;
   if (technique.coverage_state === "partial") {
     const reasons = technique.partial_reasons
       ?.map(reason => PARTIAL_REASON_LABELS[reason] || reason)
       .join(", ") || "incomplete mapping";
-    return `Partial mapping: ${reasons}; ${counts}.`;
+    return `Partly covered: ${reasons}; ${counts}.`;
   }
   return "No rule maps to this technique under the selected source filters.";
 }
@@ -183,6 +184,8 @@ function downloadText(filename, content, type) {
 function Metric({ label, value, hint, color }) {
   return (
     <Box
+      role="group"
+      aria-label={label}
       sx={{
         p: 1.45,
         minHeight: 92,
@@ -325,7 +328,7 @@ export default function MitreHeatmap({ onOpenPalette }) {
     const layer = result.data;
     if (demo) {
       layer.name = `DEMO DATA - ${layer.name}`;
-      layer.description = `DEMO DATA - synthetic sample only; not live coverage. ${layer.description}`;
+      layer.description = `DEMO DATA - sample only; not live coverage. ${layer.description}`;
     }
     downloadText(
       `${demo ? "DEMO-" : ""}mitre-attack-navigator-layer.json`,
@@ -335,20 +338,19 @@ export default function MitreHeatmap({ onOpenPalette }) {
   };
 
   const summary = matrix?.summary || {};
-  const mappedCount = (summary.covered || 0) + (summary.partial || 0);
+  const figure = coverageFigure(matrix);
   const unknownTechniqueRows = getUnknownTechniqueRows(matrix || {});
 
   return (
     <Layout
       title="ATT&CK coverage matrix"
-      subtitle="Pinned Enterprise v14.1 reference · analyst-visible rule mappings"
+      subtitle="Which attack techniques your detection rules cover"
       connected={connected}
       onOpenPalette={onOpenPalette}
     >
       <Stack spacing={2}>
         <Alert severity="info" sx={{ border: `1px solid ${colors.panelBorder}` }}>
-          {MITRE_EFFECTIVENESS_DISCLAIMER} A mapping does not prove telemetry is collected or alerts fire.
-          Scope-specific suppressions and incomplete parent/sub-technique mappings are marked partial.
+          {MITRE_EFFECTIVENESS_DISCLAIMER} A covered technique can still be missed if its logs are not collected.
         </Alert>
 
         {exportError && <Alert severity="error" onClose={() => setExportError("")}>{exportError}</Alert>}
@@ -366,7 +368,7 @@ export default function MitreHeatmap({ onOpenPalette }) {
             <Stack spacing={2}>
               <Panel
                 title="Coverage at a glance"
-                meta={`ATT&CK ${matrix.attack_release} · ${summary.total_techniques || 0} techniques · ${summary.total_rules || 0} rules · ${matrix.cache_ttl_seconds ?? "demo"}s cache`}
+                meta={`ATT&CK ${matrix.attack_release} · ${summary.total_techniques || 0} techniques · ${summary.total_rules || 0} rules`}
                 source={source}
                 action={
                   <Stack direction="row" gap={0.7} flexWrap="wrap">
@@ -402,9 +404,9 @@ export default function MitreHeatmap({ onOpenPalette }) {
                   gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" },
                   gap: 1
                 }}>
-                  <Metric label="Mapped" value={mappedCount} hint="covered + partial" color={colors.accent} />
-                  <Metric label="Covered" value={summary.covered ?? 0} hint="enabled mapped rules" color={colors.ok} />
-                  <Metric label="Uncovered" value={summary.none ?? 0} hint="no rule in selected sources" color={colors.textFaint} />
+                  <Metric label={COVERAGE_LABEL} value={figure.value} hint={figure.environment} color={colors.ok} />
+                  <Metric label="Partly covered" value={summary.partial ?? 0} hint="Rules off, suppressed, or a sub-technique missing" color={colors.accent} />
+                  <Metric label="Not covered" value={summary.none ?? 0} hint="No matching rule in the selected sources" color={colors.textFaint} />
                   <Metric
                     label="Sub-techniques mapped"
                     value={`${summary.subtechnique_percentage ?? 0}%`}
@@ -417,7 +419,7 @@ export default function MitreHeatmap({ onOpenPalette }) {
                     <Stack key={state} direction="row" alignItems="center" gap={0.5}>
                       {stateChip(state)}
                       <Typography sx={{ color: colors.textFaint, fontSize: 10 }}>
-                        {state === "covered" ? "enabled rule mapping" : state === "partial" ? "disabled, suppressed, or incomplete" : "no matching rule"}
+                        {state === "covered" ? "at least one rule is on" : state === "partial" ? "rules off, suppressed, or a sub-technique missing" : "no matching rule"}
                       </Typography>
                     </Stack>
                   ))}
@@ -426,7 +428,7 @@ export default function MitreHeatmap({ onOpenPalette }) {
 
               <Panel
                 title="Filter the matrix"
-                meta="Filters are reflected in the URL"
+                meta="The page link keeps your filters"
                 source={source}
               >
                 <Box sx={{
@@ -466,12 +468,12 @@ export default function MitreHeatmap({ onOpenPalette }) {
                     <InputLabel id="mitre-environment-label">Environment</InputLabel>
                     <Select
                       labelId="mitre-environment-label"
-                      value={filters.environment}
+                      value={filters.environment || matrix.filters?.environment || ""}
                       label="Environment"
                       onChange={event => updateFilters({ environment: event.target.value })}
                     >
                       {["dev", "test", "prod"].map(item => (
-                        <MenuItem key={item} value={item}>{item.toUpperCase()}</MenuItem>
+                        <MenuItem key={item} value={item}>{item}</MenuItem>
                       ))}
                     </Select>
                   </FormControl>
@@ -484,9 +486,9 @@ export default function MitreHeatmap({ onOpenPalette }) {
                       onChange={event => updateFilters({ state: event.target.value })}
                     >
                       <MenuItem value="all">All states</MenuItem>
-                      <MenuItem value="covered">Mapped</MenuItem>
-                      <MenuItem value="partial">Partial</MenuItem>
-                      <MenuItem value="none">No rule</MenuItem>
+                      <MenuItem value="covered">{COVERAGE_STATE_LABELS.covered}</MenuItem>
+                      <MenuItem value="partial">{COVERAGE_STATE_LABELS.partial}</MenuItem>
+                      <MenuItem value="none">{COVERAGE_STATE_LABELS.none}</MenuItem>
                     </Select>
                   </FormControl>
                 </Box>
@@ -513,8 +515,8 @@ export default function MitreHeatmap({ onOpenPalette }) {
                 <Alert severity="warning">
                   {summary.unmapped_rule_count} selected rule(s) have no valid ATT&CK mapping.
                   {matrix.unknown_mappings?.length > 0
-                    ? ` Unknown IDs are reported separately (${matrix.unknown_mappings.map(item => item.technique_id).join(", ")}); they were not added to the pinned technique universe.`
-                    : " Unmapped rules are listed in the matrix API response and Navigator layer description."}
+                    ? ` Unknown IDs are reported separately (${matrix.unknown_mappings.map(item => item.technique_id).join(", ")}); they are not counted here.`
+                    : " They are listed below and in the Navigator export."}
                 </Alert>
               )}
               {(matrix.unmapped_rules?.length > 0 || unknownTechniqueRows.length > 0) && (
@@ -625,13 +627,13 @@ export default function MitreHeatmap({ onOpenPalette }) {
               )}
 
               <Panel
-                title="Snapshot and methodology"
-                meta={`ATT&CK ${matrix.attack_release} · ${matrix.source_snapshot?.revision || "pinned snapshot"}`}
+                title="How coverage is counted"
+                meta={`ATT&CK ${matrix.attack_release} · ${matrix.source_snapshot?.revision || "fixed copy"}`}
                 source={source}
               >
                 <Typography sx={{ color: colors.textDim, fontSize: 11, lineHeight: 1.65 }}>
-                  This matrix uses the offline ATT&CK Enterprise snapshot shipped with the backend. A parent technique rolls up rules mapped to itself and its listed sub-techniques; parent coverage is partial while any listed sub-technique lacks an enabled, unsuppressed rule. Active suppressions are summarized by rule only; hostnames and usernames are not returned. Last-fired and alert-hit aggregates are not queried because the alerts table has no rule-ID index.
-                  Source counts classify Sigma metadata, correlation engines, and the dedicated threat-intelligence rule. Threat-intelligence matches have no ATT&CK behavior mapping unless an explicit technique is added to the source rule.
+                  This matrix uses a fixed copy of ATT&CK Enterprise. {COVERAGE_DEFINITION} Suppressions are counted per rule, without host names or user names.
+                  Threat-intelligence matches count only when their rule names a technique.
                 </Typography>
               </Panel>
             </Stack>
@@ -678,7 +680,7 @@ export default function MitreHeatmap({ onOpenPalette }) {
           source={detailResource.source || source}
           onRetry={() => setRetryKey(value => value + 1)}
           empty={!detailLoading && !detailResource.error && !detailResource.data?.technique}
-          emptyMessage="This technique is not present in the pinned snapshot or selected matrix."
+          emptyMessage="This technique is not present in this version of ATT&CK or in the selected filters."
         >
           {detailResource.data?.technique && (
             <Stack spacing={1.5}>
@@ -691,7 +693,7 @@ export default function MitreHeatmap({ onOpenPalette }) {
                   )}
                 </Stack>
                 <Typography sx={{ mt: 1, color: colors.textDim, fontSize: 11 }}>
-                  Platforms: {selectedTechnique.platforms.join(", ") || "Not specified in snapshot"}
+                  Platforms: {selectedTechnique.platforms.join(", ") || "Not specified"}
                 </Typography>
                 <Typography sx={{ mt: 0.6, color: colors.textDim, fontSize: 11 }}>
                   Direct rules: {detailResource.data.mapping.direct_rule_ids.join(", ") || "none"}
@@ -713,7 +715,7 @@ export default function MitreHeatmap({ onOpenPalette }) {
                     <Table size="small" stickyHeader aria-label="ATT&CK mapped rules">
                       <TableHead>
                         <TableRow>
-                          {["Rule", "Source", "Platform", "State", "Tuning", "Last fired"].map(label => (
+                          {["Rule", "Source", "Platform", "State", "Tuning"].map(label => (
                             <TableCell key={label} sx={{ fontSize: 10, fontWeight: 800 }}>{label}</TableCell>
                           ))}
                         </TableRow>
@@ -742,18 +744,17 @@ export default function MitreHeatmap({ onOpenPalette }) {
                               </Typography>
                             </TableCell>
                             <TableCell sx={{ fontSize: 10 }}>{rule.platform || "—"}</TableCell>
-                            <TableCell>{stateChip(rule.enabled ? "covered" : "partial")}</TableCell>
+                            <TableCell>{rule.enabled ? "On" : "Off"}</TableCell>
                             <TableCell sx={{ minWidth: 150, fontSize: 10, color: colors.textDim }}>
                               {tuningSummary(rule.tuning)}
                             </TableCell>
-                            <TableCell sx={{ fontSize: 10, color: colors.textFaint }}>Not queried</TableCell>
                           </TableRow>
                         ))}
                       </TableBody>
                     </Table>
                   </TableContainer>
                   <Typography sx={{ mt: 1, color: colors.textFaint, fontSize: 10 }}>
-                    Alert activity is intentionally not queried: the alerts table has no rule-ID index, and scanning it could be expensive. A dash is not evidence that a rule has never fired.
+                    This page does not look up when a rule last fired. Detection Rules shows recent activity.
                   </Typography>
                 </ResourceState>
               </Panel>

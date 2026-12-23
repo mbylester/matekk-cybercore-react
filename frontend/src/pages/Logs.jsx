@@ -18,6 +18,7 @@ import { useSearchParams } from "react-router-dom";
 import Layout from "../components/Layout.jsx";
 import Panel from "../components/Panel.jsx";
 import { api, detectionAgentApi } from "../api/client";
+import { stackedRows } from "../lib/stackedRows.js";
 import { colors } from "../theme";
 import { useLiveConnection } from "../context/LiveContext.jsx";
 
@@ -108,7 +109,7 @@ export default function Logs({ onOpenPalette }) {
         title="Event Logs"
         subtitle="Raw logs are auto-purged after the configured retention window. Alerts (detected attacks) are kept separately."
         action={
-          <Stack direction="row" spacing={1} alignItems="center">
+          <Stack direction="row" gap={1} rowGap={1.25} flexWrap="wrap" alignItems="center">
             <Chip label={`${total} loaded`} size="small" sx={{ bgcolor: colors.bg, border: `1px solid ${colors.border}` }} />
             <TextField
               select
@@ -136,8 +137,8 @@ export default function Logs({ onOpenPalette }) {
       >
         {error ? <Box sx={{ mb: 1.5, color: "error.main", fontSize: 13 }}>{error}</Box> : null}
         <Box sx={{ overflowX: "auto" }}>
-          <Table size="small">
-            <TableHead>
+          <Table size="small" role="table" aria-label="Event logs" sx={stackedRows}>
+            <TableHead className="stack-head">
               <TableRow>
                 {columns.map((col) => (
                   <TableCell key={col.id} sx={{ color: colors.text2, fontSize: 11, fontWeight: 700 }}>
@@ -146,7 +147,7 @@ export default function Logs({ onOpenPalette }) {
                 ))}
               </TableRow>
             </TableHead>
-            <TableBody>
+            <TableBody role="rowgroup" className="stack-body">
               {loading ? (
                 <TableRow>
                   <TableCell colSpan={columns.length} sx={{ color: colors.text2, py: 4, textAlign: "center" }}>
@@ -161,9 +162,9 @@ export default function Logs({ onOpenPalette }) {
                 </TableRow>
               ) : (
                 rows.map((row) => (
-                  <TableRow key={row.id} hover>
+                  <TableRow role="row" className="stack-row" key={row.id} hover>
                     {columns.map((col) => (
-                      <TableCell key={col.id} sx={{ fontSize: 11, color: colors.text, whiteSpace: "nowrap", maxWidth: 360, overflow: "hidden", textOverflow: "ellipsis" }}>
+                      <TableCell role="cell" data-label={col.label} key={col.id} title={col.value(row)} sx={{ fontSize: 11, color: colors.text, whiteSpace: "nowrap", maxWidth: 360, overflow: "hidden", textOverflow: "ellipsis" }}>
                         {col.id === "source_type" ? <Chip size="small" label={col.value(row)} sx={{ bgcolor: colors.bg, border: `1px solid ${colors.border}` }} /> : col.value(row)}
                       </TableCell>
                     ))}

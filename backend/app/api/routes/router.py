@@ -963,7 +963,7 @@ def _mitre_matrix_or_504(
 
 def _mitre_query_filters(
     sources: list[str] | None,
-    environment: str,
+    environment: str | None,
 ) -> tuple[tuple[str, ...], str]:
     try:
         return (
@@ -978,7 +978,7 @@ def _mitre_query_filters(
 def detection_mitre_matrix(
     request: Request,
     source: list[str] | None = Query(default=None),
-    environment: str = Query(default="dev"),
+    environment: str | None = Query(default=None),
     include_subtechniques: bool = True,
     actor: dict = Depends(require_scoped_viewer),
 ):
@@ -998,7 +998,7 @@ def detection_mitre_technique(
     technique_id: str,
     request: Request,
     source: list[str] | None = Query(default=None),
-    environment: str = Query(default="dev"),
+    environment: str | None = Query(default=None),
     include_subtechniques: bool = True,
     actor: dict = Depends(require_scoped_viewer),
 ):
@@ -1031,7 +1031,7 @@ def detection_mitre_technique(
 def detection_mitre_navigator(
     request: Request,
     source: list[str] | None = Query(default=None),
-    environment: str = Query(default="dev"),
+    environment: str | None = Query(default=None),
     include_subtechniques: bool = True,
     state: str = Query(default="all"),
     q: str = Query(default="", max_length=200),

@@ -72,7 +72,7 @@ export default function SuppressionForm({
       <Stack component="form" spacing={1.5} onSubmit={submit}>
         {!canAdmin && <Alert severity="info">Creating or revoking suppressions requires an admin role.</Alert>}
         {canAdmin && source === "demo" && (
-          <Alert severity="warning">The suppression list is demo data; writes are disabled until the backend is available.</Alert>
+          <Alert severity="warning">The suppression list is demo data; you can make changes once the server is back.</Alert>
         )}
         {!rules.length && <Alert severity="info">Rule metadata is unavailable; enter a rule ID to continue.</Alert>}
         <TextField

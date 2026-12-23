@@ -1,23 +1,24 @@
 import { Box, Chip } from "@mui/material";
 import { colors, tint } from "../theme.js";
+import { stackedRows } from "../lib/stackedRows.js";
 
 // Lightweight grid table. cols: [{ key, label, w = "1fr", render?(row) }]
 export default function DataGrid({ cols, rows, onRow, minW = 800 }) {
   const tpl = cols.map(c => c.w || "1fr").join(" ");
   return (
     <Box sx={{ overflowX: "auto" }}>
-      <Box sx={{ minWidth: minW }}>
-        <Box sx={{ display: "grid", gridTemplateColumns: tpl, borderBottom: `1px solid ${colors.panelBorder}` }}>
+      <Box sx={{ minWidth: { md: minW }, ...stackedRows }}>
+        <Box className="stack-head" sx={{ display: "grid", gridTemplateColumns: tpl, borderBottom: `1px solid ${colors.panelBorder}` }}>
           {cols.map(c => (
             <Box key={c.key} sx={{ p: "8px 10px", fontSize: 11, fontWeight: 700, letterSpacing: "0.03em", color: colors.textFaint }}>{c.label}</Box>
           ))}
         </Box>
         {rows.map((r, i) => (
-          <Box key={r.id ?? i} onClick={onRow ? () => onRow(r) : undefined}
+          <Box key={r.id ?? i} className="stack-row" onClick={onRow ? () => onRow(r) : undefined}
             sx={{ display: "grid", gridTemplateColumns: tpl, alignItems: "center", minHeight: 52, borderBottom: `1px solid ${colors.panelBorder}`,
               cursor: onRow ? "pointer" : "default", "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.06)" } }}>
             {cols.map(c => (
-              <Box key={c.key} sx={{ p: "6px 10px", fontSize: 13, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
+              <Box key={c.key} data-label={c.label || undefined} sx={{ p: "6px 10px", fontSize: 13, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
                 {c.render ? c.render(r) : r[c.key]}
               </Box>
             ))}

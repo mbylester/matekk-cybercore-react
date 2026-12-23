@@ -496,7 +496,7 @@ export default function Reconnaissance({ onOpenPalette }) {
 
   return (
     <Layout title="Reconnaissance detection" subtitle="ATT&CK TA0043 · Visibility-aware monitoring and exposure guidance" connected={connected} onOpenPalette={onOpenPalette}>
-      <Stack spacing={2.2}>
+      <Stack spacing={2.2} useFlexGap>
         {mode === "simulator"
           ? <Alert severity="info" icon={<SensorsIcon />} sx={{ border: `1px solid ${colors.panelBorder}`, bgcolor: colors.panel, color: colors.textDim, "& .MuiAlert-icon": { color: colors.accent } }}>
             <strong>SIMULATED TELEMETRY</strong> — dashboard events are generated locally for demonstration and testing. They are not real network observations.
@@ -514,7 +514,7 @@ export default function Reconnaissance({ onOpenPalette }) {
           <Grid item xs={12} sm={6} lg={3}><Kpi icon={RadarIcon} label="Techniques triggered" value={`${triggeredParents}/12`} hint="parent techniques with detections" color={colors.ok} /></Grid>
         </Grid>
 
-        <Panel title="Telemetry & detection controls" meta={mode === "simulator" ? "SIMULATOR ACTIVE" : `LIVE API ${liveStatus.toUpperCase()}`}>
+        <Panel title="Telemetry & detection controls" meta={mode === "simulator" ? "SIMULATOR ACTIVE" : `Live data: ${liveStatus}`}>
           <Stack direction={{ xs: "column", lg: "row" }} spacing={2} alignItems={{ lg: "center" }} justifyContent="space-between">
             <Stack direction="row" flexWrap="wrap" gap={1} alignItems="center">
               <FormControl size="small" sx={{ minWidth: 150 }}>
@@ -530,10 +530,10 @@ export default function Reconnaissance({ onOpenPalette }) {
                 </Select>
               </FormControl>
               <TextField size="small" type="number" label="Detection window (min)" value={windowMinutes} onChange={event => setWindowMinutes(Math.max(1, Math.min(60, Number(event.target.value) || 1)))} inputProps={{ min: 1, max: 60 }} sx={{ width: 168 }} />
-              <Chip size="small" label={mode === "simulator" ? "SIMULATED · local only" : `EVENT API · ${liveStatus.toUpperCase()}`} color={mode === "simulator" ? "success" : "default"} variant="outlined" />
+              <Chip size="small" label={mode === "simulator" ? "SIMULATED · local only" : `Live data: ${liveStatus}`} color={mode === "simulator" ? "success" : "default"} variant="outlined" />
             </Stack>
-            <Stack direction="row" gap={1} alignItems="center">
-              <Typography sx={{ fontSize: 12, color: colors.textDim }}>Thresholds</Typography>
+            <Stack direction="row" flexWrap="wrap" gap={1} rowGap={1.25} alignItems="center">
+              <Typography sx={{ fontSize: 12, color: colors.textDim, width: { xs: "100%", lg: "auto" } }}>Thresholds</Typography>
               {[
                 ["distinctIps", "Distinct IPs", INITIAL_THRESHOLDS.distinctIps],
                 ["distinctPorts", "Distinct ports", INITIAL_THRESHOLDS.distinctPorts],
@@ -543,10 +543,10 @@ export default function Reconnaissance({ onOpenPalette }) {
                 ["hostInfoPages", "Host paths", INITIAL_THRESHOLDS.hostInfoPages],
                 ["identityPages", "Identity paths", INITIAL_THRESHOLDS.identityPages],
                 ["orgInfoPages", "Org paths", INITIAL_THRESHOLDS.orgInfoPages]
-              ].map(([key, label, fallback]) => <TextField key={key} size="small" type="number" label={label} value={thresholds[key] ?? fallback} onChange={event => updateThreshold(key, event.target.value)} inputProps={{ min: 1 }} sx={{ width: 108 }} />)}
+              ].map(([key, label, fallback]) => <TextField key={key} size="small" type="number" label={label} value={thresholds[key] ?? fallback} onChange={event => updateThreshold(key, event.target.value)} inputProps={{ min: 1 }} sx={{ width: 122 }} />)}
             </Stack>
           </Stack>
-          {mode === "live" && <Typography sx={{ fontSize: 11, color: colors.textFaint, mt: 1.3 }}>Polling the authenticated backend telemetry feed every {intervalMs / 1000} seconds. Enable and route the corresponding source logs through Fluent Bit or another configured collector.</Typography>}
+          {mode === "live" && <Typography sx={{ fontSize: 11, color: colors.textFaint, mt: 1.3 }}>Checks for new events every {intervalMs / 1000} seconds. Your collector must be sending the matching logs.</Typography>}
         </Panel>
 
         <Grid container spacing={2}>
@@ -597,10 +597,10 @@ export default function Reconnaissance({ onOpenPalette }) {
           <Grid item xs={12} lg={4}>
             <Panel title="Detections per minute" meta="last 10 minutes">
               <Box sx={{ height: 205, display: "flex", alignItems: "flex-end", gap: .8, px: .5, pt: 2 }}>
-                {timeline.map((point, index) => <Box key={`${point.label}-${index}`} sx={{ flex: 1, height: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", gap: .5 }}>
+                {timeline.map((point, index) => <Box key={`${point.label}-${index}`} sx={{ flex: 1, minWidth: 0, height: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", gap: .5 }}>
                   <Typography sx={{ fontSize: 9, color: colors.textFaint }}>{point.count || ""}</Typography>
                   <Box title={`${point.label}: ${point.count} detections`} sx={{ width: "100%", maxWidth: 26, minHeight: 2, height: `${Math.max(3, point.count / maxTimeline * 76)}%`, borderRadius: "4px 4px 0 0", bgcolor: point.count ? colors.accent : "rgba(var(--accent-rgb),0.12)", transition: "height .3s" }} />
-                  <Typography sx={{ fontSize: 8, color: colors.textFaint, whiteSpace: "nowrap" }}>{point.label}</Typography>
+                  <Typography sx={{ fontSize: { xs: 10, sm: 8 }, color: colors.textFaint, whiteSpace: "nowrap", ...(index % 3 !== 1 && { width: { xs: 0, sm: "auto" }, overflow: { xs: "hidden", sm: "visible" } }) }}>{point.label}</Typography>
                 </Box>)}
               </Box>
             </Panel>

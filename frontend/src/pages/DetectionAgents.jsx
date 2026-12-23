@@ -5,6 +5,7 @@ import Layout from "../components/Layout.jsx";
 import AgentOwner from "../components/AgentOwner.jsx";
 import Panel from "../components/Panel.jsx";
 import { detectionAgentApi } from "../api/client.js";
+import { stackedRows } from "../lib/stackedRows.js";
 import { colors } from "../theme.js";
 import DetectionCenterTabs from "../components/DetectionCenterTabs.jsx";
 
@@ -97,7 +98,7 @@ export default function DetectionAgents({ onOpenPalette, activeTab = "agents", o
   return (
     <Layout
       title="Detection Center"
-      subtitle="FastAPI endpoint agents and rule-based detections · refreshes every 5 seconds"
+      subtitle="Agents on your computers and what they detected. Updates every 5 seconds."
       connected={connected}
       onOpenPalette={onOpenPalette}
       topRight={<Button size="small" onClick={load} startIcon={<RefreshIcon />} disabled={loading}>Refresh</Button>}
@@ -116,22 +117,22 @@ export default function DetectionAgents({ onOpenPalette, activeTab = "agents", o
           ) : (
             <Stack gap={1}>
               <Box sx={{ overflowX: "auto" }}>
-                <Box sx={{ minWidth: 980 }}>
-                  <Box sx={{ display: "grid", gridTemplateColumns: "1.2fr 1fr 1fr 1fr 1.2fr 1.2fr auto", gap: 1.5, pb: 1, color: colors.textFaint, fontSize: 10, fontWeight: 700, textTransform: "uppercase" }}>
-                    <span>Host / Agent</span><span>IP</span><span>OS</span><span>Collector</span><span>Last event</span><span>Last heartbeat</span><span>Status</span>
+                <Box sx={{ minWidth: { md: 880 }, ...stackedRows }}>
+                  <Box className="stack-head" sx={{ display: "grid", gridTemplateColumns: "1.2fr 1fr 1fr 1fr 1.2fr 1.2fr auto", gap: 1.5, pb: 1, color: colors.textFaint, fontSize: 10, fontWeight: 700, textTransform: "uppercase" }}>
+                    <span>Host / Agent</span><span>IP</span><span>OS</span><span>Collector</span><span>Last event</span><span>Last check-in</span><span>Status</span>
                   </Box>
                   {agents.map(agent => (
-                    <Box key={agent.agent_id} onClick={() => setSelectedAgent(agent)} sx={{ display: "grid", gridTemplateColumns: "1.2fr 1fr 1fr 1fr 1.2fr 1.2fr auto", alignItems: "center", gap: 1.5, py: 1, borderTop: `1px solid ${colors.panelBorder}`, cursor: "pointer" }}>
+                    <Box key={agent.agent_id} className="stack-row" onClick={() => setSelectedAgent(agent)} sx={{ display: "grid", gridTemplateColumns: "1.2fr 1fr 1fr 1fr 1.2fr 1.2fr auto", alignItems: "center", gap: 1.5, py: 1, borderTop: `1px solid ${colors.panelBorder}`, cursor: "pointer" }}>
                       <Box><Typography sx={{ fontSize: 12.5, fontWeight: 700 }}>{agent.hostname}</Typography><Typography sx={{ fontSize: 10.5, color: colors.textFaint }}>{agent.agent_id} · Owner: {agent.owner_user_id || "Unassigned"}</Typography></Box>
-                      <Typography sx={{ fontSize: 11.5, color: colors.textDim }}>{agent.last_ip || "—"}</Typography>
-                      <Typography sx={{ fontSize: 11.5, color: colors.textDim }}>{agent.os || "Unknown"}</Typography>
-                      <Box>
+                      <Typography data-label="IP" sx={{ fontSize: 11.5, color: colors.textDim }}>{agent.last_ip || "—"}</Typography>
+                      <Typography data-label="OS" sx={{ fontSize: 11.5, color: colors.textDim }}>{agent.os || "Unknown"}</Typography>
+                      <Box data-label="Collector">
                         <Typography sx={{ fontSize: 11.5, color: colors.textDim }}>{agent.collector_host || "Unknown"}</Typography>
                         <Typography sx={{ fontSize: 10, color: colors.textFaint }}>{agent.version || "Unknown version"}</Typography>
                       </Box>
-                      <Typography sx={{ fontSize: 11, color: colors.textFaint }}>{formatTime(agent.last_event_at)}</Typography>
-                      <Typography sx={{ fontSize: 11, color: colors.textFaint }}>{formatTime(agent.last_heartbeat_at)}</Typography>
-                      <Stack direction="row" gap={0.5} alignItems="center"><Chip size="small" label={agent.status} color={agent.status === "active" ? "success" : "default"} />{agent.status !== "disabled" && <Button size="small" color="error" onClick={async event => { event.stopPropagation(); await detectionAgentApi.disable(agent.agent_id); await load(false); }}>Disable</Button>}</Stack>
+                      <Typography data-label="Last event" sx={{ fontSize: 11, color: colors.textFaint }}>{formatTime(agent.last_event_at)}</Typography>
+                      <Typography data-label="Last check-in" sx={{ fontSize: 11, color: colors.textFaint }}>{formatTime(agent.last_heartbeat_at)}</Typography>
+                      <Stack data-label="Status" direction="row" gap={0.5} alignItems="center"><Chip size="small" label={agent.status} color={agent.status === "active" ? "success" : "default"} />{agent.status !== "disabled" && <Button size="small" color="error" onClick={async event => { event.stopPropagation(); await detectionAgentApi.disable(agent.agent_id); await load(false); }}>Disable</Button>}</Stack>
                     </Box>
                   ))}
                 </Box>
@@ -147,8 +148,8 @@ export default function DetectionAgents({ onOpenPalette, activeTab = "agents", o
             <Typography sx={{ color: colors.textFaint, fontSize: 13 }}>No detections have been raised yet.</Typography>
           ) : (
             <Box sx={{ overflowX: "auto" }}>
-              <Box sx={{ minWidth: 760 }}>
-                <Box sx={{
+              <Box sx={{ minWidth: { md: 760 }, ...stackedRows }}>
+                <Box className="stack-head" sx={{
                   display: "grid", gridTemplateColumns: "70px minmax(200px, 2fr) minmax(120px, 1fr) 100px 90px 170px",
                   gap: 1, pb: 1, borderBottom: `1px solid ${colors.panelBorder}`,
                   color: colors.textFaint, fontSize: 10, fontWeight: 700, textTransform: "uppercase"
@@ -158,19 +159,19 @@ export default function DetectionAgents({ onOpenPalette, activeTab = "agents", o
                 {alerts.map(alert => {
                   const level = severity(alert.level);
                   return (
-                    <Box key={alert.id} sx={{
+                    <Box key={alert.id} className="stack-row" sx={{
                       display: "grid", gridTemplateColumns: "70px minmax(200px, 2fr) minmax(120px, 1fr) 100px 90px 170px",
                       alignItems: "center", gap: 1, py: 1.2, borderBottom: `1px solid ${colors.panelBorder}`
                     }}>
-                      <Typography sx={{ fontSize: 12 }}>#{alert.rule_id}</Typography>
+                      <Typography data-label="Rule" sx={{ fontSize: 12 }}>#{alert.rule_id}</Typography>
                       <Box>
                         <Typography sx={{ fontSize: 12.5, fontWeight: 700 }}>{alert.description}</Typography>
                         <Typography title={alert.log} noWrap sx={{ maxWidth: 340, fontSize: 11, color: colors.textFaint }}>{alert.log}</Typography>
                       </Box>
-                      <Typography sx={{ fontSize: 12 }}>{alert.hostname}</Typography>
-                      <Chip size="small" label={`${level.label} · ${alert.level}`} color={level.color} />
-                      <Typography sx={{ fontSize: 12 }}>{alert.source_ip || "—"}</Typography>
-                      <Typography sx={{ fontSize: 11.5, color: colors.textDim }}>{formatTime(alert.ts)}</Typography>
+                      <Typography data-label="Agent" sx={{ fontSize: 12 }}>{alert.hostname}</Typography>
+                      <Box data-label="Level"><Chip size="small" label={`${level.label} · ${alert.level}`} color={level.color} /></Box>
+                      <Typography data-label="Source IP" sx={{ fontSize: 12 }}>{alert.source_ip || "—"}</Typography>
+                      <Typography data-label="Time" sx={{ fontSize: 11.5, color: colors.textDim }}>{formatTime(alert.ts)}</Typography>
                     </Box>
                   );
                 })}

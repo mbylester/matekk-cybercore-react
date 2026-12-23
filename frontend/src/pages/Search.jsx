@@ -517,7 +517,7 @@ export default function Search({ onOpenPalette }) {
     <Layout title="Search" subtitle="Investigate retained events and detection alerts"
       connected={connected} onOpenPalette={onOpenPalette}>
       <DataSourceNotice>
-        Searches PostgreSQL records within a bounded time range. Query text is a literal substring, not SPL or SQL; OpenSearch is not currently indexed.
+        Searches saved records in the time range you choose. It looks for your exact text, so query languages such as SPL or SQL don’t work here.
       </DataSourceNotice>
 
       <Paper sx={{ p: "20px 22px", borderRadius: "16px", mb: 2.5, background: `linear-gradient(160deg, ${colors.panel}, var(--panel2))` }}>
@@ -758,7 +758,7 @@ export default function Search({ onOpenPalette }) {
               {result.total.toLocaleString()} matching records
             </Typography>
             <Typography sx={{ fontSize: 12, color: colors.textFaint }}>
-              PostgreSQL · {result.tookMs == null ? "saved search" : `${result.tookMs} ms`} · {displayTime(result.start_time)} — {displayTime(result.end_time)}
+              {result.tookMs == null ? "saved search" : `${result.tookMs} ms`} · {displayTime(result.start_time)} — {displayTime(result.end_time)}
             </Typography>
           </Stack>
           <TableContainer>

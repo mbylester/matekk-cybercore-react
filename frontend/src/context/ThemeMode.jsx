@@ -19,7 +19,7 @@ export function ThemeModeProvider({ children }) {
       <ThemeProvider theme={theme}>
         <CssBaseline />
         <GlobalStyles styles={{
-          ":root": cssVars(mode),
+          ":root": { ...cssVars(mode), colorScheme: mode },
           body: {
             backgroundColor: "var(--bg)",
             backgroundImage: "linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px)",

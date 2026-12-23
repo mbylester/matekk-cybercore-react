@@ -16,6 +16,7 @@ import {
 } from "@mui/material";
 import { colors, tint } from "../theme.js";
 import { lifecycleColor, severityColor } from "../lib/badges.js";
+import { stackedRows } from "../lib/stackedRows.js";
 import ResourceState from "./ResourceState.jsx";
 
 const TUNING_INPUTS = {
@@ -96,23 +97,21 @@ export default function RuleTable({
     >
       <Box sx={{ overflowX: "auto" }}>
         {actionError && <Alert severity="error" sx={{ mb: 1 }}>{actionError}</Alert>}
-        <Table size="small" aria-label="Detection rules" sx={{ minWidth: 1300 }}>
-          <TableHead>
+        <Table size="small" role="table" aria-label="Detection rules" sx={{ minWidth: { md: 920 }, "& td, & th": { px: 1 }, ...stackedRows }}>
+          <TableHead className="stack-head">
             <TableRow>
               <TableCell>Rule ID / title</TableCell>
               <TableCell>Severity</TableCell>
               <TableCell>Lifecycle</TableCell>
-              <TableCell>Source</TableCell>
-              <TableCell>Platform</TableCell>
+              <TableCell>Source / platform</TableCell>
               <TableCell>Enabled</TableCell>
               <TableCell>Tuning</TableCell>
-              <TableCell>Last fired</TableCell>
-              <TableCell>Hits¹</TableCell>
+              <TableCell>Hits / last fired¹</TableCell>
               <TableCell>Suppressions</TableCell>
               <TableCell>Actions</TableCell>
             </TableRow>
           </TableHead>
-          <TableBody>
+          <TableBody role="rowgroup" className="stack-body">
             {rules.map(rule => {
               const id = rule.rule_id ?? rule.id;
               const ruleSuppressions = suppressions.filter(item => String(item.rule_id) === String(id));
@@ -121,24 +120,23 @@ export default function RuleTable({
               const isEditing = String(editingRuleId) === String(id);
               return (
                 <Fragment key={id}>
-                  <TableRow hover>
-                    <TableCell sx={{ minWidth: 190 }}>
+                  <TableRow role="row" className="stack-row" hover>
+                    <TableCell role="cell" sx={{ minWidth: 150 }}>
                       <Box sx={{ color: colors.textFaint, fontFamily: "monospace", fontSize: 11 }}>{id}</Box>
                       <Box sx={{ fontWeight: 700 }}>{rule.title || rule.desc || `Rule ${id}`}</Box>
                     </TableCell>
-                    <TableCell>
+                    <TableCell role="cell" data-label="Severity">
                       {rule.severity
                         ? <Chip size="small" label={rule.severity} color={severityColor(rule.severity)} title={rule.severity === "varies" ? "Set by the confidence of the matched indicator" : undefined} sx={{ textTransform: "capitalize" }} />
                         : "—"}
                     </TableCell>
-                    <TableCell>
+                    <TableCell role="cell" data-label="Lifecycle">
                       {rule.status
                         ? <Chip size="small" variant="outlined" label={rule.status} color={lifecycleColor(rule.status)} sx={{ textTransform: "capitalize" }} />
                         : "—"}
                     </TableCell>
-                    <TableCell>{rule.source || "—"}</TableCell>
-                    <TableCell>{rule.platform || "—"}</TableCell>
-                    <TableCell>
+                    <TableCell role="cell" data-label="Source / platform">{[rule.source, rule.platform].filter(Boolean).join(" / ") || "—"}</TableCell>
+                    <TableCell role="cell" data-label="Enabled">
                       <Tooltip title={canAdmin ? "Toggle this rule" : "Rule changes require an admin role"}>
                         <span>
                           <Switch
@@ -151,12 +149,16 @@ export default function RuleTable({
                         </span>
                       </Tooltip>
                     </TableCell>
-                    <TableCell sx={{ minWidth: 210, maxWidth: 300, whiteSpace: "normal" }}>
+                    <TableCell role="cell" data-label="Tuning" sx={{ minWidth: 90, maxWidth: 300, whiteSpace: "normal" }}>
                       {tuningSummary(rule)}
                     </TableCell>
-                    <TableCell sx={{ whiteSpace: "nowrap" }}>{displayTime(rule.last_fired)}</TableCell>
-                    <TableCell>{rule.hit_count ?? "—"}</TableCell>
-                    <TableCell sx={{ minWidth: 220 }}>
+                    <TableCell role="cell" data-label="Hits / last fired¹">
+                      <Box>
+                        <Box>{rule.hit_count ?? "—"}</Box>
+                        {rule.last_fired && <Box sx={{ color: colors.textFaint, fontSize: 11 }}>{displayTime(rule.last_fired)}</Box>}
+                      </Box>
+                    </TableCell>
+                    <TableCell role="cell" data-label="Suppressions" sx={{ minWidth: 110 }}>
                       <Stack direction="row" gap={0.5} flexWrap="wrap" alignItems="center">
                         {ruleSuppressions.map(suppression => {
                           const active = suppression.active !== false && !suppression.expired;
@@ -181,7 +183,7 @@ export default function RuleTable({
                             title={!canAdmin
                               ? "Suppression changes require an admin role"
                               : !suppressionsEditable
-                                ? "Suppression changes are unavailable while the backend is disconnected"
+                                ? "Suppression changes are unavailable while the server is disconnected"
                                 : undefined}
                             onClick={() => onAddSuppression(rule)}
                           >
@@ -191,7 +193,7 @@ export default function RuleTable({
                         {!ruleSuppressions.length && !onAddSuppression && "—"}
                       </Stack>
                     </TableCell>
-                    <TableCell sx={{ minWidth: 185 }}>
+                    <TableCell role="cell" sx={{ minWidth: 110 }}>
                       <Stack direction="row" gap={0.25} flexWrap="wrap">
                         <Button
                           size="small"
@@ -226,8 +228,8 @@ export default function RuleTable({
                     </TableCell>
                   </TableRow>
                   {isEditing && (
-                    <TableRow>
-                      <TableCell colSpan={11} sx={{ bgcolor: tint(colors.accent, 5) }}>
+                    <TableRow role="row" className="stack-row">
+                      <TableCell role="cell" colSpan={9} sx={{ bgcolor: tint(colors.accent, 5) }}>
                         <Stack spacing={1.5}>
                           <Box sx={{ fontSize: 12, fontWeight: 700 }}>Edit tuning · rule {id}</Box>
                           <Stack direction={{ xs: "column", md: "row" }} gap={1.25} flexWrap="wrap">
@@ -270,7 +272,7 @@ export default function RuleTable({
           </TableBody>
         </Table>
         <Alert severity="info" sx={{ mt: 1 }}>
-          ¹ Hits and last-fired time are calculated from the latest 1,000 non-synthetic alerts returned by the API.
+          ¹ Hits and last-fired time are calculated from the latest 1,000 real alerts. Test alerts are not counted.
         </Alert>
       </Box>
     </ResourceState>

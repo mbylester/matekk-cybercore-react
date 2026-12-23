@@ -244,7 +244,7 @@ export default function CaseTasks({
             </Alert>
           ) : !detectionFollowUp.operationalAlertCount ? (
             <Typography sx={{ fontSize: 11, color: colors.textDim }}>
-              Link an operational alert to review its rule and ATT&amp;CK coverage. Synthetic alerts are excluded.
+              Link an operational alert to review its rule and ATT&amp;CK coverage. Test alerts are left out.
             </Typography>
           ) : detectionFollowUp.gaps.length === 0 ? (
             <Alert severity="success" sx={{ mb: 0.5 }}>

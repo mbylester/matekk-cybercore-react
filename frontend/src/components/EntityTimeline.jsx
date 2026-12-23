@@ -457,7 +457,7 @@ export default function EntityTimeline({
                                         </Typography>
                                       )}
                                       {raw.source === "demo" && (
-                                        <Alert severity="warning">Synthetic demo evidence — this is not data collected from the entity.</Alert>
+                                        <Alert severity="warning">Sample evidence. It was not collected from this entity.</Alert>
                                       )}
                                       {raw.data.truncated && (
                                         <Alert severity="warning">Server response was capped at {raw.data.max_bytes || 131072} bytes.</Alert>

@@ -209,8 +209,8 @@ export default function ThreatIntel({ onOpenPalette }) {
         <Typography sx={{ mt: 1, fontSize: 11.5, color: colors.textFaint }}>
           Each lookup sends this public IP to the selected provider. Lookups are never automatic.
           VirusTotal may retain or share lookup data under its policies.
-          {!integrationStatus?.threatIntel?.providers?.abuseipdb?.configured && " Configure ABUSEIPDB_API_KEY on the backend to enable AbuseIPDB."}
-          {!integrationStatus?.threatIntel?.providers?.virustotal?.configured && " Configure VIRUSTOTAL_API_KEY on the backend to enable VirusTotal."}
+          {!integrationStatus?.threatIntel?.providers?.abuseipdb?.configured && " AbuseIPDB has no access key yet. See Integrations to set it up."}
+          {!integrationStatus?.threatIntel?.providers?.virustotal?.configured && " VirusTotal has no access key yet. See Integrations to set it up."}
         </Typography>
         {lookupResult && <IpEnrichmentDetails result={lookupResult} />}
         {actionError && <Alert severity="error" sx={{ mt: 1.5 }}>{actionError}</Alert>}
@@ -246,7 +246,7 @@ export default function ThreatIntel({ onOpenPalette }) {
           </Grid>
         ) : (
           <Typography sx={{ color: colors.textFaint, fontSize: 12 }}>
-            No feeds configured. Set `THREAT_INTEL_FEEDS` on the backend to enable synchronization.
+            No feeds configured. An administrator can add them in the server settings (THREAT_INTEL_FEEDS).
           </Typography>
         )}
       </Panel>

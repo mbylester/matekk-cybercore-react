@@ -8,19 +8,19 @@ export default function DataSourceBadge({ type = "demo", compact = false }) {
   const unavailable = type === "unavailable";
   const failed = type === "error";
   const loading = type === "loading";
-  const label = loading ? "Loading" : live ? "API" : configured ? "Configured" : recorded ? "Recorded" : stale ? "Stale" : failed ? "Error" : unavailable ? "Unavailable" : "Demo";
+  const label = loading ? "Loading" : live ? "Current" : configured ? "Configured" : recorded ? "Recorded" : stale ? "Stale" : failed ? "Error" : unavailable ? "Unavailable" : "Demo";
   const description = loading
     ? "Waiting for the first response."
     : live
-    ? "Current data returned by the CyberCore API; this does not verify upstream collector freshness."
+    ? "Loaded from CyberCore just now. Check Collector Management to see whether new logs are still arriving."
     : configured
       ? "Configuration is present; this does not confirm a successful connection or observed events."
       : recorded
-        ? "Detection records returned by the application API. Records may be historical or seeded; this does not confirm a live upstream collector."
+        ? "Saved records. They can be old, so they don’t show whether new logs are still arriving."
         : stale
           ? "Showing the last loaded data because the latest refresh failed."
           : failed
-            ? "The request failed; no demo fallback was used."
+            ? "This data could not be loaded."
             : unavailable
             ? "No current data is available from the requested source."
             : "Simulated sample data; no connected live source";

@@ -335,13 +335,13 @@ export default function ThreatMap({ onOpenPalette }) {
   return (
     <Layout title="Threat Map" subtitle="Observed alert paths, affected hosts, and ATT&CK mappings" connected={connected} onOpenPalette={onOpenPalette}>
       <DataSourceNotice>
-        Alert nodes use recorded, non-synthetic detections. Green neighbor nodes come from the passive Windows neighbor-table snapshot and connect only to its named collector or an exact matching alert host/IP. Recent web-server alerts can animate from their recorded client IP to the reporting host even when the destination IP is missing; this is an association in the HTTP event, not a packet trace or the client’s private IP.
+        Alert nodes use recorded alerts, without test alerts. Green neighbor nodes come from the passive Windows neighbor-table snapshot and connect only to its named collector or an exact matching alert host/IP. Recent web-server alerts can animate from their recorded client IP to the reporting host even when the destination IP is missing; this is an association in the HTTP event, not a packet trace or the client’s private IP.
       </DataSourceNotice>
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
-        <Grid item xs={6} md={3}><StatCard source="recorded" loading={loading && !alerts.length} label="Recorded alerts" value={alerts.length.toLocaleString()} hint="newest non-synthetic records loaded" icon={<PublicIcon sx={{ fontSize: 16 }} />} tone={colors.accent} /></Grid>
+        <Grid item xs={6} md={3}><StatCard source="recorded" loading={loading && !alerts.length} label="Recorded alerts" value={alerts.length.toLocaleString()} hint="newest alerts, without test alerts" icon={<PublicIcon sx={{ fontSize: 16 }} />} tone={colors.accent} /></Grid>
         <Grid item xs={6} md={3}><StatCard source="recorded" loading={loading && !alerts.length} label="Source IPs" value={uniqueSources.size} hint="source values recorded on alerts" icon={<SourceIcon sx={{ fontSize: 16 }} />} tone={colors.warn} /></Grid>
         <Grid item xs={6} md={3}><StatCard source="recorded" loading={loading && !alerts.length} label="Destination IPs" value={uniqueTargets.size} hint="destination values recorded on alerts" icon={<SourceIcon sx={{ fontSize: 16 }} />} tone={colors.accent2} /></Grid>
         <Grid item xs={6} md={3}><StatCard source="recorded" loading={loading && !alerts.length} label="Affected hosts" value={uniqueHosts.size} hint={`${mappedAlertCount} alerts include an ATT&CK ID`} icon={<DeviceIcon sx={{ fontSize: 16 }} />} tone={colors.ok} /></Grid>
@@ -392,7 +392,7 @@ export default function ThreatMap({ onOpenPalette }) {
           </Grid>
           <Grid item xs={12} lg={4}>
             <Panel title="Telemetry feed" meta={connected ? "Connected" : "Reconnecting"}><LiveFeed lines={lines} height={410} />
-              <Typography sx={{ mt: 1, fontSize: 10.5, color: colors.textFaint }}>Raw telemetry is shown here; only persisted non-synthetic alerts populate the map.</Typography>
+              <Typography sx={{ mt: 1, fontSize: 10.5, color: colors.textFaint }}>Every incoming event is listed here. Only saved alerts appear on the map.</Typography>
             </Panel>
           </Grid>
         </Grid>
@@ -401,7 +401,7 @@ export default function ThreatMap({ onOpenPalette }) {
       {tab === 1 && (
         <Grid container spacing={2} sx={{ mb: 2.5 }}>
           <Grid item xs={12} lg={8}>
-            <Panel source="recorded" title="Observed alert topology" meta={loading && !alerts.length ? "Loading alerts…" : `${connected ? "Live event stream connected" : "Live event stream reconnecting"} · 5s fallback refresh · neighbor snapshot ${inventory.available && inventory.snapshot_at ? formatTimestamp(inventory.snapshot_at) : "unavailable"} · ${graph.nodes.length} nodes`}>
+            <Panel source="recorded" title="Observed alert topology" meta={loading && !alerts.length ? "Loading alerts…" : `${connected ? "Live event stream connected" : "Live event stream reconnecting"} · neighbor snapshot ${inventory.available && inventory.snapshot_at ? formatTimestamp(inventory.snapshot_at) : "unavailable"} · ${graph.nodes.length} nodes`}>
               {graph.nodes.length ? <NetworkMap nodes={graph.nodes} links={graph.links} flowLinks={graph.flowLinks} onSelect={setSelectedNode} selectedId={selected?.id} live={connected} /> : (
                 <Box sx={{ height: 360, display: "grid", placeItems: "center", border: `1px solid ${colors.panelBorder}`, borderRadius: "12px" }}>
                   <Typography sx={{ color: colors.textFaint, fontSize: 12, textAlign: "center", px: 2 }}>Topology will appear when recorded alerts include host or ATT&CK context. No links are invented for missing fields.</Typography>

@@ -11,6 +11,7 @@ import CriticalIcon from "@mui/icons-material/WarningAmberOutlined";
 import ActiveIcon from "@mui/icons-material/ManageSearchRounded";
 import ClosedIcon from "@mui/icons-material/TaskAltRounded";
 import RefreshIcon from "@mui/icons-material/RefreshRounded";
+import CollapsibleFilters from "../components/CollapsibleFilters.jsx";
 import Layout from "../components/Layout.jsx";
 import CasesTable from "../components/CasesTable.jsx";
 import StatCard from "../components/StatCard.jsx";
@@ -831,6 +832,10 @@ export default function Cases({ onOpenPalette }) {
       <Panel source="live" title="Case Queue" meta={casesLoading && !cases.length ? "Loading cases…" : `${filtered.length} of ${cases.length} cases`}>
         <Stack direction={{ xs: "column", md: "row" }} gap={1.2} sx={{ mb: 1.5 }}>
           <TextField size="small" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search cases, hosts, IPs, rules or ATT&CK IDs" inputProps={{ "aria-label": "Search cases, hosts, IP addresses, rules, or ATT&CK IDs" }} sx={{ flex: 1 }} />
+        </Stack>
+        <Box sx={{ mb: 1.5 }}>
+        <CollapsibleFilters activeCount={[statusFilter, severityFilter, slaFilter, queueFilter].filter(value => value !== "all").length}>
+        <Stack direction={{ xs: "column", md: "row" }} flexWrap={{ md: "wrap" }} gap={1.2}>
           <TextField select size="small" label="Status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)} sx={{ minWidth: { xs: "100%", md: 180 } }}>
             {["all", "open", "investigating", "recovered", "closed"].map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value === "all" ? "All statuses" : value === "recovered" ? "Fully recovered" : value}</MenuItem>)}
           </TextField>
@@ -840,14 +845,13 @@ export default function Cases({ onOpenPalette }) {
           <TextField select size="small" label="Response SLA" value={slaFilter} onChange={event => setSlaFilter(event.target.value)} sx={{ minWidth: { xs: "100%", md: 190 } }}>
             {[ ["all", "All response states"], ["overdue", "Overdue"], ["due_soon", dueSoonLabel], ["responded", "Response recorded"], ["resolved", "Resolved"] ].map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}
           </TextField>
-        </Stack>
         <TextField
           select
           size="small"
           label="Ownership queue"
           value={queueFilter}
           onChange={event => setQueueFilter(event.target.value)}
-          sx={{ width: { xs: "100%", md: 270 }, mb: 1.5 }}
+          sx={{ width: { xs: "100%", md: 270 } }}
         >
           <MenuItem value="all">All cases</MenuItem>
           <MenuItem value="mine">Mine · {identity.username}</MenuItem>
@@ -856,6 +860,9 @@ export default function Cases({ onOpenPalette }) {
             <MenuItem key={team} value={`team:${encodeURIComponent(team)}`}>{team} queue</MenuItem>
           ))}
         </TextField>
+        </Stack>
+        </CollapsibleFilters>
+        </Box>
         <Alert severity="info" sx={{ mb: 1.2, py: 0, "& .MuiAlert-message": { fontSize: 11.5 } }}>
           Suggested first-response targets: Critical 1h · High 4h · Medium 24h · Low 72h. Marking a case Investigating records a response; these targets do not trigger automatic escalation.
         </Alert>
@@ -865,7 +872,7 @@ export default function Cases({ onOpenPalette }) {
             <Typography sx={{ fontSize: 13, color: colors.textFaint }}>Loading cases…</Typography>
           </Stack>
         ) : filtered.length ? (
-          <Box sx={{ overflowX: "auto" }}><Box sx={{ minWidth: 1120 }}><CasesTable data={filtered} onRowClick={setSelected} now={clockNow} slaPolicy={slaPolicy} /></Box></Box>
+          <Box sx={{ overflowX: "auto" }}><Box sx={{ minWidth: { md: 900 } }}><CasesTable data={filtered} onRowClick={setSelected} now={clockNow} slaPolicy={slaPolicy} /></Box></Box>
         ) : cases.length ? (
           <Typography sx={{ py: 2, fontSize: 13, textAlign: "center", color: colors.textFaint }}>No cases match the current filters.</Typography>
         ) : !loadError ? (

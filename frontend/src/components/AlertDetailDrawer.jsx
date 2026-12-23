@@ -93,7 +93,7 @@ export default function AlertDetailDrawer({
       <Stack direction="row" gap={1} sx={{ mb: 2.5 }}>
         <Chip size="small" label={`${alert.severity} · ${alert.level ?? "—"}`} color={severityColor(alert.severity)} sx={{ fontWeight: 700, textTransform: "capitalize" }} />
         <Chip size="small" label={alert.status} color={statusColor(alert.status)} sx={{ fontWeight: 700, textTransform: "capitalize" }} />
-        {alert.synthetic && <Chip size="small" color="info" label="Synthetic test" />}
+        {alert.synthetic && <Chip size="small" color="info" label="Test alert" />}
         {alert.attackTool && <Chip size="small" variant="outlined" label={alert.attackTool} />}
         {alert.occurrenceCount > 1 && <Chip size="small" variant="outlined" label={`${alert.occurrenceCount} firings`} />}
       </Stack>
@@ -362,7 +362,7 @@ export default function AlertDetailDrawer({
           </Typography>
           {alert.synthetic ? (
             <Typography sx={{ color: colors.textFaint, fontSize: 12 }}>
-              Synthetic/test alerts are excluded from analyst feedback and production metrics.
+              Test alerts are left out of analyst feedback and production metrics.
             </Typography>
           ) : (
             <>

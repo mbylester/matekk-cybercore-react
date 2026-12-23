@@ -1,9 +1,13 @@
 import asyncio
+import contextvars
 import ipaddress
+import json
+import logging
 import math
 import random
 import re
 from collections import Counter
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from time import perf_counter
 from typing import Any, Literal
@@ -27,8 +31,10 @@ from ...services.search_query import (
     search_field_metadata,
 )
 
+logger = logging.getLogger(__name__)
 router = APIRouter(dependencies=[Depends(require_scoped_viewer)])
 _stream_clients: set[asyncio.Queue] = set()
+_STREAM_POLL_SECONDS = 2.0
 
 
 def query_paginated_alerts(
@@ -372,6 +378,81 @@ class CreateEvidenceRequest(BaseModel):
 async def broadcast(event: str, data: dict[str, Any]) -> None:
     for queue in tuple(_stream_clients):
         queue.put_nowait((event, data))
+
+
+@dataclass(frozen=True)
+class _AlertChanges:
+    """Alerts from one read: the owner of each alert's agent, and its SSE frame."""
+
+    frames: list[tuple[str | None, str]]
+
+    def visible_to(self, actor_sub: str, sees_all: bool) -> str:
+        return "".join(
+            frame
+            for owner, frame in self.frames
+            if sees_all or (actor_sub and owner == actor_sub)
+        )
+
+
+def _read_alert_changes(cursor: str) -> tuple[str, _AlertChanges]:
+    next_cursor, changes = database.get_alert_changes(cursor)
+    return next_cursor, _AlertChanges([
+        (
+            owner,
+            f"event: {'alert-created' if is_new else 'alert-update'}\ndata: "
+            + json.dumps(
+                _frontend_alert(alert),
+                separators=(",", ":"),
+                default=lambda value: value.isoformat() if isinstance(value, datetime) else str(value),
+            )
+            + "\n\n",
+        )
+        for owner, is_new, alert in changes
+    ])
+
+
+class _AlertFeed:
+    """Reads changed alerts once for all streams in this process.
+
+    Detection workers write directly to PostgreSQL, so changes are found by polling.
+    It stops when the last stream closes.
+    """
+
+    def __init__(self) -> None:
+        self._task: asyncio.Task | None = None
+        self._started = asyncio.Event()
+
+    async def join(self) -> None:
+        """Return once alerts saved from now on will be read."""
+        task = self._task
+        if task is None or task.done() or task.get_loop() is not asyncio.get_running_loop():
+            self._started = asyncio.Event()
+            # An empty context, because the caller's would limit every stream to
+            # the agents that this caller may see.
+            self._task = asyncio.create_task(
+                self._run(self._started), context=contextvars.Context()
+            )
+        await self._started.wait()
+
+    async def _run(self, started: asyncio.Event) -> None:
+        cursor = None
+        while _stream_clients:
+            try:
+                if cursor is None:
+                    cursor = await asyncio.to_thread(database.alert_change_cursor)
+                    started.set()
+                else:
+                    cursor, changes = await asyncio.to_thread(_read_alert_changes, cursor)
+                    if changes.frames:
+                        for queue in tuple(_stream_clients):
+                            queue.put_nowait(changes)
+            except Exception as exc:  # noqa: BLE001
+                # The cursor has not moved, so the next read includes these alerts.
+                logger.warning("Reading alert changes failed (%s)", type(exc).__name__)
+            await asyncio.sleep(_STREAM_POLL_SECONDS)
+
+
+_alert_feed = _AlertFeed()
 
 
 def _can_deliver_sse_event(
@@ -1355,48 +1436,30 @@ def toggle_integration(integration_id: str):
 @router.get("/stream")
 async def stream(actor: dict[str, Any] = Depends(require_scoped_viewer)):
     async def events():
-        import json
-
         queue = asyncio.Queue()
         _stream_clients.add(queue)
+        actor_sub = str(actor.get("sub") or "")
+        sees_all = database.sees_all_agents()
         try:
-            initial_alerts = await asyncio.to_thread(
-                database.get_alerts, limit=1000, include_synthetic=False
-            )
-            last_alert_id = max(
-                (int(alert["id"]) for alert in initial_alerts if str(alert.get("id", "")).isdecimal()),
-                default=0,
-            )
+            await _alert_feed.join()
             yield f"event: hello\ndata: {{\"msg\":\"connected\"}}\n\n"
             while True:
                 try:
-                    event, data = await asyncio.wait_for(queue.get(), timeout=2)
+                    item = await asyncio.wait_for(queue.get(), timeout=2)
                 except asyncio.TimeoutError:
-                    # Detection workers (including the optional Redis worker) write
-                    # directly to PostgreSQL, so poll persisted IDs to publish newly
-                    # created alerts to every open SSE client.
-                    await database.refresh_agent_scope(str(actor.get("sub") or ""))
-                    current_alerts = await asyncio.to_thread(
-                        database.get_alerts, limit=1000, include_synthetic=False
-                    )
-                    fresh_alerts = [alert for alert in current_alerts
-                        if str(alert.get("id", "")).isdecimal()
-                        and int(alert["id"]) > last_alert_id]
-                    for alert in reversed(fresh_alerts):
-                        yield "event: alert-created\ndata: " + json.dumps(
-                            _frontend_alert(alert), separators=(",", ":"),
-                            default=lambda value: value.isoformat() if isinstance(value, datetime) else str(value),
-                        ) + "\n\n"
-                    if fresh_alerts:
-                        last_alert_id = max(int(alert["id"]) for alert in fresh_alerts)
                     yield ": keep-alive\n\n"
                     continue
+                if isinstance(item, _AlertChanges):
+                    if frames := item.visible_to(actor_sub, sees_all):
+                        yield frames
+                    continue
+                event, data = item
                 if not _can_deliver_sse_event(event, data, actor):
                     continue
                 # Updates go to every client, so look the alert up in this
                 # caller's agent scope before sending it.
                 if event == "alert-update":
-                    await database.refresh_agent_scope(str(actor.get("sub") or ""))
+                    await database.refresh_agent_scope(actor_sub)
                     if await asyncio.to_thread(
                         database.get_alert, str(data.get("id", ""))
                     ) is None:

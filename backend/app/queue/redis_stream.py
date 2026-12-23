@@ -1862,8 +1862,11 @@ def process_event_batch(
     touch_agent: bool = True,
     save_events: bool = True,
     run_detections: bool = True,
+    save: Callable[..., bool] | None = None,
 ) -> dict[str, Any]:
     """Process one queued event batch through the backend pipeline.
+
+    ``save`` replaces :func:`database.persist_queue_message` for a queued message.
 
     Returns a small result dict compatible with the ingestion endpoints:
     ``{"received": int, "alerts": int}``.
@@ -1941,7 +1944,7 @@ def process_event_batch(
         alerts, alert_records = collect_batch_alerts(batches, analyze, tokens, repeated)
 
     if message_id:
-        committed = database.persist_queue_message(
+        committed = (save or database.persist_queue_message)(
             message_id,
             agent_id,
             hostname,
@@ -2019,6 +2022,45 @@ def _process_message(
             return False
     record_job("events", "success")
     return bool(queue.ack(group, message.id))
+
+
+def _process_messages(
+    queue: RedisStreamQueue, messages: list[StreamMessage], group: str, stop_event: Any
+) -> list[str]:
+    """Process waiting messages, committing them together. Returns the IDs acknowledged.
+
+    If anything goes wrong, nothing was saved, and each message is processed on its
+    own, so that one bad message cannot affect the others. Detections give the same
+    result when repeated, because correlation counts each event's token once.
+    """
+    from app.repositories import database
+    from app.services.metrics import record_job
+
+    if len(messages) > 1:
+        unsaved: list[Any] = []
+
+        def save_later(*args: Any) -> bool:
+            unsaved.append(database.QueuedEvents(*args))
+            return True
+
+        try:
+            for message in messages:
+                process_event_batch(message, save=save_later)
+            database.persist_queue_messages(unsaved)
+        except Exception as exc:  # noqa: BLE001
+            logger.info(
+                "Saving %d event batches together failed (%s); processing them one at a time",
+                len(messages), type(exc).__name__,
+            )
+        else:
+            record_job("events", "success", len(messages))
+            ids = [message.id for message in messages]
+            # Unacknowledged messages stay pending, and are recognised as saved
+            # when they are recovered.
+            return ids if queue.ack(group, *ids) == len(ids) else []
+    return [
+        message.id for message in messages if _process_message(queue, message, group, stop_event)
+    ]
 
 
 def run_event_queue_worker(
@@ -2168,13 +2210,10 @@ def run_event_queue_worker(
                     break
                 continue
 
-            finished = []
-            for message in messages:
-                if _process_message(queue, message, grp, stop_event):
-                    finished.append(message.id)
-                processed += 1
-                if max_messages is not None and processed >= max_messages:
-                    break
+            if max_messages is not None:
+                messages = messages[:max_messages - processed]
+            finished = _process_messages(queue, messages, grp, stop_event)
+            processed += len(messages)
 
             queue.stream.delete_consumed(grp, finished)
             # Drop entries every group has consumed. Without this, acknowledged

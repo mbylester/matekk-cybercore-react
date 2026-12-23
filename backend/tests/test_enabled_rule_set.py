@@ -177,8 +177,12 @@ def test_separate_worker_process_picks_up_a_state_change():
     """)
     worker = subprocess.Popen(
         [sys.executable, "-c", script],
-        cwd=Path(__file__).resolve().parents[1],
-        env={**os.environ, "DETECTION_ENVIRONMENT": "prod"},
+        # Keep this process's working directory: DATABASE_URL may be a relative path.
+        env={
+            **os.environ,
+            "DETECTION_ENVIRONMENT": "prod",
+            "PYTHONPATH": str(Path(__file__).resolve().parents[1]),
+        },
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
     )
     try:

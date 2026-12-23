@@ -11,6 +11,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from ...repositories import database
+from ...core.identity_directory import require_enabled_directory_user
 from ...core.security import require_agent_key
 from ...core.oidc import require_scoped_analyst, require_scoped_viewer
 from ...services.agent_pki import (
@@ -19,7 +20,7 @@ from ...services.agent_pki import (
     issue_agent_material,
     mark_bundle_downloaded,
 )
-from .admin import _audit, require_admin_access
+from .admin import _audit, _record_failure, require_admin_access
 
 router = APIRouter(prefix="/agents", tags=["agents"])
 
@@ -218,6 +219,11 @@ def rotate(agent_id: str, actor: dict = Depends(require_admin_access)):
 
 @router.put("/{agent_id}/owner")
 def change_owner(agent_id: str, payload: AgentOwnerUpdate, actor: dict = Depends(require_admin_access)):
+    try:
+        require_enabled_directory_user(payload.owner_user_id)
+    except HTTPException as exc:
+        _record_failure(actor, "agent_owner_changed", agent_id, exc)
+        raise
     change = database.set_agent_owner(agent_id, payload.owner_user_id)
     if change is None:
         _audit(actor, "agent_owner_changed", agent_id, "failed", {"reason": "agent_not_found"})

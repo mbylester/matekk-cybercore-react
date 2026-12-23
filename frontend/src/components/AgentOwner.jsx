@@ -25,7 +25,6 @@ export default function AgentOwner({ agent, onChanged }) {
 
   const options = ownerOptions(users);
   const ownerId = ownerIdFromInput(input, options);
-  const listed = options.some(option => option.id === ownerId);
 
   const save = async () => {
     setSaving(true);
@@ -62,11 +61,9 @@ export default function AgentOwner({ agent, onChanged }) {
               <TextField
                 {...params}
                 label="New owner"
-                helperText={ownerId && !listed
-                  ? "This will be saved as a user ID. The agent is hidden from non-admins if the ID is wrong."
-                  : listUnavailable
-                    ? "The user list is unavailable. Enter the user's Keycloak ID."
-                    : "Pick a user, or enter a Keycloak user ID if they are not listed."}
+                helperText={listUnavailable
+                  ? "The user list is unavailable, so a new owner cannot be checked. Set up the Keycloak directory first."
+                  : "Pick a user, or enter the Keycloak ID of a user who is not listed."}
               />
             )}
           />

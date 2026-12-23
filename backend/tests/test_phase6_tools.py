@@ -52,11 +52,11 @@ def test_replay_posts_synthetic_event_through_normal_ingestion_route(monkeypatch
     monkeypatch.setattr(security, "API_KEY", "lab-test-key")
     monkeypatch.setattr(routes, "REDIS_EVENT_QUEUE_ENABLED", False)
     monkeypatch.setattr(routes.database, "touch_agent", lambda *_args: None)
-    monkeypatch.setattr(routes.database, "save_ingested_events", lambda *_args: None)
+    monkeypatch.setattr(routes.database, "persist_direct_events", lambda *_args: [])
     monkeypatch.setattr(
         routes,
         "analyze",
-        lambda _batch, event: observed.append(event.synthetic) or 0,
+        lambda _batch, event, **_kwargs: observed.append(event.synthetic) or 0,
     )
 
     class Response:

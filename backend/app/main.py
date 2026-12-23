@@ -76,6 +76,7 @@ from .api.routes.reports import cleanup_expired_reports, run_due_report_schedule
 from .services.metrics import (
     API_READY,
     CONTENT_TYPE_LATEST,
+    DEAD_LETTERS,
     EVENT_PARTITIONS_MISSING,
     record_job,
     record_request,
@@ -134,12 +135,13 @@ def _run_evidence_retention_worker(stop_event: threading.Event) -> None:
     while not stop_event.is_set():
         try:
             if queue is None:
-                queue = get_event_queue(
+                new_queue = get_event_queue(
                     name="tasks",
                     group="matekk-maintenance",
                     consumer=f"evidence-retention-worker-{os.getpid()}",
                 )
-                queue.ensure_group(start_id="0")
+                new_queue.ensure_group(start_id="0")
+                queue = new_queue
             recovery_start_id, pending = queue.recover_pending(
                 count=10,
                 start_id=recovery_start_id,
@@ -147,11 +149,12 @@ def _run_evidence_retention_worker(stop_event: threading.Event) -> None:
             for message in pending:
                 if queue.retry_is_ready(message):
                     _process_evidence_retention_message(queue, message)
-            messages = queue.consume(count=1, block_ms=1000)
+            messages = queue.consume(count=1, block_ms=1000, raise_errors=True)
             for message in messages:
                 _process_evidence_retention_message(queue, message)
         except Exception as exc:
             logger.warning("Evidence retention worker iteration failed (%s)", type(exc).__name__)
+            queue = None  # Recreate the consumer group if Redis lost it.
             stop_event.wait(5)
 
 
@@ -194,23 +197,22 @@ async def lifespan(_app: FastAPI):
     maintenance_thread = None
     if REDIS_EVENT_QUEUE_ENABLED:
         if not ping_redis():
-            logger.error("Redis queue is enabled but Redis is unavailable; workers not started")
-        else:
-            if EVENT_QUEUE_WORKER_ENABLED:
-                worker_thread = threading.Thread(
-                    target=run_event_queue_worker,
-                    kwargs={"stop_event": worker_stop},
-                    daemon=True,
-                    name="matekk-event-queue-worker",
-                )
-                worker_thread.start()
-            maintenance_thread = threading.Thread(
-                target=_run_evidence_retention_worker,
-                args=(worker_stop,),
+            logger.error("Redis queue is enabled but Redis is unavailable; workers will wait")
+        if EVENT_QUEUE_WORKER_ENABLED:
+            worker_thread = threading.Thread(
+                target=run_event_queue_worker,
+                kwargs={"stop_event": worker_stop},
                 daemon=True,
-                name="matekk-evidence-retention-worker",
+                name="matekk-event-queue-worker",
             )
-            maintenance_thread.start()
+            worker_thread.start()
+        maintenance_thread = threading.Thread(
+            target=_run_evidence_retention_worker,
+            args=(worker_stop,),
+            daemon=True,
+            name="matekk-evidence-retention-worker",
+        )
+        maintenance_thread.start()
     try:
         yield
     finally:
@@ -530,11 +532,16 @@ def _health_details() -> dict:
         database_available = False
 
     # TODO: add OpenSearch readiness when the search backend becomes active.
-    dependencies_ready = database_available
+    # Detections keep correlation state in Redis, so it is needed even when the
+    # event queue is disabled.
+    raw_queue = queue_status()
+    redis_available = bool(raw_queue.get("redis_available"))
+    dependencies_ready = database_available and redis_available
     response = {
         "ok": True,
         "ready": dependencies_ready,
         "database_available": database_available,
+        "redis_available": redis_available,
         "simulation": {
             "enabled": SIMULATED_ATTACKS_ENABLED,
             "interval_seconds": SIMULATION_INTERVAL_SECONDS,
@@ -546,11 +553,13 @@ def _health_details() -> dict:
         },
     }
     if REDIS_EVENT_QUEUE_ENABLED:
-        raw_queue = queue_status()
+        dead_letter_count = int(raw_queue.get("dead_letter_count", 0) or 0)
+        DEAD_LETTERS.set(dead_letter_count)
         queue = {
-            "redis_available": bool(raw_queue.get("redis_available")),
+            "redis_available": redis_available,
             "worker_alive": bool(raw_queue.get("worker_alive")),
             "events_queue_length": int(raw_queue.get("events_queue_length", 0) or 0),
+            "dead_letter_count": dead_letter_count,
         }
         response["queue"] = queue
         queue_ready = bool(queue.get("redis_available")) and bool(

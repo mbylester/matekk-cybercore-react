@@ -181,6 +181,32 @@ is not shared across multiple API workers or replicas.
 | API not ready | readiness gauge 0 for 2 minutes | Check PostgreSQL and the enabled Redis worker; `/ready` reports the status. |
 | Evidence storage errors | any increase over 5 minutes | Check SeaweedFS/S3 availability, private bucket existence, credentials, permissions, and free capacity. |
 
+### Ingest outages, dead letters and replay
+
+- With Redis or PostgreSQL down, ingest routes answer HTTP 503 and the sender
+  retries. With the queue enabled, a PostgreSQL outage is absorbed by the queue
+  until it is full. `/ready` returns 503 and shows `redis_available` and
+  `database_available`, also when the event queue is disabled.
+- The worker pauses while either service is unreachable, without using up
+  attempts. Other temporary errors are retried after 1, 2, 4, 8 and then every
+  15 minutes, `REDIS_TRANSIENT_MAX_RETRIES` attempts in total (default 8, about
+  an hour), before the batch is dead-lettered. Errors caused by the data itself
+  keep the shorter `REDIS_MAX_RETRIES` limit.
+- Dead letters are counted in `/ready` (`queue.dead_letter_count`), in the
+  `matekk_redis_dead_letter_messages` metric and, per stream, in
+  `GET /api/admin/dead-letters`. Each one is a batch of up to 500 events.
+- After fixing the cause, an administrator can call
+  `POST /api/admin/dead-letters/replay`, optionally with `{"limit": 100}`
+  (1 to 1000). It moves the oldest batches back to the queue and is recorded in
+  the admin audit log.
+- Repeated events are dropped by event ID: the Windows computer, channel, record
+  number and time, or the `matekk_event_uid` that Fluent Bit adds to each record.
+  Events without either are never merged, so a sender that repeats one after a
+  lost reply is counted twice. Collectors need the current `collector/` files.
+- Event IDs are kept for 7 days in `processed_event_keys`. The background
+  scheduler removes older ones. After that, a repeat of the same event counts
+  again.
+
 ### Ownership and retention
 
 | Service | Operational owner |

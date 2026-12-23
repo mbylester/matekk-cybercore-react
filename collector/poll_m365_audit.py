@@ -133,7 +133,9 @@ def _to_cybercore_event(record: dict) -> dict:
     user = record.get("UserId") or record.get("userPrincipalName") or "unknown"
     src_ip = record.get("ClientIP") or record.get("ipAddress") or ""
     summary = f"m365 workload={workload} operation={op} user={user} src_ip={src_ip} raw={json.dumps(record, separators=(',', ':'))}"
+    event_uid = record.get("Id")
     return {
+        **({"matekk_event_uid": f"m365:{event_uid}"} if event_uid else {}),
         "timestamp": record.get("creationTime") or record.get("date") or time.time(),
         "source": "log",
         "source_type": "m365_audit",

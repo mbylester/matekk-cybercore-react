@@ -128,6 +128,7 @@ def _clean_up_expired_records() -> None:
             ),
         ),
         ("processed queue markers", database.cleanup_processed_queue_messages),
+        ("processed event keys", database.cleanup_processed_event_keys),
         ("entity risk records", database.cleanup_entity_risk_states),
         ("threat-intelligence indicators", database.cleanup_expired_threat_intel_indicators),
     ):

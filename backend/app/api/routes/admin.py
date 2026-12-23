@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
+from redis.exceptions import RedisError
 
 from ...core.identity_directory import (
     get_keycloak_assignment_directory,
@@ -19,6 +20,11 @@ from ...core.identity_directory import (
 )
 from ...core.oidc import require_admin, require_viewer
 from ...core.rate_limit import client_identity
+from ...queue.redis_stream import (
+    REDIS_EVENT_QUEUE_ENABLED,
+    dead_letter_counts,
+    replay_dead_letters,
+)
 from ...repositories import database
 from ...services.entity_evidence_redaction import redact_sensitive_text
 
@@ -48,6 +54,12 @@ class AdminUserUpdate(BaseModel):
         if self.roles is not None and len(set(self.roles)) != len(self.roles):
             raise ValueError("roles cannot contain duplicates.")
         return self
+
+
+class DeadLetterReplay(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    limit: int = Field(default=100, ge=1, le=1000)
 
 
 def _redact(value: Any) -> Any:
@@ -337,6 +349,53 @@ def revoke_admin_api_key(
     )
     _record_failure(actor, "admin_api_key_revoke_failed", key_id, exc)
     raise exc
+
+
+def _redis_unavailable(exc: Exception) -> HTTPException:
+    return HTTPException(
+        status_code=503,
+        detail={
+            "code": "event_queue_unavailable",
+            "detail": f"The event queue could not be reached ({type(exc).__name__}).",
+        },
+    )
+
+
+@router.get("/admin/dead-letters")
+def get_dead_letters(actor: dict[str, Any] = Depends(require_admin_access)):
+    """Count the event batches that ran out of retries."""
+    try:
+        counts = dead_letter_counts()
+    except RedisError as exc:
+        raise _redis_unavailable(exc) from exc
+    return {
+        "count": sum(counts.values()),
+        "queues": [{"name": name, "count": count} for name, count in counts.items()],
+    }
+
+
+@router.post("/admin/dead-letters/replay")
+def replay_admin_dead_letters(
+    payload: DeadLetterReplay | None = None,
+    actor: dict[str, Any] = Depends(require_admin_access),
+):
+    """Send the oldest dead-lettered event batches back through processing."""
+    if not REDIS_EVENT_QUEUE_ENABLED:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "event_queue_disabled",
+                "detail": "Replay needs the event queue, which is disabled.",
+            },
+        )
+    try:
+        result = replay_dead_letters((payload or DeadLetterReplay()).limit)
+    except RedisError as exc:
+        unavailable = _redis_unavailable(exc)
+        _record_failure(actor, "dead_letters_replay_failed", "events", unavailable)
+        raise unavailable from exc
+    _audit(actor, "dead_letters_replayed", "events", "success", result)
+    return result
 
 
 @router.get("/admin/sessions")

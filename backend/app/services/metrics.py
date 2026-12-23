@@ -33,6 +33,9 @@ QUEUE_BACKLOG = Gauge("matekk_redis_queue_backlog", "Redis event stream backlog"
 QUEUE_OLDEST_AGE = Gauge(
     "matekk_redis_queue_oldest_job_age_seconds", "Age of oldest queued event"
 )
+DEAD_LETTERS = Gauge(
+    "matekk_redis_dead_letter_messages", "Event batches in the dead-letter streams"
+)
 BACKGROUND_JOBS = Counter(
     "matekk_background_jobs_total",
     "Background jobs completed",
@@ -122,7 +125,11 @@ def refresh_queue_metrics(queue) -> None:
         oldest_ids = _first_entry_ids(queue)
     else:
         pending_count = int(group.get("pending", 0) or 0)
-        unread_count = int(group.get("lag", 0) or 0)
+        lag = group.get("lag")
+        if lag is None:
+            # Redis cannot tell once consumed entries have been deleted.
+            lag = stream_length - pending_count
+        unread_count = max(0, int(lag))
         backlog = pending_count + unread_count
         oldest_ids = []
         pending = queue.stream.pending_range(group_name, count=1)

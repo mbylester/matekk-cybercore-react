@@ -21,6 +21,12 @@ pipeline:
       successful_response_code: 201
 
   filters:
+    # Give each record one ID before it is buffered. Delivery retries repeat the
+    # same ID, so the API can drop them without merging events that look alike.
+    - name: record_modifier
+      match: "*"
+      uuid_key: matekk_event_uid
+
     - name: record_modifier
       match: validation.*
       record:

@@ -444,7 +444,7 @@ Additional safeguards:
 5. Requester tries to approve their own action → 403.
 6. Level 2 approver equals level 1 approver → 403.
 7. Private / loopback / documentation IP in non-test mode → `rejected` before any provider call.
-8. Replayed callback delivery → duplicate response, no second state transition.
+8. Replayed callback delivery → refused with 409, no second state transition.
 9. Shuffle returns 202 → `accepted`, not `completed`; only verification sets `completed`.
 10. Outbox worker crash after claim → message becomes claimable again after the lock timeout; no duplicate execution.
 

@@ -66,7 +66,7 @@ from ..models.database_models import (
     ThreatIntelIndicator, ThreatIntelLookup, ReportSchedule,
 )
 from ..models.soar_models import (SoarApproval, SoarConnector, SoarExecutionEvent, SoarOutbox,
-                                  SoarResponseAction, SoarStepRun, SoarWorkflowVersion)
+                                  SoarResponseAction, SoarStepRun, SoarWebhookDelivery, SoarWorkflowVersion)
 from ..services.attack_taxonomy import classify_attack
 from ..services.entity_evidence_redaction import redact_evidence_payload, redact_sensitive_text
 from ..services.search_fields import SEARCH_FIELD_DEFINITIONS
@@ -6273,10 +6273,30 @@ def get_soar_execution(execution_id: int) -> dict | None:
         }
 
 
+def webhook_delivery_used(session: Session, delivery_id: str) -> bool:
+    """Whether any signed SOAR route already accepted this delivery ID.
+
+    One signature is valid on every signed route, so all sources are checked.
+    The lock makes a simultaneous copy wait until this transaction ends.
+    """
+    if session.get_bind().dialect.name == "postgresql":
+        session.execute(sql_text("SELECT pg_advisory_xact_lock(hashtextextended(:delivery_id, 734922))"),
+                        {"delivery_id": delivery_id})
+    return session.scalar(select(SoarWebhookDelivery.id).where(
+        SoarWebhookDelivery.source.in_(("connector", "shuffle", "webhook")),
+        SoarWebhookDelivery.delivery_id == delivery_id).limit(1)) is not None
+
+
 def enqueue_soar_execution(workflow_id: int, context: dict, request_id: str,
-                           trigger_type: str = "manual") -> dict:
-    """Atomically persist an execution and its durable worker message."""
+                           trigger_type: str = "manual", *, delivery_id: str | None = None,
+                           payload_hash: str = "") -> dict:
+    """Atomically persist an execution and its durable worker message.
+
+    For a signed webhook, delivery_id is recorded too and a repeat is a duplicate.
+    """
     with SessionLocal() as session:
+        if delivery_id is not None and webhook_delivery_used(session, delivery_id):
+            return {"workflow_id": workflow_id, "request_id": request_id, "duplicate": True}
         existing = session.scalar(select(SoarExecution).where(SoarExecution.request_id == request_id))
         if existing:
             return {"id": existing.id, "workflow_id": existing.workflow_id, "status": existing.status,
@@ -6328,6 +6348,11 @@ def enqueue_soar_execution(workflow_id: int, context: dict, request_id: str,
                                         "context": context}, status="pending"))
         session.add(SoarExecutionEvent(execution_id=execution.id, event_type="execution_queued",
                                        data={"request_id": request_id}))
+        if delivery_id is not None:
+            session.add(SoarWebhookDelivery(source="webhook", delivery_id=delivery_id,
+                request_id=request_id, payload_hash=payload_hash, signature_valid=True,
+                status="processed", execution_id=execution.id,
+                processed_at=datetime.now(timezone.utc)))
         session.commit()
         return {"id": execution.id, "workflow_id": workflow_id, "status": "queued",
                 "request_id": request_id, "duplicate": False}

@@ -14,13 +14,13 @@
   bounded timeouts, no redirects, and the transactional outbox for retryable
   workflow dispatch.
 - **Shuffle/provider to API:** callbacks and external webhook triggers are
-  accepted only with HMAC signatures and unique delivery IDs.
+  accepted only with HMAC signatures, recent timestamps, and unused delivery IDs.
 
 ## Threats and controls
 
 | Threat | Impact | Current controls | Remaining limitation |
 |---|---|---|---|
-| Forged or replayed callback | False execution status or duplicate work | HMAC-SHA256 over the raw JSON body; unique delivery ID; status transition checks; audit hash chain | No signed timestamp window; rely on secret protection and delivery-ID uniqueness |
+| Forged or replayed callback | False execution status or duplicate work | HMAC-SHA256 over the timestamp, delivery ID and raw body; 5-minute window; repeated delivery IDs refused across all signed routes; status transition checks; audit hash chain | The signature does not name the target route, so rows in `soar_webhook_deliveries` must be kept for at least 10 minutes; anyone holding the secret can sign new requests |
 | Shuffle URL misconfiguration / SSRF | Backend makes requests to unintended hosts | HTTPS required off loopback, embedded credentials and redirects rejected | Environment configuration remains trusted; egress firewalling is still needed |
 | Shuffle or connector credential leakage | Provider account compromise | Server-only env values; connector credentials encrypted in PostgreSQL; secrets omitted from responses/results | Operators must secure env files and logs |
 | Synthetic event triggers a real response | Unintended block or isolation | Synthetic flag is authoritative for persisted alerts; external forwarding is suppressed in dry-run | Signed webhook senders must correctly mark synthetic payloads |

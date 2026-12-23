@@ -39,6 +39,29 @@ repository has been shared or made public, rotate any historical credentials
 that may have been used and review access logs; removing a value from the
 current tree does not invalidate it.
 
+## Signed SOAR callbacks and webhooks
+
+Requests to `/api/soar/callbacks/*` and `/api/soar/webhooks/{workflow_id}` must
+now send `X-SOAR-Timestamp` and sign the timestamp and delivery ID with the body.
+Requests signed the old way, over the body only, are refused with HTTP 401. There
+is no transition period: update every sender when the API is deployed, and check
+that their clocks are synchronized. `SOAR_CALLBACK_SECRET` does not change.
+
+A repeated delivery ID now returns HTTP 409 instead of a success response. See
+[Signing requests to CyberCore](soar/SHUFFLE_INTEGRATION.md#signing-requests-to-cybercore)
+for the format and an example.
+
+## Visitor addresses behind a proxy
+
+The API now takes the visitor address from the right of `X-Forwarded-For`,
+skipping addresses in `TRUSTED_PROXY_CIDRS`, and the UI container replaces the
+header instead of appending to it.
+
+If you run your own proxy in front of the UI container, copy the `/api/` location
+from [`deploy/nginx/central-agent.conf.example`](../deploy/nginx/central-agent.conf.example)
+before updating. Without it, all users share one address, so one user's failed
+logins lock everyone out. The Compose `secure-edge` profile needs no change.
+
 ## Existing PostgreSQL volumes
 
 `POSTGRES_USER` and `POSTGRES_PASSWORD` initialize a new PostgreSQL data

@@ -2,18 +2,24 @@ import asyncio
 import hashlib
 import hmac
 import json
+import os
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from fastapi.testclient import TestClient
 
-from app.models import Agent, Base, DetectionAlert, SoarExecution, SoarSettings, SoarWorkflow
+from app.models import Agent, Base, DetectionAlert, SoarExecution, SoarResponseAction, SoarSettings, SoarWorkflow
 from app.main import app
 from app.repositories import database
 from app.services import safety, soar
+from test_ingest_outages import POSTGRES_BIN, PostgresServer
 
 
 def _setup_safety_database(monkeypatch, *, global_dry_run):
@@ -321,6 +327,138 @@ def test_shuffle_dry_run_never_calls_remote_service(monkeypatch):
     engine.dispose()
 
 
+CALLBACK_SECRET = "test-callback-secret-with-at-least-32-bytes"
+
+
+def _signed(raw, delivery_id, *, age=0, secret=CALLBACK_SECRET):
+    timestamp = str(int(time.time()) - age)
+    signed = f"{timestamp}\n{delivery_id}\n".encode() + raw
+    return {"X-SOAR-Timestamp": timestamp, "X-SOAR-Delivery-ID": delivery_id,
+        "X-SOAR-Signature": "sha256=" + hmac.new(secret.encode(), signed, hashlib.sha256).hexdigest(),
+        "Content-Type": "application/json"}
+
+
+@pytest.fixture
+def signed_routes(monkeypatch):
+    """One accepted Shuffle run (86), one response action, and two webhook workflows."""
+    engine = _setup_safety_database(monkeypatch, global_dry_run=False)
+    monkeypatch.setattr(safety, "SOAR_CALLBACK_SECRET", CALLBACK_SECRET)
+    with safety.database.SessionLocal() as session:
+        session.add(SoarExecution(id=86, workflow_id=None, request_id="shuffle-callback-86",
+            status="accepted", mode="shuffle_api", dry_run=False, synthetic=False, trigger_type="manual"))
+        session.add(SoarResponseAction(request_id="action-1", action="block_ip", target="8.8.8.8",
+            target_type="ip", reason="Contain test threat", status="accepted", dry_run=False,
+            payload_hash="0" * 64, requested_by_sub="test", requested_by_username="test"))
+        session.commit()
+    client = TestClient(app)
+    for name in ("Webhook one", "Webhook two"):
+        created = client.post("/api/soar/workflows", json={"name": name, "mode": "native",
+            "definition": {"trigger": {"type": "webhook"}, "steps": []}})
+        assert created.status_code == 201, created.text
+    yield client
+    engine.dispose()
+
+
+def _webhook_runs():
+    with safety.database.SessionLocal() as session:
+        return session.scalar(select(func.count()).select_from(SoarExecution)
+            .where(SoarExecution.trigger_type == "webhook"))
+
+
+SIGNED_REQUESTS = [
+    ("/api/soar/callbacks/shuffle", b'{"request_id":"shuffle-callback-86","status":"completed"}', 200),
+    ("/api/soar/callbacks/response-actions", b'{"request_id":"action-1","status":"completed"}', 200),
+    ("/api/soar/webhooks/1", b'{"event":"test"}', 202),
+]
+
+
+@pytest.mark.parametrize(("path", "raw", "accepted"), SIGNED_REQUESTS)
+def test_replayed_webhook_is_refused(signed_routes, path, raw, accepted):
+    headers = _signed(raw, "delivery-1")
+    first = signed_routes.post(path, content=raw, headers=headers)
+    replay = signed_routes.post(path, content=raw, headers=headers)
+    assert first.status_code == accepted, first.text
+    assert replay.status_code == 409, replay.text
+    assert _webhook_runs() == (1 if "webhooks" in path else 0)
+
+
+@pytest.mark.parametrize(("path", "raw", "accepted"), SIGNED_REQUESTS)
+def test_old_or_future_webhook_is_refused(signed_routes, path, raw, accepted):
+    for age in (301, -310):
+        refused = signed_routes.post(path, content=raw, headers=_signed(raw, "delivery-1", age=age))
+        assert refused.status_code == 401, refused.text
+    # A refused request does not use up its delivery ID.
+    recent = signed_routes.post(path, content=raw, headers=_signed(raw, "delivery-1", age=280))
+    assert recent.status_code == accepted, recent.text
+
+
+@pytest.mark.parametrize(("path", "raw", "accepted"), SIGNED_REQUESTS)
+def test_signature_covers_timestamp_and_delivery_id(signed_routes, path, raw, accepted):
+    signed = _signed(raw, "delivery-1", age=60)
+    body_only = "sha256=" + hmac.new(CALLBACK_SECRET.encode(), raw, hashlib.sha256).hexdigest()
+    for change in (
+        {"X-SOAR-Delivery-ID": "delivery-2"},
+        {"X-SOAR-Timestamp": str(int(time.time()))},
+        {"X-SOAR-Timestamp": "not-a-number"},
+        {"X-SOAR-Signature": "sha256=invalid"},
+        {"X-SOAR-Signature": body_only},
+    ):
+        response = signed_routes.post(path, content=raw, headers={**signed, **change})
+        assert response.status_code == 401, (change, response.text)
+    for missing in ("X-SOAR-Timestamp", "X-SOAR-Delivery-ID", "X-SOAR-Signature"):
+        headers = {name: value for name, value in signed.items() if name != missing}
+        assert signed_routes.post(path, content=raw, headers=headers).status_code == 401, missing
+    assert signed_routes.post(path, content=raw, headers=signed).status_code == accepted
+
+
+def test_webhook_cannot_be_replayed_to_another_route(signed_routes):
+    raw = b'{"request_id":"shuffle-callback-86","status":"completed"}'
+    headers = _signed(raw, "delivery-1")
+    assert signed_routes.post("/api/soar/webhooks/1", content=raw, headers=headers).status_code == 202
+    for path in ("/api/soar/webhooks/2", "/api/v1/soar/webhooks/1", "/api/soar/callbacks/shuffle"):
+        assert signed_routes.post(path, content=raw, headers=headers).status_code == 409, path
+    assert _webhook_runs() == 1
+
+
+def test_webhook_can_be_retried_after_a_failure(signed_routes, monkeypatch):
+    """The delivery ID is only used up when the request is saved."""
+    raw = b'{"request_id":"shuffle-callback-86","status":"completed"}'
+    headers = _signed(raw, "delivery-1")
+    client = TestClient(app, raise_server_exceptions=False)
+    with monkeypatch.context() as broken:
+        broken.setattr(safety, "_audit", lambda *_a, **_k: 1 / 0)
+        assert client.post("/api/soar/callbacks/shuffle", content=raw, headers=headers).status_code == 500
+    assert client.post("/api/soar/callbacks/shuffle", content=raw, headers=headers).status_code == 200
+
+
+@pytest.mark.skipif(os.name == "nt" or not POSTGRES_BIN, reason="PostgreSQL programs are required")
+def test_simultaneous_copies_of_a_webhook_run_once_on_postgresql(monkeypatch):
+    """Copies that arrive together, on two routes, must not both be accepted."""
+    with tempfile.TemporaryDirectory() as directory:
+        server = PostgresServer(Path(directory))
+        server.start()
+        engine = create_engine(server.url, pool_size=8)
+        try:
+            Base.metadata.create_all(engine)
+            monkeypatch.setattr(database, "SessionLocal", sessionmaker(bind=engine, expire_on_commit=False))
+            monkeypatch.setattr(safety, "SOAR_CALLBACK_SECRET", CALLBACK_SECRET)
+            with database.SessionLocal() as session:
+                session.add_all(SoarWorkflow(name=name, mode="native", enabled=True,
+                    definition={"trigger": {"type": "webhook"}, "steps": []}) for name in ("one", "two"))
+                session.commit()
+            client = TestClient(app, raise_server_exceptions=False)
+            raw = b'{"event":"test"}'
+            headers = _signed(raw, "delivery-1")
+            with ThreadPoolExecutor(8) as pool:
+                statuses = list(pool.map(lambda copy: client.post(
+                    f"/api/soar/webhooks/{copy % 2 + 1}", content=raw, headers=headers).status_code, range(8)))
+            assert sorted(statuses) == [202] + [409] * 7
+            assert _webhook_runs() == 1
+        finally:
+            engine.dispose()
+            server.stop()
+
+
 def test_shuffle_callback_requires_signature_and_rejects_replay(monkeypatch):
     engine = _setup_safety_database(monkeypatch, global_dry_run=False)
     secret = "test-callback-secret-with-at-least-32-bytes"
@@ -331,17 +469,15 @@ def test_shuffle_callback_requires_signature_and_rejects_replay(monkeypatch):
         session.commit()
     raw = json.dumps({"request_id": "shuffle-callback-86", "status": "completed",
         "external_execution_id": "remote-exec-86"}, separators=(",", ":")).encode()
-    signature = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
     client = TestClient(app)
-    headers = {"X-SOAR-Signature": signature, "X-SOAR-Delivery-ID": "callback-delivery-86",
-        "Content-Type": "application/json"}
+    headers = _signed(raw, "callback-delivery-86", secret=secret)
     first = client.post("/api/soar/callbacks/shuffle", content=raw, headers=headers)
     replay = client.post("/api/soar/callbacks/shuffle", content=raw, headers=headers)
     assert first.status_code == 200, first.text
     assert first.json()["status"] == "completed"
-    assert replay.status_code == 200, replay.text
-    assert replay.json()["duplicate"] is True
+    assert replay.status_code == 409, replay.text
     invalid = client.post("/api/soar/callbacks/shuffle", content=raw,
         headers={**headers, "X-SOAR-Delivery-ID": "bad-signature", "X-SOAR-Signature": "sha256=invalid"})
     assert invalid.status_code == 401
     engine.dispose()
+

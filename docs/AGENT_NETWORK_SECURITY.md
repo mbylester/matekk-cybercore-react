@@ -70,6 +70,11 @@ For an Nginx instance managed outside Compose, adapt
   the raw API port. `/api/events/fluent-bit` and `/api/agents/heartbeat` require
   a client certificate from the dedicated agent CA. Browser traffic is
   server-authenticated TLS plus OIDC and is limited to the user network.
+- Keep the `/api/` location, which sends user requests straight to the API, and
+  keep `X-Forwarded-For $remote_addr`. Login lockouts depend on both.
+- Do not publish the raw API port beyond loopback on Docker Desktop. Docker can
+  show remote callers as its bridge gateway, which the default
+  `TRUSTED_PROXY_CIDRS` trusts, so they could make up `X-Forwarded-For`.
 - Keep the UI and Keycloak reachable only from the user network. Keep database,
   Redis, metrics, and management ports private.
 

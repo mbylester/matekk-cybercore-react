@@ -256,7 +256,10 @@ def _alert_counts(agent: str) -> dict[int, int]:
 def _outstanding() -> int:
     stream = redis_stream.get_event_queue()
     group = redis_stream.DEFAULT_CONSUMER_GROUP
-    info = stream.client.xinfo_groups(stream.name)[0]
+    groups = stream.client.xinfo_groups(stream.name)
+    if not groups:  # Redis was wiped and the worker has not recreated its group yet.
+        return stream.client.xlen(stream.name)
+    info = groups[0]
     assert info["name"] == group
     # Redis cannot report "lag" once entries have been deleted, so count them.
     unread = stream.client.xrange(stream.name, min=f"({info['last-delivered-id']}")

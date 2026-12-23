@@ -46,6 +46,10 @@ SOAR safety and response-action views, `analyst` for analyst operations,
 `approver` for approval decisions, and `admin` for safety controls, protected
 asset changes, and identity administration. Admins also pass approver checks.
 
+These four roles see the agents, events and alerts of the whole deployment, which
+assumes one team per deployment. The API limits an `agent-owner` user to the
+agents they own.
+
 The realm import creates two `cybercore` users, `admin` and `analyst`. Their
 first passwords come from `CYBERCORE_ADMIN_INITIAL_PASSWORD` and
 `CYBERCORE_ANALYST_INITIAL_PASSWORD`, and Keycloak asks for a new one at first

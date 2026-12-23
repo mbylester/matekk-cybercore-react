@@ -517,7 +517,11 @@ def test_sigma_count_correlation_uses_field_host_and_time_window(monkeypatch):
     }
     test_rule = compile_sigma_rule(definition, Path("correlation-test.yml"))
     monkeypatch.setattr(detection_engine, "RULES", [test_rule])
-    monkeypatch.setattr(detection_engine.rule_repository, "is_enabled", lambda _rule_id: True)
+    monkeypatch.setattr(
+        detection_engine.rule_repository,
+        "enabled_rule_ids",
+        lambda: frozenset({*detection_engine._RULES_BY_ID, test_rule["id"]}),
+    )
 
     first, first_alerts = _analyze(
         monkeypatch,

@@ -6,12 +6,14 @@ import time
 from typing import Any
 
 from ..core.config import DETECTION_ENVIRONMENT, DETECTION_ENVIRONMENTS
-from ..rules.rule_lifecycle import default_enabled, rule_status
+from ..rules.rule_lifecycle import default_enabled, rule_status, rule_statuses
 from . import database
 from ..rules.sigma_loader import event_field_value
 
 _CACHE_SECONDS = 5.0
 _cache: dict[str, tuple[float, dict[str, dict[str, Any]]]] = {}
+# The states each enabled set was built from, and the set itself.
+_enabled_cache: dict[str, tuple[dict[str, dict[str, Any]], frozenset[int]]] = {}
 
 
 def normalize_environment(environment: str | None = None) -> str:
@@ -49,6 +51,30 @@ def is_enabled(rule_id: int, environment: str | None = None) -> bool:
     if state and isinstance(state.get("enabled"), bool):
         return state["enabled"]
     return default_enabled(rule_id, selected)
+
+
+def enabled_rule_ids(environment: str | None = None) -> frozenset[int]:
+    """Return every enabled rule ID, rebuilt only when rule state is re-read.
+
+    A change made in this process applies at once. Other processes, such as the
+    event worker, re-read state from the database within _CACHE_SECONDS.
+    """
+    selected = normalize_environment(environment)
+    states = get_states(selected)
+    cached = _enabled_cache.get(selected)
+    if cached and cached[0] is states:
+        return cached[1]
+    enabled = {
+        rule_id for rule_id in rule_statuses() if default_enabled(rule_id, selected)
+    }
+    for rule_id, state in states.items():
+        if state.get("enabled") is True:
+            enabled.add(int(rule_id))
+        elif state.get("enabled") is False:
+            enabled.discard(int(rule_id))
+    result = frozenset(enabled)
+    _enabled_cache[selected] = (states, result)
+    return result
 
 
 def lifecycle_state(rule_id: int, environment: str | None = None) -> dict[str, Any]:

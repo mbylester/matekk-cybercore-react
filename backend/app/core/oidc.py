@@ -67,6 +67,16 @@ def token_roles(claims: dict[str, Any]) -> set[str]:
     return roles
 
 
+# These roles work the whole queue, so they see every agent. This assumes one
+# team per deployment. Any other role, such as agent-owner, sees only the agents
+# it owns.
+TEAM_VIEW_ROLES = frozenset({"admin", "analyst", "approver", "viewer"})
+
+
+def has_team_view(claims: dict[str, Any]) -> bool:
+    return bool(TEAM_VIEW_ROLES & token_roles(claims))
+
+
 def verify_access_token(token: str) -> dict[str, Any]:
     if _demo_auth_enabled():
         token_value = (token or "").strip()

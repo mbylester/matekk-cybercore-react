@@ -4,7 +4,7 @@ rule_id: 5909
 description: Detects Zeek/Suricata or endpoint log activity contacting Discord webhooks, Telegram Bot API, Pastebin, or raw GitHub dead-drop resolvers.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: high
 references:
   - https://attack.mitre.org/techniques/T1102/
@@ -13,7 +13,7 @@ falsepositives:
 tags:
   - attack.t1102
   - attack.command_and_control
-level: high
+level: medium
 logsource:
   product: generic
   service:
@@ -41,6 +41,7 @@ required_fields:
   - log
 severity_rationale:
   - Attackers frequently use Discord webhooks, Telegram bots, and Pastebin as C2 dead-drop resolvers or exfiltration channels to blend into HTTPS traffic.
+  - Developers also use raw.githubusercontent.com.
 benign_explanations:
   - Approved DevOps alert webhooks.
 tuning:

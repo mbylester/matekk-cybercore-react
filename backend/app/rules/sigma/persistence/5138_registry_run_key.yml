@@ -4,7 +4,7 @@ rule_id: 5138
 description: Detects Sysmon registry SetValue events under a Windows Run key.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: medium
 references:
   - https://attack.mitre.org/techniques/T1547/001/
@@ -13,7 +13,7 @@ falsepositives:
 tags:
   - attack.t1547.001
   - attack.persistence
-level: high
+level: medium
 logsource:
   product: windows
   service: sysmon
@@ -31,6 +31,7 @@ required_fields:
   - TargetObject
 severity_rationale:
   - Autorun changes are persistence-relevant and should be reviewed with image, user, and signer context.
+  - Many programs set this key; similar rule 5004 is also medium.
 benign_explanations:
   - Approved software installation, upgrades, and endpoint management.
 tuning:

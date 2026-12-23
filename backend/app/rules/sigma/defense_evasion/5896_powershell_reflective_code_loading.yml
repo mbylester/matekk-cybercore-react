@@ -4,7 +4,7 @@ rule_id: 5896
 description: Detects PowerShell ScriptBlock (EventID 4104) invoking Reflection.Assembly::Load or Invoke-ReflectivePEInjection to load payloads directly into memory.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: high
 references:
   - https://attack.mitre.org/techniques/T1620/
@@ -13,7 +13,7 @@ falsepositives:
 tags:
   - attack.t1620
   - attack.defense_evasion
-level: critical
+level: medium
 logsource:
   product: windows
   service: powershell
@@ -34,6 +34,7 @@ required_fields:
   - ScriptBlockText
 severity_rationale:
   - Reflective assembly and PE loading allows red-team tools (e.g., SharpHound, Rubeus, Seatbelt) to execute in memory without touching disk.
+  - LoadWithPartialName is common in administration scripts.
 benign_explanations:
   - Rare legacy PowerShell modules using LoadWithPartialName.
 tuning:

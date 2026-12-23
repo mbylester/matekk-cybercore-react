@@ -4,7 +4,7 @@ rule_id: 5132
 description: Surfaces Linux audit records referencing /etc/shadow for credential-access review.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: low
 references:
   - https://attack.mitre.org/techniques/T1003.008/
@@ -13,7 +13,7 @@ falsepositives:
 tags:
   - attack.t1003.008
   - attack.credential_access
-level: high
+level: medium
 logsource:
   product: linux
   service: auditd
@@ -29,6 +29,7 @@ required_fields:
   - log
 severity_rationale:
   - Access to password hashes is sensitive but legitimate account-management processes also read this file.
+  - The rule matches a mention of the file, not a successful read.
 benign_explanations:
   - Package management, account maintenance, and approved security auditing.
 tuning:

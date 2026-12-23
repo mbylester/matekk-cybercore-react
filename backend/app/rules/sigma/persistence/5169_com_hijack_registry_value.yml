@@ -4,7 +4,7 @@ rule_id: 5169
 description: Detects Sysmon registry SetValue events registering a COM server under a CLSID InprocServer32 key.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: medium
 references:
   - https://attack.mitre.org/techniques/T1546/015/
@@ -13,7 +13,7 @@ falsepositives:
 tags:
   - attack.t1546.015
   - attack.persistence
-level: high
+level: medium
 logsource:
   product: windows
   service: sysmon
@@ -33,6 +33,7 @@ required_fields:
   - TargetObject
 severity_rationale:
   - COM server registration can redirect COM activation to an attacker-controlled DLL.
+  - Software installs also register COM servers.
 benign_explanations:
   - Approved application installation may register COM components.
 tuning:

@@ -4,7 +4,7 @@ rule_id: 5697
 description: Detects Sysmon EventID 8 CreateRemoteThread events from non-system processes, indicating Win32 API cross-process code injection.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: high
 references:
   - https://attack.mitre.org/techniques/T1055/
@@ -13,7 +13,7 @@ falsepositives:
 tags:
   - attack.t1055
   - attack.defense_evasion
-level: critical
+level: medium
 logsource:
   product: windows
   service: sysmon
@@ -39,6 +39,7 @@ required_fields:
   - TargetImage
 severity_rationale:
   - CreateRemoteThread from user-mode processes is a primary indicator of Win32 shellcode or DLL injection.
+  - Only six Windows programs are excluded, so debuggers and security tools also match.
 benign_explanations:
   - Legitimate security agents or developer debuggers.
 tuning:

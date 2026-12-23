@@ -248,3 +248,20 @@ Exercise uploads, download redirects, unauthorized-case denial, file-size/type
 rejection, retention grace, legal hold, and audit rows in the evidence tests.
 When Sentry is enabled, the scrubber tests assert that headers, cookies, bodies,
 tokens, and signed URL query values are absent before sending.
+
+## Background scheduler
+
+The scheduler creates the daily event partitions, deletes expired data, and runs
+SOAR, SLA, saved-search, report and source-health jobs. Without it, ingestion
+stops about three days after the API last started, because no partition exists
+for the new day.
+
+1. Count what it would delete or run. This changes nothing:
+   `docker compose --profile scheduler run --rm scheduler python -m app.scheduler --preview`
+2. Start it: `docker compose --profile scheduler up --build -d scheduler`
+
+Ordinary logs are deleted after `NON_ALERT_EVENT_RETENTION_DAYS` (7). Agents with
+an alert in that period keep their logs for `EVENT_RETENTION_DAYS` (30). Each job
+takes a PostgreSQL lock, so a second scheduler skips work that is already running.
+`matekk_event_partitions_missing` rises above 0, and an alert fires, when future
+partitions run short.

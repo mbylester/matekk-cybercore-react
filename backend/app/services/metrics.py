@@ -38,6 +38,10 @@ BACKGROUND_JOBS = Counter(
     "Background jobs completed",
     ("queue", "outcome"),
 )
+EVENT_PARTITIONS_MISSING = Gauge(
+    "matekk_event_partitions_missing",
+    "Daily event partitions missing from today through two days ahead",
+)
 SEARCH_LATENCY = Histogram(
     "matekk_search_duration_seconds",
     "Search API request latency in seconds",

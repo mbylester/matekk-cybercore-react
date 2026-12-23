@@ -40,7 +40,7 @@ from sqlalchemy import (
     union_all,
 )
 from sqlalchemy.exc import DBAPIError, DataError, IntegrityError
-from sqlalchemy.orm import Session, selectinload, sessionmaker, with_loader_criteria
+from sqlalchemy.orm import Session, aliased, selectinload, sessionmaker, with_loader_criteria
 from sqlalchemy import event as sqlalchemy_event
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -64,8 +64,8 @@ from ..models.database_models import (
     ProcessedQueueMessage, SavedSearchNotification, SoarExecution, SoarWorkflow, ThreatIntelFeedState,
     ThreatIntelIndicator, ThreatIntelLookup, ReportSchedule,
 )
-from ..models.soar_models import (SoarConnector, SoarExecutionEvent, SoarOutbox,
-                                  SoarStepRun, SoarWorkflowVersion)
+from ..models.soar_models import (SoarApproval, SoarConnector, SoarExecutionEvent, SoarOutbox,
+                                  SoarResponseAction, SoarStepRun, SoarWorkflowVersion)
 from ..services.attack_taxonomy import classify_attack
 from ..services.entity_evidence_redaction import redact_evidence_payload, redact_sensitive_text
 from ..services.search_fields import SEARCH_FIELD_DEFINITIONS
@@ -127,6 +127,18 @@ def get_agent_ids_for_owner(owner_user_id: str) -> set[str]:
         return set()
     with SessionLocal() as session:
         return set(session.scalars(select(Agent.agent_id).where(Agent.owner_user_id == owner_user_id)).all())
+
+
+@contextmanager
+def owner_agent_scope(owner_user_id: str, *, sees_all_agents: bool) -> Iterator[None]:
+    """Limit a background job run for a user to the agents that user may see."""
+    token = set_agent_scope(
+        None if sees_all_agents else get_agent_ids_for_owner(owner_user_id)
+    )
+    try:
+        yield
+    finally:
+        reset_agent_scope(token)
 
 
 async def refresh_agent_scope(owner_user_id: str) -> None:
@@ -2042,13 +2054,77 @@ def ensure_ingested_event_partitions(days_ahead: int = 3) -> int:
     return int(created or 0)
 
 
+def missing_ingested_event_partitions(days_ahead: int = 3) -> list[str]:
+    """Return the UTC days, today through ``days_ahead``, that have no partition."""
+    if not 0 <= days_ahead <= 31:
+        raise ValueError("days_ahead must be between 0 and 31")
+    if engine.dialect.name != "postgresql":
+        return []
+    with engine.connect() as connection:
+        return list(connection.execute(
+            sql_text(
+                """SELECT to_char(days.day, 'YYYY-MM-DD')
+                FROM (
+                    SELECT timezone('UTC', statement_timestamp())::date + day_offset AS day
+                    FROM generate_series(0, :days_ahead) AS offsets(day_offset)
+                ) AS days
+                WHERE NOT EXISTS (
+                    SELECT 1
+                    FROM pg_inherits
+                    JOIN pg_class AS child ON child.oid = pg_inherits.inhrelid
+                    WHERE pg_inherits.inhparent = 'public.ingested_events'::regclass
+                      AND child.relname = 'ingested_events_' || to_char(days.day, 'YYYYMMDD')
+                )
+                ORDER BY days.day"""
+            ),
+            {"days_ahead": days_ahead},
+        ).scalars())
+
+
+@contextmanager
+def background_job_lock(job_key: int) -> Iterator[bool]:
+    """Yield True in only one process at a time for ``job_key``.
+
+    The lock belongs to an open transaction because PgBouncer runs in transaction
+    mode, where session locks can leak to another client. PostgreSQL releases it
+    if the process dies. SQLite only serves one process, so it needs no lock.
+    """
+    with SessionLocal() as session:
+        if session.get_bind().dialect.name != "postgresql":
+            yield True
+            return
+        acquired = bool(session.scalar(
+            sql_text("SELECT pg_try_advisory_xact_lock(6813, :job_key)"),
+            {"job_key": job_key},
+        ))
+        yield acquired
+
+
+def _non_alert_event_criteria(now: datetime, retention_days: int) -> tuple:
+    """Match ordinary logs past retention, sparing agents with a recent alert."""
+    from sqlalchemy import tuple_ as sa_tuple
+
+    cutoff = now - timedelta(days=retention_days)
+    recent_alert_hosts = (
+        select(DetectionAlert.agent_id, DetectionAlert.hostname)
+        .where(DetectionAlert.ts >= cutoff - timedelta(hours=1))
+        .distinct()
+    )
+    return (
+        IngestedEvent.received_at < cutoff,
+        ~sa_tuple(IngestedEvent.agent_id, IngestedEvent.hostname).in_(
+            recent_alert_hosts
+        ),
+    )
+
+
 def cleanup_ingested_events(
     retention_days: int = EVENT_RETENTION_DAYS,
-    benign_retention_minutes: int | None = None,
+    non_alert_retention_days: int | None = None,
 ) -> int:
     """Remove expired event partitions and prune short-retention event rows.
 
-    Raw logs are removed after `benign_retention_minutes` (default 10) to limit
+    Raw logs are removed after `non_alert_retention_days` (default 7) to limit
     storage growth. Logs from agent/host pairs that had a recent detection alert
     are kept until `retention_days` so attack context remains available.
     On PostgreSQL, old daily partitions are detached and dropped; the returned
@@ -2057,17 +2133,15 @@ def cleanup_ingested_events(
     """
     if retention_days < 1:
         raise ValueError("retention_days must be at least 1")
-    if benign_retention_minutes is None:
-        from ..core.config import NON_ALERT_EVENT_RETENTION_MINUTES
+    if non_alert_retention_days is None:
+        from ..core.config import NON_ALERT_EVENT_RETENTION_DAYS
 
-        benign_retention_minutes = NON_ALERT_EVENT_RETENTION_MINUTES
-    if benign_retention_minutes < 1:
-        raise ValueError("benign_retention_minutes must be at least 1")
+        non_alert_retention_days = NON_ALERT_EVENT_RETENTION_DAYS
+    if non_alert_retention_days < 1:
+        raise ValueError("non_alert_retention_days must be at least 1")
 
     now = datetime.now(timezone.utc)
     hard_cutoff = now - timedelta(days=retention_days)
-    benign_cutoff = now - timedelta(minutes=benign_retention_minutes)
-    recent_alert_window = now - timedelta(minutes=benign_retention_minutes + 60)
 
     def delete_batch(session, *criteria, limit: int = 5000) -> int:
         ids = session.scalars(
@@ -2103,19 +2177,8 @@ def cleanup_ingested_events(
                 session, IngestedEvent.received_at < hard_cutoff
             )
 
-        recent_alert_hosts = (
-            select(DetectionAlert.agent_id, DetectionAlert.hostname)
-            .where(DetectionAlert.ts >= recent_alert_window)
-            .distinct()
-        )
-        from sqlalchemy import tuple_ as sa_tuple
-
         benign_deleted = delete_batch(
-            session,
-            IngestedEvent.received_at < benign_cutoff,
-            ~sa_tuple(IngestedEvent.agent_id, IngestedEvent.hostname).in_(
-                recent_alert_hosts
-            ),
+            session, *_non_alert_event_criteria(now, non_alert_retention_days)
         )
         session.commit()
         return hard_deleted + benign_deleted
@@ -6162,14 +6225,19 @@ def enqueue_soar_execution(workflow_id: int, context: dict, request_id: str,
                 "request_id": request_id, "duplicate": False}
 
 
-def claim_soar_outbox(worker_id: str = "api-worker") -> dict | None:
-    """Claim the oldest available SOAR message, recovering stale worker locks."""
+def claim_soar_outbox(worker_id: str = "api-worker",
+                      topics: Sequence[str] | None = None) -> dict | None:
+    """Claim the oldest available SOAR message, recovering stale worker locks.
+
+    ``topics`` limits the claim to those message topics.
+    """
     from datetime import timedelta
     now = datetime.now(timezone.utc)
     with SessionLocal() as session:
         row = session.scalar(select(SoarOutbox).where(
             ((SoarOutbox.status == "pending") & (SoarOutbox.available_at <= now)) |
-            ((SoarOutbox.status == "processing") & (SoarOutbox.locked_at < now - timedelta(minutes=5)))
+            ((SoarOutbox.status == "processing") & (SoarOutbox.locked_at < now - timedelta(minutes=5))),
+            *([SoarOutbox.topic.in_(topics)] if topics else [])
         ).order_by(SoarOutbox.id).with_for_update(skip_locked=True).limit(1))
         if row is None:
             return None
@@ -6178,6 +6246,73 @@ def claim_soar_outbox(worker_id: str = "api-worker") -> dict | None:
         session.commit()
         return {"id": row.id, "topic": row.topic, "payload": row.payload,
                 "attempts": row.attempts, "max_attempts": row.max_attempts}
+
+
+def enqueue_ready_soar_resumes(limit: int = 50) -> int:
+    """Queue native workflows whose approved response action has finished.
+
+    The decided step, the execution status and the queue message commit together,
+    so a crash cannot lose a resume or run it twice.
+    """
+    queued = 0
+    decided_step = aliased(SoarStepRun)
+    with SessionLocal() as session:
+        # Only an approved action qualifies: a requested one is also "accepted".
+        rows = session.execute(
+            select(SoarExecution, SoarStepRun, SoarResponseAction)
+            .join(SoarStepRun, SoarStepRun.execution_id == SoarExecution.id)
+            .join(SoarResponseAction, SoarResponseAction.execution_id == SoarExecution.id)
+            .join(SoarApproval, SoarApproval.request_id == SoarResponseAction.request_id)
+            .where(
+                SoarExecution.status == "waiting_approval",
+                SoarExecution.mode == "native",
+                SoarStepRun.status == "waiting_approval",
+                SoarStepRun.attempt == 1,
+                SoarResponseAction.request_id
+                == literal("wf:") + cast(SoarExecution.id, String) + ":" + SoarStepRun.step_id,
+                SoarApproval.status == "approved",
+                SoarResponseAction.result.is_not(None),
+                SoarResponseAction.status.in_(
+                    ("accepted", "completed", "failed", "rejected", "dry_run", "expired")
+                ),
+                ~select(decided_step.id).where(
+                    decided_step.execution_id == SoarExecution.id,
+                    decided_step.step_id == SoarStepRun.step_id,
+                    decided_step.attempt == 2,
+                ).exists(),
+            )
+            .order_by(SoarExecution.id)
+            .with_for_update(of=SoarExecution, skip_locked=True)
+            .limit(limit)
+        ).all()
+        for execution, step, action in rows:
+            output = {**(action.result or {}), "status": action.status,
+                      "request_id": action.request_id}
+            # "accepted" means the provider took the action, so the step is done.
+            step_status = {"accepted": "completed", "expired": "completed"}.get(
+                action.status, action.status
+            )
+            session.add(SoarStepRun(
+                execution_id=execution.id, step_id=step.step_id, step_type=step.step_type,
+                attempt=2, status=step_status, input=step.input, output=output,
+                error=output.get("error"), dry_run=action.dry_run,
+            ))
+            session.add(SoarOutbox(
+                topic="workflow.resume",
+                idempotency_key=f"workflow.resume:{execution.id}:{step.id}",
+                aggregate_type="execution", aggregate_id=str(execution.id),
+                payload={"execution_id": execution.id, "workflow_id": execution.workflow_id,
+                         "step_id": step.step_id, "context": execution.input or {}},
+                status="pending",
+            ))
+            session.add(SoarExecutionEvent(
+                execution_id=execution.id, event_type="execution_resume_queued",
+                data={"step_id": step.step_id, "status": action.status},
+            ))
+            execution.status = "queued"
+            queued += 1
+        session.commit()
+    return queued
 
 
 def soar_outbox_schema_available() -> bool:

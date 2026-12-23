@@ -121,10 +121,10 @@ SOAR_ENCRYPTION_KEY = os.getenv("SOAR_ENCRYPTION_KEY", "")
 SOAR_CALLBACK_SECRET = os.getenv("SOAR_CALLBACK_SECRET", "")
 DB_PATH = os.getenv("DB_PATH", str(BACKEND_ROOT / "cybercore.sqlite"))
 EVENT_RETENTION_DAYS = _env_int("EVENT_RETENTION_DAYS", 30)
-# Non-alert/benign ingested logs are purged quickly to limit storage growth.
+# Ordinary (non-alert) ingested logs are kept for fewer days to limit storage.
 # Attack-related logs (same host/agent near a detection alert) are kept for
 # EVENT_RETENTION_DAYS.
-NON_ALERT_EVENT_RETENTION_MINUTES = _positive_int("NON_ALERT_EVENT_RETENTION_MINUTES", 10)
+NON_ALERT_EVENT_RETENTION_DAYS = _positive_int("NON_ALERT_EVENT_RETENTION_DAYS", 7)
 HOST_GRAPH_CACHE_TTL_SECONDS = min(
     _positive_int("HOST_GRAPH_CACHE_TTL_SECONDS", 30),
     300,

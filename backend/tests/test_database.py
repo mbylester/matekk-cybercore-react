@@ -1,6 +1,11 @@
+import os
+import subprocess
+import sys
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
@@ -153,6 +158,88 @@ def test_cleanup_ingested_events_deletes_records_past_retention(monkeypatch):
             assert remaining[0].normalized_event == {"log": "recent"}
     finally:
         engine.dispose()
+
+def test_ordinary_logs_are_kept_for_seven_days_by_default(monkeypatch):
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine)
+    now = datetime.now(timezone.utc)
+    ages = {
+        ("quiet", "6 days"): timedelta(days=6),
+        ("quiet", "8 days"): timedelta(days=8),
+        ("alerting", "8 days"): timedelta(days=8),
+        ("alerting", "31 days"): timedelta(days=31),
+    }
+    with session_factory() as session:
+        for agent in ("quiet", "alerting"):
+            session.add(Agent(agent_id=agent, hostname=agent))
+        session.flush()
+        session.add(
+            DetectionAlert(
+                agent_id="alerting",
+                hostname="alerting",
+                ts=now - timedelta(days=2),
+                rule_id=1001,
+                level=5,
+                description="Failed login",
+            )
+        )
+        for (agent, label), age in ages.items():
+            session.add(
+                IngestedEvent(
+                    agent_id=agent,
+                    hostname=agent,
+                    event_time=now - age,
+                    source_type="log",
+                    normalized_event={"log": f"{agent} {label}"},
+                    received_at=now - age,
+                )
+            )
+        session.commit()
+    monkeypatch.setattr(database, "SessionLocal", session_factory)
+
+    try:
+        assert database.cleanup_ingested_events(retention_days=30) == 2
+        with session_factory() as session:
+            kept = {row.normalized_event["log"] for row in session.query(IngestedEvent)}
+        assert kept == {"quiet 6 days", "alerting 8 days"}
+
+        assert database.cleanup_ingested_events(
+            retention_days=30, non_alert_retention_days=5
+        ) == 1
+        with pytest.raises(ValueError, match="non_alert_retention_days"):
+            database.cleanup_ingested_events(non_alert_retention_days=0)
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"), [(None, "7"), ("14", "14"), ("0", None)]
+)
+def test_ordinary_log_retention_is_configured_in_days(value, expected):
+    env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1])}
+    env.pop("NON_ALERT_EVENT_RETENTION_DAYS", None)
+    if value is not None:
+        env["NON_ALERT_EVENT_RETENTION_DAYS"] = value
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from app.core.config import NON_ALERT_EVENT_RETENTION_DAYS as d; print(d)",
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    if expected is None:
+        assert result.returncode != 0
+        assert "NON_ALERT_EVENT_RETENTION_DAYS must be at least 1" in result.stderr
+    else:
+        assert result.stdout.strip() == expected
 
 
 def test_save_ingested_events_bulk_inserts_records(monkeypatch):

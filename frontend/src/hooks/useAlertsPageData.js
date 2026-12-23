@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, detectionAgentApi } from "../api/client.js";
-import { useLiveEvents } from "../context/LiveContext.jsx";
+import { useAlertUpdates, useLiveEvents } from "../context/LiveContext.jsx";
 import { useSharedPolling } from "./useSharedPolling.js";
-import { mergeAlertPage } from "./alertsPagination.js";
+import { applyAlertUpdate, mergeAlertPage } from "./alertsPagination.js";
 
 const FETCH_SIZE = 200;
 
@@ -77,7 +77,10 @@ export function useAlertsPageData(includeSynthetic, toAlert, agentId = "") {
     }
   }, [agentId, alerts, includeSynthetic, loadingMore, toAlert]);
 
-  // Repeat firings update an existing alert ID and are not announced by the new-alert SSE.
+  useAlertUpdates(useCallback(update => {
+    setAlerts(previous => applyAlertUpdate(previous, update));
+  }, []));
+  // Covers alerts that changed while the live stream was disconnected.
   useSharedPolling(() => load(false), { intervalMs: 10000, immediate: false });
   useEffect(() => {
     void load(true);

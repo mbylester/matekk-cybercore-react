@@ -245,6 +245,15 @@ correlation state. Queue payloads larger than 1 KiB are zlib-compressed when
 that reduces their stored size; workers transparently decode them, and
 uncompressed legacy messages remain readable.
 
+How many workers to run: 2 on a 4-core host, with `EVENT_QUEUE_SHARD_COUNT=2` and
+`docker compose up -d api event-worker event-worker-1`. The profile also starts
+workers 2 and 3, which fail to start when the count is 2. Use 4 only on a host with 8 or more
+cores, because each busy worker uses about one core. In a load test on 4 cores with
+PostgreSQL limited to 1.5, 1, 2 and 4 workers handled about 370, 610 and 1,090 events
+a second when every event raised an alert, and 1,030, 1,590 and 2,270 when one in ten
+did. More workers do not speed up events from a single host. Keep one API process:
+its rate limits and activity feed are held in memory.
+
 To start the optional local Keycloak identity provider, follow
 [Keycloak local setup](docs/KEYCLOAK_LOCAL_SETUP.md). It is isolated behind the
 `identity` Compose profile. The frontend uses OIDC/PKCE and FastAPI validates

@@ -18,12 +18,35 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
+from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.sql.functions import FunctionElement
 
 
 JSON_DOCUMENT = JSON().with_variant(JSONB(), "postgresql")
 LARGE_ID = BigInteger().with_variant(Integer(), "sqlite")
+
+
+class alert_change_marker(FunctionElement):
+    """Marks the transaction that writes an alert, so readers can find what changed.
+
+    PostgreSQL uses the transaction ID, which can be compared with a snapshot. SQLite
+    commits one writer at a time, so a counter gives the same order.
+    """
+
+    type = BigInteger()
+    inherit_cache = True
+
+
+@compiles(alert_change_marker)
+def _transaction_id_marker(_element, _compiler, **_kw):
+    return "pg_current_xact_id()::text::bigint"
+
+
+@compiles(alert_change_marker, "sqlite")
+def _counter_marker(_element, _compiler, **_kw):
+    return "(SELECT coalesce(max(change_xid), 0) + 1 FROM alerts)"
 
 
 class Base(DeclarativeBase):
@@ -127,6 +150,7 @@ class DetectionAlert(Base):
             postgresql_where=text("status IN ('new', 'open')"),
             sqlite_where=text("status IN ('new', 'open')"),
         ),
+        Index("ix_alerts_change_xid", "change_xid"),
     )
 
     id: Mapped[int] = mapped_column(LARGE_ID, primary_key=True)
@@ -159,6 +183,13 @@ class DetectionAlert(Base):
     matched_fields: Mapped[Optional[dict]] = mapped_column(JSON)
     matched_events: Mapped[Optional[list]] = mapped_column(JSON)
     confidence: Mapped[Optional[str]] = mapped_column(String(16))
+    # Null on alerts that have not changed since these columns were added.
+    created_xid: Mapped[Optional[int]] = mapped_column(
+        BigInteger, default=alert_change_marker()
+    )
+    change_xid: Mapped[Optional[int]] = mapped_column(
+        BigInteger, default=alert_change_marker(), onupdate=alert_change_marker()
+    )
 
     agent: Mapped["Agent"] = relationship(back_populates="alerts")
     case: Mapped[Optional["Case"]] = relationship(back_populates="alerts")

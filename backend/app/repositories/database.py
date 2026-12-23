@@ -2,6 +2,7 @@
 import asyncio
 from contextlib import contextmanager
 from contextvars import ContextVar, Token
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from collections import Counter
 from copy import deepcopy
@@ -18,6 +19,7 @@ from threading import Lock
 from typing import Any, Callable, Iterator, Optional, Sequence, TypeVar
 
 from sqlalchemy import (
+    Boolean,
     Integer,
     JSON,
     String,
@@ -63,7 +65,7 @@ from ..models.database_models import (
     CaseTaskDetectionFollowUp, DetectionAlert, DetectionEvaluationRun, DetectionIncident, DetectionRuleState,
     DetectionRuleStateHistory, EntityRiskState, IngestedEvent,
     ProcessedEventKey, ProcessedQueueMessage, SavedSearchNotification, SoarExecution, SoarWorkflow, ThreatIntelFeedState,
-    ThreatIntelIndicator, ThreatIntelLookup, ReportSchedule,
+    ThreatIntelIndicator, ThreatIntelLookup, ReportSchedule, alert_change_marker,
 )
 from ..models.soar_models import (SoarApproval, SoarConnector, SoarExecutionEvent, SoarOutbox,
                                   SoarResponseAction, SoarStepRun, SoarWebhookDelivery, SoarWorkflowVersion)
@@ -121,6 +123,11 @@ def set_agent_scope(agent_ids: set[str] | list[str] | None) -> Token:
 
 def reset_agent_scope(token: Token) -> None:
     _agent_scope.reset(token)
+
+
+def sees_all_agents() -> bool:
+    """Whether the current request may see every agent, not only those its user owns."""
+    return _agent_scope.get() is None
 
 
 def get_agent_ids_for_owner(owner_user_id: str) -> set[str]:
@@ -1167,12 +1174,12 @@ def _entity_risk_values(alert: DetectionAlert) -> list[tuple[str, str]]:
     ]
 
 
-def _update_entity_risk(session, alert: DetectionAlert) -> dict[str, float]:
-    event_time = _as_utc(alert.ts)
-    observed_at = datetime.now(timezone.utc)
-    contribution = min(30.0, max(1.0, float(alert.level * 2)))
-    scores: dict[str, float] = {}
-    duplicate_id = session.scalar(
+# When each event fired an alert, and at what level.
+_Firings = list[tuple[datetime, int]]
+
+
+def _is_repeated_alert(session, alert: DetectionAlert) -> bool:
+    return session.scalar(
         select(DetectionAlert.id)
         .where(
             DetectionAlert.id != alert.id,
@@ -1187,57 +1194,93 @@ def _update_entity_risk(session, alert: DetectionAlert) -> dict[str, float]:
             DetectionAlert.synthetic.is_(bool(alert.synthetic)),
         )
         .limit(1)
+    ) is not None
+
+
+def _lock_entity_risk_states(
+    session, wanted: dict[tuple[str, str, bool], datetime], observed_at: datetime
+) -> dict[tuple[str, str, bool], EntityRiskState]:
+    """Lock the risk rows of ``wanted``, adding those that do not exist yet.
+
+    One source can attack hosts handled by different workers. All of them lock rows
+    in the same order, so none waits for a row while holding one the other needs.
+    """
+    identity = (
+        EntityRiskState.entity_type, EntityRiskState.entity_value, EntityRiskState.synthetic
     )
-    for entity_type, entity_value in _entity_risk_values(alert):
-        state = session.scalar(
-            select(EntityRiskState)
-            .where(
-                EntityRiskState.entity_type == entity_type,
-                EntityRiskState.entity_value == entity_value,
-                EntityRiskState.synthetic.is_(bool(alert.synthetic)),
-            )
-            .with_for_update()
+    if not wanted:
+        return {}
+    matches = or_(*(
+        and_(
+            EntityRiskState.entity_type == entity_type,
+            EntityRiskState.synthetic.is_(synthetic),
+            EntityRiskState.entity_value.in_(sorted(
+                value for kind, value, flag in wanted if (kind, flag) == (entity_type, synthetic)
+            )),
         )
-        if duplicate_id is not None:
+        for entity_type, synthetic in sorted({(kind, flag) for kind, _value, flag in wanted})
+    ))
+    insert_state = (
+        postgresql_insert(EntityRiskState)
+        if session.get_bind().dialect.name == "postgresql"
+        else sqlite_insert(EntityRiskState)
+    )
+    while True:
+        existing = {tuple(row) for row in session.execute(select(*identity).where(matches))}
+        missing = sorted(set(wanted) - existing)
+        if missing:
+            session.execute(
+                insert_state.values([
+                    {
+                        "entity_type": entity_type,
+                        "entity_value": value,
+                        "synthetic": synthetic,
+                        "risk_score": 0.0,
+                        "last_seen": wanted[(entity_type, value, synthetic)],
+                        "updated_at": observed_at,
+                    }
+                    for entity_type, value, synthetic in missing
+                ]).on_conflict_do_nothing()
+            )
+        states = {
+            (state.entity_type, state.entity_value, bool(state.synthetic)): state
+            for state in session.scalars(
+                select(EntityRiskState).where(matches).order_by(*identity)
+                .with_for_update().execution_options(populate_existing=True)
+            )
+        }
+        # The cleanup job may delete an old row just before it is locked.
+        if len(states) == len(wanted):
+            return states
+
+
+def _update_entity_risks(session, saved: list[tuple[DetectionAlert, _Firings]]) -> None:
+    """Add each firing to the risk of the alert's host, user and source address."""
+    observed_at = datetime.now(timezone.utc)
+    repeated = {alert.id for alert, _firings in saved if _is_repeated_alert(session, alert)}
+    wanted: dict[tuple[str, str, bool], datetime] = {}
+    for alert, firings in saved:
+        if alert.id not in repeated:
+            for entity_type, value in _entity_risk_values(alert):
+                wanted.setdefault((entity_type, value, bool(alert.synthetic)), firings[0][0])
+    states = _lock_entity_risk_states(session, wanted, observed_at)
+    for alert, firings in saved:
+        scores = {}
+        for entity_type, value in _entity_risk_values(alert):
+            state = states.get((entity_type, value, bool(alert.synthetic)))
+            if alert.id not in repeated:
+                for event_time, level in firings:
+                    contribution = min(30.0, max(1.0, float(level * 2)))
+                    _accumulate_entity_risk(state, event_time, contribution, observed_at)
+            elif state is None:
+                state = session.scalar(select(EntityRiskState).where(
+                    EntityRiskState.entity_type == entity_type,
+                    EntityRiskState.entity_value == value,
+                    EntityRiskState.synthetic.is_(bool(alert.synthetic)),
+                ))
             if state is not None:
                 scores[entity_type] = round(state.risk_score, 2)
-            continue
-        if state is None:
-            candidate = EntityRiskState(
-                entity_type=entity_type,
-                entity_value=entity_value,
-                synthetic=bool(alert.synthetic),
-                risk_score=contribution,
-                last_seen=event_time,
-                updated_at=observed_at,
-            )
-            try:
-                with session.begin_nested():
-                    session.add(candidate)
-                    session.flush()
-                state = candidate
-                score = contribution
-            except IntegrityError:
-                state = session.scalar(
-                    select(EntityRiskState)
-                    .where(
-                        EntityRiskState.entity_type == entity_type,
-                        EntityRiskState.entity_value == entity_value,
-                        EntityRiskState.synthetic.is_(bool(alert.synthetic)),
-                    )
-                    .with_for_update()
-                )
-                if state is None:
-                    raise
-                score = _accumulate_entity_risk(
-                    state, event_time, contribution, observed_at
-                )
-        else:
-            score = _accumulate_entity_risk(
-                state, event_time, contribution, observed_at
-            )
-        scores[entity_type] = round(score, 2)
-    return scores
+        alert.risk_scores = scores
 
 
 def _accumulate_entity_risk(
@@ -1317,13 +1360,19 @@ def _incident_timeline_entry(alert: DetectionAlert, fingerprint: str) -> dict[st
 
 
 def _update_alert_incident(
-    session,
-    alert: DetectionAlert,
-    risk_scores: dict[str, float],
-) -> DetectionIncident | None:
-    event_time = _as_utc(alert.ts)
+    session, alerts: list[DetectionAlert], event_time: datetime
+) -> None:
+    """Correlate alerts of one host, in time order, that fall in one incident window.
+
+    ``event_time`` is when the first of them fired in this batch.
+    """
+    alert = alerts[0]
+    level = max(item.level for item in alerts)
+    risk_score = max(
+        (score for item in alerts for score in (item.risk_scores or {}).values()), default=0.0
+    )
     lower_bound = event_time - timedelta(seconds=_INCIDENT_WINDOW_SECONDS)
-    upper_bound = event_time + timedelta(seconds=120)
+    upper_bound = _as_utc(alerts[-1].ts) + timedelta(seconds=120)
     nearby_alerts = session.scalars(
         select(DetectionAlert)
         .where(
@@ -1339,7 +1388,7 @@ def _update_alert_incident(
     for row in nearby_alerts:
         distinct.setdefault(_incident_fingerprint(row), row)
     if not distinct:
-        distinct[_incident_fingerprint(alert)] = alert
+        distinct = {_incident_fingerprint(item): item for item in alerts}
 
     incident = session.scalar(
         select(DetectionIncident)
@@ -1353,10 +1402,8 @@ def _update_alert_incident(
         .limit(1)
         .with_for_update()
     )
-    if incident is None and len(distinct) < 2 and alert.level < 10 and max(
-        risk_scores.values(), default=0.0
-    ) < 20:
-        return None
+    if incident is None and len(distinct) < 2 and level < 10 and risk_score < 20:
+        return
 
     if incident is None:
         incident = DetectionIncident(
@@ -1364,8 +1411,8 @@ def _update_alert_incident(
             hostname=alert.hostname,
             title=f"Correlated detection activity on {alert.hostname}"[:256],
             status="open",
-            level=alert.level,
-            risk_score=max(risk_scores.values(), default=0.0),
+            level=level,
+            risk_score=risk_score,
             started_at=event_time,
             last_seen=event_time,
             synthetic=bool(alert.synthetic),
@@ -1414,34 +1461,47 @@ def _update_alert_incident(
     incident.level = max(
         [incident.level, *(row.level for row in distinct.values())]
     )
-    incident.risk_score = max(
-        incident.risk_score, max(risk_scores.values(), default=0.0)
-    )
+    incident.risk_score = max(incident.risk_score, risk_score)
     entities = dict(incident.entities or {})
     entities["host"] = alert.hostname
-    if alert.user_name:
+    if users := {item.user_name for item in alerts if item.user_name}:
         entities["users"] = sorted(
-            set(entities.get("users", [])) | {alert.user_name}
+            set(entities.get("users", [])) | users
         )[-_MAX_INCIDENT_TIMELINE_ENTRIES:]
-    if alert.source_ip:
+    if source_ips := {item.source_ip for item in alerts if item.source_ip}:
         entities["source_ips"] = sorted(
-            set(entities.get("source_ips", [])) | {alert.source_ip}
+            set(entities.get("source_ips", [])) | source_ips
         )[-_MAX_INCIDENT_TIMELINE_ENTRIES:]
     incident.entities = entities
     techniques = set(incident.mitre_techniques or [])
     for entry in incident.event_timeline:
         techniques.update(entry.get("mitre_techniques", []))
     incident.mitre_techniques = sorted(techniques)
-    for row in nearby_alerts:
+    for row in (*nearby_alerts, *alerts):
         row.incident_id = incident.id
-    alert.incident_id = incident.id
-    return incident
 
 
-def _persist_alert_correlation_state(session, alerts: list[DetectionAlert]) -> None:
-    for alert in alerts:
-        alert.risk_scores = _update_entity_risk(session, alert)
-        _update_alert_incident(session, alert, alert.risk_scores)
+def _persist_alert_correlation_state(
+    session, saved: list[tuple[DetectionAlert, _Firings]]
+) -> None:
+    _update_entity_risks(session, saved)
+    by_host: dict[tuple[str, bool], list[DetectionAlert]] = {}
+    fired_at: dict[int, datetime] = {}
+    for alert, firings in saved:
+        by_host.setdefault((alert.hostname, bool(alert.synthetic)), []).append(alert)
+        fired_at[alert.id] = min(event_time for event_time, _level in firings)
+    window = timedelta(seconds=_INCIDENT_WINDOW_SECONDS)
+    for alerts in by_host.values():
+        alerts.sort(key=lambda alert: (_as_utc(alert.ts), alert.id))
+        while alerts:
+            end = _as_utc(alerts[0].ts) + window
+            together = [alert for alert in alerts if _as_utc(alert.ts) <= end]
+            _update_alert_incident(
+                session, together, min(fired_at[alert.id] for alert in together)
+            )
+            # The next lookup must find this incident with its new times.
+            session.flush()
+            alerts = alerts[len(together):]
 
 
 def _record_audit(
@@ -1585,15 +1645,13 @@ def _alert_aggregation_identity(alert: dict[str, Any]) -> tuple[str, datetime]:
 
 def _upsert_detection_alert(
     session,
-    alert_data: dict[str, Any],
+    firings: list[dict[str, Any]],
 ) -> tuple[DetectionAlert, bool]:
-    data = dict(alert_data)
-    event_time = data["ts"]
-    if event_time.tzinfo is None:
-        event_time = event_time.replace(tzinfo=timezone.utc)
-    data["ts"] = event_time
-    data["first_seen"] = event_time
-    data["occurrence_count"] = 1
+    """Save firings of one alert, which share an aggregation identity, in one write."""
+    # The latest firing supplies the details, as if they were saved one by one.
+    data = dict(max(reversed(firings), key=lambda firing: firing["ts"]))
+    data["first_seen"] = min(firing["ts"] for firing in firings)
+    data["occurrence_count"] = len(firings)
     data["matched_events"] = (
         data.get("matched_events")[-1:]
         if isinstance(data.get("matched_events"), list)
@@ -1616,8 +1674,9 @@ def _upsert_detection_alert(
     least = func.least if dialect == "postgresql" else func.min
     update_values = {
         "ts": greatest(DetectionAlert.ts, excluded.ts),
-        "first_seen": least(DetectionAlert.first_seen, excluded.ts),
-        "occurrence_count": DetectionAlert.occurrence_count + 1,
+        "first_seen": least(DetectionAlert.first_seen, excluded.first_seen),
+        "occurrence_count": DetectionAlert.occurrence_count + excluded.occurrence_count,
+        "change_xid": alert_change_marker(),
         "level": case(
             (is_latest, excluded.level),
             else_=DetectionAlert.level,
@@ -1669,7 +1728,7 @@ def _upsert_detection_alert(
     if alert is None:
         raise RuntimeError("Persisted detection alert could not be reloaded.")
     session.refresh(alert)
-    return alert, result.occurrence_count == 1
+    return alert, result.occurrence_count == len(firings)
 
 
 def touch_agent(agent_id: str, hostname: str) -> None:
@@ -1818,7 +1877,7 @@ def save_alert(
     if event_id or synthetic:
         log = f"{log}; Synthetic={synthetic}"
     with SessionLocal() as session:
-        alert, created = _upsert_detection_alert(session, {
+        alert, created = _upsert_detection_alert(session, [{
             "agent_id": agent_id,
             "hostname": hostname,
             "ts": datetime.fromtimestamp(ts, tz=timezone.utc),
@@ -1835,8 +1894,8 @@ def save_alert(
             "matched_fields": matched_fields,
             "matched_events": matched_events,
             "confidence": confidence,
-        })
-        _persist_alert_correlation_state(session, [alert])
+        }])
+        _persist_alert_correlation_state(session, [(alert, [(_as_utc(alert.ts), alert.level)])])
         if created:
             _enqueue_alert_created_workflows(session, [alert])
         session.commit()
@@ -1993,15 +2052,11 @@ def _claim_event_keys(session, keys: Sequence[bytes | None]) -> set[int]:
     return repeated_indexes(list(keys), set(wanted) - claimed)
 
 
-def _save_batch_alerts(
-    session, agent_id: str, hostname: str, alerts: list[dict], dropped_events: set[int]
-) -> None:
-    """Save the alerts of a batch, except those raised by ``dropped_events``."""
-    new_alert_rows = []
-    for alert_data in alerts:
-        if alert_data.get("event_index") in dropped_events:
-            continue
-        alert, created = _upsert_detection_alert(session, {
+def _save_batch_alerts(session, alerts: list[tuple[str, str, dict]]) -> None:
+    """Save (agent ID, hostname, alert) rows, writing repeats of one alert together."""
+    groups: dict[tuple[str, datetime], list[dict[str, Any]]] = {}
+    for agent_id, hostname, alert_data in alerts:
+        firing = {
             "agent_id": agent_id,
             "hostname": hostname,
             "ts": datetime.fromtimestamp(
@@ -2021,10 +2076,18 @@ def _save_batch_alerts(
             "matched_fields": alert_data.get("matched_fields"),
             "matched_events": alert_data.get("matched_events"),
             "confidence": alert_data.get("confidence"),
-        })
-        _persist_alert_correlation_state(session, [alert])
+        }
+        groups.setdefault(_alert_aggregation_identity(firing), []).append(firing)
+
+    saved: list[tuple[DetectionAlert, _Firings]] = []
+    new_alert_rows = []
+    for firings in groups.values():
+        alert, created = _upsert_detection_alert(session, firings)
+        saved.append((alert, [(firing["ts"], firing["level"]) for firing in firings]))
         if created:
             new_alert_rows.append(alert)
+    if saved:
+        _persist_alert_correlation_state(session, saved)
     _enqueue_alert_created_workflows(session, new_alert_rows)
 
 
@@ -2054,9 +2117,82 @@ def persist_direct_events(
             }
         elif new_records:
             session.execute(insert(IngestedEvent), new_records)
-        _save_batch_alerts(session, agent_id, hostname, alerts, repeated | rejected)
+        dropped = repeated | rejected
+        _save_batch_alerts(session, [
+            (agent_id, hostname, alert)
+            for alert in alerts
+            if alert.get("event_index") not in dropped
+        ])
         session.commit()
     return sorted(rejected)
+
+
+@dataclass(frozen=True)
+class QueuedEvents:
+    """One queue message, ready to save. ``event_keys`` holds each event's stable key."""
+
+    message_id: str
+    agent_id: str
+    hostname: str
+    records: list[dict]
+    alerts: list[dict]
+    event_keys: Sequence[bytes | None] = ()
+
+
+def _save_queue_messages(session, messages: Sequence[QueuedEvents]) -> list[bool]:
+    """Add messages to the open transaction. False marks one that was already saved."""
+    done = set(session.scalars(
+        select(ProcessedQueueMessage.message_id).where(
+            ProcessedQueueMessage.message_id.in_({message.message_id for message in messages})
+        )
+    ).all())
+    saved = []
+    for message in messages:
+        saved.append(message.message_id not in done)
+        done.add(message.message_id)
+    new = [message for message, is_new in zip(messages, saved) if is_new]
+    if not new:
+        return saved
+    session.add_all(ProcessedQueueMessage(message_id=message.message_id) for message in new)
+    session.flush()
+
+    now = datetime.now(timezone.utc)
+    for agent_id, hostname in sorted({m.agent_id: m.hostname for m in new}.items()):
+        agent = session.get(Agent, agent_id)
+        if agent is None:
+            session.add(Agent(agent_id=agent_id, hostname=hostname, last_seen=now))
+        elif _agent_needs_refresh(agent, hostname, now):
+            agent.hostname = hostname
+            agent.last_seen = now
+    session.flush()
+
+    # Claim all keys at once: an event may repeat within these messages, and
+    # another worker claiming the same keys must take them in the same order.
+    repeated = _claim_event_keys(session, [key for message in new for key in message.event_keys])
+    records, alerts, start = [], [], 0
+    for message in new:
+        dropped = {
+            index for index in range(len(message.event_keys)) if start + index in repeated
+        }
+        records += [r for index, r in enumerate(message.records) if index not in dropped]
+        alerts += [
+            (message.agent_id, message.hostname, alert)
+            for alert in message.alerts
+            if alert.get("event_index") not in dropped
+        ]
+        start += len(message.event_keys)
+    if records:
+        session.execute(insert(IngestedEvent), records)
+    _save_batch_alerts(session, alerts)
+    return saved
+
+
+def persist_queue_messages(messages: Sequence[QueuedEvents]) -> list[bool]:
+    """Save several messages in one transaction: either all are saved or none are."""
+    with SessionLocal() as session:
+        saved = _save_queue_messages(session, messages)
+        session.commit()
+        return saved
 
 
 def persist_queue_message(
@@ -2076,31 +2212,9 @@ def persist_queue_message(
     saved are dropped with their alerts.
     """
     try:
-        with SessionLocal() as session:
-            if session.get(ProcessedQueueMessage, message_id) is not None:
-                return False
-
-            session.add(ProcessedQueueMessage(message_id=message_id))
-            session.flush()
-
-            agent = session.get(Agent, agent_id)
-            now = datetime.now(timezone.utc)
-            if agent is None:
-                session.add(Agent(agent_id=agent_id, hostname=hostname, last_seen=now))
-            elif _agent_needs_refresh(agent, hostname, now):
-                agent.hostname = hostname
-                agent.last_seen = now
-            session.flush()
-
-            repeated = _claim_event_keys(session, event_keys)
-            new_records = [
-                record for index, record in enumerate(records) if index not in repeated
-            ]
-            if new_records:
-                session.execute(insert(IngestedEvent), new_records)
-            _save_batch_alerts(session, agent_id, hostname, alerts, repeated)
-            session.commit()
-            return True
+        return persist_queue_messages(
+            [QueuedEvents(message_id, agent_id, hostname, records, alerts, event_keys)]
+        )[0]
     except IntegrityError:
         # A concurrent worker may have committed this message after our first
         # lookup. Treat only that unique-key collision as a duplicate; re-raise
@@ -2109,7 +2223,6 @@ def persist_queue_message(
             if session.get(ProcessedQueueMessage, message_id) is not None:
                 return False
         raise
-
 
 def ping_database() -> bool:
     """Return True when PostgreSQL responds to a trivial query."""
@@ -3407,6 +3520,68 @@ def get_alerts(
         return [
             _serialize_alert(alert, include_event_details=include_event_details)
             for alert in alerts
+        ]
+
+
+def _uses_snapshots(session) -> bool:
+    return session.get_bind().dialect.name == "postgresql"
+
+
+def alert_change_cursor() -> str:
+    """Return the point from which :func:`get_alert_changes` reports changes."""
+    with SessionLocal() as session:
+        if _uses_snapshots(session):
+            return session.scalar(sql_text("SELECT pg_current_snapshot()::text"))
+        return str(session.scalar(select(func.max(DetectionAlert.change_xid))) or 0)
+
+
+def get_alert_changes(cursor: str) -> tuple[str, list[tuple[Optional[str], bool, dict]]]:
+    """Return alerts saved or changed since ``cursor``, and the cursor to use next.
+
+    Each change is the current owner of the alert's agent, whether the alert is
+    new, and the alert. The caller must have no agent scope, and must check the
+    owner before showing an alert to anyone.
+
+    On PostgreSQL the cursor is a snapshot. Alert IDs and timestamps are assigned
+    before a transaction commits, so a cursor built on either skips alerts whose
+    transaction commits late. A snapshot also names the transactions still running.
+    """
+    with SessionLocal() as session:
+        if _uses_snapshots(session):
+            # The next cursor must be the snapshot that these alerts are read from.
+            session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
+            next_cursor = session.scalar(
+                sql_text("SELECT pg_current_snapshot()::text")
+            )
+            unseen = "NOT pg_visible_in_snapshot(alerts.{}::text::xid8, CAST(:cursor AS pg_snapshot))"
+            is_new = sql_text(unseen.format("created_xid"))
+            # The range lets PostgreSQL use the index. Its upper end leaves out marks
+            # that a dump carried over from a server with higher transaction IDs.
+            changed = and_(
+                DetectionAlert.change_xid >= int(cursor.split(":")[0]),
+                DetectionAlert.change_xid < int(next_cursor.split(":")[1]),
+                sql_text(unseen.format("change_xid")),
+            )
+            parameters = {"cursor": cursor}
+        else:
+            next_cursor = str(
+                session.scalar(select(func.max(DetectionAlert.change_xid))) or cursor
+            )
+            is_new = DetectionAlert.created_xid > int(cursor)
+            changed = and_(
+                DetectionAlert.change_xid > int(cursor),
+                DetectionAlert.change_xid <= int(next_cursor),
+            )
+            parameters = {}
+        rows = session.execute(
+            select(DetectionAlert, Agent.owner_user_id, type_coerce(is_new, Boolean))
+            .join(Agent, Agent.agent_id == DetectionAlert.agent_id)
+            .where(DetectionAlert.synthetic.is_(False), changed)
+            .order_by(DetectionAlert.id),
+            parameters,
+        ).all()
+        return next_cursor, [
+            (owner, bool(new), _serialize_alert(alert)) for alert, owner, new in rows
         ]
 
 

@@ -15,8 +15,8 @@ the catalog-level rule, named-test, and configured-telemetry condition, 57 are
 partial, 167 are in-scope gaps, and 80 are explicitly out of scope. Independent
 attack-validation coverage remains zero.
 
-The validator catalog contains 440 `experimental`, 84 `testing`, and one
-`stable` rule. Lifecycle defaults are environment-specific; see
+The validator catalog contains 525 `experimental`, 75 `testing`, and 26
+`stable` rules. Lifecycle defaults are environment-specific; see
 [rule_lifecycle.md](rule_lifecycle.md). Passing synthetic fixtures does not
 promote a rule or establish precision, recall, false-positive rate, or
 production detection efficacy.

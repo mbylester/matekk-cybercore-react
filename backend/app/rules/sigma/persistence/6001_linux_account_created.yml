@@ -2,7 +2,7 @@ title: Linux local account created
 id: 17888f49-124f-47b6-a664-f52c641b1b16
 rule_id: 6001
 description: Detects Linux audit records for local account creation.
-status: experimental
+status: stable
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: medium

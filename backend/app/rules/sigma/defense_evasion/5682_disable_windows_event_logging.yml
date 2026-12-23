@@ -2,7 +2,7 @@ title: Disable or clear Windows event logging via wevtutil, auditpol, or sc
 id: 56820000-0000-4000-8000-000000005682
 rule_id: 5682
 description: Detects attempts to disable Windows Event Log channels, audit policies, or the EventLog service using wevtutil.exe, auditpol.exe, or sc.exe.
-status: experimental
+status: stable
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: high

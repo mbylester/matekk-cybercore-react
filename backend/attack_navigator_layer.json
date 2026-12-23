@@ -642,7 +642,7 @@
       "techniqueID": "T1110.001",
       "score": 40,
       "color": "#f1c40f",
-      "comment": "Rules: 1001, 1002, 1100, 1201, 5102, 5213; tests: present; configured telemetry: present; not independently validated",
+      "comment": "Rules: 1001, 1002, 1100, 1201, 5102, 5213, 6025; tests: present; configured telemetry: present; not independently validated",
       "enabled": true
     },
     {

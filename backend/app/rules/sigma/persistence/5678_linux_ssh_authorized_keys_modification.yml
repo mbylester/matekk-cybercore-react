@@ -2,7 +2,7 @@ title: Linux SSH authorized_keys persistence modification
 id: 56780000-0000-4000-8000-000000005678
 rule_id: 5678
 description: Detects shell or auditd activity appending or writing SSH public keys to .ssh/authorized_keys for persistent remote access.
-status: experimental
+status: stable
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: high

@@ -177,10 +177,7 @@ def test_ssh_brute_force_in_prod_reaches_the_agents_owner_and_admins_only(
 ):
     """40 failed logins from Fluent Bit, on an agent another user enrolled."""
     monkeypatch.setenv("DETECTION_ENVIRONMENT", "prod")
-    monkeypatch.setattr(
-        rule_repository, "get_states",
-        lambda _environment=None: {"1001": {"enabled": True}, "1100": {"enabled": True}},
-    )
+    monkeypatch.setattr(rule_repository, "get_states", lambda _environment=None: {})
     database.create_agent("web-1", "web1", "user-2", "enrolled-agent-token")
     now = time.time()
     records = [

@@ -5888,6 +5888,17 @@
       ]
     },
     {
+      "id": 6025,
+      "name": "Repeated Windows logon failures from one source",
+      "mitre": "T1110.001",
+      "source": "windows log",
+      "fields": [
+        "EventID",
+        "IpAddress",
+        "LogonType"
+      ]
+    },
+    {
       "id": 6050,
       "name": "New External Device Recognized",
       "mitre": "T1200",
@@ -6833,10 +6844,10 @@
     }
   ],
   "summary": {
-    "total_rules": 625,
+    "total_rules": 626,
     "unique_techniques": 475,
     "total_techniques": 625,
-    "mapped_rules": 624,
+    "mapped_rules": 625,
     "unmapped_rules": 1,
     "invalid_mappings": [],
     "covered": 398,

@@ -2,7 +2,7 @@ title: Active Directory DCSync credential replication execution
 id: 56730000-0000-4000-8000-000000005673
 rule_id: 5673
 description: Detects command-line indicators of DCSync credential replication tools such as Mimikatz lsadump::dcsync, Invoke-DCSync, or secretsdump -just-dc.
-status: experimental
+status: stable
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: high

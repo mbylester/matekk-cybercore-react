@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from test_prod_rule_promotion import APPROVED_RULES
 
 from app.ingestion.normalization import normalize_event
 from app.ingestion.source_parsers import _decoded_variants
@@ -1274,7 +1275,11 @@ def test_phase3_sigma_rules_match_positive_and_reject_negative_events(
     rule = rules_by_id[rule_id]
     event_references = rule["metadata"]["test_events"]
 
-    assert rule["metadata"]["status"] in {"experimental", "testing"}
+    # Stable rules run in production, so each needs the checks in that file.
+    expected_statuses = (
+        {"stable"} if rule_id in APPROVED_RULES else {"experimental", "testing"}
+    )
+    assert rule["metadata"]["status"] in expected_statuses
     assert rule["metadata"]["known_evasions"]
     assert rule["metadata"]["confidence_rationale"]
     for polarity, expected in (("positive", True), ("negative", False)):

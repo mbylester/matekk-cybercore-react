@@ -2759,11 +2759,11 @@
       "file": "app/rules/sigma/credential_access/1001_linux_ssh_authentication_failed.yml",
       "rule_id": 1001,
       "title": "SSH authentication failed",
-      "status": "testing",
+      "status": "stable",
       "default_enabled": {
         "dev": true,
         "test": true,
-        "prod": false
+        "prod": true
       },
       "rule_set": "curated",
       "runtime_type": null,
@@ -2800,11 +2800,11 @@
       "file": "app/rules/sigma/credential_access/1002_linux_ssh_invalid_user.yml",
       "rule_id": 1002,
       "title": "SSH login attempt with invalid user",
-      "status": "testing",
+      "status": "stable",
       "default_enabled": {
         "dev": true,
         "test": true,
-        "prod": false
+        "prod": true
       },
       "rule_set": "curated",
       "runtime_type": null,
@@ -3520,11 +3520,11 @@
       "file": "app/rules/sigma/credential_access/5148_windows_password_spray.yml",
       "rule_id": 5148,
       "title": "Password failures across distinct Windows accounts",
-      "status": "experimental",
+      "status": "stable",
       "default_enabled": {
         "dev": true,
-        "test": false,
-        "prod": false
+        "test": true,
+        "prod": true
       },
       "rule_set": "curated",
       "runtime_type": null,
@@ -4160,11 +4160,11 @@
       "file": "app/rules/sigma/credential_access/5613_lsa_secrets_registry_dump.yml",
       "rule_id": 5613,
       "title": "LSA Secrets registry hive export via reg.exe",
-      "status": "experimental",
+      "status": "stable",
       "default_enabled": {
         "dev": true,
-        "test": false,
-        "prod": false
+        "test": true,
+        "prod": true
       },
       "rule_set": "curated",
       "runtime_type": null,
@@ -4204,11 +4204,11 @@
       "file": "app/rules/sigma/credential_access/5614_cached_domain_credentials_dump.yml",
       "rule_id": 5614,
       "title": "Cached domain credentials extraction via lsadump cache or Security Cache",
-      "status": "experimental",
+      "status": "stable",
       "default_enabled": {
         "dev": true,
-        "test": false,
-        "prod": false
+        "test": true,
+        "prod": true
       },
       "rule_set": "curated",
       "runtime_type": null,
@@ -4495,11 +4495,11 @@
       "file": "app/rules/sigma/credential_access/5673_dcsync_replication_execution.yml",
       "rule_id": 5673,
       "title": "Active Directory DCSync credential replication execution",
-      "status": "experimental",
+      "status": "stable",
       "default_enabled": {
         "dev": true,
-        "test": false,
-        "prod": false
+        "test": true,
+        "prod": true
       },
       "rule_set": "curated",
       "runtime_type": null,
@@ -5881,6 +5881,50 @@
       "cannot_run_reason": null
     },
     {
+      "file": "app/rules/sigma/credential_access/6025_windows_logon_brute_force_single_source.yml",
+      "rule_id": 6025,
+      "title": "Repeated Windows logon failures from one source",
+      "status": "stable",
+      "default_enabled": {
+        "dev": true,
+        "test": true,
+        "prod": true
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "eventid",
+        "ipaddress",
+        "logontype"
+      ],
+      "mapped_fields": {
+        "eventid": "event_id",
+        "ipaddress": "src_ip",
+        "logontype": "logon_type"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [
+        "4625"
+      ],
+      "source_available": {
+        "default": true,
+        "lab": true,
+        "linux": false,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "default",
+        "lab"
+      ],
+      "cannot_run_reason": null
+    },
+    {
       "file": "app/rules/sigma/defense_evasion/2001_linux_sudo_command.yml",
       "rule_id": 2001,
       "title": "sudo command executed",
@@ -5921,11 +5965,11 @@
       "file": "app/rules/sigma/defense_evasion/2002_linux_sudo_auth_failure.yml",
       "rule_id": 2002,
       "title": "sudo authentication failure",
-      "status": "testing",
+      "status": "stable",
       "default_enabled": {
         "dev": true,
         "test": true,
-        "prod": false
+        "prod": true
       },
       "rule_set": "curated",
       "runtime_type": null,
@@ -6041,11 +6085,11 @@
       "file": "app/rules/sigma/defense_evasion/4306_security_log_cleared.yml",
       "rule_id": 4306,
       "title": "Windows Security audit log cleared",
-      "status": "testing",
+      "status": "stable",
       "default_enabled": {
         "dev": true,
         "test": true,
-        "prod": false
+        "prod": true
       },
       "rule_set": "curated",
       "runtime_type": null,
@@ -6803,11 +6847,11 @@
       "file": "app/rules/sigma/defense_evasion/5170_audit_policy_change.yml",
       "rule_id": 5170,
       "title": "Windows audit policy changed",
-      "status": "experimental",
+      "status": "stable",
       "default_enabled": {
         "dev": true,
-        "test": false,
-        "prod": false
+        "test": true,
+        "prod": true
       },
       "rule_set": "curated",
       "runtime_type": null,
@@ -6929,11 +6973,11 @@
       "file": "app/rules/sigma/defense_evasion/5611_disable_windows_firewall_netsh.yml",
       "rule_id": 5611,
       "title": "Windows Firewall disabled via netsh advfirewall",
-      "status": "experimental",
+      "status": "stable",
       "default_enabled": {
         "dev": true,
-        "test": false,
-        "prod": false
+        "test": true,
+        "prod": true
       },
       "rule_set": "curated",
       "runtime_type": null,
@@ -7832,11 +7876,11 @@
       "file": "app/rules/sigma/defense_evasion/5682_disable_windows_event_logging.yml",
       "rule_id": 5682,
       "title": "Disable or clear Windows event logging via wevtutil, auditpol, or sc",
-      "status": "experimental",
+      "status": "stable",
       "default_enabled": {
         "dev": true,
-        "test": false,
-        "prod": false
+        "test": true,
+        "prod": true
       },
       "rule_set": "curated",
       "runtime_type": null,
@@ -8618,11 +8662,11 @@
       "file": "app/rules/sigma/defense_evasion/5741_linux_clear_system_logs.yml",
       "rule_id": 5741,
       "title": "Clear or truncate Linux system log files",
-      "status": "experimental",
+      "status": "stable",
       "default_enabled": {
         "dev": true,
-        "test": false,
-        "prod": false
+        "test": true,
+        "prod": true
       },
       "rule_set": "curated",
       "runtime_type": null,
@@ -12357,11 +12401,11 @@
       "file": "app/rules/sigma/defense_evasion/6018_linux_security_service_disabled.yml",
       "rule_id": 6018,
       "title": "Linux security service stopped or disabled",
-      "status": "experimental",
+      "status": "stable",
       "default_enabled": {
         "dev": true,
-        "test": false,
-        "prod": false
+        "test": true,
+        "prod": true
       },
       "rule_set": "curated",
       "runtime_type": null,
@@ -16913,11 +16957,11 @@
       "file": "app/rules/sigma/impact/5671_inhibit_system_recovery_vss_bcdedit.yml",
       "rule_id": 5671,
       "title": "Inhibit system recovery via shadow copy or boot recovery deletion",
-      "status": "experimental",
+      "status": "stable",
       "default_enabled": {
         "dev": true,
-        "test": false,
-        "prod": false
+        "test": true,
+        "prod": true
       },
       "rule_set": "curated",
       "runtime_type": null,
@@ -17755,11 +17799,11 @@
       "file": "app/rules/sigma/impact/6024_windows_defender_malware_detection.yml",
       "rule_id": 6024,
       "title": "Windows Defender malware or potentially unwanted software detected",
-      "status": "experimental",
+      "status": "stable",
       "default_enabled": {
         "dev": true,
-        "test": false,
-        "prod": false
+        "test": true,
+        "prod": true
       },
       "rule_set": "curated",
       "runtime_type": null,
@@ -17882,11 +17926,11 @@
       "file": "app/rules/sigma/initial_access/5637_exploit_public_facing_app_webshell_spawn.yml",
       "rule_id": 5637,
       "title": "Web server worker process spawned a command shell",
-      "status": "experimental",
+      "status": "stable",
       "default_enabled": {
         "dev": true,
-        "test": false,
-        "prod": false
+        "test": true,
+        "prod": true
       },
       "rule_set": "curated",
       "runtime_type": null,
@@ -18287,11 +18331,11 @@
       "file": "app/rules/sigma/lateral_movement/1003_linux_ssh_root_login.yml",
       "rule_id": 1003,
       "title": "Direct root login over SSH",
-      "status": "testing",
+      "status": "stable",
       "default_enabled": {
         "dev": true,
         "test": true,
-        "prod": false
+        "prod": true
       },
       "rule_set": "curated",
       "runtime_type": null,
@@ -18543,11 +18587,11 @@
       "file": "app/rules/sigma/lateral_movement/5672_rdp_session_hijacking_tscon.yml",
       "rule_id": 5672,
       "title": "RDP session hijacking via tscon.exe",
-      "status": "experimental",
+      "status": "stable",
       "default_enabled": {
         "dev": true,
-        "test": false,
-        "prod": false
+        "test": true,
+        "prod": true
       },
       "rule_set": "curated",
       "runtime_type": null,
@@ -18999,11 +19043,11 @@
       "file": "app/rules/sigma/persistence/4201_windows_account_created.yml",
       "rule_id": 4201,
       "title": "Windows account created",
-      "status": "testing",
+      "status": "stable",
       "default_enabled": {
         "dev": true,
         "test": true,
-        "prod": false
+        "prod": true
       },
       "rule_set": "curated",
       "runtime_type": null,
@@ -19043,11 +19087,11 @@
       "file": "app/rules/sigma/persistence/4202_local_admin_membership.yml",
       "rule_id": 4202,
       "title": "Member added to the local Administrators group",
-      "status": "testing",
+      "status": "stable",
       "default_enabled": {
         "dev": true,
         "test": true,
-        "prod": false
+        "prod": true
       },
       "rule_set": "curated",
       "runtime_type": null,
@@ -20051,11 +20095,11 @@
       "file": "app/rules/sigma/persistence/5678_linux_ssh_authorized_keys_modification.yml",
       "rule_id": 5678,
       "title": "Linux SSH authorized_keys persistence modification",
-      "status": "experimental",
+      "status": "stable",
       "default_enabled": {
         "dev": true,
-        "test": false,
-        "prod": false
+        "test": true,
+        "prod": true
       },
       "rule_set": "curated",
       "runtime_type": null,
@@ -21832,11 +21876,11 @@
       "file": "app/rules/sigma/persistence/6001_linux_account_created.yml",
       "rule_id": 6001,
       "title": "Linux local account created",
-      "status": "experimental",
+      "status": "stable",
       "default_enabled": {
         "dev": true,
-        "test": false,
-        "prod": false
+        "test": true,
+        "prod": true
       },
       "rule_set": "curated",
       "runtime_type": null,
@@ -24137,11 +24181,11 @@
       "file": "app/rules/sigma_converted/credential_access/1100_ssh_brute_force_repeated_failures_from_same_source.yml",
       "rule_id": 1100,
       "title": "SSH brute force: repeated failures from same source",
-      "status": "testing",
+      "status": "stable",
       "default_enabled": {
         "dev": true,
         "test": true,
-        "prod": false
+        "prod": true
       },
       "rule_set": "converted",
       "runtime_type": "count_group",
@@ -24178,11 +24222,11 @@
       "file": "app/rules/sigma_converted/credential_access/1201_repeated_windows_logon_failures_followed_by_success.yml",
       "rule_id": 1201,
       "title": "Repeated Windows logon failures followed by success",
-      "status": "testing",
+      "status": "stable",
       "default_enabled": {
         "dev": true,
         "test": true,
-        "prod": false
+        "prod": true
       },
       "rule_set": "converted",
       "runtime_type": "event_transition",
@@ -25894,7 +25938,7 @@
   ],
   "errors": [],
   "summary": {
-    "total": 625,
+    "total": 626,
     "errors": 0,
     "converted": 52,
     "converted_by_runtime": {
@@ -25906,8 +25950,8 @@
       "heartbeat": 1,
       "threat_intel": 1
     },
-    "runnable_default": 544,
-    "runnable_lab": 254,
+    "runnable_default": 545,
+    "runnable_lab": 255,
     "runnable_linux": 55,
     "runnable_ndr": 20,
     "runnable_cloud": 14,

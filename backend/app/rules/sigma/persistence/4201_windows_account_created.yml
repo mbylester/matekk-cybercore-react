@@ -2,7 +2,7 @@ title: Windows account created
 id: 66b6be3d-55d0-4f47-9855-d69df21740ea
 rule_id: 4201
 description: "Adapted from SigmaHQ's Local User Creation rule; detects Security Event ID 4720. Use on Windows member servers, not domain controllers."
-status: testing
+status: stable
 author: "Patrick Bareiss (SigmaHQ); adaptation: MATEKK CyberCore"
 rule_version: '2'
 confidence: low

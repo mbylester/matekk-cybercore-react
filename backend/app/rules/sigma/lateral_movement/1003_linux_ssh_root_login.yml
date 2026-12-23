@@ -2,7 +2,7 @@ title: Direct root login over SSH
 id: 00000000-0000-4000-8000-000000001003
 rule_id: 1003
 description: Detects an accepted SSH session directly as root.
-status: testing
+status: stable
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: medium

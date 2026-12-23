@@ -2,7 +2,7 @@ title: Inhibit system recovery via shadow copy or boot recovery deletion
 id: 56710000-0000-4000-8000-000000005671
 rule_id: 5671
 description: Detects commands deleting Volume Shadow Copies or disabling Windows boot recovery via vssadmin, wmic, wbadmin, or bcdedit.
-status: experimental
+status: stable
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: high

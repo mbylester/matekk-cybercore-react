@@ -7515,6 +7515,26 @@ events:
       Domain: LAB
       User: test-user
     Message: Sanitized synthetic Defender scan-finished event with no detections.
+  phase3.6025.positive:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Security
+    EventID: '4625'
+    EventData:
+      LogonType: '3'
+      IpAddress: 203.0.113.48
+      TargetUserName: administrator
+    Message: Synthetic failed network logon.
+  phase3.6025.negative:
+    synthetic: true
+    timestamp: 1800000000
+    Channel: Security
+    EventID: '4625'
+    EventData:
+      LogonType: '2'
+      IpAddress: 203.0.113.48
+      TargetUserName: administrator
+    Message: Synthetic failed console logon, not a remote logon.
   phase3.6050.positive:
     synthetic: true
     timestamp: 1800000000

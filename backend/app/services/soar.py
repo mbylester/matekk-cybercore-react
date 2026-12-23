@@ -15,6 +15,7 @@ from urllib.parse import quote, urlsplit
 
 import httpx
 from fastapi import HTTPException
+from sqlalchemy import select
 
 from ..core.config import (
     SHUFFLE_API_KEY, SHUFFLE_API_URL, SHUFFLE_ORG_ID,
@@ -31,6 +32,8 @@ ALLOWED_STEPS = {
     "http_request", "run_script", "wait_for_approval", "callback",
 }
 DESTRUCTIVE_STEPS = {"block_ip", "isolate_host"}
+WORKFLOW_TOPICS = ("workflow.execute", "workflow.resume")
+RESPONSE_TOPICS = ("response.execute",)
 _REF = re.compile(r"\$(exec|[A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_.]*)")
 
 
@@ -222,8 +225,21 @@ def _record_step(execution_id: int, step_id: str, step_type: str, status: str,
         session.commit()
 
 
+def _load_step_results(execution_id: int) -> list[dict[str, Any]]:
+    """Return the latest recorded outcome of each step, in the order they ran."""
+    with database.SessionLocal() as session:
+        runs = session.scalars(select(SoarStepRun).where(
+            SoarStepRun.execution_id == execution_id).order_by(SoarStepRun.id)).all()
+        latest: dict[str, dict[str, Any]] = {}
+        for run in runs:
+            latest[run.step_id] = {**(run.output or {}), "step_id": run.step_id, "status": run.status}
+        return list(latest.values())
+
+
 async def execute_workflow(workflow: dict[str, Any], context: dict[str, Any] | None = None,
-                           execution_id: int | None = None) -> dict[str, Any]:
+                           execution_id: int | None = None,
+                           resume_step_id: str | None = None) -> dict[str, Any]:
+    """Run a workflow, or continue it after ``resume_step_id`` was decided."""
     definition = validate_workflow(workflow.get("definition", {}), workflow.get("mode", "native"))
     if workflow.get("mode", "native") != "native":
         raise HTTPException(status_code=501, detail="Shuffle execution modes are not enabled yet")
@@ -261,6 +277,24 @@ async def execute_workflow(workflow: dict[str, Any], context: dict[str, Any] | N
     try:
         step_positions = {step["id"]: index for index, step in enumerate(definition["steps"])}
         step_index = 0
+        if resume_step_id is not None:
+            results = await asyncio.to_thread(_load_step_results, execution["id"])
+            for previous in results:
+                output = {key: value for key, value in previous.items() if key != "step_id"}
+                exec_context[previous["step_id"]] = {"output": output}
+                exec_context["steps"][previous["step_id"]] = {"output": output, "status": previous["status"],
+                    "decision": output.get("decision")}
+                if previous["status"] == "failed":
+                    overall = "failed"
+            step_index = step_positions[resume_step_id]
+            resumed_step = definition["steps"][step_index]
+            if exec_context["steps"][resume_step_id]["status"] in {"failed", "rejected"}:
+                overall = "failed"
+                target = resumed_step.get("on_error", "fail")
+                stop = len(definition["steps"])
+                step_index = step_index + 1 if target == "continue" else step_positions.get(target, stop)
+            else:
+                step_index = step_positions.get(resumed_step.get("on_success"), step_index + 1)
         while step_index < len(definition["steps"]):
             step = definition["steps"][step_index]
             step_id, step_type = step["id"], step["type"]
@@ -364,9 +398,10 @@ async def execute_workflow(workflow: dict[str, Any], context: dict[str, Any] | N
         return {"execution_id": execution["id"], "status": "failed", "error": type(exc).__name__, "results": results}
 
 
-async def process_one_queued_workflow(worker_id: str = "api-worker") -> bool:
+async def process_one_queued_workflow(worker_id: str = "api-worker",
+                                      topics: tuple[str, ...] | None = None) -> bool:
     """Process one durable workflow message; return False when the queue is empty."""
-    message = await asyncio.to_thread(database.claim_soar_outbox, worker_id)
+    message = await asyncio.to_thread(database.claim_soar_outbox, worker_id, topics)
     if message is None:
         return False
     payload = message["payload"]
@@ -374,7 +409,7 @@ async def process_one_queued_workflow(worker_id: str = "api-worker") -> bool:
         if message["topic"] == "response.execute":
             from .safety import process_response_action
             await process_response_action(str(payload["request_id"]))
-        elif message["topic"] == "workflow.execute":
+        elif message["topic"] in WORKFLOW_TOPICS:
             workflow = await asyncio.to_thread(database.get_soar_workflow_for_execution,
                 int(payload["workflow_id"]), int(payload["execution_id"]))
             if workflow is None:
@@ -383,7 +418,8 @@ async def process_one_queued_workflow(worker_id: str = "api-worker") -> bool:
                 await dispatch_external_workflow(workflow, payload.get("context") or {},
                                                  int(payload["execution_id"]))
             else:
-                await execute_workflow(workflow, payload.get("context") or {}, int(payload["execution_id"]))
+                await execute_workflow(workflow, payload.get("context") or {}, int(payload["execution_id"]),
+                                       resume_step_id=payload.get("step_id"))
         else:
             raise ValueError("unsupported_outbox_topic")
         await asyncio.to_thread(database.finish_soar_outbox, message["id"])

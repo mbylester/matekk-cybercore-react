@@ -489,6 +489,16 @@ services:
     mem_limit: 512m
     restart: unless-stopped
     command: ["python", "-m", "app.scheduler"]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, time; assert time.time() - os.path.getmtime('/tmp/scheduler-heartbeat') < 60"
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     environment:
       ENVIRONMENT: "${ENVIRONMENT:-prod}"
       DETECTION_ENVIRONMENT: "${DETECTION_ENVIRONMENT:-prod}"
@@ -497,11 +507,14 @@ services:
       REDIS_EVENT_QUEUE_ENABLED: "true"
       EVENT_QUEUE_WORKER_ENABLED: "false"
       SCHEDULER_ENABLED: "false"
+      REPORT_OUTPUT_DIR: "/var/lib/cybercore/generated-reports"
+      KEYCLOAK_DIRECTORY_ADMIN_BASE_URL: "${KEYCLOAK_DIRECTORY_ADMIN_BASE_URL:-http://keycloak:8080/identity}"
     networks:
       - app
       - data
     volumes:
       - ./collector:/collector:ro
+      - reportdata:/var/lib/cybercore/generated-reports
     depends_on:
       pgbouncer:
         condition: service_healthy

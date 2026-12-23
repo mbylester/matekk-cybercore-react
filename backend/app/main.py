@@ -76,6 +76,7 @@ from .api.routes.reports import cleanup_expired_reports, run_due_report_schedule
 from .services.metrics import (
     API_READY,
     CONTENT_TYPE_LATEST,
+    EVENT_PARTITIONS_MISSING,
     record_job,
     record_request,
     refresh_queue_metrics,
@@ -620,6 +621,14 @@ def metrics(request: Request):
             refresh_queue_metrics(get_event_queue())
         except Exception as exc:
             logger.warning("Queue metrics refresh failed (%s)", type(exc).__name__)
+    try:
+        # Checked here, not in the scheduler, so a stopped scheduler still shows.
+        # Daily maintenance keeps at least two days ahead between runs.
+        EVENT_PARTITIONS_MISSING.set(
+            len(database.missing_ingested_event_partitions(days_ahead=2))
+        )
+    except Exception as exc:
+        logger.warning("Event partition check failed (%s)", type(exc).__name__)
     body, media_type = render_metrics()
     return Response(content=body, media_type=media_type or CONTENT_TYPE_LATEST)
 

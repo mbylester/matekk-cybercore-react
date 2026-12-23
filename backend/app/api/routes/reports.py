@@ -25,7 +25,7 @@ from ...core.config import (
     REPORT_RETENTION_DAYS,
     REPORT_SCHEDULE_MAX_PER_USER,
 )
-from ...core.oidc import require_admin, require_analyst, require_scoped_analyst, require_scoped_viewer
+from ...core.oidc import require_admin, require_analyst, require_scoped_analyst, require_scoped_viewer, sees_all_agents
 from ...core.identity_directory import get_keycloak_assignment_directory
 from ...models.database_models import AuditLog, ReportRecord, ReportSchedule
 from ...repositories import database, rule_repository
@@ -601,6 +601,7 @@ def run_due_report_schedules() -> int:
                 "format": schedule.format,
                 "title": schedule.title,
                 "filters": dict(schedule.filters or {}),
+                "sees_all_agents": sees_all_agents(owner or {}),
             })
         session.commit()
 
@@ -616,7 +617,10 @@ def run_due_report_schedules() -> int:
                 filters=dict(schedule["filters"]),
                 title=schedule["title"],
             )
-            export_report(body, Request({"type": "http", "headers": [], "method": "POST", "path": "/api/reports/export", "query_string": b"", "server": ("localhost", 80), "client": ("local", 1), "scheme": "http"}), actor)
+            with database.owner_agent_scope(
+                schedule["owner_sub"], sees_all_agents=schedule["sees_all_agents"]
+            ):
+                export_report(body, Request({"type": "http", "headers": [], "method": "POST", "path": "/api/reports/export", "query_string": b"", "server": ("localhost", 80), "client": ("local", 1), "scheme": "http"}), actor)
             with SessionLocal() as session:
                 current = session.get(ReportSchedule, schedule["id"])
                 if current:

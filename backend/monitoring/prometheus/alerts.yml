@@ -45,6 +45,14 @@ groups:
         annotations:
           summary: At least five background jobs failed in ten minutes
           runbook: Inspect worker logs and dead-letter entries; avoid blind retries.
+      - alert: MatekkEventPartitionsMissing
+        expr: matekk_event_partitions_missing > 0
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: Future event partitions are missing; ingestion stops when they run out
+          runbook: Check that the scheduler container is running and read its partition maintenance errors.
       - alert: MatekkApiNotReady
         expr: matekk_api_ready == 0
         for: 2m

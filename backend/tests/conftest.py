@@ -4,6 +4,7 @@ import tempfile
 from pathlib import Path
 
 import pytest
+from fastapi import Depends
 
 _test_database_dir: str | None = None
 _database_url = os.environ.get("DATABASE_URL", "").strip()
@@ -32,7 +33,7 @@ else:
 import fakeredis
 
 from app.services import redis_correlation_state
-from app.core.oidc import require_analyst
+from app.core.oidc import _bearer_scheme, require_analyst, require_viewer
 from app.core import rate_limit
 from app.main import app
 from app.models.database_models import Base
@@ -70,6 +71,19 @@ def allow_test_analyst():
         app.dependency_overrides.pop(require_analyst, None)
     else:
         app.dependency_overrides[require_analyst] = previous
+
+
+@pytest.fixture(autouse=True)
+def allow_test_viewer():
+    """Read routes see the same signed-in user a test sets up for require_analyst."""
+
+    def current_user(credentials=Depends(_bearer_scheme)):
+        analyst = app.dependency_overrides.get(require_analyst)
+        return analyst() if analyst else require_viewer(credentials)
+
+    app.dependency_overrides[require_viewer] = current_user
+    yield
+    app.dependency_overrides.pop(require_viewer, None)
 
 
 @pytest.fixture(autouse=True)

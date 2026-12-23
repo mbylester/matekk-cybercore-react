@@ -12,7 +12,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy.exc import IntegrityError
 
-from ...core.oidc import require_admin, require_analyst, require_scoped_analyst
+from ...core.oidc import require_admin, require_analyst, require_scoped_analyst, require_scoped_viewer
 from ...models.database_models import (
     AuditLog,
     RegressionFilterPreset,
@@ -316,7 +316,7 @@ class RegressionFilterPresetUpdateRequest(BaseModel):
         return normalized
 
 
-@router.get("/operations", dependencies=[Depends(require_scoped_analyst)])
+@router.get("/operations", dependencies=[Depends(require_scoped_viewer)])
 def operations_dashboard(
     window_days: int = Query(default=30, ge=1, le=90),
 ):
@@ -328,7 +328,7 @@ def operations_dashboard(
 
 @router.get("/case-actions")
 def list_assigned_case_detection_actions(
-    actor: dict[str, Any] = Depends(require_scoped_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_viewer),
 ):
     return operations_repository.get_assigned_case_detection_actions(actor)
 
@@ -412,7 +412,7 @@ def _actor_can_manage_shared_presets(actor: dict[str, Any]) -> bool:
 
 @router.get("/case-action-effectiveness/presets")
 def list_regression_filter_presets(
-    actor: dict[str, Any] = Depends(require_scoped_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_viewer),
 ):
     team_groups = _actor_team_groups(actor)
     can_manage_shared = _actor_can_manage_shared_presets(actor)
@@ -675,7 +675,7 @@ def delete_regression_filter_preset(
 
 @router.get(
     "/case-action-effectiveness",
-    dependencies=[Depends(require_scoped_analyst)],
+    dependencies=[Depends(require_scoped_viewer)],
 )
 def case_detection_action_effectiveness(
     start_at: datetime | None = Query(default=None),
@@ -702,7 +702,7 @@ def case_detection_action_effectiveness(
 
 @router.get(
     "/case-action-effectiveness/export",
-    dependencies=[Depends(require_scoped_analyst)],
+    dependencies=[Depends(require_scoped_viewer)],
 )
 def export_case_detection_action_effectiveness(
     start_at: datetime | None = Query(default=None),
@@ -781,7 +781,7 @@ def export_case_detection_action_effectiveness(
     )
 
 
-@router.get("/source-health", dependencies=[Depends(require_scoped_analyst)])
+@router.get("/source-health", dependencies=[Depends(require_scoped_viewer)])
 def source_health_snapshot():
     try:
         return get_source_health_snapshot()
@@ -789,14 +789,14 @@ def source_health_snapshot():
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
-@router.get("/feedback", dependencies=[Depends(require_scoped_analyst)])
+@router.get("/feedback", dependencies=[Depends(require_scoped_viewer)])
 def list_detection_feedback(
     limit: int = Query(default=100, ge=1, le=200),
 ):
     return operations_repository.get_feedback_snapshot(limit=limit)
 
 
-@router.get("/alerts/{alert_id}/feedback", dependencies=[Depends(require_scoped_analyst)])
+@router.get("/alerts/{alert_id}/feedback", dependencies=[Depends(require_scoped_viewer)])
 def get_alert_detection_feedback(alert_id: int):
     return operations_repository.get_feedback_for_alert(alert_id)
 
@@ -949,14 +949,14 @@ def submit_detection_evaluation(
     )
 
 
-@router.get("/evaluations", dependencies=[Depends(require_scoped_analyst)])
+@router.get("/evaluations", dependencies=[Depends(require_scoped_viewer)])
 def list_detection_evaluations(
     limit: int = Query(default=20, ge=1, le=100),
 ):
     return operations_repository.list_evaluation_runs(limit=limit)
 
 
-@router.get("/evaluations/{run_id}", dependencies=[Depends(require_scoped_analyst)])
+@router.get("/evaluations/{run_id}", dependencies=[Depends(require_scoped_viewer)])
 def get_detection_evaluation(run_id: int):
     record = operations_repository.get_evaluation_run(run_id)
     if record is None:

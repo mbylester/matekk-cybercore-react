@@ -17,7 +17,7 @@ from ...core.identity_directory import (
     update_keycloak_user_enabled,
     update_keycloak_user_roles,
 )
-from ...core.oidc import require_admin, require_analyst
+from ...core.oidc import require_admin, require_viewer
 from ...core.rate_limit import client_identity
 from ...repositories import database
 from ...services.entity_evidence_redaction import redact_sensitive_text
@@ -124,7 +124,8 @@ def require_admin_access(
         raise
 
     try:
-        actor = require_analyst(credentials)
+        # Identify the caller first so a denied viewer is audited by name.
+        actor = require_viewer(credentials)
     except HTTPException as exc:
         _audit(
             _anonymous_actor(),

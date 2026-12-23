@@ -32,13 +32,14 @@
       "username": "admin",
       "enabled": true,
       "emailVerified": true,
+      "requiredActions": ["UPDATE_PASSWORD"],
       "firstName": "SOC",
       "lastName": "Admin",
       "email": "admin@cybercore.local",
       "credentials": [
         {
           "type": "password",
-          "value": "CyberCore2026!",
+          "value": "${CYBERCORE_ADMIN_INITIAL_PASSWORD}",
           "temporary": false
         }
       ],
@@ -53,19 +54,19 @@
       "username": "analyst",
       "enabled": true,
       "emailVerified": true,
+      "requiredActions": ["UPDATE_PASSWORD"],
       "email": "analyst@localhost",
       "firstName": "CyberCore",
       "lastName": "Analyst",
       "credentials": [
         {
           "type": "password",
-          "value": "matekk-local-2026",
+          "value": "${CYBERCORE_ANALYST_INITIAL_PASSWORD}",
           "temporary": false
         }
       ],
       "realmRoles": [
-        "analyst",
-        "admin"
+        "analyst"
       ]
     }
   ],

@@ -18,13 +18,13 @@ from ...core.config import HOST_GRAPH_CACHE_TTL_SECONDS, HOST_PORT_SCAN_THRESHOL
 from ...core.identity_directory import (
     get_keycloak_assignment_directory,
 )
-from ...core.oidc import require_admin, require_analyst, require_scoped_analyst
+from ...core.oidc import require_admin, require_analyst, require_scoped_analyst, require_scoped_viewer
 from ...repositories import database, rule_repository
 from ...services import collector_management
 from ...services.search_query import SearchRequest, execute_search, normalize_saved_query
 from .router import list_detection_rule_state
 
-router = APIRouter(dependencies=[Depends(require_scoped_analyst)])
+router = APIRouter(dependencies=[Depends(require_scoped_viewer)])
 logger = logging.getLogger(__name__)
 _ENTITY_RATE_WINDOW_SECONDS = 60
 _ENTITY_READS_PER_WINDOW = 120
@@ -180,7 +180,7 @@ def _record_collector_audit(
     )
 
 
-def _collector_admin(request: Request, actor: dict[str, Any] = Depends(require_scoped_analyst)):
+def _collector_admin(request: Request, actor: dict[str, Any] = Depends(require_scoped_viewer)):
     try:
         return require_admin(actor)
     except HTTPException as exc:
@@ -335,7 +335,7 @@ def get_host_graphs(
     ),
     range: Literal["1h", "6h", "24h", "7d", "30d"] = Query(default="24h"),
     top_n: int = Query(default=10, ge=1, le=25),
-    actor: dict = Depends(require_scoped_analyst),
+    actor: dict = Depends(require_scoped_viewer),
 ):
     _check_entity_rate_limit(request, actor, raw=False)
     durations = {
@@ -563,7 +563,7 @@ def list_hosts(
     order: Literal["asc", "desc"] = Query(default="asc"),
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0, le=100_000),
-    actor: dict = Depends(require_scoped_analyst),
+    actor: dict = Depends(require_scoped_viewer),
 ):
     _check_entity_rate_limit(request, actor, raw=False)
     end_time = datetime.now(timezone.utc)
@@ -666,7 +666,7 @@ def get_host_events(
     limit: int = Query(default=50, ge=1, le=50),
     offset: int = Query(default=0, ge=0, le=10_000),
     source_type: str | None = Query(default=None, max_length=32),
-    actor: dict = Depends(require_scoped_analyst),
+    actor: dict = Depends(require_scoped_viewer),
 ):
     _check_entity_rate_limit(request, actor, raw=False)
     end_time = datetime.now(timezone.utc)
@@ -774,7 +774,7 @@ def get_entity_events(
     start: datetime | None = Query(default=None),
     end: datetime | None = Query(default=None),
     sort: Literal["asc", "desc"] = Query(default="desc"),
-    actor: dict = Depends(require_scoped_analyst),
+    actor: dict = Depends(require_scoped_viewer),
 ):
     _check_entity_rate_limit(request, actor, raw=False)
     entity_value = _validate_entity_value(entity_type, value)
@@ -810,7 +810,7 @@ def get_entity_event_raw(
     entity_type: str = Path(min_length=1, max_length=16),
     value: str = Path(min_length=1, max_length=256),
     event_id: int = Path(ge=1),
-    actor: dict = Depends(require_scoped_analyst),
+    actor: dict = Depends(require_scoped_viewer),
 ):
     _check_entity_rate_limit(request, actor, raw=True)
     entity_value = _validate_entity_value(entity_type, value)
@@ -851,7 +851,7 @@ def save_search(body: SavedSearchWrite, actor: dict = Depends(require_scoped_ana
 
 
 @router.get("/searches/saved")
-def list_saved_searches(actor: dict = Depends(require_scoped_analyst)):
+def list_saved_searches(actor: dict = Depends(require_scoped_viewer)):
     items = database.list_saved_searches(str(actor["sub"]))
     scheduled = [
         item for item in items
@@ -958,7 +958,7 @@ def run_saved_search(search_id: str, actor: dict = Depends(require_scoped_analys
 @router.get("/searches/notifications")
 def get_search_notifications(
     limit: int = Query(default=50, ge=1, le=100),
-    actor: dict = Depends(require_scoped_analyst),
+    actor: dict = Depends(require_scoped_viewer),
 ):
     items = database.list_saved_search_notifications(str(actor["sub"]), limit)
     return {"items": items, "mode": "live"}

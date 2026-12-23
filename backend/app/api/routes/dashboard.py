@@ -17,7 +17,7 @@ from ...models.database_models import AuditLog
 from ...repositories.database import SessionLocal
 
 from ...repositories import database, operations_repository
-from ...core.oidc import require_admin, require_analyst, require_scoped_analyst
+from ...core.oidc import require_admin, require_analyst, require_scoped_analyst, require_scoped_viewer
 from ...core.config import AUDIT_ANALYST_FULL_READ
 from ...services.entity_evidence_redaction import redact_sensitive_text
 from ...services.search_query import (
@@ -27,7 +27,7 @@ from ...services.search_query import (
     search_field_metadata,
 )
 
-router = APIRouter(dependencies=[Depends(require_scoped_analyst)])
+router = APIRouter(dependencies=[Depends(require_scoped_viewer)])
 _stream_clients: set[asyncio.Queue] = set()
 
 
@@ -554,7 +554,7 @@ def get_case_task_queue(
     q: str = Query(default="", max_length=512),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0, le=10000),
-    actor: dict[str, Any] = Depends(require_scoped_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_viewer),
 ):
     return database.get_case_task_queue(
         actor,
@@ -569,7 +569,7 @@ def get_case_task_queue(
 
 @router.get("/case-sla/policy")
 def get_case_sla_policy(
-    actor: dict[str, Any] = Depends(require_scoped_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_viewer),
 ):
     policy = database.get_case_sla_policy()
     try:
@@ -608,14 +608,14 @@ def update_case_sla_policy(
 @router.get("/case-sla/notifications")
 def get_case_sla_notifications(
     limit: int = Query(default=50, ge=1, le=200),
-    actor: dict[str, Any] = Depends(require_scoped_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_viewer),
 ):
     return database.get_case_sla_notifications(actor, limit=limit)
 
 
 @router.get("/cases/assignees")
 def get_case_assignees(
-    actor: dict[str, Any] = Depends(require_scoped_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_viewer),
 ):
     return database.get_case_assignees(actor)
 
@@ -970,7 +970,7 @@ def get_audit_log(
     outcome: str | None = Query(default=None, max_length=64),
     target: str | None = Query(default=None, max_length=256),
     sort: Literal["asc", "desc"] = Query(default="desc"),
-    actor_claim: dict = Depends(require_scoped_analyst),
+    actor_claim: dict = Depends(require_scoped_viewer),
 ):
     roles = actor_claim.get("realm_access", {}).get("roles", []) or actor_claim.get("roles", []) or []
     is_admin = "admin" in {str(role).lower() for role in roles}
@@ -1160,7 +1160,7 @@ def get_assets():
     return state["assets"]
 
 
-@router.post("/assets/{asset_id}/isolate")
+@router.post("/assets/{asset_id}/isolate", dependencies=[Depends(require_scoped_analyst)])
 async def toggle_asset_isolation(asset_id: str):
     raise HTTPException(
         status_code=410,
@@ -1174,7 +1174,7 @@ def get_playbooks():
     return state["playbooks"]
 
 
-@router.post("/playbooks/{playbook_id}/toggle")
+@router.post("/playbooks/{playbook_id}/toggle", dependencies=[Depends(require_scoped_analyst)])
 async def toggle_playbook(playbook_id: str):
     def toggle(state):
         playbook = next((item for item in state["playbooks"] if item["id"] == playbook_id), None)
@@ -1194,7 +1194,7 @@ async def toggle_playbook(playbook_id: str):
     return playbook
 
 
-@router.post("/playbooks/{playbook_id}/run")
+@router.post("/playbooks/{playbook_id}/run", dependencies=[Depends(require_scoped_analyst)])
 async def run_playbook(playbook_id: str):
     def run(state):
         playbook = next((item for item in state["playbooks"] if item["id"] == playbook_id), None)
@@ -1264,7 +1264,7 @@ def get_entity(value: str):
     }
 
 
-@router.post("/block/{value:path}")
+@router.post("/block/{value:path}", dependencies=[Depends(require_scoped_analyst)])
 async def toggle_block(value: str):
     raise HTTPException(
         status_code=410,
@@ -1316,7 +1316,7 @@ def get_integrations():
     return state["integrations"]
 
 
-@router.post("/integrations/{integration_id}/test")
+@router.post("/integrations/{integration_id}/test", dependencies=[Depends(require_scoped_analyst)])
 def test_integration(integration_id: str):
     def check(state):
         integration = next((item for item in state["integrations"] if item["id"] == integration_id), None)
@@ -1334,7 +1334,7 @@ def test_integration(integration_id: str):
     return integration
 
 
-@router.post("/integrations/{integration_id}/toggle")
+@router.post("/integrations/{integration_id}/toggle", dependencies=[Depends(require_scoped_analyst)])
 def toggle_integration(integration_id: str):
     def toggle(state):
         integration = next((item for item in state["integrations"] if item["id"] == integration_id), None)
@@ -1353,7 +1353,7 @@ def toggle_integration(integration_id: str):
 
 
 @router.get("/stream")
-async def stream(actor: dict[str, Any] = Depends(require_scoped_analyst)):
+async def stream(actor: dict[str, Any] = Depends(require_scoped_viewer)):
     async def events():
         import json
 

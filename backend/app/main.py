@@ -1,7 +1,6 @@
 import asyncio
 import hmac
 import os
-import gzip
 import zlib
 import httpx
 import threading
@@ -14,6 +13,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
+from fastapi.security import HTTPAuthorizationCredentials
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .api.routes.dashboard import broadcast
@@ -51,6 +51,7 @@ from .core.rate_limit import (
     release_resource_concurrency,
     resource_rate_allowed,
 )
+from .core.security import require_agent_key
 from .queue.redis_stream import (
     EVENT_QUEUE_WORKER_ENABLED,
     REDIS_EVENT_QUEUE_ENABLED,
@@ -296,25 +297,69 @@ class _GzipBodyTooLarge(Exception):
     pass
 
 
-def _gunzip_with_limit(data: bytes, limit: int) -> bytes:
-    """Decompress every gzip member in ``data``, stopping past ``limit`` bytes."""
-    if not data:
-        return b""
+_GZIP_OUTPUT_CHUNK_BYTES = 64 * 1024
+# Routes that authenticate collectors with an agent key instead of a user token.
+_AGENT_KEY_PATHS = {
+    f"{prefix}{path}"
+    for prefix in ("/api", "/api/v1")
+    for path in ("/events", "/events/fluent-bit", "/agents/heartbeat")
+}
+
+
+async def _gunzip_stream(chunks, limit: int) -> bytes:
+    """Decompress gzip ``chunks`` piece by piece, stopping just past ``limit`` bytes."""
     output = bytearray()
-    remaining = data
-    while True:
-        decompressor = zlib.decompressobj(16 + zlib.MAX_WBITS)
-        output += decompressor.decompress(remaining, limit - len(output) + 1)
-        if len(output) > limit:
-            raise _GzipBodyTooLarge()
-        if decompressor.unconsumed_tail:
-            # Output stopped at the limit with input left over.
-            raise _GzipBodyTooLarge()
-        if not decompressor.eof:
-            raise EOFError("truncated gzip body")
-        remaining = decompressor.unused_data
-        if not remaining:
-            return bytes(output)
+    decompressor = None
+    async for chunk in chunks:
+        while chunk:
+            if decompressor is None:
+                decompressor = zlib.decompressobj(16 + zlib.MAX_WBITS)
+            piece = decompressor.decompress(chunk, _GZIP_OUTPUT_CHUNK_BYTES)
+            output += piece
+            if len(output) > limit:
+                raise _GzipBodyTooLarge()
+            # A full piece can leave more output buffered with no input left.
+            while (
+                len(piece) == _GZIP_OUTPUT_CHUNK_BYTES
+                and not decompressor.eof
+                and not decompressor.unconsumed_tail
+            ):
+                piece = decompressor.decompress(b"", _GZIP_OUTPUT_CHUNK_BYTES)
+                output += piece
+                if len(output) > limit:
+                    raise _GzipBodyTooLarge()
+            if decompressor.eof:
+                chunk = decompressor.unused_data
+                decompressor = None
+            else:
+                chunk = decompressor.unconsumed_tail
+    if decompressor is not None:
+        raise EOFError("truncated gzip body")
+    return bytes(output)
+
+
+def _authenticate_gzip_request(request: Request) -> None:
+    """Check the caller's credentials before any of a gzip body is read.
+
+    The route still applies its own role check. Signed SOAR callbacks are
+    refused here, because their signature covers the decompressed body.
+    """
+    headers = request.headers
+    authorization = headers.get("authorization", "")
+    if request.url.path.rstrip("/") in _AGENT_KEY_PATHS:
+        require_agent_key(
+            request,
+            x_api_key=headers.get("x-api-key", ""),
+            x_agent_key=headers.get("x-agent-key", ""),
+            authorization=authorization,
+        )
+        return
+    scheme, _, token = authorization.partition(" ")
+    oidc.require_viewer(
+        HTTPAuthorizationCredentials(scheme=scheme, credentials=token.strip())
+        if token
+        else None
+    )
 
 
 @app.middleware("http")
@@ -322,15 +367,19 @@ async def decode_gzip_request(request: Request, call_next):
     if request.headers.get("content-encoding", "").casefold() != "gzip":
         return await call_next(request)
     try:
-        decompressed = _gunzip_with_limit(
-            await request.body(), GZIP_MAX_DECOMPRESSED_BYTES
+        await asyncio.to_thread(_authenticate_gzip_request, request)
+    except HTTPException as exc:
+        return await http_error_response(request, exc)
+    try:
+        decompressed = await _gunzip_stream(
+            request.stream(), GZIP_MAX_DECOMPRESSED_BYTES
         )
     except _GzipBodyTooLarge:
         return JSONResponse(
             status_code=413,
             content={"detail": "Decompressed request body is too large"},
         )
-    except (gzip.BadGzipFile, EOFError, zlib.error):
+    except (EOFError, zlib.error):
         return JSONResponse(
             status_code=400,
             content={"detail": "Invalid gzip request body"},

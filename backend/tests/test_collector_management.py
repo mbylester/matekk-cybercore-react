@@ -21,6 +21,8 @@ from app.repositories import database
 from app.services import collector_management
 
 client = TestClient(app)
+# Captured at import, before any test can restart the collector.
+INITIAL_LAST_RESTART_AT = collector_management._last_restart_at
 
 
 def isolated_database(monkeypatch):
@@ -81,7 +83,7 @@ def configured_collector(monkeypatch, tmp_path):
         restart_script=collector_dir / "Restart-FluentBit.ps1",
     )
     monkeypatch.setattr(collector_management, "SETTINGS", settings)
-    monkeypatch.setattr(collector_management, "_last_restart_at", 0.0)
+    monkeypatch.setattr(collector_management, "_last_restart_at", INITIAL_LAST_RESTART_AT)
     collector_management._input_record_observations.clear()
     monkeypatch.setenv("FLUENT_BIT_PATH", "")
     return settings
@@ -645,6 +647,22 @@ def test_restart_reloads_and_records_audit(monkeypatch, configured_collector):
     audit = database.get_audit_history("collector", "fluent-bit")
     assert audit[0]["action"] == "collector_restarted"
     assert audit[0]["details"]["outcome"] == "success"
+
+
+def test_restart_works_in_the_first_minute_after_boot(monkeypatch, configured_collector):
+    configured_collector = collector_management.CollectorSettings(
+        **{
+            **configured_collector.__dict__,
+            "reload_url": "http://fluent-bit.test/api/v2/reload",
+        }
+    )
+    monkeypatch.setattr(collector_management, "SETTINGS", configured_collector)
+    monkeypatch.setattr(collector_management.time, "monotonic", lambda: 5.0)
+    monkeypatch.setattr(
+        collector_management.httpx, "post", lambda *_args, **_kwargs: ReloadResponse()
+    )
+
+    assert collector_management.restart_collector()["status"] == "reloaded"
 
 
 @pytest.mark.parametrize(

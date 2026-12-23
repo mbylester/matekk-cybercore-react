@@ -8,20 +8,24 @@ roles, and the `cybercore-api` token audience.
 
 ## Start it
 
-From the repository root, create a local-only bootstrap admin password file.
-This PowerShell example creates a random 32-byte hexadecimal password and
-keeps it in the git-ignored `.env.keycloak` file:
+From the repository root, create a local-only password file. This PowerShell
+example creates three random 32-byte hexadecimal passwords and keeps them in
+the git-ignored `.env.keycloak` file:
 
 ```powershell
 $rng = New-Object System.Security.Cryptography.RNGCryptoServiceProvider
-$bytes = New-Object byte[] 32
-$rng.GetBytes($bytes)
-$password = ([BitConverter]::ToString($bytes) -replace "-", "").ToLowerInvariant()
-$rng.Dispose()
+function New-Password {
+    $bytes = New-Object byte[] 32
+    $rng.GetBytes($bytes)
+    ([BitConverter]::ToString($bytes) -replace "-", "").ToLowerInvariant()
+}
 Set-Content -Path ".env.keycloak" -Value @(
     "KC_BOOTSTRAP_ADMIN_USERNAME=admin"
-    "KC_BOOTSTRAP_ADMIN_PASSWORD=$password"
+    "KC_BOOTSTRAP_ADMIN_PASSWORD=$(New-Password)"
+    "CYBERCORE_ADMIN_INITIAL_PASSWORD=$(New-Password)"
+    "CYBERCORE_ANALYST_INITIAL_PASSWORD=$(New-Password)"
 ) -Encoding ascii
+$rng.Dispose()
 docker compose --profile identity up -d keycloak
 ```
 
@@ -41,6 +45,53 @@ non-temporary password and assign a realm role. Use `viewer` for read-only
 SOAR safety and response-action views, `analyst` for analyst operations,
 `approver` for approval decisions, and `admin` for safety controls, protected
 asset changes, and identity administration. Admins also pass approver checks.
+
+The realm import creates two `cybercore` users, `admin` and `analyst`. Their
+first passwords come from `CYBERCORE_ADMIN_INITIAL_PASSWORD` and
+`CYBERCORE_ANALYST_INITIAL_PASSWORD`, and Keycloak asks for a new one at first
+sign-in. Keycloak refuses to start while either value is missing. This also
+applies when the realm was imported earlier, so add both lines to an existing
+`.env.keycloak` before you upgrade. `analyst` holds only the `analyst` role.
+
+## Update a realm that was already imported
+
+Earlier versions of the realm file contained fixed passwords for `admin` and
+`analyst`, and gave `analyst` the `admin` role. Changing the file does not
+change a realm that Keycloak has already imported. Those passwords are still
+in the Git history, so replace them on every deployment that used the file.
+
+`kcadm.sh` prompts for each password, so none ends up in your shell history.
+Sign in with the master-realm administrator from `.env.keycloak`:
+
+```powershell
+docker compose --profile identity exec keycloak bash
+```
+
+Then run these commands in the container:
+
+```bash
+kc() { /opt/keycloak/bin/kcadm.sh "$@" --config /tmp/kcadm.config; }
+kc config credentials --server http://localhost:8080/identity --realm master --user admin
+
+# Remove the admin role from analyst, then check that only analyst is left.
+kc remove-roles -r cybercore --uusername analyst --rolename admin
+kc get-roles -r cybercore --uusername analyst
+
+# Replace both published passwords. Each user picks a new one at next sign-in.
+kc set-password -r cybercore --username admin --temporary
+kc set-password -r cybercore --username analyst --temporary
+
+# End every open session in the realm, then remove the saved console login.
+kc create realms/cybercore/logout-all
+rm /tmp/kcadm.config
+```
+
+`get-roles` may also list `default-roles-cybercore`, which is normal. Access
+tokens that were already issued stay valid until they expire (5 minutes by
+default). Before you remove the role, make sure another user you can sign in
+as has `admin`. If you use the lab stack in `backend/lab`, drop `/identity`
+from the server URL. Do not delete the `keycloakdata` volume to force a new
+import, because that also deletes every other user and setting.
 
 ## Recover the Admin Console
 
@@ -80,7 +131,9 @@ prototype needs a privileged default user.
 
 The backend validates RS256 access tokens against the realm's JWKS and checks
 the exact issuer, expiry, and `cybercore-api` audience. Dashboard and detection
-read/write endpoints require an `analyst` or `admin` realm role. SOAR approval
+read endpoints require any CyberCore realm role, including `viewer`; write
+endpoints require `analyst` or `admin`. The web app lets every CyberCore role sign
+in and shows a read-only notice to accounts that cannot write. SOAR approval
 decisions require `approver` or `admin`; destructive response actions pass
 server-side target checks and human approval. Health/readiness remain public;
 event ingestion still uses `SIEM_KEY`, and retained normalized event reads still

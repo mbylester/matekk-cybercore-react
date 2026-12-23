@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from ...core.oidc import require_analyst, require_scoped_analyst, require_approver
+from ...core.oidc import require_analyst, require_scoped_analyst, require_approver, require_scoped_viewer
 from ...services import attacker_detection
 
 router = APIRouter(prefix="/detection-agent", tags=["attacker-detection"])
@@ -53,7 +53,7 @@ def run_attacker_detection(include_synthetic: bool = Query(default=False)):
     )
 
 
-@router.get("/history", dependencies=[Depends(require_scoped_analyst)])
+@router.get("/history", dependencies=[Depends(require_scoped_viewer)])
 def get_attacker_history(include_synthetic: bool = Query(default=False)):
     return attacker_detection.get_attacker_history(
         include_synthetic=include_synthetic

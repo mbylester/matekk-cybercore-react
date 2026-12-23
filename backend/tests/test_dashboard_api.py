@@ -118,7 +118,7 @@ def test_admin_queries_are_still_limited_by_owner_user(supabase_test_database, m
 
 
 def allow_suppression_admin(monkeypatch):
-    def require_analyst(credentials):
+    def require_viewer(credentials):
         if credentials is None or credentials.credentials != "admin-test-token":
             raise HTTPException(status_code=401, detail="Bearer access token required")
         return {
@@ -127,7 +127,7 @@ def allow_suppression_admin(monkeypatch):
             "realm_access": {"roles": ["admin"]},
         }
 
-    monkeypatch.setattr(api_router, "require_analyst", require_analyst)
+    monkeypatch.setattr(api_router, "require_viewer", require_viewer)
     return {"Authorization": "Bearer admin-test-token"}
 
 
@@ -1864,7 +1864,7 @@ def test_custom_correlation_rules_support_enablement_and_window_tuning(
     )
     monkeypatch.setattr(
         api_router,
-        "require_analyst",
+        "require_viewer",
         lambda credentials: {"sub": "test-admin", "realm_access": {"roles": ["admin"]}},
     )
     headers = {"Authorization": "Bearer admin-test-token"}

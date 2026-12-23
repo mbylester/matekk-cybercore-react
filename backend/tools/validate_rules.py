@@ -297,13 +297,43 @@ def _converted_metadata_errors(raw: dict[str, Any], path: Path) -> list[str]:
     return errors
 
 
+def _test_event_errors(
+    raw: dict[str, Any], path: Path, event_fixtures: dict[str, Any]
+) -> list[str]:
+    """Check that a rule names one attack and one benign synthetic sample."""
+    test_events = raw.get("test_events", {})
+    if not isinstance(test_events, dict) or set(test_events) != {"positive", "negative"}:
+        return [f"{path}: rules need positive and negative event fixture references"]
+    errors = []
+    for kind, reference in test_events.items():
+        if not isinstance(reference, str) or reference not in event_fixtures:
+            errors.append(f"{path}: {kind} event fixture {reference!r} is missing")
+        elif (
+            not isinstance(event_fixtures[reference], dict)
+            or event_fixtures[reference].get("synthetic") is not True
+        ):
+            errors.append(f"{path}: {kind} event fixture {reference!r} must be synthetic")
+    return errors
+
+
+def _rule_logic(raw: dict[str, Any]) -> str:
+    """Return the parts of a rule that decide which events it matches."""
+    return json.dumps(
+        [raw.get(key) for key in ("logsource", "detection", "correlation")]
+        + [{key: value for key, value in (raw.get("runtime") or {}).items() if key != "source_id"}],
+        sort_keys=True,
+        default=str,
+    )
+
+
 def validate() -> dict[str, Any]:
     profiles = read_profiles()
     results = []
     failures = []
     loaded_ids: dict[int, str] = {}
+    active_logic: dict[str, int] = {}
 
-    def add_result(result: dict[str, Any]) -> None:
+    def add_result(result: dict[str, Any], raw: dict[str, Any]) -> None:
         # Stateful required_fields are interpreted by their runtime, not by the
         # ordinary Sigma field-mapping pipeline. Keep mapping gaps in the report.
         if result["missing_fields"] and result["validation"] != "runtime":
@@ -320,6 +350,13 @@ def validate() -> dict[str, Any]:
             return
         loaded_ids[rule_id] = result["file"]
         results.append(result)
+        if result["status"] != "deprecated":
+            twin = active_logic.setdefault(_rule_logic(raw), rule_id)
+            if twin != rule_id:
+                failures.append(
+                    f"{result['file']}: rule {rule_id} has the same logic as rule {twin}, "
+                    "so only one of them can fire; merge them or deprecate one"
+                )
 
     attack_reference_path = ROOT / "app/data/attack_v14_techniques.json"
     try:
@@ -370,6 +407,9 @@ def validate() -> dict[str, Any]:
         collection_fixture_path = ROOT / "tests/fixtures/collection_events.yml"
         collection_fixture_data = YAML(typ="safe").load(collection_fixture_path)
         event_fixtures.update(collection_fixture_data.get("events", {}))
+        converted_fixture_path = ROOT / "tests/fixtures/converted_events.yml"
+        converted_fixture_data = YAML(typ="safe").load(converted_fixture_path)
+        event_fixtures.update(converted_fixture_data.get("events", {}))
     except Exception as exc:
         event_fixtures = {}
         failures.append(f"{event_fixture_path}: invalid event fixture catalog: {exc}")
@@ -448,31 +488,11 @@ def validate() -> dict[str, Any]:
             references = raw.get("references")
             if not isinstance(references, list) or not references:
                 failures.append(f"{path}: Phase 3 rules need at least one reference")
-            test_events = raw.get("test_events", {})
-            if (
-                not isinstance(test_events, dict)
-                or set(test_events) != {"positive", "negative"}
-            ):
-                failures.append(
-                    f"{path}: Phase 3 rules need positive and negative event fixture references"
-                )
-            else:
-                for kind, reference in test_events.items():
-                    if not isinstance(reference, str) or reference not in event_fixtures:
-                        failures.append(
-                            f"{path}: {kind} event fixture {reference!r} is missing"
-                        )
-                    elif (
-                        not isinstance(event_fixtures[reference], dict)
-                        or event_fixtures[reference].get("synthetic") is not True
-                    ):
-                        failures.append(
-                            f"{path}: {kind} event fixture {reference!r} must be synthetic"
-                        )
+            failures.extend(_test_event_errors(raw, path, event_fixtures))
         fixture = fixtures.get(rule_id, fixtures.get(str(rule_id), {}))
         if not isinstance(fixture, dict) or not fixture.get("positive") or not fixture.get("negative"):
             failures.append(f"{path}: rule {rule_id} needs positive and negative fixture references")
-        add_result(_rule_result(path, raw, profiles))
+        add_result(_rule_result(path, raw, profiles), raw)
     try:
         load_converted_rules()
     except SigmaRuleError as exc:
@@ -487,6 +507,7 @@ def validate() -> dict[str, Any]:
         if metadata_errors:
             failures.extend(metadata_errors)
             continue
+        failures.extend(_test_event_errors(raw, path, event_fixtures))
         runtime_type = raw["runtime"]["type"]
         if runtime_type == "matcher":
             try:
@@ -495,7 +516,7 @@ def validate() -> dict[str, Any]:
             except SigmaRuleError as exc:
                 failures.append(str(exc))
                 continue
-        add_result(_rule_result(path, raw, profiles, runtime_type=runtime_type))
+        add_result(_rule_result(path, raw, profiles, runtime_type=runtime_type), raw)
     missing_fixture_ids = {
         row["rule_id"] for row in results if row["rule_set"] == "curated"
     } - fixture_ids

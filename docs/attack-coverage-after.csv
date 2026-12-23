@@ -38,6 +38,7 @@ T1055.005,Thread Local Storage,defense-evasion,false,false,false,gap,Unassessed:
 T1055.008,Ptrace System Calls,defense-evasion,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux
 T1055.009,Proc Memory,defense-evasion,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux
 T1055.011,Extra Window Memory Injection,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
+T1055.013,Process Doppelgänging,defense-evasion,false,true,true,telemetry only,Microsoft-Windows-Sysmon/Operational EventID 25: configured but rule-incompatible,Windows
 T1055.014,VDSO Hijacking,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux
 T1055.015,ListPlanting,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Windows
 T1070.002,Clear Linux or Mac System Logs,defense-evasion,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS
@@ -64,6 +65,7 @@ T1562.011,Spoof Security Alerting,defense-evasion,false,false,false,gap,Unassess
 T1562.012,Disable or Modify Linux Audit System,defense-evasion,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux
 T1564.008,Email Hiding Rules,defense-evasion,true,true,false,partial,Unassessed: no technique-specific telemetry alternative is mapped.,Cloud; Linux; Windows; macOS
 T1564.009,Resource Forking,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
+T1564.010,Process Argument Spoofing,defense-evasion,false,true,true,telemetry only,Microsoft-Windows-Sysmon/Operational EventID 25: configured but rule-incompatible,Windows
 T1564.011,Ignore Process Interrupts,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,Linux; Windows; macOS
 T1574.004,Dylib Hijacking,defense-evasion,false,false,false,gap,Unassessed: no technique-specific telemetry alternative is mapped.,macOS
 T1574.006,Dynamic Linker Hijacking,defense-evasion,true,true,false,partial,linux-auditd EventID *: not configured in selected profile,Linux; macOS

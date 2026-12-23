@@ -33,6 +33,9 @@ tuning:
 known_evasions:
   - Activity outside loaded indicators does not produce a threat-intel match.
 confidence_rationale: Uses source indicator confidence; no ATT&CK behavior is inferred
+test_events:
+  positive: converted.9301.positive
+  negative: converted.9301.negative
 runtime:
   type: threat_intel
   converted_from: hardcoded_threat_intel

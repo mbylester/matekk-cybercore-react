@@ -1243,6 +1243,8 @@ _PHASE3_RULES = sorted(
     (rule for rule in load_sigma_rules() if rule["id"] >= 5000),
     key=lambda rule: rule["id"],
 )
+# Both had the same logic as rule 5766.
+REPLACED_RULES = {5817, 5834}
 _PHASE3_RULE_IDS = [rule["id"] for rule in _PHASE3_RULES]
 _PHASE3_RULE_TEST_IDS = [
     f"{rule['id']}-{rule['metadata']['title'].lower().replace(' ', '-')}"
@@ -1276,9 +1278,12 @@ def test_phase3_sigma_rules_match_positive_and_reject_negative_events(
     event_references = rule["metadata"]["test_events"]
 
     # Stable rules run in production, so each needs the checks in that file.
-    expected_statuses = (
-        {"stable"} if rule_id in APPROVED_RULES else {"experimental", "testing"}
-    )
+    if rule_id in APPROVED_RULES:
+        expected_statuses = {"stable"}
+    elif rule_id in REPLACED_RULES:
+        expected_statuses = {"deprecated"}
+    else:
+        expected_statuses = {"experimental", "testing"}
     assert rule["metadata"]["status"] in expected_statuses
     assert rule["metadata"]["known_evasions"]
     assert rule["metadata"]["confidence_rationale"]

@@ -1340,6 +1340,8 @@ def compute_coverage(
             "mapped" if valid_ids else "invalid_v14" if invalid_ids else "unmapped"
         )
         rule_inventory.append(details)
+        if details["status"] == "deprecated":
+            continue
         for technique_id in valid_ids:
             rules_by_technique.setdefault(technique_id, []).append(_rule_details(rule))
 

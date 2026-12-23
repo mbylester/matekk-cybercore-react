@@ -8,6 +8,9 @@ on:
       - 'backend/tests/**'
       - 'backend/tools/**'
       - 'collector/fluent-bit*.yaml'
+      - 'collector/*.lua'
+      - 'collector/telemetry-to-technique.yml'
+      - 'backend/rule_availability_report.json'
       - 'backend/requirements*.txt'
       - '.github/workflows/sigma-validation.yml'
   pull_request:
@@ -17,6 +20,9 @@ on:
       - 'backend/tests/**'
       - 'backend/tools/**'
       - 'collector/fluent-bit*.yaml'
+      - 'collector/*.lua'
+      - 'collector/telemetry-to-technique.yml'
+      - 'backend/rule_availability_report.json'
       - 'backend/requirements*.txt'
       - '.github/workflows/sigma-validation.yml'
 
@@ -39,6 +45,11 @@ jobs:
       - run: python backend/tools/validate_rules.py --output backend/rule_availability_report.json
       - run: python -m pytest -q backend/tests -p no:cacheprovider
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: rule-availability-report
           path: backend/rule_availability_report.json
+      # The step above rewrote the report. A difference means the committed copy is stale.
+      - name: Check that the committed rule report is current
+        if: always()
+        run: git diff --exit-code -- backend/rule_availability_report.json

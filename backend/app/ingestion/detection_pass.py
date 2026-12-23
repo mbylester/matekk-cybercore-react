@@ -36,6 +36,7 @@ def collect_batch_alerts(
         matched_fields: dict[str, Any] | None = None,
         matched_events: list[dict[str, Any]] | None = None,
         confidence: str | None = None,
+        occurrences: int = 1,
     ) -> None:
         if event_id and f"EventID={event_id}" not in log:
             log = f"{log}; EventID={event_id}"
@@ -59,6 +60,7 @@ def collect_batch_alerts(
                 "matched_fields": matched_fields,
                 "matched_events": matched_events,
                 "confidence": confidence,
+                "occurrences": occurrences,
                 "event_index": index,
             }
         )

@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import binascii
 import html
+import ipaddress
 import json
 import re
 import shlex
@@ -48,6 +49,9 @@ _SSH_INVALID_USER = re.compile(
     re.IGNORECASE,
 )
 
+_PAM_AUTH = re.compile(r"\bauthentication failures?;.*?\brhost=(?P<rhost>\S*)(?P<rest>.*)")
+_PAM_USER = re.compile(r"\buser=(?P<user>[^\s\]]+)")
+
 _SYSLOG_LEVELS = {
     0: "critical",
     1: "critical",
@@ -79,9 +83,19 @@ def _syslog_time(value: str, *, rfc3164: bool) -> float | None:
 
 def _ssh_auth_fields(message: str) -> dict[str, str]:
     match = _SSH_AUTH.search(message) or _SSH_INVALID_USER.search(message)
-    if not match:
+    if match:
+        return {"user": match.group("user"), "src_ip": match.group("src_ip")}
+    pam = _PAM_AUTH.search(message)
+    if not pam:
         return {}
-    return {"user": match.group("user"), "src_ip": match.group("src_ip")}
+    user = _PAM_USER.search(pam.group("rest"))
+    fields = {"user": user.group("user")} if user else {}
+    try:
+        # PAM reports a host name here when sshd looks clients up in DNS.
+        fields["src_ip"] = str(ipaddress.ip_address(pam.group("rhost").rstrip("]")))
+    except ValueError:
+        pass
+    return fields
 
 
 def parse_syslog_record(record: dict[str, Any], message: str) -> dict[str, Any]:
@@ -126,8 +140,14 @@ def parse_syslog_record(record: dict[str, Any], message: str) -> dict[str, Any]:
     result = {
         "message": str(structured.get("message") or structured.get("log") or message),
         "hostname": structured.get("hostname") or structured.get("host"),
-        "app_name": structured.get("app_name") or structured.get("appname"),
-        "process_id": structured.get("procid") or structured.get("process_id"),
+        "app_name": (
+            structured.get("app_name") or structured.get("appname")
+            or structured.get("SYSLOG_IDENTIFIER")
+        ),
+        "process_id": (
+            structured.get("procid") or structured.get("process_id")
+            or structured.get("SYSLOG_PID") or structured.get("_PID")
+        ),
         "syslog_message_id": structured.get("msgid"),
         "syslog_facility": structured.get("facility"),
         "syslog_severity": severity_id if severity_id is not None else structured.get("severity"),

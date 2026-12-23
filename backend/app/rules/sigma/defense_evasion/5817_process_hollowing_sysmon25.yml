@@ -1,8 +1,8 @@
 title: Process Hollowing Detection via Sysmon ProcessTampering
 id: 58170000-0000-4000-8000-000000005817
 rule_id: 5817
-description: Detects Sysmon EventID 25 ProcessTampering events indicating image replacement or hollowing of legitimate Windows processes.
-status: experimental
+description: Replaced by rule 5766, which has the same logic. Detects Sysmon EventID 25 ProcessTampering events indicating image replacement or hollowing of legitimate Windows processes.
+status: deprecated
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: high

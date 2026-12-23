@@ -5925,6 +5925,84 @@
       "cannot_run_reason": null
     },
     {
+      "file": "app/rules/sigma/credential_access/6122_linux_ssh_publickey_failed.yml",
+      "rule_id": 6122,
+      "title": "SSH key authentication failed",
+      "status": "testing",
+      "default_enabled": {
+        "dev": true,
+        "test": true,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log",
+        "src_ip",
+        "user"
+      ],
+      "mapped_fields": {
+        "log": "log",
+        "src_ip": "src_ip",
+        "user": "user"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
+      "file": "app/rules/sigma/credential_access/6123_linux_pam_authentication_failed.yml",
+      "rule_id": 6123,
+      "title": "Linux login failure reported by PAM",
+      "status": "testing",
+      "default_enabled": {
+        "dev": true,
+        "test": true,
+        "prod": false
+      },
+      "rule_set": "curated",
+      "runtime_type": null,
+      "validation": "sigma",
+      "fields": [
+        "log"
+      ],
+      "mapped_fields": {
+        "log": "log"
+      },
+      "missing_fields": [],
+      "unknown_fields": [],
+      "event_ids": [],
+      "source_available": {
+        "default": false,
+        "lab": false,
+        "linux": true,
+        "ndr": false,
+        "cloud": false,
+        "yara": false,
+        "windows_etw": false,
+        "threat_intel": false
+      },
+      "runnable_profiles": [
+        "linux"
+      ],
+      "cannot_run_reason": null
+    },
+    {
       "file": "app/rules/sigma/defense_evasion/2001_linux_sudo_command.yml",
       "rule_id": 2001,
       "title": "sudo command executed",
@@ -9153,7 +9231,7 @@
     {
       "file": "app/rules/sigma/defense_evasion/5766_sysmon25_process_argument_tampering.yml",
       "rule_id": 5766,
-      "title": "Process Argument Spoofing / Tampering (Sysmon 25)",
+      "title": "Process Image Tampering (Sysmon 25)",
       "status": "experimental",
       "default_enabled": {
         "dev": true,
@@ -10309,9 +10387,9 @@
       "file": "app/rules/sigma/defense_evasion/5817_process_hollowing_sysmon25.yml",
       "rule_id": 5817,
       "title": "Process Hollowing Detection via Sysmon ProcessTampering",
-      "status": "experimental",
+      "status": "deprecated",
       "default_enabled": {
-        "dev": true,
+        "dev": false,
         "test": false,
         "prod": false
       },
@@ -10778,9 +10856,9 @@
       "file": "app/rules/sigma/defense_evasion/5834_process_doppelganging_sysmon25.yml",
       "rule_id": 5834,
       "title": "Process Doppelganging / Transaction Tampering (Sysmon 25)",
-      "status": "experimental",
+      "status": "deprecated",
       "default_enabled": {
-        "dev": true,
+        "dev": false,
         "test": false,
         "prod": false
       },
@@ -25938,7 +26016,7 @@
   ],
   "errors": [],
   "summary": {
-    "total": 626,
+    "total": 628,
     "errors": 0,
     "converted": 52,
     "converted_by_runtime": {
@@ -25952,7 +26030,7 @@
     },
     "runnable_default": 545,
     "runnable_lab": 255,
-    "runnable_linux": 55,
+    "runnable_linux": 57,
     "runnable_ndr": 20,
     "runnable_cloud": 14,
     "runnable_yara": 5,

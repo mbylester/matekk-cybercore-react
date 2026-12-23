@@ -3,7 +3,7 @@
 import hashlib
 import json
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Callable
 
 from redis.exceptions import WatchError
 
@@ -17,6 +17,7 @@ class WindowResult:
     triggered: bool
     entries: tuple[tuple[float, dict[str, Any]], ...] = ()
     late: bool = False
+    count: int = 0
 
 
 class RedisCorrelationState:
@@ -70,6 +71,7 @@ class RedisCorrelationState:
                 for entry in data["entries"]
             ),
             late=bool(data.get("late", False)),
+            count=int(data.get("count", len(data["entries"]))),
         )
 
     @staticmethod
@@ -78,6 +80,7 @@ class RedisCorrelationState:
             {
                 "triggered": result.triggered,
                 "late": result.late,
+                "count": result.count,
                 "entries": [
                     {"score": score, "item": item}
                     for score, item in result.entries
@@ -102,7 +105,14 @@ class RedisCorrelationState:
         max_lateness_seconds: int = 120,
         include_future: bool = False,
         assign_order: bool = False,
+        count_items: Callable[[list[dict[str, Any]]], int] | None = None,
     ) -> WindowResult:
+        """Add an item to a window and report whether it reached ``threshold``.
+
+        A triggered window is cleared. With ``count_items``, which replaces the
+        plain count, its items are kept and marked ``alerted`` instead, so later
+        items about the same activity can be recognised.
+        """
         if window_seconds < 1 or threshold < 0 or max_items < 1:
             raise ValueError("Invalid Redis correlation window parameters")
         ttl = max(1, window_seconds + max_lateness_seconds)
@@ -192,14 +202,18 @@ class RedisCorrelationState:
                                 if entry[1].get(distinct_field) not in (None, "")
                             }
                         )
-                    count = (
-                        distinct_count if distinct_count is not None else len(recent)
-                    )
+                    if count_items is not None:
+                        count = count_items([item for _, item in recent])
+                    else:
+                        count = (
+                            distinct_count if distinct_count is not None else len(recent)
+                        )
                     triggered = threshold > 0 and count >= threshold
                     output_entries = tuple(recent if triggered or not threshold else ())
                     result = WindowResult(
                         triggered=triggered,
                         entries=output_entries,
+                        count=count,
                     )
 
                     pipe.multi()
@@ -221,6 +235,23 @@ class RedisCorrelationState:
                             float(timestamp) - window_seconds,
                             float(timestamp),
                         )
+                        if count_items is not None:
+                            for score, _, member in retained:
+                                if timestamp - window_seconds <= score <= timestamp:
+                                    alerted = json.loads(member)
+                                    alerted["item"]["alerted"] = True
+                                    pipe.zadd(
+                                        state_key,
+                                        {
+                                            json.dumps(
+                                                alerted,
+                                                default=str,
+                                                sort_keys=True,
+                                                separators=(",", ":"),
+                                            ): score
+                                        },
+                                    )
+                            pipe.expire(state_key, ttl)
                         pipe.set(result_key, self._encode_result(result), ex=ttl)
                     pipe.execute()
                     return result

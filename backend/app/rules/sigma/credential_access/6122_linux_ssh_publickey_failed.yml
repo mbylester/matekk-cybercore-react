@@ -1,0 +1,35 @@
+title: SSH key authentication failed
+id: 5e0f8a7c-3b52-4c0e-9a41-7d2f6122a001
+rule_id: 6122
+description: Detects an SSH public key that the server rejected.
+status: testing
+author: MATEKK CyberCore
+rule_version: '1'
+confidence: low
+references:
+  - https://attack.mitre.org/techniques/T1110/
+falsepositives:
+  - SSH clients offer every key they hold until one is accepted.
+tags: [attack.t1110, attack.credential_access]
+level: low
+logsource: {product: linux, service: auth, category: authentication}
+detection:
+  selection:
+    log|re: 'Failed publickey for (?:invalid user )?\S+ from [0-9a-fA-F.:]+'
+  condition: selection
+mitre: {id: T1110, name: Brute Force}
+required_fields: [log, src_ip, user]
+severity_rationale:
+  - One rejected key is routine. Rejected keys on many connections feed brute-force rule 1100.
+benign_explanations:
+  - A client with several keys has some rejected before one is accepted.
+tuning:
+  - Review sources that never log in successfully; allowlist approved scanners.
+known_evasions:
+  - Unless sshd logs at VERBOSE, it omits the first rejected keys of an existing user.
+confidence_rationale: 'Low confidence: a rejected key is directly observable but usually benign.'
+test_events:
+  positive: phase3.6122.positive
+  negative: phase3.6122.negative
+group: ssh_fail
+group_regex: 'from (?P<ip>[0-9a-fA-F.:]+)'

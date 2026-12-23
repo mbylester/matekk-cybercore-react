@@ -1,8 +1,8 @@
 title: Process Doppelganging / Transaction Tampering (Sysmon 25)
 id: 58340000-0000-4000-8000-000000005834
 rule_id: 5834
-description: Detects Sysmon EventID 25 ProcessTampering image-mapping/replacement anomalies outside signed browser sandboxes, covering Process Doppelganging and Herpaderping.
-status: experimental
+description: Replaced by rule 5766, which has the same logic. Detects Sysmon EventID 25 ProcessTampering image-mapping/replacement anomalies outside signed browser sandboxes, covering Process Doppelganging and Herpaderping.
+status: deprecated
 author: MATEKK CyberCore
 rule_version: '1'
 confidence: high

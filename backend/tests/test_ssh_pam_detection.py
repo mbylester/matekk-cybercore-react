@@ -235,3 +235,31 @@ def test_the_alert_records_every_repeat_as_an_occurrence(new_store):  # noqa: F8
     with store() as session:
         alert = session.query(DetectionAlert).filter_by(rule_id=SSH_PASSWORD).one()
         assert alert.occurrence_count == 6
+
+
+def _seed_old_counters(monkeypatch, count):
+    """Leave failures in the window in the format used before connections were tracked."""
+    state = detection_engine.correlation_engine.state
+    update_window = state.update_window
+
+    def old_format(*args, **kwargs):
+        args = (*args[:5], {"event_id": args[4]})
+        kwargs.pop("count_items")
+        return update_window(*args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(state, "update_window", old_format)
+        assert BRUTE_FORCE not in _fired(
+            [_record(_password(800 + index), index) for index in range(count)]
+        )
+
+
+@pytest.mark.parametrize("old, new, expected", [(3, 1, 0), (3, 2, 1), (4, 1, 1), (3, 6, 1), (3, 7, 2)])
+def test_failures_counted_before_an_upgrade_still_count_once_each(monkeypatch, old, new, expected):
+    _seed_old_counters(monkeypatch, old)
+    records = [_record(_password(900 + index), old + index) for index in range(new)]
+    events = [normalize_event(record, hostname="web1", raw_event=record) for record in records]
+    batch = Batch(agent_id="agent-1", hostname="web1", events=events)
+    tokens = [f"after-upgrade-{index}" for index in range(new)]
+    alerts = collect_batch_alerts([batch], detection_engine.analyze, tokens)[1]
+    assert [alert["rule_id"] for alert in alerts].count(BRUTE_FORCE) == expected

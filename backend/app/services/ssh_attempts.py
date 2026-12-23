@@ -92,9 +92,14 @@ def new_attempts(items: Iterable[dict[str, Any]]) -> int:
     several PAM modules, before one succeeds is normal.
     """
     connections: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    without_connection = 0
     for item in items:
-        connections[item["connection"]].append(item)
-    return sum(
+        if "connection" in item:
+            connections[item["connection"]].append(item)
+        elif not item.get("alerted"):
+            # Left in Redis by a version that stored one plain item per failure.
+            without_connection += 1
+    return without_connection + sum(
         max(
             0,
             _connection_total(group)

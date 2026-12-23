@@ -171,7 +171,7 @@ export default function Settings({ onOpenPalette }) {
   return (
     <Layout title="Settings" subtitle="Console preferences and case management policies" connected={connected} onOpenPalette={onOpenPalette}>
       <Stack spacing={2} sx={{ maxWidth: 920 }}>
-        <Panel title="Case & Task SLA Policy" meta="Persisted centrally | applied by the escalation worker without a restart">
+        <Panel title="Case & Task SLA Policy" meta="Saved for everyone. Applies right away.">
           {slaError && <Alert severity="error" sx={{ mb: 1.5 }}>{slaError}</Alert>}
           {slaSuccess && <Alert severity="success" sx={{ mb: 1.5 }}>{slaSuccess}</Alert>}
           {teamDirectoryError && <Alert severity="warning" sx={{ mb: 1.5 }}>Could not load escalation teams: {teamDirectoryError}</Alert>}

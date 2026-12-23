@@ -4,11 +4,13 @@ import {
   Box,
   Button,
   LinearProgress,
+  MenuItem,
   Stack,
   Step,
   StepButton,
   StepLabel,
   Stepper,
+  TextField,
   Typography
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBackRounded";
@@ -394,7 +396,16 @@ export default function LanSetupTutorial({ onOpenPalette }) {
       <Box sx={{ width: "100%", maxWidth: 1040, mx: "auto" }}>
         <Panel title="Device setup guide" meta={`${activeStep + 1} of ${steps.length}`} source="live" sx={{ mb: 2 }}>
           <LinearProgress variant="determinate" value={((activeStep + 1) / steps.length) * 100} sx={{ mb: 2.5, borderRadius: 99 }} />
-          <Stepper activeStep={activeStep} alternativeLabel sx={{ mb: 1, "& .MuiStepLabel-label": { mt: 0.75, fontSize: 11 } }}>
+          <TextField
+            select fullWidth size="small" label="Step" value={activeStep}
+            onChange={event => go(Number(event.target.value))}
+            sx={{ display: { md: "none" } }}
+          >
+            {steps.map((item, index) => (
+              <MenuItem key={item.label} value={index}>{index + 1}. {item.label}{completed.has(index) ? " (done)" : ""}</MenuItem>
+            ))}
+          </TextField>
+          <Stepper activeStep={activeStep} alternativeLabel sx={{ display: { xs: "none", md: "flex" }, mb: 1, "& .MuiStepLabel-label": { mt: 0.75, fontSize: 11 } }}>
             {steps.map((item, index) => (
               <Step key={item.label} completed={completed.has(index)}>
                 <StepButton onClick={() => go(index)}>

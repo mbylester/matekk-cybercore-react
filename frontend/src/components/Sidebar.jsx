@@ -1,5 +1,7 @@
-import { NavLink } from "react-router-dom";
+import { useEffect, useId, useState } from "react";
+import { NavLink, useLocation } from "react-router-dom";
 import { Box, Stack, Typography, Divider } from "@mui/material";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMoreRounded";
 import DashboardIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import MapIcon from "@mui/icons-material/HubOutlined";
 import AlertIcon from "@mui/icons-material/WarningAmberOutlined";
@@ -37,35 +39,37 @@ const NAV = [
   ]},
   { group: "Investigation", items: [
     { to: "/alerts", label: "Alerts", icon: AlertIcon },
-    { to: "/event-management", label: "Event Management", icon: EventIcon },
-    { to: "/logs", label: "Logs", icon: LogsIcon },
-    { to: "/attacker-detection", label: "Detection Center", icon: DetectionIcon },
-    { to: "/detection-rules", label: "Detection Rules", icon: RuleIcon },
-    { to: "/validation", label: "Detection Validation", icon: ValidationIcon },
     { to: "/cases", label: "Cases", icon: CaseIcon },
     { to: "/tasks", label: "Task Queue", icon: TaskIcon },
+    { to: "/event-management", label: "Event Management", icon: EventIcon },
+    { to: "/logs", label: "Logs", icon: LogsIcon },
     { to: "/search", label: "Search (SIEM)", icon: SearchIcon },
     { to: "/host-graphs", label: "Host Graphs", icon: NetworkIcon }
   ]},
-  { group: "Intelligence", items: [
+  { group: "Detection", items: [
+    { to: "/attacker-detection", label: "Detection Center", icon: DetectionIcon },
+    { to: "/detection-rules", label: "Detection Rules", icon: RuleIcon },
+    { to: "/validation", label: "Detection Validation", icon: ValidationIcon },
     { to: "/mitre", label: "MITRE ATT&CK", icon: MitreIcon },
-    { to: "/reconnaissance", label: "Reconnaissance", icon: ReconIcon },
+    { to: "/reconnaissance", label: "Reconnaissance", icon: ReconIcon }
+  ]},
+  { group: "Intelligence and assets", startsClosed: true, items: [
     { to: "/threat-intel", label: "Threat Intel", icon: IntelIcon },
     { to: "/assets", label: "Assets (EDR)", icon: AssetIcon },
     { to: "/assets#network-inventory", label: "Network Inventory", icon: NetworkIcon }
   ]},
-  { group: "Automation", items: [
+  { group: "Automation", startsClosed: true, items: [
     { to: "/playbooks", label: "SOAR Playbooks", icon: PlaybookIcon },
     { to: "/soar", label: "SOAR Operations", icon: ExtIcon },
     { to: "/workflow-builder", label: "Workflow Builder", icon: ExtIcon }
   ]},
-  { group: "Framework", items: [
-    { to: "/nist-csf", label: "NIST CSF 2.0", icon: CsfIcon }
-  ]},
-  { group: "Console", items: [
-    { to: "/operations", label: "Operations", icon: OperationsIcon },
+  { group: "Reporting", startsClosed: true, items: [
     { to: "/reports", label: "Reports", icon: ReportIcon },
     { to: "/audit-log", label: "Audit Log", icon: AuditIcon },
+    { to: "/nist-csf", label: "NIST CSF 2.0", icon: CsfIcon }
+  ]},
+  { group: "System", startsClosed: true, items: [
+    { to: "/operations", label: "Operations", icon: OperationsIcon },
     { to: "/collector", label: "Collector Management", icon: CollectorIcon },
     { to: "/integrations", label: "Integrations", icon: IntegrationsIcon },
     { to: "/lan-setup", label: "LAN Setup Tutorial", icon: TutorialIcon },
@@ -74,9 +78,38 @@ const NAV = [
   ]}
 ];
 
+// Every page draws its own sidebar, so what the person opened or closed is kept here.
+const STORAGE_KEY = "mk-nav-groups";
+
+function readOpenGroups() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch { return {}; }
+}
+
+const holdsPage = (section, pathname) => section.items.some(({ to }) => (
+  to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`)
+));
+
 export default function Sidebar() {
   const identity = useAuth();
   const isAdmin = identity.roles?.some(role => String(role).toLowerCase() === "admin") || false;
+  const { pathname } = useLocation();
+  const idPrefix = useId();
+  const [openGroups, setOpenGroups] = useState(readOpenGroups);
+
+  // Moving to a page opens its group; the person can still close it.
+  useEffect(() => {
+    const current = NAV.find(section => holdsPage(section, pathname));
+    if (current) setOpenGroups(previous => ({ ...previous, [current.group]: true }));
+  }, [pathname]);
+
+  function toggleGroup(group, open) {
+    setOpenGroups(previous => {
+      const next = { ...previous, [group]: open };
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* storage is off */ }
+      return next;
+    });
+  }
+
   return (
     <Box
       component="aside"
@@ -110,45 +143,65 @@ export default function Sidebar() {
         </Box>
       </Stack>
 
-      {NAV.map((section) => (
-        <Box key={section.group} sx={{ mb: 2.2 }}>
-          <Typography sx={{ fontSize: 10, letterSpacing: "0.12em", textTransform: "uppercase", color: colors.textFaint, fontWeight: 700, px: 1.2, mb: 1 }}>
-            {section.group}
-          </Typography>
-          <Stack gap={0.3}>
-            {section.items
-              .filter(item => !item.adminOnly || isAdmin)
-              .map(({ to, label, icon: Icon }) => (
+      <Box component="nav" aria-label="Main">
+        {NAV.map(section => {
+          const open = openGroups[section.group] ?? !section.startsClosed;
+          const listId = `${idPrefix}-${section.group.replaceAll(" ", "-")}`;
+          return (
+            <Box key={section.group} sx={{ mb: 1 }}>
               <Box
-                key={to}
-                component={NavLink}
-                to={to}
-                end={to === "/"}
+                component="button"
+                type="button"
+                aria-expanded={open}
+                aria-controls={listId}
+                onClick={() => toggleGroup(section.group, !open)}
                 sx={{
-                  display: "flex", alignItems: "center", gap: 1.2,
-                  px: 1.2, py: 1, borderRadius: "9px",
-                  fontSize: 13.5, fontWeight: 500, color: colors.textDim, textDecoration: "none",
+                  display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", minHeight: 34,
+                  px: 1.2, border: 0, borderRadius: "8px", bgcolor: "transparent", cursor: "pointer",
+                  font: "inherit", fontSize: 12.5, fontWeight: 700, color: colors.textFaint, textAlign: "left",
                   "&:hover": { bgcolor: colors.panel, color: colors.text },
-                  "&.active": {
-                    background: `linear-gradient(90deg, rgba(var(--accent-rgb),0.14), transparent)`,
-                    color: colors.accent, fontWeight: 700,
-                    boxShadow: `inset 2px 0 0 ${colors.accent}`
-                  }
+                  "&:focus-visible": { outline: `2px solid ${colors.accent}`, outlineOffset: -2 }
                 }}
               >
-                <Icon sx={{ fontSize: 18 }} />
-                {label}
+                {section.group}
+                <ExpandMoreIcon sx={{ fontSize: 18, transform: open ? "rotate(180deg)" : "none" }} />
               </Box>
-            ))}
-          </Stack>
-        </Box>
-      ))}
+              <Stack id={listId} gap={0.3} sx={{ display: open ? "flex" : "none", mt: 0.3 }}>
+                {section.items
+                  .filter(item => !item.adminOnly || isAdmin)
+                  .map(({ to, label, icon: Icon }) => (
+                    <Box
+                      key={to}
+                      component={NavLink}
+                      to={to}
+                      end={to === "/"}
+                      sx={{
+                        display: "flex", alignItems: "center", gap: 1.2,
+                        px: 1.2, py: 1, borderRadius: "9px",
+                        fontSize: 13.5, fontWeight: 500, color: colors.textDim, textDecoration: "none",
+                        "&:hover": { bgcolor: colors.panel, color: colors.text },
+                        "&.active": {
+                          background: `linear-gradient(90deg, rgba(var(--accent-rgb),0.14), transparent)`,
+                          color: colors.accent, fontWeight: 700,
+                          boxShadow: `inset 2px 0 0 ${colors.accent}`
+                        }
+                      }}
+                    >
+                      <Icon sx={{ fontSize: 18 }} />
+                      {label}
+                    </Box>
+                  ))}
+              </Stack>
+            </Box>
+          );
+        })}
+      </Box>
 
       <Box sx={{ mt: "auto" }}>
         <Divider sx={{ borderColor: colors.panelBorder, mb: 1.2 }} />
         <Typography sx={{ fontSize: 11, color: colors.textFaint, lineHeight: 1.6 }}>
-          Internship build — Cybersecurity Program<br />
-          v0.6.0 · React + MUI · live API
+          MATEKK CyberCore<br />
+          Version 0.6.0
         </Typography>
       </Box>
     </Box>

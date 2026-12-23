@@ -222,7 +222,7 @@ export default function AdminUsers({ onOpenPalette }) {
   return (
     <Layout
       title="Administration"
-      subtitle="Identity directory, API access, and active sessions"
+      subtitle="People, API keys, and active sessions"
       connected={connected}
       onOpenPalette={onOpenPalette}
     >
@@ -234,7 +234,7 @@ export default function AdminUsers({ onOpenPalette }) {
             <Panel
               source="configured"
               title="Privileged access surface"
-              meta="Changes are enforced by the API and recorded in the audit trail"
+              meta="Changes take effect right away and are recorded in the audit log"
             >
               <Grid container spacing={1.5}>
                 {[

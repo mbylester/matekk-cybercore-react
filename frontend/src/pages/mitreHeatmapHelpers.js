@@ -14,7 +14,7 @@ export function parseMitreFilters(searchParams) {
     sources: requestedSources.length ? requestedSources : DEFAULT_SOURCES,
     environment: ["dev", "test", "prod"].includes(searchParams.get("environment"))
       ? searchParams.get("environment")
-      : "dev",
+      : "", // the server answers for the environment it runs in
     state: MITRE_STATES.includes(state) ? state : "all",
     query: searchParams.get("q") || "",
     includeSubtechniques: searchParams.get("subtech") !== "0",
@@ -33,7 +33,7 @@ export function updateMitreSearchParams(current, filters, patch) {
     || DEFAULT_SOURCES.some(source => !sources.includes(source))) {
     sources.forEach(source => next.append("source", source));
   }
-  if (updated.environment && updated.environment !== "dev") {
+  if (updated.environment) {
     next.set("environment", updated.environment);
   }
   if (updated.state && updated.state !== "all") next.set("state", updated.state);
@@ -93,7 +93,7 @@ export function buildMitreCoverageCsv(matrix, filters, mode = "live") {
     }
   }
 
-  const exportMode = mode === "demo" ? "DEMO DATA - not live or persisted" : "Live API response";
+  const exportMode = mode === "demo" ? "DEMO DATA - not live or saved" : "Live data";
   const rows = [
     ["disclaimer", MITRE_EFFECTIVENESS_DISCLAIMER, "", "", "", "", "", "", "", "", "", "", "", exportMode],
     ["metadata", "", "", "", "", "", "", "", "", "", "", "", "", exportMode],

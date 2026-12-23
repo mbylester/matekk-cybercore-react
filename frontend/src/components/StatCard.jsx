@@ -26,7 +26,7 @@ export default function StatCard({ label, value, hint, icon, tone = colors.accen
         </Typography>
         <Stack direction="row" gap={0.8} alignItems="center">
           <DataSourceBadge type={loading ? "loading" : source} />
-          <Box sx={{ width: 30, height: 30, borderRadius: "9px", display: "flex", alignItems: "center", justifyContent: "center", bgcolor: tint(tone, 14), color: tone }}>
+          <Box sx={{ width: 30, height: 30, borderRadius: "9px", display: { xs: "none", sm: "flex" }, alignItems: "center", justifyContent: "center", bgcolor: tint(tone, 14), color: tone }}>
             {icon}
           </Box>
         </Stack>

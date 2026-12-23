@@ -14,7 +14,7 @@ from typing import Any
 from sqlalchemy.exc import DBAPIError
 
 from ..core.config import MITRE_COVERAGE_CACHE_TTL_SECONDS
-from ..repositories import database
+from ..repositories import database, rule_repository
 from ..rules.rule import CORRELATION
 from ..rules.rule_lifecycle import default_enabled
 from ..services.detection_engine import THREAT_INTEL_RULE
@@ -123,10 +123,8 @@ def normalize_sources(sources: list[str] | tuple[str, ...] | None) -> tuple[str,
 
 
 def normalize_environment(environment: str | None) -> str:
-    selected = (environment or "dev").strip().casefold()
-    if selected not in {"dev", "test", "prod"}:
-        raise ValueError("environment must be dev, test, or prod")
-    return selected
+    # With no environment given, report on the one whose rules are running.
+    return rule_repository.normalize_environment(environment or None)
 
 
 def is_valid_technique_id(technique_id: str) -> bool:

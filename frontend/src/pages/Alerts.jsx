@@ -24,6 +24,7 @@ import DownloadIcon from "@mui/icons-material/FileDownloadOutlined";
 import RefreshIcon from "@mui/icons-material/RefreshOutlined";
 import SearchIcon from "@mui/icons-material/SearchOutlined";
 import Layout from "../components/Layout.jsx";
+import CollapsibleFilters, { usePhoneFilters } from "../components/CollapsibleFilters.jsx";
 import AlertsTable from "../components/AlertsTable.jsx";
 import AlertDetailDrawer from "../components/AlertDetailDrawer.jsx";
 import ReportExportButton from "../components/ReportExportButton.jsx";
@@ -666,6 +667,25 @@ export default function Alerts({ onOpenPalette }) {
     URL.revokeObjectURL(url);
   }
 
+  const phoneFilters = usePhoneFilters();
+  const activeFilterCount = [
+    sourceFilter !== "all", agentFilter !== "all", severityFilter !== "all", toolingFilter !== "all",
+    includeSynthetic, Boolean(fromDateFilter), Boolean(toDateFilter)
+  ].filter(Boolean).length;
+  const sourceTabs = (
+    <Tabs
+      value={sourceFilter}
+      onChange={(_, value) => setFilter("source", value)}
+      variant="scrollable"
+      allowScrollButtonsMobile
+      sx={{ mb: 1.5, borderBottom: `1px solid ${colors.panelBorder}` }}
+    >
+      <Tab value="all" label={`All alerts (${countLabel(alerts.length)})`} />
+      <Tab value="unknown" label={`Unknown source (${countLabel(counts.unknownSource)})`} />
+      <Tab value="identified" label={`Identified source (${countLabel(counts.identifiedSource)})`} />
+    </Tabs>
+  );
+
   return (
     <Layout title="Alerts" subtitle="Detection alerts reported by connected agents"
       connected={connected} onOpenPalette={onOpenPalette}
@@ -708,17 +728,7 @@ export default function Alerts({ onOpenPalette }) {
             />
           ))}
         </Tabs>
-        <Tabs
-          value={sourceFilter}
-          onChange={(_, value) => setFilter("source", value)}
-          variant="scrollable"
-          allowScrollButtonsMobile
-          sx={{ mb: 1.5, borderBottom: `1px solid ${colors.panelBorder}` }}
-        >
-          <Tab value="all" label={`All alerts (${countLabel(alerts.length)})`} />
-          <Tab value="unknown" label={`Unknown source (${countLabel(counts.unknownSource)})`} />
-          <Tab value="identified" label={`Identified source (${countLabel(counts.identifiedSource)})`} />
-        </Tabs>
+        {!phoneFilters && sourceTabs}
         {selectedForCase.length > 0 && (
           <Stack
             direction={{ xs: "column", sm: "row" }}
@@ -748,7 +758,9 @@ export default function Alerts({ onOpenPalette }) {
           </Stack>
         )}
         <Stack direction={{ xs: "column", lg: "row" }} gap={1} alignItems={{ lg: "center" }} justifyContent="space-between" sx={{ mb: 1.5 }}>
-          <Stack direction="row" gap={1} flexWrap="wrap">
+          <CollapsibleFilters activeCount={activeFilterCount}>
+          {phoneFilters && sourceTabs}
+          <Stack direction="row" gap={1} rowGap={1.5} flexWrap="wrap" sx={{ "& > .MuiTextField-root": { flex: { xs: "1 1 145px", md: "none" } } }}>
             <TextField select size="small" label="Agent / host" value={agentFilter} onChange={event => setFilter("agent_id", event.target.value)} sx={{ minWidth: 185 }}>
               <MenuItem value="all">All agents</MenuItem>{agents.map(agent => <MenuItem key={agent.agent_id} value={agent.agent_id}>{agent.hostname}</MenuItem>)}
             </TextField>
@@ -769,7 +781,7 @@ export default function Alerts({ onOpenPalette }) {
                   onChange={event => setFilter("synthetic", event.target.checked ? "true" : "")}
                 />
               )}
-              label="Include synthetic test alerts"
+              label="Include test alerts"
               sx={{ ml: 0.25, color: colors.textDim, "& .MuiFormControlLabel-label": { fontSize: 12 } }}
             />
             <TextField
@@ -796,6 +808,7 @@ export default function Alerts({ onOpenPalette }) {
               <Button size="small" onClick={clearDateFilters}>Clear dates</Button>
             )}
           </Stack>
+          </CollapsibleFilters>
           <TextField
             size="small"
             value={query}
@@ -828,7 +841,7 @@ export default function Alerts({ onOpenPalette }) {
                   ? hasMoreBatches
                     ? "No loaded alert records match these filters yet. Load more to continue searching."
                     : "No alerts match these filters."
-                  : "No backend detections have been recorded yet."}
+                  : "No detections have been recorded yet."}
               </Typography>}
         {canLoadMore && (
           <Stack direction="row" justifyContent="center" sx={{ pt: 1.5 }}>
@@ -888,7 +901,7 @@ export default function Alerts({ onOpenPalette }) {
             </InlineAlert>
             {caseAlerts.some(alert => alert.synthetic) && (
               <InlineAlert severity="warning">
-                Synthetic/test alerts are included. Keep them separate from real incident investigations.
+                Test alerts are included. Keep them separate from real incident investigations.
               </InlineAlert>
             )}
             <TextField

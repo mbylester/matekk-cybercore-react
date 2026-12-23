@@ -168,7 +168,7 @@ export default function Soar({ onOpenPalette }) {
       <Grid container spacing={2}>
         <Grid item xs={12}>
           <Panel>
-            <SectionTitle detail="These controls are enforced by the backend for every request.">Safety controls</SectionTitle>
+            <SectionTitle detail="These controls apply to every request.">Safety controls</SectionTitle>
             {controls ? <Stack direction={{ xs: "column", sm: "row" }} gap={2} alignItems={{ sm: "center" }}>
               <FormControlLabel control={<Switch checked={Boolean(controls.automation_paused)} disabled={busy}
                 onChange={(_, checked) => updateControl({ automation_paused: checked, pause_reason: checked ? pauseReason : undefined })} />}
@@ -178,7 +178,7 @@ export default function Soar({ onOpenPalette }) {
                 label="Global dry-run" />
               {controls.automation_paused && <Chip size="small" color="error" label={controls.pause_reason || "Paused"} />}
               <TextField size="small" label="Pause reason" value={pauseReason} onChange={e => setPauseReason(e.target.value)} sx={{ minWidth: 260 }} />
-            </Stack> : <Typography sx={{ fontSize: 12, color: colors.textFaint }}>Safety controls are unavailable for this account or the API is not responding.</Typography>}
+            </Stack> : <Typography sx={{ fontSize: 12, color: colors.textFaint }}>Safety controls are unavailable for this account or the server is not responding.</Typography>}
           </Panel>
         </Grid>
 
@@ -300,7 +300,7 @@ export default function Soar({ onOpenPalette }) {
             <Alert severity="warning">
               Approving queues this action for execution. Confirm the target and justification before authorizing it.
               {controls?.global_dry_run && " Global dry-run is enabled; the action will be simulated."}
-              {controls?.automation_paused && " Automation is paused; the backend will enforce the pause."}
+              {controls?.automation_paused && " Automation is paused; nothing will run until it is resumed."}
             </Alert>
             <Typography sx={{ fontSize: 13, fontWeight: 700, textTransform: "capitalize" }}>
               {approvalToConfirm.action.replaceAll("_", " ")} · {approvalToConfirm.target}

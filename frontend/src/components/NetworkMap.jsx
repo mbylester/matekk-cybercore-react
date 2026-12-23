@@ -1,8 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Box, Typography } from "@mui/material";
-import { colors } from "../theme.js";
+import { colors, cssVars } from "../theme.js";
 
 const colorFor = (k) => k === "hostile" ? colors.crit : k === "destination" ? colors.accent2 : k === "core" ? colors.accent : k === "technique" ? colors.warn : colors.ok;
+// The canvas is dark in both themes, so everything on it uses the dark palette.
+const CANVAS = "#0D0B1A";
+const darkVars = cssVars("dark");
+const HEIGHT = 360;
+// Room above the map for the live badge, so it never covers a node.
+const BADGE_ROOM = 34;
+// Nodes arrive between 10 and 89 across; this margin keeps their labels inside the map.
+const MARGIN = 13;
+const FIRST_X = 10;
+const LAST_X = 89;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 function linkPath(source, target, sourceId, targetId) {
@@ -26,6 +36,8 @@ function linkPath(source, target, sourceId, targetId) {
 
 export default function NetworkMap({ nodes, links, flowLinks = [], onSelect, selectedId, live = false }) {
   const [positions, setPositions] = useState({});
+  const canvasRef = useRef(null);
+  const [viewWidth, setViewWidth] = useState(180);
   const dragRef = useRef(null);
   const suppressClickRef = useRef(null);
 
@@ -43,21 +55,33 @@ export default function NetworkMap({ nodes, links, flowLinks = [], onSelect, sel
     });
   }, [nodes]);
 
+  // One map unit is the same size on every screen, so labels never shrink on a phone.
+  const hasNodes = nodes.length > 0;
+  useLayoutEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return undefined;
+    const measure = () => setViewWidth(Math.max(60, canvas.clientWidth / HEIGHT * 100));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [hasNodes]);
+
   if (!nodes.length) return null;
-  const placedNodes = nodes.map(node => ({
-    ...node,
-    ...(positions[node.id] || { x: node.x, y: node.y })
-  }));
+  const span = (viewWidth - MARGIN * 2) / (LAST_X - FIRST_X);
+  const toView = x => MARGIN + (x - FIRST_X) * span;
+  const placedNodes = nodes.map(node => {
+    const { x, y } = positions[node.id] || node;
+    return { ...node, x: toView(x), y };
+  });
   const byId = Object.fromEntries(placedNodes.map(n => [n.id, n]));
 
   const canvasPoint = event => {
     const rect = event.currentTarget.ownerSVGElement.getBoundingClientRect();
-    const scale = Math.min(rect.width / 100, rect.height / 100);
-    const offsetX = (rect.width - scale * 100) / 2;
-    const offsetY = (rect.height - scale * 100) / 2;
+    const scale = rect.height / 100;
     return {
-      x: clamp((event.clientX - rect.left - offsetX) / scale, 6, 94),
-      y: clamp((event.clientY - rect.top - offsetY) / scale, 7, 86)
+      x: clamp((((event.clientX - rect.left) / scale) - MARGIN) / span + FIRST_X, FIRST_X, LAST_X),
+      y: clamp((event.clientY - rect.top) / scale, 9, 88)
     };
   };
 
@@ -105,13 +129,14 @@ export default function NetworkMap({ nodes, links, flowLinks = [], onSelect, sel
   };
 
   return (
-    <Box sx={{
-      position: "relative", width: "100%", height: 360, borderRadius: "12px", border: `1px solid ${colors.panelBorder}`,
-      background: `
-        linear-gradient(rgba(var(--accent-rgb),0.06) 1px, transparent 1px) 0 0/28px 28px,
-        linear-gradient(90deg, rgba(var(--accent-rgb),0.06) 1px, transparent 1px) 0 0/28px 28px,
-        radial-gradient(ellipse at 50% 50%, rgba(var(--accent-rgb),0.08), transparent 70%),
-        #0D0B1A`
+    <Box ref={canvasRef} sx={{
+      ...darkVars, colorScheme: "dark", backgroundColor: CANVAS,
+      position: "relative", width: "100%", pt: `${BADGE_ROOM}px`, borderRadius: "12px", border: `1px solid ${colors.panelBorder}`,
+      backgroundImage: `
+        linear-gradient(rgba(var(--accent-rgb),0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(var(--accent-rgb),0.06) 1px, transparent 1px),
+        radial-gradient(ellipse at 50% 50%, rgba(var(--accent-rgb),0.08), transparent 70%)`,
+      backgroundSize: "28px 28px, 28px 28px, 100% 100%"
     }}>
       <Box aria-label={live ? "Live alert stream connected" : "Live alert stream reconnecting"} sx={{
         position: "absolute", top: 10, right: 12, zIndex: 1, display: "flex", alignItems: "center", gap: 0.7,
@@ -122,11 +147,11 @@ export default function NetworkMap({ nodes, links, flowLinks = [], onSelect, sel
           width: 6, height: 6, borderRadius: "50%", bgcolor: live ? colors.ok : colors.warn,
           boxShadow: `0 0 8px ${live ? colors.ok : colors.warn}`
         }} />
-        <Typography sx={{ color: live ? colors.ok : colors.warn, fontSize: 8, fontWeight: 800, letterSpacing: 0.7 }}>
+        <Typography sx={{ color: live ? colors.ok : colors.warn, fontSize: 10.5, fontWeight: 800, letterSpacing: 0.7 }}>
           {live ? "LIVE" : "RECONNECTING"}
         </Typography>
       </Box>
-      <svg viewBox="0 0 100 100" style={{ width: "100%", height: "100%" }}>
+      <svg viewBox={`0 0 ${viewWidth} 100`} style={{ display: "block", width: "100%", height: HEIGHT }}>
         {links.map((link, i) => {
           const a = Array.isArray(link) ? link[0] : link.from;
           const b = Array.isArray(link) ? link[1] : link.to;
@@ -134,7 +159,7 @@ export default function NetworkMap({ nodes, links, flowLinks = [], onSelect, sel
           if (!n1 || !n2) return null;
           const dashed = link.relation === "co-observed" || link.relation === "neighbor";
           const webObserved = link.relation === "web-observed";
-          return <path key={i} d={linkPath(n1, n2, a, b)} fill="none" stroke={link.relation === "neighbor" ? colors.ok : webObserved ? colors.crit : dashed ? "rgba(167,159,201,0.38)" : "rgba(167,159,201,0.58)"} strokeWidth={webObserved ? "0.75" : dashed ? "0.4" : "0.55"} strokeDasharray={dashed ? "1.2 1" : undefined} strokeLinecap="round" />;
+          return <path key={i} d={linkPath(n1, n2, a, b)} fill="none" stroke={link.relation === "neighbor" ? colors.ok : webObserved ? colors.crit : dashed ? "rgba(167,159,201,0.6)" : "rgba(167,159,201,0.75)"} strokeWidth={webObserved ? "0.75" : dashed ? "0.4" : "0.55"} strokeDasharray={dashed ? "1.2 1" : undefined} strokeLinecap="round" />;
         })}
         {flowLinks.map(({ from, to, kind, triggerKey }, i) => {
           const source = byId[from], target = byId[to];
@@ -167,7 +192,14 @@ export default function NetworkMap({ nodes, links, flowLinks = [], onSelect, sel
           <g key={n.id}>
             <circle cx={n.x} cy={n.y} r={n.kind === "core" ? 3.4 : n.kind === "technique" ? 3 : 2.7} fill={colorFor(n.kind)} opacity={0.9} />
             <circle cx={n.x} cy={n.y} r={selectedId === n.id ? 7.5 : n.kind === "core" ? 6 : 4.8} fill={colorFor(n.kind)} opacity={selectedId === n.id ? 0.35 : 0.15} stroke={selectedId === n.id ? "#fff" : "none"} strokeWidth="0.7" />
-            <text x={n.x} y={n.y + (n.kind === "core" ? 8 : 6.5)} fontSize="2.45" fill={colors.textDim} textAnchor="middle" pointerEvents="none">{n.label}{n.alerts?.length > 1 ? ` (${n.alerts.length})` : ""}</text>
+            {/* Neighbouring columns put their labels on opposite sides, so they don't run together. */}
+            <text
+              x={n.x} y={n.kind === "core" || n.kind === "neighbor" ? n.y - 7.2 : n.y + 8.4}
+              fontSize="3.1" textAnchor="middle" pointerEvents="none"
+              style={{ fill: colors.text, stroke: CANVAS, strokeWidth: 0.9, strokeLinejoin: "round", paintOrder: "stroke" }}
+            >
+              {n.label}{n.alerts?.length > 1 ? ` (${n.alerts.length})` : ""}
+            </text>
             <circle cx={n.x} cy={n.y} r="8.5" fill="transparent" pointerEvents="all" role="button" tabIndex={0}
               aria-label={`Inspect ${n.name || n.label}, ${n.kind} node with ${n.alerts?.length || 0} linked alerts`} style={{ cursor: "grab", touchAction: "none" }}
               onPointerDown={event => startDrag(event, n)} onPointerMove={moveNode} onPointerUp={stopDrag} onPointerCancel={stopDrag}

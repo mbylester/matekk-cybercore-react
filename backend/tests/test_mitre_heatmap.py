@@ -410,3 +410,27 @@ def test_rate_limit_returns_429_and_resets_after_window(
 
     now[0] += 61
     assert client.get("/api/detection/mitre/matrix").status_code == 200
+
+
+@pytest.mark.parametrize("path", ["matrix", "techniques/T1110", "navigator"])
+def test_coverage_defaults_to_the_environment_the_server_runs(
+    monkeypatch,
+    mitre_test_database,
+    path,
+):
+    _set_actor(monkeypatch, f"default-environment-{path}")
+    monkeypatch.setenv("DETECTION_ENVIRONMENT", "prod")
+    requested = []
+
+    def get_inputs(environment):
+        requested.append(environment)
+        return {"rule_states": {}, "suppressions": []}
+
+    monkeypatch.setattr(database, "get_mitre_coverage_inputs", get_inputs)
+
+    assert client.get(f"/api/detection/mitre/{path}").status_code == 200
+    assert client.get(
+        f"/api/detection/mitre/{path}",
+        params={"environment": "dev"},
+    ).status_code == 200
+    assert requested == ["prod", "dev"]

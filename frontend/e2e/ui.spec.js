@@ -152,7 +152,7 @@ test.describe("loading", () => {
     await page.route(API, route => route.abort());
     await page.goto("/");
     await expect(page.getByText("DISCONNECTED", { exact: true })).toBeVisible();
-    await expect(page.getByText("Backend is unreachable")).toBeVisible();
+    await expect(page.getByText("The server can’t be reached", { exact: true })).toBeVisible();
   });
 });
 

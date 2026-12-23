@@ -2,6 +2,7 @@ import { memo, useMemo } from "react";
 import { useReactTable, getCoreRowModel, getSortedRowModel, flexRender, createColumnHelper } from "@tanstack/react-table";
 import { Box, Chip, Link, Stack } from "@mui/material";
 import { colors } from "../theme.js";
+import { stackedRows } from "../lib/stackedRows.js";
 import { severityColor, statusColor } from "../lib/badges.js";
 import { getCaseSla } from "../lib/caseSla.js";
 
@@ -65,8 +66,8 @@ function CasesTable({ data, onRowClick, now, slaPolicy }) {
   const table = useReactTable({ data, columns, getRowId: item => String(item.id), meta: { onRowClick }, getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel() });
 
   return (
-    <Box component="table" sx={{ width: "100%", borderCollapse: "collapse" }}>
-      <Box component="thead">
+    <Box component="table" role="table" aria-label="Cases" sx={{ width: "100%", borderCollapse: "collapse", ...stackedRows }}>
+      <Box component="thead" className="stack-head">
         {table.getHeaderGroups().map(hg => (
           <Box component="tr" key={hg.id}>
             {hg.headers.map(h => (
@@ -79,12 +80,12 @@ function CasesTable({ data, onRowClick, now, slaPolicy }) {
           </Box>
         ))}
       </Box>
-      <Box component="tbody">
+      <Box component="tbody" role="rowgroup" className="stack-body">
         {table.getRowModel().rows.map(row => (
-          <Box component="tr" key={row.id} onClick={() => onRowClick?.(row.original)}
+          <Box component="tr" role="row" className="stack-row" key={row.id} onClick={() => onRowClick?.(row.original)}
             sx={{ cursor: onRowClick ? "pointer" : "default", "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.05)" } }}>
             {row.getVisibleCells().map(cell => (
-              <Box component="td" key={cell.id} sx={{ p: "12px 10px", borderBottom: `1px solid ${colors.panelBorder}`, fontSize: 13 }}>
+              <Box component="td" role="cell" key={cell.id} data-label={cell.column.id === "title" ? undefined : cell.column.columnDef.header} sx={{ p: "12px 10px", borderBottom: `1px solid ${colors.panelBorder}`, fontSize: 13 }}>
                 {flexRender(cell.column.columnDef.cell, cell.getContext())}
               </Box>
             ))}

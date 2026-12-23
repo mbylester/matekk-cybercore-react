@@ -31,7 +31,7 @@ const MONITORING_HOST =
   typeof window !== "undefined" ? window.location.hostname : "localhost";
 
 const MONITORING_LINKS = [
-  { name: "Grafana dashboard", description: "API, queue, ingest, search, and evidence panels", href: `http://${MONITORING_HOST}:3000/d/matekk-operations/matekk-cybercore-operations` },
+  { name: "Grafana dashboard", description: "Requests, queue, log intake, search, and evidence", href: `http://${MONITORING_HOST}:3000/d/matekk-operations/matekk-cybercore-operations` },
   { name: "Prometheus", description: "Scrape targets, live metrics, and alert rules", href: `http://${MONITORING_HOST}:9090` },
   { name: "Loki logs", description: "Open Grafana Explore and select the Loki data source", href: `http://${MONITORING_HOST}:3000/explore` },
   { name: "Tempo traces", description: "Open Grafana Explore and select the Tempo data source", href: `http://${MONITORING_HOST}:3000/explore` },
@@ -94,7 +94,7 @@ export default function Operations({ onOpenPalette }) {
       setSourceError("Telemetry source health could not be refreshed.");
     }
     const failures = [healthResult, readinessResult].filter(result => result.status === "rejected");
-    setError(failures.length ? "One or more health checks could not reach the API." : "");
+    setError(failures.length ? "One or more health checks could not reach the server." : "");
     setUpdatedAt(new Date());
     setRefreshing(false);
   }, []);
@@ -109,10 +109,10 @@ export default function Operations({ onOpenPalette }) {
   const sourceHealth = operations?.sources;
   const sourceAlerts = operations?.source_alerts;
   const dependencies = [
-    { label: "FastAPI", ready: health?.ok === true, detail: health?.ok ? "Responding" : health ? "Unavailable" : "Checking" },
-    { label: "PostgreSQL", ready: health?.database_available, detail: health?.database_available ? "Available" : health ? "Unavailable" : "Checking" },
+    { label: "Server", ready: health?.ok === true, detail: health?.ok ? "Responding" : health ? "Unavailable" : "Checking" },
+    { label: "Database", ready: health?.database_available, detail: health?.database_available ? "Available" : health ? "Unavailable" : "Checking" },
     ...(queue ? [
-      { label: "Redis", ready: queue.redis_available, detail: queue.redis_available ? "Available" : "Unavailable" },
+      { label: "Event queue", ready: queue.redis_available, detail: queue.redis_available ? "Available" : "Unavailable" },
       { label: "Queue worker", ready: queue.worker_alive, detail: queue.worker_alive ? "Heartbeat seen" : "No recent heartbeat" }
     ] : [])
   ];
@@ -134,9 +134,9 @@ export default function Operations({ onOpenPalette }) {
           <Panel source="live" title="Service readiness" meta={updatedAt ? `Updated ${updatedAt.toLocaleTimeString()}` : "Checking"}>
             {error && <Alert severity="warning" sx={{ mb: 1.5 }}>{error}</Alert>}
             {dependencies.map(service => <ServiceStatus key={service.label} {...service} />)}
-            {queue && <Typography sx={{ mt: 1.2, fontSize: 11, color: colors.textFaint }}>Redis event backlog: {queue.events_queue_length}</Typography>}
+            {queue && <Typography sx={{ mt: 1.2, fontSize: 11, color: colors.textFaint }}>Events waiting: {queue.events_queue_length}</Typography>}
             <Typography sx={{ mt: 1.5, fontSize: 11, color: colors.textFaint }}>
-              API readiness returns HTTP {readiness?.httpStatus ?? "—"}. OpenSearch readiness is intentionally deferred.
+              Readiness check answered with code {readiness?.httpStatus ?? "—"}. The search service is not checked.
             </Typography>
           </Panel>
         </Grid>
@@ -146,7 +146,7 @@ export default function Operations({ onOpenPalette }) {
             title="Telemetry source health"
             meta={sourceHealth
               ? `${sourceHealth.sampled_events.toLocaleString()} / ${sourceHealth.total_events.toLocaleString()} events sampled`
-              : "Waiting for API"}
+              : "Waiting for the server"}
           >
             {sourceError && <Alert severity="warning" sx={{ mb: 1.5 }}>{sourceError}</Alert>}
             {!sourceHealth && !sourceError && (
@@ -155,9 +155,9 @@ export default function Operations({ onOpenPalette }) {
             {sourceHealth && (
               <>
                 <Alert severity={sourceHealth.sample_truncated ? "warning" : "info"} sx={{ mb: 1.5 }}>
-                  {sourceHealth.note} Status is inferred from backend event receipt, not a direct collector heartbeat.
-                  {" "}Synthetic-flagged events are excluded; provenance uses the submitted event flag, not an independently verified endpoint identity.
-                  {" "}Ingestion delay compares event time with backend receipt time; negative clock-skew samples are excluded from percentiles.
+                  {sourceHealth.note} Status is based on when events arrive, not on a signal from the collector.
+                  {" "}Events marked as tests are left out.
+                  {" "}Delay is the time between an event and its arrival. Events with a clock running ahead are left out.
                   {sourceHealth.sample_truncated
                     && " A source missing from this sample is unverified, not confirmed silent."}
                 </Alert>
@@ -175,7 +175,7 @@ export default function Operations({ onOpenPalette }) {
                         </Typography>
                         {alert.status === "silent" && (
                           <Typography sx={{ fontSize: 11 }}>
-                            No non-synthetic events were observed in the 24-hour window.
+                            No events arrived in the last 24 hours.
                           </Typography>
                         )}
                         {alert.status === "stale" && (

@@ -750,7 +750,7 @@ export default function AttackerDetection({ onOpenPalette, activeTab = "attacker
                 onChange={event => setShowSynthetic(event.target.checked)}
               />
             }
-            label="Synthetic test data"
+            label="Include test data"
           />
           <Button
             variant="outlined"
@@ -795,11 +795,11 @@ export default function AttackerDetection({ onOpenPalette, activeTab = "attacker
         <DetectionCenterTabs value={activeTab} onChange={onTabChange} />
       </Box>
       <Alert severity="info" sx={{ mb: 2.5 }}>
-        Findings and response history are persisted by the backend and remain available after restarting it. Re-running a scan does not add duplicate report entries. Source IPs are validated; if an alert has no valid address, its IP is shown as unavailable rather than guessed.
+        Findings and response history are saved. Re-running a scan does not add duplicate report entries. Source IPs are validated; if an alert has no valid address, its IP is shown as unavailable rather than guessed.
       </Alert>
       {showSynthetic && (
         <Alert severity="warning" sx={{ mb: 2.5 }}>
-          Synthetic test data is included for validation only. These findings are simulated and are not real attackers.
+          Test data is included. These findings are simulated and are not real attackers.
         </Alert>
       )}
 
@@ -825,15 +825,16 @@ export default function AttackerDetection({ onOpenPalette, activeTab = "attacker
             : view === "response"
               ? `${history.events?.length ?? 0} recorded events across ${groupedAttackers.length} attackers`
             : `${groupedAttackers.length} sources · ${shown.length} of ${history.totalAttacks} attacks · history updated ${formatDate(history.updatedAt)}`
-          : scan ? `${scan.alertsScanned} alerts scanned` : "Loading saved history"}
+          : scan ? `${scan.alertsScanned ?? 0} alerts scanned` : "Loading saved history"}
       >
-        <Stack direction={{ xs: "column", sm: "row" }} gap={1.5} sx={{ mb: 2 }} alignItems={{ sm: "center" }}>
+        <Stack direction={{ xs: "column", sm: "row" }} flexWrap={{ sm: "wrap" }} gap={1.5} sx={{ mb: 2 }} alignItems={{ sm: "center" }}>
           <ToggleButtonGroup
             exclusive
             size="small"
             value={view}
             onChange={(_, nextView) => nextView && setView(nextView)}
             aria-label="Attacker history view"
+            sx={{ flexWrap: "wrap", "& .MuiToggleButton-root": { flex: { xs: "1 1 45%", sm: "none" }, whiteSpace: "nowrap" } }}
           >
             <ToggleButton value="attackers" aria-label="Group by attacker">
               <GroupsIcon sx={{ mr: 0.7, fontSize: 17 }} /> Attackers

@@ -284,12 +284,12 @@ export function EntityProvider({ children }) {
                 </Stack>
                 {!integrationStatus?.threatIntel?.providers?.abuseipdb?.configured && (
                   <Typography sx={{ mt: 0.8, fontSize: 11.5, color: colors.textFaint }}>
-                    Configure ABUSEIPDB_API_KEY on the backend to enable AbuseIPDB.
+                    AbuseIPDB has no access key yet. See Integrations to set it up.
                   </Typography>
                 )}
                 {!integrationStatus?.threatIntel?.providers?.virustotal?.configured && (
                   <Typography sx={{ mt: 0.8, fontSize: 11.5, color: colors.textFaint }}>
-                    Configure VIRUSTOTAL_API_KEY on the backend to enable VirusTotal.
+                    VirusTotal has no access key yet. See Integrations to set it up.
                   </Typography>
                 )}
                 {intelError && <MuiAlert severity="error" sx={{ mt: 1 }}>{intelError}</MuiAlert>}
@@ -367,7 +367,7 @@ export function EntityProvider({ children }) {
 
           <Divider sx={{ my: 2 }} />
           <MuiAlert severity="info" sx={{ mb: 1.5 }}>
-            Requests are checked by the backend. Real response actions require a second authorized approver; synthetic or dry-run requests are recorded without dispatch. Accepted means queued, not completed.
+            Real response actions need approval from a second authorized person. Test and dry-run requests are recorded but not sent. Accepted means queued, not completed.
           </MuiAlert>
           {actionError && <MuiAlert severity="error" sx={{ mb: 1.5 }}>{actionError}</MuiAlert>}
           <Typography sx={{ fontSize: 11, letterSpacing: "0.03em", color: colors.textFaint, fontWeight: 700, mb: 1.2 }}>Response actions</Typography>
@@ -413,7 +413,7 @@ export function EntityProvider({ children }) {
               : `Request isolation for ${data?.asset?.hostname}? This can interrupt network access and requires approval.`}
           </Typography>
           <MuiAlert severity="warning" sx={{ mt: 1.5 }}>
-            The backend will validate this target. Include a reason and type EXECUTE to confirm. A second authorized user must approve real actions.
+            CyberCore checks this target first. Include a reason and type EXECUTE to confirm. A second authorized user must approve real actions.
           </MuiAlert>
           <Stack gap={1.2} sx={{ mt: 1.5 }}>
             <TextField

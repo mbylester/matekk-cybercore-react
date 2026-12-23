@@ -405,7 +405,7 @@ export default function CollectorManagement({ onOpenPalette }) {
           </Alert>
         )}
 
-        <Panel title="Collector health" meta="12-second polling · pauses when this tab is hidden" source={statusResource.source}>
+        <Panel title="Collector health" meta="Checked every 12 seconds while this tab is open" source={statusResource.source}>
           <ResourceState
             loading={loading && !statusResource.data}
             error={statusResource.error && !isNotConfigured ? statusResource.error : null}
@@ -420,7 +420,7 @@ export default function CollectorManagement({ onOpenPalette }) {
                     {
                       label: "Collector (Fluent Bit)",
                       value: isNotConfigured ? "Not configured" : collector.connected ? "Connected" : "Disconnected",
-                      tooltip: "Whether the API can reach Fluent Bit's metrics endpoint. This does not indicate whether an endpoint agent is sending events."
+                      tooltip: "Whether CyberCore can reach the Fluent Bit collector. It does not show whether an agent is sending events."
                     },
                     { label: "Input records", value: metricsAvailable ? formatNumber(metrics.inputRecords) : "Unavailable" },
                     { label: "Output records", value: metricsAvailable ? formatNumber(metrics.outputRecords) : "Unavailable" },
@@ -439,7 +439,7 @@ export default function CollectorManagement({ onOpenPalette }) {
                     {
                       label: "Agent last seen",
                       value: agentLastSeen,
-                      tooltip: "Agent status and last-seen timestamp from the API's agent inventory. This is separate from Fluent Bit metrics reachability."
+                      tooltip: "Status and last contact of each agent. This is separate from the collector’s own status."
                     }
                   ].map(({ label, value, tooltip }) => (
                     <Box key={label} sx={{ p: 1.4, minHeight: 76, border: `1px solid ${colors.panelBorder}`, borderRadius: 2, bgcolor: "rgba(255,255,255,0.018)" }}>
@@ -460,7 +460,7 @@ export default function CollectorManagement({ onOpenPalette }) {
                   ))}
                 </Box>
                 <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems={{ sm: "center" }}>
-                  <Tooltip title="Time the API last successfully fetched Fluent Bit metrics; it is not an endpoint-agent heartbeat." arrow>
+                  <Tooltip title="When CyberCore last read the collector’s figures. It is not the last contact with an agent." arrow>
                     <Typography component="span" sx={{ fontSize: 12, color: colors.textDim, cursor: "help" }}>
                       Metrics endpoint checked: {collector.lastHeartbeat ? `${relativeTime(collector.lastHeartbeat)} · ${new Date(collector.lastHeartbeat).toLocaleTimeString()}` : "Not checked"}
                     </Typography>
@@ -679,7 +679,7 @@ export default function CollectorManagement({ onOpenPalette }) {
                 placeholder="Security"
                 value={inputChannel}
                 onChange={event => setInputChannel(event.target.value)}
-                helperText="The backend validates this against the supported channel allowlist."
+                helperText="Only supported channels are accepted."
               />
             )}
             <TextField

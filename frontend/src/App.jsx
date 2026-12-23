@@ -31,6 +31,7 @@ const HostGraphs = lazy(() => import("./pages/HostGraphs.jsx"));
 const Reports = lazy(() => import("./pages/Reports.jsx"));
 const AuditLog = lazy(() => import("./pages/AuditLog.jsx"));
 const AdminUsers = lazy(() => import("./pages/AdminUsers.jsx"));
+const NotFound = lazy(() => import("./pages/NotFound.jsx"));
 const LanSetupTutorial = lazy(() => import("./pages/LanSetupTutorial.jsx"));
 
 export default function App() {
@@ -83,7 +84,7 @@ export default function App() {
         <Route path="/operations" element={<Operations onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/collector" element={<CollectorManagement onOpenPalette={() => setPaletteOpen(true)} />} />
         <Route path="/validation" element={<ValidationCenter onOpenPalette={() => setPaletteOpen(true)} />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFound onOpenPalette={() => setPaletteOpen(true)} />} />
       </Routes>
       </Suspense>
       </ConsoleSettingsProvider>

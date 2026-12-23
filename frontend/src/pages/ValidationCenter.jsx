@@ -36,13 +36,14 @@ import { api } from "../api/client.js";
 import { getIdentity } from "../auth/keycloak.js";
 import { useLiveConnection } from "../context/LiveContext.jsx";
 import { colors } from "../theme.js";
+import { COVERAGE_LABEL, coverageFigure } from "../lib/coverage.js";
 
 const DATASET_KINDS = [
   { value: "atomic_lab", label: "Isolated lab evaluation" },
   { value: "public_labeled", label: "Public labeled dataset" },
   { value: "mixed_labeled", label: "Mixed labeled dataset" },
   { value: "benign_baseline", label: "Benign baseline only" },
-  { value: "synthetic_fixture", label: "Synthetic fixture / regression" },
+  { value: "synthetic_fixture", label: "Made-up sample data" },
   { value: "other", label: "Other (not eligible for verification)" }
 ];
 
@@ -159,6 +160,7 @@ export default function ValidationCenter({ onOpenPalette }) {
   const isAdmin = getIdentity().roles.some(role => role.toLowerCase() === "admin");
   const [runs, setRuns] = useState([]);
   const [coverage, setCoverage] = useState(null);
+  const [matrix, setMatrix] = useState(null);
   const [selectedRunId, setSelectedRunId] = useState("");
   const [selectedRun, setSelectedRun] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -181,9 +183,10 @@ export default function ValidationCenter({ onOpenPalette }) {
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
-    const [runsResult, coverageResult] = await Promise.allSettled([
+    const [runsResult, coverageResult, matrixResult] = await Promise.allSettled([
       api.detectionEvaluations(50),
-      api.detectionCoverage()
+      api.detectionCoverage(),
+      api.mitreMatrix()
     ]);
 
     const failures = [];
@@ -202,7 +205,13 @@ export default function ValidationCenter({ onOpenPalette }) {
     if (coverageResult.status === "fulfilled") {
       setCoverage(coverageResult.value);
     } else {
-      failures.push("ATT&CK validation coverage could not be loaded.");
+      failures.push("ATT&CK evidence could not be loaded.");
+    }
+
+    if (matrixResult.status === "fulfilled") {
+      setMatrix(matrixResult.value);
+    } else {
+      failures.push("The number of covered techniques could not be loaded.");
     }
 
     setPageError(failures.join(" "));
@@ -256,6 +265,7 @@ export default function ValidationCenter({ onOpenPalette }) {
 
   const report = selectedRun?.report || {};
   const summary = coverage?.summary || {};
+  const figure = coverageFigure(matrix);
   const verifiedTechniques = useMemo(
     () => (coverage?.techniques || []).filter(item => item.attack_validated),
     [coverage]
@@ -380,7 +390,7 @@ export default function ValidationCenter({ onOpenPalette }) {
   return (
     <Layout
       title="Detection Validation"
-      subtitle="Review labeled evaluation evidence without overstating detection coverage"
+      subtitle="Check how well your rules detect known attack samples"
       connected={connected}
       onOpenPalette={onOpenPalette}
       topRight={(
@@ -403,16 +413,16 @@ export default function ValidationCenter({ onOpenPalette }) {
         {pageError && <Alert severity="warning">{pageError}</Alert>}
         {notice && <Alert severity="success" onClose={() => setNotice("")}>{notice}</Alert>}
         <Alert severity="info">
-          Coverage claims, test references, and reviewed evaluation evidence are different levels of evidence.
-          Metrics are only descriptive for their recorded dataset and do not establish production efficacy.
-          Synthetic records cannot be used to verify ATT&amp;CK techniques.
+          “Techniques covered” counts rules that are on. Tests and reviewed evaluations show how well those rules work.
+          Results describe only the data they were run on.
+          Made-up samples cannot be used to verify ATT&amp;CK techniques.
         </Alert>
 
-        <Panel source="live" title="Live Fluent Bit pipeline check" meta="One isolated synthetic event">
+        <Panel source="live" title="Check the path from log collection to alert" meta="Sends one marked test event">
           <Stack gap={1.25}>
             <Alert severity="warning" sx={{ py: 0.15 }}>
-              Sends a marked test event through the private Fluent Bit intake and checks for the resulting alert.
-              It uses documentation-only TEST-NET IPs, creates no outside network traffic, and cannot verify real-world efficacy.
+              Sends a marked test event through the log collector and checks for the resulting alert.
+              It uses reserved example addresses, sends nothing outside your network, and does not show how well real attacks are detected.
             </Alert>
             <Box>
               <Button
@@ -432,7 +442,7 @@ export default function ValidationCenter({ onOpenPalette }) {
                   <Typography sx={{ fontSize: 12, fontWeight: 700 }}>
                     {pipelineCheck.status === "passed" ? "Pipeline check passed" : "Pipeline check needs attention"}
                   </Typography>
-                  <Chip size="small" color="warning" label="SYNTHETIC · TEST-NET" />
+                  <Chip size="small" color="warning" label="Test event" />
                 </Stack>
                 <Stack gap={0.75} sx={{ mt: 1.15 }}>
                   {(pipelineCheck.steps || []).map(step => (
@@ -465,10 +475,12 @@ export default function ValidationCenter({ onOpenPalette }) {
 
         <Grid container spacing={1.5}>
           <Grid item xs={6} md={3}>
-            <StatCard source="live" label="Claimed coverage" value={count(summary.claimed_covered)} hint="Rules mapped to ATT&CK" loading={loading} />
+            <Box role="group" aria-label={COVERAGE_LABEL} sx={{ height: "100%" }}>
+              <StatCard source={figure || loading ? "live" : "unavailable"} label={COVERAGE_LABEL} value={figure?.value ?? "—"} hint={figure?.environment ?? "Could not be loaded"} loading={loading} />
+            </Box>
           </Grid>
           <Grid item xs={6} md={3}>
-            <StatCard source="live" label="Test-referenced" value={count(summary.test_referenced_covered)} hint="Named tests and configured telemetry" tone={colors.accent2} loading={loading} />
+            <StatCard source="live" label="Techniques with tests" value={count(summary.test_referenced_covered)} hint="Named tests and log sources set up" tone={colors.accent2} loading={loading} />
           </Grid>
           <Grid item xs={6} md={3}>
             <StatCard source="live" label="Independently verified" value={count(summary.independently_validated_covered)} hint="Admin-reviewed evaluation runs" tone={colors.ok} loading={loading} />
@@ -557,7 +569,7 @@ export default function ValidationCenter({ onOpenPalette }) {
                     </Stack>
                     {reportHasSynthetic && (
                       <Alert severity="warning">
-                        This run includes synthetic records or is marked as a synthetic fixture. It is useful for regression checks, but cannot independently verify coverage.
+                        This run includes made-up samples. It is useful for regression checks, but cannot independently verify coverage.
                       </Alert>
                     )}
                     {!VERIFIABLE_DATASET_KINDS.has(selectedRun.dataset_kind) && !reportHasSynthetic && (
@@ -597,7 +609,7 @@ export default function ValidationCenter({ onOpenPalette }) {
                       </Grid>
                     )}
                     <Typography sx={{ fontSize: 10.5, color: colors.textFaint }}>
-                      Matching: {report.matching || "Not specified"} · synthetic records included: {report.synthetic_records_included === true ? "yes" : report.synthetic_records_included === false ? "no" : "not recorded"}
+                      Matching: {report.matching || "Not specified"} · made-up samples included: {report.synthetic_records_included === true ? "yes" : report.synthetic_records_included === false ? "no" : "not recorded"}
                     </Typography>
                   </Stack>
                 )}
@@ -617,9 +629,9 @@ export default function ValidationCenter({ onOpenPalette }) {
           </Grid>
         </Grid>
 
-        <Panel source="live" title="Coverage evidence" meta={coverage ? `ATT&CK ${coverage.attack_version || ""}` : "Loading"}>
+        <Panel source="live" title="Evidence for each technique" meta={coverage ? `ATT&CK ${coverage.attack_version || ""}` : "Loading"}>
           <Alert severity="info" sx={{ mb: 1.5 }}>
-            “Configured” and “test-referenced” describe catalog evidence. Independent verification is attached only to a reviewed evaluation run; neither status proves production detection quality.
+            A technique is verified only after an admin reviews an evaluation run for it.
           </Alert>
           <Grid container spacing={2}>
             <Grid item xs={12} md={6}>
@@ -647,7 +659,7 @@ export default function ValidationCenter({ onOpenPalette }) {
             </Grid>
             <Grid item xs={12} md={6}>
               <Typography sx={{ fontSize: 12, fontWeight: 700, mb: 1 }}>
-                Test-referenced, awaiting independent evidence ({unverifiedWithEvidence.length})
+                Has tests, not yet independently verified ({unverifiedWithEvidence.length})
               </Typography>
               {unverifiedWithEvidence.length ? (
                 <Stack direction="row" gap={0.75} flexWrap="wrap">
@@ -666,7 +678,7 @@ export default function ValidationCenter({ onOpenPalette }) {
           </Grid>
           <Divider sx={{ my: 1.5, borderColor: colors.panelBorder }} />
           <Typography sx={{ fontSize: 10.5, color: colors.textFaint }}>
-            Showing up to 12 candidates; the ATT&amp;CK page contains the full catalog and live telemetry readiness.
+            Showing up to 12 candidates; the ATT&amp;CK page lists every technique.
           </Typography>
         </Panel>
       </Stack>
@@ -677,7 +689,7 @@ export default function ValidationCenter({ onOpenPalette }) {
           <DialogContent>
             <Stack gap={1.5} sx={{ pt: 1 }}>
               <Alert severity="info">
-                Generate the report with <code>backend/tools/detection_metrics.py</code>. Record the source dataset and positive/benign test IDs; a submitted report is not independently verified until an admin reviews it.
+                Generate the report with <code>detection_metrics.py</code>, in the server’s tools folder. Record the source dataset and positive/benign test IDs; a submitted report is not independently verified until an admin reviews it.
               </Alert>
               {runError && <Alert severity="error">{runError}</Alert>}
               <TextField
@@ -705,7 +717,7 @@ export default function ValidationCenter({ onOpenPalette }) {
               {(runForm.dataset_kind === "synthetic_fixture" || runForm.dataset_kind === "benign_baseline") && (
                 <Alert severity="warning">
                   {runForm.dataset_kind === "synthetic_fixture"
-                    ? "Synthetic fixtures can be recorded for regression tracking, but cannot validate ATT&CK coverage."
+                    ? "Made-up samples can be recorded to spot regressions, but cannot validate ATT&CK coverage."
                     : "A benign-only baseline is useful for false-positive analysis, but has no positive samples and cannot validate ATT&CK coverage."}
                 </Alert>
               )}

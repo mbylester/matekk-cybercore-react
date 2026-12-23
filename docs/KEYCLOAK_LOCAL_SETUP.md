@@ -132,7 +132,8 @@ prototype needs a privileged default user.
 The backend validates RS256 access tokens against the realm's JWKS and checks
 the exact issuer, expiry, and `cybercore-api` audience. Dashboard and detection
 read endpoints require any CyberCore realm role, including `viewer`; write
-endpoints require `analyst` or `admin`. SOAR approval
+endpoints require `analyst` or `admin`. The web app lets every CyberCore role sign
+in and shows a read-only notice to accounts that cannot write. SOAR approval
 decisions require `approver` or `admin`; destructive response actions pass
 server-side target checks and human approval. Health/readiness remain public;
 event ingestion still uses `SIEM_KEY`, and retained normalized event reads still

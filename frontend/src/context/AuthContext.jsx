@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { Alert, Box, Button, CircularProgress, Paper, Stack, Typography } from "@mui/material";
 import { getIdentity, initializeKeycloak, signOut } from "../auth/keycloak.js";
+import { canSignIn } from "../auth/roles.js";
 
 const AuthContext = createContext(null);
 
@@ -18,8 +19,8 @@ export function AuthProvider({ children }) {
           return;
         }
         const signedInUser = getIdentity();
-        if (!signedInUser.roles.some(role => role === "analyst" || role === "admin")) {
-          setError("Your account needs the analyst or admin realm role.");
+        if (!canSignIn(signedInUser.roles)) {
+          setError("Your account needs a CyberCore realm role, such as viewer or analyst.");
           return;
         }
         setIdentity(signedInUser);

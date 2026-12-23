@@ -13,6 +13,8 @@ import HistoryIcon from "@mui/icons-material/HistoryOutlined";
 import CloseIcon from "@mui/icons-material/CloseRounded";
 import PrintIcon from "@mui/icons-material/PrintOutlined";
 import Layout from "../components/Layout.jsx";
+import { canWrite } from "../auth/roles.js";
+import { useAuth } from "../context/AuthContext.jsx";
 import DataGrid, { Pill } from "../components/DataGrid.jsx";
 import Panel from "../components/Panel.jsx";
 import StatCard from "../components/StatCard.jsx";
@@ -477,6 +479,7 @@ export default function AttackerDetection({ onOpenPalette, activeTab = "attacker
   const [savingApproval, setSavingApproval] = useState("");
   const [approvalForms, setApprovalForms] = useState({});
   const { connected } = useLive();
+  const canScan = canWrite(useAuth().roles);
 
   const runScan = useCallback(async (includeSynthetic = showSynthetic) => {
     setLoading(true);
@@ -502,6 +505,8 @@ export default function AttackerDetection({ onOpenPalette, activeTab = "attacker
         const savedHistory = await api.attackerHistory(showSynthetic);
         if (!active) return;
         setHistory(savedHistory);
+        // A scan records its findings, so read-only accounts see saved history only.
+        if (!canScan) return;
 
         const result = await api.runAttackerDetection(showSynthetic);
         if (!active) return;
@@ -516,7 +521,7 @@ export default function AttackerDetection({ onOpenPalette, activeTab = "attacker
 
     loadHistoryAndScan();
     return () => { active = false; };
-  }, [showSynthetic]);
+  }, [showSynthetic, canScan]);
 
   const attacks = history?.attacks ?? [];
   const attackers = history?.attackers ?? 0;
@@ -778,7 +783,7 @@ export default function AttackerDetection({ onOpenPalette, activeTab = "attacker
             variant="contained"
             size="small"
             startIcon={loading ? <CircularProgress size={14} color="inherit" /> : <RefreshIcon />}
-            disabled={loading}
+            disabled={loading || !canScan}
             onClick={runScan}
           >
             {loading ? "Scanning…" : "Scan alerts"}

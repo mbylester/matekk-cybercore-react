@@ -57,7 +57,7 @@ export default function Soar({ onOpenPalette }) {
     ]);
     const results = [wf, ex, approvalResult, actionResult, controlResult, assetResult];
     const approvalForbidden = approvalResult.status === "rejected"
-      && /failed:\s*403\b/.test(approvalResult.reason instanceof Error ? approvalResult.reason.message : "");
+      && approvalResult.reason?.status === 403;
     const failures = results.filter((result, index) =>
       result.status === "rejected" && !(index === 2 && approvalForbidden)
     );
@@ -71,7 +71,7 @@ export default function Soar({ onOpenPalette }) {
       const approvalMessage = approvalResult.reason instanceof Error
         ? approvalResult.reason.message
         : "Could not load pending approvals.";
-      if (/failed:\s*403\b/.test(approvalMessage)) {
+      if (approvalForbidden) {
         setApprovals([]);
         setApprovalAccess(false);
         setApprovalLoadError("");

@@ -97,7 +97,9 @@ def _settings_from_environment() -> CollectorSettings:
 SETTINGS = _settings_from_environment()
 RESTART_LOCK = threading.Lock()
 RESTART_COOLDOWN_SECONDS = 60
-_last_restart_at = 0.0
+# None until the first restart: time.monotonic() counts from boot, so 0.0 would
+# rate limit every restart in the first minute after the host starts.
+_last_restart_at: float | None = None
 _last_heartbeat: datetime | None = None
 _input_record_observations: dict[str, tuple[int, str]] = {}
 
@@ -1035,7 +1037,10 @@ def restart_collector() -> dict[str, Any]:
     try:
         with _restart_file_lock():
             now = time.monotonic()
-            if now - _last_restart_at < RESTART_COOLDOWN_SECONDS:
+            if (
+                _last_restart_at is not None
+                and now - _last_restart_at < RESTART_COOLDOWN_SECONDS
+            ):
                 raise CollectorManagementError(
                     429, "collector_restart_rate_limited", "Collector restart is rate limited; try again shortly."
                 )

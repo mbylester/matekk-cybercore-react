@@ -134,8 +134,12 @@ Enabled state, environment overrides, and tuning payloads are durably stored in
 the existing PostgreSQL-backed `application_state` record and exposed through
 `GET /api/detection/rules/state` (machine API key) and
 `PUT /api/detection/rules/{rule_id}/state` (OIDC administrator). Runtime
-enablement is cached for at most five seconds per environment. State changes
-are also recorded in the existing audit log. Suppressions (including reason
+enablement is cached for at most five seconds per environment: the engine builds
+one set of enabled rules and reuses it for every event. A change applies at once
+in the API process that made it, and within five seconds in other processes such
+as the event worker. In production, `/ready` counts the enabled rules that can
+fire, so a correlation whose source rules are all disabled is not counted. State
+changes are also recorded in the existing audit log. Suppressions (including reason
 and expiry) are stored in the same persistent state document. The evaluator
 applies allowlists by normalized event field and `threshold` / `window_seconds`
 overrides to correlation rules. Allowlists map a field name to string values;

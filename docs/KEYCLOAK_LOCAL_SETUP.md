@@ -46,6 +46,10 @@ SOAR safety and response-action views, `analyst` for analyst operations,
 `approver` for approval decisions, and `admin` for safety controls, protected
 asset changes, and identity administration. Admins also pass approver checks.
 
+Only `admin` sees every agent. Every other role sees the agents, events, alerts
+and incidents of the agents it owns, so a user who owns no agent sees none. An
+admin sets the owner when enrolling an agent.
+
 The realm import creates two `cybercore` users, `admin` and `analyst`. Their
 first passwords come from `CYBERCORE_ADMIN_INITIAL_PASSWORD` and
 `CYBERCORE_ANALYST_INITIAL_PASSWORD`, and Keycloak asks for a new one at first

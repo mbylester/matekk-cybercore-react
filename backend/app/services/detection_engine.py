@@ -34,6 +34,54 @@ validate_correlation_sources(
 )
 
 
+_active_rules_cache: tuple[Any, frozenset[int], tuple[dict[str, Any], ...]] | None = None
+
+
+def _active_rules(enabled: frozenset[int]) -> tuple[dict[str, Any], ...]:
+    """Return the enabled matcher rules in catalog order, cached per enabled set."""
+    global _active_rules_cache
+    cached = _active_rules_cache
+    if cached and cached[0] is RULES and cached[1] == enabled:
+        return cached[2]
+    active = tuple(rule for rule in RULES if rule["id"] in enabled)
+    _active_rules_cache = (RULES, enabled, active)
+    return active
+
+
+def runnable_rule_ids(environment: str | None = None) -> set[int]:
+    """Return the enabled rules that can fire.
+
+    Correlations and roll-ups only see events that another rule matched, so an
+    enabled one is left out when the rules that feed it are disabled.
+    """
+    enabled = rule_repository.enabled_rule_ids(environment)
+    matchers = [rule for rule in RULES if rule["id"] in enabled]
+    matcher_ids = {rule["id"] for rule in matchers}
+    groups = {rule.get("group") for rule in matchers}
+    runnable = set(matcher_ids)
+    runnable.update(
+        rule["id"] for rule in PARENT_ROLLUPS
+        if rule["id"] in enabled
+        and matcher_ids.intersection(rule["metadata"]["rollup_children"])
+    )
+    runnable.update(
+        rule["id"] for group, rule in CORRELATION.items()
+        if rule["id"] in enabled and (group == "windows_logon" or group in groups)
+    )
+    for rule in correlation_engine.rules:
+        if rule["id"] not in enabled:
+            continue
+        if rule["type"] == "sequence":
+            can_fire = matcher_ids.issuperset(rule["stages"])
+        else:
+            can_fire = bool(matcher_ids.intersection(rule["source_rule_ids"]))
+        if can_fire:
+            runnable.add(rule["id"])
+    if THREAT_INTEL_RULE["id"] in enabled:
+        runnable.add(THREAT_INTEL_RULE["id"])
+    return runnable
+
+
 def is_alert_suppressed(hostname: Any, rule_id: Any, ip: Any, ts: Any, user_name: Any = None) -> bool:
     from ..repositories import database
 
@@ -287,13 +335,14 @@ def _emit_parent_rollups(
     ev: Event,
     child_rule_id: int,
     *,
+    enabled: frozenset[int],
     alert_sink: Callable[..., None],
 ) -> int:
     fired = 0
     for parent in PARENT_ROLLUPS:
         if child_rule_id not in parent["metadata"].get("rollup_children", []):
             continue
-        if not rule_repository.is_enabled(parent["id"]):
+        if parent["id"] not in enabled:
             continue
         if rule_repository.is_allowlisted(parent["id"], ev):
             continue
@@ -315,12 +364,13 @@ def _correlate_windows_logon(
     batch: Batch,
     ev: Event,
     *,
+    enabled: frozenset[int],
     alert_sink: Callable[..., None],
     idempotency_token: str,
 ) -> int:
     correlation = CORRELATION["windows_logon"]
     correlation_id = correlation["id"]
-    if not rule_repository.is_enabled(correlation_id) or rule_repository.is_allowlisted(correlation_id, ev):
+    if correlation_id not in enabled or rule_repository.is_allowlisted(correlation_id, ev):
         return 0
     if getattr(ev, "platform", None) != "windows":
         return 0
@@ -517,6 +567,7 @@ def _correlate_rule_group(
     rule: dict[str, Any],
     ip: str | None,
     *,
+    enabled: frozenset[int],
     alert_sink: Callable[..., None],
     idempotency_token: str,
 ) -> int:
@@ -524,7 +575,7 @@ def _correlate_rule_group(
     if not group or not ip:
         return 0
     correlation = CORRELATION[group]
-    if not rule_repository.is_enabled(correlation["id"]) or rule_repository.is_allowlisted(correlation["id"], ev):
+    if correlation["id"] not in enabled or rule_repository.is_allowlisted(correlation["id"], ev):
         return 0
     synthetic = bool(getattr(ev, "synthetic", False))
     key = (group, batch.hostname.casefold(), ip.casefold(), synthetic)
@@ -565,13 +616,14 @@ def _emit_correlation_signals(
     ev: Event,
     rule_id: int,
     *,
+    enabled: frozenset[int],
     alert_sink: Callable[..., None],
     idempotency_token: str,
 ) -> int:
     active_rule_ids = {
         rule["id"]
         for rule in correlation_engine.rules
-        if rule_repository.is_enabled(rule["id"])
+        if rule["id"] in enabled
     }
     window_overrides = {}
     for rule in correlation_engine.rules:
@@ -618,12 +670,13 @@ def _analyze_event(
     if not getattr(ev, "alert_eligible", True):
         return 0
     save = alert_sink or save_alert
+    enabled = rule_repository.enabled_rule_ids()
     event_token = _event_idempotency_token(ev, idempotency_key)
     threat_intel_matches = match_event_indicators(ev)
     intel_fired = 0
     if (
         threat_intel_matches
-        and rule_repository.is_enabled(THREAT_INTEL_RULE["id"])
+        and THREAT_INTEL_RULE["id"] in enabled
         and not rule_repository.is_allowlisted(THREAT_INTEL_RULE["id"], ev)
     ):
         confidence = max(int(match["confidence"]) for match in threat_intel_matches)
@@ -660,13 +713,12 @@ def _analyze_event(
     fired = intel_fired + _correlate_windows_logon(
         batch,
         ev,
+        enabled=enabled,
         alert_sink=save,
         idempotency_token=f"{event_token}:windows-logon",
     )
 
-    for rule in RULES:
-        if not rule_repository.is_enabled(rule["id"]):
-            continue
+    for rule in _active_rules(enabled):
         source_matches = ev.source in {
             rule["source"],
             *rule.get("source_aliases", ()),
@@ -703,12 +755,13 @@ def _analyze_event(
             fired += correlated
             if correlated:
                 fired += _emit_parent_rollups(
-                    batch, ev, rule["id"], alert_sink=save
+                    batch, ev, rule["id"], enabled=enabled, alert_sink=save
                 )
             fired += _emit_correlation_signals(
                 batch,
                 ev,
                 rule["id"],
+                enabled=enabled,
                 alert_sink=save,
                 idempotency_token=event_token,
             )
@@ -735,13 +788,14 @@ def _analyze_event(
         fired += emitted
         if emitted:
             fired += _emit_parent_rollups(
-                batch, ev, rule["id"], alert_sink=save
+                batch, ev, rule["id"], enabled=enabled, alert_sink=save
             )
         fired += _correlate_rule_group(
             batch,
             ev,
             rule,
             ip,
+            enabled=enabled,
             alert_sink=save,
             idempotency_token=f"{event_token}:group:{rule.get('group')}",
         )
@@ -749,6 +803,7 @@ def _analyze_event(
             batch,
             ev,
             rule["id"],
+            enabled=enabled,
             alert_sink=save,
             idempotency_token=event_token,
         )

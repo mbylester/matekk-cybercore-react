@@ -364,7 +364,10 @@ def test_detection_emits_synthetic_ti_alert_with_match_context(monkeypatch):
         detection_engine, "match_event_indicators", lambda _event: [match]
     )
     monkeypatch.setattr(detection_engine, "is_alert_suppressed", lambda *args: False)
-    monkeypatch.setattr(    detection_engine.rule_repository, "is_enabled", lambda _id: True
+    monkeypatch.setattr(
+        detection_engine.rule_repository,
+        "enabled_rule_ids",
+        lambda: frozenset(detection_engine._RULES_BY_ID),
     )
     monkeypatch.setattr(
     detection_engine.rule_repository, "tuning_for", lambda _id: {})
@@ -418,7 +421,11 @@ def test_detection_stays_quiet_without_a_local_indicator_match(monkeypatch):
     monkeypatch.setattr(
         detection_engine, "match_event_indicators", lambda _event: []
     )
-    monkeypatch.setattr(detection_engine.rule_repository, "is_enabled", lambda _id: True)
+    monkeypatch.setattr(
+        detection_engine.rule_repository,
+        "enabled_rule_ids",
+        lambda: frozenset(detection_engine._RULES_BY_ID),
+    )
     monkeypatch.setattr(
         detection_engine.rule_repository, "is_allowlisted", lambda *_args: False
     )

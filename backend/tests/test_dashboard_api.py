@@ -96,7 +96,7 @@ def test_agent_owner_queries_are_limited_to_owned_agents(supabase_test_database,
     assert [agent["agent_id"] for agent in response.json()] == ["owned-agent"]
 
 
-def test_admin_queries_are_still_limited_by_owner_user(supabase_test_database, monkeypatch):
+def test_admin_queries_cover_agents_owned_by_other_users(supabase_test_database, monkeypatch):
     with database.SessionLocal() as session:
         session.add_all([
             Agent(agent_id="owned-agent", hostname="owned-host", owner_user_id="owner-1"),
@@ -114,7 +114,7 @@ def test_admin_queries_are_still_limited_by_owner_user(supabase_test_database, m
     response = client.get("/api/detection/agents", headers={"Authorization": "Bearer admin-token"})
 
     assert response.status_code == 200
-    assert [agent["agent_id"] for agent in response.json()] == ["owned-agent"]
+    assert {agent["agent_id"] for agent in response.json()} == {"owned-agent", "other-agent"}
 
 
 def allow_suppression_admin(monkeypatch):

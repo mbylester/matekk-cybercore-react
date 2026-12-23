@@ -24,7 +24,6 @@ from .api.routes.ui_foundation import router as ui_foundation_router
 from .core.config import (
     APP_ENV,
     CORS_ALLOW_ORIGINS,
-    DETECTION_ENVIRONMENT,
     METRICS_TOKEN,
     SCHEDULER_ENABLED,
     SIMULATED_ATTACKS_ENABLED,
@@ -61,7 +60,7 @@ from .queue.redis_stream import (
     queue_status,
     run_event_queue_worker,
 )
-from .repositories import database
+from .repositories import database, rule_repository
 from .services.simulator import (
     SIMULATED_ATTACKER_IP,
     SIMULATED_ATTACKER_IPS,
@@ -82,7 +81,7 @@ from .services.metrics import (
     refresh_queue_metrics,
     render_metrics,
 )
-from .services.operational_metrics import MIN_PROD_RULES, enabled_rules, set_enabled_rules
+from .services.operational_metrics import MIN_PROD_RULES, enabled_rules
 
 # REDIS_EVENT_QUEUE_ENABLED is defined in app.queue.redis_stream
 
@@ -237,7 +236,10 @@ app = FastAPI(
 
 @app.middleware("http")
 async def apply_request_agent_scope(request: Request, call_next):
-    """Carry OIDC ownership into sync ORM work executed by FastAPI threads."""
+    """Limit everyone except admins to the agents they own.
+
+    The scope is carried into sync ORM work executed by FastAPI threads.
+    """
     if not request.url.path.startswith("/api/"):
         return await call_next(request)
     claims = None
@@ -250,7 +252,7 @@ async def apply_request_agent_scope(request: Request, call_next):
     elif oidc._demo_auth_enabled():
         claims = oidc._dev_claims()
     scope_token = None
-    if claims:
+    if claims and not oidc.sees_all_agents(claims):
         agent_ids = database.get_agent_ids_for_owner(str(claims.get("sub") or ""))
         scope_token = database.set_agent_scope(agent_ids)
     try:
@@ -613,10 +615,6 @@ def metrics(request: Request):
         )
 
     _health_details()
-    try:
-        set_enabled_rules(DETECTION_ENVIRONMENT, len(enabled_rules(DETECTION_ENVIRONMENT)))
-    except Exception:  # noqa: BLE001
-        pass
     if REDIS_EVENT_QUEUE_ENABLED:
         try:
             refresh_queue_metrics(get_event_queue())
@@ -632,8 +630,10 @@ def metrics(request: Request):
 def readiness():
     """Report whether required database and queue dependencies are ready."""
     status = _health_details()
-    if APP_ENV == "prod" and len(enabled_rules("prod")) < MIN_PROD_RULES:
-        return JSONResponse(status_code=503, content={"ready": False, "active_rules": len(enabled_rules("prod"))})
+    if APP_ENV == "prod" and status["ready"]:
+        active_rules = len(enabled_rules(rule_repository.current_environment()))
+        if active_rules < MIN_PROD_RULES:
+            return JSONResponse(status_code=503, content={"ready": False, "active_rules": active_rules})
     return JSONResponse(
         status_code=200 if status["ready"] else 503,
         content=status,

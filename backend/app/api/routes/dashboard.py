@@ -1392,6 +1392,12 @@ async def stream(actor: dict[str, Any] = Depends(require_scoped_viewer)):
                     continue
                 if not _can_deliver_sse_event(event, data, actor):
                     continue
+                # Updates go to every client, so look the alert up in this
+                # caller's agent scope before sending it.
+                if event == "alert-update" and await asyncio.to_thread(
+                    database.get_alert, str(data.get("id", ""))
+                ) is None:
+                    continue
                 yield f"event: {event}\ndata: {json.dumps(data, separators=(',', ':'))}\n\n"
         finally:
             _stream_clients.discard(queue)

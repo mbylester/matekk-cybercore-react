@@ -67,6 +67,11 @@ def token_roles(claims: dict[str, Any]) -> set[str]:
     return roles
 
 
+def sees_all_agents(claims: dict[str, Any]) -> bool:
+    """Only admins see every agent. Everyone else sees the agents they own."""
+    return "admin" in token_roles(claims)
+
+
 def verify_access_token(token: str) -> dict[str, Any]:
     if _demo_auth_enabled():
         token_value = (token or "").strip()

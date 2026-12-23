@@ -139,6 +139,16 @@ def _apply_agent_ownership_scope(execute_state):
         with_loader_criteria(IngestedEvent, IngestedEvent.agent_id.in_(scope), include_aliases=True),
         with_loader_criteria(DetectionAlert, DetectionAlert.agent_id.in_(scope), include_aliases=True),
         with_loader_criteria(Agent, Agent.agent_id.in_(scope), include_aliases=True),
+        with_loader_criteria(
+            DetectionIncident,
+            DetectionIncident.id.in_(
+                select(DetectionAlert.incident_id).where(
+                    DetectionAlert.agent_id.in_(scope),
+                    DetectionAlert.incident_id.is_not(None),
+                )
+            ),
+            include_aliases=True,
+        ),
     )
 
 SEVERITY_LEVELS = {"low": 3, "medium": 6, "high": 10, "critical": 13}
@@ -3242,6 +3252,22 @@ def get_entity_risk_scores(
         if not include_synthetic:
             stmt = stmt.where(EntityRiskState.synthetic.is_(False))
         rows = session.scalars(stmt).all()
+        if _agent_scope.get() is not None:
+            # Risk rows carry no agent, so keep the entities named in this
+            # caller's own alerts.
+            cutoff = now - timedelta(days=_ENTITY_RISK_RETENTION_DAYS)
+            visible = {
+                entity
+                for alert in session.execute(
+                    select(
+                        DetectionAlert.hostname,
+                        DetectionAlert.user_name,
+                        DetectionAlert.source_ip,
+                    ).where(DetectionAlert.ts >= cutoff).distinct()
+                )
+                for entity in _entity_risk_values(alert)
+            }
+            rows = [row for row in rows if (row.entity_type, row.entity_value) in visible]
     scored = []
     for row in rows:
         last_seen = _as_utc(row.last_seen)

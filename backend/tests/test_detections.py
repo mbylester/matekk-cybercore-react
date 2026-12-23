@@ -198,7 +198,9 @@ def test_allowlisted_match_does_not_block_next_eligible_rule(monkeypatch):
         ],
     )
     monkeypatch.setattr(
-        detection_engine.rule_repository, "is_enabled", lambda _rule_id: True
+        detection_engine.rule_repository,
+        "enabled_rule_ids",
+        lambda: frozenset({98001, 98002}),
     )
     monkeypatch.setattr(
         detection_engine.rule_repository,

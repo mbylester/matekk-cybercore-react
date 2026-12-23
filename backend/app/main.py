@@ -285,12 +285,51 @@ configure_json_logging()
 configure_optional_observability(app)
 
 
+# A gzip body can expand by 1000x or more, so cap what it may expand to.
+# Fluent Bit flushes are far below this; nginx already caps the compressed size.
+GZIP_MAX_DECOMPRESSED_BYTES = int(
+    os.getenv("GZIP_MAX_DECOMPRESSED_BYTES", str(64 * 1024 * 1024))
+)
+
+
+class _GzipBodyTooLarge(Exception):
+    pass
+
+
+def _gunzip_with_limit(data: bytes, limit: int) -> bytes:
+    """Decompress every gzip member in ``data``, stopping past ``limit`` bytes."""
+    if not data:
+        return b""
+    output = bytearray()
+    remaining = data
+    while True:
+        decompressor = zlib.decompressobj(16 + zlib.MAX_WBITS)
+        output += decompressor.decompress(remaining, limit - len(output) + 1)
+        if len(output) > limit:
+            raise _GzipBodyTooLarge()
+        if decompressor.unconsumed_tail:
+            # Output stopped at the limit with input left over.
+            raise _GzipBodyTooLarge()
+        if not decompressor.eof:
+            raise EOFError("truncated gzip body")
+        remaining = decompressor.unused_data
+        if not remaining:
+            return bytes(output)
+
+
 @app.middleware("http")
 async def decode_gzip_request(request: Request, call_next):
     if request.headers.get("content-encoding", "").casefold() != "gzip":
         return await call_next(request)
     try:
-        decompressed = gzip.decompress(await request.body())
+        decompressed = _gunzip_with_limit(
+            await request.body(), GZIP_MAX_DECOMPRESSED_BYTES
+        )
+    except _GzipBodyTooLarge:
+        return JSONResponse(
+            status_code=413,
+            content={"detail": "Decompressed request body is too large"},
+        )
     except (gzip.BadGzipFile, EOFError, zlib.error):
         return JSONResponse(
             status_code=400,

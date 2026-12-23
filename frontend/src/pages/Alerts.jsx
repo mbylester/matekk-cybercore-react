@@ -128,6 +128,7 @@ function toAlert(detection) {
 export default function Alerts({ onOpenPalette }) {
   const navigate = useNavigate();
   const [selected, setSelected] = useState(null);
+  const closedAlertId = useRef(null);
   const alertDetailLoad = useRef({ id: null, pending: false, failed: false });
   const [params, setParams] = useSearchParams();
   const [savingStatus, setSavingStatus] = useState(false);
@@ -190,6 +191,8 @@ export default function Alerts({ onOpenPalette }) {
     correlationCoverageError,
   } = useAlertsPageData(includeSynthetic, toAlert, agentFilter === "all" ? "" : agentFilter);
   const error = statusError || loadError;
+  const alertsPending = loading && !alerts.length;
+  const countLabel = count => alertsPending ? "…" : count;
 
   useEffect(() => { detectionAgentApi.agents().then(setAgents).catch(() => setAgents([])); }, []);
 
@@ -272,8 +275,11 @@ export default function Alerts({ onOpenPalette }) {
     const id = params.get("id");
     if (!id) {
       alertDetailLoad.current = { id: null, pending: false, failed: false };
+      closedAlertId.current = null;
       return undefined;
     }
+    // The URL can still hold the id of a drawer that was just closed; don't reopen it.
+    if (closedAlertId.current === id) return undefined;
     if (selected?.id === id) return undefined;
     const listedAlert = alerts.find(alert => alert.id === id);
     if (listedAlert) {
@@ -698,7 +704,7 @@ export default function Alerts({ onOpenPalette }) {
             <Tab
               key={status}
               value={status}
-              label={`${status === "all" ? "All statuses" : status[0].toUpperCase() + status.slice(1)} (${statusCounts[status]})`}
+              label={`${status === "all" ? "All statuses" : status[0].toUpperCase() + status.slice(1)} (${countLabel(statusCounts[status])})`}
             />
           ))}
         </Tabs>
@@ -709,9 +715,9 @@ export default function Alerts({ onOpenPalette }) {
           allowScrollButtonsMobile
           sx={{ mb: 1.5, borderBottom: `1px solid ${colors.panelBorder}` }}
         >
-          <Tab value="all" label={`All alerts (${alerts.length})`} />
-          <Tab value="unknown" label={`Unknown source (${counts.unknownSource})`} />
-          <Tab value="identified" label={`Identified source (${counts.identifiedSource})`} />
+          <Tab value="all" label={`All alerts (${countLabel(alerts.length)})`} />
+          <Tab value="unknown" label={`Unknown source (${countLabel(counts.unknownSource)})`} />
+          <Tab value="identified" label={`Identified source (${countLabel(counts.identifiedSource)})`} />
         </Tabs>
         {selectedForCase.length > 0 && (
           <Stack
@@ -751,9 +757,9 @@ export default function Alerts({ onOpenPalette }) {
             </TextField>
             <TextField select size="small" label="Tooling" value={toolingFilter} onChange={event => setFilter("tooling", event.target.value)} sx={{ minWidth: 175 }}>
               <MenuItem value="all">All attribution states</MenuItem>
-              <MenuItem value="named">Named tool signature ({toolingCounts.named})</MenuItem>
-              <MenuItem value="client">Client fingerprint only ({toolingCounts.client})</MenuItem>
-              <MenuItem value="behavior">Behavior only ({toolingCounts.behavior})</MenuItem>
+              <MenuItem value="named">Named tool signature ({countLabel(toolingCounts.named)})</MenuItem>
+              <MenuItem value="client">Client fingerprint only ({countLabel(toolingCounts.client)})</MenuItem>
+              <MenuItem value="behavior">Behavior only ({countLabel(toolingCounts.behavior)})</MenuItem>
             </TextField>
             <FormControlLabel
               control={(
@@ -803,7 +809,7 @@ export default function Alerts({ onOpenPalette }) {
 
         <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ pb: 1.2 }}>
           <Typography sx={{ color: colors.textDim, fontSize: 12.5 }}>
-            Showing {pagedShown.length} of {shown.length} loaded alert records
+            {alertsPending ? "Loading alerts…" : `Showing ${pagedShown.length} of ${shown.length} loaded alert records`}
           </Typography>
           {loading && <CircularProgress size={16} />}
         </Stack>
@@ -864,7 +870,7 @@ export default function Alerts({ onOpenPalette }) {
           setSelected(alert);
           setParams(previous => { const next = new URLSearchParams(previous); next.set("id", alert.id); return next; });
         }}
-        onClose={() => { setSelected(null); setParams(previous => { const next = new URLSearchParams(previous); next.delete("id"); return next; }); }}
+        onClose={() => { closedAlertId.current = selected?.id ?? null; setSelected(null); setParams(previous => { const next = new URLSearchParams(previous); next.delete("id"); return next; }); }}
         onStatusChange={updateStatus}
       />
 

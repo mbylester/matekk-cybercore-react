@@ -25,7 +25,7 @@ export default function StatCard({ label, value, hint, icon, tone = colors.accen
           {label}
         </Typography>
         <Stack direction="row" gap={0.8} alignItems="center">
-          <DataSourceBadge type={source} />
+          <DataSourceBadge type={loading ? "loading" : source} />
           <Box sx={{ width: 30, height: 30, borderRadius: "9px", display: "flex", alignItems: "center", justifyContent: "center", bgcolor: tint(tone, 14), color: tone }}>
             {icon}
           </Box>
@@ -42,7 +42,7 @@ export default function StatCard({ label, value, hint, icon, tone = colors.accen
           <Sparkline data={trend.spark} color={tone} />
         </Box>
       )}
-      {hint && <Typography sx={{ fontSize: 12, color: colors.textFaint, mt: 0.7, position: "relative" }}>{hint}</Typography>}
+      {hint && <Typography sx={{ fontSize: 12, color: colors.textFaint, mt: 0.7, position: "relative" }}>{loading ? <Skeleton width="60%" sx={{ bgcolor: "rgba(120,150,180,.18)" }} /> : hint}</Typography>}
     </Paper>
   );
 }

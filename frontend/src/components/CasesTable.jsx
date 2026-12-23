@@ -1,15 +1,33 @@
 import { memo, useMemo } from "react";
 import { useReactTable, getCoreRowModel, getSortedRowModel, flexRender, createColumnHelper } from "@tanstack/react-table";
-import { Box, Chip, Stack } from "@mui/material";
+import { Box, Chip, Link, Stack } from "@mui/material";
 import { colors } from "../theme.js";
 import { severityColor, statusColor } from "../lib/badges.js";
 import { getCaseSla } from "../lib/caseSla.js";
 
 const col = createColumnHelper();
 
+// Defined once so that a refresh does not remount the button and drop keyboard focus.
+function TitleCell({ getValue, row, table }) {
+  const { onRowClick } = table.options.meta;
+  if (!onRowClick) return <Box sx={{ fontWeight: 600 }}>{getValue()}</Box>;
+  return (
+    <Link
+      component="button"
+      type="button"
+      underline="hover"
+      aria-label={`Open case ${row.original.id}: ${getValue()}`}
+      onClick={event => { event.stopPropagation(); onRowClick(row.original); }}
+      sx={{ fontSize: "inherit", fontWeight: 600, color: colors.text, textAlign: "left", "&:focus-visible": { outline: `2px solid ${colors.accent}`, outlineOffset: 2 } }}
+    >
+      {getValue()}
+    </Link>
+  );
+}
+
 const createColumns = (now, policy) => [
   col.accessor("id", { header: "Case" }),
-  col.accessor("title", { header: "Title", cell: i => <Box sx={{ fontWeight: 600 }}>{i.getValue()}</Box> }),
+  col.accessor("title", { header: "Title", cell: TitleCell }),
   col.accessor("owner", { header: "Owner" }),
   col.accessor("severity", { header: "Severity", cell: i => <Chip size="small" label={i.getValue()} color={severityColor(i.getValue())} sx={{ fontWeight: 700, textTransform: "capitalize" }} /> }),
   col.accessor("status", { header: "Status", cell: i => <Chip size="small" label={i.getValue() === "recovered" ? "Fully recovered" : i.getValue()} color={statusColor(i.getValue())} sx={{ fontWeight: 700, textTransform: "capitalize" }} /> }),
@@ -44,7 +62,7 @@ const createColumns = (now, policy) => [
 
 function CasesTable({ data, onRowClick, now, slaPolicy }) {
   const columns = useMemo(() => createColumns(now, slaPolicy), [now, slaPolicy]);
-  const table = useReactTable({ data, columns, getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel() });
+  const table = useReactTable({ data, columns, getRowId: item => String(item.id), meta: { onRowClick }, getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel() });
 
   return (
     <Box component="table" sx={{ width: "100%", borderCollapse: "collapse" }}>

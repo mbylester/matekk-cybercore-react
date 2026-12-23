@@ -619,7 +619,8 @@ export const socApi = {
  * Reads the authenticated SSE stream for live feed lines and alert updates.
  */
 export function useLiveFeed(onFeedLine, onAlertUpdate, onAlertCreated) {
-  const [connected, setConnected] = useState(false);
+  // null until the first attempt succeeds or fails, so the UI can say "connecting".
+  const [connected, setConnected] = useState(null);
   const sourceRef = useRef(null);
 
   useEffect(() => {
@@ -683,7 +684,7 @@ export function useLiveFeed(onFeedLine, onAlertUpdate, onAlertCreated) {
     return () => {
       active = false;
       controller.abort();
-      setConnected(false);
+      setConnected(null);
     };
   }, []);
 

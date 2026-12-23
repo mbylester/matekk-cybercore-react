@@ -2,7 +2,7 @@ import { memo } from "react";
 import { useMemo, useRef } from "react";
 import { useReactTable, getCoreRowModel, getSortedRowModel, flexRender, createColumnHelper } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Box, Checkbox, Chip, Tooltip, Typography } from "@mui/material";
+import { Box, Checkbox, Chip, Link, Tooltip, Typography } from "@mui/material";
 import EntityLink from "./EntityLink.jsx";
 import { colors } from "../theme.js";
 import { severityColor, statusColor } from "../lib/badges.js";
@@ -16,11 +16,14 @@ function AlertsTable({
   selectedIds = new Set(),
   onToggleSelection = () => {}
 }) {
+  // The column list must never change: new cell functions would remount every
+  // cell and drop keyboard focus. Cells read changing values from table meta.
   const columns = useMemo(() => [
     col.display({
       id: "select",
-      header: () => {
-        const selectableRows = data.filter(alert => !alert.caseId);
+      header: ({ table }) => {
+        const { selectedIds, onToggleSelection } = table.options.meta;
+        const selectableRows = table.options.data.filter(alert => !alert.caseId);
         const selectableIds = selectableRows.flatMap(alert => alert.groupedAlertIds || [alert.id]);
         const selectedCount = selectableIds.filter(id => selectedIds.has(id)).length;
         const allSelected = selectableIds.length > 0 && selectedCount === selectableIds.length;
@@ -36,6 +39,7 @@ function AlertsTable({
         );
       },
       cell: info => {
+        const { selectedIds, onToggleSelection } = info.table.options.meta;
         const alert = info.row.original;
         const alertIds = alert.groupedAlertIds || [alert.id];
         const selectedCount = alertIds.filter(id => selectedIds.has(id)).length;
@@ -84,9 +88,16 @@ function AlertsTable({
             ].filter(Boolean);
         return (
           <Box>
-            <Typography sx={{ fontSize: 13, fontWeight: 650 }}>
+            <Link
+              component="button"
+              type="button"
+              underline="hover"
+              aria-label={`Open alert ${alert.id}: ${alert.attackType || "Detection rule match"}`}
+              onClick={event => { event.stopPropagation(); i.table.options.meta.onRowClick(alert); }}
+              sx={{ display: "block", maxWidth: "100%", px: 0.5, ml: -0.5, overflow: "hidden", textOverflow: "ellipsis", fontSize: 13, fontWeight: 650, color: colors.text, textAlign: "left", "&:focus-visible": { outline: `2px solid ${colors.accent}`, outlineOffset: -2 } }}
+            >
               {alert.attackType || "Detection rule match"}
-            </Typography>
+            </Link>
             <Typography sx={{ fontSize: 11.5, color: colors.textFaint, mt: 0.3 }}>
               {details.filter(Boolean).join(" · ")}
             </Typography>
@@ -190,9 +201,16 @@ function AlertsTable({
         );
       }
     })
-  ], [data, onToggleSelection, selectedIds]);
+  ], []);
 
-  const table = useReactTable({ data, columns, getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel() });
+  const table = useReactTable({
+    data,
+    columns,
+    getRowId: alert => String(alert.id),
+    meta: { selectedIds, onToggleSelection, onRowClick },
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel()
+  });
   const rows = table.getRowModel().rows;
 
   const parentRef = useRef(null);
@@ -204,8 +222,8 @@ function AlertsTable({
     overscan: 8
   });
 
-  const GRID = "36px 52px minmax(130px,1.8fr) minmax(100px,0.9fr) minmax(110px,1.35fr) minmax(86px,1fr) 68px 74px 92px";
-  const MIN_W = 830;
+  const GRID = "36px 52px minmax(130px,1.8fr) minmax(100px,0.9fr) minmax(110px,1.35fr) minmax(86px,1fr) 88px 74px 92px";
+  const MIN_W = 850;
 
   return (
     <Box ref={parentRef} sx={{ maxHeight: 520, overflow: "auto" }}>

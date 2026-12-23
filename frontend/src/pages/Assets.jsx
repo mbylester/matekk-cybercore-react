@@ -21,6 +21,7 @@ const mono = { fontFamily: "ui-monospace, Consolas, monospace", fontSize: 12.5 }
 
 export default function Assets({ onOpenPalette }) {
   const [assets, setAssets] = useState([]);
+  const [assetsLoading, setAssetsLoading] = useState(true);
   const [inventory, setInventory] = useState({ available: false, devices: [] });
   const [inventoryFilter, setInventoryFilter] = useState("");
   const [inventoryRefresh, setInventoryRefresh] = useState(0);
@@ -29,7 +30,7 @@ export default function Assets({ onOpenPalette }) {
   const { connected } = useLiveConnection();
   const { open } = useEntity();
   const location = useLocation();
-  useEffect(() => { api.assets().then(setAssets).catch(() => {}); }, []);
+  useEffect(() => { api.assets().then(setAssets).catch(() => {}).finally(() => setAssetsLoading(false)); }, []);
   useEffect(() => {
     if (location.hash !== "#network-inventory") return;
     requestAnimationFrame(() => {
@@ -92,10 +93,10 @@ export default function Assets({ onOpenPalette }) {
         EDR assets and risk scores below are reference data. Local network entries come from the Windows neighbor cache; hostnames and possible device types are clues, not verified identity. No network scan is performed.
       </DataSourceNotice>
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
-        <Grid item xs={12} sm={6} md={3}><StatCard label="Total assets" value={assets.length} hint="reference endpoints" icon={<DevicesIcon sx={{ fontSize: 16 }} />} tone={colors.accent} /></Grid>
-        <Grid item xs={12} sm={6} md={3}><StatCard label="Reference online" value={assets.filter(a => a.status === "online").length} hint="sample inventory only" icon={<CheckIcon sx={{ fontSize: 16 }} />} tone={colors.ok} /></Grid>
-        <Grid item xs={12} sm={6} md={3}><StatCard label="Reference isolated" value={assets.filter(a => a.status === "isolated").length} hint="not live EDR state" icon={<BlockIcon sx={{ fontSize: 16 }} />} tone={colors.crit} /></Grid>
-        <Grid item xs={12} sm={6} md={3}><StatCard label="Avg risk score" value={avg} hint="sample scores" icon={<SpeedIcon sx={{ fontSize: 16 }} />} tone={riskColor(avg)} /></Grid>
+        <Grid item xs={12} sm={6} md={3}><StatCard loading={assetsLoading} label="Total assets" value={assets.length} hint="reference endpoints" icon={<DevicesIcon sx={{ fontSize: 16 }} />} tone={colors.accent} /></Grid>
+        <Grid item xs={12} sm={6} md={3}><StatCard loading={assetsLoading} label="Reference online" value={assets.filter(a => a.status === "online").length} hint="sample inventory only" icon={<CheckIcon sx={{ fontSize: 16 }} />} tone={colors.ok} /></Grid>
+        <Grid item xs={12} sm={6} md={3}><StatCard loading={assetsLoading} label="Reference isolated" value={assets.filter(a => a.status === "isolated").length} hint="not live EDR state" icon={<BlockIcon sx={{ fontSize: 16 }} />} tone={colors.crit} /></Grid>
+        <Grid item xs={12} sm={6} md={3}><StatCard loading={assetsLoading} label="Avg risk score" value={avg} hint="sample scores" icon={<SpeedIcon sx={{ fontSize: 16 }} />} tone={riskColor(avg)} /></Grid>
       </Grid>
       <Panel title="Sample endpoint inventory" meta="Reference data · no EDR source connected">
         <DataGrid cols={cols} rows={assets} minW={1050} onRow={r => open(r.hostname)} />

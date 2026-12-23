@@ -13,6 +13,7 @@ from app.main import app
 from app.main import app
 from app.models.database_models import Agent, Base, DetectionAlert, IngestedEvent, SavedSearchNotification
 from app.repositories import database
+from app.services import mitre_heatmap
 from app.services.search_query import SearchRequest
 
 client = TestClient(app)
@@ -554,3 +555,31 @@ def test_pdf_export_rejects_unknown_report_type():
 
     assert response.status_code == 422
     assert "report_type must be one of" in response.text
+
+
+def test_detection_rules_report_severity_and_lifecycle_status(monkeypatch):
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        api_router._require_suppression_reader,
+        lambda: {"sub": "test-analyst"},
+    )
+    response = client.get("/api/detection/rules/state")
+
+    assert response.status_code == 200
+    rules = {rule["rule_id"]: rule for rule in response.json()}
+    levels = {int(rule["id"]): rule.get("level") for rule in mitre_heatmap._all_rules()}
+    for rule_id, rule in rules.items():
+        level = levels[rule_id]
+        expected = (
+            "varies" if level is None
+            else "critical" if level >= 12
+            else "high" if level >= 8
+            else "medium" if level >= 5
+            else "low"
+        )
+        assert rule["severity"] == expected, rule_id
+        assert rule["status"] in {"experimental", "testing", "stable", "deprecated"}
+    assert rules[9301]["severity"] == "varies"
+    assert {rule["severity"] for rule in rules.values()} == {
+        "low", "medium", "high", "critical", "varies"
+    }

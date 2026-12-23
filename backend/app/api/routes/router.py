@@ -475,6 +475,12 @@ class DetectionRuleStateRequest(BaseModel):
         return value
 
 
+def _rule_severity(rule: dict[str, Any]) -> str:
+    level = rule.get("level")
+    # The threat-intelligence rule sets its level from each indicator's confidence.
+    return "varies" if level is None else database._severity(level)
+
+
 @router.get("/detection/rules/state", dependencies=[Depends(_require_suppression_reader)])
 def list_detection_rule_state(environment: str | None = None):
     try:
@@ -506,6 +512,7 @@ def list_detection_rule_state(environment: str | None = None):
             "title": rule.get("desc") or rule.get("title"),
             "source": rule.get("source"),
             "platform": rule.get("platform"),
+            "severity": _rule_severity(rule),
             **lifecycle,
             "tuning": states.get(str(rule["id"]), {}).get("tuning", {}),
             "tuning_fields": sorted(tuning_fields),

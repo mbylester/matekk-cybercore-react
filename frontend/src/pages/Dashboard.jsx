@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Alert as InlineAlert, Grid, Paper, Box, Typography, Button, Stack, CircularProgress, TextField, MenuItem } from "@mui/material";
+import { Alert as InlineAlert, Grid, Paper, Box, Typography, Button, Stack, CircularProgress, Skeleton, TextField, MenuItem } from "@mui/material";
 import AgentIcon from "@mui/icons-material/DnsOutlined";
 import DetectionIcon from "@mui/icons-material/NotificationsActiveOutlined";
 import SeverityIcon from "@mui/icons-material/ReportProblemOutlined";
@@ -38,11 +38,11 @@ export default function Dashboard({ onOpenPalette }) {
   const [agents, setAgents] = useState([]);
   const [searchParams, setSearchParams] = useSearchParams();
   const agentFilter = searchParams.get("agent_id") || "all";
-  const [agentsSource, setAgentsSource] = useState("unavailable");
-  const [alertsSource, setAlertsSource] = useState("unavailable");
-  const [casesSource, setCasesSource] = useState("unavailable");
-  const [overviewSource, setOverviewSource] = useState("unavailable");
-  const [fastApiConnected, setFastApiConnected] = useState(false);
+  const [agentsSource, setAgentsSource] = useState("loading");
+  const [alertsSource, setAlertsSource] = useState("loading");
+  const [casesSource, setCasesSource] = useState("loading");
+  const [overviewSource, setOverviewSource] = useState("loading");
+  const [fastApiConnected, setFastApiConnected] = useState(null);
   const [serviceHealth, setServiceHealth] = useState(null);
   const [coverage, setCoverage] = useState(null);
   const [operations, setOperations] = useState(null);
@@ -136,6 +136,9 @@ export default function Dashboard({ onOpenPalette }) {
     }, 1000);
   }
 
+  const healthPending = fastApiConnected === null;
+  const alertsPending = alertsSource === "loading";
+  const overviewPending = overviewSource === "loading";
   const topTech = (coverage?.techniques || []).filter(item => item.has_rule).slice(0, 5);
   const volume = useMemo(() => {
     const today = new Date();
@@ -165,17 +168,17 @@ export default function Dashboard({ onOpenPalette }) {
     <Layout title="SOC overview" subtitle="Backend detections, agent inventory, incident records, and service readiness"
       connected={fastApiConnected} onOpenPalette={onOpenPalette} topRight={(
         <Stack direction="row" alignItems="center" gap={0.75}>
-          <Typography sx={{ display: { xs: "none", lg: "block" }, fontSize: 11, color: colors.textFaint, mr: 0.5 }}>
+          <Typography sx={{ display: { xs: "none", xl: "block" }, fontSize: 11, color: colors.textFaint, mr: 0.5 }}>
             {updatedAt ? `Updated ${updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "Loading dashboard"}
           </Typography>
           <TextField select size="small" label="Agent / host" value={agentFilter} onChange={event => { const next = new URLSearchParams(searchParams); if (event.target.value === "all") next.delete("agent_id"); else next.set("agent_id", event.target.value); setSearchParams(next); }} sx={{ minWidth: 160, "& .MuiInputBase-root": { height: 34, fontSize: 11 } }}>
             <MenuItem value="all">All agents</MenuItem>{agents.map(agent => <MenuItem key={agent.agent_id} value={agent.agent_id}>{agent.hostname}</MenuItem>)}
           </TextField>
-          <Button aria-label="Export alerts" size="small" onClick={exportAlerts} disabled={!alerts.length} startIcon={<DownloadIcon />} sx={{ minWidth: { xs: 34, sm: "auto" }, px: { xs: 0.7, sm: 1.2 }, border: `1px solid ${colors.panelBorder}`, color: colors.textDim }}>
-            <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>Export</Box>
+          <Button aria-label="Export alerts" size="small" onClick={exportAlerts} disabled={!alerts.length} startIcon={<DownloadIcon />} sx={{ px: 1.2, border: `1px solid ${colors.panelBorder}`, color: colors.textDim }}>
+            Export
           </Button>
-          <Button aria-label="Refresh dashboard" size="small" onClick={refreshDashboard} disabled={refreshing} startIcon={refreshing ? <CircularProgress size={14} /> : <RefreshIcon />} sx={{ minWidth: { xs: 34, sm: "auto" }, px: { xs: 0.7, sm: 1.2 }, bgcolor: colors.accent, color: colors.onAccent, "&:hover": { bgcolor: colors.accent, filter: "brightness(1.08)" } }}>
-            <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>{refreshing ? "Refreshing" : "Refresh"}</Box>
+          <Button aria-label="Refresh dashboard" size="small" onClick={refreshDashboard} disabled={refreshing} startIcon={refreshing ? <CircularProgress size={14} /> : <RefreshIcon />} sx={{ px: 1.2, bgcolor: colors.accent, color: colors.onAccent, "&:hover": { bgcolor: colors.accent, filter: "brightness(1.08)" } }}>
+            {refreshing ? "Refreshing" : "Refresh"}
           </Button>
         </Stack>
       )}>
@@ -186,16 +189,16 @@ export default function Dashboard({ onOpenPalette }) {
 
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard source={agentsSource} label="Detection Agents" value={visibleAgents.length} hint={fastApiConnected ? (agentFilter === "all" ? "registered with FastAPI" : "selected agent") : "latest loaded inventory"} icon={<AgentIcon sx={{ fontSize: 16 }} />} tone={colors.accent} glow="rgba(var(--accent-rgb),0.3)" />
+          <StatCard source={agentsSource} loading={agentsSource === "loading"} label="Detection Agents" value={visibleAgents.length} hint={fastApiConnected ? (agentFilter === "all" ? "registered with FastAPI" : "selected agent") : "latest loaded inventory"} icon={<AgentIcon sx={{ fontSize: 16 }} />} tone={colors.accent} glow="rgba(var(--accent-rgb),0.3)" />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard source={alertsSource} to="/detection-agents" label="Detections" value={alerts.length} hint="latest 100 persisted alerts" icon={<DetectionIcon sx={{ fontSize: 16 }} />} tone={colors.warn} glow="rgba(255,182,72,0.3)" />
+          <StatCard source={alertsSource} loading={alertsSource === "loading"} to="/detection-agents" label="Detections" value={alerts.length} hint="latest 100 persisted alerts" icon={<DetectionIcon sx={{ fontSize: 16 }} />} tone={colors.warn} glow="rgba(255,182,72,0.3)" />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard source={alertsSource} to="/detection-agents" label="High / Critical" value={highSeverityDetections} hint={`${criticalDetections} critical detections`} icon={<SeverityIcon sx={{ fontSize: 16 }} />} tone={colors.crit} glow="rgba(255,92,122,0.3)" />
+          <StatCard source={alertsSource} loading={alertsSource === "loading"} to="/detection-agents" label="High / Critical" value={highSeverityDetections} hint={`${criticalDetections} critical detections`} icon={<SeverityIcon sx={{ fontSize: 16 }} />} tone={colors.crit} glow="rgba(255,92,122,0.3)" />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard source={agentsSource} label="Agents Online" value={onlineAgents} hint={`of ${visibleAgents.length} selected`} icon={<OnlineIcon sx={{ fontSize: 16 }} />} tone={colors.ok} glow="rgba(255,92,122,0.3)" />
+          <StatCard source={agentsSource} loading={agentsSource === "loading"} label="Agents Online" value={onlineAgents} hint={`of ${visibleAgents.length} selected`} icon={<OnlineIcon sx={{ fontSize: 16 }} />} tone={colors.ok} glow="rgba(255,92,122,0.3)" />
         </Grid>
       </Grid>
 
@@ -207,8 +210,8 @@ export default function Dashboard({ onOpenPalette }) {
 
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} md={7}>
-          <Panel source={alertsSource} title="Recorded alert volume · last 7 days" meta={`Newest ${alerts.length} persisted alerts`}>
-            <VolumeChart data={volume} />
+          <Panel source={alertsSource} title="Recorded alert volume · last 7 days" meta={alertsPending ? "Loading alerts…" : `Newest ${alerts.length} persisted alerts`}>
+            {alertsPending ? <Skeleton variant="rounded" height={150} aria-label="Loading alert volume" /> : <VolumeChart data={volume} />}
             <Typography sx={{ mt: 0.5, fontSize: 10.5, color: colors.textFaint }}>
               Counts use the newest 100 non-synthetic alerts loaded for this dashboard and may not represent the full historical volume.
             </Typography>
@@ -216,8 +219,8 @@ export default function Dashboard({ onOpenPalette }) {
         </Grid>
         <Grid item xs={12} md={5}>
           <Panel source={alertsSource} title="Alert severity" meta="Newest persisted detections">
-            <SeverityDonut alerts={alerts} />
-            {!alerts.length && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>No alerts are available in the current record set.</Typography>}
+            {alertsPending ? <Skeleton variant="rounded" height={150} aria-label="Loading alert severity" /> : <SeverityDonut alerts={alerts} />}
+            {!alertsPending && !alerts.length && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>No alerts are available in the current record set.</Typography>}
           </Panel>
         </Grid>
       </Grid>
@@ -226,8 +229,8 @@ export default function Dashboard({ onOpenPalette }) {
         <Grid item xs={12} md={5}>
           <Panel source="live" title="Service readiness" meta="Backend /ready check">
             <Stack gap={1.1} sx={{ py: 0.5 }}>
-              <HealthRow label="FastAPI" ready={serviceHealth !== null} detail={serviceHealth ? "Responding" : "No response"} />
-              <HealthRow label="PostgreSQL" ready={serviceHealth?.database_available} detail={serviceHealth?.database_available ? "Available" : serviceHealth ? "Unavailable" : "Unknown"} />
+              <HealthRow label="FastAPI" ready={healthPending ? null : serviceHealth !== null} detail={healthPending ? "Checking" : serviceHealth ? "Responding" : "No response"} />
+              <HealthRow label="PostgreSQL" ready={serviceHealth?.database_available} detail={serviceHealth?.database_available ? "Available" : serviceHealth ? "Unavailable" : healthPending ? "Checking" : "Unknown"} />
               {serviceHealth?.queue && <HealthRow label="Redis" ready={serviceHealth.queue.redis_available} detail={serviceHealth.queue.redis_available ? "Available" : "Unavailable"} />}
               {serviceHealth?.queue && <HealthRow label="Queue worker" ready={serviceHealth.queue.worker_alive} detail={serviceHealth.queue.worker_alive ? "Heartbeat seen" : "No recent heartbeat"} />}
               <HealthRow
@@ -244,8 +247,8 @@ export default function Dashboard({ onOpenPalette }) {
                   {collector.error}
                 </InlineAlert>
               )}
-              <Typography sx={{ pt: 0.5, color: fastApiConnected ? colors.ok : colors.warn, fontSize: 12, fontWeight: 700 }}>
-                {fastApiConnected ? "Ready to accept and process events" : serviceHealth ? "Not ready — inspect unavailable dependencies" : "Backend is unreachable"}
+              <Typography sx={{ pt: 0.5, color: healthPending ? colors.textFaint : fastApiConnected ? colors.ok : colors.warn, fontSize: 12, fontWeight: 700 }}>
+                {healthPending ? "Checking services…" : fastApiConnected ? "Ready to accept and process events" : serviceHealth ? "Not ready — inspect unavailable dependencies" : "Backend is unreachable"}
               </Typography>
             </Stack>
           </Panel>
@@ -263,7 +266,7 @@ export default function Dashboard({ onOpenPalette }) {
                 <Typography sx={{ fontSize: 12.5, fontFamily: "ui-monospace, Consolas, monospace", color: colors.accent }}>{item.ip}</Typography>
                 <Bar value={item.count} max={Math.max(...ov.topAttackers.map(source => source.count), 1)} color={colors.crit} />
               </Box>
-            )) : <Typography sx={{ fontSize: 12, color: colors.textFaint }}>{ov ? "No source IPs are recorded on current alerts." : "Alert summary is unavailable."}</Typography>}
+            )) : overviewPending ? <Skeleton variant="rounded" height={80} aria-label="Loading alert summary" /> : <Typography sx={{ fontSize: 12, color: colors.textFaint }}>{ov ? "No source IPs are recorded on current alerts." : "Alert summary is unavailable."}</Typography>}
           </Panel>
         </Grid>
         <Grid item xs={12} md={4}>
@@ -276,7 +279,7 @@ export default function Dashboard({ onOpenPalette }) {
                 </Box>
                 <Bar value={item.count} max={Math.max(...ov.topTargets.map(target => target.count), 1)} color={colors.accent2} />
               </Box>
-            )) : <Typography sx={{ fontSize: 12, color: colors.textFaint }}>{ov ? "No target details are recorded on current alerts." : "Alert summary is unavailable."}</Typography>}
+            )) : overviewPending ? <Skeleton variant="rounded" height={80} aria-label="Loading alert summary" /> : <Typography sx={{ fontSize: 12, color: colors.textFaint }}>{ov ? "No target details are recorded on current alerts." : "Alert summary is unavailable."}</Typography>}
           </Panel>
         </Grid>
         <Grid item xs={12} md={4}>
@@ -286,7 +289,7 @@ export default function Dashboard({ onOpenPalette }) {
                 <Typography sx={{ fontSize: 12, color: colors.textDim }}>{item.name}</Typography>
                 <Bar value={item.value} max={Math.max(...ov.bySource.map(source => source.value), 1)} color={colors.accent2} />
               </Box>
-            )) : <Typography sx={{ fontSize: 12, color: colors.textFaint }}>{ov ? "No source attribution is recorded." : "Alert summary is unavailable."}</Typography>}
+            )) : overviewPending ? <Skeleton variant="rounded" height={80} aria-label="Loading alert summary" /> : <Typography sx={{ fontSize: 12, color: colors.textFaint }}>{ov ? "No source attribution is recorded." : "Alert summary is unavailable."}</Typography>}
           </Panel>
         </Grid>
       </Grid>
@@ -294,6 +297,7 @@ export default function Dashboard({ onOpenPalette }) {
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid item xs={12} md={6}>
           <Panel source={agentsSource} title="Detection Agent Fleet" meta={fastApiConnected ? `${onlineAgents} active · ${visibleAgents.length - onlineAgents} disconnected` : "Latest loaded inventory"}>
+            {agentsSource === "loading" && <Skeleton variant="rounded" height={80} aria-label="Loading agents" />}
             {visibleAgents.map(agent => (
               <Box key={agent.agent_id} sx={{ display: "grid", gridTemplateColumns: "1fr 110px 100px", alignItems: "center", gap: 1.5, mb: 1, p: "6px 8px", borderRadius: "8px" }}>
                 <Box><Typography sx={{ fontSize: 13, fontWeight: 600 }}>{agent.hostname}</Typography><Typography sx={{ fontSize: 11, color: colors.textFaint }}>{agent.agent_id}</Typography></Box>
@@ -302,11 +306,11 @@ export default function Dashboard({ onOpenPalette }) {
               </Box>
             ))}
             {fastApiConnected && visibleAgents.length === 0 && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>No agents have checked in yet.</Typography>}
-            {!fastApiConnected && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>Agent status will appear when FastAPI is available.</Typography>}
+            {!healthPending && !fastApiConnected && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>Agent status will appear when FastAPI is available.</Typography>}
           </Panel>
         </Grid>
         <Grid item xs={12} md={6}>
-          <Panel source={coverage ? "configured" : "unavailable"} title="Rule-backed ATT&CK coverage" meta={coverage ? `${coverage.summary.covered} fully covered · ${coverage.techniques.filter(item => item.has_rule).length} rule-backed` : "Coverage unavailable"}>
+          <Panel source={coverage ? "configured" : overviewPending ? "loading" : "unavailable"} title="Rule-backed ATT&CK coverage" meta={coverage ? `${coverage.summary.covered} fully covered · ${coverage.techniques.filter(item => item.has_rule).length} rule-backed` : overviewPending ? "Loading coverage…" : "Coverage unavailable"}>
             {topTech.map(t => (
               <Box key={t.id} onClick={() => navigate("/mitre")} sx={{ display: "grid", gridTemplateColumns: "60px 1fr 140px", alignItems: "center", gap: 1.5, mb: 1, p: "6px 8px", borderRadius: "8px", cursor: "pointer", "&:hover": { bgcolor: "rgba(var(--accent-rgb),0.07)" } }}>
                 <Typography sx={{ fontSize: 12, fontFamily: "ui-monospace, Consolas, monospace", color: colors.accent, fontWeight: 700 }}>{t.id}</Typography>
@@ -315,13 +319,14 @@ export default function Dashboard({ onOpenPalette }) {
               </Box>
             ))}
             {coverage && topTech.length === 0 && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>No rule-backed ATT&CK techniques are available.</Typography>}
-            {!coverage && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>Rule-backed coverage will appear when the detection API is available.</Typography>}
+            {!coverage && overviewPending && <Skeleton variant="rounded" height={80} aria-label="Loading coverage" />}
+            {!coverage && !overviewPending && <Typography sx={{ fontSize: 12, color: colors.textFaint }}>Rule-backed coverage will appear when the detection API is available.</Typography>}
           </Panel>
         </Grid>
       </Grid>
 
-      <Panel source={alertsSource} title="Recent backend detections" meta={`${groupDuplicateAlerts(alerts).length} alert groups · ${alerts.reduce((total, alert) => total + (alert.occurrenceCount || 1), 0)} firings`} sx={{ mb: 2.5 }}>
-        <AlertsTable
+      <Panel source={alertsSource} title="Recent backend detections" meta={alertsPending ? "Loading alerts…" : `${groupDuplicateAlerts(alerts).length} alert groups · ${alerts.reduce((total, alert) => total + (alert.occurrenceCount || 1), 0)} firings`} sx={{ mb: 2.5 }}>
+        {alertsPending ? <Skeleton variant="rounded" height={200} aria-label="Loading alerts" /> : <AlertsTable
           data={groupDuplicateAlerts(alerts).slice(0, 6).map(group => ({
             ...group.alert,
             occurrenceCount: group.occurrenceCount,
@@ -329,12 +334,12 @@ export default function Dashboard({ onOpenPalette }) {
             lastSeen: group.lastSeen || group.alert.time
           }))}
           onRowClick={setSelected}
-        />
+        />}
       </Panel>
 
       <Panel source={casesSource} title="Case records" meta="Stored by this backend">
         <Box sx={{ overflowX: "auto" }}>
-          <Box sx={{ minWidth: 450 }}><CasesTable data={cases} /></Box>
+          <Box sx={{ minWidth: 450 }}>{casesSource === "loading" ? <Skeleton variant="rounded" height={100} aria-label="Loading cases" /> : <CasesTable data={cases} />}</Box>
         </Box>
       </Panel>
 
@@ -530,7 +535,7 @@ function OperationsFeed() {
   const { connected } = useLiveConnection();
   const { lines } = useLiveEvents();
   return (
-    <Panel source={connected ? "live" : "unavailable"} title="Console activity feed" meta={connected ? "SSE connected" : "SSE disconnected"}>
+    <Panel source={connected ? "live" : connected === null ? "loading" : "unavailable"} title="Console activity feed" meta={connected ? "SSE connected" : connected === null ? "SSE connecting" : "SSE disconnected"}>
       <LiveFeed lines={lines} />
     </Panel>
   );

@@ -15,6 +15,7 @@ import {
   Tooltip
 } from "@mui/material";
 import { colors, tint } from "../theme.js";
+import { lifecycleColor, severityColor } from "../lib/badges.js";
 import ResourceState from "./ResourceState.jsx";
 
 const TUNING_INPUTS = {
@@ -95,10 +96,12 @@ export default function RuleTable({
     >
       <Box sx={{ overflowX: "auto" }}>
         {actionError && <Alert severity="error" sx={{ mb: 1 }}>{actionError}</Alert>}
-        <Table size="small" aria-label="Detection rules" sx={{ minWidth: 1120 }}>
+        <Table size="small" aria-label="Detection rules" sx={{ minWidth: 1300 }}>
           <TableHead>
             <TableRow>
               <TableCell>Rule ID / title</TableCell>
+              <TableCell>Severity</TableCell>
+              <TableCell>Lifecycle</TableCell>
               <TableCell>Source</TableCell>
               <TableCell>Platform</TableCell>
               <TableCell>Enabled</TableCell>
@@ -122,6 +125,16 @@ export default function RuleTable({
                     <TableCell sx={{ minWidth: 190 }}>
                       <Box sx={{ color: colors.textFaint, fontFamily: "monospace", fontSize: 11 }}>{id}</Box>
                       <Box sx={{ fontWeight: 700 }}>{rule.title || rule.desc || `Rule ${id}`}</Box>
+                    </TableCell>
+                    <TableCell>
+                      {rule.severity
+                        ? <Chip size="small" label={rule.severity} color={severityColor(rule.severity)} title={rule.severity === "varies" ? "Set by the confidence of the matched indicator" : undefined} sx={{ textTransform: "capitalize" }} />
+                        : "—"}
+                    </TableCell>
+                    <TableCell>
+                      {rule.status
+                        ? <Chip size="small" variant="outlined" label={rule.status} color={lifecycleColor(rule.status)} sx={{ textTransform: "capitalize" }} />
+                        : "—"}
                     </TableCell>
                     <TableCell>{rule.source || "—"}</TableCell>
                     <TableCell>{rule.platform || "—"}</TableCell>
@@ -214,7 +227,7 @@ export default function RuleTable({
                   </TableRow>
                   {isEditing && (
                     <TableRow>
-                      <TableCell colSpan={9} sx={{ bgcolor: tint(colors.accent, 5) }}>
+                      <TableCell colSpan={11} sx={{ bgcolor: tint(colors.accent, 5) }}>
                         <Stack spacing={1.5}>
                           <Box sx={{ fontSize: 12, fontWeight: 700 }}>Edit tuning · rule {id}</Box>
                           <Stack direction={{ xs: "column", md: "row" }} gap={1.25} flexWrap="wrap">

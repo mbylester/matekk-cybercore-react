@@ -90,7 +90,7 @@ def test_collector_and_host_graph_routes_use_persisted_data(monkeypatch):
 def test_detection_rule_state_accepts_analyst_bearer(monkeypatch):
     monkeypatch.setattr(
         api_router,
-        "require_analyst",
+        "require_viewer",
         lambda _credentials: {"sub": "test-analyst"},
     )
 

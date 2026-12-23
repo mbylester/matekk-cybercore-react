@@ -25,14 +25,14 @@ from ...core.config import (
     REPORT_RETENTION_DAYS,
     REPORT_SCHEDULE_MAX_PER_USER,
 )
-from ...core.oidc import require_admin, require_analyst, require_scoped_analyst
+from ...core.oidc import require_admin, require_analyst, require_scoped_analyst, require_scoped_viewer
 from ...core.identity_directory import get_keycloak_assignment_directory
 from ...models.database_models import AuditLog, ReportRecord, ReportSchedule
 from ...repositories import database, rule_repository
 from ...repositories.database import SessionLocal
 from ...services.entity_evidence_redaction import redact_sensitive_text
 
-router = APIRouter(dependencies=[Depends(require_scoped_analyst)])
+router = APIRouter(dependencies=[Depends(require_scoped_viewer)])
 
 REPORT_TYPES = {
     "alerts", "cases", "audit", "detection_rules",
@@ -421,7 +421,7 @@ def export_report(body: ReportExportRequest, request: Request, actor: dict = Dep
 
 
 @router.get("/reports")
-def list_reports(actor: dict = Depends(require_scoped_analyst)):
+def list_reports(actor: dict = Depends(require_scoped_viewer)):
     with SessionLocal() as session:
         stmt = select(ReportRecord).order_by(ReportRecord.created_at.desc(), ReportRecord.id.desc()).limit(500)
         if not _is_admin(actor):
@@ -431,7 +431,7 @@ def list_reports(actor: dict = Depends(require_scoped_analyst)):
 
 
 @router.get("/reports/{report_id}/download")
-def download_report(report_id: int, actor: dict = Depends(require_scoped_analyst)):
+def download_report(report_id: int, actor: dict = Depends(require_scoped_viewer)):
     with SessionLocal() as session:
         record = session.get(ReportRecord, report_id)
         if record is None or (not _is_admin(actor) and record.owner_sub != _owner_sub(actor)):
@@ -504,7 +504,7 @@ def create_report_schedule(body: ReportScheduleWrite, actor: dict = Depends(requ
 
 
 @router.get("/reports/schedules")
-def list_report_schedules(actor: dict = Depends(require_scoped_analyst)):
+def list_report_schedules(actor: dict = Depends(require_scoped_viewer)):
     with SessionLocal() as session:
         stmt = select(ReportSchedule).order_by(ReportSchedule.next_run.asc(), ReportSchedule.id.asc())
         if not _is_admin(actor):

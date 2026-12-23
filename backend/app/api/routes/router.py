@@ -17,7 +17,7 @@ from sqlalchemy.exc import DBAPIError
 from ...repositories import database, operations_repository, rule_repository
 from ...services.detection_engine import THREAT_INTEL_RULE, analyze, Batch
 from ...core.security import require_event_read_key, require_key, require_agent_key
-from ...core.oidc import require_admin, require_analyst, require_scoped_analyst
+from ...core.oidc import require_admin, require_scoped_analyst, require_viewer, require_scoped_viewer
 from ...ingestion.normalization import normalize_event
 from ...ingestion.records import event_records as _event_records
 from ...services.mitre_coverage import get_mitre_coverage
@@ -123,7 +123,7 @@ def _require_suppression_reader(
         if separator and token
         else None
     )
-    return require_analyst(credentials)
+    return require_viewer(credentials)
 
 
 def _require_suppression_admin(
@@ -635,7 +635,7 @@ def revoke_detection_suppression(
     return record
 
 
-@router.get("/events/normalized", dependencies=[Depends(require_event_read_key), Depends(require_scoped_analyst)])
+@router.get("/events/normalized", dependencies=[Depends(require_event_read_key), Depends(require_scoped_viewer)])
 def list_ingested_events(
     agent_id: Optional[str] = None,
     limit: int = Query(default=100, ge=1, le=500),
@@ -644,7 +644,7 @@ def list_ingested_events(
     return database.get_ingested_events(limit=limit, agent_id=agent_id)
 
 
-@router.get("/network-inventory", dependencies=[Depends(require_scoped_analyst)])
+@router.get("/network-inventory", dependencies=[Depends(require_scoped_viewer)])
 def get_network_inventory():
     """Return the latest passive Windows neighbor-table snapshot, if available."""
     records = database.get_ingested_events(
@@ -695,7 +695,7 @@ def _lookup_mac_vendor(mac_address: str) -> str | None:
         return None
 
 
-@router.get("/recon/telemetry", dependencies=[Depends(require_scoped_analyst)])
+@router.get("/recon/telemetry", dependencies=[Depends(require_scoped_viewer)])
 def list_recon_telemetry(
     after_id: Optional[int] = Query(default=None, ge=0),
     limit: int = Query(default=500, ge=1, le=500),
@@ -751,7 +751,7 @@ def list_recon_telemetry(
     return telemetry
 
 
-@router.get("/detection/alerts", dependencies=[Depends(require_scoped_analyst)])
+@router.get("/detection/alerts", dependencies=[Depends(require_scoped_viewer)])
 def list_alerts(
     min_level: int = Query(default=0, ge=0, le=15),
     max_level: Optional[int] = Query(default=None, ge=0, le=15),
@@ -806,12 +806,12 @@ def list_alerts(
     ]
 
 
-@router.get("/detection/agents", dependencies=[Depends(require_scoped_analyst)])
+@router.get("/detection/agents", dependencies=[Depends(require_scoped_viewer)])
 def list_agents():
     return database.get_agents()
 
 
-@router.get("/detection/alerts/{alert_id}", dependencies=[Depends(require_scoped_analyst)])
+@router.get("/detection/alerts/{alert_id}", dependencies=[Depends(require_scoped_viewer)])
 def get_detection_alert(alert_id: str):
     """Return one alert with its stored event fields and original log evidence."""
     alert = database.get_alert(alert_id)
@@ -827,7 +827,7 @@ def get_detection_alert(alert_id: str):
 
 @router.get(
     "/detection/alerts/{alert_id}/process-correlation",
-    dependencies=[Depends(require_scoped_analyst)],
+    dependencies=[Depends(require_scoped_viewer)],
 )
 def get_alert_process_correlation(alert_id: str):
     """Correlate a web alert with same-endpoint Sysmon network/process telemetry."""
@@ -858,7 +858,7 @@ def get_alert_process_correlation(alert_id: str):
 
 @router.get(
     "/detection/correlation-coverage",
-    dependencies=[Depends(require_scoped_analyst)],
+    dependencies=[Depends(require_scoped_viewer)],
 )
 def detection_correlation_coverage():
     """Summarize recent per-endpoint Sysmon availability and web-alert matches."""
@@ -882,7 +882,7 @@ def detection_correlation_coverage():
     )
 
 
-@router.get("/detection/coverage", dependencies=[Depends(require_scoped_analyst)])
+@router.get("/detection/coverage", dependencies=[Depends(require_scoped_viewer)])
 def detection_coverage():
     """Report rule-, test-, and collector-backed ATT&CK coverage."""
     return get_mitre_coverage(operations_repository.get_verified_techniques())
@@ -952,7 +952,7 @@ def detection_mitre_matrix(
     source: list[str] | None = Query(default=None),
     environment: str = Query(default="dev"),
     include_subtechniques: bool = True,
-    actor: dict = Depends(require_scoped_analyst),
+    actor: dict = Depends(require_scoped_viewer),
 ):
     _check_mitre_rate_limit(request, actor)
     sources, selected_environment = _mitre_query_filters(source, environment)
@@ -972,7 +972,7 @@ def detection_mitre_technique(
     source: list[str] | None = Query(default=None),
     environment: str = Query(default="dev"),
     include_subtechniques: bool = True,
-    actor: dict = Depends(require_scoped_analyst),
+    actor: dict = Depends(require_scoped_viewer),
 ):
     _check_mitre_rate_limit(request, actor)
     if not mitre_heatmap.is_valid_technique_id(technique_id):
@@ -1007,7 +1007,7 @@ def detection_mitre_navigator(
     include_subtechniques: bool = True,
     state: str = Query(default="all"),
     q: str = Query(default="", max_length=200),
-    actor: dict = Depends(require_scoped_analyst),
+    actor: dict = Depends(require_scoped_viewer),
 ):
     _check_mitre_rate_limit(request, actor)
     if state not in {"all", "covered", "partial", "none"}:

@@ -181,6 +181,7 @@ services:
     restart: unless-stopped
     cpus: 1.0
     mem_limit: 768m
+    entrypoint: ["/bin/bash", "/opt/cybercore/start-keycloak.sh"]
     command: ["start-dev", "--import-realm"]
     env_file:
       - .env.keycloak
@@ -196,6 +197,7 @@ services:
       # volume keeps the read-only root filesystem while seeding the image files.
       - keycloaklib:/opt/keycloak/lib/quarkus
       - ./keycloak/realms:/opt/keycloak/data/import:ro
+      - ./keycloak/start-keycloak.sh:/opt/cybercore/start-keycloak.sh:ro
 
   opensearch:
     image: opensearchproject/opensearch:2.17.0@sha256:7b9517dff561f54456fad947f11820fa595a340fd1034fc63d57b77f724b3f8f

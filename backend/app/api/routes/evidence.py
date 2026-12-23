@@ -23,7 +23,7 @@ from ...core.config import (
     EVIDENCE_MAX_FILE_SIZE,
     EVIDENCE_RETENTION_DAYS,
 )
-from ...core.oidc import require_admin, require_analyst, require_scoped_analyst
+from ...core.oidc import require_admin, require_analyst, require_scoped_analyst, require_scoped_viewer
 from ...repositories import evidence_repository
 from ...repositories.evidence_repository import EvidenceLegalHold, EvidenceNotFound
 from ...services.metrics import record_evidence_action, record_storage_error
@@ -225,7 +225,7 @@ def upload_evidence(
 def list_evidence(
     case_id: str,
     request: Request,
-    actor: dict[str, Any] = Depends(require_scoped_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_viewer),
 ):
     request_id, ip_address = _request_details(request)
     try:
@@ -251,7 +251,7 @@ async def download_evidence(
     case_id: str,
     file_id: int,
     request: Request,
-    actor: dict[str, Any] = Depends(require_scoped_analyst),
+    actor: dict[str, Any] = Depends(require_scoped_viewer),
 ):
     request_id, ip_address = _request_details(request)
     try:

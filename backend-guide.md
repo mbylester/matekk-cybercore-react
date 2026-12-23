@@ -25,7 +25,7 @@ locally. PostgreSQL is the authoritative datastore; Supabase is not required.
   actions remain simulated.
 
 The prototype uses Keycloak OIDC for analyst sign-in and requires analyst or
-admin roles on dashboard and detection APIs. Fine-grained team access currently
+admin roles for dashboard and detection writes; viewers can read. Fine-grained team access currently
 applies only to shared regression-filter presets. Case, alert, evidence, and recovery
 workflow actions record the authenticated subject. Production SSO hardening,
 fine-grained authorization, and audit retention/tamper protection remain
@@ -283,7 +283,7 @@ database. Stop both development servers with `Ctrl+C`.
 ### Analyst login and API authorization
 
 For local development, copy the Keycloak bootstrap template, replace its
-placeholder password, and start the identity service from the repository root:
+placeholder password, set both `CYBERCORE_*_INITIAL_PASSWORD` values, and start the identity service from the repository root:
 
 ```powershell
 Copy-Item .env.keycloak.example .env.keycloak
@@ -317,7 +317,8 @@ The API refuses to start if demo auth is enabled with
 
 FastAPI verifies RS256 signature via the realm JWKS and validates expiry,
 issuer, and `cybercore-api` audience. Dashboard and detection API routes
-require `analyst` or `admin` in `realm_access.roles`; missing credentials
+require a CyberCore role in `realm_access.roles`: any role, including `viewer`,
+for reads, and `analyst` or `admin` for writes. Missing credentials
 return 401 and missing roles return 403. The browser sends the access token as
 an `Authorization: Bearer` header, including for the live event stream.
 Health/readiness remain public. Event ingestion remains protected by `SIEM_KEY`
@@ -489,7 +490,7 @@ Invoke-RestMethod "http://localhost:8000/api/detection/agents"
 Invoke-RestMethod "http://localhost:8000/api/detection/alerts"
 ```
 
-These detection read endpoints require an analyst/admin Keycloak Bearer token,
+These detection read endpoints require a Keycloak Bearer token with any CyberCore role,
 like the dashboard APIs. Keep the development deployment on a trusted network
 and configure production authorization before exposing it more broadly.
 

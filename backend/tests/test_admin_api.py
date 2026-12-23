@@ -239,7 +239,7 @@ def test_concurrent_admin_demotions_leave_at_least_one_admin(
             "previousRoles": previous_roles,
         }
 
-    monkeypatch.setattr(admin_routes, "require_analyst", resolve_actor)
+    monkeypatch.setattr(admin_routes, "require_viewer", resolve_actor)
     monkeypatch.setattr(admin_routes, "update_keycloak_user_roles", update_roles)
     monkeypatch.setattr(admin_routes, "_audit", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(
@@ -274,7 +274,7 @@ def test_admin_rate_limit_returns_429_and_resets(monkeypatch, isolated_database)
         "preferred_username": "admin",
         "realm_access": {"roles": ["admin"]},
     }
-    monkeypatch.setattr(admin_routes, "require_analyst", lambda _credentials: actor)
+    monkeypatch.setattr(admin_routes, "require_viewer", lambda _credentials: actor)
     monkeypatch.setattr(admin_routes, "_ADMIN_RATE_LIMIT", 2)
     monkeypatch.setattr(admin_routes, "_ADMIN_RATE_WINDOW_SECONDS", 60)
     monkeypatch.setattr(admin_routes, "monotonic", lambda: now[0])
@@ -315,7 +315,7 @@ def test_slow_keycloak_update_returns_503_when_admin_write_lock_times_out(
     }
     keycloak_started = Event()
     release_keycloak = Event()
-    monkeypatch.setattr(admin_routes, "require_analyst", lambda _credentials: actor)
+    monkeypatch.setattr(admin_routes, "require_viewer", lambda _credentials: actor)
     monkeypatch.setattr(
         database,
         "_IDENTITY_ROLE_WRITE_LOCK_TIMEOUT_SECONDS",
@@ -529,13 +529,13 @@ def test_admin_access_denials_are_audited(monkeypatch, isolated_database):
     def unauthorized(_credentials):
         raise HTTPException(status_code=401, detail="Bearer access token required")
 
-    monkeypatch.setattr(admin_routes, "require_analyst", unauthorized)
+    monkeypatch.setattr(admin_routes, "require_viewer", unauthorized)
     unauthorized_response = client.get("/api/admin/users")
     assert unauthorized_response.status_code == 401
 
     monkeypatch.setattr(
         admin_routes,
-        "require_analyst",
+        "require_viewer",
         lambda _credentials: {
             "sub": "analyst-1",
             "preferred_username": "analyst",

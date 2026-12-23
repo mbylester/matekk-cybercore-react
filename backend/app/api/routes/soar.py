@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field, ConfigDict
 
-from ...core.oidc import require_admin, require_analyst, require_scoped_analyst, require_approver, require_viewer
+from ...core.oidc import require_admin, require_analyst, require_scoped_analyst, require_approver, require_viewer, require_scoped_viewer
 from ...repositories import database
 from ...services import soar
 from ...services import connectors
@@ -52,7 +52,7 @@ class ProtectedAssetWrite(BaseModel):
     reason: str | None = Field(default=None, max_length=1000)
 
 
-@router.get("/soar/workflows", dependencies=[Depends(require_scoped_analyst)])
+@router.get("/soar/workflows", dependencies=[Depends(require_scoped_viewer)])
 def list_workflows():
     return database.list_soar_workflows()
 
@@ -69,7 +69,7 @@ def create_workflow(body: WorkflowCreate):
                                          shuffle_workflow_id=body.shuffle_workflow_id)
 
 
-@router.get("/soar/workflows/{workflow_id}", dependencies=[Depends(require_scoped_analyst)])
+@router.get("/soar/workflows/{workflow_id}", dependencies=[Depends(require_scoped_viewer)])
 def get_workflow(workflow_id: int):
     workflow = database.get_soar_workflow(workflow_id)
     if workflow is None:
@@ -102,12 +102,12 @@ def update_workflow(workflow_id: int, body: WorkflowCreate):
     return updated
 
 
-@router.get("/soar/executions", dependencies=[Depends(require_scoped_analyst)])
+@router.get("/soar/executions", dependencies=[Depends(require_scoped_viewer)])
 def list_executions(limit: int = 50):
     return database.list_soar_executions(limit=limit)
 
 
-@router.get("/soar/executions/{execution_id}", dependencies=[Depends(require_scoped_analyst)])
+@router.get("/soar/executions/{execution_id}", dependencies=[Depends(require_scoped_viewer)])
 def get_execution(execution_id: int):
     execution = database.get_soar_execution(execution_id)
     if execution is None:
@@ -115,12 +115,12 @@ def get_execution(execution_id: int):
     return execution
 
 
-@router.get("/soar/connectors/catalog", dependencies=[Depends(require_scoped_analyst)])
+@router.get("/soar/connectors/catalog", dependencies=[Depends(require_scoped_viewer)])
 def connector_catalog():
     return connectors.catalog()
 
 
-@router.get("/soar/connectors", dependencies=[Depends(require_scoped_analyst)])
+@router.get("/soar/connectors", dependencies=[Depends(require_scoped_viewer)])
 def list_connectors():
     return connectors.list_configs()
 

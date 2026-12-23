@@ -45,8 +45,8 @@ policies appropriate to the case-retention policy.
 
 ## Evidence API and retention
 
-All evidence endpoints require an analyst/admin OIDC token and an application
-case permission:
+Evidence writes require an analyst/admin OIDC token, and reads require at least
+`viewer`. All of them also need an application case permission:
 
 - `POST /api/cases/{case_id}/evidence-files` — multipart field `file`, optional
   `retention_days` query parameter.

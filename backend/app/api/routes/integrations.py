@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ...core.config import ABUSEIPDB_API_KEY, VIRUSTOTAL_API_KEY
-from ...core.oidc import require_analyst, require_scoped_analyst
+from ...core.oidc import require_analyst, require_scoped_analyst, require_scoped_viewer
 from ...repositories import database
 from ...services.response_actions import shuffle_configuration_error
 from ...services.threat_intel import lookup_abuseipdb, lookup_virustotal
@@ -70,7 +70,7 @@ class ResponseActionRequest(BaseModel):
         return self
 
 
-@router.get("/integrations/status", dependencies=[Depends(require_scoped_analyst)])
+@router.get("/integrations/status", dependencies=[Depends(require_scoped_viewer)])
 def integrations_status():
     return {
         "threatIntel": {
@@ -105,7 +105,7 @@ async def enrich_public_ip_virustotal(
     return await lookup_virustotal(body.indicator, actor)
 
 
-@router.get("/threat-intel/feeds", dependencies=[Depends(require_scoped_analyst)])
+@router.get("/threat-intel/feeds", dependencies=[Depends(require_scoped_viewer)])
 def list_threat_intel_feeds():
     return public_feed_status()
 
@@ -118,7 +118,7 @@ async def synchronize_threat_intel_feed(
     return await sync_feed(feed_id, actor)
 
 
-@router.get("/threat-intel/indicators", dependencies=[Depends(require_scoped_analyst)])
+@router.get("/threat-intel/indicators", dependencies=[Depends(require_scoped_viewer)])
 def list_threat_intel_indicators(
     indicator_type: Literal["ip", "domain", "url", "hash"] | None = None,
     limit: int = 100,

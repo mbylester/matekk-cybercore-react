@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ...repositories import database
 from ...core.security import require_agent_key
-from ...core.oidc import require_scoped_analyst
+from ...core.oidc import require_scoped_analyst, require_scoped_viewer
 from ...services.agent_pki import (
     AgentPKIError,
     bundle_already_downloaded,
@@ -154,7 +154,7 @@ def download_pki_bundle(
 
 
 @router.get("/{agent_id}/overview")
-def agent_overview(agent_id: str, actor: dict = Depends(require_scoped_analyst)):
+def agent_overview(agent_id: str, actor: dict = Depends(require_scoped_viewer)):
     agent = next((item for item in database.get_agents() if item["agent_id"] == agent_id), None)
     if agent is None:
         raise HTTPException(404, "agent not found")

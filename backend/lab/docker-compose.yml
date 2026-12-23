@@ -41,6 +41,7 @@ services:
     image: quay.io/keycloak/keycloak:26.3.3
     profiles: ["identity"]
     restart: unless-stopped
+    entrypoint: ["/bin/bash", "/opt/cybercore/start-keycloak.sh"]
     command: ["start-dev", "--import-realm"]
     env_file:
       - ../../.env.keycloak
@@ -50,6 +51,7 @@ services:
     volumes:
       - keycloakdata:/opt/keycloak/data
       - ../../keycloak/realms:/opt/keycloak/data/import:ro
+      - ../../keycloak/start-keycloak.sh:/opt/cybercore/start-keycloak.sh:ro
 
   opensearch:
     image: opensearchproject/opensearch:2.17.0

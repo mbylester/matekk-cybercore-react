@@ -117,6 +117,7 @@ def verify_access_token(token: str) -> dict[str, Any]:
 def require_analyst(
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
 ) -> dict[str, Any]:
+    """Write access: only analyst and admin. Read routes use require_viewer."""
     if _demo_auth_enabled() and (
         credentials is None
         or credentials.scheme.lower() != "bearer"
@@ -132,7 +133,7 @@ def require_analyst(
 
     claims = verify_access_token(credentials.credentials)
     roles = token_roles(claims)
-    if not {"analyst", "admin", "agent-owner", "viewer"}.intersection(roles):
+    if not {"analyst", "admin"}.intersection(roles):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="The analyst or admin realm role is required",
@@ -170,6 +171,11 @@ def require_viewer(
     if not {"viewer", "agent-owner", "analyst", "approver", "admin"}.intersection(roles):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
                             detail="A CyberCore realm role is required")
+    return claims
+
+
+async def require_scoped_viewer(claims: dict[str, Any] = Depends(require_viewer)):
+    """Read-only access; request middleware applies its row ownership scope."""
     return claims
 
 

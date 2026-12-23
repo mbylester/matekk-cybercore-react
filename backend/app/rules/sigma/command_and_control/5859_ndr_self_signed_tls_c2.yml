@@ -4,7 +4,7 @@ rule_id: 5859
 description: Detects Zeek ssl.log or Suricata eve.json alerts for self-signed or default-CN (localhost, Major Cobalt Strike) TLS certificates on external connections.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: high
 references:
   - https://attack.mitre.org/techniques/T1573/002/
@@ -13,7 +13,7 @@ falsepositives:
 tags:
   - attack.t1573.002
   - attack.command_and_control
-level: high
+level: medium
 logsource:
   product: generic
   service:
@@ -37,6 +37,7 @@ required_fields:
   - log
 severity_rationale:
   - C2 servers frequently deploy self-signed or default-subject TLS certificates detectable in Zeek ssl.log.
+  - Self-signed certificates are common on internal systems.
 benign_explanations:
   - Internal dev/staging endpoints using self-signed certificates.
 tuning:

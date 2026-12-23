@@ -4,7 +4,7 @@ rule_id: 5855
 description: Detects Keycloak or IdP admin audit events assigning privileged realm/client admin roles (REALM_ROLE_MAPPING, CLIENT_ROLE_MAPPING, realm-admin, soc_admin).
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: high
 references:
   - https://attack.mitre.org/techniques/T1098/
@@ -13,7 +13,7 @@ falsepositives:
 tags:
   - attack.t1098
   - attack.persistence
-level: critical
+level: high
 logsource:
   product: generic
   service: webserver
@@ -37,6 +37,7 @@ required_fields:
   - log
 severity_rationale:
   - Granting realm-admin or soc_admin roles in the IdP provides full SSO/application administrative control.
+  - Any role containing admin matches, including approved changes.
 benign_explanations:
   - Planned IAM onboarding of a new SOC administrator.
 tuning:

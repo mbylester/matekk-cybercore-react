@@ -4,7 +4,7 @@ rule_id: 5133
 description: Surfaces Linux audit records referencing a common SSH private-key filename.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: low
 references:
   - https://attack.mitre.org/techniques/T1552.004/
@@ -13,7 +13,7 @@ falsepositives:
 tags:
   - attack.t1552.004
   - attack.credential_access
-level: high
+level: medium
 logsource:
   product: linux
   service: auditd
@@ -29,6 +29,7 @@ required_fields:
   - log
 severity_rationale:
   - Private-key access can expose credentials, but normal SSH clients read keys routinely.
+  - Normal SSH use reads this file.
 benign_explanations:
   - Interactive SSH and approved backup or key-management tools.
 tuning:

@@ -4,7 +4,7 @@ rule_id: 5788
 description: Detects Outlook client-side rule execution enabling (EnableUnsafeClientMailRules) or Exchange audit events creating StartApplication/RunScript inbox rules.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: high
 references:
   - https://attack.mitre.org/techniques/T1137/005/
@@ -13,7 +13,7 @@ falsepositives:
 tags:
   - attack.t1137.005
   - attack.persistence
-level: critical
+level: medium
 logsource:
   product: generic
   service: email
@@ -33,6 +33,7 @@ required_fields:
   - log
 severity_rationale:
   - Outlook rules configured to launch applications or scripts trigger arbitrary code execution upon receiving a trigger email.
+  - Any new inbox rule matches; rule 5786 covers rules that hide mail.
 benign_explanations:
   - None expected for StartApplication/EnableUnsafeClientMailRules.
 tuning:

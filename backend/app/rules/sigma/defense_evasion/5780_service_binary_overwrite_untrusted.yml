@@ -4,7 +4,7 @@ rule_id: 5780
 description: Detects Sysmon EventID 11 executable or DLL writes inside Program Files by non-installer/script processes, indicative of service file permission abuse.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: high
 references:
   - https://attack.mitre.org/techniques/T1574/010/
@@ -13,7 +13,7 @@ falsepositives:
 tags:
   - attack.t1574.010
   - attack.defense_evasion
-level: high
+level: medium
 logsource:
   product: windows
   service: sysmon
@@ -41,6 +41,7 @@ required_fields:
   - TargetFilename
 severity_rationale:
   - Weak ACLs on service binary directories allow unprivileged users to replace executables for SYSTEM escalation.
+  - Self-updating programs also match.
 benign_explanations:
   - Signed third-party auto-updaters replacing their own files in Program Files.
 tuning:

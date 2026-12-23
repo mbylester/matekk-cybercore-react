@@ -4,7 +4,7 @@ rule_id: 5634
 description: Detects execution of rclone.exe or azcopy.exe with copy, sync, or move subcommands used in ransomware and red-team data exfiltration.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: high
 references:
   - https://attack.mitre.org/techniques/T1567/002/
@@ -13,7 +13,7 @@ falsepositives:
 tags:
   - attack.t1567.002
   - attack.exfiltration
-level: critical
+level: medium
 logsource:
   product: windows
   service:
@@ -43,6 +43,7 @@ required_fields:
   - CommandLine
 severity_rationale:
   - Rclone and AzCopy are the primary tools used by human-operated ransomware groups to exfiltrate gigabytes of data to cloud storage.
+  - Rclone and AzCopy are also normal backup tools.
 benign_explanations:
   - Approved cloud backup pipeline.
 tuning:

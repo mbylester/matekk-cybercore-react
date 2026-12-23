@@ -4,7 +4,7 @@ rule_id: 6010
 description: Detects execution of files from common temporary or shared-memory directories.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: low
 references:
   - https://attack.mitre.org/techniques/T1204/002/
@@ -13,7 +13,7 @@ falsepositives:
 tags:
   - attack.t1204.002
   - attack.execution
-level: high
+level: medium
 logsource:
   product: linux
   service: auditd
@@ -29,6 +29,7 @@ required_fields:
   - log
 severity_rationale:
   - Executing from writable temporary storage is unusual and may indicate user-executed payloads.
+  - Installers and build tools also run programs from temporary folders.
 benign_explanations:
   - Installers, test frameworks, and build tools may use temporary executable paths.
 tuning:

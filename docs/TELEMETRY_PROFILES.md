@@ -139,6 +139,26 @@ legacy agent-key fallback after all producers are enrolled.
   `--state-file` control execution. It uses `yara64`/`yara` when available and
   otherwise a limited Python fallback.
 
+## Custom senders and required fields
+
+The API checks that events from senders outside this repository have the fields
+the detection rules read. An incomplete event is still saved and analysed. It is
+stored with `missing_fields`, counted in `matekk_incomplete_events_total`, and
+reported in the ingest response, for example
+`"incomplete": 2, "missing_fields": {"dns": ["DNSQuery"]}`. Both keys are left
+out when nothing is missing.
+
+| `source_type` | Required fields |
+| --- | --- |
+| `web_server` | `SourceIp`, `URL`, `HTTPStatus` |
+| `dns` | `SourceIp`, `DNSQuery` (send it inside `fields`) |
+| `firewall` | `SourceIp`, `DestinationIp`, `Direction`, `FirewallActionClass` (set from `action` by `/api/events/fluent-bit`) |
+| `firewall` with a marker | The detail the rules for that marker look for, in the message text: `NDR_FLOOD` needs `flood_type=` |
+
+Markers and their details come from the rules, so a new rule is checked without a
+code change. `email` events have no field that every rule needs and are not
+checked.
+
 ## Coverage interpretation
 
 Coverage's configured telemetry check is based on the selected collector,

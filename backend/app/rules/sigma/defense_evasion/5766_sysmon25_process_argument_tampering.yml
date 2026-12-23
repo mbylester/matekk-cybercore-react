@@ -1,17 +1,18 @@
-title: Process Argument Spoofing / Tampering (Sysmon 25)
+title: Process Image Tampering (Sysmon 25)
 id: 57660000-0000-4000-8000-000000005766
 rule_id: 5766
-description: Detects Sysmon EventID 25 ProcessTampering events indicating process hollowing, herpaderping, or command-line argument spoofing, excluding known browser sandboxes.
+description: Detects Sysmon EventID 25 ProcessTampering events, raised when a process image is replaced (hollowing) or locked (herpaderping), excluding known browser sandboxes. Sysmon does not say which technique was used, so this one rule replaces 5817 and 5834.
 status: experimental
 author: MATEKK CyberCore
-rule_version: '1'
+rule_version: '2'
 confidence: high
 references:
-  - https://attack.mitre.org/techniques/T1564/010/
+  - https://attack.mitre.org/techniques/T1055/012/
+  - https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon
 falsepositives:
   - Signed browser renderers, DRM engines, or anti-cheat drivers not on the exclusion list.
 tags:
-  - attack.t1564.010
+  - attack.t1055.012
   - attack.defense_evasion
 level: critical
 logsource:
@@ -28,18 +29,19 @@ detection:
       - \firefox.exe
   condition: selection and not filter_browsers
 mitre:
-  id: T1564.010
-  name: Process Argument Spoofing
+  id: T1055.012
+  name: Process Hollowing
 required_fields:
   - EventID
   - Image
 severity_rationale:
-  - Process image/PEB tampering lets attackers spoof benign command lines or swap executables after process creation.
+  - Replacing the image of a running process hides malicious code under a trusted process name.
 benign_explanations:
   - Browser renderer sandboxing or DRM copy-protection routines.
 tuning:
   - Exclude verified signed browser or DRM executables in Sysmon ProcessTampering config.
 known_evasions:
+  - Command-line argument spoofing alone does not change the process image, so Sysmon 25 is not raised.
   - Direct syscall memory manipulation when Sysmon 25 is not enabled on the endpoint.
 test_events:
   positive: phase3.5766.positive

@@ -9210,3 +9210,35 @@ events:
     url: /search?q=welcome
     request_body: 'query=welcome'
     Message: POST /search
+  phase3.6122.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    source_type: syslog
+    platform: linux
+    channel: linux-auth
+    log: 'Dec 23 10:00:00 web1 sshd[900]: Failed publickey for root from 203.0.113.7 port 4000 ssh2: ED25519 SHA256:c3ludGhldGlj'
+  phase3.6122.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    source_type: syslog
+    platform: linux
+    channel: linux-auth
+    log: 'Dec 23 10:00:00 web1 sshd[900]: Accepted publickey for bob from 10.0.0.5 port 4000 ssh2: ED25519 SHA256:c3ludGhldGlj'
+  phase3.6123.positive:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    source_type: syslog
+    platform: linux
+    channel: linux-auth
+    log: 'Dec 23 10:00:00 web1 su[900]: pam_unix(su:auth): authentication failure; logname=bob uid=1000 euid=0 tty=pts/0 ruser=bob rhost=  user=root'
+  phase3.6123.negative:
+    synthetic: true
+    timestamp: 1800000000
+    source: log
+    source_type: syslog
+    platform: linux
+    channel: linux-auth
+    log: 'Dec 23 10:00:00 web1 su[900]: pam_unix(su:session): session opened for user root by bob(uid=1000)'

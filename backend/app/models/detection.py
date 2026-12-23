@@ -49,6 +49,8 @@ class NormalizedEvent(BaseModel):
     parser_name: str = "unspecified"
     parser_version: str = "1.1.0"
     raw_event: dict[str, Any] | None = None
+    # Set by the ingest API, never by the sender.
+    missing_fields: list[str] | None = None
 
     @property
     def ts(self) -> float:

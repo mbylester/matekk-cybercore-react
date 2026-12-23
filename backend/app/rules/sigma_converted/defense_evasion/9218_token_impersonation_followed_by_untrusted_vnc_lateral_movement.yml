@@ -41,6 +41,9 @@ known_evasions:
   - Attackers can avoid the observable behavior or use an alternate telemetry source.
 confidence_rationale:
   - Confidence reflects the preserved source behavior and normalized event context.
+test_events:
+  positive: converted.9218.positive
+  negative: converted.9218.negative
 runtime:
   type: sequence
   converted_from: yaml_correlation

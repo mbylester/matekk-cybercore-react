@@ -98,6 +98,8 @@ coverage.
 | --- | --- | --- | --- |
 | 1001 | Linux log containing an SSH `Failed password` record with user and source IP. | Mistyped passwords, health checks, and authorized remote administration. | No technique mapping by itself; individual failures are not proof of password guessing. |
 | 1002 | Linux log containing `Invalid user` and source IP. | Internet background scans and administrator typos. | No technique mapping by itself. |
+| 6122 | Linux log containing an SSH `Failed publickey` record with user and source IP. | A client offering several keys before the right one, and expired automation keys. | T1110, Brute Force. |
+| 6123 | Linux log containing a PAM `authentication failure` from anything except SSH and sudo, such as `su` or the console. | Mistyped passwords and locked service accounts. | T1110.001, Password Guessing. |
 | 1003 | Linux log reporting an accepted SSH login for `root`. | Authorized break-glass or legacy administration. Treat as high-priority review, not proof of compromise. | T1021.004, SSH. |
 | 2001 | Linux log with `sudo:` and `COMMAND=`. | Every routine sudo command can match; this is intentionally a broad audit signal. Reviewers should not treat it as proof of abuse. | T1548.003, Sudo and Sudo Caching; mapped for investigation context, not confirmed abuse. |
 | 2002 | Linux log with a sudo authentication failure or incorrect password. | Mistyped credentials and normal privilege elevation attempts. | Unmapped: a failed sudo authentication alone does not establish abuse of elevation. |
@@ -111,7 +113,7 @@ coverage.
 
 | Correlation | Threshold | Grouping and expected behavior | Expected false positives |
 | --- | --- | --- | --- |
-| 1100, SSH failures | Five matching failures within 60 seconds. | Grouped by hostname and source IP; the fifth event emits the correlation alert. The individual 1001/1002 observations remain alerts. | Shared NAT/VPN egress, password managers, monitoring probes, and repeated user mistakes. |
+| 1100, SSH failures | Five failed logins within 60 seconds. | Grouped by hostname and source IP. Lines are grouped into connections first, so the sshd line, the PAM line and the journal copy of one attempt count once, and `message repeated N times` counts N. Keys offered in one connection count once, and not at all if that login succeeds. The individual 1001/1002/6122 observations remain alerts; an SSH line from PAM only counts here. | Shared NAT/VPN egress, password managers, monitoring probes, and repeated user mistakes. |
 | 1201, Windows logon | Five Event ID 4625 failures within 300 seconds, followed by Event ID 4624. | Grouped by host, source IP, username, and logon type; only remote-interactive/network types 10 and 3 with usable source IP and username participate. | Shared egress, scheduled jobs, lockout recovery, and mistyped passwords. |
 | Sigma aggregation | Per-rule `correlation.count` within its declared `timeframe`. | Grouped by rule, hostname, correlation field, and synthetic/operational boundary; one alert is emitted when the count is met. | Tune to a labeled environment baseline; this in-memory state is not durable across backend restarts. |
 

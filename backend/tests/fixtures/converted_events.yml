@@ -1,0 +1,986 @@
+version: 1
+description: >-
+  Synthetic attack and benign scenarios for the converted rules, as records in the order they arrive.
+  `use` takes a record from another fixture catalog and `after` is its offset in seconds.
+events:
+  converted.1100.positive:
+    synthetic: true
+    records:
+    - source: log
+      source_type: syslog
+      platform: linux
+      channel: linux-auth
+      log: 'Dec 23 10:00:00 web1 sshd[900]: Failed password for root from 203.0.113.7 port 4000 ssh2'
+    - source: log
+      source_type: syslog
+      platform: linux
+      channel: linux-auth
+      log: 'Dec 23 10:00:00 web1 sshd[901]: Failed password for root from 203.0.113.7 port 4001 ssh2'
+      after: 1
+    - source: log
+      source_type: syslog
+      platform: linux
+      channel: linux-auth
+      log: 'Dec 23 10:00:00 web1 sshd[902]: Failed password for root from 203.0.113.7 port 4002 ssh2'
+      after: 2
+    - source: log
+      source_type: syslog
+      platform: linux
+      channel: linux-auth
+      log: 'Dec 23 10:00:00 web1 sshd[903]: Failed password for root from 203.0.113.7 port 4003 ssh2'
+      after: 3
+    - source: log
+      source_type: syslog
+      platform: linux
+      channel: linux-auth
+      log: 'Dec 23 10:00:00 web1 sshd[904]: Failed password for root from 203.0.113.7 port 4004 ssh2'
+      after: 4
+  converted.1100.negative:
+    synthetic: true
+    records:
+    - source: log
+      source_type: syslog
+      platform: linux
+      channel: linux-auth
+      log: 'Dec 23 10:00:00 web1 sshd[900]: Failed password for bob from 10.0.0.5 port 4000 ssh2'
+    - source: log
+      source_type: syslog
+      platform: linux
+      channel: linux-auth
+      log: 'Dec 23 10:00:00 web1 sshd[900]: Failed password for bob from 10.0.0.5 port 4000 ssh2'
+      after: 1
+    - source: log
+      source_type: syslog
+      platform: linux
+      channel: linux-auth
+      log: 'Dec 23 10:00:00 web1 sshd[900]: Accepted password for bob from 10.0.0.5 port 4000 ssh2'
+      after: 3
+  converted.1201.positive:
+    synthetic: true
+    records:
+    - EventID: '4625'
+      Channel: Security
+      platform: windows
+      source: log
+      EventData:
+        TargetUserName: bob
+        IpAddress: 203.0.113.7
+        LogonType: '3'
+    - EventID: '4625'
+      Channel: Security
+      platform: windows
+      source: log
+      EventData:
+        TargetUserName: bob
+        IpAddress: 203.0.113.7
+        LogonType: '3'
+      after: 1
+    - EventID: '4625'
+      Channel: Security
+      platform: windows
+      source: log
+      EventData:
+        TargetUserName: bob
+        IpAddress: 203.0.113.7
+        LogonType: '3'
+      after: 2
+    - EventID: '4625'
+      Channel: Security
+      platform: windows
+      source: log
+      EventData:
+        TargetUserName: bob
+        IpAddress: 203.0.113.7
+        LogonType: '3'
+      after: 3
+    - EventID: '4625'
+      Channel: Security
+      platform: windows
+      source: log
+      EventData:
+        TargetUserName: bob
+        IpAddress: 203.0.113.7
+        LogonType: '3'
+      after: 4
+    - EventID: '4624'
+      Channel: Security
+      platform: windows
+      source: log
+      EventData:
+        TargetUserName: bob
+        IpAddress: 203.0.113.7
+        LogonType: '3'
+      after: 5
+  converted.1201.negative:
+    synthetic: true
+    records:
+    - EventID: '4625'
+      Channel: Security
+      platform: windows
+      source: log
+      EventData:
+        TargetUserName: bob
+        IpAddress: 10.0.0.5
+        LogonType: '3'
+    - EventID: '4625'
+      Channel: Security
+      platform: windows
+      source: log
+      EventData:
+        TargetUserName: bob
+        IpAddress: 10.0.0.5
+        LogonType: '3'
+      after: 1
+    - EventID: '4624'
+      Channel: Security
+      platform: windows
+      source: log
+      EventData:
+        TargetUserName: bob
+        IpAddress: 10.0.0.5
+        LogonType: '3'
+      after: 2
+  converted.5001.positive:
+    synthetic: true
+    records:
+    - source: process
+      platform: linux
+      log: 'crontab /tmp/.job'
+      command_line: 'crontab /tmp/.job'
+  converted.5001.negative:
+    synthetic: true
+    records:
+    - source: process
+      platform: linux
+      log: 'systemctl list-timers'
+      command_line: 'systemctl list-timers'
+  converted.5002.positive:
+    synthetic: true
+    records:
+    - source: process
+      platform: linux
+      log: 'systemctl enable updater.service'
+      command_line: 'systemctl enable updater.service'
+  converted.5002.negative:
+    synthetic: true
+    records:
+    - source: process
+      platform: linux
+      log: 'systemctl status nginx'
+      command_line: 'systemctl status nginx'
+  converted.5003.positive:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Windows\System32\wbem\WMIC.exe
+        CommandLine: wmic /namespace:\\root\subscription PATH CommandLineEventConsumer CREATE Name="upd"
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5003.negative:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Windows\System32\wbem\WMIC.exe
+        CommandLine: wmic os get caption,version
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5004.positive:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Windows\System32\reg.exe
+        CommandLine: reg add HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v upd /d C:\Users\Public\u.exe
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5004.negative:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Windows\System32\reg.exe
+        CommandLine: reg query HKCU\Software\Microsoft\Windows\CurrentVersion\Run
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5005.positive:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Windows\System32\cmd.exe
+        CommandLine: cmd /c copy u.vbs "C:\Users\bob\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\u.vbs"
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5005.negative:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Windows\System32\cmd.exe
+        CommandLine: cmd /c copy report.docx C:\Users\bob\Documents\report.docx
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5006.positive:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Windows\System32\fodhelper.exe
+        CommandLine: fodhelper.exe
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5006.negative:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Windows\System32\eventvwr.exe
+        CommandLine: eventvwr.exe
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5007.positive:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Users\Public\m.exe
+        CommandLine: m.exe "privilege::debug" "sekurlsa::logonpasswords" exit
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5007.negative:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Windows\System32\whoami.exe
+        CommandLine: whoami /groups
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5008.positive:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Users\Public\procdump64.exe
+        CommandLine: procdump64.exe -ma lsass.exe C:\Users\Public\l.dmp
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5008.negative:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Tools\procdump64.exe
+        CommandLine: procdump64.exe -ma w3wp.exe C:\Dumps\w3wp.dmp
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5010.positive:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Users\Public\Rubeus.exe
+        CommandLine: Rubeus.exe kerberoast /outfile:h.txt
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5010.negative:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Windows\System32\klist.exe
+        CommandLine: klist tickets
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5011.positive:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Windows\System32\net.exe
+        CommandLine: net group "Domain Admins" /domain
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5011.negative:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Windows\System32\net.exe
+        CommandLine: net statistics workstation
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5012.positive:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Users\bob\PsExec64.exe
+        CommandLine: PsExec64.exe \\PC2 -s cmd.exe
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5012.negative:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Windows\System32\PING.EXE
+        CommandLine: ping PC2
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5013.positive:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+        CommandLine: powershell Invoke-Command -ComputerName PC2 -ScriptBlock { whoami }
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5013.negative:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+        CommandLine: powershell Get-Service Spooler
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5014.positive:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Windows\System32\mstsc.exe
+        CommandLine: mstsc.exe /v:PC2
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5014.negative:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Windows\System32\mspaint.exe
+        CommandLine: mspaint.exe
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5015.positive:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Windows\System32\vssadmin.exe
+        CommandLine: vssadmin delete shadows /all /quiet
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5015.negative:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Windows\System32\vssadmin.exe
+        CommandLine: vssadmin list shadows
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5016.positive:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Windows\System32\cipher.exe
+        CommandLine: cipher /e /s:C:\Users\bob\Documents
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5016.negative:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Windows\System32\cipher.exe
+        CommandLine: cipher /c C:\Users\bob\Documents\report.docx
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5017.positive:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Windows\System32\net.exe
+        CommandLine: net stop MSSQLSERVER /y
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5017.negative:
+    synthetic: true
+    records:
+    - EventID: '1'
+      Channel: Microsoft-Windows-Sysmon/Operational
+      platform: windows
+      source: log
+      message: |-
+        Process Create:
+        ProcessId: 4321
+        Image: C:\Windows\System32\sc.exe
+        CommandLine: sc query MSSQLSERVER
+        User: LAB\bob
+        ParentImage: C:\Windows\System32\cmd.exe
+  converted.5018.positive:
+    synthetic: true
+    records:
+    - source: process
+      platform: linux
+      log: 'tar czf /tmp/home.tgz /home/bob'
+      command_line: 'tar czf /tmp/home.tgz /home/bob'
+  converted.5018.negative:
+    synthetic: true
+    records:
+    - source: process
+      platform: linux
+      log: 'tar xf release.tar -C /opt/app'
+      command_line: 'tar xf release.tar -C /opt/app'
+  converted.5019.positive:
+    synthetic: true
+    records:
+    - source: process
+      platform: linux
+      log: 'dig AAAAZGF0YQ.evil.example TXT +short'
+      command_line: 'dig AAAAZGF0YQ.evil.example TXT +short'
+  converted.5019.negative:
+    synthetic: true
+    records:
+    - source: process
+      platform: linux
+      log: 'dig example.com A'
+      command_line: 'dig example.com A'
+  converted.5020.positive:
+    synthetic: true
+    records:
+    - source: log
+      source_type: syslog
+      platform: linux
+      channel: linux-syslog
+      log: 'Dec 23 10:00:00 web1 backup[77]: read /home/bob/.aws/credentials'
+  converted.5020.negative:
+    synthetic: true
+    records:
+    - source: log
+      source_type: syslog
+      platform: linux
+      channel: linux-syslog
+      log: 'Dec 23 10:00:00 web1 backup[77]: read /home/bob/notes.txt'
+  converted.9201.positive:
+    synthetic: true
+    records:
+    - use: phase3.4101.positive
+    - use: phase3.4102.positive
+      after: 60
+    - use: phase3.4305.positive
+      after: 120
+  converted.9201.negative:
+    synthetic: true
+    records:
+    - use: phase3.4101.positive
+    - use: phase3.4102.positive
+      after: 60
+    - use: phase3.4305.negative
+      after: 120
+  converted.9202.positive:
+    synthetic: true
+    records:
+    - use: phase3.4302.positive
+  converted.9202.negative:
+    synthetic: true
+    records:
+    - use: phase3.4302.negative
+  converted.9203.positive:
+    synthetic: true
+    records:
+    - use: phase3.5713.positive
+    - use: phase3.5714.positive
+      after: 60
+  converted.9203.negative:
+    synthetic: true
+    records:
+    - use: phase3.5713.positive
+    - use: phase3.5714.negative
+      after: 60
+  converted.9204.positive:
+    synthetic: true
+    records:
+    - use: phase3.5716.positive
+    - use: phase3.5682.positive
+      after: 60
+  converted.9204.negative:
+    synthetic: true
+    records:
+    - use: phase3.5716.positive
+    - use: phase3.5682.negative
+      after: 60
+  converted.9205.positive:
+    synthetic: true
+    records:
+    - use: phase3.5695.positive
+    - use: phase3.5715.positive
+      after: 60
+  converted.9205.negative:
+    synthetic: true
+    records:
+    - use: phase3.5695.positive
+    - use: phase3.5715.negative
+      after: 60
+  converted.9206.positive:
+    synthetic: true
+    records:
+    - use: phase3.5668.positive
+    - use: phase3.5723.positive
+      after: 60
+  converted.9206.negative:
+    synthetic: true
+    records:
+    - use: phase3.5668.positive
+    - use: phase3.5723.negative
+      after: 60
+  converted.9207.positive:
+    synthetic: true
+    records:
+    - use: phase3.5681.positive
+    - use: phase3.5712.positive
+      after: 60
+  converted.9207.negative:
+    synthetic: true
+    records:
+    - use: phase3.5681.positive
+    - use: phase3.5712.negative
+      after: 60
+  converted.9208.positive:
+    synthetic: true
+    records:
+    - use: phase3.5724.positive
+    - use: phase3.5725.positive
+      after: 60
+  converted.9208.negative:
+    synthetic: true
+    records:
+    - use: phase3.5724.positive
+    - use: phase3.5725.negative
+      after: 60
+  converted.9209.positive:
+    synthetic: true
+    records:
+    - use: phase3.5752.positive
+    - use: phase3.5754.positive
+      after: 60
+  converted.9209.negative:
+    synthetic: true
+    records:
+    - use: phase3.5752.positive
+    - use: phase3.5754.negative
+      after: 60
+  converted.9210.positive:
+    synthetic: true
+    records:
+    - use: phase3.5756.positive
+    - use: phase3.5747.positive
+      after: 60
+  converted.9210.negative:
+    synthetic: true
+    records:
+    - use: phase3.5756.positive
+    - use: phase3.5747.negative
+      after: 60
+  converted.9211.positive:
+    synthetic: true
+    records:
+    - use: phase3.5749.positive
+    - use: phase3.5755.positive
+      after: 60
+  converted.9211.negative:
+    synthetic: true
+    records:
+    - use: phase3.5749.positive
+    - use: phase3.5755.negative
+      after: 60
+  converted.9212.positive:
+    synthetic: true
+    records:
+    - use: phase3.5732.positive
+    - use: phase3.5738.positive
+      after: 60
+  converted.9212.negative:
+    synthetic: true
+    records:
+    - use: phase3.5732.positive
+    - use: phase3.5738.negative
+      after: 60
+  converted.9213.positive:
+    synthetic: true
+    records:
+    - use: phase3.5770.positive
+    - use: phase3.5771.positive
+      after: 60
+  converted.9213.negative:
+    synthetic: true
+    records:
+    - use: phase3.5770.positive
+    - use: phase3.5771.negative
+      after: 60
+  converted.9214.positive:
+    synthetic: true
+    records:
+    - use: phase3.5769.positive
+    - use: phase3.5753.positive
+      after: 60
+  converted.9214.negative:
+    synthetic: true
+    records:
+    - use: phase3.5769.positive
+    - use: phase3.5753.negative
+      after: 60
+  converted.9215.positive:
+    synthetic: true
+    # Heartbeats continue after the last telemetry, at second 0.
+    heartbeats: [60, 640, 700]
+  converted.9215.negative:
+    synthetic: true
+    # The host went offline: telemetry and heartbeats stopped together.
+    heartbeats: [60, 4000]
+  converted.9216.positive:
+    synthetic: true
+    records:
+    - use: phase3.5682.positive
+    - use: phase3.5774.positive
+      after: 60
+  converted.9216.negative:
+    synthetic: true
+    records:
+    - use: phase3.5682.positive
+    - use: phase3.5774.negative
+      after: 60
+  converted.9217.positive:
+    synthetic: true
+    records:
+    - use: phase3.5753.positive
+    - use: phase3.5775.positive
+      after: 60
+  converted.9217.negative:
+    synthetic: true
+    records:
+    - use: phase3.5753.positive
+    - use: phase3.5775.negative
+      after: 60
+  converted.9218.positive:
+    synthetic: true
+    records:
+    - use: phase3.5769.positive
+    - use: phase3.5776.positive
+      after: 60
+  converted.9218.negative:
+    synthetic: true
+    records:
+    - use: phase3.5769.positive
+    - use: phase3.5776.negative
+      after: 60
+  converted.9219.positive:
+    synthetic: true
+    records:
+    - use: phase3.5791.positive
+    - use: phase3.5771.positive
+      after: 60
+  converted.9219.negative:
+    synthetic: true
+    records:
+    - use: phase3.5791.positive
+    - use: phase3.5771.negative
+      after: 60
+  converted.9220.positive:
+    synthetic: true
+    records:
+    - use: phase3.5797.positive
+    - use: phase3.4101.positive
+      after: 60
+  converted.9220.negative:
+    synthetic: true
+    records:
+    - use: phase3.5797.positive
+    - use: phase3.4101.negative
+      after: 60
+  converted.9221.positive:
+    synthetic: true
+    records:
+    - use: phase3.5823.positive
+    - use: phase3.5827.positive
+      after: 60
+  converted.9221.negative:
+    synthetic: true
+    records:
+    - use: phase3.5823.positive
+    - use: phase3.5827.negative
+      after: 60
+  converted.9222.positive:
+    synthetic: true
+    records:
+    - use: phase3.5852.positive
+    - use: phase3.5771.positive
+      after: 60
+  converted.9222.negative:
+    synthetic: true
+    records:
+    - use: phase3.5852.positive
+    - use: phase3.5771.negative
+      after: 60
+  converted.9223.positive:
+    synthetic: true
+    records:
+    - use: phase3.5853.positive
+    - use: phase3.5795.positive
+      after: 60
+  converted.9223.negative:
+    synthetic: true
+    records:
+    - use: phase3.5853.positive
+    - use: phase3.5795.negative
+      after: 60
+  converted.9224.positive:
+    synthetic: true
+    records:
+    - use: collection.5501.positive
+    - use: collection.5510.positive
+      after: 60
+  converted.9224.negative:
+    synthetic: true
+    records:
+    - use: collection.5501.positive
+    - use: collection.5510.negative
+      after: 60
+  converted.9225.positive:
+    synthetic: true
+    records:
+    - use: collection.5502.positive
+    - use: collection.5510.positive
+      after: 60
+  converted.9225.negative:
+    synthetic: true
+    records:
+    - use: collection.5502.positive
+    - use: collection.5510.negative
+      after: 60
+  converted.9226.positive:
+    synthetic: true
+    records:
+    - use: collection.5503.positive
+    - use: collection.5510.positive
+      after: 60
+  converted.9226.negative:
+    synthetic: true
+    records:
+    - use: collection.5503.positive
+    - use: collection.5510.negative
+      after: 60
+  converted.9227.positive:
+    synthetic: true
+    records:
+    - use: phase3.5867.positive
+    - use: collection.5510.positive
+      after: 60
+  converted.9227.negative:
+    synthetic: true
+    records:
+    - use: phase3.5867.positive
+    - use: collection.5510.negative
+      after: 60
+  converted.9228.positive:
+    synthetic: true
+    records:
+    - use: phase3.5870.positive
+    - use: phase3.5771.positive
+      after: 60
+  converted.9228.negative:
+    synthetic: true
+    records:
+    - use: phase3.5870.positive
+    - use: phase3.5771.negative
+      after: 60
+  converted.9229.positive:
+    synthetic: true
+    records:
+    - use: phase3.5871.positive
+    - use: phase3.5771.positive
+      after: 60
+  converted.9229.negative:
+    synthetic: true
+    records:
+    - use: phase3.5871.positive
+    - use: phase3.5771.negative
+      after: 60
+  converted.9230.positive:
+    synthetic: true
+    records:
+    - use: phase3.5923.positive
+    - use: phase3.5771.positive
+      after: 60
+  converted.9230.negative:
+    synthetic: true
+    records:
+    - use: phase3.5923.positive
+    - use: phase3.5771.negative
+      after: 60
+  converted.9301.positive:
+    synthetic: true
+    indicators:
+    - {type: ip, value: 203.0.113.7, source: lab-feed, confidence: 90}
+    records:
+    - source: log
+      source_type: firewall
+      platform: generic
+      log: connection
+      src_ip: 203.0.113.7
+      dst_ip: 10.0.0.5
+      action: allow
+  converted.9301.negative:
+    synthetic: true
+    indicators:
+    - {type: ip, value: 203.0.113.7, source: lab-feed, confidence: 90}
+    records:
+    - source: log
+      source_type: firewall
+      platform: generic
+      log: connection
+      src_ip: 198.51.100.9
+      dst_ip: 10.0.0.5
+      action: allow

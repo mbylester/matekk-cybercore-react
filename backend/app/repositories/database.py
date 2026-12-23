@@ -2044,11 +2044,11 @@ def ensure_ingested_event_partitions(days_ahead: int = 3) -> int:
 
 def cleanup_ingested_events(
     retention_days: int = EVENT_RETENTION_DAYS,
-    benign_retention_minutes: int | None = None,
+    non_alert_retention_days: int | None = None,
 ) -> int:
     """Remove expired event partitions and prune short-retention event rows.
 
-    Raw logs are removed after `benign_retention_minutes` (default 10) to limit
+    Raw logs are removed after `non_alert_retention_days` (default 7) to limit
     storage growth. Logs from agent/host pairs that had a recent detection alert
     are kept until `retention_days` so attack context remains available.
     On PostgreSQL, old daily partitions are detached and dropped; the returned
@@ -2057,17 +2057,17 @@ def cleanup_ingested_events(
     """
     if retention_days < 1:
         raise ValueError("retention_days must be at least 1")
-    if benign_retention_minutes is None:
-        from ..core.config import NON_ALERT_EVENT_RETENTION_MINUTES
+    if non_alert_retention_days is None:
+        from ..core.config import NON_ALERT_EVENT_RETENTION_DAYS
 
-        benign_retention_minutes = NON_ALERT_EVENT_RETENTION_MINUTES
-    if benign_retention_minutes < 1:
-        raise ValueError("benign_retention_minutes must be at least 1")
+        non_alert_retention_days = NON_ALERT_EVENT_RETENTION_DAYS
+    if non_alert_retention_days < 1:
+        raise ValueError("non_alert_retention_days must be at least 1")
 
     now = datetime.now(timezone.utc)
     hard_cutoff = now - timedelta(days=retention_days)
-    benign_cutoff = now - timedelta(minutes=benign_retention_minutes)
-    recent_alert_window = now - timedelta(minutes=benign_retention_minutes + 60)
+    benign_cutoff = now - timedelta(days=non_alert_retention_days)
+    recent_alert_window = benign_cutoff - timedelta(hours=1)
 
     def delete_batch(session, *criteria, limit: int = 5000) -> int:
         ids = session.scalars(

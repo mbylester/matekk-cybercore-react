@@ -7,8 +7,11 @@ export default function DataSourceBadge({ type = "demo", compact = false }) {
   const stale = type === "stale";
   const unavailable = type === "unavailable";
   const failed = type === "error";
-  const label = live ? "API" : configured ? "Configured" : recorded ? "Recorded" : stale ? "Stale" : failed ? "Error" : unavailable ? "Unavailable" : "Demo";
-  const description = live
+  const loading = type === "loading";
+  const label = loading ? "Loading" : live ? "API" : configured ? "Configured" : recorded ? "Recorded" : stale ? "Stale" : failed ? "Error" : unavailable ? "Unavailable" : "Demo";
+  const description = loading
+    ? "Waiting for the first response."
+    : live
     ? "Current data returned by the CyberCore API; this does not verify upstream collector freshness."
     : configured
       ? "Configuration is present; this does not confirm a successful connection or observed events."
@@ -31,9 +34,9 @@ export default function DataSourceBadge({ type = "demo", compact = false }) {
           fontSize: 9,
           fontWeight: 800,
           letterSpacing: "0.04em",
-          color: live ? "var(--ok)" : configured || recorded ? "var(--accent)" : failed ? "var(--crit)" : "var(--warn)",
-          bgcolor: live ? "rgba(52,211,153,0.1)" : configured || recorded ? "rgba(var(--accent-rgb),0.1)" : failed ? "rgba(251,91,125,0.1)" : "rgba(251,191,36,0.1)",
-          border: `1px solid ${live ? "rgba(52,211,153,0.35)" : configured || recorded ? "rgba(var(--accent-rgb),0.35)" : failed ? "rgba(251,91,125,0.35)" : "rgba(251,191,36,0.35)"}`,
+          color: loading ? "var(--text-faint)" : live ? "var(--ok)" : configured || recorded ? "var(--accent)" : failed ? "var(--crit)" : "var(--warn)",
+          bgcolor: loading ? "transparent" : live ? "rgba(52,211,153,0.1)" : configured || recorded ? "rgba(var(--accent-rgb),0.1)" : failed ? "rgba(251,91,125,0.1)" : "rgba(251,191,36,0.1)",
+          border: `1px solid ${loading ? "var(--border)" : live ? "rgba(52,211,153,0.35)" : configured || recorded ? "rgba(var(--accent-rgb),0.35)" : failed ? "rgba(251,91,125,0.35)" : "rgba(251,191,36,0.35)"}`,
           "& .MuiChip-label": { px: 0.8 }
         }}
       />

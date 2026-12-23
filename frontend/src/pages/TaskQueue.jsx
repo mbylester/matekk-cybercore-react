@@ -71,7 +71,7 @@ export default function TaskQueue({ onOpenPalette }) {
   const [taskData, setTaskData] = useState({
     items: [],
     total: 0,
-    summary: { total: 0, open: 0, mine: 0, team: 0, dueSoon: 0, overdue: 0 }
+    summary: null
   });
   const [actionData, setActionData] = useState({ items: [], total: 0 });
   const [actionLoading, setActionLoading] = useState(true);
@@ -205,6 +205,7 @@ export default function TaskQueue({ onOpenPalette }) {
     }
   }
 
+  const tasksPending = loading && !taskData.summary;
   const summary = taskData.summary || {};
   const teamOptions = teams.map(team => (
     <MenuItem key={team} value={team}>{team}</MenuItem>
@@ -233,6 +234,7 @@ export default function TaskQueue({ onOpenPalette }) {
         <Grid item xs={6} md={3}>
           <StatCard
             source="live"
+            loading={tasksPending}
             label="My open tasks"
             value={summary.mine ?? 0}
             hint={identity.username}
@@ -244,6 +246,7 @@ export default function TaskQueue({ onOpenPalette }) {
         <Grid item xs={6} md={3}>
           <StatCard
             source="live"
+            loading={tasksPending}
             label="Team tasks"
             value={summary.team ?? 0}
             hint="assigned to teams"
@@ -255,6 +258,7 @@ export default function TaskQueue({ onOpenPalette }) {
         <Grid item xs={6} md={3}>
           <StatCard
             source="live"
+            loading={tasksPending}
             label={`Due within ${slaPolicy.taskDueSoonHours || 24} hours`}
             value={summary.dueSoon ?? 0}
             hint="active tasks"
@@ -266,6 +270,7 @@ export default function TaskQueue({ onOpenPalette }) {
         <Grid item xs={6} md={3}>
           <StatCard
             source="live"
+            loading={tasksPending}
             label="Overdue"
             value={summary.overdue ?? 0}
             hint="active tasks past due"
@@ -282,7 +287,7 @@ export default function TaskQueue({ onOpenPalette }) {
         </Alert>
       )}
 
-      <Panel source="live" title="Investigation Tasks" meta={`${taskData.total} tasks`}>
+      <Panel source="live" title="Investigation Tasks" meta={tasksPending ? "Loading tasks…" : `${taskData.total} tasks`}>
         <Tabs
           value={queue}
           onChange={(_, value) => setQueue(value)}

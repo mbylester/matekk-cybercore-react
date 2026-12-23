@@ -33,6 +33,8 @@ import { useToast } from "../context/Toast.jsx";
 import { socApi } from "../services/socApi.js";
 
 const ENVIRONMENTS = ["dev", "test", "prod"];
+const SEVERITIES = ["critical", "high", "medium", "low", "varies"];
+const LIFECYCLE_STATUSES = ["experimental", "testing", "stable", "deprecated"];
 const EMPTY_RESOURCE = { data: [], source: "unavailable", error: null, errorCode: null };
 const RULE_TUNING_FIELDS = ["threshold", "window_seconds", "allowlist", "min_confidence"];
 
@@ -111,6 +113,8 @@ export default function DetectionRules({ onOpenPalette }) {
   });
   const [activityResource, setActivityResource] = useState({ ...EMPTY_RESOURCE });
   const [search, setSearch] = useState("");
+  const [severityFilter, setSeverityFilter] = useState("");
+  const [lifecycleFilter, setLifecycleFilter] = useState("");
   const [sourceFilter, setSourceFilter] = useState("");
   const [platformFilter, setPlatformFilter] = useState("");
   const [enabledFilter, setEnabledFilter] = useState("");
@@ -276,18 +280,21 @@ export default function DetectionRules({ onOpenPalette }) {
       const matchesSearch = !query
         || id.toLowerCase().includes(query)
         || String(rule.title || "").toLowerCase().includes(query);
+      const matchesSeverity = !severityFilter || rule.severity === severityFilter;
+      const matchesLifecycle = !lifecycleFilter || rule.status === lifecycleFilter;
       const matchesSource = !sourceFilter || rule.source === sourceFilter;
       const matchesPlatform = !platformFilter || rule.platform === platformFilter;
       const matchesEnabled = !enabledFilter
         || (enabledFilter === "enabled" ? rule.enabled : !rule.enabled);
-      return matchesSearch && matchesSource && matchesPlatform && matchesEnabled;
+      return matchesSearch && matchesSeverity && matchesLifecycle && matchesSource && matchesPlatform && matchesEnabled;
     });
-  }, [tableRules, search, sourceFilter, platformFilter, enabledFilter]);
+  }, [tableRules, search, severityFilter, lifecycleFilter, sourceFilter, platformFilter, enabledFilter]);
 
   useEffect(() => {
     setPage(0);
-  }, [environment, search, sourceFilter, platformFilter, enabledFilter, rowsPerPage]);
+  }, [environment, search, severityFilter, lifecycleFilter, sourceFilter, platformFilter, enabledFilter, rowsPerPage]);
 
+  const rulesPending = rulesLoading && !rules.length;
   const pageCount = Math.ceil(filteredRules.length / rowsPerPage);
   const currentPage = Math.min(page, Math.max(0, pageCount - 1));
   const visibleRules = filteredRules.slice(
@@ -478,8 +485,8 @@ export default function DetectionRules({ onOpenPalette }) {
 
       <Panel
         title="Detection rule inventory"
-        source={rulesResource.source}
-        meta={`${filteredRules.length} of ${rules.length} rules · ${environment}`}
+        source={rulesPending ? "loading" : rulesResource.source}
+        meta={rulesPending ? "Loading rules…" : `${filteredRules.length} of ${rules.length} rules · ${environment}`}
         action={(
           <Stack direction="row" spacing={1} alignItems="center">
             <TextField
@@ -509,15 +516,37 @@ export default function DetectionRules({ onOpenPalette }) {
         )}
       >
         <Stack spacing={1.5}>
-          <Stack direction={{ xs: "column", md: "row" }} spacing={1.25}>
+          <Stack direction={{ xs: "column", md: "row" }} flexWrap={{ md: "wrap" }} useFlexGap spacing={1.25}>
             <TextField
               size="small"
               label="Search rules"
               value={search}
               onChange={event => setSearch(event.target.value)}
               inputProps={{ "aria-label": "Search rules by ID or title" }}
-              sx={{ flex: 1 }}
+              sx={{ flex: 1, minWidth: { md: 200 } }}
             />
+            <TextField
+              select
+              size="small"
+              label="Severity"
+              value={severityFilter}
+              onChange={event => setSeverityFilter(event.target.value)}
+              sx={{ minWidth: 150 }}
+            >
+              <MenuItem value="">All severities</MenuItem>
+              {SEVERITIES.map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value}</MenuItem>)}
+            </TextField>
+            <TextField
+              select
+              size="small"
+              label="Lifecycle"
+              value={lifecycleFilter}
+              onChange={event => setLifecycleFilter(event.target.value)}
+              sx={{ minWidth: 150 }}
+            >
+              <MenuItem value="">All lifecycles</MenuItem>
+              {LIFECYCLE_STATUSES.map(value => <MenuItem key={value} value={value} sx={{ textTransform: "capitalize" }}>{value}</MenuItem>)}
+            </TextField>
             <TextField
               select
               size="small"
@@ -608,18 +637,20 @@ export default function DetectionRules({ onOpenPalette }) {
             onHistory={canAdmin ? openHistory : undefined}
             onTest={runRuleTest}
           />
-          <TablePagination
-            component="div"
-            count={filteredRules.length}
-            page={currentPage}
-            onPageChange={(_, nextPage) => setPage(nextPage)}
-            rowsPerPage={rowsPerPage}
-            rowsPerPageOptions={[10, 25, 50, 100]}
-            onRowsPerPageChange={event => {
-              setRowsPerPage(Number(event.target.value));
-              setPage(0);
-            }}
-          />
+          {!rulesPending && (
+            <TablePagination
+              component="div"
+              count={filteredRules.length}
+              page={currentPage}
+              onPageChange={(_, nextPage) => setPage(nextPage)}
+              rowsPerPage={rowsPerPage}
+              rowsPerPageOptions={[10, 25, 50, 100]}
+              onRowsPerPageChange={event => {
+                setRowsPerPage(Number(event.target.value));
+                setPage(0);
+              }}
+            />
+          )}
           <Typography variant="caption" color="text.secondary">
             Source and platform values come from the backend rule registry. Tuning controls are limited to the fields supported by each rule.
           </Typography>

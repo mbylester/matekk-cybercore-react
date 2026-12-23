@@ -44,7 +44,7 @@ async function downloadPkiBundle(agent) {
 export default function DetectionAgents({ onOpenPalette, activeTab = "agents", onTabChange }) {
   const [agents, setAgents] = useState([]);
   const [alerts, setAlerts] = useState([]);
-  const [connected, setConnected] = useState(false);
+  const [connected, setConnected] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [addOpen, setAddOpen] = useState(false);
@@ -108,7 +108,7 @@ export default function DetectionAgents({ onOpenPalette, activeTab = "agents", o
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
       <Stack gap={2}>
-        <Panel title="Agents" meta={`${agents.length} registered`} action={<Button size="small" variant="contained" onClick={() => { setEnrollment(null); setAddOpen(true); }}>Add agent</Button>}>
+        <Panel title="Agents" meta={loading && !agents.length ? "Loading agents…" : `${agents.length} registered`} action={<Button size="small" variant="contained" onClick={() => { setEnrollment(null); setAddOpen(true); }}>Add agent</Button>}>
           {loading && agents.length === 0 ? (
             <CircularProgress size={22} />
           ) : agents.length === 0 ? (

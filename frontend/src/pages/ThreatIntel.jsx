@@ -58,11 +58,11 @@ function normalizeIndicator(indicator) {
 
 export default function ThreatIntel({ onOpenPalette }) {
   const [indicators, setIndicators] = useState([]);
-  const [indicatorsSource, setIndicatorsSource] = useState("unavailable");
+  const [indicatorsSource, setIndicatorsSource] = useState("loading");
   const [feeds, setFeeds] = useState([]);
-  const [feedsSource, setFeedsSource] = useState("unavailable");
+  const [feedsSource, setFeedsSource] = useState("loading");
   const [integrationStatus, setIntegrationStatus] = useState(null);
-  const [integrationSource, setIntegrationSource] = useState("unavailable");
+  const [integrationSource, setIntegrationSource] = useState("loading");
   const [type, setType] = useState("All");
   const [q, setQ] = useState("");
   const [error, setError] = useState("");
@@ -177,9 +177,9 @@ export default function ThreatIntel({ onOpenPalette }) {
       {error && <Alert severity="warning" sx={{ mb: 2 }}>{error}</Alert>}
 
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
-        <Grid item xs={12} sm={4}><StatCard source={indicatorsSource} label="Indicators tracked" value={rows.length} hint="active watchlist view" icon={<BugIcon sx={{ fontSize: 16 }} />} tone={colors.accent} /></Grid>
-        <Grid item xs={12} sm={4}><StatCard source={indicatorsSource} label="High-confidence" value={rows.filter(item => (item.score ?? 0) >= 80).length} hint="confidence 80 or higher" icon={<WarnIcon sx={{ fontSize: 16 }} />} tone={colors.crit} /></Grid>
-        <Grid item xs={12} sm={4}><StatCard source={feedsSource} label="Intel feeds" value={feeds.filter(feed => feed.enabled).length} hint={`${feeds.filter(feed => feed.lastStatus === "succeeded").length} recently successful`} icon={<FeedIcon sx={{ fontSize: 16 }} />} tone={colors.ok} /></Grid>
+        <Grid item xs={12} sm={4}><StatCard source={indicatorsSource} loading={indicatorsSource === "loading"} label="Indicators tracked" value={rows.length} hint="active watchlist view" icon={<BugIcon sx={{ fontSize: 16 }} />} tone={colors.accent} /></Grid>
+        <Grid item xs={12} sm={4}><StatCard source={indicatorsSource} loading={indicatorsSource === "loading"} label="High-confidence" value={rows.filter(item => (item.score ?? 0) >= 80).length} hint="confidence 80 or higher" icon={<WarnIcon sx={{ fontSize: 16 }} />} tone={colors.crit} /></Grid>
+        <Grid item xs={12} sm={4}><StatCard source={feedsSource} loading={feedsSource === "loading"} label="Intel feeds" value={feeds.filter(feed => feed.enabled).length} hint={`${feeds.filter(feed => feed.lastStatus === "succeeded").length} recently successful`} icon={<FeedIcon sx={{ fontSize: 16 }} />} tone={colors.ok} /></Grid>
       </Grid>
 
       <Panel title="External enrichment" meta="AbuseIPDB · VirusTotal" sx={{ mb: 2.5 }} source={integrationSource}>

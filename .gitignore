@@ -50,3 +50,5 @@ collector/*.log
 *.sqlite-journal
 *.sqlite-shm
 *.sqlite-wal
+test-results/
+playwright-report/

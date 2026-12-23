@@ -5,3 +5,6 @@ export function severityColor(sev) {
 export function statusColor(status) {
   return { new: "info", investigating: "warning", closed: "success", recovered: "success", open: "info" }[status] || "default";
 }
+export function lifecycleColor(status) {
+  return { stable: "success", testing: "info", deprecated: "warning" }[status] || "default";
+}

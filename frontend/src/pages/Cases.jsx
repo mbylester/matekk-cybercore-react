@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link as RouterLink, useSearchParams } from "react-router-dom";
-import { Alert, Grid, Chip, Drawer, Box, Typography, Button, Stack, TextField, MenuItem, Dialog, DialogTitle, DialogContent, DialogActions, Checkbox, IconButton, Divider, CircularProgress } from "@mui/material";
+import { Alert, Grid, Chip, Drawer, Box, Typography, Button, Stack, TextField, MenuItem, Dialog, DialogTitle, DialogContent, DialogActions, Checkbox, IconButton, Divider, CircularProgress, Skeleton } from "@mui/material";
 import AddIcon from "@mui/icons-material/AddRounded";
 import DownloadIcon from "@mui/icons-material/DownloadRounded";
 import DeleteIcon from "@mui/icons-material/DeleteOutlineRounded";
@@ -756,6 +756,7 @@ export default function Cases({ onOpenPalette }) {
   const investigating = cases.filter(item => item.status === "investigating");
   const closureMetrics = getCaseClosureMetrics(cases);
   const overdueCases = openCases.filter(item => getCaseSla(item, clockNow, slaPolicy).overdue);
+  const casesPending = casesLoading && !cases.length;
   const dueSoonLabel = `Due within ${slaPolicy.caseDueSoonHours || 1}h`;
 
   return (
@@ -776,12 +777,13 @@ export default function Cases({ onOpenPalette }) {
       )}
     >
       <Grid container spacing={1.5} sx={{ mb: 2.5 }}>
-        <Grid item xs={6} md={3}><StatCard source="live" label="Open cases" value={openCases.length} hint="active response queue" icon={<CasesIcon sx={{ fontSize: 16 }} />} tone={colors.accent} /></Grid>
-        <Grid item xs={6} md={3}><StatCard source="live" label="High priority" value={criticalCases.length} hint="critical and high severity" icon={<CriticalIcon sx={{ fontSize: 16 }} />} tone={colors.crit} /></Grid>
-        <Grid item xs={6} md={3}><StatCard source="live" label="Investigating" value={investigating.length} hint="actively being worked" icon={<ActiveIcon sx={{ fontSize: 16 }} />} tone={colors.warn} /></Grid>
-        <Grid item xs={6} md={3}><StatCard source="live" label="Overdue response" value={overdueCases.length} hint="open cases past suggested target" icon={<CriticalIcon sx={{ fontSize: 16 }} />} tone={overdueCases.length ? colors.crit : colors.ok} /></Grid>
+        <Grid item xs={6} md={3}><StatCard source="live" loading={casesPending} label="Open cases" value={openCases.length} hint="active response queue" icon={<CasesIcon sx={{ fontSize: 16 }} />} tone={colors.accent} /></Grid>
+        <Grid item xs={6} md={3}><StatCard source="live" loading={casesPending} label="High priority" value={criticalCases.length} hint="critical and high severity" icon={<CriticalIcon sx={{ fontSize: 16 }} />} tone={colors.crit} /></Grid>
+        <Grid item xs={6} md={3}><StatCard source="live" loading={casesPending} label="Investigating" value={investigating.length} hint="actively being worked" icon={<ActiveIcon sx={{ fontSize: 16 }} />} tone={colors.warn} /></Grid>
+        <Grid item xs={6} md={3}><StatCard source="live" loading={casesPending} label="Overdue response" value={overdueCases.length} hint="open cases past suggested target" icon={<CriticalIcon sx={{ fontSize: 16 }} />} tone={overdueCases.length ? colors.crit : colors.ok} /></Grid>
       </Grid>
-      <Panel source="live" title="Closure outcomes &amp; resolution time" meta={`${closureMetrics.reviewedClosures} reviewed closures`} sx={{ mb: 2.5 }}>
+      <Panel source="live" title="Closure outcomes &amp; resolution time" meta={casesPending ? "Loading cases…" : `${closureMetrics.reviewedClosures} reviewed closures`} sx={{ mb: 2.5 }}>
+        {casesPending ? <Skeleton variant="rounded" height={110} aria-label="Loading closure outcomes" /> : <>
         <Grid container spacing={1.5} sx={{ mb: 1.5 }}>
           <Grid item xs={12} sm={4}>
             <Typography sx={{ fontSize: 11, color: colors.textFaint, fontWeight: 700 }}>MEAN RESOLUTION TIME</Typography>
@@ -820,6 +822,7 @@ export default function Cases({ onOpenPalette }) {
             />
           ))}
         </Stack>
+        </>}
       </Panel>
       <CaseDetectionEffectivenessPanel />
       {loadError && <Typography role="alert" sx={{ color: colors.crit, mb: 1.5 }}>{loadError}</Typography>}

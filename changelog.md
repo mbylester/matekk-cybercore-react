@@ -6,6 +6,19 @@ every frontend change.
 
 ## 2026-12-23
 
+### Phone and keyboard use
+
+- Below 900 px, page actions, connection status, theme and sign out move into a
+  "More actions" menu, so the navigation button is always reachable.
+- Alert and case rows can be opened from the keyboard, and closing an alert's
+  details no longer reopens them.
+- Pages show placeholders and "Connecting" until the first response, not zeros
+  and "Disconnected".
+- Detection Rules shows and filters by severity and lifecycle status.
+  `GET /api/detection/rules/state` now returns `severity`.
+- Browser tests: run `npx playwright install chromium` once in `frontend`, then
+  `npm run test:e2e`.
+
 ### Spoofed visitor addresses and replayed webhooks
 
 - A made-up `X-Forwarded-For` no longer resets the login lockout: the API ignores

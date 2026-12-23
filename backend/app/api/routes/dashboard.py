@@ -1375,6 +1375,7 @@ async def stream(actor: dict[str, Any] = Depends(require_scoped_viewer)):
                     # Detection workers (including the optional Redis worker) write
                     # directly to PostgreSQL, so poll persisted IDs to publish newly
                     # created alerts to every open SSE client.
+                    await database.refresh_agent_scope(str(actor.get("sub") or ""))
                     current_alerts = await asyncio.to_thread(
                         database.get_alerts, limit=1000, include_synthetic=False
                     )
@@ -1394,10 +1395,12 @@ async def stream(actor: dict[str, Any] = Depends(require_scoped_viewer)):
                     continue
                 # Updates go to every client, so look the alert up in this
                 # caller's agent scope before sending it.
-                if event == "alert-update" and await asyncio.to_thread(
-                    database.get_alert, str(data.get("id", ""))
-                ) is None:
-                    continue
+                if event == "alert-update":
+                    await database.refresh_agent_scope(str(actor.get("sub") or ""))
+                    if await asyncio.to_thread(
+                        database.get_alert, str(data.get("id", ""))
+                    ) is None:
+                        continue
                 yield f"event: {event}\ndata: {json.dumps(data, separators=(',', ':'))}\n\n"
         finally:
             _stream_clients.discard(queue)

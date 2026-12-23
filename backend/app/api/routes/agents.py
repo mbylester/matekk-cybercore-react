@@ -61,6 +61,11 @@ class AgentEnrollmentBatch(BaseModel):
     version: str | None = Field(default=None, max_length=64)
 
 
+class AgentOwnerUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    owner_user_id: str = Field(min_length=1, max_length=255)
+
+
 class PKIBundleRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     enrollment_key: str = Field(min_length=20, max_length=128)
@@ -209,6 +214,17 @@ def rotate(agent_id: str, actor: dict = Depends(require_admin_access)):
             "install_config": {"headers": {"X-Agent-Key": token}, "agent_id": agent_id,
                               "endpoint": "/api/events/fluent-bit", "heartbeat_endpoint": "/api/agents/heartbeat",
                               "heartbeat_interval_seconds": 30}}
+
+
+@router.put("/{agent_id}/owner")
+def change_owner(agent_id: str, payload: AgentOwnerUpdate, actor: dict = Depends(require_admin_access)):
+    change = database.set_agent_owner(agent_id, payload.owner_user_id)
+    if change is None:
+        _audit(actor, "agent_owner_changed", agent_id, "failed", {"reason": "agent_not_found"})
+        raise HTTPException(404, "agent not found")
+    _audit(actor, "agent_owner_changed", agent_id, "success",
+           {**change, "owner_user_id": payload.owner_user_id})
+    return {"agent_id": agent_id, "owner_user_id": payload.owner_user_id}
 
 
 @router.post("/{agent_id}/disable")

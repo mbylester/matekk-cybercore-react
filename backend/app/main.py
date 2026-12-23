@@ -236,7 +236,7 @@ app = FastAPI(
 
 @app.middleware("http")
 async def apply_request_agent_scope(request: Request, call_next):
-    """Limit callers without a team-wide role to the agents they own.
+    """Limit everyone except admins to the agents they own.
 
     The scope is carried into sync ORM work executed by FastAPI threads.
     """
@@ -252,7 +252,7 @@ async def apply_request_agent_scope(request: Request, call_next):
     elif oidc._demo_auth_enabled():
         claims = oidc._dev_claims()
     scope_token = None
-    if claims and not oidc.has_team_view(claims):
+    if claims and not oidc.sees_all_agents(claims):
         agent_ids = database.get_agent_ids_for_owner(str(claims.get("sub") or ""))
         scope_token = database.set_agent_scope(agent_ids)
     try:

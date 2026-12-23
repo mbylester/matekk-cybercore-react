@@ -1,6 +1,7 @@
-"""Team roles see every agent; agent-owner sees only its own."""
+"""Admins see every agent; everyone else sees only the agents they own."""
 import asyncio
 import time
+from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -9,11 +10,11 @@ from app.api.routes import dashboard
 from app.core import oidc
 from app.core.oidc import require_viewer
 from app.main import app
-from app.models.database_models import Agent, DetectionAlert
+from app.models.database_models import Agent, DetectionAlert, DetectionIncident, EntityRiskState
 from app.repositories import database, rule_repository
 
 client = TestClient(app)
-TEAM_ROLES = ["admin", "analyst", "approver", "viewer"]
+OWNER_ONLY_ROLES = ["analyst", "approver", "viewer", "agent-owner"]
 AUTH = {"Authorization": "Bearer test-token"}
 
 
@@ -45,8 +46,8 @@ def two_agents():
 
 @pytest.fixture
 def sign_in(monkeypatch):
-    def as_roles(*roles):
-        claims = {"sub": "user-1", "realm_access": {"roles": list(roles)}}
+    def as_roles(*roles, sub="user-1"):
+        claims = {"sub": sub, "realm_access": {"roles": list(roles)}}
         monkeypatch.setattr(oidc, "_demo_auth_enabled", lambda: False)
         monkeypatch.setattr(oidc, "verify_access_token", lambda _token: claims)
         monkeypatch.setattr("app.main.verify_access_token", lambda _token: claims)
@@ -68,21 +69,21 @@ def _agent_ids():
     return {agent["agent_id"] for agent in response.json()}
 
 
-@pytest.mark.parametrize("role", TEAM_ROLES)
-def test_team_roles_see_alerts_and_agents_enrolled_by_someone_else(two_agents, sign_in, role):
-    sign_in(role)
+def test_admin_sees_alerts_and_agents_enrolled_by_someone_else(two_agents, sign_in):
+    sign_in("admin")
     assert _alert_hosts() == {"my-host", "their-host"}
     assert _agent_ids() == {"mine", "theirs"}
 
 
-def test_agent_owner_sees_only_its_own_agents(two_agents, sign_in):
-    sign_in("agent-owner")
+@pytest.mark.parametrize("role", OWNER_ONLY_ROLES)
+def test_other_roles_see_only_their_own_agents(two_agents, sign_in, role):
+    sign_in(role)
     assert _alert_hosts() == {"my-host"}
     assert _agent_ids() == {"mine"}
 
 
-def test_agent_owner_who_is_also_an_analyst_gets_the_team_view(two_agents, sign_in):
-    sign_in("agent-owner", "analyst")
+def test_analyst_who_is_also_an_admin_sees_every_agent(two_agents, sign_in):
+    sign_in("analyst", "admin")
     assert _agent_ids() == {"mine", "theirs"}
 
 
@@ -148,30 +149,30 @@ def _stream_after_new_alerts(monkeypatch, *, broadcast_update=False):
     return asyncio.run(run())
 
 
-@pytest.mark.parametrize("role", TEAM_ROLES)
-def test_stream_sends_team_roles_alerts_from_every_agent(two_agents, sign_in, monkeypatch, role):
-    sign_in(role)
+def test_stream_sends_admin_alerts_from_every_agent(two_agents, sign_in, monkeypatch):
+    sign_in("admin")
     body = _stream_after_new_alerts(monkeypatch)
     assert "my-host" in body
     assert "their-host" in body
 
 
-def test_stream_sends_agent_owner_only_its_own_new_alerts(two_agents, sign_in, monkeypatch):
-    sign_in("agent-owner")
+@pytest.mark.parametrize("role", OWNER_ONLY_ROLES)
+def test_stream_sends_other_roles_only_their_own_new_alerts(two_agents, sign_in, monkeypatch, role):
+    sign_in(role)
     body = _stream_after_new_alerts(monkeypatch)
     assert "my-host" in body
     assert "their-host" not in body
 
 
-def test_stream_hides_other_agents_alert_updates_from_agent_owner(two_agents, sign_in, monkeypatch):
-    sign_in("agent-owner")
+def test_stream_hides_other_agents_alert_updates_from_analyst(two_agents, sign_in, monkeypatch):
+    sign_in("analyst")
     body = _stream_after_new_alerts(monkeypatch, broadcast_update=True)
     updates = body.split("event: alert-update")[1:]
     assert any("my-host" in item for item in updates)
     assert not any("their-host" in item for item in updates)
 
 
-def test_ssh_brute_force_in_prod_reaches_an_analyst_who_does_not_own_the_agent(
+def test_ssh_brute_force_in_prod_reaches_the_agents_owner_and_admins_only(
     two_agents, sign_in, monkeypatch
 ):
     """40 failed logins from Fluent Bit, on an agent another user enrolled."""
@@ -199,12 +200,58 @@ def test_ssh_brute_force_in_prod_reaches_an_analyst_who_does_not_own_the_agent(
     assert ingested.status_code == 200
     assert ingested.json()["accepted"] == 40
 
-    sign_in("analyst")
-    alerts = client.get("/api/alerts", headers=AUTH).json()
-    brute_force = [a for a in alerts if a["rule_id"] == 1100 and a["hostname"] == "web1"]
-    assert brute_force
-    assert brute_force[0]["source_ip"] == "203.0.113.7"
+    def brute_force_alerts():
+        alerts = client.get("/api/alerts", headers=AUTH).json()
+        return [a for a in alerts if a["rule_id"] == 1100 and a["hostname"] == "web1"]
 
-    sign_in("agent-owner")
-    alerts = client.get("/api/alerts", headers=AUTH).json()
-    assert not [a for a in alerts if a["hostname"] == "web1"]
+    sign_in("admin")
+    assert brute_force_alerts()[0]["source_ip"] == "203.0.113.7"
+    sign_in("analyst", sub="user-2")
+    assert brute_force_alerts()
+    sign_in("analyst")
+    assert brute_force_alerts() == []
+
+
+@pytest.fixture
+def two_incidents(two_agents):
+    def clear():
+        with database.SessionLocal() as session:
+            session.query(DetectionIncident).delete()
+            session.query(EntityRiskState).delete()
+            session.commit()
+
+    clear()
+    with database.SessionLocal() as session:
+        now = datetime.now(timezone.utc)
+        for alert in session.query(DetectionAlert).all():
+            incident = DetectionIncident(
+                incident_key=alert.hostname, hostname=alert.hostname, title=alert.hostname,
+                level=10, risk_score=50, started_at=now, last_seen=now,
+                event_timeline=[], event_fingerprints=[], entities={}, mitre_techniques=[],
+            )
+            session.add(incident)
+            session.flush()
+            alert.incident_id = incident.id
+            session.add(EntityRiskState(
+                entity_type="host", entity_value=alert.hostname, risk_score=50, last_seen=now
+            ))
+        session.commit()
+    yield
+    with database.SessionLocal() as session:
+        session.query(DetectionAlert).update({"incident_id": None})
+        session.commit()
+    clear()
+
+
+@pytest.mark.parametrize(
+    ("role", "expected"),
+    [("admin", {"my-host", "their-host"}), ("analyst", {"my-host"}), ("viewer", {"my-host"})],
+)
+def test_incidents_and_entity_risk_follow_agent_ownership(two_incidents, sign_in, role, expected):
+    sign_in(role)
+    incidents = client.get("/api/incidents", headers=AUTH).json()
+    assert {incident["hostname"] for incident in incidents} == expected
+    for incident in incidents:
+        assert client.get(f"/api/incidents/{incident['id']}", headers=AUTH).status_code == 200
+    risks = client.get("/api/incidents/entity-risk", headers=AUTH).json()
+    assert {risk["entity_value"] for risk in risks} == expected

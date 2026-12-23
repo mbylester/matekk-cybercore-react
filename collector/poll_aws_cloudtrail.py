@@ -90,7 +90,9 @@ def _to_cybercore_event(record: dict) -> dict:
         f"userIdentity={user_type} user={user_name} MFAUsed={mfa} src_ip={src_ip} "
         f"raw={json.dumps(record, separators=(',', ':'))}"
     )
+    event_uid = record.get("eventID")
     return {
+        **({"matekk_event_uid": f"cloudtrail:{event_uid}"} if event_uid else {}),
         "timestamp": record.get("eventTime") or time.time(),
         "source": "log",
         "source_type": "aws_cloudtrail",

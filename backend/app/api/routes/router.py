@@ -1,6 +1,8 @@
 """HTTP API endpoints."""
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
+import hashlib
+import json
 import logging
 import math
 import threading
@@ -18,6 +20,8 @@ from ...repositories import database, operations_repository, rule_repository
 from ...services.detection_engine import THREAT_INTEL_RULE, analyze, Batch
 from ...core.security import require_event_read_key, require_key, require_agent_key
 from ...core.oidc import require_admin, require_scoped_analyst, require_viewer, require_scoped_viewer
+from ...ingestion.detection_pass import collect_batch_alerts
+from ...ingestion.event_identity import repeated_indexes, stable_event_key
 from ...ingestion.normalization import normalize_event
 from ...ingestion.records import event_records as _event_records
 from ...services.mitre_coverage import get_mitre_coverage
@@ -47,6 +51,7 @@ from ...queue.redis_stream import (
     EventQueue,
     REDIS_EVENT_QUEUE_ENABLED,
     get_event_queue_for_host,
+    is_outage_error,
 )
 
 router = APIRouter()
@@ -153,6 +158,56 @@ def _ensure_event_queue_capacity(queue: EventQueue) -> None:
         raise HTTPException(status_code=503, detail="Redis queue is full")
 
 
+def _process_directly(
+    agent_id: str, hostname: str, batches: list[Batch], keep_valid: bool
+) -> tuple[int, list[int]]:
+    """Detect and save events without the queue: either all of it happens or none.
+
+    Detections run first because they need Redis. Events, alerts and event keys
+    are then saved in one transaction, so a sender can retry a failed request.
+    Returns the alert count and the positions of records the database rejected,
+    which fail the whole request unless ``keep_valid`` is set.
+    """
+    events = [event for batch in batches for event in batch.events]
+    try:
+        database.touch_agent(agent_id, hostname)
+        event_keys = [stable_event_key(agent_id, event) for event in events]
+        repeated = repeated_indexes(
+            event_keys, database.find_processed_event_keys(event_keys)
+        )
+        # Tokens stay the same when this request is retried, so correlation state
+        # written before a failure is not counted again.
+        fingerprint = hashlib.sha256(
+            json.dumps(
+                [agent_id, [event.raw_event or event.model_dump(mode="json") for event in events]],
+                default=str,
+                sort_keys=True,
+            ).encode("utf-8")
+        ).hexdigest()
+        tokens = [
+            key.hex() if key else f"{fingerprint}:{index}"
+            for index, key in enumerate(event_keys)
+        ]
+        alerts, alert_records = collect_batch_alerts(batches, analyze, tokens, repeated)
+        rejected = database.persist_direct_events(
+            agent_id,
+            hostname,
+            [record for batch in batches for record in _event_records(batch)],
+            alert_records,
+            event_keys,
+            keep_valid,
+        )
+    except Exception as exc:
+        if not is_outage_error(exc):
+            raise
+        logger.warning("Direct event processing unavailable (%s)", type(exc).__name__)
+        raise HTTPException(
+            status_code=503,
+            detail="Event processing is unavailable; nothing was saved, retry the request",
+        ) from exc
+    return alerts, rejected
+
+
 @router.post("/events")
 def ingest(batch: Batch, agent_identity: dict[str, Any] = Depends(require_agent_key)):
     if agent_identity.get("per_agent"):
@@ -167,34 +222,20 @@ def ingest(batch: Batch, agent_identity: dict[str, Any] = Depends(require_agent_
     for event in batch.events:
         event.hostname = batch.hostname
     if not REDIS_EVENT_QUEUE_ENABLED:
-        database.touch_agent(batch.agent_id, batch.hostname)
-        database.save_ingested_events(_event_records(batch))
-        alerts = sum(analyze(batch, ev) for ev in batch.events)
+        alerts, _ = _process_directly(batch.agent_id, batch.hostname, [batch], False)
         record_ingest(len(batch.events))
         return {"received": len(batch.events), "alerts": alerts}
 
     queue = get_event_queue_for_host(batch.hostname)
     _ensure_event_queue_capacity(queue)
-
-    message_id = None
-    last_error = None
-    for _ in range(3):
-        try:
-            message_id = queue.publish(
-                batch.model_dump(mode="json"),
-                agent_id=batch.agent_id,
-                hostname=batch.hostname,
-            )
-            if message_id:
-                break
-        except Exception as exc:  # noqa: BLE001
-            last_error = exc
-            time.sleep(0.2)
-    if not message_id:
-        raise HTTPException(status_code=503, detail="Redis queue write failed") from last_error
-
-    if not message_id:
-        raise HTTPException(status_code=503, detail="Redis queue write failed")
+    try:
+        message_id = queue.publish(
+            batch.model_dump(mode="json"),
+            agent_id=batch.agent_id,
+            hostname=batch.hostname,
+        )
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=503, detail="Redis queue write failed") from exc
 
     record_ingest(len(batch.events))
     return {"received": len(batch.events), "queued": True, "message_id": message_id}
@@ -269,30 +310,9 @@ def ingest_fluent_bit(
     ]
 
     if not REDIS_EVENT_QUEUE_ENABLED:
-        records_to_save = [
-            record
-            for batch in batches
-            for record in _event_records(batch)
-        ]
-        if records_to_save:
-            database.touch_agent(agent_id, hostname)
-        rejected_indices = database.save_ingested_events_partial(records_to_save)
+        alerts, rejected_indices = _process_directly(agent_id, hostname, batches, True)
         rejected += len(rejected_indices)
-        rejected_index_set = set(rejected_indices)
-        accepted_events = [
-            event
-            for index, event in enumerate(events)
-            if index not in rejected_index_set
-        ]
-        alerts = 0
-        for index in range(0, len(accepted_events), INGESTION_BATCH_SIZE):
-            batch = Batch(
-                agent_id=agent_id,
-                hostname=hostname,
-                events=accepted_events[index:index + INGESTION_BATCH_SIZE],
-            )
-            alerts += sum(analyze(batch, event) for event in batch.events)
-        accepted = len(accepted_events)
+        accepted = len(events) - len(rejected_indices)
         _record_fluent_bit_rejections(len(rejected_indices))
         record_ingest(accepted)
         return {
@@ -304,36 +324,25 @@ def ingest_fluent_bit(
 
     # Publish in bounded chunks instead of one giant stream entry. A single
     # 5,000-event message produced multi-megabyte entries that made health
-    # checks and Redis memory usage balloon.
-    message_ids: list[str] = []
-    last_error = None
-    for batch in batches:
-        batch_hostname = str(batch.hostname or hostname)
-        queue = get_event_queue_for_host(batch_hostname)
-        _ensure_event_queue_capacity(queue)
-        chunk = [event.model_dump(mode="json") for event in batch.events]
-        message_id = None
-        for _ in range(3):
-            try:
-                message_id = queue.publish(
-                    {
-                        "agent_id": agent_id,
-                        "hostname": batch_hostname,
-                        "events": chunk,
-                    },
-                    agent_id=agent_id,
-                    hostname=batch_hostname,
-                )
-                if message_id:
-                    break
-            except Exception as exc:  # noqa: BLE001
-                last_error = exc
-                time.sleep(0.2)
-        if not message_id:
-            raise HTTPException(
-                status_code=503, detail="Redis queue write failed"
-            ) from last_error
-        message_ids.append(message_id)
+    # checks and Redis memory usage balloon. The chunks are queued together, so
+    # a failed request leaves nothing behind for its retry to duplicate.
+    queue = get_event_queue_for_host(hostname)
+    _ensure_event_queue_capacity(queue)
+    payloads = [
+        {
+            "agent_id": agent_id,
+            "hostname": hostname,
+            "events": [event.model_dump(mode="json") for event in batch.events],
+        }
+        for batch in batches
+    ]
+    try:
+        if len(payloads) == 1:
+            message_ids = [queue.publish(payloads[0], agent_id=agent_id, hostname=hostname)]
+        else:
+            message_ids = queue.publish_all(payloads, agent_id=agent_id, hostname=hostname)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=503, detail="Redis queue write failed") from exc
 
     accepted = len(events)
     record_ingest(accepted)

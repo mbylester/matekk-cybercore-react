@@ -1,5 +1,6 @@
 -- Drop repeated Windows Event Log records within a Fluent Bit process.
--- Uses the per-channel RecordNumber/EventRecordID as the identity key.
+-- Uses the per-channel RecordNumber/EventRecordID and the creation time as the
+-- identity key: record numbers restart when a Windows log is cleared.
 -- Bounded cache avoids unbounded memory growth on long-running collectors.
 
 local seen = {}
@@ -14,7 +15,8 @@ function dedupe_windows_events(tag, timestamp, record)
     or record["record_number"]
 
   if record_number ~= nil then
-    local key = tostring(channel) .. ":" .. tostring(record_number)
+    local created = record["TimeCreated"] or record["TimeGenerated"] or ""
+    local key = tostring(channel) .. ":" .. tostring(record_number) .. ":" .. tostring(created)
     if seen[key] then
       return -1, timestamp, record
     end

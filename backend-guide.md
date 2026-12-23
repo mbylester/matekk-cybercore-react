@@ -436,8 +436,9 @@ substitute for backups, monitoring, or a production queue design.
 
 Failed event batches can be retried and eventually moved to the event
 dead-letter stream. A schema fix or API restart does not automatically replay
-dead-letter entries. Preserve the stream, inspect the recorded failure reason,
-and only replay events through an approved, deduplicated recovery process.
+dead-letter entries. Inspect the recorded failure reason, fix the cause, and
+then replay them as an administrator. See "Ingest outages, dead letters and
+replay" in `backend/docs/operations.md`.
 
 Install development/test dependencies with:
 

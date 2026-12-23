@@ -4,6 +4,7 @@ import time
 from datetime import datetime, timezone
 from typing import Any
 
+from .event_identity import EVENT_UID_FIELD
 from .source_parsers import (
     parse_firewall_record,
     parse_auditd_execve,
@@ -428,6 +429,8 @@ def normalize_event(
     fields that this version does not normalize.
     """
     raw_payload = raw_event if raw_event is not None else rec
+    # The collector's delivery ID is not event content; it stays in ``raw_event``.
+    rec = {key: value for key, value in rec.items() if key != EVENT_UID_FIELD}
     supplied_fields = rec.get("fields")
     supplied_fields = supplied_fields if isinstance(supplied_fields, dict) else {}
     event_id = _first_value(

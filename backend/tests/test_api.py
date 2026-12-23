@@ -31,7 +31,7 @@ def test_enrolled_agent_token_binds_ingest_identity(monkeypatch):
         "agent_id": "registered-agent", "hostname": "registered-host", "per_agent": True
     } if token == "agent-secret" else None)
     monkeypatch.setattr(routes.database, "touch_agent", lambda *args: touched.append(args))
-    monkeypatch.setattr(routes.database, "save_ingested_events_partial", lambda _records: [])
+    monkeypatch.setattr(routes.database, "persist_direct_events", lambda *_args: [])
 
     response = client.post(
         "/api/events/fluent-bit",
@@ -129,7 +129,7 @@ def test_agent_overview_is_scoped_and_returns_health_and_activity(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def keep_ingestion_tests_isolated(monkeypatch):
-    monkeypatch.setattr(routes.database, "save_ingested_events", lambda _records: None)
+    monkeypatch.setattr(routes.database, "persist_direct_events", lambda *_args: [])
     monkeypatch.setattr(routes, "REDIS_EVENT_QUEUE_ENABLED", False)
     monkeypatch.setattr(main_module, "REDIS_EVENT_QUEUE_ENABLED", False)
     monkeypatch.setattr(detection_engine, "match_event_indicators", lambda _event: [])
@@ -139,6 +139,7 @@ def keep_ingestion_tests_isolated(monkeypatch):
 
 def test_health_reports_database_readiness(monkeypatch):
     monkeypatch.setattr(main_module.database, "ping_database", lambda: True)
+    monkeypatch.setattr(main_module, "queue_status", lambda: {"redis_available": True})
 
     response = client.get("/health")
 
@@ -509,7 +510,7 @@ def test_event_ingestion_accepts_detection_events(monkeypatch):
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
     touched = []
     monkeypatch.setattr(routes.database, "touch_agent", lambda *args: touched.append(args))
-    monkeypatch.setattr(routes, "analyze", lambda batch, event: 1)
+    monkeypatch.setattr(routes, "analyze", lambda batch, event, **_kwargs: 1)
 
     response = client.post(
         "/api/events",
@@ -766,7 +767,7 @@ def test_fluent_bit_ingestion_splits_large_chunks_into_bounded_batches(monkeypat
     seen_batch_sizes = {}
     monkeypatch.setattr(routes.database, "touch_agent", lambda *args: touched.append(args))
 
-    def capture_batch_sizes(batch, _event):
+    def capture_batch_sizes(batch, _event, **_kwargs):
         seen_batch_sizes[id(batch)] = len(batch.events)
         return 0
 
@@ -800,7 +801,7 @@ def test_fluent_bit_ingestion_normalizes_sysmon_and_structured_records(monkeypat
     monkeypatch.setattr(routes.database, "touch_agent", lambda *args: None)
     normalized = []
 
-    def capture_event(batch, event):
+    def capture_event(batch, event, **_kwargs):
         normalized.append(event)
         return 0
 
@@ -1365,10 +1366,10 @@ def test_fluent_bit_persists_normalized_and_ocsf_records(monkeypatch):
     retained = []
     monkeypatch.setattr(
         routes.database,
-        "save_ingested_events",
-        lambda records: retained.extend(records),
+        "persist_direct_events",
+        lambda _agent, _host, records, *_args: retained.extend(records) or [],
     )
-    monkeypatch.setattr(routes, "analyze", lambda _batch, _event: 0)
+    monkeypatch.setattr(routes, "analyze", lambda _batch, _event, **_kwargs: 0)
 
     response = client.post(
         "/api/events/fluent-bit",
@@ -1393,10 +1394,10 @@ def test_fluent_bit_ingests_new_source_parsers(monkeypatch):
     retained = []
     monkeypatch.setattr(
         routes.database,
-        "save_ingested_events",
-        lambda records: retained.extend(records),
+        "persist_direct_events",
+        lambda _agent, _host, records, *_args: retained.extend(records) or [],
     )
-    monkeypatch.setattr(routes, "analyze", lambda _batch, _event: 0)
+    monkeypatch.setattr(routes, "analyze", lambda _batch, _event, **_kwargs: 0)
 
     response = client.post(
         "/api/events/fluent-bit",
@@ -1465,10 +1466,10 @@ def test_agent_ingestion_adds_host_and_actor_fields_for_ocsf(monkeypatch):
     retained = []
     monkeypatch.setattr(
         routes.database,
-        "save_ingested_events",
-        lambda records: retained.extend(records),
+        "persist_direct_events",
+        lambda _agent, _host, records, *_args: retained.extend(records) or [],
     )
-    monkeypatch.setattr(routes, "analyze", lambda _batch, _event: 0)
+    monkeypatch.setattr(routes, "analyze", lambda _batch, _event, **_kwargs: 0)
 
     response = client.post(
         "/api/events",
@@ -1546,13 +1547,13 @@ def test_fluent_bit_ingestion_keeps_valid_records_and_counts_bad_records(
 ):
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
     monkeypatch.setattr(routes.database, "touch_agent", lambda *_args: None)
-    monkeypatch.setattr(routes, "analyze", lambda *_args: 0)
+    monkeypatch.setattr(routes, "analyze", lambda *_args, **_kwargs: 0)
     monkeypatch.setattr(routes, "_last_fluent_bit_rejection_log_at", None)
     saved = []
     monkeypatch.setattr(
         routes.database,
-        "save_ingested_events",
-        lambda records: saved.extend(records),
+        "persist_direct_events",
+        lambda _agent, _host, records, *_args: saved.extend(records) or [],
     )
     before_rejected = FLUENT_BIT_REJECTED_EVENTS._value.get()
 
@@ -1602,8 +1603,8 @@ def test_fluent_bit_ingestion_rejects_database_unsafe_text_per_record(
     saved = []
     monkeypatch.setattr(
         routes.database,
-        "save_ingested_events",
-        lambda records: saved.extend(records),
+        "persist_direct_events",
+        lambda _agent, _host, records, *_args: saved.extend(records) or [],
     )
 
     headers = {
@@ -1655,7 +1656,7 @@ def test_gzip_request_body_over_decompressed_limit_is_rejected(monkeypatch):
     )
     saved = []
     monkeypatch.setattr(
-        routes.database, "save_ingested_events", lambda records: saved.extend(records)
+        routes.database, "persist_direct_events", lambda _agent, _host, records, *_args: saved.extend(records) or []
     )
     # 64 KiB of JSON that compresses to a few hundred bytes.
     body = b"[" + b",".join([b'{"message":"' + b"a" * 60 + b'"}'] * 1000) + b"]"
@@ -1715,7 +1716,7 @@ def test_first_fluent_bit_rejection_is_logged_soon_after_boot(monkeypatch, caplo
 def test_fluent_bit_rejection_warning_is_rate_limited(monkeypatch, caplog):
     monkeypatch.setattr(security, "API_KEY", "test-api-key")
     monkeypatch.setattr(routes, "_last_fluent_bit_rejection_log_at", None)
-    monkeypatch.setattr(routes.database, "save_ingested_events", lambda _records: None)
+    monkeypatch.setattr(routes.database, "persist_direct_events", lambda *_args: [])
 
     with caplog.at_level(logging.WARNING, logger="app.api.routes.router"):
         for marker in ("first private payload", "second private payload"):

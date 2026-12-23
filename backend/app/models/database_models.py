@@ -11,6 +11,7 @@ from sqlalchemy import (
     BigInteger,
     Index,
     Integer,
+    LargeBinary,
     JSON,
     String,
     Text,
@@ -901,6 +902,20 @@ class ProcessedQueueMessage(Base):
     message_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     processed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP")
+    )
+
+
+class ProcessedEventKey(Base):
+    """Stable ID of each event already saved, so a repeated delivery is dropped."""
+
+    __tablename__ = "processed_event_keys"
+    __table_args__ = (
+        Index("ix_processed_event_keys_processed_at", "processed_at"),
+    )
+
+    event_key: Mapped[bytes] = mapped_column(LargeBinary(32), primary_key=True)
+    processed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"), nullable=False
     )
 
 

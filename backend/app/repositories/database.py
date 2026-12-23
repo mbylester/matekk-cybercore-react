@@ -57,11 +57,12 @@ from ..core.config import (
     USING_DEFAULT_DATABASE,
 )
 from ..core.identity_directory import get_keycloak_assignment_directory
+from ..ingestion.event_identity import repeated_indexes
 from ..models.database_models import (
     Agent, ApplicationState, AuditLog, Base, Case, CaseClosureReview, CaseDetectionFeedback, CaseDetectionFeedbackAction, CaseEvidence, CaseNote, CaseSlaNotification, CaseTask,
     CaseTaskDetectionFollowUp, DetectionAlert, DetectionEvaluationRun, DetectionIncident, DetectionRuleState,
     DetectionRuleStateHistory, EntityRiskState, IngestedEvent,
-    ProcessedQueueMessage, SavedSearchNotification, SoarExecution, SoarWorkflow, ThreatIntelFeedState,
+    ProcessedEventKey, ProcessedQueueMessage, SavedSearchNotification, SoarExecution, SoarWorkflow, ThreatIntelFeedState,
     ThreatIntelIndicator, ThreatIntelLookup, ReportSchedule,
 )
 from ..models.soar_models import (SoarApproval, SoarConnector, SoarExecutionEvent, SoarOutbox,
@@ -1939,25 +1940,123 @@ def save_ingested_events(records: list[dict]) -> None:
         session.commit()
 
 
-def save_ingested_events_partial(records: list[dict]) -> list[int]:
-    """Persist a Fluent Bit batch, isolating records rejected by the database."""
+def _insert_events_isolating_rejects(session, records: list[dict]) -> set[int]:
+    """Insert ``records``, returning the positions of those the database rejects."""
     if not records:
-        return []
+        return set()
     try:
-        save_ingested_events(records)
-        return []
+        with session.begin_nested():
+            session.execute(insert(IngestedEvent), records)
+        return set()
     except DataError:
-        rejected_indices = []
-        with SessionLocal() as session:
-            for index, record in enumerate(records):
-                try:
-                    with session.begin_nested():
-                        session.add(IngestedEvent(**record))
-                        session.flush()
-                except DataError:
-                    rejected_indices.append(index)
-            session.commit()
-        return rejected_indices
+        rejected = set()
+        for index, record in enumerate(records):
+            try:
+                with session.begin_nested():
+                    session.add(IngestedEvent(**record))
+                    session.flush()
+            except DataError:
+                rejected.add(index)
+        return rejected
+
+
+def find_processed_event_keys(keys: Sequence[bytes | None]) -> set[bytes]:
+    """Return the event keys that an earlier delivery already saved."""
+    wanted = {key for key in keys if key is not None}
+    if not wanted:
+        return set()
+    with SessionLocal() as session:
+        return set(session.scalars(
+            select(ProcessedEventKey.event_key).where(ProcessedEventKey.event_key.in_(wanted))
+        ).all())
+
+
+def _claim_event_keys(session, keys: Sequence[bytes | None]) -> set[int]:
+    """Record event keys in this transaction and return the positions of repeats.
+
+    A concurrent delivery of the same event waits here for the first to commit,
+    and then sees its key. Sorting keeps two such batches from deadlocking.
+    """
+    wanted = sorted({key for key in keys if key is not None})
+    if not wanted:
+        return set()
+    insert_key = (
+        postgresql_insert(ProcessedEventKey)
+        if session.get_bind().dialect.name == "postgresql"
+        else sqlite_insert(ProcessedEventKey)
+    )
+    claimed = set(session.scalars(
+        insert_key.values([{"event_key": key} for key in wanted])
+        .on_conflict_do_nothing()
+        .returning(ProcessedEventKey.event_key)
+    ).all())
+    return repeated_indexes(list(keys), set(wanted) - claimed)
+
+
+def _save_batch_alerts(
+    session, agent_id: str, hostname: str, alerts: list[dict], dropped_events: set[int]
+) -> None:
+    """Save the alerts of a batch, except those raised by ``dropped_events``."""
+    new_alert_rows = []
+    for alert_data in alerts:
+        if alert_data.get("event_index") in dropped_events:
+            continue
+        alert, created = _upsert_detection_alert(session, {
+            "agent_id": agent_id,
+            "hostname": hostname,
+            "ts": datetime.fromtimestamp(
+                float(alert_data["ts"]),
+                tz=timezone.utc,
+            ),
+            "rule_id": int(alert_data["rule_id"]),
+            "level": int(alert_data["level"]),
+            "description": str(alert_data["description"]),
+            "source_ip": alert_data.get("source_ip"),
+            "user_name": alert_data.get("user_name"),
+            "event_id": alert_data.get("event_id"),
+            "synthetic": bool(alert_data.get("synthetic", False)),
+            "log": str(alert_data.get("log") or "")[:1000],
+            "threat_intel_matches": alert_data.get("threat_intel_matches"),
+            "mitre_technique": alert_data.get("mitre_technique"),
+            "matched_fields": alert_data.get("matched_fields"),
+            "matched_events": alert_data.get("matched_events"),
+            "confidence": alert_data.get("confidence"),
+        })
+        _persist_alert_correlation_state(session, [alert])
+        if created:
+            new_alert_rows.append(alert)
+    _enqueue_alert_created_workflows(session, new_alert_rows)
+
+
+def persist_direct_events(
+    agent_id: str,
+    hostname: str,
+    records: list[dict],
+    alerts: list[dict],
+    event_keys: list[bytes | None],
+    keep_valid: bool,
+) -> list[int]:
+    """Save a directly processed request's events and alerts in one transaction.
+
+    With ``keep_valid``, records the database rejects are left out and their
+    positions returned. Any other failure saves nothing, so the sender can safely
+    retry the whole request.
+    """
+    with SessionLocal() as session:
+        repeated = _claim_event_keys(session, event_keys)
+        kept = [index for index in range(len(records)) if index not in repeated]
+        new_records = [records[index] for index in kept]
+        rejected: set[int] = set()
+        if keep_valid:
+            rejected = {
+                kept[position]
+                for position in _insert_events_isolating_rejects(session, new_records)
+            }
+        elif new_records:
+            session.execute(insert(IngestedEvent), new_records)
+        _save_batch_alerts(session, agent_id, hostname, alerts, repeated | rejected)
+        session.commit()
+    return sorted(rejected)
 
 
 def persist_queue_message(
@@ -1966,12 +2065,15 @@ def persist_queue_message(
     hostname: str,
     records: list[dict],
     alerts: list[dict],
+    event_keys: Sequence[bytes | None] = (),
 ) -> bool:
     """Atomically persist one queue message's effects and its dedupe marker.
 
     Returns False when another attempt already committed this message. The
     unique marker and all event/alert rows share one database transaction, so
     a worker crash cannot commit the effects without also recording completion.
+    ``event_keys`` holds each event's stable key; events another message already
+    saved are dropped with their alerts.
     """
     try:
         with SessionLocal() as session:
@@ -1990,34 +2092,13 @@ def persist_queue_message(
                 agent.last_seen = now
             session.flush()
 
-            session.execute(insert(IngestedEvent), records)
-            new_alert_rows = []
-            for alert_data in alerts:
-                alert, created = _upsert_detection_alert(session, {
-                    "agent_id": agent_id,
-                    "hostname": hostname,
-                    "ts": datetime.fromtimestamp(
-                        float(alert_data["ts"]),
-                        tz=timezone.utc,
-                    ),
-                    "rule_id": int(alert_data["rule_id"]),
-                    "level": int(alert_data["level"]),
-                    "description": str(alert_data["description"]),
-                    "source_ip": alert_data.get("source_ip"),
-                    "user_name": alert_data.get("user_name"),
-                    "event_id": alert_data.get("event_id"),
-                    "synthetic": bool(alert_data.get("synthetic", False)),
-                    "log": str(alert_data.get("log") or "")[:1000],
-                    "threat_intel_matches": alert_data.get("threat_intel_matches"),
-                    "mitre_technique": alert_data.get("mitre_technique"),
-                    "matched_fields": alert_data.get("matched_fields"),
-                    "matched_events": alert_data.get("matched_events"),
-                    "confidence": alert_data.get("confidence"),
-                })
-                _persist_alert_correlation_state(session, [alert])
-                if created:
-                    new_alert_rows.append(alert)
-            _enqueue_alert_created_workflows(session, new_alert_rows)
+            repeated = _claim_event_keys(session, event_keys)
+            new_records = [
+                record for index, record in enumerate(records) if index not in repeated
+            ]
+            if new_records:
+                session.execute(insert(IngestedEvent), new_records)
+            _save_batch_alerts(session, agent_id, hostname, alerts, repeated)
             session.commit()
             return True
     except IntegrityError:
@@ -2208,6 +2289,33 @@ def cleanup_processed_queue_messages(
             delete(ProcessedQueueMessage).where(
                 ProcessedQueueMessage.message_id.in_(message_ids)
             )
+        ).rowcount or 0
+        session.commit()
+        return deleted
+
+
+def cleanup_processed_event_keys(
+    retention_days: int = 7,
+    batch_size: int = 50_000,
+) -> int:
+    """Prune one bounded batch of event keys past the redelivery window."""
+    if retention_days < 1:
+        raise ValueError("retention_days must be at least 1")
+    if batch_size < 1:
+        raise ValueError("batch_size must be at least 1")
+
+    cutoff = datetime.now(timezone.utc) - timedelta(days=retention_days)
+    expired = (
+        select(ProcessedEventKey.event_key)
+        .where(ProcessedEventKey.processed_at < cutoff)
+        .order_by(ProcessedEventKey.processed_at)
+        .limit(batch_size)
+    )
+    with SessionLocal() as session:
+        deleted = session.execute(
+            delete(ProcessedEventKey)
+            .where(ProcessedEventKey.event_key.in_(expired.scalar_subquery()))
+            .execution_options(synchronize_session=False)
         ).rowcount or 0
         session.commit()
         return deleted

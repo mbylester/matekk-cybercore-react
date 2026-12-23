@@ -77,6 +77,7 @@ WRITE_ROUTES = {
     """,
     "admin": """
         DELETE /admin/api-keys/{key_id}
+        POST /admin/dead-letters/replay
         DELETE /admin/sessions/{session_id}
         PATCH /admin/users/{user_id}
         DELETE /admin/users/{user_id}/sessions
@@ -135,7 +136,7 @@ USER_WRITES = sorted(
 )
 # Reads that already needed admin (or approver, for the last one).
 RESTRICTED_READS = {
-    "/admin/api-keys", "/admin/sessions", "/admin/users", "/health/details",
+    "/admin/api-keys", "/admin/dead-letters", "/admin/sessions", "/admin/users", "/health/details",
     "/detection/rules/{rule_id}/history", "/soar/approvals",
 }
 

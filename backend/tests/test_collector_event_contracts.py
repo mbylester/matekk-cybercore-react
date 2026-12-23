@@ -299,7 +299,7 @@ def test_ndr_profile_parses_json_and_declares_distinct_sources():
     modifiers = {
         item["match"]: item["record"]
         for item in config["pipeline"]["filters"]
-        if item.get("name") == "record_modifier"
+        if item.get("name") == "record_modifier" and "record" in item
     }
     assert "source_type zeek" in modifiers["ndr.zeek.dns"]
     assert "source_type zeek" in modifiers["ndr.zeek.net"]

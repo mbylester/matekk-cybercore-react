@@ -59,6 +59,9 @@ except ImportError as exc:  # pragma: no cover
         "Install it with 'python -m pip install redis'."
     ) from exc
 
+from redis import exceptions as redis_exceptions
+from sqlalchemy import exc as sqlalchemy_exc
+
 try:
     from redis.exceptions import ResponseError as RedisResponseError
 except Exception:  # noqa: BLE001, pragma: no cover
@@ -101,6 +104,14 @@ DEFAULT_CONSUMER_NAME = os.getenv(
 DEFAULT_MAXLEN = int(os.getenv("REDIS_STREAM_MAXLEN", "1000"))
 DEFAULT_BLOCK_MS = int(os.getenv("REDIS_BLOCK_MS", "1000"))
 DEFAULT_MAX_RETRIES = int(os.getenv("REDIS_MAX_RETRIES", "3"))
+# Temporary failures wait 1, 2, 4, 8 and then 15 minutes between attempts, so the
+# default allows about an hour before a message is dead-lettered. Time during which
+# Redis or the database is unreachable uses up no attempts.
+DEFAULT_TRANSIENT_MAX_RETRIES = int(os.getenv("REDIS_TRANSIENT_MAX_RETRIES", "8"))
+TRANSIENT_RETRY_BASE_SECONDS = 60
+TRANSIENT_RETRY_MAX_SECONDS = 900
+OUTAGE_RETRY_MAX_SECONDS = 30
+PENDING_RECOVERY_IDLE_MS = 60000
 DEFAULT_DLQ_SUFFIX = os.getenv("REDIS_DLQ_SUFFIX", ":dlq")
 WORKER_HEARTBEAT_TTL_SECONDS = 60
 WORKER_HEARTBEAT_REFRESH_INTERVAL_SECONDS = 15
@@ -230,6 +241,70 @@ def ping_redis(client: Any = None) -> bool:
     return False
 
 
+_OUTAGE_ERRORS = (
+    ConnectionError,
+    TimeoutError,
+    redis_exceptions.ConnectionError,
+    redis_exceptions.TimeoutError,
+    redis_exceptions.ReadOnlyError,
+    redis_exceptions.OutOfMemoryError,
+    sqlalchemy_exc.OperationalError,
+    sqlalchemy_exc.InterfaceError,
+    sqlalchemy_exc.TimeoutError,
+)
+
+
+def is_outage_error(error: BaseException | None) -> bool:
+    """Return True when Redis or the database failed, rather than the event data."""
+    while error is not None:
+        if isinstance(error, _OUTAGE_ERRORS) or getattr(
+            error, "connection_invalidated", False
+        ):
+            return True
+        error = error.__cause__
+    return False
+
+
+def _redis_available(client: Any) -> bool:
+    try:
+        return bool(client.ping())
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _dependencies_available(client: Any) -> bool:
+    from app.repositories import database
+
+    return _redis_available(client) and database.ping_database()
+
+
+def _pause(stop_event: Any, seconds: float) -> None:
+    if stop_event is not None:
+        stop_event.wait(seconds)
+    else:
+        time.sleep(seconds)
+
+
+def _is_stopping(stop_event: Any) -> bool:
+    return stop_event is not None and stop_event.is_set()
+
+
+def _wait_until_available(
+    client: Any, stop_event: Any, available: Callable[[Any], bool]
+) -> None:
+    """Hold the worker until ``available`` succeeds or the worker is stopped."""
+    delay = min(1.0, OUTAGE_RETRY_MAX_SECONDS)
+    if _is_stopping(stop_event) or available(client):
+        return
+    logger.warning("Event worker paused: Redis or the database is unavailable")
+    while not _is_stopping(stop_event):
+        _pause(stop_event, delay)
+        if available(client):
+            logger.info("Event worker resumed: Redis and the database are available")
+            return
+        delay = min(delay * 2, OUTAGE_RETRY_MAX_SECONDS)
+
+
 def queue_status(client: Any = None) -> dict[str, Any]:
     """Return a small status payload for health checks."""
     client = client or get_redis_client()
@@ -245,6 +320,7 @@ def queue_status(client: Any = None) -> dict[str, Any]:
         status["events_queue_length"] = sum(
             RedisStream(name, client=client).length() for name in shard_names
         )
+        status["dead_letter_count"] = sum(dead_letter_counts(client).values())
     except Exception as exc:  # noqa: BLE001
         status["events_queue_error"] = str(exc)
 
@@ -576,6 +652,22 @@ class RedisStream:
         except Exception:  # noqa: BLE001
             return
 
+    def delete_consumed(self, group: str, message_ids: Sequence[str]) -> None:
+        """Delete finished entries that :meth:`safe_trim` cannot reach.
+
+        Trimming stops at the oldest pending entry, so one message waiting for a
+        retry would otherwise keep every later entry and fill the queue.
+        """
+        if not message_ids:
+            return
+        try:
+            if len(self.client.xinfo_groups(self.name)) != 1:
+                return
+            if self.pending_range(group, count=1):
+                self.client.xdel(self.name, *message_ids)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Consumed queue entries not deleted (%s)", type(exc).__name__)
+
     # -- producer -----------------------------------------------------------
     def add(
         self,
@@ -631,6 +723,9 @@ class RedisStream:
             if "BUSYGROUP" in str(exc).upper():
                 return False
             raise
+        except (redis_exceptions.ConnectionError, redis_exceptions.TimeoutError):
+            # The group may not exist. Hiding that would leave a stream unread.
+            raise
         except Exception:  # noqa: BLE001
             return False
 
@@ -650,6 +745,7 @@ class RedisStream:
         block: int = 0,
         noack: bool = False,
         last_id: str = ">",
+        raise_errors: bool = False,
     ) -> list[StreamMessage]:
         try:
             result = self.client.xreadgroup(
@@ -661,6 +757,8 @@ class RedisStream:
                 noack=noack,
             )
         except Exception:  # noqa: BLE001
+            if raise_errors:
+                raise
             return []
         return _decode_xread_result(result)
 
@@ -795,6 +893,13 @@ class RedisStream:
 # ---------------------------------------------------------------------------
 
 
+# Fields that only describe why and when a message failed.
+_DEAD_LETTER_FIELDS = frozenset({
+    "dead_letter_reason", "dead_lettered_at", "original_stream", "original_id",
+    "last_error", "retried_at",
+})
+
+
 class RedisStreamQueue:
     """A higher-level queue built on top of :class:`RedisStream`.
 
@@ -813,7 +918,13 @@ class RedisStreamQueue:
         max_retries: int | None = None,
         dlq_suffix: str | None = None,
         dlq_name: str | None = None,
+        transient_max_retries: int | None = None,
     ) -> None:
+        self.transient_max_retries = (
+            DEFAULT_TRANSIENT_MAX_RETRIES
+            if transient_max_retries is None
+            else transient_max_retries
+        )
         self.logical_name = name
         self.name = resolve_stream_name(name)
         self.client = client or get_redis_client()
@@ -851,14 +962,7 @@ class RedisStreamQueue:
         return self.dlq_stream.create_group(group, id=start_id, mkstream=True)
 
     # -- producer ----------------------------------------------------------
-    def publish(
-        self,
-        payload: Any = None,
-        *,
-        id: str = "*",
-        maxlen: int | None = None,
-        **fields: Any,
-    ) -> str:
+    def _message_fields(self, payload: Any, fields: Mapping[str, Any]) -> dict[str, Any]:
         data: dict[str, Any] = {}
         if payload is not None:
             data["payload"] = _serialize_payload(payload)
@@ -870,10 +974,58 @@ class RedisStreamQueue:
         # Retried copies keep this stable ID even though Redis assigns each
         # append a fresh stream entry ID.
         data.setdefault("_queue_job_id", str(uuid.uuid4()))
+        return data
+
+    @staticmethod
+    def _write_with_retry(write: Callable[[], Any]) -> Any:
+        """Run ``write`` up to three times.
+
+        Redis may apply a write and lose the reply. The repeated entry carries the
+        same job ID, so the worker processes it once.
+        """
+        for remaining in (2, 1, 0):
+            try:
+                return write()
+            except (redis_exceptions.ConnectionError, redis_exceptions.TimeoutError):
+                if not remaining:
+                    raise
+                time.sleep(0.2)
+
+    def publish(
+        self,
+        payload: Any = None,
+        *,
+        id: str = "*",
+        maxlen: int | None = None,
+        **fields: Any,
+    ) -> str:
+        data = self._message_fields(payload, fields)
         # Do not trim automatically: trimming unread backlog can lose events.
         # Capacity is enforced by callers (API) and retention is explicit.
-        message_id = self.stream.add(data, id=id, maxlen=None, trim=False)
-        return message_id
+        return self._write_with_retry(
+            lambda: self.stream.add(data, id=id, maxlen=None, trim=False)
+        )
+
+    def publish_all(self, payloads: Sequence[Any], **fields: Any) -> list[str]:
+        """Publish several messages together: either all are queued or none are."""
+        entries = [
+            {
+                key: _to_redis_value(value)
+                for key, value in self._message_fields(payload, fields).items()
+            }
+            for payload in payloads
+        ]
+
+        def write() -> list[Any]:
+            with self.client.pipeline(transaction=True) as pipe:
+                for entry in entries:
+                    pipe.xadd(self.name, entry)
+                return pipe.execute()
+
+        return [
+            message_id.decode("utf-8") if isinstance(message_id, bytes) else str(message_id)
+            for message_id in self._write_with_retry(write)
+        ]
 
     def enqueue(self, *args: Any, **kwargs: Any) -> str:
         return self.publish(*args, **kwargs)
@@ -897,7 +1049,13 @@ class RedisStreamQueue:
         block_ms: int | None = None,
         noack: bool = False,
         last_id: str | None = None,
+        raise_errors: bool = False,
     ) -> list[StreamMessage]:
+        """Read new messages.
+
+        A failed group read returns an empty list, or raises if ``raise_errors``
+        is set, so that a worker can tell an idle queue from a lost one.
+        """
         group = group or self.group
         consumer = consumer or self.consumer
         if block_ms is None:
@@ -914,7 +1072,8 @@ class RedisStreamQueue:
             self.stream.create_group(group, id="$", mkstream=True)
             self._ensured_groups.add(group)
         messages = self.stream.read_group(
-            group, consumer, count=count, block=block_ms, noack=noack
+            group, consumer, count=count, block=block_ms, noack=noack,
+            raise_errors=raise_errors,
         )
         return messages
 
@@ -955,6 +1114,26 @@ class RedisStreamQueue:
             self.stream.ack(group or self.group, message.id)
         return dlq_id
 
+    def replay_dead_letters(self, limit: int) -> int:
+        """Move the oldest dead letters back to the queue with fresh attempts.
+
+        Each move is one transaction, so a failure cannot lose a message. A message
+        replayed twice keeps its job ID, so the worker processes it once.
+        """
+        replayed = 0
+        for entry_id, fields in self.client.xrange(self.dlq_name, count=limit):
+            fresh = {
+                key: value for key, value in fields.items() if key not in _DEAD_LETTER_FIELDS
+            }
+            fresh["attempts"] = "0"
+            fresh.setdefault("_queue_job_id", fields.get("original_id") or entry_id)
+            with self.client.pipeline(transaction=True) as pipe:
+                pipe.xadd(self.name, fresh)
+                pipe.xdel(self.dlq_name, entry_id)
+                pipe.execute()
+            replayed += 1
+        return replayed
+
     def retry_is_ready(self, message: StreamMessage) -> bool:
         retry_key = f"{message.stream or self.name}:retry-at:{message.id}"
         retry_at = self.client.get(retry_key)
@@ -975,6 +1154,9 @@ class RedisStreamQueue:
     ) -> str:
         """Retry a failed message or move it to the dead-letter stream.
 
+        Temporary errors are retried ``transient_max_retries`` times with growing
+        delays. Other errors are requeued at once, up to ``max_attempts`` times.
+
         Returns ``"retried"`` or ``"dead_lettered"``.
         """
         group = group or self.group
@@ -984,7 +1166,8 @@ class RedisStreamQueue:
         error_name = type(error).__name__.casefold()
         error_text = str(error).casefold()
         transient = (
-            "timeout" in error_name
+            is_outage_error(error)
+            or "timeout" in error_name
             or "connection" in error_name
             or "operational" in error_name
             or "timeout" in error_text
@@ -1003,10 +1186,13 @@ class RedisStreamQueue:
                 retry_key = f"{message.stream or self.name}:attempts:{message.id}"
                 retry_count = int(self.client.incr(retry_key))
                 self.client.expire(retry_key, 3600)
-                if retry_count >= max_attempts:
+                if retry_count >= self.transient_max_retries:
                     self.move_to_dlq(message, reason=error, group=group)
                     return "dead_lettered"
-                delay_seconds = min(60 * (2 ** (retry_count - 1)), 900)
+                delay_seconds = min(
+                    TRANSIENT_RETRY_BASE_SECONDS * (2 ** (retry_count - 1)),
+                    TRANSIENT_RETRY_MAX_SECONDS,
+                )
                 self.client.set(
                     f"{message.stream or self.name}:retry-at:{message.id}",
                     str(time.time() + delay_seconds),
@@ -1621,6 +1807,26 @@ def event_queue_stream_names(shard_count: int | None = None) -> list[str]:
     return [f"{STREAM_PREFIX}:events:shard:{index}" for index in range(count)]
 
 
+def dead_letter_counts(client: Any = None) -> dict[str, int]:
+    """Return the number of dead-lettered event batches for each event stream."""
+    client = client or get_redis_client()
+    return {
+        name: int(client.xlen(f"{name}{DEFAULT_DLQ_SUFFIX}"))
+        for name in event_queue_stream_names()
+    }
+
+
+def replay_dead_letters(limit: int, client: Any = None) -> dict[str, int]:
+    """Requeue up to ``limit`` dead-lettered event batches across the event streams."""
+    client = client or get_redis_client()
+    replayed = 0
+    for name in event_queue_stream_names():
+        if replayed < limit:
+            queue = EventQueue(client=client, name=name)
+            replayed += queue.replay_dead_letters(limit - replayed)
+    return {"replayed": replayed, "remaining": sum(dead_letter_counts(client).values())}
+
+
 def get_event_queue_for_host(hostname: str, client: Any = None) -> EventQueue:
     if EVENT_QUEUE_SHARD_COUNT == 1:
         return get_event_queue(client=client)
@@ -1679,6 +1885,8 @@ def process_event_batch(
 
     # Import lazily to avoid circular imports and keep this module usable
     # without the full application stack.
+    from app.ingestion.detection_pass import collect_batch_alerts
+    from app.ingestion.event_identity import repeated_indexes, stable_event_key
     from app.models.detection import Batch as DetectionBatch
     from app.services.detection_engine import analyze
     from app.repositories import database
@@ -1715,69 +1923,22 @@ def process_event_batch(
             for record in event_records(batch)
         ]
 
+    event_keys = [stable_event_key(agent_id, event) for event in events]
+    repeated = (
+        repeated_indexes(event_keys, database.find_processed_event_keys(event_keys))
+        if any(event_keys)
+        else set()
+    )
     alerts = 0
     alert_records: list[dict[str, Any]] = []
-
-    def collect_alert(
-        alert_agent_id: str,
-        alert_hostname: str,
-        ts: float,
-        rule_id: int,
-        level: int,
-        description: str,
-        source_ip: str | None,
-        log: str,
-        event_id: str,
-        synthetic: bool,
-        user_name: str | None = None,
-        threat_intel_matches: list[dict[str, Any]] | None = None,
-        mitre_technique: str | None = None,
-        matched_fields: dict[str, Any] | None = None,
-        matched_events: list[dict[str, Any]] | None = None,
-        confidence: str | None = None,
-    ) -> None:
-        if event_id and f"EventID={event_id}" not in log:
-            log = f"{log}; EventID={event_id}"
-        if event_id or synthetic:
-            log = f"{log}; Synthetic={synthetic}"
-        alert_records.append(
-            {
-                "agent_id": alert_agent_id,
-                "hostname": alert_hostname,
-                "ts": ts,
-                "rule_id": rule_id,
-                "level": level,
-                "description": description,
-                "source_ip": source_ip,
-                "event_id": event_id,
-                "synthetic": synthetic,
-                "user_name": user_name,
-                "log": log,
-                "event_id": event_id or None,
-                "synthetic": synthetic,
-                "user_name": user_name,
-                "threat_intel_matches": threat_intel_matches,
-                "mitre_technique": mitre_technique,
-                "matched_fields": matched_fields,
-                "matched_events": matched_events,
-                "confidence": confidence,
-            }
-        )
-
     if run_detections:
-        event_index = 0
-        for batch in batches:
-            for event in batch.events:
-                token = (
-                    f"{message_id}:{event_index}" if message_id is not None else None
-                )
-                alerts += analyze(
-                    batch,
-                    event,
-                    alert_sink=collect_alert,
-                    idempotency_key=token,
-                )
-                event_index += 1
+        # Correlation counts each token once, so a redelivered event cannot
+        # advance a threshold twice.
+        tokens = [
+            key.hex() if key else f"{message_id}:{index}" if message_id is not None else None
+            for index, key in enumerate(event_keys)
+        ]
+        alerts, alert_records = collect_batch_alerts(batches, analyze, tokens, repeated)
 
     if message_id:
         committed = database.persist_queue_message(
@@ -1786,6 +1947,7 @@ def process_event_batch(
             hostname,
             records if save_events else [],
             alert_records,
+            event_keys,
         )
         if not committed:
             return {
@@ -1826,6 +1988,39 @@ def process_event_batch(
     return {"received": len(events), "alerts": alerts, "agent_id": agent_id, "hostname": hostname}
 
 
+def _process_message(
+    queue: RedisStreamQueue, message: StreamMessage, group: str, stop_event: Any
+) -> bool:
+    """Process one message and return True once it is acknowledged.
+
+    During an outage the message is held here, without using up an attempt. A
+    message left pending is recovered later, and its job ID keeps it from being
+    applied twice.
+    """
+    from app.services.metrics import record_job
+
+    while True:
+        try:
+            process_event_batch(message)
+            break
+        except Exception as exc:  # noqa: BLE001
+            if is_outage_error(exc) and not _dependencies_available(queue.client):
+                _wait_until_available(queue.client, stop_event, _dependencies_available)
+                if _is_stopping(stop_event):
+                    return False
+                continue
+            record_job("events", "failure")
+            try:
+                queue.handle_failure(message, exc, group=group, max_attempts=queue.max_retries)
+            except Exception as failure:  # noqa: BLE001
+                logger.warning(
+                    "Failed queue message left pending (%s)", type(failure).__name__
+                )
+            return False
+    record_job("events", "success")
+    return bool(queue.ack(group, message.id))
+
+
 def run_event_queue_worker(
     *,
     client: Any = None,
@@ -1859,7 +2054,14 @@ def run_event_queue_worker(
     )
     grp = group or queue.group
     cons = consumer or queue.consumer
-    queue.ensure_group(grp, start_id="0")
+    while not _is_stopping(stop_event):
+        try:
+            queue.ensure_group(grp, start_id="0")
+            break
+        except Exception as exc:  # noqa: BLE001
+            if not is_outage_error(exc):
+                raise
+            _wait_until_available(queue.client, stop_event, _redis_available)
     # Clear any acknowledged backlog left over from a previous process.
     queue.stream.safe_trim(group=grp)
     processed = 0
@@ -1887,7 +2089,10 @@ def run_event_queue_worker(
                     type(exc).__name__,
                 )
 
-    refresh_heartbeat()
+    try:
+        refresh_heartbeat()
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Redis worker heartbeat failed (%s)", type(exc).__name__)
     heartbeat_thread = threading.Thread(
         target=maintain_heartbeat,
         daemon=True,
@@ -1895,7 +2100,7 @@ def run_event_queue_worker(
     )
     heartbeat_thread.start()
     recovery_start_id = "0-0"
-    min_idle_time = max(block_ms, 60000)
+    min_idle_time = max(block_ms, PENDING_RECOVERY_IDLE_MS)
     last_trim_at = time.monotonic()
 
     try:
@@ -1905,6 +2110,7 @@ def run_event_queue_worker(
             if max_messages is not None and processed >= max_messages:
                 break
 
+            finished: list[str] = []
             # Recover stale pending messages before reading new ones.
             try:
                 recovery_start_id, recovered = queue.recover_pending(
@@ -1917,17 +2123,8 @@ def run_event_queue_worker(
                 for message in recovered:
                     if not queue.retry_is_ready(message):
                         continue
-                    try:
-                        process_event_batch(message)
-                        queue.ack(grp, message.id)
-                        from app.services.metrics import record_job
-
-                        record_job("events", "success")
-                    except Exception as exc:  # noqa: BLE001
-                        from app.services.metrics import record_job
-
-                        record_job("events", "failure")
-                        queue.handle_failure(message, exc, group=grp, max_attempts=queue.max_retries)
+                    if _process_message(queue, message, grp, stop_event):
+                        finished.append(message.id)
                     processed += 1
                     if max_messages is not None and processed >= max_messages:
                         break
@@ -1937,6 +2134,7 @@ def run_event_queue_worker(
                     type(exc).__name__,
                     exc,
                 )
+            queue.stream.delete_consumed(grp, finished)
 
             if time.monotonic() - last_trim_at >= 30:
                 queue.stream.safe_trim(group=grp)
@@ -1945,35 +2143,40 @@ def run_event_queue_worker(
             if max_messages is not None and processed >= max_messages:
                 break
 
-            messages = queue.consume(
-                group=grp,
-                consumer=cons,
-                count=count,
-                block_ms=block_ms,
-            )
+            try:
+                messages = queue.consume(
+                    group=grp,
+                    consumer=cons,
+                    count=count,
+                    block_ms=block_ms,
+                    raise_errors=True,
+                )
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("Event queue read failed (%s)", type(exc).__name__)
+                _pause(stop_event, min(1.0, OUTAGE_RETRY_MAX_SECONDS))
+                _wait_until_available(queue.client, stop_event, _redis_available)
+                try:
+                    # Redis may have come back without the stream or its group.
+                    queue.ensure_group(grp, start_id="0")
+                except Exception as retry_exc:  # noqa: BLE001
+                    logger.warning(
+                        "Event consumer group not ready (%s)", type(retry_exc).__name__
+                    )
+                continue
             if not messages:
                 if max_messages is not None:
                     break
                 continue
 
+            finished = []
             for message in messages:
-                try:
-                    process_event_batch(message)
-                    queue.ack(grp, message.id)
-                    from app.services.metrics import record_job
-
-                    record_job("events", "success")
-                except Exception as exc:  # noqa: BLE001
-                    from app.services.metrics import record_job
-
-                    record_job("events", "failure")
-                    queue.handle_failure(
-                        message, exc, group=grp, max_attempts=queue.max_retries
-                    )
+                if _process_message(queue, message, grp, stop_event):
+                    finished.append(message.id)
                 processed += 1
                 if max_messages is not None and processed >= max_messages:
                     break
 
+            queue.stream.delete_consumed(grp, finished)
             # Drop entries every group has consumed. Without this, acknowledged
             # batches stay resident indefinitely and large payloads pin memory.
             queue.stream.safe_trim(group=grp)
@@ -2036,6 +2239,9 @@ __all__ = [
     "get_redis_url",
     "ping_redis",
     "queue_status",
+    "dead_letter_counts",
+    "replay_dead_letters",
+    "is_outage_error",
     "resolve_stream_name",
     "setup_streams",
     "setup_async_streams",

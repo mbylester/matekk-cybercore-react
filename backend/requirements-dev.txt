@@ -3,3 +3,4 @@ pytest
 httpx
 httpx2
 fakeredis==2.40.0
+lupa==2.9
